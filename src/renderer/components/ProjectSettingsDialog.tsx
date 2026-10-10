@@ -9,6 +9,7 @@ import {
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
+import type { AgentSetupSetting, ResolvedSetup } from '@shared/workspace-setup'
 import { useFeatures } from '../navigation/features'
 import {
   Button,
@@ -476,6 +477,8 @@ function AgentGroup({
 
       <ConventionsGroup project={project} onSaved={onSaved} setError={setError} />
 
+      <WorkspaceSetupGroup project={project} onSaved={onSaved} setError={setError} />
+
       <Group
         title={t('projects:projectSettingsDialog.commitRules')}
         description={t('projects:projectSettingsDialog.checkedEveryCommitAgent')}
@@ -522,6 +525,110 @@ function ModelField({ value, onCommit }: { value: string; onCommit: (value: stri
         if (event.key === 'Enter') commit()
       }}
     />
+  )
+}
+
+type SetupMode = AgentSetupSetting['mode']
+
+/**
+ * How a new agent workspace is prepared before the agent starts (dependency
+ * install). Automatic shows what it would run here, from the same resolver the
+ * harness uses; Custom takes a command; Off installs nothing.
+ */
+function WorkspaceSetupGroup({
+  project,
+  onSaved,
+  setError
+}: {
+  project: RendererProject
+  onSaved: (project: RendererProject) => void
+  setError: (error: string | null) => void
+}) {
+  const setting: AgentSetupSetting = project.agentSetup ?? { mode: 'auto' }
+  const savedCommand = setting.mode === 'custom' ? setting.command : ''
+  const [mode, setMode] = useState<SetupMode>(setting.mode)
+  const [draft, setDraft] = useState(savedCommand)
+  const [commandError, setCommandError] = useState<string | null>(null)
+  const [detected, setDetected] = useState<ResolvedSetup | null>(null)
+  useEffect(() => setMode(setting.mode), [setting.mode])
+  useEffect(() => setDraft(savedCommand), [savedCommand])
+
+  useEffect(() => {
+    if (mode !== 'auto') return
+    let cancelled = false
+    void window.nexusAPI.describeProjectSetup(project.id).then((result) => {
+      if (!cancelled && result.ok) setDetected(result.value)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [mode, project.id, project.path])
+
+  const save = async (next: AgentSetupSetting) => {
+    const result = await window.nexusAPI.updateProject(project.id, { agentSetup: next })
+    if (!result.ok) return setError(result.error)
+    setError(null)
+    onSaved(result.value)
+  }
+
+  const chooseMode = (next: SetupMode) => {
+    setMode(next)
+    setCommandError(null)
+    if (next === 'custom') return // saved once a command is entered
+    void save({ mode: next })
+  }
+
+  const saveCommand = () => {
+    const command = draft.trim()
+    if (!command) return setCommandError(t('projects:projectSettingsDialog.setupCommandBlank'))
+    setCommandError(null)
+    if (command === savedCommand && setting.mode === 'custom') return
+    void save({ mode: 'custom', command })
+  }
+
+  return (
+    <Group
+      title={t('projects:projectSettingsDialog.workspaceSetup')}
+      description={t('projects:projectSettingsDialog.howWorkspacePrepared')}
+    >
+      <SegmentedControl
+        label={t('projects:projectSettingsDialog.workspaceSetup')}
+        value={mode}
+        onChange={chooseMode}
+        options={[
+          { value: 'auto', label: t('projects:projectSettingsDialog.setupAutomatic') },
+          { value: 'custom', label: t('projects:projectSettingsDialog.setupCustom') },
+          { value: 'off', label: t('projects:projectSettingsDialog.setupOff') }
+        ]}
+      />
+      {mode === 'auto' && detected?.kind === 'run' && (
+        <p className="nexus-project-settings-muted">
+          {t('projects:projectSettingsDialog.setupDetectedCommand', {
+            command: detected.command
+          })}
+        </p>
+      )}
+      {mode === 'auto' && detected?.kind === 'none' && (
+        <p className="nexus-project-settings-muted">
+          {t('projects:projectSettingsDialog.setupNoLockfile')}
+        </p>
+      )}
+      {mode === 'custom' && (
+        <TextField
+          label={t('projects:projectSettingsDialog.setupCommand')}
+          value={draft}
+          hint={t('projects:projectSettingsDialog.setupCommandHint')}
+          error={commandError ?? undefined}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={saveCommand}
+        />
+      )}
+      {mode === 'off' && (
+        <p className="nexus-project-settings-muted">
+          {t('projects:projectSettingsDialog.setupOffHint')}
+        </p>
+      )}
+    </Group>
   )
 }
 

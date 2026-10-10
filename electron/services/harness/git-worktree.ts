@@ -20,6 +20,7 @@ import { isWithinRoot, pathsEqual } from '../../paths'
 import { labelPathLowIntegrity } from '../sandbox-service'
 import { writeCommitHook } from '../harness-commit-hook'
 import type { HarnessContext } from './context'
+import { stopWorkspaceSetup } from './context'
 import {
   emptyState,
   isNexusSessionBranch,
@@ -1410,6 +1411,7 @@ export async function mergeSessionWorkspace(
   project: WatchedProject,
   sessionId: string
 ): Promise<HarnessSession> {
+  await stopWorkspaceSetup(ctx, sessionId)
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
@@ -1535,6 +1537,8 @@ export async function discardSessionWorkspace(
   project: WatchedProject,
   sessionId: string
 ): Promise<HarnessSession> {
+  // Its installer, if still running, holds files in the worktree we are about to remove.
+  await stopWorkspaceSetup(ctx, sessionId)
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {

@@ -77,6 +77,16 @@ export function RunningNowSection({
                           })
                         })}
                   </small>
+                  {session.workspace?.setup?.status === 'running' && (
+                    <small>
+                      {t('agents:runningNowSection.preparingWorkspaceCommand', {
+                        command: session.workspace.setup.command ?? ''
+                      })}
+                    </small>
+                  )}
+                  {session.workspace?.setup?.status === 'cancelled' && (
+                    <small>{t('agents:runningNowSection.workspaceSetupCancelled')}</small>
+                  )}
                   <small>
                     {session.statusNote
                       ? t('agents:runningNowSection.lastActivityNote', {

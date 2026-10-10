@@ -22,6 +22,7 @@ import {
   probeRuntime
 } from '../services/agent-requirements'
 import { toRendererProject, toRendererSession } from '@shared/renderer-config'
+import { describeProjectSetup } from '../services/harness/workspace-setup'
 import { t } from '@shared/i18n'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
@@ -77,6 +78,7 @@ export function registerHarnessHandlers({
   ): void => syncAgentWorkItemStatus(planningService, projectId, taskId, status)
 
   projectIpc(IPC_CHANNELS.GET_HARNESS_STATE, (project) => harnessService.getState(project))
+  projectIpc(IPC_CHANNELS.DESCRIBE_PROJECT_SETUP, (project) => describeProjectSetup(project))
   // Start calls return the session without its token: the prompt that carries
   // it is built and copied by main (COPY_HARNESS_SESSION_PROMPT).
   mutatingIpc(IPC_CHANNELS.HARNESS_START_SESSION, (project, title: string, overview: string) =>
@@ -85,6 +87,14 @@ export function registerHarnessHandlers({
   mutatingIpc(IPC_CHANNELS.HARNESS_START_TASK_SESSION, async (project, taskId: string) => {
     const session = await harnessService.startSessionForTask(project, taskId)
     syncLinkedWorkItem(project.id, taskId, 'active')
+    // The terminal opens only once the workspace is ready: the agent must not
+    // find dependencies missing. A failed setup has already ended the session
+    // (it releases its task), so the work item goes back to ready here.
+    const setup = await harnessService.waitForWorkspaceSetup(project, session.id)
+    if (setup.status === 'failed' || setup.status === 'cancelled') {
+      syncLinkedWorkItem(project.id, taskId, 'ready')
+      throw new Error(setup.failure ?? t('errors:harnessHandlers.workspaceSetupDidNotFinish'))
+    }
     return toRendererSession(session)
   })
   // Manual trigger only (H1) - never called automatically. Provisions a slot

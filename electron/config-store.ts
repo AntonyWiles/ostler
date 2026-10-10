@@ -32,6 +32,7 @@ import {
 import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
+import { parseAgentSetup } from '@shared/workspace-setup'
 import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeNotificationSettings } from '@shared/reminder-settings'
@@ -822,6 +823,10 @@ export class ConfigStore {
           `Project conventions can be at most ${MAX_PROJECT_CONVENTIONS_LENGTH} characters`
         )
       }
+    }
+    if (updates.agentSetup !== undefined) {
+      // The one validation for workspace setup, whichever surface saves it.
+      updates = { ...updates, agentSetup: parseAgentSetup(updates.agentSetup) }
     }
     if (updates.harnessCommitRules !== undefined) {
       updates = {

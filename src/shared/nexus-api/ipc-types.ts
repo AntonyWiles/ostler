@@ -1,3 +1,4 @@
+import type { ResolvedSetup } from '../workspace-setup'
 import type {
   AIConnectionDraft,
   AIConnectionTest,
@@ -429,6 +430,7 @@ export const IPC_CHANNELS = {
   COPY_AUTOMATION_TASK_PROMPT: 'nexus:copy-automation-task-prompt',
   COPY_PROJECT_CONNECTION: 'nexus:copy-project-connection',
   REVEAL_PROJECT_TOKEN: 'nexus:reveal-project-token',
+  DESCRIBE_PROJECT_SETUP: 'nexus:describe-project-setup',
 
   // Diagnostics
   LOG_RENDERER_ERROR: 'nexus:log-renderer-error',
@@ -703,6 +705,8 @@ export interface NexusAPI {
   copyProjectConnection(projectId: string, kind: ProjectTokenKind): Promise<Result<string>>
   /** One token, on demand, for an explicit Reveal action. */
   revealProjectToken(projectId: string, kind: ProjectTokenKind): Promise<Result<string>>
+  /** What a new workspace's setup would run for this project's folder (Automatic mode); read-only. */
+  describeProjectSetup(projectId: string): Promise<Result<ResolvedSetup>>
   forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
   cancelHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTaskPlanningUpdate>>
   reorderHarnessTasks(projectId: string, orderedTaskIds: string[]): Promise<Result<HarnessTask[]>>

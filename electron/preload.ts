@@ -521,6 +521,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.COPY_PROJECT_CONNECTION, projectId, kind),
   revealProjectToken: (projectId, kind) =>
     ipcRenderer.invoke(IPC_CHANNELS.REVEAL_PROJECT_TOKEN, projectId, kind),
+  describeProjectSetup: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DESCRIBE_PROJECT_SETUP, projectId),
   logRendererError: (report) => ipcRenderer.invoke(IPC_CHANNELS.LOG_RENDERER_ERROR, report),
   copyDiagnostics: () => ipcRenderer.invoke(IPC_CHANNELS.COPY_DIAGNOSTICS),
   reportProblem: () => ipcRenderer.invoke(IPC_CHANNELS.REPORT_PROBLEM),

@@ -166,6 +166,57 @@ describe('harness-http-server.ts', () => {
     expect(body.value.routes.some((r) => r.path === '/commit-rules')).toBe(true)
   })
 
+  it('answers work routes 409 workspace_preparing until the workspace setup has finished', async () => {
+    const git = simpleGit(project.path!)
+    await git.init()
+    await git.raw(['config', 'user.email', 'setup@example.test'])
+    await git.raw(['config', 'user.name', 'Setup Test'])
+    fs.writeFileSync(path.join(project.path!, 'README.md'), '# project\n')
+    await git.add('README.md')
+    await git.commit('initial commit')
+    project.agentSetup = { mode: 'custom', command: 'node -e "setTimeout(()=>{},1500)"' }
+
+    const start = await call('POST', `/harness/${project.id}/session/start`, {
+      title: 'Preparing session',
+      overview: 'Setup takes a moment'
+    })
+    expect(start.status).toBe(200)
+    const started = (await start.json()) as {
+      value: { id: string; token: string; workspace: { setup: { status: string } } }
+    }
+    expect(started.value.workspace.setup.status).toBe('running')
+
+    const blocked = await call(
+      'POST',
+      `/harness/${project.id}/files/checkout`,
+      { sessionId: started.value.id, path: 'README.md' },
+      started.value.token
+    )
+    expect(blocked.status).toBe(409)
+    await expect(blocked.json()).resolves.toEqual({
+      error: 'workspace_preparing',
+      retryAfterSeconds: 10
+    })
+
+    const status = await call(
+      'GET',
+      `/harness/${project.id}/session/${started.value.id}`,
+      undefined,
+      started.value.token
+    )
+    const current = (await status.json()) as { value: { workspace: { setup: { status: string } } } }
+    expect(current.value.workspace.setup.status).toBe('running')
+
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    const ready = await call(
+      'POST',
+      `/harness/${project.id}/files/checkout`,
+      { sessionId: started.value.id, path: 'README.md' },
+      started.value.token
+    )
+    expect(ready.status).toBe(200)
+  }, 30_000)
+
   it('lists the effective agent commit rules over the self-service API', async () => {
     project.harnessCommitRules = [
       {

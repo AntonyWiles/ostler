@@ -6,8 +6,10 @@ import type {
   HarnessSession,
   HarnessTask,
   HarnessTaskReport,
+  HarnessWorkspace,
   SessionTranscriptEntry,
-  WatchedProject
+  WatchedProject,
+  WorkspaceSetupRecord
 } from '@shared/nexus-api'
 import type { HarnessContext } from './context'
 import {
@@ -20,6 +22,8 @@ import {
   type StoredTask
 } from './types'
 import { provisionWorkspace } from './git-worktree'
+import { abortWorkspaceSetup } from './context'
+import { planWorkspaceSetup, runWorkspaceSetup, type SetupRun } from './workspace-setup'
 
 export async function startSession(
   ctx: HarnessContext,
@@ -119,6 +123,11 @@ export async function createSession(
   // recognizable instead of failing.
   const cleanTitle = title.trim() || `Agent session ${id.slice(0, 8)}`
   const workspace = await provisionWorkspace(ctx, project, id)
+  // Setup is decided here, before the session exists, so the session is
+  // returned already showing `running` or `skipped`. It runs after the session
+  // is stored, below, and no agent can act in the workspace until it ends.
+  const planned = workspace ? planWorkspaceSetup(project, workspace.worktreePath) : null
+  if (workspace && planned) workspace.setup = planned.setup
   const now = new Date().toISOString()
   const session: StoredSession = {
     id,
@@ -146,7 +155,103 @@ export async function createSession(
       ? `Started session: ${session.title} (branch ${workspace.branchName})`
       : `Started session: ${session.title}`
   )
+  // An external agent must never be handed a workspace whose setup failed, and
+  // the work routes only block while setup is `running`, so a failure already
+  // known here ends the session now. An embedded run is ended by its caller,
+  // which also owns the transcript.
+  if (workspace && planned?.setup.status === 'failed' && provenance === 'external') {
+    failSession(ctx, project, id, planned.setup.failure ?? 'Workspace setup failed')
+  } else if (workspace && planned?.run) {
+    // An external agent that never sees a usable workspace must not be left
+    // holding a session, so its failed setup ends the session; an embedded run
+    // is ended by its caller, which also owns the transcript.
+    startWorkspaceSetup(ctx, project, { id, workspace }, planned.run, provenance === 'external')
+  }
   return toSession(session)
+}
+
+/**
+ * Starts setup in the background and registers its abort, so every session
+ * end path can stop it. The record it resolves to is written onto the
+ * workspace by `runWorkspaceSetup`; this only handles the bookkeeping.
+ */
+export function startWorkspaceSetup(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  session: { id: string; workspace: HarnessWorkspace },
+  run: SetupRun,
+  endSessionOnFailure: boolean
+): void {
+  const controller = new AbortController()
+  const done = runWorkspaceSetup(ctx, project, session, run, controller.signal)
+    .catch((error: unknown): WorkspaceSetupRecord => {
+      // runWorkspaceSetup resolves on every outcome; this is a last resort so
+      // a bug there is recorded, not an unhandled rejection.
+      const failed: WorkspaceSetupRecord = {
+        status: 'failed',
+        failure: `Setup failed: ${error instanceof Error ? error.message : String(error)}`,
+        finishedAt: new Date().toISOString()
+      }
+      ctx.mutate(project, (state) => {
+        const stored = state.sessions.find((item) => item.id === session.id)
+        if (stored?.workspace) stored.workspace.setup = failed
+      })
+      ctx.notifyWorkspaceSetup(project)
+      return failed
+    })
+    .then((record) => {
+      if (ctx.workspaceSetups.get(session.id)?.done === done) ctx.workspaceSetups.delete(session.id)
+      if (record.status === 'failed' && endSessionOnFailure) {
+        try {
+          failSession(ctx, project, session.id, record.failure ?? 'Workspace setup failed')
+        } catch {
+          // The session already ended by another path; its setup record is the record of why.
+        }
+      }
+      return record
+    })
+  ctx.workspaceSetups.set(session.id, { controller, done })
+}
+
+/**
+ * The setup record a caller should act on. A record still `running` with no
+ * live setup behind it was interrupted (Nexus quit mid-setup), and it reads
+ * as `cancelled`, so nothing waits on a process that no longer exists.
+ */
+export function workspaceSetupRecord(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): WorkspaceSetupRecord {
+  const session = (ctx.loadState(project.id) ?? emptyState()).sessions.find(
+    (item) => item.id === sessionId
+  )
+  const stored = session?.workspace?.setup
+  // A session from before setup existed: nothing was recorded, so nothing ran.
+  if (!stored) return { status: 'skipped' }
+  if (stored.status === 'running' && !ctx.workspaceSetups.has(sessionId)) {
+    return {
+      ...stored,
+      status: 'cancelled',
+      failure: 'Nexus stopped preparing this workspace before it finished.',
+      finishedAt: new Date().toISOString()
+    }
+  }
+  return stored
+}
+
+/**
+ * Waits for a session's setup to finish and returns its record. A session
+ * with no setup in flight answers at once with what is stored.
+ */
+export async function waitForWorkspaceSetup(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string
+): Promise<WorkspaceSetupRecord> {
+  const handle = ctx.workspaceSetups.get(sessionId)
+  if (handle) return handle.done
+  return workspaceSetupRecord(ctx, project, sessionId)
 }
 
 /**
@@ -320,6 +425,7 @@ export function updateSession(
   done: boolean,
   report: HarnessTaskReport | null = null
 ): HarnessSession {
+  if (done) abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
   const completedTaskIds: string[] = []
   const reportedTaskIds: string[] = []
@@ -360,6 +466,7 @@ export function completeSessionWithAutoContinuation(
   completedTaskId: string | null,
   report: HarnessTaskReport | null = null
 ): { session: HarnessSession; nextTask: HarnessTask | null } {
+  abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
   let nextTask: StoredTask | undefined
   const completedTaskIds: string[] = []
@@ -482,6 +589,7 @@ export function failSession(
   sessionId: string,
   note: string
 ): HarnessSession {
+  abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
   ctx.mutate(project, (state) => {
     updated = requireSession(state, sessionId)
@@ -501,6 +609,7 @@ export function forceEndSession(
   project: WatchedProject,
   sessionId: string
 ): HarnessSession {
+  abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
   ctx.mutate(project, (state) => {
     updated = requireSession(state, sessionId)

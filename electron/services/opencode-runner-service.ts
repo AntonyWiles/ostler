@@ -12,6 +12,12 @@ import { execFile, spawn } from 'child_process'
 import { reportHasBlockers } from './harness/report-rules'
 import { stopWorkspaceProcesses } from './harness/workspace-processes'
 import {
+  inheritableEnvironment,
+  prepareSlotEnvironment,
+  slotBaseEnvironment,
+  slotRuntimeHome
+} from './harness/slot-environment'
+import {
   readFileSync,
   appendFileSync,
   mkdirSync,
@@ -29,10 +35,11 @@ import type {
   HarnessTaskReport,
   NexusConfig,
   SessionTranscriptEntry,
-  WatchedProject
+  WatchedProject,
+  WorkspaceSetupRecord
 } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
-import { isSandboxSupported, labelPathLowIntegrity } from './sandbox-service'
+import { isSandboxSupported } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
 import {
   resolveCustomProviderEndpointStyle,
@@ -406,34 +413,6 @@ export interface OpenCodeRunnerDeps {
 
 const TOOL_CALL_RATE_WINDOW_MS = 60_000
 
-/**
- * The parent environment minus everything that would reach into another
- * repository.
- *
- * An agent's process runs inside an isolated worktree, and it runs git there
- * constantly -- opencode snapshots the workspace between turns. Handing it the
- * whole of `process.env` handed it Nexus's own `GIT_DIR`/`GIT_WORK_TREE` too,
- * which point at a different repository entirely, so git inside the slot
- * answered every call with errors like `fatal: '$GIT_DIR' too big` and the
- * agent's snapshots silently failed. Git's own environment is per-repository
- * state, not inheritable configuration; a fresh worktree must discover its own.
- *
- * Provider base URLs go too. Nexus's settings choose the endpoint, but the AI
- * SDK packages opencode loads read `ANTHROPIC_BASE_URL` and friends on their
- * own and expect them to end in `/v1`. Launched from a shell that set
- * `ANTHROPIC_BASE_URL=https://api.anthropic.com` (Claude Code does), every
- * request went to `/messages` instead of `/v1/messages` and failed 404.
- */
-const PROVIDER_BASE_URL_ENV = /^(ANTHROPIC|OPENAI|GOOGLE_GENERATIVE_AI)_BASE_URL$/
-
-function inheritableEnvironment(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !key.startsWith('GIT_') && !PROVIDER_BASE_URL_ENV.test(key)
-    )
-  )
-}
-
 /** See the `launch` doc comment on `OpenCodeRunnerDeps` for why this replaced the Low-Integrity launcher. */
 async function defaultLaunch(
   command: string,
@@ -754,18 +733,6 @@ function openCodeMessageTime(message: OpenCodeMessage): string {
   return new Date(millis ?? Date.now()).toISOString()
 }
 
-function slotRuntimeHome(slotPath: string): string {
-  // Runtime state must never live inside the Git worktree: it can contain
-  // caches, provider configuration, and generated files that are not agent
-  // deliverables. Keep it beside Nexus's worktree pool instead.
-  return path.join(
-    path.dirname(path.dirname(slotPath)),
-    'runtime',
-    path.basename(slotPath),
-    'opencode-home'
-  )
-}
-
 /**
  * Removes tool directories written by earlier Nexus builds. They used a plural
  * `tools` name that opencode never scans, so the files were dead weight that
@@ -788,37 +755,16 @@ function removeLegacyToolDirs(slotPath: string): string[] {
   return removed
 }
 
-/** Builds the slot-local XDG/HOME redirection the H0 spike found mandatory under Low IL. */
+/**
+ * The runner's slot environment: the shared, non-secret base (see
+ * `slot-environment.ts`) plus the server password. The runner adds its
+ * provider key and bridge secrets on top; setup never sees any of them.
+ */
 function buildSlotEnvironment(slotPath: string, password: string): Record<string, string> {
-  const home = slotRuntimeHome(slotPath)
   return {
-    XDG_DATA_HOME: path.join(home, 'data'),
-    XDG_CONFIG_HOME: path.join(home, 'config'),
-    XDG_CACHE_HOME: path.join(home, 'cache'),
-    XDG_STATE_HOME: path.join(home, 'state'),
-    HOME: home,
-    USERPROFILE: home,
+    ...slotBaseEnvironment(slotPath),
     OPENCODE_SERVER_PASSWORD: password,
-    OPENCODE_SERVER_USERNAME: 'nexus',
-    // opencode installs a provider's ai-sdk adapter package (e.g.
-    // @ai-sdk/openai-compatible for CUSTOM_PROVIDER_ID) via npm at runtime.
-    // Originally required because this process ran at Low Integrity and
-    // couldn't write to the real user's %LOCALAPPDATA%\npm-cache at all
-    // (that install silently failed with EPERM, and unlike the bundled
-    // opencode-go provider, a synthesized custom provider actually needs its
-    // adapter package present, so every message send 500'd). Now that the
-    // process runs at normal integrity it could use the shared cache, but
-    // keeping it slot-local still avoids concurrent sessions racing on or
-    // polluting a shared npm cache, so the redirect stays.
-    npm_config_cache: path.join(home, 'npm-cache'),
-    // Inherited from Nexus, these point at the user's %TEMP%, where esbuild
-    // (so every Vite build) failed with "Access is denied" removing its own
-    // temp files. Agents burned a dozen tool calls finding a workaround, and
-    // one of those workarounds is the command that hung for 14 minutes.
-    // Beside the slot, never inside the worktree, so nothing here is committed.
-    TEMP: path.join(home, 'tmp'),
-    TMP: path.join(home, 'tmp'),
-    TMPDIR: path.join(home, 'tmp')
+    OPENCODE_SERVER_USERNAME: 'nexus'
   }
 }
 
@@ -1520,6 +1466,44 @@ export class OpenCodeRunnerService {
   }
 
   /**
+   * Holds the run until the workspace is ready. Setup belongs to starting the
+   * session, so the transcript shows what it is doing, and a setup that did
+   * not succeed throws here, before opencode launches. The caller ends the
+   * session with that message (`embeddedFailureNote`).
+   */
+  private async awaitWorkspaceSetup(
+    project: WatchedProject,
+    session: HarnessSession
+  ): Promise<WorkspaceSetupRecord> {
+    const pending = this.harnessService.getWorkspaceSetup(project, session.id)
+    const at = () => new Date().toISOString()
+    if (pending?.status === 'running' && pending.command) {
+      this.recordTranscript(session.id, {
+        role: 'system',
+        content: `Installing dependencies (\`${pending.command}\`)…`,
+        timestamp: at()
+      })
+    }
+    const setup = await this.harnessService.waitForWorkspaceSetup(project, session.id)
+    if (setup.status === 'skipped') return setup
+    if (setup.status === 'succeeded') {
+      const seconds =
+        setup.startedAt && setup.finishedAt
+          ? Math.round((Date.parse(setup.finishedAt) - Date.parse(setup.startedAt)) / 1000)
+          : null
+      this.recordTranscript(session.id, {
+        role: 'system',
+        content: seconds === null ? 'Dependencies installed.' : `Done in ${seconds} s`,
+        timestamp: at()
+      })
+      return setup
+    }
+    const failure = setup.failure ?? `Workspace setup ${setup.status}`
+    this.recordTranscript(session.id, { role: 'system', content: failure, timestamp: at() })
+    throw new Error(failure)
+  }
+
+  /**
    * Starts the opencode process for an already-provisioned embedded
    * session (`HarnessService.startEmbeddedSessionForTask`), creates its
    * opencode session, injects the Nexus plugin and question tool, and sends
@@ -1538,6 +1522,10 @@ export class OpenCodeRunnerService {
     if (this.running.has(session.id)) {
       throw new Error(`Session ${session.id} already has a running embedded runner`)
     }
+
+    // Before anything is written or launched: no agent may act in a workspace
+    // whose setup has not finished (see workspace-setup.ts).
+    const workspaceSetup = await this.awaitWorkspaceSetup(project, session)
 
     const taskPrompt = buildTaskPrompt(task, session.workspace)
     this.recordTranscript(session.id, {
@@ -1584,17 +1572,9 @@ export class OpenCodeRunnerService {
       mkdirSync(pluginsDir, { recursive: true })
       mkdirSync(toolsDir, { recursive: true })
       mkdirSync(configDir, { recursive: true })
-      mkdirSync(environment.TEMP, { recursive: true })
-      // The worktree is labelled Low integrity for the agent's commands; this
-      // folder was left at Medium, and esbuild (so every Vite build) failed
-      // there with "Access is denied" removing its own temp files. Agents
-      // worked around it or refused tasks gated on a clean build. Label it
-      // the same as the worktree.
-      try {
-        await labelPathLowIntegrity(environment.TEMP)
-      } catch (error) {
-        this.log(`${session.id}: warning: could not label the temp folder Low: ${String(error)}`)
-      }
+      // Creates and labels the temp folder. Workspace setup runs it too, before
+      // this point, so the folder is already in place for its installer.
+      await prepareSlotEnvironment(slotPath, (message) => this.log(`${session.id}: ${message}`))
 
       const pluginFile = path.join(pluginsDir, 'nexus-plugin.js')
       const pluginContent = generateNexusPluginJs(
@@ -1644,7 +1624,8 @@ export class OpenCodeRunnerService {
         generateNexusAgentInstructionsMd(
           slotPath,
           session.workspace.baseBranch,
-          session.workspace.baseCommit
+          session.workspace.baseCommit,
+          workspaceSetup
         ),
         'utf8'
       )

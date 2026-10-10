@@ -14,6 +14,28 @@ export interface HarnessWorkspace {
   baseCommit: string
   /** Which reusable slot this workspace's path belongs to - see HarnessService's slot pool. */
   slotId: string
+  /** The workspace setup that ran before any agent could act here. Missing on sessions from before setup existed; read it as `skipped`. */
+  setup?: WorkspaceSetupRecord
+}
+
+/**
+ * What the harness did to a new workspace before the agent could start in it
+ * (install dependencies, typically). Stored on the workspace and reported to
+ * the agent as a fact, never as a prompt.
+ */
+export interface WorkspaceSetupRecord {
+  status: 'skipped' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+  /** Why nothing ran, when status is `skipped`. */
+  skipReason?: 'off' | 'no-lockfile'
+  command?: string
+  source?: 'detected' | 'custom'
+  startedAt?: string
+  finishedAt?: string
+  exitCode?: number | null
+  /** One line, human-readable, shown to the human and the agent. */
+  failure?: string
+  /** Full output, under the project's harness folder. */
+  logPath?: string
 }
 
 /** Read-only comparison between Nexus's private integration checkout and origin. */

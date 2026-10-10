@@ -85,6 +85,8 @@ interface ExecutionQueueSectionProps {
   harnessBusy: boolean
   openPlanningTask: (task: PlanningWorkItem) => void
   copyPlanningTaskHandoff: (task: PlanningWorkItem) => Promise<void>
+  /** A one-click start is waiting for its workspace to be prepared. */
+  startingSession?: boolean
   startSandboxedSession: () => Promise<void>
   startEmbeddedSession: (taskId: string) => Promise<void>
   nudgeHarnessTask: (taskId: string, direction: -1 | 1) => Promise<void>
@@ -108,6 +110,7 @@ export function ExecutionQueueSection({
   planningWorkItems,
   planningMilestones,
   harnessBusy,
+  startingSession = false,
   openPlanningTask,
   copyPlanningTaskHandoff,
   startSandboxedSession,
@@ -671,7 +674,9 @@ export function ExecutionQueueSection({
                       }
                       onClick={() => void startSandboxedSession()}
                     >
-                      {t('agents:executionQueueSection.startTask')}
+                      {startingSession
+                        ? t('agents:executionQueueSection.preparingWorkspace')
+                        : t('agents:executionQueueSection.startTask')}
                     </Button>
                   )}
                   {stage === 'starting' && session && (

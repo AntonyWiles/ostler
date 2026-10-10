@@ -33,6 +33,7 @@ import type {
   PlanningActor
 } from '@shared/nexus-api'
 import { LIBRARY_MAX_FILE_BYTES, LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
+import type { AgentSetupSetting } from '@shared/workspace-setup'
 import type { PlanningService } from './planning-service'
 import type { PeopleService } from './people-service'
 import type { LibraryService } from './library-service'
@@ -918,6 +919,25 @@ const HELP_ROUTES: HelpRoute[] = [
   },
   {
     method: 'GET',
+    path: '/workspace-setup',
+    description:
+      'Read how a new agent workspace is prepared before the agent starts: agentSetup.mode is auto (install dependencies from the lockfile the project has, the default), custom (agentSetup.command runs instead) or off. Automatic runs nothing when no recognised lockfile is found. Coding agents cannot read or change this through their own token.',
+    response:
+      '{ ok: true, value: { agentSetup: { mode: "auto" | "off" | "custom", command?: string } } }'
+  },
+  {
+    method: 'PATCH',
+    path: '/workspace-setup',
+    description:
+      'Replace how new agent workspaces are prepared, as Project settings › Agents does. Applies to the next session started; a session already running keeps the setup it was given. A custom command must not be blank and runs in each new workspace with CI=1.',
+    request:
+      'JSON body { agentSetup: { mode: "auto" } | { mode: "off" } | { mode: "custom", command: string } }.',
+    response:
+      '{ ok: true, value: { agentSetup: { mode: "auto" | "off" | "custom", command?: string } } }',
+    exampleBody: { agentSetup: { mode: 'custom', command: 'npm ci' } }
+  },
+  {
+    method: 'GET',
     path: '/ai-settings',
     description:
       'Read whether Nexus AI can read this project (access) and how its planning prompts write tasks: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository). While access is false every Nexus AI request about the project is refused.',
@@ -1035,7 +1055,11 @@ export class AutomationHttpServer {
     private readonly reports?: ReportService,
     private readonly projectAi?: ProjectAiSettingsService,
     /** Project conventions for coding agents (D25), saved as Project settings does. */
-    private readonly conventions?: { update(projectId: string, text: string): string }
+    private readonly conventions?: { update(projectId: string, text: string): string },
+    /** How a new agent workspace is prepared (Project settings › Agents), validated as the settings dialog validates it. */
+    private readonly workspaceSetup?: {
+      update(projectId: string, value: unknown): AgentSetupSetting
+    }
   ) {}
 
   start(port: number): void {
@@ -1174,6 +1198,25 @@ export class AutomationHttpServer {
           const agentConventions = this.conventions.update(project.id, body.agentConventions)
           this.recordMutation(project, '/conventions', 'automation-api conventions update')
           return respondJson(res, 200, { ok: true, value: { agentConventions } })
+        }
+      }
+      if (resource === 'workspace-setup' && !id && !action) {
+        if (req.method === 'GET') {
+          return respondJson(res, 200, {
+            ok: true,
+            value: { agentSetup: project.agentSetup ?? { mode: 'auto' } }
+          })
+        }
+        if (req.method === 'PATCH') {
+          if (!this.workspaceSetup) throw new Error('Workspace setup unavailable')
+          if (body.agentSetup === undefined) {
+            throw new Error(
+              'Send agentSetup as { mode: "auto" | "off" | "custom", command?: string }'
+            )
+          }
+          const agentSetup = this.workspaceSetup.update(project.id, body.agentSetup)
+          this.recordMutation(project, '/workspace-setup', 'automation-api workspace setup update')
+          return respondJson(res, 200, { ok: true, value: { agentSetup } })
         }
       }
       if (resource === 'people') {

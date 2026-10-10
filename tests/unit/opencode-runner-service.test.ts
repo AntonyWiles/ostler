@@ -976,6 +976,41 @@ describe('opencode-runner-service.ts', () => {
     await runner.stop(session.id)
   })
 
+  it('launches nothing when the workspace setup failed, and the run fails with the setup text', async () => {
+    const failing = {
+      ...project,
+      agentSetup: { mode: 'custom', command: 'node -e "process.exit(2)"' }
+    } as typeof project
+    const task = harnessService.addTask(failing, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(failing, task.id)
+    const launch = vi.fn()
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        ...DEFAULT_OPENCODE_RUNNER_DEPS,
+        launch,
+        resolveBinary: () => 'C:\\fake\\opencode.exe'
+      }
+    )
+
+    await expect(
+      runner.start(failing, session, {
+        id: task.id,
+        title: task.title,
+        status: 'claimed',
+        claimedBy: session.id,
+        reservedBy: null,
+        details: task.details,
+        priority: task.priority,
+        planningWorkItemId: null,
+        autoContinue: false
+      })
+    ).rejects.toThrow(/Setup failed: `node -e "process\.exit\(2\)"` exited 2/)
+    expect(launch).not.toHaveBeenCalled()
+  }, 60_000)
+
   it('refuses to start opencode for a non-embedded (external) session', async () => {
     const task = harnessService.addTask(project, 'Task', 'details')
     const session = await harnessService.startSessionForTask(project, task.id)

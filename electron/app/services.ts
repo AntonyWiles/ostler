@@ -49,6 +49,7 @@ import { syncAgentWorkItemStatus as syncAgentWorkItem } from '../services/agent-
 import { isWatchedProject, isWithinRoot } from '../paths'
 import { NotificationService, type NotificationShell } from '../services/notification-service'
 import { emergencyStopAi } from '../services/emergency-stop'
+import type { AgentSetupSetting } from '@shared/workspace-setup'
 import { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { registerSystemHandlers } from '../ipc/system-handlers'
 import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
@@ -464,7 +465,11 @@ function notifyProjectsChanged(projectId: string): void {
  */
 function stopAllAi(): Promise<import('@shared/nexus-api').AIHaltState> {
   return emergencyStopAi({
-    stopRunners: (reason) => openCodeRunnerService.stopAll(reason),
+    stopRunners: (reason) => {
+      // Setups have no runner yet, so the runners' own stop cannot reach them.
+      harnessService.cancelAllWorkspaceSetups()
+      return openCodeRunnerService.stopAll(reason)
+    },
     afterStop: () => {
       for (const project of configStore.getProjects()) notifyHarnessState(project)
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -1125,6 +1130,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   // dependencies a queued task is still waiting on, so work can be queued long
   // before it can run and is released the moment the work ahead of it lands --
   // the same rule for the embedded runner and for an external agent.
+  // A workspace setup's progress shows on the session like any other harness change.
+  harnessService.setWorkspaceSetupListener((project) => notifyHarnessState(project))
   harnessService.setPlanningDispatchResolver((projectId, planningWorkItemId, sessionId) =>
     planningService.unmetDependencyCount(projectId, planningWorkItemId, sessionId)
   )
@@ -1346,6 +1353,15 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       update: (projectId, text) => {
         const project = configStore.updateProject(projectId, { agentConventions: text })
         return project.agentConventions ?? ''
+      }
+    },
+    {
+      // Validated by `configStore.updateProject`, the one place every writer goes through.
+      update: (projectId, value) => {
+        const project = configStore.updateProject(projectId, {
+          agentSetup: value as AgentSetupSetting
+        })
+        return project.agentSetup ?? { mode: 'auto' }
       }
     }
   )

@@ -5,7 +5,8 @@ import type {
   HarnessEventType,
   HarnessProjectState,
   HarnessReport,
-  WatchedProject
+  WatchedProject,
+  WorkspaceSetupRecord
 } from '@shared/nexus-api'
 import type { EventDatabase } from '../event-database'
 import { writeCommitRules } from '../harness-commit-hook'
@@ -111,11 +112,62 @@ export interface HarnessContext {
   syncCommitRules(project: WatchedProject): void
   getState(project: WatchedProject): HarnessProjectState
   getReport(project: WatchedProject): HarnessReport
+
+  /** Setup runs in flight, keyed by session id. Only ever set by `startWorkspaceSetup`. */
+  readonly workspaceSetups: Map<string, WorkspaceSetupHandle>
+  /** Tells the UI a session's workspace setup changed (the same channel as every other harness change). */
+  notifyWorkspaceSetup(project: WatchedProject): void
+}
+
+/** One setup in flight: the abort that every session end path pulls, and the record it resolves to. */
+export interface WorkspaceSetupHandle {
+  controller: AbortController
+  done: Promise<WorkspaceSetupRecord>
+}
+
+/**
+ * Aborts a session's setup if one is running. Every session end path calls
+ * this first, so a stopped or ended session never keeps an install running.
+ */
+export function abortWorkspaceSetup(ctx: HarnessContext, sessionId: string): void {
+  ctx.workspaceSetups.get(sessionId)?.controller.abort()
+}
+
+/**
+ * Aborts a session's setup and waits until its process tree has actually
+ * exited. Needed before a worktree is removed: a still-running installer
+ * holds files open in it.
+ */
+export async function stopWorkspaceSetup(ctx: HarnessContext, sessionId: string): Promise<void> {
+  const handle = ctx.workspaceSetups.get(sessionId)
+  if (!handle) return
+  handle.controller.abort()
+  await handle.done.catch(() => undefined)
+}
+
+/** Aborts every setup in flight: the app is quitting or the emergency stop was pressed. */
+export function abortAllWorkspaceSetups(ctx: HarnessContext): void {
+  for (const handle of ctx.workspaceSetups.values()) handle.controller.abort()
 }
 
 export class HarnessContextImpl implements HarnessContext {
   readonly root: string
   readonly projects = new Map<string, MonitorState>()
+  readonly workspaceSetups = new Map<string, WorkspaceSetupHandle>()
+  private setupNotifier: ((project: WatchedProject) => void) | null = null
+
+  /** Wired in main by HarnessService: the same notification as every other harness change. */
+  setWorkspaceSetupNotifier(notifier: ((project: WatchedProject) => void) | null): void {
+    this.setupNotifier = notifier
+  }
+
+  notifyWorkspaceSetup(project: WatchedProject): void {
+    try {
+      this.setupNotifier?.(project)
+    } catch {
+      // A UI refresh must never fail a setup.
+    }
+  }
 
   constructor(
     readonly dataDir: string,

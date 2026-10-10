@@ -30,6 +30,7 @@
   },
   "harnessHandlers": {
     "agentStartedButTask": "The agent started, but its task could not be found.",
+    "workspaceSetupDidNotFinish": "The workspace was not prepared, so the agent did not start.",
     "exportAgentReport": "Export agent report",
     "agentNotRunningBuilt": "That agent is not a running built-in agent.",
     "resolvedFileNotValid": "The resolved file is not valid or is too large."

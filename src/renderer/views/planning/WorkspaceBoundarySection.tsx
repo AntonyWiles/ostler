@@ -38,6 +38,8 @@ interface WorkspaceBoundarySectionProps {
   startedSessionPrompt: string | null
   /** Builds and copies the real prompt in main; false when that failed (the error is shown). */
   copyStartedSessionPrompt: () => Promise<boolean>
+  /** A one-click start is waiting for its workspace to be prepared. */
+  startingSession?: boolean
   startSandboxedSession: () => Promise<void>
   setHarnessError: (err: string | null) => void
 }
@@ -54,6 +56,7 @@ export function WorkspaceBoundarySection({
   workspaceCapacity,
   startedSessionPrompt,
   copyStartedSessionPrompt,
+  startingSession = false,
   startSandboxedSession,
   setHarnessError
 }: WorkspaceBoundarySectionProps) {
@@ -582,7 +585,9 @@ ${controlExport.mergeCommand}`
             }
             onClick={() => void startSandboxedSession()}
           >
-            {t('agents:workspaceBoundarySection.startNextQueuedTask')}
+            {startingSession
+              ? t('agents:workspaceBoundarySection.preparingWorkspace')
+              : t('agents:workspaceBoundarySection.startNextQueuedTask')}
           </Button>
         </div>
         {workspaceSlotsFull && (

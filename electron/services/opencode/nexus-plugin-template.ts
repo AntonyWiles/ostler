@@ -1,4 +1,6 @@
 import { killsProcessesByPattern } from './process-kill-guard'
+import type { WorkspaceSetupRecord } from '@shared/nexus-api'
+import { describeWorkspaceSetup } from '@shared/workspace-setup'
 /**
  * Vendored template code for the Nexus OpenCode plugin.
  * This plugin is written into the session slot at `.opencode/plugins/nexus-plugin.js`
@@ -328,7 +330,8 @@ export default tool({
 export function generateNexusAgentInstructionsMd(
   slotPath: string,
   baseBranch: string,
-  baseCommit: string
+  baseCommit: string,
+  setup?: WorkspaceSetupRecord
 ): string {
   // Normalized outside the template: a replace() whose pattern contains a
   // backslash is the one thing that cannot survive being written inline here.
@@ -356,6 +359,17 @@ happens inside it.
 - The branch is **yours and disposable**. Nothing you commit reaches anyone's
   checkout until a human reviews and merges it, so committing is cheap and
   carries no risk. Commit freely and often.
+
+## Dependencies
+
+${describeWorkspaceSetup(setup) ?? 'No setup ran for this workspace.'}
+
+If the task needs a new or changed dependency, add it with the project's package
+manager so its lockfile updates, and commit the lockfile.
+
+Never change the project's scripts or config to work around a broken environment
+(for example, by adding an install step to a build script). Report it with
+\`nexus_complete_task\` under \`blockers\`.
 
 ## Committing is not optional
 

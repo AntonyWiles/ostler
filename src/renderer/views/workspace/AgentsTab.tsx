@@ -29,6 +29,8 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
   const projectId = project.id
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
+  // True while a one-click start waits for the workspace to be prepared.
+  const [preparingSession, setPreparingSession] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The prompt carries the session's token, so main builds it and copies it;
   // this holds only the masked preview and which session it belongs to.
@@ -167,7 +169,9 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
         setError(t('agents:agentsTab.agentApiPortIsnt'))
         return
       }
+      setPreparingSession(true)
       const result = await window.nexusAPI.startHarnessTaskSession(projectId, task.id)
+      setPreparingSession(false)
       if (!result.ok) {
         setError(result.error)
         return
@@ -181,6 +185,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
           : t('agents:agentsTab.couldntStartAgentRun')
       )
     } finally {
+      setPreparingSession(false)
       setBusy(false)
     }
   }
@@ -243,6 +248,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
           planningWorkItems={ws.workItems}
           planningMilestones={ws.milestones}
           harnessBusy={busy}
+          startingSession={preparingSession}
           openPlanningTask={(item) => ws.openWorkItem(item)}
           copyPlanningTaskHandoff={ws.copyAgentHandoff}
           startSandboxedSession={startSandboxedSession}
@@ -288,6 +294,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
               if (!sessionPrompt) return false
               return copySessionPrompt(sessionPrompt.sessionId)
             }}
+            startingSession={preparingSession}
             startSandboxedSession={startSandboxedSession}
             setHarnessError={setError}
           />

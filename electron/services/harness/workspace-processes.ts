@@ -121,3 +121,26 @@ export async function stopWorkspaceProcesses(dir: string): Promise<number[]> {
     return []
   }
 }
+
+/**
+ * Kills one process and every process it started. Taskkill's `/t` is the
+ * Windows tree kill: `npm` starts `node`, which starts a shell, which starts
+ * the installer's own children, and killing only the root leaves them running
+ * in the workspace. Best-effort, like the sweep above.
+ */
+export async function killProcessTree(pid: number): Promise<void> {
+  if (process.platform === 'win32') {
+    await run('taskkill', ['/pid', String(pid), '/t', '/f'])
+    return
+  }
+  // Non-Windows children are spawned as their own process group (detached).
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    try {
+      process.kill(pid, 'SIGKILL')
+    } catch {
+      // Already gone.
+    }
+  }
+}

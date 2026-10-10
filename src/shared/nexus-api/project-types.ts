@@ -1,4 +1,5 @@
 import type { ProjectAutoDispatchConfig } from './harness-types'
+import type { AgentSetupSetting } from '../workspace-setup'
 import type { EstimateUnit } from './people-types'
 import { t } from '../i18n'
 
@@ -32,6 +33,13 @@ export interface WatchedProject {
   aiProfile?: 'auto' | 'software' | 'general'
   /** Owner-written markdown every coding agent on this project receives (D25). Config migration 9 writes ''; read it through `resolveProjectConventions`. */
   agentConventions?: string
+  /**
+   * How a new agent workspace is prepared before the agent starts (dependency
+   * install). Missing means `auto`. Read it through `resolveWorkspaceSetup`.
+   * Never exposed on the harness API: a coding agent must not choose the
+   * command Nexus runs.
+   */
+  agentSetup?: AgentSetupSetting
 }
 
 /** The longest project conventions text a project may hold (D25). */

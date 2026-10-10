@@ -1,4 +1,5 @@
 import type {
+  WorkspaceSetupRecord,
   HarnessAttachmentFetch,
   HarnessAttachmentGiven,
   HarnessEmbeddedRuntime,
@@ -26,7 +27,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import type { EventDatabase } from './event-database'
-import { HarnessContextImpl } from './harness/context'
+import { abortAllWorkspaceSetups, abortWorkspaceSetup, HarnessContextImpl } from './harness/context'
 import * as gitWorktree from './harness/git-worktree'
 import * as projectDrift from './harness/project-drift'
 import * as sessions from './harness/sessions'
@@ -165,8 +166,44 @@ export class HarnessService {
     reporting.stopMonitoring(this.ctx, projectId)
   }
 
+  /**
+   * App shutdown: stops monitoring and aborts every workspace setup in flight,
+   * so no installer outlives Nexus.
+   */
   stopAll(): void {
     reporting.stopAll(this.ctx)
+    abortAllWorkspaceSetups(this.ctx)
+  }
+
+  /**
+   * Called on every workspace setup change, so the UI shows setup as it runs.
+   * Wired in main, next to the other harness state notifications.
+   */
+  setWorkspaceSetupListener(listener: ((project: WatchedProject) => void) | null): void {
+    this.ctx.setWorkspaceSetupNotifier(listener)
+  }
+
+  /** Waits for a session's workspace setup and returns its record (the stored record when nothing is running). */
+  async waitForWorkspaceSetup(
+    project: WatchedProject,
+    sessionId: string
+  ): Promise<WorkspaceSetupRecord> {
+    return sessions.waitForWorkspaceSetup(this.ctx, project, sessionId)
+  }
+
+  /** The session's setup record right now, with an interrupted setup read as cancelled. */
+  getWorkspaceSetup(project: WatchedProject, sessionId: string): WorkspaceSetupRecord {
+    return sessions.workspaceSetupRecord(this.ctx, project, sessionId)
+  }
+
+  /** Aborts a session's setup. Session end paths already do this; exposed for the emergency stop. */
+  cancelWorkspaceSetup(sessionId: string): void {
+    abortWorkspaceSetup(this.ctx, sessionId)
+  }
+
+  /** Aborts every workspace setup in flight, for the emergency stop. */
+  cancelAllWorkspaceSetups(): void {
+    abortAllWorkspaceSetups(this.ctx)
   }
 
   getState(project: WatchedProject): HarnessProjectState {

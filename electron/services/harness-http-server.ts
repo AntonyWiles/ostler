@@ -7,7 +7,8 @@ import type {
   LibraryAttachedBy,
   LibraryItemKind,
   PlanningPriority,
-  WatchedProject
+  WatchedProject,
+  WorkspaceSetupRecord
 } from '@shared/nexus-api'
 import type {
   HarnessFilePresenceAction,
@@ -23,6 +24,7 @@ import {
   type TaskAttachmentReader
 } from './task-attachments'
 import { resolveProjectConventions } from './project-conventions'
+import { describeWorkspaceSetup } from '@shared/workspace-setup'
 
 interface RouteContext {
   project: WatchedProject
@@ -39,15 +41,22 @@ interface RouteContext {
   authSessionId: string | null
 }
 
-/** A refusal with its own HTTP status, where a plain error would read as a 400. */
+/**
+ * A refusal with its own HTTP status, where a plain error would read as a 400.
+ * `body`, when given, is the whole response body instead of `{ ok, error }`.
+ */
 class HarnessHttpError extends Error {
   constructor(
     readonly status: number,
-    message: string
+    message: string,
+    readonly body?: Record<string, unknown>
   ) {
     super(message)
   }
 }
+
+/** How long an agent should wait before retrying a work route while its workspace is being prepared. */
+const WORKSPACE_PREPARING_RETRY_SECONDS = 10
 
 /** A route's answer sent as raw bytes instead of the `{ ok, value }` envelope. */
 class RawResponse {
@@ -215,10 +224,13 @@ export class HarnessHttpServer {
       const status =
         error instanceof HarnessHttpError ? error.status : isFolderRequiredError(error) ? 409 : 400
       this.audit(req, endpoint, 'valid', status, project.id)
-      respondJson(res, status, {
-        ok: false,
-        error: error instanceof Error ? error.message : String(error)
-      })
+      respondJson(
+        res,
+        status,
+        error instanceof HarnessHttpError && error.body
+          ? error.body
+          : { ok: false, error: error instanceof Error ? error.message : String(error) }
+      )
     }
   }
 
@@ -388,6 +400,35 @@ export class HarnessHttpServer {
     return conventions ? { projectConventions: conventions } : {}
   }
 
+  /**
+   * The workspace setup record and its text for a session token: what Nexus
+   * did to the workspace before the agent started. Spread into the same
+   * responses as projectConventions. Empty for the bootstrap token.
+   */
+  private setupField(
+    project: WatchedProject,
+    authSessionId: string | null
+  ): { workspace?: { setup: WorkspaceSetupRecord }; workspaceSetupNote?: string } {
+    if (!authSessionId) return {}
+    const setup = this.harnessService.getWorkspaceSetup(project, authSessionId)
+    const note = describeWorkspaceSetup(setup)
+    return { workspace: { setup }, ...(note ? { workspaceSetupNote: note } : {}) }
+  }
+
+  /**
+   * Work routes wait for the workspace: a session whose setup is still running
+   * may not claim, check out files or update. The agent retries after the
+   * number of seconds the body names, and GET /session/:id shows the record.
+   */
+  private requireWorkspaceReady(project: WatchedProject, sessionId: string): void {
+    if (!sessionId) return
+    if (this.harnessService.getWorkspaceSetup(project, sessionId).status !== 'running') return
+    throw new HarnessHttpError(409, 'workspace_preparing', {
+      error: 'workspace_preparing',
+      retryAfterSeconds: WORKSPACE_PREPARING_RETRY_SECONDS
+    })
+  }
+
   private async route(method: string, ctx: RouteContext): Promise<unknown> {
     const { project, segments, query, body, token, authSessionId } = ctx
     const service = this.harnessService
@@ -507,6 +548,7 @@ export class HarnessHttpServer {
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
         throw new Error('Task updates require an active harness session')
       }
+      this.requireWorkspaceReady(project, sessionId)
       // A task cannot become complete independently of its session: the
       // session owns the isolated Git workspace that a human must merge or
       // discard. Finish both atomically so completed work always enters the
@@ -532,6 +574,7 @@ export class HarnessHttpServer {
                 task: completed.nextTask,
                 attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
                 ...this.conventionsField(project, authSessionId),
+                ...this.setupField(project, authSessionId),
                 tokenUnchanged: true,
                 prompt: buildContinuationPrompt(
                   project.id,
@@ -550,7 +593,8 @@ export class HarnessHttpServer {
         return {
           ...result,
           attachments: this.attachmentIndex(project, result, authSessionId),
-          ...this.conventionsField(project, authSessionId)
+          ...this.conventionsField(project, authSessionId),
+          ...this.setupField(project, authSessionId)
         }
       }
       return result
@@ -590,7 +634,13 @@ export class HarnessHttpServer {
       // with a session-scoped token.
       service.touchSessionConnection(project, result.id)
       this.onMutation(project)
-      return service.getState(project).activeSessions.find((session) => session.id === result.id)!
+      // Returns at once: setup may still be running. `workspace.setup` says
+      // where it is; work routes answer 409 until it has finished.
+      const session = service
+        .getState(project)
+        .activeSessions.find((candidate) => candidate.id === result.id)!
+      const note = describeWorkspaceSetup(service.getWorkspaceSetup(project, result.id))
+      return { ...session, ...(note ? { workspaceSetupNote: note } : {}) }
     }
 
     // GET /harness/:projectId/session/:sessionId
@@ -610,13 +660,15 @@ export class HarnessHttpServer {
         session,
         questions,
         ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {}),
-        ...this.conventionsField(project, authSessionId)
+        ...this.conventionsField(project, authSessionId),
+        ...this.setupField(project, authSessionId)
       }
     }
 
     // POST /harness/:projectId/session/:sessionId/update
     if (at('POST', 'session', '*', 'update')) {
       service.touchSessionConnection(project, ownSession(segments[1]))
+      this.requireWorkspaceReady(project, segments[1])
       if (body.done === true) {
         await this.requireWorkEvidence(project, segments[1], parseTaskReport(body.report))
         const completed = service.completeSessionWithAutoContinuation(
@@ -634,6 +686,7 @@ export class HarnessHttpServer {
                 task: completed.nextTask,
                 attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
                 ...this.conventionsField(project, authSessionId),
+                ...this.setupField(project, authSessionId),
                 tokenUnchanged: true,
                 prompt: buildContinuationPrompt(
                   project.id,
@@ -674,6 +727,7 @@ export class HarnessHttpServer {
     // POST /harness/:projectId/files/:action
     if (at('POST', 'files', '*')) {
       service.touchSessionConnection(project, ownSession(str(body.sessionId)))
+      this.requireWorkspaceReady(project, str(body.sessionId))
       service.setFilePresence(
         project,
         str(body.path),
@@ -720,7 +774,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/session/start',
     body: { title: 'string', overview: 'string' },
     description:
-      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit, slotId } — a dedicated branch and worktree from Nexus\'s private control repository. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching the watched project. The workspace has no origin remote, so it cannot push the project\'s default branch. workspace is null for non-Git projects. Only a few sessions can run against a project at once — if this call fails with a "slots ... in use" error, an existing session needs to be merged or discarded first; that is not something you can do yourself, it is a human action from Nexus.'
+      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit, slotId } — a dedicated branch and worktree from Nexus\'s private control repository. Setup of the workspace (usually a dependency install) starts in this call and can take minutes: wait until workspace.setup.status is no longer "running" before you work. While it runs, claim, file and update routes answer 409 with error "workspace_preparing" and retryAfterSeconds; GET /session/:id shows the current setup record. If it ends "failed", the session is ended. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching the watched project. The workspace has no origin remote, so it cannot push the project\'s default branch. workspace is null for non-Git projects. Only a few sessions can run against a project at once — if this call fails with a "slots ... in use" error, an existing session needs to be merged or discarded first; that is not something you can do yourself, it is a human action from Nexus.'
   },
   {
     method: 'GET',
@@ -871,7 +925,7 @@ function buildHelp(projectId: string): unknown {
     '',
     'Projects without a folder: a project can live only in Nexus, with no folder linked. Then POST /session/start, /files/* and /snapshot answer HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
     '',
-    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
+    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Wait until workspace.setup.status is no longer "running" before you work. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
