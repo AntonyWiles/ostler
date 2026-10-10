@@ -39,9 +39,13 @@ const UNMARKED_TEXT = String.raw`(allowed) => {
         for (const value of [1, 2])
           for (const part of new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay }).formatToParts(value))
             if (part.type === 'unit') intlWords.add(part.value)
+    // In either case: the app formats with Windows' region (en-NZ writes "pm"),
+    // which need not match this page's default locale ("PM").
     for (const hour of [9, 21])
       for (const part of new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).formatToParts(new Date(2026, 9, 9, hour)))
-        if (part.type === 'dayPeriod') intlWords.add(part.value)
+        if (part.type === 'dayPeriod')
+          for (const variant of [part.value, part.value.toLowerCase(), part.value.toUpperCase()])
+            intlWords.add(variant)
     for (let day = 0; day < 7; day++) {
       const date = new Date(2026, 9, 4 + day)
       for (const style of ['long', 'short'])
