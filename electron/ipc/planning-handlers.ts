@@ -845,10 +845,8 @@ export function registerPlanningHandlers({
       if (suggestions.some(({ status }) => status !== 'backlog' && status !== 'ready')) {
         throw new Error(t('errors:planningHandlers.aiNextTasksMust'))
       }
-      const approvalLabel = `ai-next:${draft.draftId}`
-      const existingApproval = planningService
-        .listWorkItems(projectId)
-        .filter((item) => item.labels.includes(approvalLabel))
+      // Approving the same draft again returns what it already added.
+      const existingApproval = planningService.listWorkItemsFromDraft(projectId, draft.draftId)
       if (existingApproval.length > 0) {
         return existingApproval
       }
@@ -861,7 +859,7 @@ export function registerPlanningHandlers({
           acceptanceCriteria: suggestion.acceptanceCriteria,
           milestoneId: suggestion.milestoneId,
           status: suggestion.status,
-          labels: ['ai-next-five', approvalLabel]
+          labels: ['ai-next-five']
         })),
         { ...human(), draftId: draft.draftId }
       )

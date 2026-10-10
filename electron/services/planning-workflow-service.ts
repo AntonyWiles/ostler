@@ -188,17 +188,15 @@ export class PlanningWorkflowService {
     projectId: string,
     milestoneId: string | null,
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
-    idempotencyKey: string,
     actor: PlanningActor,
     planRules: string[] = []
   ): PlanningWorkItem[] {
     if (!Array.isArray(phases) || phases.length === 0 || phases.length > 8) {
       throw new Error('An agent plan must contain between one and eight phases')
     }
-    const key = this.requiredText(idempotencyKey, 'Idempotency key', 200)
-    const existing = this.planning
-      .listWorkItems(projectId)
-      .filter((item) => item.labels.includes(key))
+    const existing = actor.draftId
+      ? this.planning.listWorkItemsFromDraft(projectId, actor.draftId)
+      : []
     if (existing.length > 0) return existing
 
     type FlatNode = { node: AIPlanTaskNode; phaseCode: string; phaseName: string }
@@ -234,7 +232,7 @@ export class PlanningWorkflowService {
             milestoneId,
             status: 'backlog',
             priority: node.priority,
-            labels: ['agent-plan-split', key],
+            labels: ['agent-plan-split'],
             acceptanceCriteria: node.acceptanceCriteria,
             taskCode: node.code,
             phaseCode,

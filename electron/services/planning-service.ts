@@ -1343,26 +1343,29 @@ export class PlanningService {
    *
    * Hard caps are enforced here regardless of what the caller claims: at most
    * 8 phases, 12 top-level tasks per phase, 5 subtasks per node per level, 60
-   * total nodes. Creation is idempotent per `idempotencyKey` (typically
-   * `ai-plan-split:<draftId>`) — a duplicate call with the same key and
-   * project returns the previously created items rather than double-creating.
+   * total nodes. Creation is idempotent per draft (`actor.draftId`): a second
+   * call for the same draft returns the items the first one created rather
+   * than creating them again.
    */
   createAgentPlanTasks(
     projectId: string,
     milestoneId: string | null,
     phases: { code: string; name: string; tasks: AIPlanTaskNode[] }[],
-    idempotencyKey: string,
     actor: PlanningActor,
     planRules: string[] = []
   ): PlanningWorkItem[] {
-    return this.workflows.createAgentPlanTasks(
-      projectId,
-      milestoneId,
-      phases,
-      idempotencyKey,
-      actor,
-      planRules
-    )
+    return this.workflows.createAgentPlanTasks(projectId, milestoneId, phases, actor, planRules)
+  }
+
+  /**
+   * The live tasks an AI draft created. Approving a draft twice (a retried
+   * request, a second click) finds them here instead of adding them again;
+   * the draft id is on each task's "created" history, not on a label anyone
+   * sees.
+   */
+  listWorkItemsFromDraft(projectId: string, draftId: string): PlanningWorkItem[] {
+    const ids = new Set(this.activity.workItemIdsCreatedFromDraft(projectId, draftId))
+    return ids.size ? this.listWorkItems(projectId).filter((item) => ids.has(item.id)) : []
   }
   listDecisions(projectId: string): PlanningDecision[] {
     this.requireProject(projectId)

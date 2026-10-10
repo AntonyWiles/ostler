@@ -632,7 +632,7 @@ describe('PlanningService', () => {
     ).not.toThrow()
   })
 
-  it('creates a full agent-plan-split tree, wires dependencies and parents, and is idempotent per key', () => {
+  it('creates a full agent-plan-split tree, wires dependencies and parents, and is idempotent per draft', () => {
     const items = service.createAgentPlanTasks(
       'project-one',
       null,
@@ -690,8 +690,7 @@ describe('PlanningService', () => {
           ]
         }
       ],
-      'ai-plan-split:test-draft',
-      { kind: 'human' }
+      { kind: 'human', draftId: 'test-draft' }
     )
 
     expect(items).toHaveLength(3)
@@ -708,6 +707,8 @@ describe('PlanningService', () => {
     expect(a2.status).toBe('backlog')
     expect(a1.phaseCode).toBe('A')
     expect(a1.phaseName).toBe('Foundation')
+    // The draft that made them is in their history, not on a label people see.
+    expect(a1.labels).toEqual(['agent-plan-split'])
 
     expect(service.isWorkItemEligibleForDispatch('project-one', a1.id)).toBe(false) // has a child
     expect(service.isWorkItemEligibleForDispatch('project-one', a1_1.id)).toBe(true)
@@ -717,8 +718,7 @@ describe('PlanningService', () => {
       'project-one',
       null,
       [{ code: 'A', name: 'Foundation', tasks: [] }],
-      'ai-plan-split:test-draft',
-      { kind: 'human' }
+      { kind: 'human', draftId: 'test-draft' }
     )
     expect(retried.map((item) => item.id).sort()).toEqual(items.map((item) => item.id).sort())
   })
@@ -750,8 +750,7 @@ describe('PlanningService', () => {
           ]
         }
       ],
-      'ai-plan-split:dropped-dep',
-      { kind: 'human' }
+      { kind: 'human', draftId: 'dropped-dep' }
     )
     // B2 was never included in the submitted phases, matching a rejected node.
     expect(items).toHaveLength(1)

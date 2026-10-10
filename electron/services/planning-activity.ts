@@ -210,6 +210,21 @@ export class PlanningActivity {
 
   // ─── Field changes ────────────────────────────────────────────────────────
 
+  /**
+   * The tasks an AI draft created, from the draft id their "created" row
+   * carries: how approving the same draft twice finds what it already added.
+   */
+  workItemIdsCreatedFromDraft(projectId: string, draftId: string): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT work_item_id FROM planning_field_changes
+         WHERE project_id = ? AND field = 'created' AND json_extract(metadata, '$.draftId') = ?
+         ORDER BY at, rowid`
+      )
+      .all(projectId, draftId) as { work_item_id: string }[]
+    return rows.map((row) => row.work_item_id)
+  }
+
   recordChange(
     item: Pick<PlanningWorkItem, 'id' | 'projectId'>,
     field: PlanningChangeField,

@@ -187,11 +187,8 @@ export function registerPlanningWorkflowHandlers({
             .filter((task): task is AIPlanTaskNode => task !== null)
         }))
         .filter((phase) => phase.tasks.length > 0)
-      const idempotencyKey = `ai-plan-split:${taskSplitDraftId}`
       // A replayed approval returns the earlier items; their sources stay as linked then.
-      const replay = planningService
-        .listWorkItems(projectId)
-        .some((item) => item.labels.includes(idempotencyKey))
+      const replay = planningService.listWorkItemsFromDraft(projectId, taskSplitDraftId).length > 0
       // The approved master plan's rules travel into every task's text (D8).
       let planRules: string[] = []
       try {
@@ -206,7 +203,6 @@ export function registerPlanningWorkflowHandlers({
         projectId,
         milestoneId,
         phases,
-        idempotencyKey,
         { ...planningService.humanActor(), draftId: taskSplitDraftId },
         planRules
       )
