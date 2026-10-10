@@ -464,7 +464,9 @@ export function WorkspaceBoundarySection({
                 <Button
                   variant="primary"
                   size="sm"
-                  disabled={exportBusy || workspaceComparisonBusy}
+                  // With nothing waiting, the copy can only fail; the line
+                  // above already says the folder has everything.
+                  disabled={exportBusy || workspaceComparisonBusy || waitingCommits === 0}
                   onClick={() => void exportToCheckout()}
                 >
                   {exportBusy
