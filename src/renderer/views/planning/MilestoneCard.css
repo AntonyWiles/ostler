@@ -193,11 +193,15 @@
 }
 
 .milestone-card__action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-100);
   margin-top: var(--space-100);
 }
 
-.milestone-card__action .ui-button {
-  max-width: 100%;
-  white-space: normal;
-  text-align: start;
+.milestone-card__proposed {
+  margin: 0;
+  padding-inline-start: var(--space-200);
+  border-inline-start: 2px solid var(--color-border);
 }

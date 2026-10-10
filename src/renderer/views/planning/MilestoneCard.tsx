@@ -502,20 +502,30 @@ function AdvisoryActionButton({
     }
   }
 
+  // The button stays a short verb; what it adds is quoted above it, so a long
+  // criterion wraps as text instead of overflowing a one-line button.
   const label =
     action.kind === 'add-task'
-      ? t('tasks:milestoneCard.actionAddTask', { title: action.title })
+      ? t('tasks:milestoneCard.actionAddTask')
       : action.kind === 'add-success-criterion'
-        ? t('tasks:milestoneCard.actionAddSuccessCriterion', { text: action.text })
+        ? t('tasks:milestoneCard.actionAddSuccessCriterion')
         : action.kind === 'add-acceptance-criterion'
-          ? t('tasks:milestoneCard.actionAddAcceptanceCriterion', {
-              text: action.text,
-              title: task?.title ?? ''
-            })
-          : t('tasks:milestoneCard.actionIncludeAndReview', { title: action.title })
+          ? t('tasks:milestoneCard.actionAddAcceptanceCriterion')
+          : t('tasks:milestoneCard.actionIncludeAndReview')
+  const target = action.kind === 'add-acceptance-criterion' ? task?.title : undefined
+  const proposed =
+    action.kind === 'add-task'
+      ? action.title
+      : action.kind === 'include-library-item'
+        ? action.title
+        : action.text
 
   return (
     <div className="milestone-card__action">
+      <p className="milestone-card__proposed">
+        {target && <span className="milestone-card__muted">{target}: </span>}
+        {proposed}
+      </p>
       <Button
         size="sm"
         variant="secondary"
