@@ -604,7 +604,8 @@ function WorkspaceSetupGroup({
       {mode === 'auto' && detected?.kind === 'run' && (
         <p className="nexus-project-settings-muted">
           {t('projects:projectSettingsDialog.setupDetectedCommand', {
-            command: detected.command
+            command: detected.command,
+            file: detected.detectedFrom
           })}
         </p>
       )}

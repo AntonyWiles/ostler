@@ -29,6 +29,26 @@ describe('resolveWorkspaceSetup detection table', () => {
     expect(runCommand(rootFiles)).toBe(command)
   })
 
+  it('restores a .NET solution at the root, by its name', () => {
+    expect(runCommand(['PomodoroDesk.sln', 'README.md', 'src'])).toBe(
+      'dotnet restore "PomodoroDesk.sln"'
+    )
+    expect(runCommand(['My App.slnx'])).toBe('dotnet restore "My App.slnx"')
+    const resolved = resolveWorkspaceSetup(undefined, inputs(['PomodoroDesk.sln']))
+    expect(resolved).toMatchObject({ detectedFrom: 'PomodoroDesk.sln' })
+  })
+
+  it('restores a lone .NET project when there is no solution, and prefers the solution', () => {
+    expect(runCommand(['Timer.csproj'])).toBe('dotnet restore "Timer.csproj"')
+    expect(runCommand(['Timer.fsproj'])).toBe('dotnet restore "Timer.fsproj"')
+    expect(runCommand(['Timer.csproj', 'Timer.sln'])).toBe('dotnet restore "Timer.sln"')
+  })
+
+  it('runs nothing for a .NET repository whose solution does not exist yet', () => {
+    // The first task usually creates the solution; a restore before it fails.
+    expect(runCommand(['README.md', '.gitignore'])).toBeNull()
+  })
+
   it('uses Yarn Classic flags for yarn.lock without Berry markers', () => {
     expect(runCommand(['yarn.lock'])).toBe('yarn install --frozen-lockfile')
   })

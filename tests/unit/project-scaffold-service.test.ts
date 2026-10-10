@@ -75,6 +75,23 @@ describe('ProjectScaffoldService.createProject', () => {
     )
   })
 
+  it('writes a .NET .gitignore that keeps build output out of Git', async () => {
+    await service.createProject({
+      ...base,
+      folder: {
+        kind: 'new',
+        parentPath: tempDir,
+        folderName: 'timer',
+        initGit: false,
+        addReadme: false,
+        gitignore: 'dotnet',
+        initialCommit: false
+      }
+    })
+    const ignored = fs.readFileSync(path.join(tempDir, 'timer', '.gitignore'), 'utf8').split('\n')
+    expect(ignored).toEqual(expect.arrayContaining(['bin/', 'obj/', '.vs/']))
+  })
+
   it('refuses a missing name, a missing folder and a file, registering nothing', async () => {
     const file = path.join(tempDir, 'notes.txt')
     fs.writeFileSync(file, 'x')

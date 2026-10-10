@@ -154,7 +154,7 @@ export interface ProjectRemoval {
 
 // ─── New Project Types ──────────────────────────────────────────────────────
 
-export type NewProjectGitignoreTemplate = 'none' | 'general' | 'node' | 'python'
+export type NewProjectGitignoreTemplate = 'none' | 'general' | 'node' | 'python' | 'dotnet'
 
 /**
  * Where a new project lives (D4): only in Nexus (`null`), in a folder that

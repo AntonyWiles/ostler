@@ -68,6 +68,12 @@ const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[]
     get label() {
       return t('projects:newProjectWizard.python')
     }
+  },
+  {
+    value: 'dotnet',
+    get label() {
+      return t('projects:newProjectWizard.dotnet')
+    }
   }
 ]
 

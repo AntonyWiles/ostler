@@ -27,10 +27,13 @@ export type ResolvedSetup =
   | { kind: 'run'; command: string; source: 'detected' | 'custom'; detectedFrom?: string }
 
 interface DetectorRow {
-  /** The lockfile whose presence at the root selects this row. */
-  file: string
-  /** The command for this lockfile, or null when this row does not apply. */
-  command(inputs: SetupInputs): string | null
+  /**
+   * The root file whose presence selects this row: a lockfile's exact name,
+   * or a pattern for a family of files (a .NET solution has any name).
+   */
+  file: string | RegExp
+  /** The command for the matched file, or null when this row does not apply. */
+  command(inputs: SetupInputs, file: string): string | null
 }
 
 /** Yarn Berry (2+) is identified by `.yarnrc.yml` or a `packageManager` pin of yarn@2 or later. */
@@ -41,12 +44,15 @@ function isYarnBerry(inputs: SetupInputs): boolean {
 }
 
 /**
- * Lockfile detection, first matching row wins. Order matters only when a
- * project has several lockfiles: the earlier row names the one Nexus uses.
- * Two rows share `yarn.lock` and split it by Yarn generation: Berry's flag
- * is `--immutable`, Classic's is `--frozen-lockfile`, and each row returns
- * null for the other generation. Rust and Go need no row: they fetch
- * dependencies when they build. Anything else uses `custom`.
+ * Detection, first matching row wins. Order matters only when a project has
+ * several candidates: the earlier row names the one Nexus uses. Two rows
+ * share `yarn.lock` and split it by Yarn generation: Berry's flag is
+ * `--immutable`, Classic's is `--frozen-lockfile`, and each row returns null
+ * for the other generation. .NET restores the solution at the root, or the
+ * project when there is no solution; a repository with neither yet (one
+ * whose first task creates them) runs nothing rather than a restore that
+ * fails. Rust and Go need no row: they fetch dependencies when they build.
+ * Anything else uses `custom`.
  */
 const DETECTORS: readonly DetectorRow[] = [
   { file: 'pnpm-lock.yaml', command: () => 'pnpm install --frozen-lockfile' },
@@ -62,8 +68,17 @@ const DETECTORS: readonly DetectorRow[] = [
   },
   { file: 'package-lock.json', command: () => 'npm ci' },
   { file: 'npm-shrinkwrap.json', command: () => 'npm ci' },
-  { file: 'uv.lock', command: () => 'uv sync --frozen' }
+  { file: 'uv.lock', command: () => 'uv sync --frozen' },
+  { file: /\.slnx?$/i, command: (_inputs, file) => `dotnet restore "${file}"` },
+  { file: /\.(?:cs|fs|vb)proj$/i, command: (_inputs, file) => `dotnet restore "${file}"` }
 ]
+
+/** The root file a row matches, if any. Patterns take the first name in sorted order. */
+function matchRow(row: DetectorRow, rootFiles: string[]): string | undefined {
+  if (typeof row.file === 'string') return rootFiles.includes(row.file) ? row.file : undefined
+  const pattern = row.file
+  return [...rootFiles].sort().find((name) => pattern.test(name))
+}
 
 /** Resolves what runs for a project. Missing setting means `auto`. */
 export function resolveWorkspaceSetup(
@@ -77,9 +92,10 @@ export function resolveWorkspaceSetup(
     return { kind: 'run', command, source: 'custom' }
   }
   for (const row of DETECTORS) {
-    if (!inputs.rootFiles.includes(row.file)) continue
-    const command = row.command(inputs)
-    if (command) return { kind: 'run', command, source: 'detected', detectedFrom: row.file }
+    const file = matchRow(row, inputs.rootFiles)
+    if (!file) continue
+    const command = row.command(inputs, file)
+    if (command) return { kind: 'run', command, source: 'detected', detectedFrom: file }
   }
   return { kind: 'none', reason: 'no-lockfile' }
 }

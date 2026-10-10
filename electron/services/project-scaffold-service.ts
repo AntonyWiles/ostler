@@ -55,6 +55,22 @@ const GITIGNORE_TEMPLATES: Record<Exclude<NewProjectGitignoreTemplate, 'none'>, 
     '.DS_Store',
     'Thumbs.db',
     ''
+  ].join('\n'),
+  // C#, F# and VB on .NET, with Visual Studio: build output never belongs in
+  // Git, and an agent's rescue commit takes whatever is not ignored.
+  dotnet: [
+    'bin/',
+    'obj/',
+    '.vs/',
+    '*.user',
+    '*.suo',
+    'TestResults/',
+    'publish/',
+    '*.log',
+    '.env',
+    '.DS_Store',
+    'Thumbs.db',
+    ''
   ].join('\n')
 }
 
