@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { SHORTCUTS, useShortcuts, type ShortcutHandlers } from '@renderer/navigation/shortcuts'
+import {
+  SHORTCUTS,
+  resolveShortcut,
+  useShortcuts,
+  type ShortcutHandlers
+} from '@renderer/navigation/shortcuts'
 
 function Harness({ handlers, dialog = false }: { handlers: ShortcutHandlers; dialog?: boolean }) {
   useShortcuts(handlers)
@@ -93,6 +98,45 @@ describe('useShortcuts', () => {
     fireEvent.keyDown(getByRole('button'), { key: 'g' })
     fireEvent.keyDown(getByRole('button'), { key: 'i' })
     expect(goInbox).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives a key to the project when both the app and the project handle it', () => {
+    // The shell mounts before a project opens, so its listener comes first.
+    // Ctrl+N in a project used to open the app's quick add, which files the
+    // task in whichever project was used last (found by the GUI monkey).
+    function Project({ handlers }: { handlers: ShortcutHandlers }) {
+      useShortcuts(handlers, 'project')
+      return null
+    }
+    const appNewTask = vi.fn()
+    const projectNewTask = vi.fn()
+    const { getByRole, rerender } = render(<Harness handlers={{ 'new-task': appNewTask }} />)
+    rerender(
+      <>
+        <Harness handlers={{ 'new-task': appNewTask }} />
+        <Project handlers={{ 'new-task': projectNewTask }} />
+      </>
+    )
+    fireEvent.keyDown(getByRole('button'), { key: 'n', ctrlKey: true })
+    expect(projectNewTask).toHaveBeenCalledTimes(1)
+    expect(appNewTask).not.toHaveBeenCalled()
+
+    // Without a project, the app's handler runs.
+    rerender(<Harness handlers={{ 'new-task': appNewTask }} />)
+    fireEvent.keyDown(getByRole('button'), { key: 'n', ctrlKey: true })
+    expect(appNewTask).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes punctuation in its stride: "*", "(", "+" and "\\" never throw', () => {
+    // The key used to go into a regular expression, so typing a Markdown
+    // bullet anywhere in the app threw "Invalid regular expression".
+    expect(resolveShortcut(new KeyboardEvent('keydown', { key: '*' }), null)).toBeNull()
+    for (const key of ['(', ')', '+', '[', '\\', '|', '.', '$', '^']) {
+      expect(() => resolveShortcut(new KeyboardEvent('keydown', { key }), null)).not.toThrow()
+    }
+    expect(resolveShortcut(new KeyboardEvent('keydown', { key: 'g' }), null)).toEqual({
+      pending: 'g'
+    })
   })
 
   it('holds the whole information-architecture table, one entry per id', () => {

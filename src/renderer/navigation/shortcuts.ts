@@ -111,13 +111,15 @@ export function resolveShortcut(
     }
     if (matchesChord(event, parseChord(entry.keys))) return { id: entry.id as ShortcutId, index: 0 }
   }
-  // A bare letter that starts a sequence.
+  // A bare letter that starts a sequence. Compared as text: the key is
+  // whatever was typed, and "*" or "(" in a pattern would throw.
   if (!event.ctrlKey && !event.metaKey && !event.altKey) {
     const key = event.key.toLowerCase()
+    if (!/^[a-z]$/.test(key)) return null
     const starts = (SHORTCUTS as readonly ShortcutDefinition[]).some(
-      (entry) => !entry.since && new RegExp(`^${key} then `, 'i').test(entry.keys)
+      (entry) => !entry.since && entry.keys.toLowerCase().startsWith(`${key} then `)
     )
-    if (/^[a-z]$/.test(key) && starts) return { pending: key }
+    if (starts) return { pending: key }
   }
   return null
 }
@@ -136,18 +138,27 @@ interface Registration {
 const registrations: Registration[] = []
 
 /**
+ * Which registration runs a shortcut: the most specific one with a handler
+ * for it (a project's over the app's; among equals, the latest). The one rule
+ * for a key press and for the menu alike.
+ */
+function chooseRegistration(id: ShortcutId): Registration | null {
+  let chosen: Registration | null = null
+  for (const registration of registrations) {
+    if (!registration.handlers.current[id]) continue
+    if (!chosen || registration.rank >= chosen.rank) chosen = registration
+  }
+  return chosen
+}
+
+/**
  * Runs a shortcut's handler as if its key were pressed, for the application
  * menu and the title bar's menu (P8.2): the project's handler if a project
  * registered one, else the app's. A menu choice is deliberate, so it runs
  * even while focus is in a text field. Returns whether anything handled it.
  */
 export function runShortcut(id: ShortcutId, index = 0): boolean {
-  let chosen: Registration | null = null
-  for (const registration of registrations) {
-    if (!registration.handlers.current[id]) continue
-    if (!chosen || registration.rank >= chosen.rank) chosen = registration
-  }
-  const handler = chosen?.handlers.current[id]
+  const handler = chooseRegistration(id)?.handlers.current[id]
   if (!handler) return false
   handler(index)
   return true
@@ -162,12 +173,15 @@ export function runShortcut(id: ShortcutId, index = 0): boolean {
 export function useShortcuts(handlers: ShortcutHandlers, scope: ShortcutScope = 'app'): void {
   const latest = useRef(handlers)
   latest.current = handlers
+  const own = useRef<Registration | null>(null)
 
   useEffect(() => {
     const registration: Registration = { rank: scope === 'project' ? 1 : 0, handlers: latest }
     registrations.push(registration)
+    own.current = registration
     return () => {
       registrations.splice(registrations.indexOf(registration), 1)
+      if (own.current === registration) own.current = null
     }
   }, [scope])
 
@@ -187,6 +201,10 @@ export function useShortcuts(handlers: ShortcutHandlers, scope: ShortcutScope = 
       }
       const handler = latest.current[result.id]
       if (!handler) return
+      // Every caller's listener hears the key. Only the registration the menu
+      // would choose runs it: Ctrl+N in a project is that project's quick add,
+      // whichever listener happened to be added first.
+      if (own.current && chooseRegistration(result.id) !== own.current) return
       const entry = shortcut(result.id)
       if (typing && !entry.allowInText) return
       if (inDialog && !entry.allowInDialog) return
