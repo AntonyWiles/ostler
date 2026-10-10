@@ -64,6 +64,11 @@
   --z-toast: 400;
   --z-tooltip: 500;
   --app-statusbar-height: 30px;
+
+  /* Text on a colour people or labels chose: pure black or white, whichever
+     reads better. One of the two reaches at least 4.58:1 on any colour. */
+  --color-on-fill-light: #ffffff;
+  --color-on-fill-dark: #000000;
 }
 
 /* ─── Density ────────────────────────────────────────────────────────────── */

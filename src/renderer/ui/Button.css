@@ -110,13 +110,15 @@
   border-color: transparent;
 }
 
-/* Loading keeps the label in place (so the width holds) but invisible. */
+/* Loading keeps the label in place (so the width holds) but invisible. Not
+   `visibility: hidden`: that also takes the label out of the accessibility
+   tree, leaving a screen reader on a nameless button just after pressing it. */
 .ui-button.is-loading {
   cursor: progress;
 }
 
 .ui-button.is-loading .ui-button__content {
-  visibility: hidden;
+  opacity: 0;
 }
 
 .ui-button__spinner {

@@ -1,5 +1,6 @@
 import { initialsFromName } from '@shared/people'
 import { cx } from './cx'
+import { relativeLuminance } from './theme/accent'
 import './Avatar.css'
 
 export interface AvatarProps {
@@ -25,14 +26,28 @@ export function paletteIndex(name: string): number {
   return (hash % PALETTE_SIZE) + 1
 }
 
+/**
+ * Above this luminance black initials contrast more than white ones; below it,
+ * white. With pure black and white, the better of the two reaches 4.58:1 on
+ * any colour, so a person's colour never makes their initials unreadable.
+ */
+const DARK_INK_ABOVE = 0.179
+
+/** Which ink a `#rrggbb` colour needs; null for a token, which brings its own. */
+export function avatarInk(color: string | undefined): 'light' | 'dark' | null {
+  if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return null
+  return relativeLuminance(color) > DARK_INK_ABOVE ? 'dark' : 'light'
+}
+
 /** Initials on a colour. */
 export function Avatar({ name, color, initials: shown, size = 'md', className }: AvatarProps) {
+  const ink = avatarInk(color)
   return (
     <span
       role="img"
       aria-label={name}
       title={name}
-      className={cx('ui-avatar', `ui-avatar--${size}`, className)}
+      className={cx('ui-avatar', `ui-avatar--${size}`, ink && `ui-avatar--ink-${ink}`, className)}
       style={{ background: color ?? `var(--chart-${paletteIndex(name)})` }}
     >
       <span aria-hidden="true">{shown || initials(name)}</span>

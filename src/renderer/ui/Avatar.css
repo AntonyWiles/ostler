@@ -13,6 +13,15 @@
   user-select: none;
 }
 
+/* Initials on a person's own colour: black or white by its luminance (Avatar.tsx). */
+.ui-avatar--ink-light {
+  color: var(--color-on-fill-light);
+}
+
+.ui-avatar--ink-dark {
+  color: var(--color-on-fill-dark);
+}
+
 .ui-avatar--sm {
   width: var(--space-500);
   height: var(--space-500);
