@@ -3,6 +3,8 @@ import React from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import type {
   CreatePlanningWorkItemInput,
+  PlanningWorkItemBatchRow,
+  Result,
   PlanningPriority,
   PlanningWorkItem,
   PlanningWorkItemStatus,
@@ -33,6 +35,15 @@ const splitList = (text: string, separator: string) =>
     .split(separator)
     .map((entry) => entry.trim())
     .filter(Boolean)
+
+/** A list the person typed row by row: trimmed, blank rows dropped. */
+const trimmedList = (entries: string[]) => entries.map((entry) => entry.trim()).filter(Boolean)
+
+/** The fields a subtask takes when it is created with the others. */
+export type SubtaskFields = Pick<
+  CreatePlanningWorkItemInput,
+  'assigneeId' | 'startDate' | 'targetDate' | 'estimate' | 'dependencyIds'
+>
 
 /**
  * Changing planning records: creating any of them from the create form, and
@@ -107,7 +118,8 @@ export function useWorkItemActions(
           name: createForm.milestoneName,
           outcome: createForm.milestoneOutcome,
           goalId: createForm.milestoneGoalId || null,
-          targetDate: createForm.milestoneTargetDate || null
+          targetDate: createForm.milestoneTargetDate || null,
+          successCriteria: trimmedList(createForm.milestoneCriteria)
         })
         assertResult(result)
         await recordBriefCreation('milestone', result.value.id)
@@ -131,7 +143,12 @@ export function useWorkItemActions(
           priority: createForm.itemPriority,
           labels: splitList(createForm.itemLabels, ','),
           acceptanceCriteria: splitList(createForm.itemCriteria, '\n'),
-          autoQueue: createForm.itemAutoQueue
+          autoQueue: createForm.itemAutoQueue,
+          assigneeId: createForm.itemAssigneeId,
+          startDate: createForm.itemStartDate || null,
+          targetDate: createForm.itemTargetDate || null,
+          estimate: createForm.itemEstimate,
+          dependencyIds: createForm.itemDependencyIds
         })
         assertResult(result)
       }
@@ -376,14 +393,16 @@ export function useWorkItemActions(
     parent: PlanningWorkItem,
     title: string,
     subtaskPhaseNumber: number,
-    subtaskPhaseName: string
+    subtaskPhaseName: string,
+    fields: SubtaskFields = {}
   ): Promise<PlanningWorkItem | null> =>
     (await runBusy(t('tasks:useWorkItemActions.couldntAddSubtaskTry'), async () => {
       const result = await window.nexusAPI.createPlanningWorkItem(parent.projectId, {
         title,
         parentWorkItemId: parent.id,
         subtaskPhaseNumber,
-        subtaskPhaseName
+        subtaskPhaseName,
+        ...fields
       })
       assertResult(result)
       setWorkItems((current) => [result.value, ...current])
@@ -393,6 +412,35 @@ export function useWorkItemActions(
   const removeFromBoard = (item: PlanningWorkItem) => {
     setWorkItems((current) => current.filter((candidate) => candidate.id !== item.id))
     if (drawer.selectedWorkItemId === item.id) drawer.closeWorkItem()
+  }
+
+  /** The plan grid's rows, checked without writing: every refused row, or none. */
+  const checkPlanWorkItems = (rows: PlanningWorkItemBatchRow[]) =>
+    window.nexusAPI.checkPlanningWorkItemBatch(projectId, rows)
+
+  /**
+   * Creates a whole plan in one call (the plan grid's Create). Returns the
+   * created tasks, or the refusal, which creates nothing. The caller owns the
+   * dialog's busy and error state.
+   */
+  const createPlanWorkItems = async (
+    rows: PlanningWorkItemBatchRow[]
+  ): Promise<Result<PlanningWorkItem[]>> => {
+    const result = await window.nexusAPI.createPlanningWorkItemBatch(projectId, rows)
+    if (result.ok) {
+      setWorkItems((current) => [...result.value, ...current])
+      await loadPlanning()
+    }
+    return result
+  }
+
+  /** Undo for a plan: every task it created goes to the recycle bin in one step. */
+  const undoPlanWorkItems = async (items: PlanningWorkItem[]) => {
+    for (const item of items) {
+      const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+      if (result.ok) removeFromBoard(item)
+    }
+    await loadPlanning()
   }
 
   /** Undo for delete and archive: restores the item and puts it back on the Board. */
@@ -514,6 +562,9 @@ export function useWorkItemActions(
     rescheduleWorkItem,
     quickAddWorkItem,
     createSubtask,
+    checkPlanWorkItems,
+    createPlanWorkItems,
+    undoPlanWorkItems,
     deleteWorkItem,
     deleteWorkItems,
     archiveWorkItem,

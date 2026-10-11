@@ -33,6 +33,7 @@ import type { EventDatabase } from '../services/event-database'
 import type { GitReaderService } from '../services/git-reader'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
+import { batchRowsFrom, checkWorkItemBatch, createWorkItemBatch } from '../services/planning-batch'
 import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
 import {
   archiveWorkItem,
@@ -207,6 +208,15 @@ export function registerPlanningHandlers({
       notifyPlanningChanged(project)
       return workItem
     }
+  )
+  // A whole plan from the plan grid: one transaction, refused as a whole.
+  projectIpc(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM_BATCH, (project, rows: unknown) => {
+    const workItems = createWorkItemBatch(planningService, project.id, batchRowsFrom(rows), human())
+    notifyPlanningChanged(project)
+    return workItems
+  })
+  projectIpc(IPC_CHANNELS.CHECK_PLANNING_WORK_ITEM_BATCH, (project, rows: unknown) =>
+    checkWorkItemBatch(planningService, project.id, batchRowsFrom(rows), human())
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,

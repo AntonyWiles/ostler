@@ -122,6 +122,8 @@ import type {
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
+  PlanningWorkItemBatchRow,
+  PlanningWorkItemBatchRowError,
   HarnessTaskPlanningUpdate,
   PlanningBlocker,
   PlanningBlockerWithWorkItem,
@@ -322,6 +324,8 @@ export const IPC_CHANNELS = {
   GET_PLANNING_PROJECT_METRICS: 'nexus:get-planning-project-metrics',
   GET_PROJECT_REPORT: 'nexus:get-project-report',
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
+  CREATE_PLANNING_WORK_ITEM_BATCH: 'nexus:create-planning-work-item-batch',
+  CHECK_PLANNING_WORK_ITEM_BATCH: 'nexus:check-planning-work-item-batch',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
   DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
   ARCHIVE_PLANNING_WORK_ITEM: 'nexus:archive-planning-work-item',
@@ -918,6 +922,19 @@ export interface NexusAPI {
     projectId: string,
     input: CreatePlanningWorkItemInput
   ): Promise<Result<PlanningWorkItem>>
+  /**
+   * Creates every task of a plan in one transaction: any refused row creates
+   * nothing, and the error names the first refusal.
+   */
+  createPlanningWorkItemBatch(
+    projectId: string,
+    rows: PlanningWorkItemBatchRow[]
+  ): Promise<Result<PlanningWorkItem[]>>
+  /** Checks a plan without writing: every refused row, or an empty list when it would be created. */
+  checkPlanningWorkItemBatch(
+    projectId: string,
+    rows: PlanningWorkItemBatchRow[]
+  ): Promise<Result<PlanningWorkItemBatchRowError[]>>
   updatePlanningWorkItem(
     workItemId: string,
     updates: UpdatePlanningWorkItemInput

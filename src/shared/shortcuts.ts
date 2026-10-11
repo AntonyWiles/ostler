@@ -93,6 +93,20 @@ export const SHORTCUTS = [
   { id: 'project-view', keys: 'Ctrl+1–9', group: 'project' },
   { id: 'next-task', keys: 'J', group: 'tasks' },
   { id: 'open-task', keys: 'Enter', group: 'tasks' },
+  {
+    id: 'plan-indent',
+    keys: 'Alt+Shift+→',
+    group: 'tasks',
+    allowInText: true,
+    allowInDialog: true
+  },
+  {
+    id: 'plan-outdent',
+    keys: 'Alt+Shift+←',
+    group: 'tasks',
+    allowInText: true,
+    allowInDialog: true
+  },
   { id: 'select-task', keys: 'X', group: 'tasks' },
   { id: 'edit-title', keys: 'E', group: 'tasks' },
   { id: 'delete-task', keys: 'Delete', group: 'tasks' },

@@ -21,7 +21,7 @@ import { useProjectActions } from '../../components/ProjectActions'
 import { useQuickAdd } from '../../components/quick-add/QuickAddProvider'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Button, EmptyState, InlineAlert, Spinner, Tabs, useToast, type MenuEntry } from '../../ui'
-import { FileDown, FileSpreadsheet, FolderKanban, Printer } from '../../ui/icons'
+import { FileDown, FileSpreadsheet, FolderKanban, Plus, Printer } from '../../ui/icons'
 import type { ViewOutput } from '../../navigation/view-props'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
@@ -100,6 +100,7 @@ const CreateRecordModal = lazyNamed(
   () => import('../planning/CreateRecordModal'),
   'CreateRecordModal'
 )
+const PlanGridDialog = lazyNamed(() => import('../planning/PlanGridDialog'), 'PlanGridDialog')
 const LiveTranscriptModal = lazyNamed(
   () => import('../planning/LiveTranscriptModal'),
   'LiveTranscriptModal'
@@ -265,6 +266,21 @@ function Workspace({
     )
   }, [requestedNewTask, routeView])
 
+  // ?planTasks=1 is how the command palette opens the plan grid in this project.
+  const requestedPlanTasks = searchParams.get('planTasks')
+  useEffect(() => {
+    if (!requestedPlanTasks || here?.kind !== 'project' || routeView === null) return
+    ws.setPlanGridOpen(true)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('planTasks')
+        return next
+      },
+      { replace: true }
+    )
+  }, [requestedPlanTasks, routeView])
+
   useShortcuts(
     {
       'project-view': (index) => {
@@ -298,6 +314,12 @@ function Workspace({
       icon: entry.icon,
       onSelect: () => setView(entry.id)
     })),
+    { type: 'separator' as const },
+    {
+      label: t('navigation:projectWorkspace.planTasks'),
+      icon: Plus,
+      onSelect: () => ws.setPlanGridOpen(true)
+    },
     { type: 'separator' as const },
     ...actions.items(project, ['settings', 'template']),
     { type: 'separator' as const },
@@ -405,6 +427,7 @@ function Workspace({
 
       <Suspense fallback={null}>
         {ws.createMode && <CreateRecordModal ws={ws} selectedProject={project} />}
+        {ws.planGridOpen && <PlanGridDialog ws={ws} project={project} />}
         {ws.aiDraft && <AiBreakdownDialog ws={ws} />}
         {ws.aiDecisionDraft && <AiDecisionDialog ws={ws} />}
         {planAndSplit && ws.agentPlanGoal && <AgentPlanWizard ws={ws} />}

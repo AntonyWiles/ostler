@@ -58,6 +58,13 @@ interface Chord {
   key: string
 }
 
+/** Key names a shortcut writes as a symbol, as the event names them. */
+const KEY_NAMES: Record<string, string> = {
+  Esc: 'escape',
+  '→': 'arrowright',
+  '←': 'arrowleft'
+}
+
 function parseChord(keys: string): Chord {
   const parts = keys.split(/\+(?!$)/)
   const key = parts[parts.length - 1]
@@ -65,7 +72,7 @@ function parseChord(keys: string): Chord {
     ctrl: parts.includes('Ctrl'),
     shift: parts.includes('Shift'),
     alt: parts.includes('Alt'),
-    key: key === 'Esc' ? 'escape' : key.toLowerCase()
+    key: KEY_NAMES[key] ?? key.toLowerCase()
   }
 }
 
@@ -73,8 +80,8 @@ function matchesChord(event: KeyboardEvent, chord: Chord): boolean {
   const ctrl = event.ctrlKey || event.metaKey
   if (ctrl !== chord.ctrl || event.altKey !== chord.alt) return false
   // Shift is part of how some keys are typed ("?"), so only a letter chord
-  // insists on it either way.
-  if (/^[a-z]$/.test(chord.key) && event.shiftKey !== chord.shift) return false
+  // insists on it either way, unless the chord names Shift itself (Alt+Shift+→).
+  if ((chord.shift || /^[a-z]$/.test(chord.key)) && event.shiftKey !== chord.shift) return false
   return event.key.toLowerCase() === chord.key
 }
 

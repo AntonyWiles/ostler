@@ -214,6 +214,30 @@ export interface CreatePlanningWorkItemInput {
   subtaskPhaseName?: string
 }
 
+/** The fields a task in a batch can refuse about, so a plan grid can mark that cell. */
+export type PlanningRefusedField = 'dueDate' | 'dependencyIds' | 'parentWorkItemId'
+
+/**
+ * One task in a batch (the plan grid's rows, `POST /work-items/batch`). The
+ * refs name other rows of the same batch: `parentRef` makes a subtask,
+ * `dependencyRefs` the rows it waits on, `milestoneRef` a milestone named in
+ * the batch. A row may also name existing tasks and milestones by id.
+ */
+export interface PlanningWorkItemBatchRow extends CreatePlanningWorkItemInput {
+  /** A short name for this row: letters, digits, - or _. */
+  ref?: string
+  milestoneRef?: string
+  parentRef?: string
+  dependencyRefs?: string[]
+}
+
+/** Why one row of a batch was refused. `index` is -1 when the batch itself is malformed. */
+export interface PlanningWorkItemBatchRowError {
+  index: number
+  field: PlanningRefusedField | null
+  message: string
+}
+
 export type UpdatePlanningWorkItemInput = Partial<
   Pick<
     PlanningWorkItem,

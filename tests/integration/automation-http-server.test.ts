@@ -617,6 +617,151 @@ describe('automation-http-server.ts planning routes', () => {
     const body = await json<{ ok: boolean; error: string }>(response)
     expect(body.error).toContain('another project')
   })
+
+  describe('task and milestone fields, and plan batches (R1.1)', () => {
+    it('creates a task with every field the New task form sets in one call', async () => {
+      const milestone = planning.createMilestone(project.id, { name: 'Launch' })
+      const parent = planning.createWorkItem(
+        project.id,
+        { title: 'Build the page' },
+        { kind: 'human' }
+      )
+      // A subtask may only wait on its siblings in the same phase.
+      const dependency = planning.createWorkItem(
+        project.id,
+        {
+          title: 'Write the brief',
+          parentWorkItemId: parent.id,
+          subtaskPhaseNumber: 2,
+          subtaskPhaseName: 'Review'
+        },
+        { kind: 'human' }
+      )
+      const response = await call('POST', `/automation/${project.id}/work-items`, {
+        title: 'Review the page',
+        description: 'Before the launch',
+        status: 'ready',
+        priority: 'high',
+        milestoneId: milestone.id,
+        labels: ['review'],
+        acceptanceCriteria: ['Copy is approved'],
+        dependencyIds: [dependency.id],
+        startDate: '2026-10-01',
+        targetDate: '2026-10-05',
+        assigneeId: null,
+        estimate: 2.5,
+        parentWorkItemId: parent.id,
+        subtaskPhaseNumber: 2,
+        subtaskPhaseName: 'Review'
+      })
+      expect(response.status).toBe(200)
+      const body = await json<{ ok: boolean; value: Record<string, unknown> }>(response)
+      expect(body.value).toMatchObject({
+        title: 'Review the page',
+        milestoneId: milestone.id,
+        priority: 'high',
+        labels: ['review'],
+        acceptanceCriteria: ['Copy is approved'],
+        dependencyIds: [dependency.id],
+        startDate: '2026-10-01',
+        targetDate: '2026-10-05',
+        estimate: 2.5,
+        parentWorkItemId: parent.id,
+        subtaskPhaseNumber: 2,
+        subtaskPhaseName: 'Review'
+      })
+    })
+
+    it('refuses a start date after the due date on the create route with the app wording', async () => {
+      const response = await call('POST', `/automation/${project.id}/work-items`, {
+        title: 'Backwards',
+        startDate: '2026-10-09',
+        targetDate: '2026-10-01'
+      })
+      expect(response.status).toBe(400)
+      const body = await json<{ ok: boolean; error: string }>(response)
+      expect(body.error).toBe('The start date is after the due date')
+      expect(planning.listWorkItems(project.id).map((item) => item.title)).not.toContain(
+        'Backwards'
+      )
+    })
+
+    it('creates a milestone with its success criteria', async () => {
+      const response = await call('POST', `/automation/${project.id}/milestones`, {
+        name: 'Sea trials',
+        targetDate: '2026-09-30',
+        successCriteria: ['The first trial completes without critical findings']
+      })
+      expect(response.status).toBe(200)
+      const body = await json<{ ok: boolean; value: { successCriteria: string[] } }>(response)
+      expect(body.value.successCriteria).toEqual([
+        'The first trial completes without critical findings'
+      ])
+      expect(planning.listMilestones(project.id)[0].successCriteria).toEqual([
+        'The first trial completes without critical findings'
+      ])
+    })
+
+    it('creates a whole plan in one call, with subtasks, dependencies and a milestone', async () => {
+      const milestone = planning.createMilestone(project.id, { name: 'Launch' })
+      const response = await call('POST', `/automation/${project.id}/work-items/batch`, {
+        items: [
+          { ref: 'design', title: 'Design', milestoneId: milestone.id },
+          { ref: 'build', title: 'Build', dependencyRefs: ['design'] },
+          { ref: 'tests', title: 'Tests', parentRef: 'build' }
+        ]
+      })
+      expect(response.status).toBe(200)
+      const body = await json<{ ok: boolean; value: Array<{ id: string; title: string }> }>(
+        response
+      )
+      expect(body.value.map((item) => item.title)).toEqual(['Design', 'Build', 'Tests'])
+      const [design, build, tests] = body.value
+      expect(planning.getWorkItem(build.id).dependencyIds).toEqual([design.id])
+      expect(planning.getWorkItem(tests.id)).toMatchObject({
+        parentWorkItemId: build.id,
+        milestoneId: null
+      })
+      expect(planning.listWorkItems(project.id)).toHaveLength(3)
+    })
+
+    it('refuses a batch with one bad row and creates nothing, naming the row', async () => {
+      const response = await call('POST', `/automation/${project.id}/work-items/batch`, {
+        items: [
+          { title: 'Fine' },
+          { title: 'Backwards', startDate: '2026-10-09', targetDate: '2026-10-01' }
+        ]
+      })
+      expect(response.status).toBe(400)
+      expect(planning.listWorkItems(project.id)).toHaveLength(0)
+    })
+
+    it('checks a plan with ?dryRun=1 and writes nothing', async () => {
+      const response = await call('POST', `/automation/${project.id}/work-items/batch?dryRun=1`, {
+        items: [
+          { ref: 'a', title: 'A', dependencyRefs: ['b'] },
+          { ref: 'b', title: 'B', dependencyRefs: ['a'] }
+        ]
+      })
+      expect(response.status).toBe(200)
+      const body = await json<{
+        ok: boolean
+        value: { valid: boolean; errors: Array<{ index: number; message: string }> }
+      }>(response)
+      expect(body.value.valid).toBe(false)
+      expect(body.value.errors.length).toBeGreaterThan(0)
+      expect(planning.listWorkItems(project.id)).toHaveLength(0)
+    })
+
+    it('lists the plan route in /help with the batch rules', async () => {
+      const response = await call('GET', `/automation/${project.id}/help`)
+      const body = await json<{ value: { routes: Array<{ path: string; description: string }> } }>(
+        response
+      )
+      const route = body.value.routes.find((entry) => entry.path === '/work-items/batch')
+      expect(route?.description).toContain('one transaction')
+    })
+  })
 })
 
 describe('automation-http-server.ts task queue routes', () => {

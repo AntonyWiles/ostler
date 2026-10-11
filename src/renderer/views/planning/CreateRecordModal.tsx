@@ -4,6 +4,13 @@ import { COLUMNS, type CreateMode, type PlanningWorkspace } from '../../hooks/us
 import { useFeatures } from '../../navigation/features'
 import { Button, Checkbox, DateField, Dialog, Select, TextArea, TextField } from '../../ui'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
+import { AssigneeField } from './AssigneeField'
+import { MoreDetails } from './MoreDetails'
+import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
+import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
+import { WaitsOnField } from './WaitsOnField'
+import { waitsOnChoices } from './TaskDependencies'
+import { dependencyCandidates } from '@shared/planning/dependencies'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
 
@@ -175,6 +182,10 @@ export function CreateRecordModal({
                 onChange={ws.setMilestoneTargetDate}
               />
             </div>
+            <SuccessCriteriaEditor
+              items={ws.milestoneCriteria}
+              onChange={ws.setMilestoneCriteria}
+            />
           </>
         )}
         {ws.createMode === 'decision' && (
@@ -240,6 +251,46 @@ export function CreateRecordModal({
               value={ws.itemCriteria}
               onChange={(event) => ws.setItemCriteria(event.target.value)}
             />
+            <MoreDetails>
+              <AssigneeField
+                value={ws.itemAssigneeId}
+                onChange={ws.setItemAssigneeId}
+                className="create-task__assignee"
+              />
+              <div className="dialog-form__row">
+                <TaskStartDateField value={ws.itemStartDate} onChange={ws.setItemStartDate} />
+                <TaskDueDateField
+                  value={ws.itemTargetDate}
+                  startDate={ws.itemStartDate}
+                  onChange={ws.setItemTargetDate}
+                />
+              </div>
+              <TaskEstimateField
+                projectId={ws.projectId}
+                value={ws.itemEstimate}
+                onChange={ws.setItemEstimate}
+              />
+              <WaitsOnField
+                heading={t('tasks:taskDependencies.waits')}
+                chosen={waitsOnChoices(ws, ws.itemDependencyIds)}
+                options={dependencyCandidates(
+                  { id: '', parentWorkItemId: null, subtaskPhaseNumber: null },
+                  ws.workItems
+                )
+                  .filter((candidate) => !ws.itemDependencyIds.includes(candidate.id))
+                  .map((candidate) => ({ value: candidate.id, label: candidate.title }))}
+                onAdd={(id) => ws.setItemDependencyIds((current) => [...current, id])}
+                onRemove={(id) =>
+                  ws.setItemDependencyIds((current) => current.filter((other) => other !== id))
+                }
+                placeholder={t('tasks:taskDependencies.addTaskWaits')}
+                emptyText={
+                  ws.workItems.length === 0
+                    ? t('tasks:taskDependencies.addAnotherTaskSet')
+                    : t('tasks:taskDependencies.noMatchingTasks')
+                }
+              />
+            </MoreDetails>
             {features.agents && (
               <Checkbox
                 label={t('tasks:createRecordModal.handSameAgent')}

@@ -4,6 +4,12 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Select, StatusBadge, TextField } from '../../ui'
 import { Plus } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { AssigneeField } from './AssigneeField'
+import { MoreDetails } from './MoreDetails'
+import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
+import { WaitsOnField } from './WaitsOnField'
+import { waitsOnChoices } from './TaskDependencies'
+import { dependencyCandidates } from '@shared/planning/dependencies'
 import { t } from '@shared/i18n'
 
 /** 1 for a top-level item, 2 for its child, 3 for its grandchild. */
@@ -44,6 +50,23 @@ export const phaseLabel = (phase: { number: number; name: string }) =>
     : t('tasks:phase.numbered', { number: phase.number })
 
 /** A task's subtasks by phase, and adding one (up to three levels deep). */
+/** The schedule and the waits-on a subtask is created with, from its More details. */
+interface SubtaskDetails {
+  assigneeId: string | null
+  startDate: string
+  targetDate: string
+  estimate: number | null
+  dependencyIds: string[]
+}
+
+const NO_DETAILS: SubtaskDetails = {
+  assigneeId: null,
+  startDate: '',
+  targetDate: '',
+  estimate: null,
+  dependencyIds: []
+}
+
 export function TaskSubtasksSection({
   ws,
   item,
@@ -58,6 +81,7 @@ export function TaskSubtasksSection({
   const [newTitle, setNewTitle] = useState('')
   const [phaseChoice, setPhaseChoice] = useState('')
   const [newPhaseName, setNewPhaseName] = useState('')
+  const [details, setDetails] = useState<SubtaskDetails>(NO_DETAILS)
 
   const depth = depthOf(item, ws.workItemsById)
   const children = ws.workItems.filter((candidate) => candidate.parentWorkItemId === item.id)
@@ -76,13 +100,22 @@ export function TaskSubtasksSection({
       choice === 'new'
         ? newPhaseName.trim()
         : (phases.find((phase) => phase.number === phaseNumber)?.name ?? '')
-    const created = await ws.createSubtask(item, newTitle.trim(), phaseNumber, phaseName)
+    const created = await ws.createSubtask(item, newTitle.trim(), phaseNumber, phaseName, {
+      assigneeId: details.assigneeId,
+      startDate: details.startDate || null,
+      targetDate: details.targetDate || null,
+      estimate: details.estimate,
+      dependencyIds: details.dependencyIds
+    })
     if (created) {
       setNewTitle('')
       setNewPhaseName('')
       setPhaseChoice('')
+      setDetails(NO_DETAILS)
     }
   }
+  const updateDetails = (patch: Partial<SubtaskDetails>) =>
+    setDetails((current) => ({ ...current, ...patch }))
   const choice = phaseChoice || (phases.length === 0 ? 'new' : '')
 
   return (
@@ -169,6 +202,48 @@ export function TaskSubtasksSection({
               onChange={(event) => setNewPhaseName(event.target.value)}
             />
           )}
+          <MoreDetails>
+            <AssigneeField
+              value={details.assigneeId}
+              onChange={(assigneeId) => updateDetails({ assigneeId })}
+            />
+            <TaskStartDateField
+              value={details.startDate}
+              onChange={(startDate) => updateDetails({ startDate })}
+            />
+            <TaskDueDateField
+              value={details.targetDate}
+              startDate={details.startDate}
+              onChange={(targetDate) => updateDetails({ targetDate })}
+            />
+            <TaskEstimateField
+              projectId={item.projectId}
+              value={details.estimate}
+              onChange={(estimate) => updateDetails({ estimate })}
+            />
+            <WaitsOnField
+              heading={t('tasks:taskDependencies.waits')}
+              chosen={waitsOnChoices(ws, details.dependencyIds)}
+              options={dependencyCandidates(
+                {
+                  id: '',
+                  parentWorkItemId: item.id,
+                  subtaskPhaseNumber: choice === 'new' ? nextPhaseNumber : Number(choice)
+                },
+                ws.workItems
+              )
+                .filter((candidate) => !details.dependencyIds.includes(candidate.id))
+                .map((candidate) => ({ value: candidate.id, label: candidate.title }))}
+              onAdd={(id) => updateDetails({ dependencyIds: [...details.dependencyIds, id] })}
+              onRemove={(id) =>
+                updateDetails({
+                  dependencyIds: details.dependencyIds.filter((other) => other !== id)
+                })
+              }
+              placeholder={t('tasks:taskDependencies.addTaskPhaseWaits')}
+              emptyText={t('tasks:taskDependencies.noMatchingTasks')}
+            />
+          </MoreDetails>
           <div className="task-subtasks__add-actions">
             <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
               {t('tasks:taskSubtasksSection.cancel')}

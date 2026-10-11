@@ -170,3 +170,15 @@
   font-size: var(--text-body-sm);
   white-space: pre;
 }
+
+/* "Waits on" heading above a form's list, and the assignee row of the New task form. */
+.task-dependencies__heading {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.create-task__assignee {
+  width: 100%;
+}

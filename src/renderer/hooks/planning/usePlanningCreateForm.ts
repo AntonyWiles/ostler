@@ -27,6 +27,15 @@ export function usePlanningCreateForm() {
   const [itemLabels, setItemLabels] = useState('')
   const [itemCriteria, setItemCriteria] = useState('')
   const [itemAutoQueue, setItemAutoQueue] = useState(false)
+  const [itemAssigneeId, setItemAssigneeId] = useState<string | null>(null)
+  const [itemStartDate, setItemStartDate] = useState('')
+  const [itemTargetDate, setItemTargetDate] = useState('')
+  const [itemEstimate, setItemEstimate] = useState<number | null>(null)
+  const [itemDependencyIds, setItemDependencyIds] = useState<string[]>([])
+  /** The success criteria a milestone is created with, as the checklist holds them. */
+  const [milestoneCriteria, setMilestoneCriteria] = useState<string[]>([])
+  /** The plan grid (several tasks at once) is open. */
+  const [planGridOpen, setPlanGridOpen] = useState(false)
   const [decisionTitle, setDecisionTitle] = useState('')
   const [decisionContext, setDecisionContext] = useState('')
   const [decisionBody, setDecisionBody] = useState('')
@@ -55,6 +64,12 @@ export function usePlanningCreateForm() {
     setItemLabels('')
     setItemCriteria('')
     setItemAutoQueue(false)
+    setItemAssigneeId(null)
+    setItemStartDate('')
+    setItemTargetDate('')
+    setItemEstimate(null)
+    setItemDependencyIds([])
+    setMilestoneCriteria([])
     setDecisionTitle('')
     setDecisionContext('')
     setDecisionBody('')
@@ -109,6 +124,20 @@ export function usePlanningCreateForm() {
     setItemCriteria,
     itemAutoQueue,
     setItemAutoQueue,
+    itemAssigneeId,
+    setItemAssigneeId,
+    itemStartDate,
+    setItemStartDate,
+    itemTargetDate,
+    setItemTargetDate,
+    itemEstimate,
+    setItemEstimate,
+    itemDependencyIds,
+    setItemDependencyIds,
+    milestoneCriteria,
+    setMilestoneCriteria,
+    planGridOpen,
+    setPlanGridOpen,
     decisionTitle,
     setDecisionTitle,
     decisionContext,

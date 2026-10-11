@@ -24,6 +24,7 @@ import type {
   PlanningWorkItemOrigin,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
+  PlanningRefusedField,
   PlanningLabel,
   PlanningLabelDeletion,
   UpdatePlanningDecisionInput,
@@ -193,6 +194,30 @@ interface DecisionRow {
  * or AI provider dependency; those boundaries are joined later by explicit
  * composition flows rather than hidden service-to-service writes.
  */
+/**
+ * A refusal about one field of a task. The message is the one every surface
+ * shows; the field only tells a plan grid which cell to put it on.
+ */
+export class PlanningFieldError extends Error {
+  constructor(
+    message: string,
+    readonly field: PlanningRefusedField
+  ) {
+    super(message)
+    this.name = 'PlanningFieldError'
+  }
+}
+
+/** Runs a check and tags any refusal it throws with the field it is about. */
+function onField<T>(field: PlanningRefusedField, check: () => T): T {
+  try {
+    return check()
+  } catch (error) {
+    if (error instanceof PlanningFieldError || !(error instanceof Error)) throw error
+    throw new PlanningFieldError(error.message, field)
+  }
+}
+
 export class PlanningService {
   private readonly db: Database.Database
   private readonly workflows: PlanningWorkflowService
@@ -767,12 +792,14 @@ export class PlanningService {
     const id = uuidv4()
     const parentWorkItemId = input.parentWorkItemId ?? null
     if (parentWorkItemId) this.requireWorkItemForProject(parentWorkItemId, projectId)
-    const { subtaskPhaseNumber, subtaskPhaseName } = this.validateSubtaskPlacement(
-      id,
-      projectId,
-      parentWorkItemId,
-      input.subtaskPhaseNumber,
-      input.subtaskPhaseName
+    const { subtaskPhaseNumber, subtaskPhaseName } = onField('parentWorkItemId', () =>
+      this.validateSubtaskPlacement(
+        id,
+        projectId,
+        parentWorkItemId,
+        input.subtaskPhaseNumber,
+        input.subtaskPhaseName
+      )
     )
     const item: PlanningWorkItem = {
       id,
@@ -810,11 +837,13 @@ export class PlanningService {
       recurring: false,
       importBatchId
     }
-    this.validateDateRange(item.startDate, item.targetDate)
-    this.validateDependencies(item.id, projectId, item.dependencyIds, {
-      parentWorkItemId: item.parentWorkItemId,
-      subtaskPhaseNumber: item.subtaskPhaseNumber
-    })
+    onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
+    onField('dependencyIds', () =>
+      this.validateDependencies(item.id, projectId, item.dependencyIds, {
+        parentWorkItemId: item.parentWorkItemId,
+        subtaskPhaseNumber: item.subtaskPhaseNumber
+      })
+    )
     const insert = this.db.transaction(() => {
       this.db
         .prepare(
@@ -911,21 +940,25 @@ export class PlanningService {
             subtaskPhaseNumber: current.subtaskPhaseNumber,
             subtaskPhaseName: current.subtaskPhaseName
           }
-        : this.validateSubtaskPlacement(
-            current.id,
-            current.projectId,
-            current.parentWorkItemId,
-            updates.subtaskPhaseNumber === undefined
-              ? current.subtaskPhaseNumber
-              : updates.subtaskPhaseNumber,
-            updates.subtaskPhaseName === undefined
-              ? current.subtaskPhaseName
-              : updates.subtaskPhaseName
+        : onField('parentWorkItemId', () =>
+            this.validateSubtaskPlacement(
+              current.id,
+              current.projectId,
+              current.parentWorkItemId,
+              updates.subtaskPhaseNumber === undefined
+                ? current.subtaskPhaseNumber
+                : updates.subtaskPhaseNumber,
+              updates.subtaskPhaseName === undefined
+                ? current.subtaskPhaseName
+                : updates.subtaskPhaseName
+            )
           )
-    this.validateDependencies(current.id, current.projectId, dependencyIds, {
-      parentWorkItemId: current.parentWorkItemId,
-      subtaskPhaseNumber
-    })
+    onField('dependencyIds', () =>
+      this.validateDependencies(current.id, current.projectId, dependencyIds, {
+        parentWorkItemId: current.parentWorkItemId,
+        subtaskPhaseNumber
+      })
+    )
     const item: PlanningWorkItem = {
       ...current,
       milestoneId,
@@ -968,7 +1001,7 @@ export class PlanningService {
       autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
       updatedAt: Date.now()
     }
-    this.validateDateRange(item.startDate, item.targetDate)
+    onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     // Ticks belong to texts: a tick whose text left the list goes with it.
     item.checkedCriteria = item.acceptanceCriteria.filter((text) =>
       current.checkedCriteria.includes(text)
