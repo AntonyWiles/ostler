@@ -27,6 +27,33 @@ function Harness({ canDismiss = true }: { canDismiss?: boolean }) {
   )
 }
 
+/**
+ * The opener is re-created while the drawer is open, as a task's card is when
+ * it moves column; `returnFocusTo` finds its replacement.
+ */
+function RecreatedOpener() {
+  const [open, setOpen] = useState(false)
+  const [generation, setGeneration] = useState(0)
+  return (
+    <>
+      <button key={generation} type="button" data-opener="" onClick={() => setOpen(true)}>
+        Open task
+      </button>
+      <Drawer
+        id="task"
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Fix the build"
+        returnFocusTo={() => document.querySelector<HTMLElement>('[data-opener]')}
+      >
+        <button type="button" onClick={() => setGeneration((next) => next + 1)}>
+          Move the task
+        </button>
+      </Drawer>
+    </>
+  )
+}
+
 function openDrawer() {
   const opener = screen.getByRole('button', { name: 'Open task' })
   opener.focus()
@@ -59,6 +86,17 @@ describe('Drawer', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(opener).toHaveFocus()
+  })
+
+  it('returns focus to returnFocusTo when the opener was re-created while open', () => {
+    render(<RecreatedOpener />)
+    const opener = openDrawer()
+    fireEvent.click(screen.getByRole('button', { name: 'Move the task' }))
+    expect(opener.isConnected).toBe(false)
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open task' })).toHaveFocus()
   })
 
   it('closes from its Close button', () => {

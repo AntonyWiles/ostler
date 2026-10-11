@@ -241,6 +241,7 @@ export function PlanningCard({
         // reaches its buttons.
         tabIndex={-1}
         data-status={status}
+        data-work-item-id={item.id}
         // A queued-but-unclaimed card can still be dragged: dropping it on
         // Blocked holds its queue entry and dragging it back releases it. Once
         // an agent has it, or it is finished, the move is no longer the

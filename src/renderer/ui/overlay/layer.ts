@@ -66,6 +66,12 @@ export interface ModalLayerOptions {
   closeOnBackdrop?: boolean
   /** What to focus first. Otherwise `[data-autofocus]`, then the first tabbable, then the panel. */
   initialFocusRef?: RefObject<HTMLElement | null>
+  /**
+   * Where focus goes back to when the opener has been re-created while the
+   * layer was open (a task's card that moved column while it was edited). Read
+   * when the layer closes, after the opener and what had focus at mount.
+   */
+  returnFocusTo?: () => HTMLElement | null
 }
 
 export interface ModalLayer {
@@ -83,7 +89,8 @@ export function useModalLayer({
   onClose,
   canDismiss = true,
   closeOnBackdrop = true,
-  initialFocusRef
+  initialFocusRef,
+  returnFocusTo
 }: ModalLayerOptions): ModalLayer {
   // Read during the first render, before anything inside the layer can take
   // focus (an autoFocus field focuses during commit, ahead of every effect).
@@ -92,6 +99,9 @@ export function useModalLayer({
   )
   const backdropProps = useDismissable(onClose, { canDismiss, closeOnBackdrop })
   const panelRef = useRef<HTMLDivElement | null>(null)
+  // The effect below runs once, so it reads the latest function through this ref.
+  const returnTo = useRef(returnFocusTo)
+  returnTo.current = returnFocusTo
   useScrollLock()
 
   useEffect(() => {
@@ -111,7 +121,7 @@ export function useModalLayer({
       target.focus()
     }
     return () => {
-      const back = [opener, settled].find(
+      const back = [opener, settled, returnTo.current?.()].find(
         (element) =>
           element && element !== document.body && element.isConnected && !panel.contains(element)
       )

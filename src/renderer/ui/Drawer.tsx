@@ -64,6 +64,8 @@ export interface DrawerProps {
   canDismiss?: boolean
   closeOnBackdrop?: boolean
   initialFocusRef?: RefObject<HTMLElement | null>
+  /** Where focus goes back to on close if the opener was re-created (see useModalLayer). */
+  returnFocusTo?: () => HTMLElement | null
   className?: string
   /** Keys pressed in the panel, before the drawer's own (Escape, Tab). */
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
@@ -92,6 +94,7 @@ function DrawerLayer({
   canDismiss = true,
   closeOnBackdrop = true,
   initialFocusRef,
+  returnFocusTo,
   className,
   onKeyDown
 }: DrawerProps) {
@@ -102,7 +105,8 @@ function DrawerLayer({
     onClose,
     canDismiss,
     closeOnBackdrop,
-    initialFocusRef
+    initialFocusRef,
+    returnFocusTo
   })
 
   const setWidth = useCallback(

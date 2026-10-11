@@ -50,6 +50,16 @@ const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
 const stampDate = (at: number) =>
   formatDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric' })
 
+/**
+ * A task's board card. A card is re-created when it moves column, which can
+ * happen while its drawer is open, so focus returns by the task's id.
+ */
+function cardOf(itemId: string | undefined): HTMLElement | null {
+  if (!itemId) return null
+  const cards = document.querySelectorAll<HTMLElement>('[data-work-item-id]')
+  return [...cards].find((card) => card.dataset.workItemId === itemId) ?? null
+}
+
 /** The message of a save that failed on this field, until it is saved or discarded. */
 function saveErrorOf(ws: PlanningWorkspace, field: DrawerField): string | undefined {
   return ws.saveFailures.find((failure) => failure.field === field)?.message
@@ -125,6 +135,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         onClose={() => void requestLeave()}
         canDismiss
         initialFocusRef={titleRef}
+        returnFocusTo={() => cardOf(item?.id)}
         defaultWidth={560}
         className="task-drawer"
         onKeyDown={undoWithKeyboard}
