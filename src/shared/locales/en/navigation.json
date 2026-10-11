@@ -134,6 +134,8 @@
     "escape": "Close the top layer, then clear the selection",
     "project-view": "Project views, in order",
     "next-task": "Move between tasks",
+    "plan-indent": "Make a row in a plan a subtask of the row above",
+    "plan-outdent": "Move a row in a plan up a level",
     "open-task": "Open the focused task",
     "select-task": "Select or deselect the focused task",
     "edit-title": "Edit the title inline",
@@ -219,7 +221,8 @@
     },
     "move_comment": "Beside the arrow keys in the palette's key legend: what they do.",
     "open_comment": "Beside the Enter key in the palette's key legend: opens the selected result.",
-    "close_comment": "Beside the Esc key in the palette's key legend: closes the palette."
+    "close_comment": "Beside the Esc key in the palette's key legend: closes the palette.",
+    "planTasks": "Plan several tasks"
   },
   "statusBar": {
     "aiBusy": "AI busy",
@@ -271,7 +274,8 @@
     "exportViewCsv": "Export this view to CSV…",
     "print": "Print…",
     "savePdf": "Save as PDF…",
-    "didnTWorkTry": "That didn't work. Try again."
+    "didnTWorkTry": "That didn't work. Try again.",
+    "planTasks": "Plan several tasks"
   },
   "boardTab": {
     "generating": "Generating…",

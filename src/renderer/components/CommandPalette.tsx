@@ -180,6 +180,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         keywords: keywordList('navigation:commandPalette.keywords.create'),
         run: go(projectPath(currentProject.id, undefined, { newTask: '1' }))
       })
+      list.push({
+        id: 'current:plan-tasks',
+        group: currentProject.name,
+        label: t('navigation:commandPalette.planTasks'),
+        icon: Plus,
+        keywords: keywordList('navigation:commandPalette.keywords.create'),
+        run: go(projectPath(currentProject.id, undefined, { planTasks: '1' }))
+      })
     }
 
     list.push({
