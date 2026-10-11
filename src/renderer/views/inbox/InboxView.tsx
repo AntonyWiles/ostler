@@ -36,6 +36,7 @@ import {
 } from '../../ui/icons'
 import './InboxView.css'
 import { joinSentences, t } from '@shared/i18n'
+import { agentRunStateLabel } from '@shared/agent-run-state'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
   reminder: {
@@ -52,7 +53,7 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
   },
   review: {
     get label() {
-      return t('views:inboxView.waitingReview')
+      return agentRunStateLabel('inReview')
     },
     icon: Eye
   },

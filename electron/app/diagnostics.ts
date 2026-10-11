@@ -47,10 +47,18 @@ export function buildDiagnosticsText(facts: DiagnosticsFacts, redaction: Redacti
     `Automation API: ${config.automationApi.enabled ? 'on' : 'off'}`,
     `Projects with auto-dispatch on: ${autoDispatchProjects.length}`,
     '',
+    // Refusals (a validation message, a conflicting merge) are logged at INFO,
+    // so this counts only what actually went wrong.
+    `Errors in these lines: ${countLogErrors(facts.logLines)}`,
     `Last ${facts.logLines.length} lines of main.log:`,
     ...facts.logLines
   ].join('\n')
   return redactDiagnostics(text, redaction)
+}
+
+/** The ERROR entries among main.log lines (`<ISO time> ERROR <message>`). */
+export function countLogErrors(lines: string[]): number {
+  return lines.filter((line) => /^\S+ ERROR /.test(line)).length
 }
 
 /** Every secret a config holds, for exact-match redaction. */

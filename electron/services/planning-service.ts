@@ -69,6 +69,7 @@ import { SearchService } from './search-service'
 import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { t } from '@shared/i18n'
+import { Refusal } from '@shared/refusal'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -269,6 +270,26 @@ export class PlanningService {
    */
   setChangedListener(listener: ((projectId: string) => void) | null): void {
     this.changedListener = listener
+  }
+
+  private blockersChangedListener: ((projectId: string) => void) | null = null
+
+  /**
+   * Called after a blocker is reported or resolved, from any surface (the
+   * app, the harness API, the automation API), so the Overview's Blockers
+   * panel updates as it happens instead of on a timer.
+   */
+  setBlockersChangedListener(listener: ((projectId: string) => void) | null): void {
+    this.blockersChangedListener = listener
+  }
+
+  private blockersChanged(projectId: string): void {
+    this.changed(projectId)
+    try {
+      this.blockersChangedListener?.(projectId)
+    } catch (error) {
+      console.error('Blocker change listener failed:', error)
+    }
   }
 
   private changed(projectId: string): void {
@@ -565,7 +586,7 @@ export class PlanningService {
     const goal = this.requireGoal(goalId)
     this.requireProject(goal.projectId)
     if (this.listMilestones(goal.projectId).some((milestone) => milestone.goalId === goalId))
-      throw new Error(t('errors:planningService.goalStillHasMilestones'))
+      throw new Refusal(t('errors:planningService.goalStillHasMilestones'))
     this.db.transaction(() => {
       this.search.removeEntity('goal', goalId)
       this.db.prepare('DELETE FROM planning_goals WHERE id = ?').run(goalId)
@@ -675,7 +696,7 @@ export class PlanningService {
     if (
       this.listKeptWorkItems(milestone.projectId).some((item) => item.milestoneId === milestoneId)
     )
-      throw new Error(t('errors:planningService.milestoneStillHasWork'))
+      throw new Refusal(t('errors:planningService.milestoneStillHasWork'))
     this.db.transaction(() => {
       this.search.removeEntity('milestone', milestoneId)
       this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)
@@ -907,7 +928,7 @@ export class PlanningService {
     actor: PlanningActor
   ): PlanningWorkItem[] {
     if (inputs.length === 0 || inputs.length > 8) {
-      throw new Error('AI planning approval must contain between one and eight suggestions')
+      throw new Refusal('AI planning approval must contain between one and eight suggestions')
     }
     return this.db.transaction(() =>
       inputs.map((input) => this.createWorkItem(projectId, input, actor, 'ai-approved'))
@@ -1104,7 +1125,7 @@ export class PlanningService {
     this.requireProject(current.projectId)
     this.activity.requireActor(actor)
     if (current.linkedHarnessTaskId) {
-      throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
+      throw new Refusal('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
     this.db.transaction(() => {
       this.search.removeEntity('task', workItemId)
@@ -1124,7 +1145,7 @@ export class PlanningService {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
-    if (current.deletedAt) throw new Error(t('errors:planningService.restoreItemRecycleBin'))
+    if (current.deletedAt) throw new Refusal(t('errors:planningService.restoreItemRecycleBin'))
     this.db.transaction(() => {
       this.db
         .prepare('UPDATE planning_work_items SET archived_at = ? WHERE id = ?')
@@ -1158,7 +1179,7 @@ export class PlanningService {
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
     if (current.linkedHarnessTaskId) {
-      throw new Error('Linked agent work cannot be deleted; cancel its execution handoff first')
+      throw new Refusal('Linked agent work cannot be deleted; cancel its execution handoff first')
     }
     this.db.transaction(() => {
       this.db
@@ -1332,7 +1353,7 @@ export class PlanningService {
         blocker.resolvedAt,
         blocker.resolvedBy
       )
-    this.changed(item.projectId)
+    this.blockersChanged(item.projectId)
     return blocker
   }
 
@@ -1344,10 +1365,10 @@ export class PlanningService {
   ): PlanningBlocker {
     const row = this.db.prepare('SELECT * FROM planning_blockers WHERE id = ?').get(blockerId) as
       BlockerRow | undefined
-    if (!row) throw new Error(t('errors:planningService.blockerWasNotFound'))
+    if (!row) throw new Refusal(t('errors:planningService.blockerWasNotFound'))
     const current = this.toBlocker(row)
     if (current.status === 'resolved')
-      throw new Error(t('errors:planningService.blockerAlreadyResolved'))
+      throw new Refusal(t('errors:planningService.blockerAlreadyResolved'))
     const resolvedAt = Date.now()
     const resolutionChoice = this.requiredText(choice, 'Resolution choice', 300)
     const resolutionNote = this.optionalText(note, 'Resolution note', 2000)
@@ -1358,7 +1379,7 @@ export class PlanningService {
          WHERE id = ?`
       )
       .run(resolutionChoice, resolutionNote, resolvedAt, resolvedBy.trim().slice(0, 200), blockerId)
-    this.changed(this.requireWorkItem(current.workItemId).projectId)
+    this.blockersChanged(this.requireWorkItem(current.workItemId).projectId)
     return {
       ...current,
       status: 'resolved',
@@ -1551,14 +1572,14 @@ export class PlanningService {
     limit: number | null
   ): PlanningWipLimits {
     this.requireProject(projectId)
-    if (!WORK_ITEM_STATUSES.includes(status)) throw new Error('Invalid work item status')
+    if (!WORK_ITEM_STATUSES.includes(status)) throw new Refusal('Invalid work item status')
     if (limit === null) {
       this.db
         .prepare('DELETE FROM planning_wip_limits WHERE project_id = ? AND status = ?')
         .run(projectId, status)
     } else {
       if (!Number.isInteger(limit) || limit < 1 || limit > 9999) {
-        throw new Error(t('errors:planningService.wipLimitMustWhole'))
+        throw new Refusal(t('errors:planningService.wipLimitMustWhole'))
       }
       this.db
         .prepare(
@@ -1585,9 +1606,9 @@ export class PlanningService {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
-    if (typeof checked !== 'boolean') throw new Error('checked must be true or false')
+    if (typeof checked !== 'boolean') throw new Refusal('checked must be true or false')
     if (typeof criterionText !== 'string' || !current.acceptanceCriteria.includes(criterionText)) {
-      throw new Error(t('errors:planningService.itemNotTasksChecklist'))
+      throw new Refusal(t('errors:planningService.itemNotTasksChecklist'))
     }
     if (current.checkedCriteria.includes(criterionText) === checked) return current
     const now = Date.now()
@@ -1669,7 +1690,7 @@ export class PlanningService {
   setLabelColor(projectId: string, name: string, color: string): PlanningLabel {
     this.requireProject(projectId)
     const label = this.labelName(name)
-    if (!isHexColor(color)) throw new Error(t('errors:planningService.colourMustLookLike'))
+    if (!isHexColor(color)) throw new Refusal(t('errors:planningService.colourMustLookLike'))
     this.db
       .prepare(
         `INSERT INTO planning_labels (project_id, name, color) VALUES (?, ?, ?)
@@ -1690,7 +1711,8 @@ export class PlanningService {
     const oldName = this.labelName(from)
     const newName = this.labelName(to)
     const items = this.itemsWithLabel(projectId, oldName)
-    if (items.length === 0) throw new Error(t('errors:planningService.noTaskHasLabel', { oldName }))
+    if (items.length === 0)
+      throw new Refusal(t('errors:planningService.noTaskHasLabel', { oldName }))
     if (oldName === newName) return this.requireLabel(projectId, newName)
     this.db.transaction(() => {
       for (const item of items) {
@@ -1959,7 +1981,7 @@ export class PlanningService {
     const item = this.getWorkItem(workItemId)
     const reminder = this.reminders.get(reminderId)
     if (!reminder || reminder.workItemId !== item.id)
-      throw new Error(t('errors:planningService.reminderNotFound'))
+      throw new Refusal(t('errors:planningService.reminderNotFound'))
     this.reminders.delete(reminderId)
     this.changed(item.projectId)
   }
@@ -2029,28 +2051,28 @@ export class PlanningService {
   private requireDecision(id: string): PlanningDecision {
     const row = this.db.prepare('SELECT * FROM planning_decisions WHERE id = ?').get(id) as
       DecisionRow | undefined
-    if (!row) throw new Error('Planning decision not found')
+    if (!row) throw new Refusal('Planning decision not found')
     return this.toDecision(row)
   }
 
   private requireGoal(id: string): PlanningGoal {
     const row = this.db.prepare('SELECT * FROM planning_goals WHERE id = ?').get(id) as
       GoalRow | undefined
-    if (!row) throw new Error('Planning goal not found')
+    if (!row) throw new Refusal('Planning goal not found')
     return this.toGoal(row)
   }
 
   private requireMilestone(id: string): PlanningMilestone {
     const row = this.db.prepare('SELECT * FROM planning_milestones WHERE id = ?').get(id) as
       MilestoneRow | undefined
-    if (!row) throw new Error('Planning milestone not found')
+    if (!row) throw new Refusal('Planning milestone not found')
     return this.toMilestone(row)
   }
 
   private requireWorkItem(id: string): PlanningWorkItem {
     const row = this.db.prepare('SELECT * FROM planning_work_items WHERE id = ?').get(id) as
       WorkItemRow | undefined
-    if (!row) throw new Error('Planning work item not found')
+    if (!row) throw new Refusal('Planning work item not found')
     const dependencies = this.db
       .prepare('SELECT depends_on_id FROM planning_dependencies WHERE work_item_id = ?')
       .all(id) as Pick<DependencyRow, 'depends_on_id'>[]
@@ -2070,24 +2092,24 @@ export class PlanningService {
 
   private requireGoalForProject(id: string, projectId: string): void {
     if (this.requireGoal(id).projectId !== projectId) {
-      throw new Error('Planning goal belongs to another project')
+      throw new Refusal('Planning goal belongs to another project')
     }
   }
 
   private requireMilestoneForProject(id: string, projectId: string): void {
     if (this.requireMilestone(id).projectId !== projectId) {
-      throw new Error('Planning milestone belongs to another project')
+      throw new Refusal('Planning milestone belongs to another project')
     }
   }
 
   private requireWorkItemForProject(id: string, projectId: string): void {
     if (this.requireWorkItem(id).projectId !== projectId) {
-      throw new Error('Planning work item belongs to another project')
+      throw new Refusal('Planning work item belongs to another project')
     }
   }
 
   private requireProject(projectId: string): void {
-    if (!this.getProjectIds().includes(projectId)) throw new Error('Project not found')
+    if (!this.getProjectIds().includes(projectId)) throw new Refusal('Project not found')
   }
 
   /** 0 for null, 1 for a top-level item, 2 for its child, 3 for its grandchild. */
@@ -2121,17 +2143,17 @@ export class PlanningService {
     subtaskPhaseNameInput: string | undefined
   ): { subtaskPhaseNumber: number | null; subtaskPhaseName: string } {
     if (!parentWorkItemId) return { subtaskPhaseNumber: null, subtaskPhaseName: '' }
-    if (parentWorkItemId === itemId) throw new Error('A work item cannot be its own parent')
+    if (parentWorkItemId === itemId) throw new Refusal('A work item cannot be its own parent')
     const parent = this.requireWorkItem(parentWorkItemId)
     if (parent.projectId !== projectId) {
-      throw new Error('Parent work item belongs to another project')
+      throw new Refusal('Parent work item belongs to another project')
     }
     if (this.depthOf(parentWorkItemId) >= 3) {
-      throw new Error(t('errors:planningService.subtasksMayOnlyNest'))
+      throw new Refusal(t('errors:planningService.subtasksMayOnlyNest'))
     }
     const number = subtaskPhaseNumberInput ?? 1
     if (!Number.isInteger(number) || number < 1 || number > 20) {
-      throw new Error(t('errors:planningService.subtaskPhaseNumberMust'))
+      throw new Refusal(t('errors:planningService.subtaskPhaseNumberMust'))
     }
     const name = this.optionalText(subtaskPhaseNameInput, 'Subtask phase name', 160)
     const sibling = this.db
@@ -2143,7 +2165,7 @@ export class PlanningService {
       .get(parentWorkItemId, number, itemId) as { subtask_phase_name: string } | undefined
     if (!sibling) return { subtaskPhaseNumber: number, subtaskPhaseName: name }
     if (name && name !== sibling.subtask_phase_name) {
-      throw new Error(
+      throw new Refusal(
         sibling.subtask_phase_name
           ? t('errors:planningService.phaseUnderParentAlready', {
               number,
@@ -2169,7 +2191,7 @@ export class PlanningService {
     scope?: { parentWorkItemId: string | null; subtaskPhaseNumber: number | null }
   ): void {
     if (dependencyIds.includes(itemId))
-      throw new Error(t('errors:planningService.workItemCannotDepend'))
+      throw new Refusal(t('errors:planningService.workItemCannotDepend'))
     // Nothing to check without dependencies; skipping the project read keeps
     // creating thousands of tasks in one import linear.
     if (dependencyIds.length === 0) return
@@ -2180,8 +2202,8 @@ export class PlanningService {
         const other = this.db
           .prepare('SELECT project_id FROM planning_work_items WHERE id = ?')
           .get(dependencyId) as { project_id: string } | undefined
-        if (other) throw new Error('Planning dependencies cannot cross projects')
-        throw new Error('Planning dependency not found')
+        if (other) throw new Refusal('Planning dependencies cannot cross projects')
+        throw new Refusal('Planning dependency not found')
       }
     }
 
@@ -2190,7 +2212,7 @@ export class PlanningService {
       // never dispatched directly (it has children), so it can never reach
       // done, so the subtask waits forever. Siblings only.
       if (dependencyIds.includes(scope.parentWorkItemId)) {
-        throw new Error(
+        throw new Refusal(
           'A subtask cannot depend on its own parent task; the parent only finishes once its subtasks do'
         )
       }
@@ -2204,7 +2226,7 @@ export class PlanningService {
         }
       }
       if (dependencyIds.some((dependencyId) => !allowed.has(dependencyId))) {
-        throw new Error(t('errors:planningService.subtaskCanOnlyDepend'))
+        throw new Refusal(t('errors:planningService.subtaskCanOnlyDepend'))
       }
     }
 
@@ -2217,7 +2239,7 @@ export class PlanningService {
       return (graph.get(current) ?? []).some((next) => reachesItem(next, seen))
     }
     if (dependencyIds.some((dependencyId) => reachesItem(dependencyId, new Set()))) {
-      throw new Error(t('errors:planningService.planningDependenciesCannotContain'))
+      throw new Refusal(t('errors:planningService.planningDependenciesCannotContain'))
     }
   }
 
@@ -2283,8 +2305,8 @@ export class PlanningService {
         const other = this.db
           .prepare('SELECT project_id FROM planning_work_items WHERE id = ?')
           .get(workItemId) as { project_id: string } | undefined
-        if (other) throw new Error('Planning decisions cannot link work items across projects')
-        throw new Error('Linked planning work item not found')
+        if (other) throw new Refusal('Planning decisions cannot link work items across projects')
+        throw new Refusal('Linked planning work item not found')
       }
     }
   }
@@ -2370,15 +2392,15 @@ export class PlanningService {
   }
 
   private requiredText(value: unknown, label: string, maximum: number): string {
-    if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`)
-    if (value.trim().length > maximum) throw new Error(`${label} is too long`)
+    if (typeof value !== 'string' || !value.trim()) throw new Refusal(`${label} is required`)
+    if (value.trim().length > maximum) throw new Refusal(`${label} is too long`)
     return value.trim()
   }
 
   private optionalText(value: unknown, label: string, maximum: number): string {
     if (value === undefined || value === null) return ''
-    if (typeof value !== 'string') throw new Error(`${label} must be text`)
-    if (value.trim().length > maximum) throw new Error(`${label} is too long`)
+    if (typeof value !== 'string') throw new Refusal(`${label} must be text`)
+    if (value.trim().length > maximum) throw new Refusal(`${label} is too long`)
     return value.trim()
   }
 
@@ -2393,10 +2415,10 @@ export class PlanningService {
     // characters, so passing "Ships by Friday" complained that it held more
     // than `maximumItems` items rather than that it was not a list at all.
     if (!Array.isArray(value)) {
-      throw new Error(`${label} must be an array of strings, not ${typeof value}`)
+      throw new Refusal(`${label} must be an array of strings, not ${typeof value}`)
     }
     if (value.length > maximumItems) {
-      throw new Error(`${label} must contain at most ${maximumItems} items`)
+      throw new Refusal(`${label} must contain at most ${maximumItems} items`)
     }
     const result = value.map((item) => this.requiredText(item, label, maximumLength))
     return [...new Set(result)]
@@ -2405,13 +2427,13 @@ export class PlanningService {
   private uniqueIds(value: unknown): string[] {
     if (value === undefined) return []
     if (!Array.isArray(value)) {
-      throw new Error(`Dependencies must be an array of ids, not ${typeof value}`)
+      throw new Refusal(`Dependencies must be an array of ids, not ${typeof value}`)
     }
     if (value.length > 50) {
-      throw new Error('Dependencies must contain at most 50 items')
+      throw new Refusal('Dependencies must contain at most 50 items')
     }
     if (value.some((item) => typeof item !== 'string' || !item)) {
-      throw new Error('Dependency identifiers must be non-empty strings')
+      throw new Refusal('Dependency identifiers must be non-empty strings')
     }
     return [...new Set(value as string[])]
   }
@@ -2424,16 +2446,16 @@ export class PlanningService {
   private calendarDate(value: unknown, label: string): string | null {
     if (value === undefined || value === null || value === '') return null
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      throw new Error(`${label} must use YYYY-MM-DD`)
+      throw new Refusal(`${label} must use YYYY-MM-DD`)
     }
-    if (!isIsoDate(value)) throw new Error(`${label} is invalid`)
+    if (!isIsoDate(value)) throw new Refusal(`${label} is invalid`)
     return value
   }
 
   /** One rule for every surface: a task cannot start after it is due. */
   private validateDateRange(startDate: string | null, dueDate: string | null): void {
     if (startDate && dueDate && compareIsoDates(startDate, dueDate) > 0) {
-      throw new Error(t('errors:planningService.startDateAfterDue'))
+      throw new Refusal(t('errors:planningService.startDateAfterDue'))
     }
   }
 
@@ -2441,7 +2463,7 @@ export class PlanningService {
   private assigneeId(value: unknown): string | null {
     if (value === undefined || value === null || value === '') return null
     if (typeof value !== 'string' || !this.people.get(value)) {
-      throw new Error(t('errors:planningService.personDoesNotExist'))
+      throw new Refusal(t('errors:planningService.personDoesNotExist'))
     }
     return value
   }
@@ -2449,17 +2471,17 @@ export class PlanningService {
   private estimate(value: unknown): number | null {
     if (value === undefined || value === null) return null
     if (typeof value !== 'number' || !Number.isFinite(value)) {
-      throw new Error(t('errors:planningService.estimateMustNumber'))
+      throw new Refusal(t('errors:planningService.estimateMustNumber'))
     }
     if (value < 0 || value > MAX_ESTIMATE) {
-      throw new Error(t('errors:planningService.estimateMust0', { MAX_ESTIMATE }))
+      throw new Refusal(t('errors:planningService.estimateMust0', { MAX_ESTIMATE }))
     }
     return value
   }
 
   private enumValue<T extends string>(value: unknown, allowed: T[], label: string): T {
     if (typeof value !== 'string' || !allowed.includes(value as T)) {
-      throw new Error(`Invalid ${label}`)
+      throw new Refusal(`Invalid ${label}`)
     }
     return value as T
   }

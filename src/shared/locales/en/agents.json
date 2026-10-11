@@ -227,7 +227,6 @@
     "ranEnded": "Ran for {{duration}} · ended {{when}}",
     "openTask": "Open task",
     "transcript": "Transcript",
-    "accepted": "Accepted",
     "discarded": "Discarded",
     "rejected": "Rejected",
     "ended": "Ended",
@@ -237,7 +236,6 @@
     "runningNow": "Running now",
     "noAgentRunningQueued": "No agent is running. Queued tasks start from the queue below.",
     "runningAgents": "Running agents",
-    "waiting": "Waiting on you",
     "watch": "Watch",
     "details": "Details…",
     "emergency": "Emergency…",
@@ -283,13 +281,18 @@
     "agentsOwnReportNot": "The agent's own report, not written by {{brand}}.",
     "reportDoesntMatchWhat": "This report doesn't match what {{brand}} saw in the agent workspace."
   },
-  "agentRunBadge": {
-    "nextStart": "Next to start",
-    "queued": "Queued #{{number}}",
+  "runState": {
+    "queued": "Queued",
+    "nextToStart": "Next to start",
+    "queuedAt": "Queued #{{number}}",
+    "onHold": "On hold",
     "starting": "Starting",
-    "progress": "In progress",
-    "complete": "Complete",
-    "cancelled": "Cancelled"
+    "running": "Running",
+    "waitingForYou": "Waiting for you",
+    "inReview": "In review",
+    "accepted": "Accepted",
+    "cancelled": "Cancelled",
+    "all": "Open"
   },
   "executionQueueSection": {
     "agentExecutionQueue": "Agent execution queue",
@@ -297,9 +300,9 @@
     "agentRunStatus": "Agent run status",
     "searchAgentRuns": "Search agent runs",
     "filterAgentRunsPriority": "Filter agent runs by priority",
-    "completedTasksHiddenDefault": "Completed tasks are hidden by default so the queue shows work you can still act on.",
-    "includeCompleted": "Include completed ({{completedTaskCount}})",
-    "includeCompleted2": "Include completed",
+    "completedTasksHiddenDefault": "Accepted runs are hidden by default so the queue shows work you can still act on. Runs in review always show.",
+    "includeCompleted": "Include accepted ({{completedTaskCount}})",
+    "includeCompleted2": "Include accepted",
     "showing": "Showing {{filteredHarnessTaskCount}} of {{taskQueueCount}}",
     "clearFilters": "Clear filters",
     "queuedTasksRunAutomatically": "Queued tasks run automatically",
@@ -379,10 +382,10 @@
     "agentWaitingToConnect": "The agent is waiting to connect",
     "namedWorking": "{{agent}} is working on this task",
     "agentWorking": "An agent is working on this task",
-    "completedByNamed": "Completed by {{agent}}",
-    "completedByAgent": "Completed by an agent",
-    "completedRunsHidden_one": "{{count}} completed agent run is hidden; tick \"Include completed\" to see it.",
-    "completedRunsHidden_other": "{{count}} completed agent runs are hidden; tick \"Include completed\" to see them."
+    "runByNamed": "Run by {{agent}}",
+    "runByAgent": "Run by an agent",
+    "completedRunsHidden_one": "{{count}} accepted agent run is hidden; tick \"Include accepted\" to see it.",
+    "completedRunsHidden_other": "{{count}} accepted agent runs are hidden; tick \"Include accepted\" to see them."
   },
   "liveTranscriptModal": {
     "liveAgentTranscript": "Live agent transcript",
@@ -520,7 +523,6 @@
     "cancel": "Cancel",
     "continue": "Continue",
     "describeChange": "Describe this change",
-    "live": "Live",
     "readyAccept": "Ready to accept",
     "needsCommit": "Needs commit",
     "noCodeChanges": "No code changes",

@@ -16,8 +16,9 @@ import type {
   HarnessService
 } from './harness-service'
 import type { PlanningService } from './planning-service'
-import { readJsonRecord, respondJson } from './loopback-http'
+import { logRouteFailure, readJsonRecord, respondJson, routeFailureBody } from './loopback-http'
 import { isFolderRequiredError, requireProjectFolder } from '@shared/project-folder'
+import { Refusal } from '@shared/refusal'
 import {
   resolveTaskAttachments,
   type ResolvedTaskAttachment,
@@ -45,7 +46,7 @@ interface RouteContext {
  * A refusal with its own HTTP status, where a plain error would read as a 400.
  * `body`, when given, is the whole response body instead of `{ ok, error }`.
  */
-class HarnessHttpError extends Error {
+class HarnessHttpError extends Refusal {
   constructor(
     readonly status: number,
     message: string,
@@ -109,6 +110,11 @@ export class HarnessHttpServer {
     this.server = createServer((req, res) => {
       this.handle(req, res).catch((error) => {
         this.audit(req, endpointSignature(req.url), 'internal_error', 500)
+        logRouteFailure(
+          'Harness API',
+          `${req.method ?? 'GET'} ${endpointSignature(req.url)}`,
+          error
+        )
         respondJson(res, 500, {
           ok: false,
           error: error instanceof Error ? error.message : String(error)
@@ -224,12 +230,11 @@ export class HarnessHttpServer {
       const status =
         error instanceof HarnessHttpError ? error.status : isFolderRequiredError(error) ? 409 : 400
       this.audit(req, endpoint, 'valid', status, project.id)
+      logRouteFailure('Harness API', `${req.method ?? 'GET'} ${endpoint}`, error)
       respondJson(
         res,
         status,
-        error instanceof HarnessHttpError && error.body
-          ? error.body
-          : { ok: false, error: error instanceof Error ? error.message : String(error) }
+        error instanceof HarnessHttpError && error.body ? error.body : routeFailureBody(error)
       )
     }
   }
@@ -298,7 +303,7 @@ export class HarnessHttpServer {
     }
     if (diff.committedFilesChanged > 0 || diff.hasUncommittedChanges) return
     if (report && report.filesChanged.length === 0) return
-    throw new Error(
+    throw new Refusal(
       'Your session workspace has no commits and no uncommitted edits, so this task shows no work at all. Do the work in your workspace and commit it, then complete the task. If it genuinely needs no code change, complete it with a report whose `filesChanged` is empty and say why in the summary.'
     )
   }
@@ -441,7 +446,7 @@ export class HarnessHttpServer {
      */
     const ownSession = (sessionId: string): string => {
       if (authSessionId && sessionId && sessionId !== authSessionId) {
-        throw new Error(
+        throw new Refusal(
           `This token belongs to session ${authSessionId} and cannot act on session ${sessionId}`
         )
       }
@@ -525,12 +530,12 @@ export class HarnessHttpServer {
         throw new HarnessHttpError(404, `No attachment ${segments[3]} on task ${task.id}`)
       }
       const as = query.get('as')
-      if (as !== null && as !== 'text') throw new Error(`Unknown attachment form: ${as}`)
+      if (as !== null && as !== 'text') throw new Refusal(`Unknown attachment form: ${as}`)
       const file =
         as === 'text'
           ? attachment.files.find((candidate) => candidate.form === 'text')
           : attachment.files[0]
-      if (!file) throw new Error('?as=text is only for documents with extracted text')
+      if (!file) throw new Refusal('?as=text is only for documents with extracted text')
       const bytes = file.read()
       service.recordAttachmentFetch(project, authSessionId!, {
         libraryItemId: attachment.given.libraryItemId,
@@ -546,7 +551,7 @@ export class HarnessHttpServer {
       const [, taskId, action] = segments
       const sessionId = ownSession(str(body.sessionId))
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
-        throw new Error('Task updates require an active harness session')
+        throw new Refusal('Task updates require an active harness session')
       }
       this.requireWorkspaceReady(project, sessionId)
       // A task cannot become complete independently of its session: the
@@ -564,7 +569,7 @@ export class HarnessHttpServer {
           report
         )
         const task = service.getState(project).taskQueue.find((item) => item.id === taskId)
-        if (!task) throw new Error('Completed harness task was not found')
+        if (!task) throw new Refusal('Completed harness task was not found')
         this.onMutation(project)
         return {
           ...task,
@@ -606,12 +611,12 @@ export class HarnessHttpServer {
       const [, taskId] = segments
       const sessionId = ownSession(str(body.sessionId))
       if (!service.getState(project).activeSessions.some((session) => session.id === sessionId)) {
-        throw new Error('Reporting a blocker requires an active harness session')
+        throw new Refusal('Reporting a blocker requires an active harness session')
       }
       const task = service.getState(project).taskQueue.find((item) => item.id === taskId)
-      if (!task) throw new Error('Task was not found')
+      if (!task) throw new Refusal('Task was not found')
       if (!task.planningWorkItemId) {
-        throw new Error('This task has no linked planning work item to attach a blocker to')
+        throw new Refusal('This task has no linked planning work item to attach a blocker to')
       }
       const resolutionOptions = Array.isArray(body.resolutionOptions)
         ? body.resolutionOptions.filter((option): option is string => typeof option === 'string')
@@ -650,7 +655,7 @@ export class HarnessHttpServer {
       const state = service.getState(project)
       const session = state.activeSessions.find((s) => s.id === sessionId)
       const questions = state.questions.filter((q) => q.sessionId === sessionId)
-      if (!session) throw new Error(`Session ${sessionId} not found or already ended`)
+      if (!session) throw new Refusal(`Session ${sessionId} not found or already ended`)
       // A session Nexus started for a task claims it on its first call (usually
       // this one), so the task's attachment index comes with the session.
       const task = state.taskQueue.find(
@@ -1027,10 +1032,10 @@ function optionalTaskPriority(value: unknown): PlanningPriority {
 
 function requireTaskAction(value: string): HarnessTaskAction {
   if (value === 'claim' || value === 'release' || value === 'complete') return value
-  throw new Error(`Unknown task action: ${value}`)
+  throw new Refusal(`Unknown task action: ${value}`)
 }
 
 function requireFileAction(value: string): HarnessFilePresenceAction {
   if (value === 'checkout' || value === 'lock' || value === 'clear') return value
-  throw new Error(`Unknown file action: ${value}`)
+  throw new Refusal(`Unknown file action: ${value}`)
 }

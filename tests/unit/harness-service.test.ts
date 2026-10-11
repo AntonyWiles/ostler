@@ -1116,9 +1116,10 @@ describe('harness-service.ts session workspaces', () => {
     await controlGit.add('.')
     await controlGit.commit('control change')
 
-    await expect(service.mergeSessionWorkspace(project, session.id)).rejects.toThrow(
-      /conflict with the .* copy of your project/
-    )
+    const refusal = await service.mergeSessionWorkspace(project, session.id).catch((e) => e)
+    // The conflict comes back as data: the file and which side changed it.
+    expect(refusal.conflict.files).toEqual([{ path: 'src/app.ts', change: 'both' }])
+    expect(refusal.message).toMatch(/1 file conflicts with the .* copy of your project/)
 
     // The abort must be clean: no conflict markers, control's committed content intact, no merge in progress.
     expect(fs.readFileSync(path.join(control, 'src', 'app.ts'), 'utf8').trim()).toBe(

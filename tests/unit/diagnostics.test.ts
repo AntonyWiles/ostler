@@ -3,6 +3,7 @@ import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
 import {
   buildDiagnosticsText,
   configSecrets,
+  countLogErrors,
   redactDiagnostics
 } from '../../electron/app/diagnostics'
 
@@ -89,5 +90,19 @@ describe('diagnostics redaction', () => {
     expect(text).not.toContain(AI_KEY)
     expect(text).not.toContain('tok-123')
     expect(text).not.toContain('jordan')
+  })
+})
+
+describe('countLogErrors', () => {
+  it('counts only ERROR entries, not refusals logged at INFO or their stack lines', () => {
+    expect(
+      countLogErrors([
+        '2026-10-11T10:00:00.000Z INFO IPC planning:update refused: Title is required',
+        '2026-10-11T10:00:01.000Z ERROR IPC planning:list failed',
+        'Error: database is locked',
+        '    at Database.prepare (x.js:1:1)',
+        '2026-10-11T10:00:02.000Z WARN Slow start-up'
+      ])
+    ).toBe(1)
   })
 })

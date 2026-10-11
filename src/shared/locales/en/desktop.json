@@ -97,6 +97,7 @@
     "manyFilesChangedOne": "Many files changed in one commit",
     "agentStarted": "Agent started",
     "agentFinished": "Agent finished",
+    "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} file changed in \"{{message}}\" — {{projectName}}",
     "filesChanged_other": "{{count}} files changed in \"{{message}}\" — {{projectName}}"
   },
@@ -106,7 +107,7 @@
     "overdue": "Overdue · {{projectName}}",
     "reminder": "Reminder · {{projectName}}",
     "agentHasQuestion": "An agent has a question · {{projectName}}",
-    "waitingReview": "Waiting for your review · {{projectName}}",
+    "runState": "{{state}} · {{projectName}}",
     "from": "From {{file_name}}",
     "imported_one": "Imported {{count}} task into {{project}}",
     "imported_other": "Imported {{count}} tasks into {{project}}"

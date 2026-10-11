@@ -12,6 +12,7 @@ import {
   type NexusConfigUpdate,
   type ResolvedTheme
 } from '@shared/nexus-api'
+import { Refusal } from '@shared/refusal'
 import { isValidLanguageSetting } from './locale'
 
 /**
@@ -75,7 +76,7 @@ export function windowBackground(appearance: InitialAppearance): string {
 export function assertValidAppearanceUpdate(ui: NexusConfigUpdate['ui']): void {
   if (!ui) return
   if (ui.theme !== undefined && !THEME_SETTINGS.includes(ui.theme)) {
-    throw new Error(`Unknown theme: ${String(ui.theme)}`)
+    throw new Refusal(`Unknown theme: ${String(ui.theme)}`)
   }
   if (ui.density !== undefined && !DENSITY_SETTINGS.includes(ui.density)) {
     throw new Error(`Unknown density: ${String(ui.density)}`)

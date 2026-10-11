@@ -1,43 +1,39 @@
-import type { HarnessTaskStage } from '../project-detail/types'
+import { agentRunStateLabel, type AgentRunState } from '@shared/agent-run-state'
 import { Badge, STATUS_ICONS, type BadgeTone } from '../../ui'
 import type { LucideIcon } from '../../ui/icons'
-import { t } from '@shared/i18n'
 
 /**
  * An agent run's state, drawn like a task's StatusBadge (the same icons and
- * tones for the same meaning) but with the queue's own words: "Next to start"
- * and "Queued #3" say more than the task status "Ready" would.
+ * tones for the same meaning) with the shared run words
+ * (`@shared/agent-run-state`): "Next to start" and "Queued #3" say more than
+ * the task status "Ready" would.
  */
-const STAGE_LOOK: Record<HarnessTaskStage, { icon: LucideIcon; tone: BadgeTone }> = {
+export const RUN_STATE_LOOK: Record<AgentRunState, { icon: LucideIcon; tone: BadgeTone }> = {
   queued: { icon: STATUS_ICONS.ready, tone: 'info' },
+  onHold: { icon: STATUS_ICONS.blocked, tone: 'warning' },
   starting: { icon: STATUS_ICONS.active, tone: 'accent' },
-  claimed: { icon: STATUS_ICONS.active, tone: 'accent' },
-  complete: { icon: STATUS_ICONS.done, tone: 'success' },
+  running: { icon: STATUS_ICONS.active, tone: 'accent' },
+  waitingForYou: { icon: STATUS_ICONS.blocked, tone: 'warning' },
+  inReview: { icon: STATUS_ICONS.review, tone: 'warning' },
+  accepted: { icon: STATUS_ICONS.done, tone: 'success' },
   cancelled: { icon: STATUS_ICONS.backlog, tone: 'neutral' }
 }
 
-export function agentRunStateLabel(stage: HarnessTaskStage, queuePosition: number): string {
-  if (stage === 'queued')
-    return queuePosition === 0
-      ? t('agents:agentRunBadge.nextStart')
-      : t('agents:agentRunBadge.queued', { number: queuePosition + 1 })
-  if (stage === 'starting') return t('agents:agentRunBadge.starting')
-  if (stage === 'claimed') return t('agents:agentRunBadge.progress')
-  if (stage === 'complete') return t('agents:agentRunBadge.complete')
-  return t('agents:agentRunBadge.cancelled')
-}
-
 export function AgentRunBadge({
-  stage,
-  queuePosition
+  state,
+  queuePosition,
+  detail
 }: {
-  stage: HarnessTaskStage
-  queuePosition: number
+  state: AgentRunState
+  queuePosition?: number
+  /** A word on the state, such as what review still needs. */
+  detail?: string
 }) {
-  const look = STAGE_LOOK[stage]
+  const look = RUN_STATE_LOOK[state]
+  const label = agentRunStateLabel(state, queuePosition)
   return (
     <Badge tone={look.tone} icon={look.icon} className="agents-run-state">
-      {agentRunStateLabel(stage, queuePosition)}
+      {detail ? `${label} · ${detail}` : label}
     </Badge>
   )
 }

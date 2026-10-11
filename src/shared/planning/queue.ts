@@ -1,24 +1,30 @@
 import type { HarnessProjectState, HarnessTask, PlanningWorkItem } from '../nexus-api'
-import { sessionOwnsTask } from '../work-item-status'
+import { agentRunState, agentRunStateLabel } from '../agent-run-state'
 import { t } from '../i18n'
 
-type QueueHarness = Pick<HarnessProjectState, 'taskQueue' | 'reviewSessions'> | null | undefined
+type QueueHarness =
+  | (Pick<HarnessProjectState, 'taskQueue' | 'reviewSessions'> &
+      Partial<Pick<HarnessProjectState, 'activeSessions'>>)
+  | null
+  | undefined
 
 /** What a linked card says about its agent work, or null for unlinked work. */
 export function executionLabel(item: PlanningWorkItem, harness: QueueHarness): string | null {
   if (!item.linkedHarnessTaskId) return null
   const task = harness?.taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
   if (!task) return t('tasks:queue.preparingQueue')
-  if (task.status === 'cancelled') return t('tasks:queue.cancelledReadyRequeue')
-  if (task.status === 'pending')
-    return task.hold
-      ? t('tasks:queue.heldNoAgentWill')
-      : task.reservedBy
-        ? t('tasks:queue.agentStarting')
-        : t('tasks:queue.queued')
-  if (task.status === 'claimed') return t('tasks:queue.agentActive')
-  const awaitingReview = harness?.reviewSessions.some((session) => sessionOwnsTask(session, task))
-  return awaitingReview ? t('tasks:queue.awaitingMerge') : t('tasks:queue.completed')
+  // The run's state in the shared words, with what to do next where it helps.
+  const state = runState(task, harness)
+  if (state === 'cancelled') return t('tasks:queue.cancelledReadyRequeue')
+  if (state === 'onHold') return t('tasks:queue.heldNoAgentWill')
+  return agentRunStateLabel(state)
+}
+
+function runState(task: HarnessTask, harness: QueueHarness) {
+  return agentRunState(task, {
+    activeSessions: harness?.activeSessions ?? [],
+    reviewSessions: harness?.reviewSessions ?? []
+  })
 }
 
 /**
@@ -106,11 +112,9 @@ export function agentPill(item: PlanningWorkItem, harness: QueueHarness): AgentP
   if (!item.linkedHarnessTaskId) return null
   const task = harness?.taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
   if (!task) return 'queued'
-  if (task.status === 'pending') return task.reservedBy ? 'running' : 'queued'
-  if (task.status === 'claimed') return 'running'
-  if (task.status === 'complete')
-    return harness?.reviewSessions.some((session) => sessionOwnsTask(session, task))
-      ? 'review'
-      : null
+  const state = runState(task, harness)
+  if (state === 'inReview') return 'review'
+  if (state === 'starting' || state === 'running' || state === 'waitingForYou') return 'running'
+  if (state === 'queued' || state === 'onHold') return 'queued'
   return null
 }

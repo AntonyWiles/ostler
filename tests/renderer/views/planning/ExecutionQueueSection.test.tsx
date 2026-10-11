@@ -36,12 +36,16 @@ function session(id: string, title: string): HarnessSession {
   } as unknown as HarnessSession
 }
 
-function harnessState(tasks: HarnessTask[], sessions: HarnessSession[] = []): HarnessProjectState {
+function harnessState(
+  tasks: HarnessTask[],
+  sessions: HarnessSession[] = [],
+  reviews: HarnessSession[] = []
+): HarnessProjectState {
   return {
     projectId: 'p1',
     hasHarness: true,
     activeSessions: sessions,
-    reviewSessions: [],
+    reviewSessions: reviews,
     workspaceCapacity: { used: 0, maximum: 4 },
     taskQueue: tasks,
     filePresence: [],
@@ -56,6 +60,7 @@ function renderQueue(
   tasks: HarnessTask[],
   extra: {
     sessions?: HarnessSession[]
+    reviews?: HarnessSession[]
     openSessionTranscript?: (sessionId: string) => void
   } = {}
 ) {
@@ -66,8 +71,8 @@ function renderQueue(
     <ExecutionQueueSection
       id="p1"
       openSessionTranscript={extra.openSessionTranscript}
-      harnessState={harnessState(tasks, extra.sessions)}
-      reviewSessions={[]}
+      harnessState={harnessState(tasks, extra.sessions, extra.reviews)}
+      reviewSessions={extra.reviews ?? []}
       runnableHarnessTasks={tasks.filter((t) => t.status === 'pending')}
       workspaceSlotsFull={false}
       planningWorkItems={[]}
@@ -102,21 +107,21 @@ describe('ExecutionQueueSection completed tasks', () => {
     expect(screen.queryByText('Also finished')).toBeNull()
   })
 
-  it('shows them once "Include completed" is ticked', () => {
+  it('shows them once "Include accepted" is ticked', () => {
     renderQueue(MIXED)
-    fireEvent.click(screen.getByRole('checkbox', { name: /Include completed/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Include accepted/ }))
     expect(screen.getByText('Finished work')).toBeTruthy()
     expect(screen.getByText('Also finished')).toBeTruthy()
   })
 
   it('counts the hidden completed tasks on the toggle', () => {
     renderQueue(MIXED)
-    expect(screen.getByText('Include completed (2)')).toBeTruthy()
+    expect(screen.getByText('Include accepted (2)')).toBeTruthy()
   })
 
-  it('still shows completed tasks when the Complete stage is selected outright', () => {
+  it('still shows accepted tasks when the Accepted state is selected outright', () => {
     renderQueue(MIXED)
-    fireEvent.click(screen.getByRole('button', { name: /Complete/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Accepted/ }))
     expect(screen.getByText('Finished work')).toBeTruthy()
     expect(screen.queryByText('Still queued work')).toBeNull()
   })
@@ -131,7 +136,24 @@ describe('ExecutionQueueSection completed tasks', () => {
   it('explains an all-complete queue instead of blaming the filters', () => {
     renderQueue([task('t2', 'Finished work', 'complete')])
     expect(screen.getByText(/Nothing left to run/)).toBeTruthy()
-    expect(screen.getByText(/1 completed agent run is hidden/)).toBeTruthy()
+    expect(screen.getByText(/1 accepted agent run is hidden/)).toBeTruthy()
+  })
+
+  it('calls a run whose work waits for review In review, shows it, and does not count it as accepted', () => {
+    const reviewed = {
+      ...task('t5', 'Waiting work', 'complete'),
+      claimedBy: 'sess-5'
+    } as HarnessTask
+    const review = {
+      ...session('sess-5', 'Agent five'),
+      status: 'done',
+      taskId: 't5'
+    } as HarnessSession
+    renderQueue([...MIXED, reviewed], { reviews: [review] })
+    const row = screen.getByText('Waiting work').closest('li')!
+    expect(within(row).getByText('In review')).toBeTruthy()
+    expect(within(row).queryByText(/Complete|Accepted/)).toBeNull()
+    expect(screen.getByText('Include accepted (2)')).toBeTruthy()
   })
 
   it('leaves cancelled tasks visible', () => {

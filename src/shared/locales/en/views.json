@@ -64,7 +64,6 @@
     "archive": "Archive",
     "reminder": "Reminder",
     "agentQuestion": "Agent question",
-    "waitingReview": "Waiting for review",
     "blockerReported": "Blocker reported",
     "import": "Import",
     "update": "Update",
@@ -372,7 +371,6 @@
   "needsYouList": {
     "blockedTask": "Blocked task",
     "agentQuestion": "Agent question",
-    "waitingReview": "Waiting for review",
     "needs": "Needs you"
   },
   "useOpenSampleProject": {

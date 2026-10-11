@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { Badge, Button, Checkbox, Dialog, TextField, useConfirm, type BadgeTone } from '../../ui'
+import { Button, Checkbox, Dialog, TextField, useConfirm } from '../../ui'
+import { sessionRunState } from '@shared/agent-run-state'
+import { AgentRunBadge } from './AgentRunBadge'
 import { Copy } from '../../ui/icons'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
@@ -40,24 +42,27 @@ export function TaskAgentRunSection({
     ) ??
       false)
 
-  const state: { label: string; tone: BadgeTone } | null = !session?.workspace
-    ? null
-    : session.status !== 'done'
-      ? { label: t('agents:taskAgentRunSection.live'), tone: 'info' }
+  // The run's state in the shared words; while it waits in review, what
+  // review still needs follows it.
+  const runState =
+    session?.workspace && ws.harnessState ? sessionRunState(session, ws.harnessState) : null
+  const reviewDetail =
+    runState !== 'inReview'
+      ? undefined
       : diff?.mergeReadiness === 'ready'
-        ? { label: t('agents:taskAgentRunSection.readyAccept'), tone: 'success' }
+        ? t('agents:taskAgentRunSection.readyAccept')
         : diff?.mergeReadiness === 'needs_commit'
-          ? { label: t('agents:taskAgentRunSection.needsCommit'), tone: 'warning' }
+          ? t('agents:taskAgentRunSection.needsCommit')
           : diff?.mergeReadiness === 'no_changes'
-            ? { label: t('agents:taskAgentRunSection.noCodeChanges'), tone: 'neutral' }
-            : { label: t('agents:taskAgentRunSection.checkingChanges'), tone: 'neutral' }
+            ? t('agents:taskAgentRunSection.noCodeChanges')
+            : t('agents:taskAgentRunSection.checkingChanges')
 
   return (
     <TaskDrawerSection
       title={t('agents:taskAgentRunSection.agentRun')}
       collapsible
       defaultOpen={Boolean(session?.workspace || task?.report)}
-      actions={state ? <Badge tone={state.tone}>{state.label}</Badge> : undefined}
+      actions={runState ? <AgentRunBadge state={runState} detail={reviewDetail} /> : undefined}
       className="task-agent-run"
     >
       <Checkbox

@@ -21,6 +21,7 @@ import {
 import { toFriendlyAiError, type AiErrorContext } from './ai-errors'
 import { getRuntimeApiKey } from './runtime-credentials'
 import { t } from '@shared/i18n'
+import { Refusal } from '@shared/refusal'
 
 /**
  * The one gate every Nexus AI request passes through (P7.1). Chat, every
@@ -50,8 +51,8 @@ export interface AiConnection {
 /** The project, refused when Nexus AI may not read it. */
 export function assertProjectAiAccess(config: NexusConfig, projectId: string): WatchedProject {
   const project = config.projects.find((candidate) => candidate.id === projectId)
-  if (!project) throw new Error('Project not found')
-  if (!projectAiAccess(project)) throw new Error(aiProjectRefused())
+  if (!project) throw new Refusal('Project not found')
+  if (!projectAiAccess(project)) throw new Refusal(aiProjectRefused())
   return project
 }
 
@@ -73,7 +74,7 @@ export function requireAi(
   const apiKey = getRuntimeApiKey(config)
   const { provider, baseUrl, model, effort } = config.ai
   if (!isAiConfigured({ provider, baseUrl, model, hasApiKey: apiKey.length > 0 })) {
-    throw new Error(aiNotSetUp())
+    throw new Refusal(aiNotSetUp())
   }
   return {
     provider: friendlyProvider(
@@ -146,23 +147,23 @@ const PROVIDERS: readonly AIProvider[] = ['openai', 'anthropic', 'google', 'cust
 /** A draft from the renderer, checked field by field; anything else is dropped. */
 export function normalizeConnectionDraft(value: unknown): AIConnectionDraft | undefined {
   if (value === undefined || value === null) return undefined
-  if (typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid connection')
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Refusal('Invalid connection')
   const raw = value as Record<string, unknown>
   const text = (key: string, max: number): string | undefined => {
     const entry = raw[key]
     if (entry === undefined || entry === null) return undefined
-    if (typeof entry !== 'string' || entry.length > max) throw new Error(`Invalid ${key}`)
+    if (typeof entry !== 'string' || entry.length > max) throw new Refusal(`Invalid ${key}`)
     return entry
   }
   const presetId = text('presetId', 40)
-  if (presetId !== undefined && !aiPreset(presetId)) throw new Error('Unknown provider')
+  if (presetId !== undefined && !aiPreset(presetId)) throw new Refusal('Unknown provider')
   const provider = text('provider', 20)
   if (provider !== undefined && !PROVIDERS.includes(provider as AIProvider)) {
-    throw new Error('Unknown provider')
+    throw new Refusal('Unknown provider')
   }
   const baseUrl = text('baseUrl', 2000)
   if (baseUrl && !/^https?:\/\//i.test(baseUrl.trim())) {
-    throw new Error(t('errors:aiAccess.addressMustStartHttp'))
+    throw new Refusal(t('errors:aiAccess.addressMustStartHttp'))
   }
   return {
     presetId,
@@ -192,7 +193,7 @@ export async function aiModelEffortSupport(
   draft?: AIConnectionDraft
 ): Promise<AIModelEffortSupport> {
   const connection = settingsConnection(config, draft)
-  if (!connection.model) throw new Error(t('errors:aiAccess.chooseModelFirst'))
+  if (!connection.model) throw new Refusal(t('errors:aiAccess.chooseModelFirst'))
   try {
     return await getModelEffortSupport(
       connection.provider,
@@ -211,7 +212,7 @@ export async function testAiConnection(
   draft?: AIConnectionDraft
 ): Promise<AIConnectionTest> {
   const connection = settingsConnection(config, draft)
-  if (!connection.model) throw new Error(t('errors:aiAccess.chooseModelFirst'))
+  if (!connection.model) throw new Refusal(t('errors:aiAccess.chooseModelFirst'))
   const provider = friendlyProvider(
     createProvider(connection.provider, connection.baseUrl, connection.apiKey, connection.model),
     connection

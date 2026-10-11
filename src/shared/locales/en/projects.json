@@ -425,13 +425,5 @@
     "run": "Run",
     "outputStreamsHereNot": "Output streams here — not an interactive shell.",
     "runCommandIn": "Run a command in {{folder}}"
-  },
-  "types": {
-    "open": "Open",
-    "queued": "Queued",
-    "starting": "Starting",
-    "progress": "In progress",
-    "complete": "Complete",
-    "cancelled": "Cancelled"
   }
 }
