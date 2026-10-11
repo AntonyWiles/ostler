@@ -139,7 +139,9 @@ describe.each(dialogs)('the shared AI task review in $name', ({ renderIt }) => {
     renderIt(vi.fn())
     const dialog = screen.getByRole('dialog')
     for (const n of [1, 2, 3]) {
-      expect(within(dialog).getByRole('checkbox', { name: `Include Suggestion ${n}` })).toBeChecked()
+      expect(
+        within(dialog).getByRole('checkbox', { name: `Include Suggestion ${n}` })
+      ).toBeChecked()
     }
     expect(within(dialog).getByRole('button', { name: 'Add 3 tasks' })).toBeEnabled()
     expect(within(dialog).queryByRole('button', { name: /Reject/ })).toBeNull()
