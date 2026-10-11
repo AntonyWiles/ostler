@@ -105,40 +105,9 @@
   border-inline-start: var(--border-width) solid var(--color-border);
 }
 
-.plan-tree__node {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-200);
-}
-
-.plan-tree__node.is-excluded > .plan-tree__row,
-.plan-tree__node.is-excluded > .plan-tree__body {
-  /* Still read: muted and struck through, not disabled grey (P9.2). */
-  color: var(--color-text-muted);
-  text-decoration: line-through;
-}
-
-.plan-tree__row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-200);
-}
-
 .plan-tree__spacer {
   flex: 0 0 auto;
   width: var(--control-height-sm);
-}
-
-.plan-tree__title {
-  flex: 1;
-  min-width: 0;
-}
-
-.plan-tree__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-200);
-  padding-inline-start: calc(var(--control-height-sm) + var(--space-200));
 }
 
 .plan-tree__relies {

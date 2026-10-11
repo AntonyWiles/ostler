@@ -15,6 +15,7 @@ import {
   type PlanTaskTreeEdits
 } from './PlanTaskTree'
 import { AiByline, AiWarnings } from '../../components/AiByline'
+import { AiTaskReviewAddButton, AiTaskReviewCount } from '../../components/AiTaskReview'
 import { Button, Checkbox, Dialog, InlineAlert, ProgressBar, Spinner, TextArea } from '../../ui'
 import { ChevronLeft, ChevronRight } from '../../ui/icons'
 import { LibrarySourcesStep } from './LibrarySourcesStep'
@@ -226,6 +227,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   }
 
   const includedCount = [...edits.values()].filter((edit) => edit.included).length
+  const missingTitle = [...edits.values()].some((edit) => edit.included && !edit.title.trim())
   // The split runs one AI call per included phase, so the wait scales with them.
   const includedPhaseCount = [...phaseIncluded.values()].filter(Boolean).length
 
@@ -338,15 +340,12 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
           <Button onClick={close} disabled={busy}>
             {t('ai:agentPlanWizard.cancel')}
           </Button>
-          <Button
-            variant="primary"
+          <AiTaskReviewAddButton
+            count={includedCount}
+            missingTitle={missingTitle}
             loading={busy}
-            disabled={includedCount === 0}
-            disabledReason={t('ai:agentPlanWizard.tickLeastOneTask')}
             onClick={() => void createTasks()}
-          >
-            {t('ai:agentPlanWizard.createTasks', { count: includedCount })}
-          </Button>
+          />
         </>
       )}
       {step === 'done' && (
@@ -485,6 +484,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
             <AiByline model={taskSplit.model} at={taskSplit.generatedAt} />
             <p>{t('ai:agentPlanWizard.untickAnythingDontWant')}</p>
             <AiWarnings warnings={taskSplit.warnings ?? []} />
+            <AiTaskReviewCount included={includedCount} total={edits.size} />
             <PlanTaskTree
               projectId={goal.projectId}
               phases={taskSplit.phases}

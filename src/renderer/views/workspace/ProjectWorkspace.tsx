@@ -445,7 +445,6 @@ function Workspace({
             closeNextTasksDraft={nextTasks.closeNextTasksDraft}
             generateNextTasks={() => void nextTasks.generateNextTasks()}
             approveNextTasks={() => void nextTasks.approveNextTasks()}
-            setNextTaskReviews={nextTasks.setNextTaskReviews}
           />
         )}
         {/* Opened from a board card parked in Review, so the accept/discard

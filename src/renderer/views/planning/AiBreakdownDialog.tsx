@@ -4,7 +4,13 @@ import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { AiByline, AiWarnings } from '../../components/AiByline'
-import { Button, Checkbox, Dialog, InlineAlert, Select, TextArea, TextField } from '../../ui'
+import {
+  AiTaskReviewAddButton,
+  AiTaskReviewItem,
+  AiTaskReviewList,
+  aiSuggestionName
+} from '../../components/AiTaskReview'
+import { Button, Dialog, InlineAlert, Select, TextArea } from '../../ui'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
 
@@ -24,6 +30,9 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
   if (!ws.aiDraft) return null
   const aiDraft = ws.aiDraft
   const count = ws.selectedSuggestions.length
+  const missingTitle = ws.selectedSuggestions.some(
+    (index) => !aiDraft.suggestions[index]?.title.trim()
+  )
 
   return (
     <Dialog
@@ -33,21 +42,18 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
       canDismiss={!ws.busy}
       closeOnBackdrop={false}
       title={t('ai:aiBreakdownDialog.breakDown', { aiGoalTitle: ws.aiGoalTitle })}
-      description={t('ai:aiBreakdownDialog.onlyTasksTickAdded')}
+      description={t('ai:aiBreakdownDialog.tickEditEach')}
       footer={
         <>
           <Button onClick={ws.closeAiDraft} disabled={ws.busy}>
             {t('ai:aiBreakdownDialog.cancel')}
           </Button>
-          <Button
-            variant="primary"
+          <AiTaskReviewAddButton
+            count={count}
+            missingTitle={missingTitle}
             loading={ws.busy}
-            disabled={count === 0}
-            disabledReason={t('ai:aiBreakdownDialog.tickLeastOneTask')}
             onClick={() => void ws.addAiSuggestions(attachments)}
-          >
-            {t('ai:aiBreakdownDialog.addTasks', { count })}
-          </Button>
+          />
         </>
       }
     >
@@ -59,38 +65,30 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
         {aiDraft.suggestions.length === 0 ? (
           <p className="dialog-muted">{t('ai:aiBreakdownDialog.nexusAiDidNot')}</p>
         ) : (
-          <ol className="suggestion__list">
+          <AiTaskReviewList included={count} total={aiDraft.suggestions.length}>
             {aiDraft.suggestions.map((suggestion, index) => {
               const included = ws.selectedSuggestions.includes(index)
+              const locked = ws.busy || !included
               return (
-                <li key={`${index}`} className={`suggestion${included ? '' : ' is-excluded'}`}>
-                  <div className="suggestion__head">
-                    <Checkbox
-                      label={t('ai:aiBreakdownDialog.addSuggestion', { number: index + 1 })}
-                      checked={included}
-                      disabled={ws.busy}
-                      onChange={(event) =>
-                        ws.setSelectedSuggestions((current) =>
-                          event.target.checked
-                            ? [...current, index]
-                            : current.filter((value) => value !== index)
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="dialog-form__row">
-                    <TextField
-                      label={t('ai:aiBreakdownDialog.suggestionTitle', { number: index + 1 })}
-                      value={suggestion.title}
-                      disabled={ws.busy}
-                      onChange={(event) =>
-                        ws.updateAiSuggestion(index, { title: event.target.value })
-                      }
-                    />
+                <AiTaskReviewItem
+                  key={`${index}`}
+                  name={aiSuggestionName(index)}
+                  included={included}
+                  onToggle={(next) =>
+                    ws.setSelectedSuggestions((current) =>
+                      next ? [...current, index] : current.filter((value) => value !== index)
+                    )
+                  }
+                  title={suggestion.title}
+                  onTitleChange={(title) => ws.updateAiSuggestion(index, { title })}
+                  details={suggestion.description}
+                  onDetailsChange={(description) => ws.updateAiSuggestion(index, { description })}
+                  disabled={ws.busy}
+                  fields={
                     <Select
                       label={t('ai:aiBreakdownDialog.suggestionPriority', { number: index + 1 })}
                       value={suggestion.priority}
-                      disabled={ws.busy}
+                      disabled={locked}
                       options={PRIORITY_OPTIONS}
                       onChange={(event) =>
                         ws.updateAiSuggestion(index, {
@@ -98,21 +96,13 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                         })
                       }
                     />
-                  </div>
-                  <TextArea
-                    label={t('ai:aiBreakdownDialog.suggestionDescription', { number: index + 1 })}
-                    value={suggestion.description}
-                    disabled={ws.busy}
-                    rows={3}
-                    onChange={(event) =>
-                      ws.updateAiSuggestion(index, { description: event.target.value })
-                    }
-                  />
+                  }
+                >
                   <TextArea
                     label={t('ai:aiBreakdownDialog.suggestionChecklist', { number: index + 1 })}
                     hint={t('ai:aiBreakdownDialog.oneThingCheckPer')}
                     value={suggestion.acceptanceCriteria.join('\n')}
-                    disabled={ws.busy}
+                    disabled={locked}
                     rows={2}
                     onChange={(event) =>
                       ws.updateAiSuggestion(index, {
@@ -132,13 +122,13 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
                     projectId={aiDraft.projectId}
                     proposed={suggestion.attachments}
                     selected={attachments[index] ?? suggestion.attachments ?? []}
-                    disabled={ws.busy}
+                    disabled={locked}
                     onChange={(ids) => setAttachments((current) => ({ ...current, [index]: ids }))}
                   />
-                </li>
+                </AiTaskReviewItem>
               )
             })}
-          </ol>
+          </AiTaskReviewList>
         )}
       </div>
     </Dialog>
