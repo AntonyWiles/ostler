@@ -50,7 +50,15 @@ import { dependencyConflicts } from '@shared/planning/timeline'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
 import { splitGoal } from './goal-split'
-import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
+import {
+  bearerToken,
+  logRouteFailure,
+  readJsonRecord,
+  respondJson,
+  routeFailureBody
+} from './loopback-http'
+import { isMergeConflictRefusal } from '@shared/merge-conflict'
+import { Refusal } from '@shared/refusal'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
@@ -1065,9 +1073,14 @@ export class AutomationHttpServer {
   start(port: number): void {
     this.stop()
     this.server = createServer((req, res) =>
-      this.handle(req, res).catch(() =>
+      this.handle(req, res).catch((error: unknown) => {
+        logRouteFailure(
+          'Automation API',
+          `${req.method ?? 'GET'} ${(req.url ?? '/').split('?')[0]}`,
+          error
+        )
         respondJson(res, 500, { ok: false, error: 'Internal server error' })
-      )
+      })
     )
     // An in-use port must disable the automation API, not crash Nexus.
     this.server.on('error', (error) => {
@@ -1156,7 +1169,7 @@ export class AutomationHttpServer {
             if (body[key] !== undefined) (updates as Record<string, unknown>)[key] = body[key]
           }
           if (Object.keys(updates).length === 0) {
-            throw new Error(`Send at least one of: ${AUTO_DISPATCH_FIELDS.join(', ')}`)
+            throw new Refusal(`Send at least one of: ${AUTO_DISPATCH_FIELDS.join(', ')}`)
           }
           const value = this.autoDispatch.update(project.id, updates)
           this.recordMutation(project, '/auto-dispatch', 'automation-api auto-dispatch update')
@@ -1173,7 +1186,7 @@ export class AutomationHttpServer {
         }
         if (req.method === 'PATCH') {
           if (body.access === undefined && body.profileSetting === undefined) {
-            throw new Error('Send access, profileSetting or both')
+            throw new Refusal('Send access, profileSetting or both')
           }
           const value = await this.projectAi.update(project.id, {
             access: body.access,
@@ -1193,7 +1206,7 @@ export class AutomationHttpServer {
         if (req.method === 'PATCH') {
           if (!this.conventions) throw new Error('Project conventions unavailable')
           if (typeof body.agentConventions !== 'string') {
-            throw new Error('Send agentConventions as markdown text ("" clears it)')
+            throw new Refusal('Send agentConventions as markdown text ("" clears it)')
           }
           const agentConventions = this.conventions.update(project.id, body.agentConventions)
           this.recordMutation(project, '/conventions', 'automation-api conventions update')
@@ -1210,7 +1223,7 @@ export class AutomationHttpServer {
         if (req.method === 'PATCH') {
           if (!this.workspaceSetup) throw new Error('Workspace setup unavailable')
           if (body.agentSetup === undefined) {
-            throw new Error(
+            throw new Refusal(
               'Send agentSetup as { mode: "auto" | "off" | "custom", command?: string }'
             )
           }
@@ -1308,7 +1321,7 @@ export class AutomationHttpServer {
           requireProjectFolder(project, 'Starting an agent session')
           value = await this.startEmbeddedTask(project, id)
         } else if (req.method === 'POST' && id && action === 'hold') {
-          if (typeof body.hold !== 'boolean') throw new Error('hold must be true or false')
+          if (typeof body.hold !== 'boolean') throw new Refusal('hold must be true or false')
           value = this.harness.setTaskHold(project, id, body.hold)
         } else if (
           (req.method === 'POST' && id && action === 'cancel') ||
@@ -1386,10 +1399,10 @@ export class AutomationHttpServer {
             if (status) this.syncLinkedWorkItem(project, taskId, status)
           } else {
             const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
-            if (!reason) throw new Error('reason is required')
+            if (!reason) throw new Refusal('reason is required')
             const disposition = body?.disposition ?? 'retry'
             if (disposition !== 'retry' && disposition !== 'rework' && disposition !== 'hold')
-              throw new Error('disposition must be "retry", "rework", or "hold"')
+              throw new Refusal('disposition must be "retry", "rework", or "hold"')
             value = await this.harness.rejectSessionWorkspace(project, id, reason, disposition)
           }
           this.recordMutation(
@@ -1415,7 +1428,7 @@ export class AutomationHttpServer {
         if (req.method === 'POST' && id && action === 'answer') {
           if (!this.answerQuestion) throw new Error('Embedded runner unavailable')
           const answer = typeof body?.answer === 'string' ? body.answer.trim() : ''
-          if (!answer) throw new Error('answer is required')
+          if (!answer) throw new Refusal('answer is required')
           const value = await this.answerQuestion(project, id, answer)
           this.recordMutation(
             project,
@@ -1458,7 +1471,7 @@ export class AutomationHttpServer {
         try {
           raw = JSON.parse(filterText)
         } catch {
-          throw new Error(
+          throw new Refusal(
             'filter must be URL-encoded JSON, for example {"conditions":[{"field":"due","op":"is","value":"overdue"}]}'
           )
         }
@@ -1504,7 +1517,7 @@ export class AutomationHttpServer {
       else if (req.method === 'PATCH' && resource === 'goals' && id) {
         const current = this.planning.getGoal(id)
         if (current.projectId !== project.id)
-          throw new Error('Planning goal belongs to another project')
+          throw new Refusal('Planning goal belongs to another project')
         value = this.planning.updateGoal(id, body as UpdatePlanningGoalInput)
       } else if (req.method === 'POST' && resource === 'milestones' && !id)
         value = this.planning.createMilestone(
@@ -1513,7 +1526,7 @@ export class AutomationHttpServer {
         )
       else if (req.method === 'PATCH' && resource === 'milestones' && id) {
         const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
-        if (!current) throw new Error('Planning milestone not found')
+        if (!current) throw new Refusal('Planning milestone not found')
         value = this.planning.updateMilestone(id, body as UpdatePlanningMilestoneInput)
       } else if (req.method === 'POST' && resource === 'work-items' && !id)
         value = this.planning.createWorkItem(
@@ -1525,7 +1538,7 @@ export class AutomationHttpServer {
       else if (req.method === 'PATCH' && resource === 'work-items' && id) {
         const current = this.planning.getWorkItem(id)
         if (current.projectId !== project.id)
-          throw new Error('Planning work item belongs to another project')
+          throw new Refusal('Planning work item belongs to another project')
         value = this.planning.updateWorkItem(
           id,
           body as UpdatePlanningWorkItemInput,
@@ -1534,13 +1547,13 @@ export class AutomationHttpServer {
       } else if (req.method === 'DELETE' && resource === 'goals' && id && !action) {
         const current = this.planning.getGoal(id)
         if (current.projectId !== project.id)
-          throw new Error('Planning goal belongs to another project')
+          throw new Refusal('Planning goal belongs to another project')
         // Refuses while milestones still point at it.
         this.planning.deleteGoal(id)
         value = { id, deleted: true }
       } else if (req.method === 'DELETE' && resource === 'milestones' && id && !action) {
         const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
-        if (!current) throw new Error('Planning milestone not found')
+        if (!current) throw new Refusal('Planning milestone not found')
         // Refuses while work items still point at it.
         this.planning.deleteMilestone(id)
         value = { id, deleted: true }
@@ -1575,7 +1588,7 @@ export class AutomationHttpServer {
           value = archiveWorkItem(this.planning, this.harness, project, id, AUTOMATION_ACTOR)
         } else {
           if (this.planning.getWorkItem(id).projectId !== project.id)
-            throw new Error('Planning work item belongs to another project')
+            throw new Refusal('Planning work item belongs to another project')
           value =
             action === 'unarchive'
               ? this.planning.unarchiveWorkItem(id, AUTOMATION_ACTOR)
@@ -1589,9 +1602,9 @@ export class AutomationHttpServer {
         parts.length === 5
       ) {
         if (this.planning.getWorkItem(id).projectId !== project.id)
-          throw new Error('Planning work item belongs to another project')
-        if (typeof body.text !== 'string') throw new Error('text is required')
-        if (typeof body.checked !== 'boolean') throw new Error('checked must be true or false')
+          throw new Refusal('Planning work item belongs to another project')
+        if (typeof body.text !== 'string') throw new Refusal('text is required')
+        if (typeof body.checked !== 'boolean') throw new Refusal('checked must be true or false')
         value = this.planning.setChecklistItemChecked(id, body.text, body.checked, AUTOMATION_ACTOR)
       } else if (req.method === 'POST' && resource === 'labels' && id === 'restore' && !action) {
         value = this.planning.restoreLabel(
@@ -1602,7 +1615,7 @@ export class AutomationHttpServer {
       } else if (req.method === 'PATCH' && resource === 'labels' && id && !action) {
         const name = decodeURIComponent(id)
         if (body.name === undefined && body.color === undefined)
-          throw new Error('Send name to rename the label, color to recolour it, or both')
+          throw new Refusal('Send name to rename the label, color to recolour it, or both')
         let label =
           body.name === undefined
             ? null
@@ -1616,7 +1629,7 @@ export class AutomationHttpServer {
         const workItemId = body.workItemId as string
         const current = this.planning.getWorkItem(workItemId)
         if (current.projectId !== project.id)
-          throw new Error('Planning work item belongs to another project')
+          throw new Refusal('Planning work item belongs to another project')
         const resolutionOptions = Array.isArray(body.resolutionOptions)
           ? body.resolutionOptions.filter((option): option is string => typeof option === 'string')
           : []
@@ -1648,10 +1661,16 @@ export class AutomationHttpServer {
     } catch (error) {
       // A folder route on a project without a folder is a conflict with the
       // project's state, not a malformed request.
-      return respondJson(res, isFolderRequiredError(error) ? 409 : 400, {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Invalid request'
-      })
+      logRouteFailure(
+        'Automation API',
+        `${req.method ?? 'GET'} /${parts.slice(2).join('/')}`,
+        error
+      )
+      return respondJson(
+        res,
+        isFolderRequiredError(error) || isMergeConflictRefusal(error) ? 409 : 400,
+        error instanceof Error ? routeFailureBody(error) : { ok: false, error: 'Invalid request' }
+      )
     }
   }
 
@@ -1671,7 +1690,7 @@ export class AutomationHttpServer {
     const [, , , id, action, extra] = parts
     if (parts.length > 6) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     if (planning.getWorkItem(id).projectId !== project.id)
-      throw new Error('Planning work item belongs to another project')
+      throw new Refusal('Planning work item belongs to another project')
     let value: unknown
     let mutated = true
     if (action === 'recurrence' && !extra && req.method === 'GET') {
@@ -1692,7 +1711,7 @@ export class AutomationHttpServer {
       const at = body?.remindAt
       const remindAt = typeof at === 'string' ? Date.parse(at) : at
       if (typeof remindAt !== 'number' || !Number.isFinite(remindAt))
-        throw new Error('remindAt must be an ISO date and time, or milliseconds since 1970')
+        throw new Refusal('remindAt must be an ISO date and time, or milliseconds since 1970')
       value = planning.addReminder(id, Math.round(remindAt))
     } else if (action === 'reminders' && extra && req.method === 'DELETE') {
       planning.deleteReminder(id, extra)
@@ -1731,11 +1750,11 @@ export class AutomationHttpServer {
     }
     const ownWorkItem = (workItemId: string) => {
       if (planning.getWorkItem(workItemId).projectId !== project.id)
-        throw new Error('Planning work item belongs to another project')
+        throw new Refusal('Planning work item belongs to another project')
     }
     const ownComment = (commentId: string) => {
       if (planning.getComment(commentId).projectId !== project.id)
-        throw new Error('Comment not found')
+        throw new Refusal('Comment not found')
     }
     let value: unknown
     let mutated = true
@@ -1789,16 +1808,16 @@ export class AutomationHttpServer {
       if (req.method !== 'GET' || id)
         return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       const query = params.get('q') ?? ''
-      if (!query.trim()) throw new Error('Send the words to search for as ?q=')
+      if (!query.trim()) throw new Refusal('Send the words to search for as ?q=')
       const typesText = params.get('types')
       const types = typesText ? typesText.split(',').map((type) => type.trim()) : undefined
       const unknown = types?.find((type) => !SEARCH_ENTITY_TYPES.includes(type as SearchEntityType))
       if (unknown)
-        throw new Error(`Unknown type "${unknown}". Use: ${SEARCH_ENTITY_TYPES.join(', ')}`)
+        throw new Refusal(`Unknown type "${unknown}". Use: ${SEARCH_ENTITY_TYPES.join(', ')}`)
       const limitText = params.get('limit')
       const limit = limitText === null ? undefined : Number(limitText)
       if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 200))
-        throw new Error('limit must be a whole number from 1 to 200')
+        throw new Refusal('limit must be a whole number from 1 to 200')
       return respondJson(res, 200, {
         ok: true,
         value: planning.search.search(query, {
@@ -1812,7 +1831,7 @@ export class AutomationHttpServer {
     const views = planning.views
     const ownView = (viewId: string) => {
       const view = views.get(viewId)
-      if (view.projectId !== project.id) throw new Error('Saved view not found')
+      if (view.projectId !== project.id) throw new Refusal('Saved view not found')
       return view
     }
     if (req.method === 'GET' && !id) {
@@ -1831,7 +1850,7 @@ export class AutomationHttpServer {
       ownView(id)
       const { name, config, position } = body
       if ([name, config, position].every((field) => field === undefined))
-        throw new Error('Send at least one of: name, config, position')
+        throw new Refusal('Send at least one of: name, config, position')
       value = views.update(id, { name, config, position } as never)
     } else if (req.method === 'POST' && id && action === 'set-default') {
       const view = ownView(id)
@@ -1941,7 +1960,7 @@ export class AutomationHttpServer {
         })
         return respondJson(res, 200, { ok: true, value })
       }
-      throw new Error('format must be csv or package')
+      throw new Refusal('format must be csv or package')
     }
     if (resource !== 'import' || !this.imports)
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })
@@ -2005,11 +2024,11 @@ export class AutomationHttpServer {
     } else if (req.method === 'PATCH' && id) {
       const { name, initials, color, archived, isMe } = body
       if ([name, initials, color, archived, isMe].every((field) => field === undefined))
-        throw new Error('Send at least one of: name, initials, color, archived, isMe')
+        throw new Refusal('Send at least one of: name, initials, color, archived, isMe')
       if (archived !== undefined && typeof archived !== 'boolean')
-        throw new Error('archived must be true or false')
+        throw new Refusal('archived must be true or false')
       if (isMe !== undefined && isMe !== true)
-        throw new Error('isMe can only be true: make someone else you to change it')
+        throw new Refusal('isMe can only be true: make someone else you to change it')
       people.get(id)
       if (name !== undefined || initials !== undefined || color !== undefined)
         value = people.update(id, {
@@ -2068,7 +2087,7 @@ export class AutomationHttpServer {
     }
 
     if (resource === 'work-items' && action === 'attachments') {
-      if (!id) throw new Error('Work item id is required')
+      if (!id) throw new Refusal('Work item id is required')
       if (req.method === 'GET' && !extra) {
         return respondJson(res, 200, {
           ok: true,
@@ -2077,7 +2096,7 @@ export class AutomationHttpServer {
       }
       if (req.method === 'POST' && !extra) {
         const itemId = typeof body.itemId === 'string' ? body.itemId : ''
-        if (!itemId) throw new Error('itemId is required')
+        if (!itemId) throw new Refusal('itemId is required')
         return mutated(
           library.attachToWorkItem(project.id, id, itemId, 'automation').map(markSource)
         )
@@ -2089,7 +2108,7 @@ export class AutomationHttpServer {
     }
 
     if (resource === 'work-items') {
-      if (!id) throw new Error('Work item id is required')
+      if (!id) throw new Refusal('Work item id is required')
       if (req.method === 'GET' && !extra) {
         return respondJson(res, 200, {
           ok: true,
@@ -2098,7 +2117,7 @@ export class AutomationHttpServer {
       }
       if (req.method === 'POST' && !extra) {
         const itemId = typeof body.itemId === 'string' ? body.itemId : ''
-        if (!itemId) throw new Error('itemId is required')
+        if (!itemId) throw new Refusal('itemId is required')
         return mutated(library.addWorkItemSource(project.id, id, itemId).map(markSource))
       }
       if (req.method === 'DELETE' && extra && parts.length === 6) {
@@ -2154,10 +2173,10 @@ export class AutomationHttpServer {
       const fileName = typeof body.fileName === 'string' ? body.fileName : ''
       const mimeType = typeof body.mimeType === 'string' ? body.mimeType : ''
       const base64 = typeof body.base64 === 'string' ? body.base64 : ''
-      if (!fileName || !base64) throw new Error('fileName and base64 are required')
+      if (!fileName || !base64) throw new Refusal('fileName and base64 are required')
       const bytes = new Uint8Array(Buffer.from(base64, 'base64'))
       if (bytes.byteLength > LIBRARY_MAX_FILE_BYTES) {
-        throw new Error(`Files are limited to ${LIBRARY_MAX_FILE_BYTES / 1024 / 1024} MB`)
+        throw new Refusal(`Files are limited to ${LIBRARY_MAX_FILE_BYTES / 1024 / 1024} MB`)
       }
       const [result] = await library.importFiles(project.id, [{ fileName, mimeType, bytes }])
       return mutated({ ...result, item: markLibraryItem(result.item) })
@@ -2324,27 +2343,27 @@ const API_PRIORITIES = ['low', 'medium', 'high', 'critical']
 function csvOptionsFrom(mapping: unknown, csv: string): CsvImportOptions {
   if (mapping === undefined || mapping === null) return {}
   if (typeof mapping !== 'object' || Array.isArray(mapping))
-    throw new Error('mapping must be an object')
+    throw new Refusal('mapping must be an object')
   const input = mapping as Record<string, unknown>
   const options: CsvImportOptions = {}
   if (input.delimiter !== undefined) {
     if (input.delimiter !== ',' && input.delimiter !== ';' && input.delimiter !== '\t')
-      throw new Error('mapping.delimiter must be ",", ";" or a tab')
+      throw new Refusal('mapping.delimiter must be ",", ";" or a tab')
     options.delimiter = input.delimiter
   }
   if (input.dateFormat !== undefined) {
     if (input.dateFormat !== 'iso' && input.dateFormat !== 'dmy' && input.dateFormat !== 'mdy')
-      throw new Error('mapping.dateFormat must be iso, dmy or mdy')
+      throw new Refusal('mapping.dateFormat must be iso, dmy or mdy')
     options.dateFormat = input.dateFormat
   }
   const values = (key: 'statuses' | 'priorities', allowed: string[]) => {
     const raw = input[key]
     if (raw === undefined) return undefined
     if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-      throw new Error(`mapping.${key} must be an object`)
+      throw new Refusal(`mapping.${key} must be an object`)
     for (const [value, mapped] of Object.entries(raw)) {
       if (typeof mapped !== 'string' || !allowed.includes(mapped))
-        throw new Error(`mapping.${key}["${value}"] must be one of ${allowed.join(', ')}`)
+        throw new Refusal(`mapping.${key}["${value}"] must be one of ${allowed.join(', ')}`)
     }
     return raw as Record<string, never>
   }
@@ -2352,7 +2371,7 @@ function csvOptionsFrom(mapping: unknown, csv: string): CsvImportOptions {
   options.priorityMap = values('priorities', API_PRIORITIES)
   if (input.columns !== undefined) {
     if (!input.columns || typeof input.columns !== 'object' || Array.isArray(input.columns))
-      throw new Error('mapping.columns must be an object')
+      throw new Refusal('mapping.columns must be an object')
     const delimiter = options.delimiter ?? detectDelimiter(csv)
     const headers = (
       parseCsv(csv.replace(/^\ufeff/, '').slice(0, 64 * 1024), delimiter)[0] ?? []
@@ -2360,16 +2379,16 @@ function csvOptionsFrom(mapping: unknown, csv: string): CsvImportOptions {
     const columns: Partial<Record<CsvField, number | null>> = {}
     for (const [field, value] of Object.entries(input.columns as Record<string, unknown>)) {
       if (!(CSV_FIELDS as readonly string[]).includes(field))
-        throw new Error(`mapping.columns.${field} is not a field: use ${CSV_FIELDS.join(', ')}`)
+        throw new Refusal(`mapping.columns.${field} is not a field: use ${CSV_FIELDS.join(', ')}`)
       if (value === null) columns[field as CsvField] = null
       else if (typeof value === 'number' && Number.isInteger(value))
         columns[field as CsvField] = value
       else if (typeof value === 'string') {
         const index = headers.indexOf(value.trim().toLowerCase())
         if (index < 0)
-          throw new Error(`mapping.columns.${field}: the file has no column "${value}"`)
+          throw new Refusal(`mapping.columns.${field}: the file has no column "${value}"`)
         columns[field as CsvField] = index
-      } else throw new Error(`mapping.columns.${field} must be a header name, an index or null`)
+      } else throw new Refusal(`mapping.columns.${field} must be a header name, an index or null`)
     }
     options.columns = columns
   }

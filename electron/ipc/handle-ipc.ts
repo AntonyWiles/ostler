@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { Result, WatchedProject } from '@shared/nexus-api'
 import { appLog } from '../app/logging'
 import { countIpcCall } from '../app/ipc-call-counter'
+import { isRefusal, refusalLogLine } from '@shared/refusal'
 
 type IpcHandler<TArgs extends unknown[], TValue> = (
   event: IpcMainInvokeEvent,
@@ -11,8 +12,9 @@ type IpcHandler<TArgs extends unknown[], TValue> = (
 /**
  * Registers an IPC handler that always returns the Nexus Result contract.
  * Domain handlers can throw normally; raw exceptions never cross the bridge.
- * The user sees the error's message alone (no "Error: " prefix); its stack
- * goes to main.log.
+ * The user sees the error's message alone (no "Error: " prefix). A refusal
+ * (`@shared/refusal`) is an expected "no" and goes to main.log as one INFO
+ * line; anything else is an ERROR with its stack.
  */
 export function handleIpc<TArgs extends unknown[], TValue>(
   channel: string,
@@ -23,7 +25,8 @@ export function handleIpc<TArgs extends unknown[], TValue>(
     try {
       return { ok: true, value: await handler(event, ...args) }
     } catch (error) {
-      appLog.error(`IPC ${channel} failed`, error)
+      if (isRefusal(error)) appLog.info(refusalLogLine(`IPC ${channel} refused`, error))
+      else appLog.error(`IPC ${channel} failed`, error)
       return { ok: false, error: ipcErrorMessage(error) }
     }
   })

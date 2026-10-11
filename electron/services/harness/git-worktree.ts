@@ -33,6 +33,14 @@ import {
 import { settleSessionTasks } from './sessions'
 import { stopWorkspaceProcesses } from './workspace-processes'
 import { t } from '@shared/i18n'
+import { Refusal } from '@shared/refusal'
+import { BRAND } from '@shared/brand'
+import { withErrorDetails } from '@shared/error-details'
+import {
+  MergeConflictRefusal,
+  parseUnmergedStatus,
+  type MergeConflictFile
+} from '@shared/merge-conflict'
 
 /** "Nexus copy of your project", in the interface language. */
 const nexusCopy = () => t('errors:gitWorktree.nexusCopy')
@@ -206,7 +214,7 @@ export async function ensureControlRepository(
   const sourcePath = requireProjectFolder(project, 'Agent work')
   const sourceGit = simpleGit(sourcePath)
   const sourceBranch = (await sourceGit.branch()).current
-  if (!sourceBranch) throw new Error('Cannot create Nexus workspace from a detached project HEAD')
+  if (!sourceBranch) throw new Refusal('Cannot create Nexus workspace from a detached project HEAD')
   let sourceRemoteUrl: string | null = null
   try {
     sourceRemoteUrl = (await sourceGit.raw(['remote', 'get-url', 'origin'])).trim() || null
@@ -263,7 +271,7 @@ export async function readHumanCheckoutFreshness(
   const humanGit = simpleGit(requireProjectFolder(project, 'Comparing with your checkout'))
   const controlGit = simpleGit(controlPath)
   const branch = (await humanGit.branch()).current
-  if (!branch) throw new Error(t('errors:gitWorktree.folderNotBranchCheck'))
+  if (!branch) throw new Refusal(t('errors:gitWorktree.folderNotBranchCheck'))
   const [commit, status] = await Promise.all([humanGit.revparse(['HEAD']), humanGit.status()])
   const humanRef = `refs/remotes/nexus-human/${branch}`
   await controlGit.fetch([
@@ -329,7 +337,7 @@ export async function assertAgentStartSafe(
   controlPath: string
 ): Promise<void> {
   const freshness = await readHumanCheckoutFreshness(project, controlPath)
-  if (!freshness.agentStartAllowed) throw new Error(freshness.agentStartMessage!)
+  if (!freshness.agentStartAllowed) throw new Refusal(freshness.agentStartMessage!)
 }
 
 /**
@@ -343,7 +351,7 @@ export async function importHumanCheckoutIntoControl(
   const controlPath = await ensureControlRepository(ctx, project)
   const freshness = await readHumanCheckoutFreshness(project, controlPath)
   if (freshness.dirty) {
-    throw new Error(
+    throw new Refusal(
       'Your folder has uncommitted changes. Commit or stash them first; only committed work can be imported.'
     )
   }
@@ -409,7 +417,7 @@ export async function importHumanCheckoutIntoControl(
     }
     const reason = boundedGitError(error)
     if (conflictFiles.length > 0) {
-      throw new Error(
+      throw new Refusal(
         t('errors:gitWorktree.committedHistoriesConflictFiles', {
           count: conflictFiles.length,
           join: conflictFiles.slice(0, 5).join(', ')
@@ -454,7 +462,7 @@ async function ensureCleanControlForHumanOperation(
   const gitPath = (await git.raw(['rev-parse', '--git-path', 'MERGE_HEAD'])).trim()
   const mergeHeadPath = path.isAbsolute(gitPath) ? gitPath : path.resolve(controlPath, gitPath)
   if (!fs.existsSync(mergeHeadPath)) {
-    throw new Error(
+    throw new Refusal(
       t('errors:gitWorktree.hasUnrelatedUncommittedChanges', { nexusCopy: nexusCopy() })
     )
   }
@@ -545,18 +553,18 @@ export async function exportControlToCheckout(
   const control = simpleGit(controlPath)
   const humanGit = simpleGit(requireProjectFolder(project, 'Bringing agent work into your folder'))
   if (!(await humanGit.checkIsRepo())) {
-    throw new Error(t('errors:gitWorktree.projectNotGitRepository'))
+    throw new Refusal(t('errors:gitWorktree.projectNotGitRepository'))
   }
   const humanBranch = (await humanGit.branch()).current
   if (!humanBranch) {
-    throw new Error(t('errors:gitWorktree.folderNotBranchCheck2'))
+    throw new Refusal(t('errors:gitWorktree.folderNotBranchCheck2'))
   }
 
   const controlCommit = (await control.revparse(['nexus/control'])).trim()
   // Already present in the human checkout: exporting would create a branch
   // that says nothing, so say that instead of making one.
   if (await isAncestor(humanGit, controlCommit, 'HEAD')) {
-    throw new Error(t('errors:gitWorktree.folderAlreadyHasAll'))
+    throw new Refusal(t('errors:gitWorktree.folderAlreadyHasAll'))
   }
 
   const stamp = new Date()
@@ -608,12 +616,12 @@ export async function mergeExportIntoCheckout(
   expectedHumanBranch: string
 ): Promise<HarnessControlExportMerge> {
   if (!/^nexus\/export\/[\w.-]+$/.test(exportBranch)) {
-    throw new Error(t('errors:gitWorktree.onlyBranchNexusExported'))
+    throw new Refusal(t('errors:gitWorktree.onlyBranchNexusExported'))
   }
   const humanGit = simpleGit(requireProjectFolder(project, 'Bringing agent work into your folder'))
   const humanBranch = (await humanGit.branch()).current
   if (humanBranch !== expectedHumanBranch) {
-    throw new Error(
+    throw new Refusal(
       humanBranch
         ? t('errors:gitWorktree.folderOnOtherBranch', {
             branch: humanBranch,
@@ -628,7 +636,7 @@ export async function mergeExportIntoCheckout(
   // overwrite one, so they cannot be lost, and they are rarely unrelated work.
   const changed = status.files.filter((file) => file.index !== '?' || file.working_dir !== '?')
   if (changed.length > 0) {
-    throw new Error(
+    throw new Refusal(
       t('errors:gitWorktree.folderHasUncommittedFiles', {
         files: `${changed
           .slice(0, 5)
@@ -651,7 +659,7 @@ export async function mergeExportIntoCheckout(
     } catch {
       // Nothing to abort: the merge refused before it started.
     }
-    throw new Error(
+    throw new Refusal(
       t('errors:gitWorktree.mergingConflictsSoWas', {
         exportBranch,
         humanBranch,
@@ -893,7 +901,7 @@ export async function getSessionDiff(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error(t('errors:gitWorktree.agentHasNoAgent'))
+    throw new Refusal(t('errors:gitWorktree.agentHasNoAgent'))
   }
   const { branchName, baseBranch, worktreePath } = session.workspace
 
@@ -1038,7 +1046,7 @@ export async function prepareMergeReview(
 ): Promise<HarnessMergeReviewWorkspace> {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
-  if (!session.workspace) throw new Error(t('errors:gitWorktree.agentHasNoAgent2'))
+  if (!session.workspace) throw new Refusal(t('errors:gitWorktree.agentHasNoAgent2'))
   const { branchName, baseBranch } = session.workspace
   const reviewBranch = `nexus/merge-review/${sessionId}`
   const reviewPath = ctx.mergeReviewDir(project.id, sessionId)
@@ -1132,11 +1140,11 @@ export async function prepareHumanControlReconciliation(
   const controlPath = await ensureControlRepository(ctx, project)
   const freshness = await readHumanCheckoutFreshness(project, controlPath)
   if (freshness.dirty)
-    throw new Error(
+    throw new Refusal(
       'Your folder has uncommitted changes. Commit or stash them first; only committed work can be imported.'
     )
   if (freshness.relationship !== 'diverged')
-    throw new Error(t('errors:gitWorktree.reconciliationOnlyNeededWhen'))
+    throw new Refusal(t('errors:gitWorktree.reconciliationOnlyNeededWhen'))
   const controlGit = simpleGit(controlPath)
   await ensureCleanControlForHumanOperation(controlGit, controlPath)
   const originalControlCommit = (await controlGit.revparse(['nexus/control'])).trim()
@@ -1213,7 +1221,7 @@ export async function readHumanControlConflict(
   const metadata = requireHumanReconciliation(ctx, project)
   const state = await getHumanControlReconciliation(ctx, project)
   if (!state.conflictFiles.some((file) => file.path === relativePath))
-    throw new Error(t('errors:gitWorktree.fileNotPartReconciliation'))
+    throw new Refusal(t('errors:gitWorktree.fileNotPartReconciliation'))
   const git = simpleGit(metadata.worktreePath)
   const readStage = async (stage: string) => {
     try {
@@ -1242,7 +1250,8 @@ export async function writeHumanControlResolution(
   const metadata = requireHumanReconciliation(ctx, project)
   assertRecordedConflict(await getHumanControlReconciliation(ctx, project), relativePath)
   const target = path.resolve(metadata.worktreePath, relativePath)
-  if (!isWithinRoot(target, metadata.worktreePath)) throw new Error('Invalid reconciliation path.')
+  if (!isWithinRoot(target, metadata.worktreePath))
+    throw new Refusal('Invalid reconciliation path.')
   fs.writeFileSync(target, content, 'utf8')
   return getHumanControlReconciliation(ctx, project)
 }
@@ -1265,7 +1274,7 @@ export async function acceptHumanControlConflictSide(
     // A missing stage with a common base means that side deleted the file.
     // Selecting it is a complete resolution because there is no text result
     // left to edit or save.
-    if (conflict.base === null) throw new Error('The requested conflict side is unavailable.')
+    if (conflict.base === null) throw new Refusal('The requested conflict side is unavailable.')
     await simpleGit(metadata.worktreePath).raw(['rm', '--', relativePath])
     return getHumanControlReconciliation(ctx, project)
   }
@@ -1290,7 +1299,7 @@ export async function markHumanControlConflictResolved(
   if (fs.existsSync(target)) {
     const content = fs.readFileSync(target, 'utf8')
     if (/^(<<<<<<<|=======|>>>>>>>)/m.test(content))
-      throw new Error(t('errors:gitWorktree.removeConflictMarkersBefore'))
+      throw new Refusal(t('errors:gitWorktree.removeConflictMarkersBefore'))
     await git.add([relativePath])
   } else {
     // Deletion is a valid resolution for edit/delete conflicts. Stage it
@@ -1306,14 +1315,14 @@ export async function applyHumanControlReconciliation(
 ): Promise<NexusWorkspaceComparison> {
   const metadata = requireHumanReconciliation(ctx, project)
   const state = await getHumanControlReconciliation(ctx, project)
-  if (state.stale) throw new Error(state.message!)
+  if (state.stale) throw new Refusal(state.message!)
   const scratch = simpleGit(metadata.worktreePath)
   if ((await unmergedPaths(scratch)).length)
-    throw new Error(t('errors:gitWorktree.resolveExplicitlyMarkEvery'))
+    throw new Refusal(t('errors:gitWorktree.resolveExplicitlyMarkEvery'))
   const status = await scratch.status()
   const unstaged = (await scratch.raw(['diff', '--name-only'])).trim()
   if (unstaged || status.not_added.length) {
-    throw new Error(t('errors:gitWorktree.saveExplicitlyMarkEvery'))
+    throw new Refusal(t('errors:gitWorktree.saveExplicitlyMarkEvery'))
   }
   if (!status.isClean())
     await scratch.commit('Reconcile committed human checkout with Nexus control')
@@ -1341,7 +1350,7 @@ export async function discardHumanControlReconciliation(
     !isWithinRoot(metadata.worktreePath, root) ||
     !metadata.branchName.startsWith('nexus/human-reconciliation/')
   )
-    throw new Error('Refusing to discard an untrusted reconciliation workspace.')
+    throw new Refusal('Refusing to discard an untrusted reconciliation workspace.')
   const control = simpleGit(await ensureControlRepository(ctx, project))
   if (fs.existsSync(metadata.worktreePath))
     await control.raw(['worktree', 'remove', '--force', metadata.worktreePath])
@@ -1394,12 +1403,12 @@ function requireHumanReconciliation(
   project: WatchedProject
 ): StoredHumanReconciliation {
   const item = loadHumanReconciliation(ctx, project)
-  if (!item) throw new Error(t('errors:gitWorktree.noActiveHumanControl'))
+  if (!item) throw new Refusal(t('errors:gitWorktree.noActiveHumanControl'))
   return item
 }
 function assertRecordedConflict(state: HumanControlReconciliation, relativePath: string): void {
   if (!state.conflictFiles.some((file) => file.path === relativePath))
-    throw new Error(t('errors:gitWorktree.fileNotPartReconciliation'))
+    throw new Refusal(t('errors:gitWorktree.fileNotPartReconciliation'))
 }
 
 /**
@@ -1415,18 +1424,18 @@ export async function mergeSessionWorkspace(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error(t('errors:gitWorktree.agentHasNoAgent3'))
+    throw new Refusal(t('errors:gitWorktree.agentHasNoAgent3'))
   }
   const { branchName, worktreePath, baseBranch, slotId } = session.workspace
 
   const git = simpleGit(await ensureControlRepository(ctx, project))
   const status = await git.status()
   if (!status.isClean()) {
-    throw new Error(t('errors:gitWorktree.cannotAcceptChangesHas', { nexusCopy: nexusCopy() }))
+    throw new Refusal(t('errors:gitWorktree.cannotAcceptChangesHas', { nexusCopy: nexusCopy() }))
   }
   const currentBranch = (await git.branch()).current
   if (currentBranch !== baseBranch) {
-    throw new Error(
+    throw new Refusal(
       t('errors:gitWorktree.cannotAcceptChangesNot', {
         nexusCopy: nexusCopy(),
         currentBranch,
@@ -1439,7 +1448,7 @@ export async function mergeSessionWorkspace(
   // destroy staged, unstaged, or untracked agent work, even when the branch
   // also has commits. Reject before starting any merge in every dirty case.
   if (hasWorktreeLink(worktreePath) && !(await simpleGit(worktreePath).status()).isClean()) {
-    throw new Error(t('errors:gitWorktree.cannotAcceptChangesAgent', { branchName }))
+    throw new Refusal(t('errors:gitWorktree.cannotAcceptChangesAgent', { branchName }))
   }
 
   // A session branch with no commits makes `git merge --no-ff` a no-op that
@@ -1460,14 +1469,21 @@ export async function mergeSessionWorkspace(
     try {
       await git.merge(['--no-ff', branchName, '-m', `Merge agent session: ${session.title}`])
     } catch (error) {
+      // Read what conflicted, and which side changed it, before the abort clears it.
+      let files: MergeConflictFile[] = []
+      try {
+        files = parseUnmergedStatus(await git.raw(['status', '--porcelain=v1', '-z']))
+      } catch {
+        // Without the list this is reported as a failed merge below.
+      }
       try {
         await git.raw(['merge', '--abort'])
       } catch {
         // Nothing to abort (e.g. the failure happened before a merge actually started) - fine.
       }
-      throw new Error(
-        `Changes in "${branchName}" conflict with the ${nexusCopy()} ("${baseBranch}") - stopped automatically; your folder was not changed. (${error instanceof Error ? error.message : String(error)})`
-      )
+      const details = `Agent branch "${branchName}", ${BRAND.name} copy branch "${baseBranch}". ${error instanceof Error ? error.message : String(error)}`
+      if (files.length > 0) throw new MergeConflictRefusal({ files, details })
+      throw new Error(withErrorDetails(t('errors:gitWorktree.acceptFailed'), details))
     }
   }
 
@@ -1507,19 +1523,19 @@ export async function commitSessionWorkspace(
 ): Promise<HarnessSession> {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
-  if (!session.workspace) throw new Error(t('errors:gitWorktree.agentHasNoAgent4'))
+  if (!session.workspace) throw new Refusal(t('errors:gitWorktree.agentHasNoAgent4'))
   const trimmedMessage = message.trim()
-  if (!trimmedMessage) throw new Error(t('errors:gitWorktree.commitMessageRequired'))
+  if (!trimmedMessage) throw new Refusal(t('errors:gitWorktree.commitMessageRequired'))
   const git = simpleGit(session.workspace.worktreePath)
   const status = await git.status()
-  if (status.isClean()) throw new Error(t('errors:gitWorktree.thereNoChangesAgent'))
+  if (status.isClean()) throw new Refusal(t('errors:gitWorktree.thereNoChangesAgent'))
   const protectedFiles = status.files
     .map((file) => file.path)
     .filter((file) =>
       NEXUS_SCRATCH_PATHS.some((entry) => file === entry || file.startsWith(`${entry}/`))
     )
   if (protectedFiles.length) {
-    throw new Error(
+    throw new Refusal(
       t('errors:gitWorktree.nexusRuntimeFilesCannot', { join: protectedFiles.join(', ') })
     )
   }
@@ -1542,7 +1558,7 @@ export async function discardSessionWorkspace(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) {
-    throw new Error(t('errors:gitWorktree.agentHasNoAgent5'))
+    throw new Refusal(t('errors:gitWorktree.agentHasNoAgent5'))
   }
   const { branchName, worktreePath, slotId } = session.workspace
 
@@ -1594,7 +1610,7 @@ export async function rejectSessionWorkspace(
   disposition: HarnessTaskRejection['disposition']
 ): Promise<HarnessSession> {
   const trimmedReason = reason.trim()
-  if (!trimmedReason) throw new Error(t('errors:gitWorktree.reasonRequiredRejectAgents'))
+  if (!trimmedReason) throw new Refusal(t('errors:gitWorktree.reasonRequiredRejectAgents'))
 
   const before = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(before, sessionId)

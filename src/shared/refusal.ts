@@ -1,0 +1,33 @@
+/**
+ * An expected "no": a validation message, a business rule, a feature that
+ * needs a linked folder, a merge refused because the folder has changes or
+ * conflicts. The person did something Nexus will not do, and the message says
+ * why. Nothing broke, so the IPC layer and the HTTP servers log a refusal as
+ * one `INFO` line without a stack, and Copy diagnostics does not count it.
+ *
+ * Only errors raised deliberately as refusals are refusals. An unexpected
+ * exception inside a refusing code path is still an `Error`, logged as
+ * `ERROR` with its stack.
+ */
+export class Refusal extends Error {
+  /** Survives a bundler that renames classes, unlike `instanceof` alone. */
+  readonly refusal = true
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'Refusal'
+  }
+}
+
+export function isRefusal(error: unknown): error is Refusal {
+  return (
+    error instanceof Refusal ||
+    (error instanceof Error && (error as { refusal?: unknown }).refusal === true)
+  )
+}
+
+/** A refusal's message as one log line: newlines (such as a Details block) folded into spaces. */
+export function refusalLogLine(prefix: string, error: unknown): string {
+  const message = error instanceof Error ? error.message || error.name : String(error)
+  return `${prefix}: ${message.replace(/\s*\r?\n\s*/g, ' ').trim()}`
+}

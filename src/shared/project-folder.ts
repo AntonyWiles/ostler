@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import { Refusal } from './refusal'
 
 /**
  * The one gate for a project's folder (D4). A project may live only in Nexus,
@@ -8,7 +9,7 @@ import { t } from './i18n'
  */
 
 /** Thrown when a feature that needs a folder is used on a project without one. */
-export class FolderRequiredError extends Error {
+export class FolderRequiredError extends Refusal {
   constructor(purpose: string) {
     super(t('errors:folderRequired', { purpose }))
     this.name = 'FolderRequiredError'
