@@ -1,27 +1,9 @@
-import type {
-  HarnessProjectState,
-  HarnessSession,
-  HarnessTask,
-  PlanningWorkItem,
-  PlanningWorkItemStatus
-} from './nexus-api'
+import type { HarnessProjectState, PlanningWorkItem, PlanningWorkItemStatus } from './nexus-api'
 import { t } from './i18n'
+import { agentRunState, sessionOwnsTask, type AgentRunState } from './agent-run-state'
 
-/**
- * Whether this session is the one that was started for this task.
- *
- * `session.taskId` is the durable answer and must be tried first: when a run
- * fails, the task goes back to pending and `claimedBy` is cleared, but the
- * session stays in review still holding a workspace slot. Matching on
- * `claimedBy` alone made every such session unreachable -- no merge, no
- * discard, and the slot gone until the state file was edited by hand.
- * `claimedBy`/`reservedBy` remain as the fallback for sessions persisted
- * before `taskId` existed.
- */
-export function sessionOwnsTask(session: HarnessSession, task: HarnessTask): boolean {
-  if (session.taskId) return session.taskId === task.id
-  return task.claimedBy === session.id || task.reservedBy === session.id
-}
+// Re-exported: callers have always found it here.
+export { sessionOwnsTask }
 
 /**
  * Why this work item cannot be deleted right now, or null if it can. The one
@@ -64,15 +46,27 @@ export function projectWorkItemStatus(
 ): PlanningWorkItemStatus {
   if (!item.linkedHarnessTaskId) return item.status
   const task = harness?.taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
-  // A held queue entry is the harness's own "nobody may take this", so the
-  // board shows it where a reader looks for stopped work rather than leaving
-  // it sitting in Ready looking startable.
-  if (task?.status === 'pending' && task.hold) return 'blocked'
-  // Reserved means an agent has been given it and is starting up: that is
-  // work in flight, not work waiting to be picked.
-  if (task?.status === 'pending' && task.reservedBy) return 'active'
-  if (!task || task.status === 'pending' || task.status === 'cancelled') return 'ready'
-  if (task.status === 'claimed') return 'active'
-  const awaitingReview = harness?.reviewSessions.some((session) => sessionOwnsTask(session, task))
-  return awaitingReview ? 'review' : 'done'
+  if (!task) return 'ready'
+  // The column follows the run's state (`agentRunState`), so the Board, the
+  // Agents view and the API name the same state for the same run.
+  return RUN_STATE_COLUMN[
+    agentRunState(task, { activeSessions: [], reviewSessions: harness?.reviewSessions ?? [] })
+  ]
+}
+
+/**
+ * Which column each run state sits in. A held queue entry is the harness's
+ * own "nobody may take this", so it shows where a reader looks for stopped
+ * work rather than sitting in Ready looking startable. Starting means an agent
+ * has been given it: work in flight, not work waiting to be picked.
+ */
+const RUN_STATE_COLUMN: Record<AgentRunState, PlanningWorkItemStatus> = {
+  queued: 'ready',
+  onHold: 'blocked',
+  starting: 'active',
+  running: 'active',
+  waitingForYou: 'active',
+  inReview: 'review',
+  accepted: 'done',
+  cancelled: 'ready'
 }

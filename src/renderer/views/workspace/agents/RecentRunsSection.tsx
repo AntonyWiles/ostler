@@ -9,11 +9,12 @@ import type {
 import { Badge, Button, type BadgeTone } from '../../../ui'
 import { LiveTranscriptModal } from '../../planning/LiveTranscriptModal'
 import { t } from '@shared/i18n'
+import { agentRunStateLabel } from '@shared/agent-run-state'
 
 const OUTCOME: Record<AgentRunOutcome, { label: string; tone: BadgeTone }> = {
   accepted: {
     get label() {
-      return t('agents:recentRunsSection.accepted')
+      return agentRunStateLabel('accepted')
     },
     tone: 'success'
   },

@@ -10,10 +10,11 @@ import {
 } from '@shared/nexus-api'
 import { useSearchFilter } from '../../hooks/useSearchFilter'
 import {
-  getHarnessTaskStage,
-  HARNESS_TASK_FILTERS,
-  HarnessTaskStage
+  AGENT_RUN_FILTERS,
+  agentRunFilterLabel,
+  type AgentRunFilter
 } from '../project-detail/types'
+import { agentRunState, type AgentRunState } from '@shared/agent-run-state'
 import { sessionOwnsTask } from '../../hooks/usePlanningWorkspace'
 import {
   Badge,
@@ -132,8 +133,8 @@ export function ExecutionQueueSection({
   const executionFilter = useSearchFilter({ stage: 'all', priority: 'all', completed: 'hidden' })
   const harnessTaskQuery = executionFilter.query
   const setHarnessTaskQuery = executionFilter.setQuery
-  const harnessTaskFilter = executionFilter.filters.stage as HarnessTaskStage | 'all'
-  const setHarnessTaskFilter = (value: HarnessTaskStage | 'all') =>
+  const harnessTaskFilter = executionFilter.filters.stage as AgentRunFilter
+  const setHarnessTaskFilter = (value: AgentRunFilter) =>
     executionFilter.setFilterValue('stage', value)
   const harnessTaskPriorityFilter = executionFilter.filters.priority as PlanningPriority | 'all'
   const setHarnessTaskPriorityFilter = (value: PlanningPriority | 'all') =>
@@ -143,11 +144,13 @@ export function ExecutionQueueSection({
     executionFilter.setFilterValue('completed', value ? 'shown' : 'hidden')
   /**
    * Finished work is history, not queue: it accumulates forever and pushed the
-   * rows you can still act on down the list. Selecting the Complete stage
+   * rows you can still act on down the list. Selecting Accepted
    * explicitly is itself a request to see them, so the default only applies
-   * while some other stage is selected.
+   * while some other state is selected.
    */
-  const hideCompleted = !includeCompleted && harnessTaskFilter !== 'complete'
+  const hideCompleted = !includeCompleted && harnessTaskFilter !== 'accepted'
+  // One state per run, from the shared rule the Board and the API agree with.
+  const runState = (task: HarnessTask): AgentRunState => agentRunState(task, harnessState)
   const [draggedHarnessTaskId, setDraggedHarnessTaskId] = useState<string | null>(null)
   const [autoDispatchConfig, setAutoDispatchConfig] = useState<ProjectAutoDispatchConfig | null>(
     null
@@ -223,29 +226,25 @@ export function ExecutionQueueSection({
   }
 
   const completedTaskCount = harnessState.taskQueue.filter(
-    (task) => getHarnessTaskStage(task) === 'complete'
+    (task) => runState(task) === 'accepted'
   ).length
 
   const harnessTaskCounts = new Map(
-    HARNESS_TASK_FILTERS.map(({ value }) => [
+    AGENT_RUN_FILTERS.map((value) => [
       value,
       value === 'all'
         ? // The "Open" chip counts what selecting it would actually show.
           (harnessState.taskQueue.length ?? 0) - (hideCompleted ? completedTaskCount : 0)
-        : (harnessState.taskQueue.filter((task) => getHarnessTaskStage(task) === value).length ?? 0)
+        : harnessState.taskQueue.filter((task) => runState(task) === value).length
     ])
   )
 
   // Work you can act on first. With "all" selected the queue was ordered by
   // creation, so a long tail of completed tasks sat above everything still to
   // run -- the actionable rows were the ones you had to scroll to find.
-  const STAGE_ORDER: Record<string, number> = {
-    claimed: 0,
-    starting: 1,
-    queued: 2,
-    complete: 3,
-    cancelled: 4
-  }
+  const STAGE_ORDER = Object.fromEntries(
+    AGENT_RUN_FILTERS.map((state, index) => [state, index])
+  ) as Record<string, number>
 
   const filteredHarnessTasks = (harnessState.taskQueue ?? []).filter((task) => {
     const query = harnessTaskQuery.trim().toLowerCase()
@@ -254,8 +253,8 @@ export function ExecutionQueueSection({
     )
     const priority = linkedWork?.priority ?? task.priority
     return (
-      !(hideCompleted && getHarnessTaskStage(task) === 'complete') &&
-      (harnessTaskFilter === 'all' || getHarnessTaskStage(task) === harnessTaskFilter) &&
+      !(hideCompleted && runState(task) === 'accepted') &&
+      (harnessTaskFilter === 'all' || runState(task) === harnessTaskFilter) &&
       (harnessTaskPriorityFilter === 'all' || priority === harnessTaskPriorityFilter) &&
       (!query ||
         task.title.toLowerCase().includes(query) ||
@@ -268,8 +267,7 @@ export function ExecutionQueueSection({
     harnessTaskFilter === 'all'
       ? [...filteredHarnessTasks].sort(
           (left, right) =>
-            (STAGE_ORDER[getHarnessTaskStage(left)] ?? 9) -
-            (STAGE_ORDER[getHarnessTaskStage(right)] ?? 9)
+            (STAGE_ORDER[runState(left)] ?? 99) - (STAGE_ORDER[runState(right)] ?? 99)
         )
       : filteredHarnessTasks
 
@@ -303,16 +301,16 @@ export function ExecutionQueueSection({
         role="group"
         aria-label={t('agents:executionQueueSection.agentRunStatus')}
       >
-        {HARNESS_TASK_FILTERS.map((filter) => (
+        {AGENT_RUN_FILTERS.map((filter) => (
           <button
             type="button"
-            key={filter.value}
+            key={filter}
             className="agents-stat"
-            aria-pressed={harnessTaskFilter === filter.value}
-            onClick={() => setHarnessTaskFilter(filter.value)}
+            aria-pressed={harnessTaskFilter === filter}
+            onClick={() => setHarnessTaskFilter(filter)}
           >
-            <strong>{harnessTaskCounts.get(filter.value) ?? 0}</strong>
-            <span>{filter.label}</span>
+            <strong>{harnessTaskCounts.get(filter) ?? 0}</strong>
+            <span>{agentRunFilterLabel(filter)}</span>
           </button>
         ))}
       </div>
@@ -403,7 +401,7 @@ export function ExecutionQueueSection({
           aria-label={t('agents:executionQueueSection.agentRunList')}
         >
           {orderedHarnessTasks.map((task) => {
-            const stage = getHarnessTaskStage(task)
+            const stage = runState(task)
             const linkedWork = planningWorkItems.find(
               (item) => item.linkedHarnessTaskId === task.id || item.id === task.planningWorkItemId
             )
@@ -416,10 +414,13 @@ export function ExecutionQueueSection({
             const queuePosition = runnableHarnessTasks.findIndex(
               (candidate) => candidate.id === task.id
             )
-            const queued = stage === 'queued'
+            // The actions follow the task's own status, as before; only the
+            // words come from the run state.
+            const queued = task.status === 'pending' && !task.reservedBy
             const first = queued && queuePosition === 0
             const last = queuePosition === runnableHarnessTasks.length - 1
-            const running = stage === 'starting' || stage === 'claimed'
+            const running =
+              (task.status === 'pending' && !!task.reservedBy) || task.status === 'claimed'
 
             const menuEntries: MenuEntry[] = []
             if (first) {
@@ -520,7 +521,7 @@ export function ExecutionQueueSection({
                 <div className="agents-run__main">
                   <div className="agents-run__title-row">
                     <h4>{task.title}</h4>
-                    <AgentRunBadge stage={stage} queuePosition={queuePosition} />
+                    <AgentRunBadge state={stage} queuePosition={queuePosition} />
                     {task.autoContinue && (
                       <Badge icon={Repeat} tone="neutral">
                         {t('agents:executionQueueSection.autoContinue')}
@@ -573,22 +574,23 @@ export function ExecutionQueueSection({
                           : t('agents:executionQueueSection.agentWaitingToConnect')}
                       </span>
                     )}
-                    {stage === 'claimed' && (
+                    {(stage === 'running' || stage === 'waitingForYou') && (
                       <span>
                         {session?.title
                           ? t('agents:executionQueueSection.namedWorking', { agent: session.title })
                           : t('agents:executionQueueSection.agentWorking')}
                       </span>
                     )}
-                    {stage === 'complete' && task.claimedBy && (
-                      <span>
-                        {session?.title
-                          ? t('agents:executionQueueSection.completedByNamed', {
-                              agent: session.title
-                            })
-                          : t('agents:executionQueueSection.completedByAgent')}
-                      </span>
-                    )}
+                    {(stage === 'inReview' || stage === 'accepted') &&
+                      (session || task.claimedBy) && (
+                        <span>
+                          {session?.title
+                            ? t('agents:executionQueueSection.runByNamed', {
+                                agent: session.title
+                              })
+                            : t('agents:executionQueueSection.runByAgent')}
+                        </span>
+                      )}
                     {queued && queuePosition > 0 && (
                       <span>
                         {t('agents:executionQueueSection.tasksAhead', { count: queuePosition })}
@@ -703,7 +705,7 @@ export function ExecutionQueueSection({
                         : t('agents:executionQueueSection.viewTranscript')}
                     </Button>
                   )}
-                  {stage === 'complete' && session?.workspace && openSessionReview && (
+                  {stage === 'inReview' && session?.workspace && openSessionReview && (
                     <Button
                       variant="primary"
                       size="sm"

@@ -1127,12 +1127,7 @@
   "queue": {
     "preparingQueue": "Preparing queue",
     "cancelledReadyRequeue": "Cancelled — Ready to requeue",
-    "heldNoAgentWill": "Held — no agent will take it",
-    "agentStarting": "Agent starting",
-    "queued": "Queued",
-    "agentActive": "Agent active",
-    "awaitingMerge": "Awaiting merge",
-    "completed": "Completed"
+    "heldNoAgentWill": "Held — no agent will take it"
   },
   "planningReadiness": {
     "linkedWorkDone": "Linked work done",

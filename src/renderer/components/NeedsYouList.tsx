@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Ban, CircleAlert, Eye, Icon, type LucideIcon } from '../ui/icons'
 import './NeedsYouList.css'
 import { t } from '@shared/i18n'
+import { agentRunStateLabel } from '@shared/agent-run-state'
 
 /** One thing waiting for the human: a blocked task, an agent question or a review. */
 export interface NeedsYouItem {
@@ -33,7 +34,7 @@ export const NEEDS_YOU_KIND: Record<NeedsYouItem['kind'], { label: string; icon:
   },
   review: {
     get label() {
-      return t('views:needsYouList.waitingReview')
+      return agentRunStateLabel('inReview')
     },
     icon: Eye
   }

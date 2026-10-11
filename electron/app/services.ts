@@ -11,6 +11,7 @@ import type {
   PlanningReadinessReport,
   PlanningWorkItem,
   PlanningWorkItemStatus,
+  HarnessProjectState,
   HarnessTask,
   TaskSplitJob,
   WatchedProject,
@@ -93,6 +94,7 @@ import { handleIpc } from '../ipc/handle-ipc'
 import { applyLanguageSetting } from './locale'
 import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
 import { t } from '@shared/i18n'
+import { agentRunStateLabel, sessionRunState } from '@shared/agent-run-state'
 import { sendToWindow } from '../services/send-to-window'
 
 // ─── State ──────────────────────────────────────────────────────────────────
@@ -717,7 +719,7 @@ function startHarnessMonitoring(project: WatchedProject): void {
     project,
     harnessConfig.pollIntervalMs,
     (projectId, state) => {
-      notifyHarnessSessionChanges(project, state.activeSessions)
+      notifyHarnessSessionChanges(project, state)
       notifyHomeIfAttentionChanged(project)
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,
@@ -775,10 +777,8 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
   })
 }
 
-function notifyHarnessSessionChanges(
-  project: WatchedProject,
-  activeSessions: { id: string; title: string }[]
-): void {
+function notifyHarnessSessionChanges(project: WatchedProject, state: HarnessProjectState): void {
+  const { activeSessions } = state
   const previous = trackedHarnessSessions.get(project.id) ?? new Map<string, string>()
   const current = new Map<string, string>()
   for (const session of activeSessions) {
@@ -795,10 +795,18 @@ function notifyHarnessSessionChanges(
   }
   for (const [sessionId, title] of previous) {
     if (!current.has(sessionId)) {
+      // Say where the run stands now, in the shared words: In review, not "done".
+      const ended = state.reviewSessions.find((session) => session.id === sessionId)
       notificationService.notify(
         'agent_session_end',
         t('desktop:services.agentFinished'),
-        `${title} — ${project.name}`,
+        ended
+          ? t('desktop:services.agentFinishedState', {
+              title,
+              state: agentRunStateLabel(sessionRunState(ended, state)),
+              projectName: project.name
+            })
+          : `${title} — ${project.name}`,
         project.id,
         { kind: 'project', projectId: project.id, view: 'agents' }
       )

@@ -6,6 +6,7 @@ import { Badge, Button, Menu, useConfirm } from '../../../ui'
 import { Eye } from '../../../ui/icons'
 import { sessionEmergencyEntries } from './session-emergency'
 import { t } from '@shared/i18n'
+import { agentRunStateLabel } from '@shared/agent-run-state'
 
 type RunAction = (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
 
@@ -61,7 +62,7 @@ export function RunningNowSection({
                   <strong>
                     {task?.title ?? session.title}{' '}
                     {session.blocked && (
-                      <Badge tone="warning">{t('agents:runningNowSection.waiting')}</Badge>
+                      <Badge tone="warning">{agentRunStateLabel('waitingForYou')}</Badge>
                     )}
                   </strong>
                   <small>

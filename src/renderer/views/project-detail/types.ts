@@ -1,4 +1,5 @@
-import { HarnessTask, PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { AGENT_RUN_STATES, agentRunStateLabel, type AgentRunState } from '@shared/agent-run-state'
 import { TASK_STATUSES, TASK_STATUS_LABELS } from '@shared/task-labels'
 import { t } from '@shared/i18n'
 
@@ -6,46 +7,14 @@ import { t } from '@shared/i18n'
 export const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] =
   TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }))
 
-export type HarnessTaskStage = 'queued' | 'starting' | 'claimed' | 'complete' | 'cancelled'
+/** The queue's filter chips: every run that is not finished, then each state. */
+export type AgentRunFilter = AgentRunState | 'all'
 
-export const HARNESS_TASK_FILTERS: { value: HarnessTaskStage | 'all'; label: string }[] = [
-  {
-    value: 'all',
-    get label() {
-      return t('projects:types.open')
-    }
-  },
-  {
-    value: 'queued',
-    get label() {
-      return t('projects:types.queued')
-    }
-  },
-  {
-    value: 'starting',
-    get label() {
-      return t('projects:types.starting')
-    }
-  },
-  {
-    value: 'claimed',
-    get label() {
-      return t('projects:types.progress')
-    }
-  },
-  {
-    value: 'complete',
-    get label() {
-      return t('projects:types.complete')
-    }
-  },
-  {
-    value: 'cancelled',
-    get label() {
-      return t('projects:types.cancelled')
-    }
-  }
-]
+export const AGENT_RUN_FILTERS: AgentRunFilter[] = ['all', ...AGENT_RUN_STATES]
+
+export function agentRunFilterLabel(filter: AgentRunFilter): string {
+  return filter === 'all' ? t('agents:runState.all') : agentRunStateLabel(filter)
+}
 
 export interface NextTaskReviewItem {
   suggestionIndex: number
@@ -58,13 +27,6 @@ export interface NextTaskReviewItem {
   status: 'backlog' | 'ready'
   /** Proposed attachments the human left ticked; starts as the draft's proposal. */
   attachments: string[]
-}
-
-export function getHarnessTaskStage(task: HarnessTask): HarnessTaskStage {
-  if (task.status === 'cancelled') return 'cancelled'
-  if (task.status === 'complete') return 'complete'
-  if (task.status === 'claimed') return 'claimed'
-  return task.reservedBy ? 'starting' : 'queued'
 }
 
 export interface CodeWorkspaceRoot {

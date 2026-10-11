@@ -4,6 +4,7 @@ import { shiftIsoDate, toIsoDate } from '@shared/dates'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
 import { t } from '@shared/i18n'
+import { agentRunStateLabel } from '@shared/agent-run-state'
 
 /**
  * The Inbox's sources in this package (P5.6). Each reads only enabled
@@ -129,7 +130,10 @@ export function agentSources(
         key: `review:${project.id}:${review.id}`,
         kind: 'review',
         title: review.title,
-        body: t('desktop:inboxSources.waitingReview', { projectName: project.name }),
+        body: t('desktop:inboxSources.runState', {
+          state: agentRunStateLabel('inReview'),
+          projectName: project.name
+        }),
         projectId: project.id,
         taskId: review.taskId,
         createdAt: review.at
