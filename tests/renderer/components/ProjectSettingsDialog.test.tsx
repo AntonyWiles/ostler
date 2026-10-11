@@ -7,6 +7,12 @@ import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { installNexusApi } from '../fixtures/nexus-api'
 
+// The projects already in Nexus, for the name's duplicate warning.
+const nexus = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }))
+vi.mock('@renderer/context/NexusContext', () => ({
+  useNexus: () => ({ projects: nexus.projects, loading: false, refreshProjects: async () => {} })
+}))
+
 const project: RendererProject = {
   id: 'p1',
   name: 'Garden',

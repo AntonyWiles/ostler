@@ -1971,3 +1971,74 @@ test('imports a small CSV into a new project, then undoes the import from the In
   })
   expect(remaining).toEqual({ live: 0, binned: 3 })
 })
+
+test('exports the sample project as one file and imports it back under a free name, with grouped activity', async () => {
+  await launchApp(undefined, { fresh: true })
+  await window.getByRole('textbox', { name: 'What should we call you?' }).fill('Robin')
+  await window.getByRole('button', { name: 'Continue' }).click()
+  await window.getByRole('button', { name: 'Create project' }).click()
+  await window.getByRole('button', { name: 'Open the project' }).click()
+  await expect(window.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
+
+  // Recent activity tells the sample's tasks as one row that expands to them.
+  const recent = window.locator('.recent-activity')
+  await expect(
+    recent.getByText(/^Robin added 11 tasks from the “Welcome to Nexus” template$/)
+  ).toBeVisible()
+  await recent.getByRole('button', { name: 'Show the 11 tasks' }).click()
+  await expect(
+    recent.locator('.activity-group__tasks').getByRole('button', { name: 'Water the plants' })
+  ).toBeVisible()
+
+  // Export project writes one file where the person chose.
+  const exportPath = path.join(dataDir, '..', `${path.basename(dataDir)}-sample.nexus-project`)
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath
+    })) as unknown as typeof dialog.showSaveDialog
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [filePath]
+    })) as unknown as typeof dialog.showOpenDialog
+  }, exportPath)
+  try {
+    await window.getByRole('button', { name: 'More project actions' }).click()
+    await window.getByRole('menuitem', { name: 'Export project…' }).click()
+    const exporter = window.getByRole('dialog', { name: /^Export / })
+    await exporter.getByRole('button', { name: 'Choose where…' }).click()
+    await expect(exporter).toHaveCount(0)
+    expect(fs.lstatSync(exportPath).isFile()).toBe(true)
+
+    // Importing it proposes a free name, and says why.
+    await window.getByRole('button', { name: 'New project', exact: true }).click()
+    const wizard = window.getByRole('dialog', { name: 'New project' })
+    await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
+    await wizard.getByRole('button', { name: 'Next' }).click()
+    const importer = window.getByRole('dialog', { name: 'Import' })
+    await importer.getByRole('button', { name: 'Choose a file…' }).click()
+    await importer.getByRole('button', { name: 'Next' }).click()
+    const name = importer.getByLabel('Project name')
+    await expect(name).toHaveValue('Welcome to Nexus (2)')
+    await expect(importer.getByText(/already called “Welcome to Nexus”/)).toBeVisible()
+    await importer.getByRole('button', { name: 'Import project' }).click()
+    await expect(window.getByRole('heading', { name: 'Welcome to Nexus (2)' })).toBeVisible()
+
+    const counts = await window.evaluate(async () => {
+      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const projects = await api.getProjects()
+      if (!projects.ok) throw new Error(projects.error)
+      const tasks = await Promise.all(
+        projects.value.map(async (project) => {
+          const items = await api.getPlanningWorkItems(project.id)
+          if (!items.ok) throw new Error(items.error)
+          return items.value.length
+        })
+      )
+      return tasks
+    })
+    expect(counts).toEqual([11, 11])
+  } finally {
+    fs.rmSync(exportPath, { force: true })
+  }
+})

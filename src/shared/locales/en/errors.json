@@ -36,7 +36,6 @@
     "resolvedFileNotValid": "The resolved file is not valid or is too large."
   },
   "importHandlers": {
-    "chooseProjectExportFolder": "Choose a project export folder",
     "chooseFileImport": "Choose a file to import",
     "spreadsheetsTrelloBoardsProjects": "Spreadsheets, Trello boards and {{brand}} projects",
     "allFiles": "All files",
@@ -46,7 +45,9 @@
     "importTemplate": "Import a template",
     "templateProject": "{{brand}} template or project",
     "fileLargerThan50": "That file is larger than 50 MB, the most an import can read",
-    "fileNotValidJson": "The file is not valid JSON"
+    "fileNotValidJson": "The file is not valid JSON",
+    "chooseEarlierExportFolder": "Choose an export folder from an earlier version",
+    "projectFile": "{{brand}} project file"
   },
   "libraryHandlers": {
     "importIntoLibrary": "Import into library",
@@ -171,7 +172,6 @@
     "repositoryWasCreatedBut": "The repository was created but the initial commit failed, so agent sessions cannot start until it has one. {{message}}"
   },
   "projectPackageService": {
-    "folderNotEmptyChoose": "That folder is not empty. Choose a new name for the export.",
     "templateCantUsed": "This template can't be used: {{error}}",
     "templateNotFound": "Template not found",
     "templateAlreadyExists": "That template already exists",
@@ -433,5 +433,22 @@
     "folderOnOtherBranch": "Your folder is on \"{{branch}}\", not \"{{expected}}\". Switch back, or merge {{exportBranch}} yourself.",
     "folderOnNoBranch": "Your folder is on no branch, not \"{{expected}}\". Switch back, or merge {{exportBranch}} yourself.",
     "folderHasUncommittedFiles": "Your folder has uncommitted changes ({{files}}). Commit or stash them, then try again."
+  },
+  "projectArchive": {
+    "notProjectFile": "This is not a {{brand}} project file. Choose a file exported from {{brand}}.",
+    "damaged": "This project file is damaged and can't be read. Export it again.",
+    "noProjectJson": "This file has no project.json. Choose a file exported from {{brand}}.",
+    "tooManyEntries": "This project file holds more than {{max}} files, more than an import takes.",
+    "tooLarge": "This project file is too large to import.",
+    "tooLargeUncompressed": "This project file unpacks to more than {{size}}, more than an import takes.",
+    "absolute": "This project file was refused: “{{name}}” is an absolute path.",
+    "driveLetter": "This project file was refused: “{{name}}” names a drive.",
+    "parent": "This project file was refused: “{{name}}” points outside the project.",
+    "unsafePath": "This project file was refused: “{{name}}” is not a safe file name.",
+    "link": "This project file was refused: “{{name}}” is a link.",
+    "encrypted": "This project file was refused: “{{name}}” is encrypted.",
+    "unsupported": "This project file was refused: “{{name}}” is packed in a way {{brand}} doesn't read.",
+    "duplicate": "This project file was refused: it holds “{{name}}” twice.",
+    "notPartOfProject": "This project file was refused: “{{name}}” is not part of a {{brand}} project."
   }
 }

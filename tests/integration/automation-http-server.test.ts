@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import simpleGit from 'simple-git'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventDatabase } from '../../electron/services/event-database'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { HarnessService } from '../../electron/services/harness-service'
@@ -2150,6 +2150,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
       planning,
       registerProject: (request, fixed) => scaffold.createProject(request, fixed),
       getProject: (projectId) => store.getProjects().find((entry) => entry.id === projectId)!,
+      projectNames: () => store.getProjects().map((entry) => entry.name),
       dataDir: root,
       appVersion: 'test'
     })
@@ -2157,7 +2158,8 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
       planning,
       packages,
       getProjects: () => store.getProjects(),
-      locale: () => 'en-GB'
+      locale: () => 'en-GB',
+      unpackDir: path.join(root, 'temp', 'imports')
     })
     changed = []
     server = new AutomationHttpServer(
@@ -2247,6 +2249,49 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
     expect(planning.listWorkItems(projects[0].id)).toEqual([])
     expect((await call('DELETE', `/import/${result.batch.id}`)).status).toBe(400)
     expect((await call('DELETE', '/import/not-a-batch')).status).toBe(404)
+  })
+
+  it('exports the project file and imports it back as a new project, refusing a hostile one', async () => {
+    planning.createWorkItem(projects[0].id, { title: 'Book the venue' }, planning.humanActor())
+    const exported = await call('GET', '/export?format=file')
+    expect(exported.status).toBe(200)
+    expect(exported.headers.get('content-type')).toBe('application/zip')
+    const file = new Uint8Array(await exported.arrayBuffer())
+    expect([...file.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04])
+    // The copy written under the data folder to send is gone once it is sent.
+    await vi.waitFor(() => expect(fs.readdirSync(path.join(root, 'temp', 'exports'))).toEqual([]))
+
+    const send = (bytes: Uint8Array, query = '') =>
+      fetch(`http://127.0.0.1:${IMPORT_PORT}/automation/${projects[0].id}/import/project${query}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/zip', Authorization: 'Bearer import-token' },
+        body: bytes
+      })
+    const imported = await send(file, '?fileName=Launch.nexus-project')
+    expect(imported.status).toBe(200)
+    const result = (
+      (await imported.json()) as {
+        value: { projectId: string; projectName: string; batch: { fileName: string } }
+      }
+    ).value
+    // "Launch" is taken: the new project is proposed free.
+    expect(result).toMatchObject({
+      projectName: 'Launch (2)',
+      batch: { fileName: 'Launch.nexus-project' }
+    })
+    expect(planning.listWorkItems(result.projectId).map((item) => item.title)).toEqual([
+      'Book the venue'
+    ])
+
+    const { zipSync } = await import('fflate')
+    const hostile = zipSync({
+      'project.json': new TextEncoder().encode('{}'),
+      'library/../../evil.txt': new Uint8Array(1)
+    })
+    const refused = await send(hostile)
+    expect(refused.status).toBe(400)
+    expect(((await refused.json()) as { error: string }).error).toMatch(/outside the project/)
+    expect(fs.readdirSync(path.join(root, 'temp', 'imports'))).toEqual([])
   })
 
   it('refuses a mapping that names a column the file does not have', async () => {

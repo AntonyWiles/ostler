@@ -5,6 +5,8 @@ import type { MenuEntry } from '../../ui'
 import { Button, Chip, Menu, Tooltip } from '../../ui'
 import { Folder, GitBranch, Icon, Plus } from '../../ui/icons'
 import { renameProject } from '../../components/ProjectActions'
+import { projectNameHint } from '../../components/project-name-hint'
+import { useNexus } from '../../context/NexusContext'
 import { shortcut } from '../../navigation/shortcuts'
 import { t } from '@shared/i18n'
 
@@ -77,6 +79,8 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(project.name)
   const [error, setError] = useState<string | null>(null)
+  const { projects } = useNexus()
+  const warning = editing ? projectNameHint(draft, projects, { exceptId: project.id }) : undefined
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -106,6 +110,7 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
           className="nexus-workspace-name-input"
           aria-label={t('navigation:projectHeader.projectName')}
           aria-invalid={error ? true : undefined}
+          aria-describedby={!error && warning ? `${project.id}-name-warning` : undefined}
           value={draft}
           maxLength={80}
           onChange={(event) => {
@@ -126,10 +131,16 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
             }
           }}
         />
-        {error && (
+        {error ? (
           <span className="nexus-workspace-name-error" role="alert">
             {error}
           </span>
+        ) : (
+          warning && (
+            <span id={`${project.id}-name-warning`} className="nexus-workspace-name-warning">
+              {warning}
+            </span>
+          )
         )}
       </span>
     )

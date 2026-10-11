@@ -1192,6 +1192,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     planning: planningService,
     registerProject: (request, fixed) => projectScaffoldService.createProject(request, fixed),
     getProject,
+    projectNames: () => configStore.getProjects().map((project) => project.name),
     dataDir,
     appVersion: app.getVersion(),
     libraryFilePath: (projectId, itemId) => libraryService.originalFilePath(projectId, itemId)
@@ -1205,7 +1206,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     updateLibraryItem: (projectId, itemId, updates) => {
       libraryService.updateItem(projectId, itemId, updates)
     },
-    locale: () => app.getLocale()
+    locale: () => app.getLocale(),
+    unpackDir: join(dataDir, 'temp', 'imports')
   })
   openCodeRunnerService = new OpenCodeRunnerService(
     harnessService,

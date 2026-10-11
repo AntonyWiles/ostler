@@ -41,6 +41,8 @@ import type { ProjectPackageService } from './project-package-service'
 import { ImportBatchRepository } from './database/import-batch-repository'
 import { PeopleRepository } from './database/people-repository'
 import { PersonMatcher } from './person-matcher'
+import { freeProjectName } from '@shared/project-names'
+import { extractProjectArchive, looksLikeArchive } from './project-archive'
 import { t } from '@shared/i18n'
 
 /** A file main read for an import, kept until it is imported or forgotten. */
@@ -54,6 +56,8 @@ interface LoadedFile {
   folder?: string
   /** A folder was picked: every file it names must be there. */
   strictFiles?: boolean
+  /** A project file was unpacked here (under the data folder); removed when the file is let go. */
+  temporaryFolder?: string
 }
 
 export interface ImportServiceDependencies {
@@ -67,6 +71,11 @@ export interface ImportServiceDependencies {
   /** For the date format's default (month first in the US). */
   locale(): string
   now?: () => number
+  /**
+   * Where project files are unpacked, under the data folder. Each import
+   * gets a new folder inside, removed when the import runs or is let go.
+   */
+  unpackDir?: string
 }
 
 /** At most this many files are held between picking and importing. */
@@ -90,6 +99,8 @@ export class ImportService {
 
   constructor(private readonly deps: ImportServiceDependencies) {
     this.batches = new ImportBatchRepository(deps.planning.database)
+    // Nothing held survives a restart: whatever a crash left unpacked goes.
+    if (deps.unpackDir) fs.rmSync(deps.unpackDir, { recursive: true, force: true })
   }
 
   private now(): number {
@@ -98,10 +109,15 @@ export class ImportService {
 
   // ─── Reading files ────────────────────────────────────────────────────────
 
-  /** Reads a file the person picked (CSV, a Trello board or a project package). */
+  /**
+   * Reads a file the person picked: a project file (`.nexus-project`), CSV,
+   * a Trello board or a bare project package.
+   */
   readFile(filePath: string): ImportFileInfo {
     const stat = fs.lstatSync(filePath)
     if (!stat.isFile()) throw new Error(t('errors:importService.chooseFile'))
+    if (/\.nexus-project$/i.test(filePath) || looksLikeArchive(filePath))
+      return this.readProjectFile(filePath)
     if (stat.size > MAX_IMPORT_FILE_BYTES)
       throw new Error(t('errors:importService.fileLargerThan50'))
     const fileName = path.basename(filePath)
@@ -125,8 +141,62 @@ export class ImportService {
     return this.hold({ fileName, kind: 'csv', bytes })
   }
 
-  /** Reads a project export's folder (`<project>.nexus-project/`). */
-  readFolder(folderPath: string): ImportFileInfo {
+  /**
+   * A project file (D29): unpacked, as hostile, into a new folder under the
+   * data folder, then read as an export folder. The folder goes when the
+   * import runs, the file is let go, or anything here fails.
+   */
+  private readProjectFile(filePath: string): ImportFileInfo {
+    if (!this.deps.unpackDir) throw new Error('Project files cannot be read here')
+    fs.mkdirSync(this.deps.unpackDir, { recursive: true })
+    const folder = extractProjectArchive(filePath, path.join(this.deps.unpackDir, uuidv4()))
+    try {
+      return this.readFolder(folder, { fileName: path.basename(filePath), temporary: true })
+    } catch (error) {
+      fs.rmSync(folder, { recursive: true, force: true })
+      throw error
+    }
+  }
+
+  /**
+   * A project file sent over the automation API: streamed to a file under
+   * the data folder (at most `maxBytes`), unpacked and read like a picked
+   * one, then the copy goes.
+   */
+  async readProjectFileStream(
+    chunks: AsyncIterable<Uint8Array>,
+    fileName: string,
+    maxBytes: number
+  ): Promise<ImportFileInfo> {
+    if (!this.deps.unpackDir) throw new Error('Project files cannot be read here')
+    fs.mkdirSync(this.deps.unpackDir, { recursive: true })
+    const archive = path.join(this.deps.unpackDir, `${uuidv4()}.nexus-project`)
+    try {
+      const fd = fs.openSync(archive, 'wx')
+      try {
+        let size = 0
+        for await (const chunk of chunks) {
+          size += chunk.length
+          if (size > maxBytes) throw new Error(t('errors:projectArchive.tooLarge'))
+          fs.writeSync(fd, chunk)
+        }
+      } finally {
+        fs.closeSync(fd)
+      }
+      const info = this.readProjectFile(archive)
+      const held = this.files.get(info.fileId)
+      if (held) held.fileName = fileName
+      return { ...info, fileName }
+    } finally {
+      fs.rmSync(archive, { force: true })
+    }
+  }
+
+  /** Reads a project export folder (`<project>.nexus-project/`, from an earlier version). */
+  readFolder(
+    folderPath: string,
+    unpacked?: { fileName: string; temporary: boolean }
+  ): ImportFileInfo {
     const stat = fs.lstatSync(folderPath)
     if (!stat.isDirectory()) throw new Error(t('errors:importService.chooseProjectExportFolder'))
     const packagePath = path.join(folderPath, 'project.json')
@@ -139,23 +209,31 @@ export class ImportService {
     const pkg = requirePackage(json)
     this.libraryFiles(pkg, folderPath, true)
     return this.hold({
-      fileName: path.basename(folderPath),
+      fileName: unpacked?.fileName ?? path.basename(folderPath),
       kind: 'package',
       pkg,
       folder: folderPath,
-      strictFiles: true
+      strictFiles: true,
+      temporaryFolder: unpacked?.temporary ? folderPath : undefined
     })
   }
 
   /** Forgets a held file (the dialog closed). */
   forgetFile(fileId: string): void {
+    this.release(fileId)
+  }
+
+  /** Lets a held file go, with the folder it was unpacked into. */
+  private release(fileId: string): void {
+    const file = this.files.get(fileId)
     this.files.delete(fileId)
+    if (file?.temporaryFolder) fs.rmSync(file.temporaryFolder, { recursive: true, force: true })
   }
 
   private hold(file: LoadedFile): ImportFileInfo {
     const fileId = uuidv4()
     this.files.set(fileId, file)
-    while (this.files.size > MAX_HELD_FILES) this.files.delete(this.files.keys().next().value!)
+    while (this.files.size > MAX_HELD_FILES) this.release(this.files.keys().next().value!)
     const info: ImportFileInfo = {
       fileId,
       fileName: file.fileName,
@@ -281,7 +359,11 @@ export class ImportService {
       target?.kind === 'project'
         ? this.importPlan(target.projectId, plan, kind, file.fileName, actor)
         : await this.importPlanIntoNewProject(
-            target?.name?.trim() || name,
+            target?.name?.trim() ||
+              freeProjectName(
+                name,
+                this.deps.getProjects().map((project) => project.name)
+              ),
             plan,
             kind,
             file.fileName,
@@ -353,6 +435,18 @@ export class ImportService {
   /** A package or an export folder lands as a new project, with its Library files. */
   private async importPackage(fileId: string, name?: string): Promise<ImportResult> {
     const file = this.held(fileId, 'package')
+    let imported = false
+    try {
+      const result = await this.writePackage(file, name)
+      imported = true
+      return result
+    } finally {
+      // A project file's unpacked folder goes, whether the import worked or not.
+      if (imported || file.temporaryFolder) this.release(fileId)
+    }
+  }
+
+  private async writePackage(file: LoadedFile, name?: string): Promise<ImportResult> {
     const pkg = file.pkg!
     const files = this.libraryFiles(pkg, file.folder ?? null, file.strictFiles === true)
     const batchId = uuidv4()
@@ -380,7 +474,6 @@ export class ImportService {
         warnings.push(`${item.title}: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
-    this.files.delete(fileId)
     return this.result(batchId, created.project.name, 0, warnings)
   }
 

@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type {
   ActivityActor,
   ActivityEntry,
+  ActivitySource,
   ActivityFilter,
   ActivityPage,
   ActivityQuery,
@@ -455,7 +456,14 @@ export class PlanningActivity {
     }
     const page = candidates.sort(newestFirst).slice(0, limit)
     const titles = this.titles(page.map((candidate) => candidate.workItemId))
-    const entries = page.map((candidate) => this.toEntry(projectId, candidate, titles))
+    const imports = this.importBatches(
+      page.flatMap((candidate) =>
+        candidate.record.kind === 'change' && candidate.record.field === 'created'
+          ? [candidate.workItemId]
+          : []
+      )
+    )
+    const entries = page.map((candidate) => this.toEntry(projectId, candidate, titles, imports))
     const last = page[page.length - 1]
     return {
       entries,
@@ -695,6 +703,23 @@ export class PlanningActivity {
     return new Map(rows.map((row) => [row.id, row.title]))
   }
 
+  /** The import each task came in with, for its `created` entry's source. */
+  private importBatches(workItemIds: string[]): Map<string, { batchId: string; fileName: string }> {
+    if (workItemIds.length === 0) return new Map()
+    const rows = this.db
+      .prepare(
+        `SELECT item.id, batch.id AS batch_id, batch.file_name FROM planning_work_items item
+         JOIN import_batches batch ON batch.id = item.import_batch_id
+         WHERE item.id IN (SELECT value FROM json_each(?))`
+      )
+      .all(JSON.stringify([...new Set(workItemIds)])) as {
+      id: string
+      batch_id: string
+      file_name: string
+    }[]
+    return new Map(rows.map((row) => [row.id, { batchId: row.batch_id, fileName: row.file_name }]))
+  }
+
   private actorName(
     kind: ActorKind | 'unknown',
     personId: string | null,
@@ -719,7 +744,8 @@ export class PlanningActivity {
   private toEntry(
     projectId: string,
     candidate: Candidate,
-    titles: Map<string, string>
+    titles: Map<string, string>,
+    imports: Map<string, { batchId: string; fileName: string }> = new Map()
   ): ActivityEntry {
     const actor: ActivityActor = {
       kind: candidate.actorKind,
@@ -748,7 +774,21 @@ export class PlanningActivity {
       actor,
       summary,
       ...(record.kind === 'comment' ? { comment: record.comment } : {}),
-      ...(record.kind === 'change' ? { field: record.field } : {})
+      ...(record.kind === 'change' ? { field: record.field } : {}),
+      ...(record.kind === 'change' && record.field === 'created'
+        ? sourceOf(record.metadata, imports.get(candidate.workItemId))
+        : {})
     }
   }
+}
+
+/** What a `created` entry's task came from: a template, an AI draft or an import. */
+function sourceOf(
+  metadata: { draftId?: string; template?: string } | null,
+  batch: { batchId: string; fileName: string } | undefined
+): { source?: ActivitySource } {
+  if (metadata?.draftId) return { source: { kind: 'suggestion', draftId: metadata.draftId } }
+  if (metadata?.template) return { source: { kind: 'template', name: metadata.template } }
+  if (batch) return { source: { kind: 'import', ...batch } }
+  return {}
 }
