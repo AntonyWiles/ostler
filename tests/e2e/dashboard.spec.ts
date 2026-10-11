@@ -525,7 +525,8 @@ test('creates and moves persistent work in a project workspace', async () => {
   const addDependency = details.getByRole('combobox', { name: 'Add a dependency' })
   await addDependency.fill('Define planning')
   await addDependency.press('Enter')
-  await details.getByRole('button', { name: 'Save changes' }).click()
+  // Every field saved as it changed; closing saves what is still typed first (D30).
+  await details.getByRole('button', { name: 'Close' }).click()
   await expect(details).not.toBeVisible()
   // Cards say what is still open rather than "1 dependency" (4316522).
   await expect(window.getByText('Waiting on 1')).toBeVisible()
@@ -562,15 +563,15 @@ test('creates and moves persistent work in a project workspace', async () => {
   const addCycle = details.getByRole('combobox', { name: 'Add a dependency' })
   await addCycle.fill('Render planning')
   await addCycle.press('Enter')
-  await details.getByRole('button', { name: 'Save changes' }).click()
+  // The picker saves at once, so the cycle is refused in place (P4.1).
   await expect(details.getByRole('alert').first()).toContainText(
     'Planning dependencies cannot contain a cycle'
   )
-  // Unsaved edits: closing asks first (P4.1).
-  await details.getByRole('button', { name: 'Cancel' }).click()
+  // A save that failed asks before the drawer closes: discard that one change (D30).
+  await details.getByRole('button', { name: 'Close' }).click()
   await window
-    .getByRole('alertdialog', { name: 'Discard your changes?' })
-    .getByRole('button', { name: 'Discard changes' })
+    .getByRole('alertdialog', { name: "A change didn't save" })
+    .getByRole('button', { name: 'Discard change' })
     .click()
   await expect(details).not.toBeVisible()
 
@@ -795,7 +796,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await linkedProjectTaskButton.click()
   const linkedTaskEditor = window.getByRole('dialog', { name: 'E2E managed task' })
   await linkedTaskEditor.getByLabel('Priority').selectOption('low')
-  await linkedTaskEditor.getByRole('button', { name: 'Save changes' }).click()
+  await linkedTaskEditor.getByRole('button', { name: 'Close' }).click()
   await expect(linkedTaskEditor).not.toBeVisible()
   await expect(executionQueue.getByLabel('Priority for E2E managed task')).toHaveValue('low')
 
@@ -1474,7 +1475,7 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
   await tick.click()
   await expect(tick).toBeChecked()
   await expect(drawer.getByText('1 of 2 done')).toBeVisible()
-  await drawer.getByRole('button', { name: 'Save changes' }).click()
+  await drawer.getByRole('button', { name: 'Close' }).click()
   await expect(drawer).toBeHidden()
 
   // The card shows who is doing it, its checklist progress and its due date.
@@ -1543,7 +1544,7 @@ test('comments on a task, changes its priority, and sees both in its activity', 
 
   // A priority change, saved like any edit.
   await drawer.getByLabel('Priority').selectOption('high')
-  await drawer.getByRole('button', { name: 'Save changes' }).click()
+  await drawer.getByRole('button', { name: 'Close' }).click()
   await expect(drawer).toBeHidden()
 
   // The card counts the comment; the drawer's activity has both, newest first.

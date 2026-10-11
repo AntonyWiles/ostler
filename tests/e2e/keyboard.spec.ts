@@ -211,8 +211,8 @@ test('creates a project, adds a task and edits every field in the drawer, by key
   await page.keyboard.press('Enter')
   await page.keyboard.type('Checked by keyboard')
   await page.keyboard.press('Enter')
-  await tabTo(page, drawer.getByRole('button', { name: 'Save changes' }))
-  await page.keyboard.press('Enter')
+  // Escape closes the drawer, and closing saves whatever is still typed (D30).
+  await page.keyboard.press('Escape')
   await expect(drawer).toBeHidden()
   // Focus goes back to the card the drawer was opened from.
   await expect(page.getByRole('article', { name: 'Keyboard task edited' })).toBeFocused()

@@ -10,6 +10,7 @@
       - option "Done"
     - heading "Buy the food" [level=2]:
       - textbox "Title": Buy the food
+    - status
     - button "Task actions"
     - button "Close"
   - text: Assignee
@@ -30,7 +31,7 @@
   - textbox "Start date"
   - button "Quick dates"
   - text: Due date
-  - textbox "Due date"
+  - textbox "Due date": /\d+-\d+-\d+/
   - button "Quick dates"
   - text: Estimate
   - spinbutton "Estimate"
@@ -95,7 +96,5 @@
       - /placeholder: Write a comment. Markdown works. Ctrl+Enter sends.
     - button "Comment" [disabled]
     - text: Write something first
-  - contentinfo:
-    - button "Cancel"
-    - button "Save changes"
+  - contentinfo: /Created .+/
   - separator "Resize panel"
