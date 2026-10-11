@@ -6,8 +6,10 @@ import {
   AnthropicProvider,
   anthropicAcceptsTemperature,
   OpenAICompatibleProvider,
-  OpenAIResponsesProvider
+  OpenAIResponsesProvider,
+  resolveCustomProviderEndpointStyle
 } from '../../electron/services/ai-provider'
+import { AI_PRESETS } from '../../src/shared/ai-presets'
 
 const OPEN_CODE_BASE_URL = 'https://opencode.ai/zen/go/v1'
 const MODEL = 'muse-spark-1.2-contributor'
@@ -334,6 +336,38 @@ describe('ai-provider.ts', () => {
       for (const id of ['claude-opus-4-7', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-fable']) {
         expect(anthropicAcceptsTemperature(id), id).toBe(false)
       }
+    })
+  })
+
+  describe('OpenCode Zen routing', () => {
+    const ZEN = 'https://opencode.ai/zen/v1'
+
+    it('sends every Claude model, the 5.5 models included, to the messages endpoint', () => {
+      const presetClaude = AI_PRESETS.map((preset) => preset.recommendedModel).filter((id) =>
+        id.startsWith('claude-')
+      )
+      expect(presetClaude).toContain('claude-sonnet-5-5')
+      for (const id of [
+        ...presetClaude,
+        'claude-opus-5-5',
+        'claude-fable-5-5',
+        'claude-haiku-5-5',
+        'claude-opus-5',
+        'claude-sonnet-4-5',
+        'opencode/claude-opus-5-5'
+      ]) {
+        expect(resolveCustomProviderEndpointStyle(ZEN, id), id).toBe('messages')
+      }
+    })
+
+    it('leaves other families where they were', () => {
+      expect(resolveCustomProviderEndpointStyle(ZEN, 'gpt-5.5')).toBe('responses')
+      expect(resolveCustomProviderEndpointStyle(ZEN, 'muse-spark-1.2')).toBe('responses')
+      expect(resolveCustomProviderEndpointStyle(ZEN, 'qwen3.7-max')).toBe('messages')
+      expect(resolveCustomProviderEndpointStyle(ZEN, 'gemini-3-pro')).toBe('chat-completions')
+      expect(
+        resolveCustomProviderEndpointStyle('https://openrouter.ai/api/v1', 'claude-opus-5-5')
+      ).toBe('chat-completions')
     })
   })
 })
