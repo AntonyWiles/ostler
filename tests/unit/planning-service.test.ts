@@ -708,7 +708,7 @@ describe('PlanningService', () => {
     expect(a1.phaseCode).toBe('A')
     expect(a1.phaseName).toBe('Foundation')
     // The draft that made them is in their history, not on a label people see.
-    expect(a1.labels).toEqual(['agent-plan-split'])
+    expect(a1.labels).toEqual([])
 
     expect(service.isWorkItemEligibleForDispatch('project-one', a1.id)).toBe(false) // has a child
     expect(service.isWorkItemEligibleForDispatch('project-one', a1_1.id)).toBe(true)

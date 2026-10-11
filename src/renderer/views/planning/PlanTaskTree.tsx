@@ -37,7 +37,7 @@ export function initialPlanTaskTreeEdits(nodes: AIPlanTaskNode[]): PlanTaskTreeE
 }
 
 /**
- * A reusable, indented tree renderer for the agent-plan-split node shape
+ * A reusable, indented tree renderer for the agent plan split node shape
  * (phases as headers, tasks/subtasks nested up to depth 3). Used both by the
  * wizard's review step (checkboxes, inline editing) and, later, anywhere
  * plan-derived work items are already shown.

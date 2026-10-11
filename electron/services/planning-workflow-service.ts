@@ -232,7 +232,6 @@ export class PlanningWorkflowService {
             milestoneId,
             status: 'backlog',
             priority: node.priority,
-            labels: ['agent-plan-split'],
             acceptanceCriteria: node.acceptanceCriteria,
             taskCode: node.code,
             phaseCode,

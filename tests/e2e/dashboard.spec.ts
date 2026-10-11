@@ -1093,7 +1093,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
     status: 'ready',
     origin: 'ai-approved'
   })
-  expect(edited?.labels).toContain('ai-next-five')
+  expect(edited?.labels).toEqual([])
   expect(persisted?.planning.filter((item) => item.origin === 'ai-approved')).toHaveLength(4)
   expect(persisted?.planning.map((item) => item.title)).not.toContain('Suggested task 2')
   expect(persisted?.queue).toEqual([])

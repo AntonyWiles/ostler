@@ -124,9 +124,9 @@ export interface PlanningWorkItem {
   /** Set only by the later, explicit human-confirmed harness handoff flow. */
   linkedHarnessTaskId: string | null
   autoQueue: boolean
-  /** Nesting parent for agent-plan-split subtasks (depth <= 3). Null for top-level items. */
+  /** Nesting parent for agent plan split subtasks (depth <= 3). Null for top-level items. */
   parentWorkItemId: string | null
-  /** Human-readable agent-plan-split identity, e.g. "B4" or "B4.1.1". Empty for non-plan items. */
+  /** Human-readable agent plan split identity, e.g. "B4" or "B4.1.1". Empty for non-plan items. */
   taskCode: string
   /** The phase code this item belongs to, e.g. "B". Empty for non-plan items. */
   phaseCode: string
