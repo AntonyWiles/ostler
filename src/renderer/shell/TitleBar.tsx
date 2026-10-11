@@ -43,7 +43,9 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
   useEffect(() => {
     const root = document.documentElement
     root.style.setProperty('--title-bar-height', `${TITLE_BAR_HEIGHT}px`)
-    return () => root.style.removeProperty('--title-bar-height')
+    return () => {
+      root.style.removeProperty('--title-bar-height')
+    }
   }, [])
   const openMenu = () => {
     const box = menuButton.current?.getBoundingClientRect()
