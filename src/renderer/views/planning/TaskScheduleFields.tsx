@@ -1,8 +1,9 @@
+import type { FocusEvent } from 'react'
 import { compareIsoDates } from '@shared/dates'
 import { MAX_ESTIMATE } from '@shared/nexus-api'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
-import { DateField, NumberField } from '../../ui'
+import { DateField, NumberField, type DateFieldProps } from '../../ui'
 import { t } from '@shared/i18n'
 
 /**
@@ -12,19 +13,26 @@ import { t } from '@shared/i18n'
  * gives the same message).
  */
 
+/** A save that failed, in words, for the field to show until it is saved or discarded. */
+type SaveFieldProps = Pick<DateFieldProps, 'onFocus' | 'onBlur'> & { saveError?: string }
+
 export function TaskStartDateField({
   value,
-  onChange
+  onChange,
+  saveError,
+  ...focus
 }: {
   value: string
   onChange: (value: string) => void
-}) {
+} & SaveFieldProps) {
   return (
     <DateField
       label={t('tasks:workItemDrawer.startDate')}
       value={value}
       onChange={onChange}
       due={false}
+      error={saveError}
+      {...focus}
     />
   )
 }
@@ -34,7 +42,9 @@ export function TaskDueDateField({
   startDate,
   done = false,
   onChange,
-  className
+  className,
+  saveError,
+  ...focus
 }: {
   value: string
   /** The start date, to check the due date against. */
@@ -43,7 +53,7 @@ export function TaskDueDateField({
   done?: boolean
   onChange: (value: string) => void
   className?: string
-}) {
+} & SaveFieldProps) {
   return (
     <DateField
       label={t('tasks:workItemDrawer.dueDate')}
@@ -52,10 +62,12 @@ export function TaskDueDateField({
       due={!done}
       className={className}
       error={
-        startDate && value && compareIsoDates(startDate, value) > 0
+        saveError ??
+        (startDate && value && compareIsoDates(startDate, value) > 0
           ? t('tasks:workItemDrawer.startDateAfterDue')
-          : undefined
+          : undefined)
       }
+      {...focus}
     />
   )
 }
@@ -63,11 +75,17 @@ export function TaskDueDateField({
 export function TaskEstimateField({
   projectId,
   value,
-  onChange
+  onChange,
+  saveError,
+  onFocus,
+  onBlur
 }: {
   projectId: string
   value: number | null
   onChange: (value: number | null) => void
+  saveError?: string
+  onFocus?: (event: FocusEvent<HTMLInputElement>) => void
+  onBlur?: (event: FocusEvent<HTMLInputElement>) => void
 }) {
   const estimateUnit = useProjectEstimateUnit(projectId)
   return (
@@ -85,6 +103,9 @@ export function TaskEstimateField({
       }
       value={value}
       onChange={onChange}
+      error={saveError}
+      onFocus={onFocus}
+      onBlur={onBlur}
     />
   )
 }

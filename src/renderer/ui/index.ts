@@ -55,6 +55,7 @@ export { ConfirmProvider, useConfirm, type ConfirmOptions, type ConfirmFunction 
 export {
   ToastProvider,
   useToast,
+  isEditable,
   TOAST_DURATION_MS,
   type ToastApi,
   type ToastOptions,

@@ -15,23 +15,30 @@ export function checklistProgressText(done: number, total: number): string {
  * the task is saved.
  *
  * Ticks apply at once (`onCheck`) and only to saved items: a row typed since
- * the last save is ticked once the task is saved. Edits to the text wait for
- * Save, like the rest of the drawer.
+ * the last save is ticked once the task is saved. Typing a row's text saves
+ * after a pause (`onChange` with `typed`); adding, moving or deleting a row
+ * saves at once (D30).
  */
 export function TaskChecklistEditor({
   items,
   onChange,
   saved = [],
   checked = [],
-  onCheck
+  onCheck,
+  onTextFocus,
+  onTextBlur
 }: {
   items: string[]
-  onChange: (items: string[]) => void
+  /** `typed` is true when the change is a row's text being typed. */
+  onChange: (items: string[], typed?: boolean) => void
   /** The checklist as last saved: only these can be ticked. */
   saved?: string[]
   /** The saved items that are ticked. */
   checked?: string[]
   onCheck?: (text: string, checked: boolean) => void
+  /** A row's text gained or lost focus: leaving it saves what was typed. */
+  onTextFocus?: () => void
+  onTextBlur?: () => void
 }) {
   const inputs = useRef<Array<HTMLInputElement | null>>([])
   const focusNext = useRef<number | null>(null)
@@ -112,11 +119,14 @@ export function TaskChecklistEditor({
                   hideLabel
                   value={entry}
                   placeholder={t('tasks:taskChecklistEditor.somethingCheck')}
+                  onFocus={onTextFocus}
+                  onBlur={onTextBlur}
                   onChange={(event) =>
                     onChange(
                       items.map((current, position) =>
                         position === index ? event.target.value : current
-                      )
+                      ),
+                      true
                     )
                   }
                   onKeyDown={(event) => {

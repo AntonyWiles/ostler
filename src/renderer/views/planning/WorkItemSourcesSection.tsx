@@ -24,7 +24,7 @@ export function WorkItemSourcesSection({
 }: {
   ws: PlanningWorkspace
   workItem: PlanningWorkItem
-  /** Closes the drawer (asking first about unsaved edits), then runs `then`. */
+  /** Closes the drawer (saving what is typed first, and asking if a save failed), then runs `then`. */
   requestLeave: (then: () => void) => Promise<void>
 }) {
   const features = useFeatures()

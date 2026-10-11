@@ -74,7 +74,7 @@ export function TaskSubtasksSection({
 }: {
   ws: PlanningWorkspace
   item: PlanningWorkItem
-  /** Opens another task in the drawer (asking first about unsaved edits). */
+  /** Opens another task in the drawer, saving what is typed in this one first. */
   openTask: (task: PlanningWorkItem) => void
 }) {
   const [adding, setAdding] = useState(false)

@@ -1,7 +1,6 @@
 import { useRepeatNotice } from './useRepeatNotice'
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
-import { useAnnounce } from '../../ui'
 import type {
   AIWorkItemImprovement,
   PlanningPriority,
@@ -11,18 +10,14 @@ import type {
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
+import { useDrawerSaves, type DrawerField, type SubtaskPhase } from './drawer-saves'
 import { t } from '@shared/i18n'
 
-/** Trimmed, without blanks: what a list field saves as. */
-const cleanList = (entries: string[]) => entries.map((entry) => entry.trim()).filter(Boolean)
-
-const sameList = (left: string[], right: string[]) =>
-  left.length === right.length && left.every((entry, index) => entry === right[index])
-
 /**
- * The work item drawer: which item is open, its edit form, saving it, and the
- * AI "improve" and re-draft pass with the library changes a re-draft holds
- * until the save. Depends on the runner, records and selectors.
+ * The work item drawer: which item is open, its fields, and the AI "improve"
+ * and re-draft pass. Every field saves as it changes (D30) through
+ * `drawer-saves.ts`, which this hook drives and nothing else calls. Depends on
+ * the runner, records and selectors.
  */
 export function useWorkItemDrawer(
   projectId: string,
@@ -31,43 +26,31 @@ export function useWorkItemDrawer(
   selectors: PlanningSelectors
 ) {
   const { setError } = runner
-  const { runWith, runBusy } = runner.internal
+  const { runWith } = runner.internal
   const { workItems, loadPlanning } = records
   const { setWorkItems } = records.internal
   const noticeRepeat = useRepeatNotice(loadPlanning)
-  const announce = useAnnounce()
 
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
-  const [editTitle, setEditTitle] = useState('')
-  const [editDescription, setEditDescription] = useState('')
-  const [editStatus, setEditStatus] = useState<PlanningWorkItemStatus>('backlog')
-  const [editPriority, setEditPriority] = useState<PlanningPriority>('medium')
-  const [editMilestoneId, setEditMilestoneId] = useState('')
-  const [editTargetDate, setEditTargetDate] = useState('')
-  const [editStartDate, setEditStartDate] = useState('')
-  const [editAssigneeId, setEditAssigneeId] = useState<string | null>(null)
-  const [editEstimate, setEditEstimate] = useState<number | null>(null)
-  const [editLabels, setEditLabels] = useState<string[]>([])
-  /** The checklist, one row per entry. Blank rows are dropped on save. */
-  const [editCriteria, setEditCriteria] = useState<string[]>([])
-  const [editDependencyIds, setEditDependencyIds] = useState<string[]>([])
-  const [editAutoQueue, setEditAutoQueue] = useState(false)
-  const [editSubtaskPhaseNumber, setEditSubtaskPhaseNumber] = useState<number | null>(null)
-  const [editSubtaskPhaseName, setEditSubtaskPhaseName] = useState('')
+  const [titleValue, setTitleValue] = useState('')
+  const [descriptionValue, setDescriptionValue] = useState('')
+  const [statusValue, setStatusValue] = useState<PlanningWorkItemStatus>('backlog')
+  const [priorityValue, setPriorityValue] = useState<PlanningPriority>('medium')
+  const [milestoneValue, setMilestoneValue] = useState('')
+  const [targetDateValue, setTargetDateValue] = useState('')
+  const [startDateValue, setStartDateValue] = useState('')
+  const [assigneeValue, setAssigneeValue] = useState<string | null>(null)
+  const [estimateValue, setEstimateValue] = useState<number | null>(null)
+  const [labelsValue, setLabelsValue] = useState<string[]>([])
+  /** The checklist, one row per entry. Blank rows are dropped when saved. */
+  const [criteriaValue, setCriteriaValue] = useState<string[]>([])
+  const [dependencyIdsValue, setDependencyIdsValue] = useState<string[]>([])
+  const [autoQueueValue, setAutoQueueValue] = useState(false)
+  const [phaseNumberValue, setPhaseNumberValue] = useState<number | null>(null)
+  const [phaseNameValue, setPhaseNameValue] = useState('')
   const [aiWorkItemDraft, setAiWorkItemDraft] = useState<AIWorkItemImprovement | null>(null)
   const [aiImproveBusy, setAiImproveBusy] = useState(false)
   const [redraftSourceIds, setRedraftSourceIds] = useState<string[] | null>(null)
-  /**
-   * An applied re-draft's library changes, held until the work item is saved:
-   * the sources to re-link at their current revisions and the proposed
-   * attachments the human left ticked. Cancel or close discards them, so a
-   * task never claims to be up to date with a brief it wasn't rewritten from.
-   */
-  const [pendingLibraryChanges, setPendingLibraryChanges] = useState<{
-    workItemId: string
-    sourceIds: string[]
-    attachmentIds: string[]
-  } | null>(null)
 
   /** The AI "improve" calls run long, so they spin a flag of their own. */
   const runImproving = runWith(setAiImproveBusy)
@@ -77,63 +60,101 @@ export function useWorkItemDrawer(
     setAiWorkItemDraft(null)
   }, [projectId])
 
+  const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
+
+  /** Shows a saved value in the editor: undo, a change from elsewhere, a discarded failure. */
+  const applyValue = (field: DrawerField, value: unknown) => {
+    switch (field) {
+      case 'title':
+        setTitleValue(value as string)
+        return
+      case 'description':
+        setDescriptionValue(value as string)
+        return
+      case 'status':
+        setStatusValue(value as PlanningWorkItemStatus)
+        return
+      case 'priority':
+        setPriorityValue(value as PlanningPriority)
+        return
+      case 'milestoneId':
+        setMilestoneValue((value as string | null) ?? '')
+        return
+      case 'targetDate':
+        setTargetDateValue((value as string | null) ?? '')
+        return
+      case 'startDate':
+        setStartDateValue((value as string | null) ?? '')
+        return
+      case 'assigneeId':
+        setAssigneeValue(value as string | null)
+        return
+      case 'estimate':
+        setEstimateValue(value as number | null)
+        return
+      case 'labels':
+        setLabelsValue(value as string[])
+        return
+      case 'acceptanceCriteria':
+        setCriteriaValue(value as string[])
+        return
+      case 'dependencyIds':
+        setDependencyIdsValue(value as string[])
+        return
+      case 'autoQueue':
+        setAutoQueueValue(value as boolean)
+        return
+      case 'subtaskPhase': {
+        const phase = value as SubtaskPhase
+        setPhaseNumberValue(phase.subtaskPhaseNumber)
+        setPhaseNameValue(phase.subtaskPhaseName)
+        return
+      }
+    }
+  }
+
+  const saves = useDrawerSaves({
+    item: selectedWorkItem,
+    statusOf: selectors.projectedStatus,
+    replaceRecord: (updated) =>
+      setWorkItems((current) =>
+        current.map((candidate) => (candidate.id === updated.id ? updated : candidate))
+      ),
+    showValue: applyValue,
+    onRepeat: noticeRepeat,
+    onError: setError
+  })
+
   const openWorkItem = (item: PlanningWorkItem) => {
     setError(null)
     setSelectedWorkItemId(item.id)
-    setEditTitle(item.title)
-    setEditDescription(item.description)
-    setEditStatus(selectors.projectedStatus(item))
-    setEditPriority(item.priority)
-    setEditMilestoneId(item.milestoneId ?? '')
-    setEditTargetDate(item.targetDate ?? '')
-    setEditStartDate(item.startDate ?? '')
-    setEditAssigneeId(item.assigneeId)
-    setEditEstimate(item.estimate)
-    setEditLabels(item.labels)
-    setEditCriteria(item.acceptanceCriteria)
-    setEditDependencyIds(item.dependencyIds)
-    setEditAutoQueue(item.autoQueue)
-    setEditSubtaskPhaseNumber(item.subtaskPhaseNumber)
-    setEditSubtaskPhaseName(item.subtaskPhaseName)
+    setTitleValue(item.title)
+    setDescriptionValue(item.description)
+    setStatusValue(selectors.projectedStatus(item))
+    setPriorityValue(item.priority)
+    setMilestoneValue(item.milestoneId ?? '')
+    setTargetDateValue(item.targetDate ?? '')
+    setStartDateValue(item.startDate ?? '')
+    setAssigneeValue(item.assigneeId)
+    setEstimateValue(item.estimate)
+    setLabelsValue(item.labels)
+    setCriteriaValue(item.acceptanceCriteria)
+    setDependencyIdsValue(item.dependencyIds)
+    setAutoQueueValue(item.autoQueue)
+    setPhaseNumberValue(item.subtaskPhaseNumber)
+    setPhaseNameValue(item.subtaskPhaseName)
     setAiWorkItemDraft(null)
-    setPendingLibraryChanges(null)
   }
 
   const closeWorkItem = () => {
     // Closing must never be blocked by an in-flight action (e.g. an AI improve
     // call, which can take a long time): the drawer becoming unclosable read as
     // the whole app freezing. Any async result that lands after close is still
-    // applied to state harmlessly by its own handler.
+    // applied to state harmlessly by its own handler. Typed text is saved by
+    // the drawer before it calls this (`drawer-saves.ts`).
     setSelectedWorkItemId(null)
     setAiWorkItemDraft(null)
-    setPendingLibraryChanges(null)
   }
-
-  const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
-
-  /**
-   * Whether the drawer holds anything a close would lose: an edited field, or
-   * re-linked sources and attachments waiting for the save.
-   */
-  const isDirty =
-    selectedWorkItem !== null &&
-    (editTitle !== selectedWorkItem.title ||
-      editDescription !== selectedWorkItem.description ||
-      editStatus !== selectors.projectedStatus(selectedWorkItem) ||
-      editPriority !== selectedWorkItem.priority ||
-      editMilestoneId !== (selectedWorkItem.milestoneId ?? '') ||
-      editTargetDate !== (selectedWorkItem.targetDate ?? '') ||
-      editStartDate !== (selectedWorkItem.startDate ?? '') ||
-      editAssigneeId !== selectedWorkItem.assigneeId ||
-      editEstimate !== selectedWorkItem.estimate ||
-      !sameList(cleanList(editLabels), selectedWorkItem.labels) ||
-      !sameList(cleanList(editCriteria), selectedWorkItem.acceptanceCriteria) ||
-      !sameList([...editDependencyIds].sort(), [...selectedWorkItem.dependencyIds].sort()) ||
-      editAutoQueue !== selectedWorkItem.autoQueue ||
-      (selectedWorkItem.parentWorkItemId !== null &&
-        (editSubtaskPhaseNumber !== selectedWorkItem.subtaskPhaseNumber ||
-          editSubtaskPhaseName !== selectedWorkItem.subtaskPhaseName)) ||
-      pendingLibraryChanges?.workItemId === selectedWorkItem.id)
 
   /**
    * `sourceIds` is the drawer's "Re-draft with AI": the work item's library
@@ -164,98 +185,66 @@ export function useWorkItemDrawer(
     })
   }
 
-  /** `attachmentIds` are the draft's proposed attachments the human left ticked. */
+  /**
+   * Applying a draft changes the editor and saves those fields at once. Its
+   * Library changes (re-linked sources and ticked attachments) are made at once
+   * too, since there is no Save to wait for. `attachmentIds` are the draft's
+   * proposed attachments the human left ticked.
+   */
   const applyWorkItemImprovement = (attachmentIds: string[] = []) => {
-    if (!aiWorkItemDraft) return
-    setEditTitle(aiWorkItemDraft.title)
-    setEditDescription(aiWorkItemDraft.description)
-    setEditPriority(aiWorkItemDraft.priority)
-    setEditCriteria(aiWorkItemDraft.acceptanceCriteria)
+    if (!aiWorkItemDraft || !selectedWorkItem) return
+    const draft = aiWorkItemDraft
+    setTitleValue(draft.title)
+    setDescriptionValue(draft.description)
+    setPriorityValue(draft.priority)
+    setCriteriaValue(draft.acceptanceCriteria)
+    saves.change('title', draft.title, 'now')
+    saves.change('description', draft.description, 'now')
+    saves.change('priority', draft.priority, 'now')
+    saves.change('acceptanceCriteria', draft.acceptanceCriteria, 'now')
     // A re-draft from changed sources was written from their current
-    // revisions, so saving it brings the links up to those revisions. Both the
-    // re-links and the attachments wait for the save.
-    const read = new Set((aiWorkItemDraft.sources ?? []).map((source) => source.libraryItemId))
+    // revisions, so applying it brings the links up to those revisions.
+    const read = new Set((draft.sources ?? []).map((source) => source.libraryItemId))
     const sourceIds = (redraftSourceIds ?? []).filter((itemId) => read.has(itemId))
-    setPendingLibraryChanges((current) => {
-      const workItemId = aiWorkItemDraft.workItemId
-      const base = current?.workItemId === workItemId ? current : null
-      return {
-        workItemId,
-        sourceIds: [...new Set([...(base?.sourceIds ?? []), ...sourceIds])],
-        attachmentIds: [...new Set([...(base?.attachmentIds ?? []), ...attachmentIds])]
-      }
-    })
     setRedraftSourceIds(null)
     setAiWorkItemDraft(null)
+    void linkDraftLibraryChanges(
+      selectedWorkItem.projectId,
+      draft.workItemId,
+      sourceIds,
+      attachmentIds
+    )
   }
 
-  const saveWorkItem = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!selectedWorkItemId) return
-    await runBusy(t('tasks:useWorkItemDrawer.couldntSaveTaskTry'), async () => {
-      const result = await window.nexusAPI.updatePlanningWorkItem(selectedWorkItemId, {
-        title: editTitle,
-        description: editDescription,
-        status: workItems.find((item) => item.id === selectedWorkItemId)?.linkedHarnessTaskId
-          ? undefined
-          : editStatus,
-        priority: editPriority,
-        milestoneId: editMilestoneId || null,
-        targetDate: editTargetDate || null,
-        startDate: editStartDate || null,
-        assigneeId: editAssigneeId,
-        estimate: editEstimate,
-        labels: cleanList(editLabels),
-        acceptanceCriteria: cleanList(editCriteria),
-        dependencyIds: editDependencyIds,
-        autoQueue: editAutoQueue,
-        ...(selectedWorkItem?.parentWorkItemId
-          ? {
-              subtaskPhaseNumber: editSubtaskPhaseNumber,
-              subtaskPhaseName: editSubtaskPhaseName
-            }
-          : {})
-      })
-      assertResult(result)
-      setWorkItems((current) =>
-        current.map((item) => (item.id === result.value.id ? result.value : item))
+  const linkDraftLibraryChanges = async (
+    itemProjectId: string,
+    workItemId: string,
+    sourceIds: string[],
+    attachmentIds: string[]
+  ) => {
+    const errors: string[] = []
+    for (const itemId of sourceIds) {
+      const linked = await window.nexusAPI.addWorkItemSource(itemProjectId, workItemId, itemId)
+      if (!linked.ok) errors.push(linked.error)
+    }
+    for (const itemId of attachmentIds) {
+      const attached = await window.nexusAPI.attachToWorkItem(
+        itemProjectId,
+        workItemId,
+        itemId,
+        'nexus-ai'
       )
-      noticeRepeat(result.value)
-      const errors: string[] = []
-      if (pendingLibraryChanges?.workItemId === selectedWorkItemId) {
-        const { projectId: itemProjectId } = result.value
-        for (const itemId of pendingLibraryChanges.sourceIds) {
-          const linked = await window.nexusAPI.addWorkItemSource(
-            itemProjectId,
-            selectedWorkItemId,
-            itemId
-          )
-          if (!linked.ok) errors.push(linked.error)
-        }
-        for (const itemId of pendingLibraryChanges.attachmentIds) {
-          const attached = await window.nexusAPI.attachToWorkItem(
-            itemProjectId,
-            selectedWorkItemId,
-            itemId,
-            'nexus-ai'
-          )
-          if (!attached.ok) errors.push(attached.error)
-        }
-      }
-      setPendingLibraryChanges(null)
-      setSelectedWorkItemId(null)
-      // The drawer closes on save; say so, since nothing else on screen does.
-      if (errors.length === 0)
-        announce(t('tasks:useWorkItemDrawer.saved', { valueTitle: result.value.title }))
-      if (errors.length > 0)
-        throw new Error(t('tasks:useWorkItemDrawer.savedBut', { errors: errors.join('; ') }))
-    })
+      if (!attached.ok) errors.push(attached.error)
+    }
+    if (errors.length > 0) {
+      setError(t('tasks:useWorkItemDrawer.draftLinksNotAdded', { errors: errors.join('; ') }))
+    }
   }
 
   /**
-   * Ticks a saved checklist item straight away, apart from Save: a tick is a
-   * fact about the work, not an edit to the task. Only the tick changes;
-   * the task stays in its column.
+   * Ticks a saved checklist item straight away: a tick is a fact about the
+   * work, not an edit to the task. Only the tick changes; the task stays in its
+   * column, and the checklist's text is not saved a second time.
    */
   const setChecklistItemChecked = async (criterionText: string, checked: boolean) => {
     if (!selectedWorkItemId) return
@@ -273,43 +262,111 @@ export function useWorkItemDrawer(
     )
   }
 
+  // Each setter shows the value and saves it. Typing (`pause`) waits for the
+  // pause; a picker, toggle or finished list edit (`now`) saves at once.
+  const setEditTitle = (value: string) => {
+    setTitleValue(value)
+    saves.change('title', value, 'pause')
+  }
+  const setEditDescription = (value: string) => {
+    setDescriptionValue(value)
+    saves.change('description', value, 'pause')
+  }
+  const setEditStatus = (value: PlanningWorkItemStatus) => {
+    setStatusValue(value)
+    saves.change('status', value, 'now')
+  }
+  const setEditPriority = (value: PlanningPriority) => {
+    setPriorityValue(value)
+    saves.change('priority', value, 'now')
+  }
+  const setEditMilestoneId = (value: string) => {
+    setMilestoneValue(value)
+    saves.change('milestoneId', value, 'now')
+  }
+  const setEditTargetDate = (value: string) => {
+    setTargetDateValue(value)
+    saves.change('targetDate', value, 'pause')
+  }
+  const setEditStartDate = (value: string) => {
+    setStartDateValue(value)
+    saves.change('startDate', value, 'pause')
+  }
+  const setEditAssigneeId = (value: string | null) => {
+    setAssigneeValue(value)
+    saves.change('assigneeId', value, 'now')
+  }
+  const setEditEstimate = (value: number | null) => {
+    setEstimateValue(value)
+    saves.change('estimate', value, 'pause')
+  }
+  const setEditLabels = (value: string[]) => {
+    setLabelsValue(value)
+    saves.change('labels', value, 'now')
+  }
+  /** The checklist. `typed` is true for an edit to a row's text; adding, moving or deleting a row is `now`. */
+  const setEditCriteria = (value: string[], typed = false) => {
+    setCriteriaValue(value)
+    saves.change('acceptanceCriteria', value, typed ? 'pause' : 'now')
+  }
+  const setEditDependencyIds = (value: string[]) => {
+    setDependencyIdsValue(value)
+    saves.change('dependencyIds', value, 'now')
+  }
+  const setEditAutoQueue = (value: boolean) => {
+    setAutoQueueValue(value)
+    saves.change('autoQueue', value, 'now')
+  }
+  /** A subtask's phase, picked from the phases of its parent: the number and name save together. */
+  const setEditSubtaskPhase = (number: number | null, name: string) => {
+    setPhaseNumberValue(number)
+    setPhaseNameValue(name)
+    saves.change('subtaskPhase', { subtaskPhaseNumber: number, subtaskPhaseName: name }, 'now')
+  }
+  const setEditSubtaskPhaseName = (name: string) => {
+    setPhaseNameValue(name)
+    saves.change(
+      'subtaskPhase',
+      { subtaskPhaseNumber: phaseNumberValue, subtaskPhaseName: name },
+      'pause'
+    )
+  }
+
   return {
     selectedWorkItemId,
     selectedWorkItem,
     openWorkItem,
     closeWorkItem,
-    isDirty,
-    saveWorkItem,
-    editTitle,
+    editTitle: titleValue,
     setEditTitle,
-    editDescription,
+    editDescription: descriptionValue,
     setEditDescription,
-    editStatus,
+    editStatus: statusValue,
     setEditStatus,
-    editPriority,
+    editPriority: priorityValue,
     setEditPriority,
-    editMilestoneId,
+    editMilestoneId: milestoneValue,
     setEditMilestoneId,
-    editTargetDate,
+    editTargetDate: targetDateValue,
     setEditTargetDate,
-    editStartDate,
+    editStartDate: startDateValue,
     setEditStartDate,
-    editAssigneeId,
+    editAssigneeId: assigneeValue,
     setEditAssigneeId,
-    editEstimate,
+    editEstimate: estimateValue,
     setEditEstimate,
     setChecklistItemChecked,
-    editLabels,
+    editLabels: labelsValue,
     setEditLabels,
-    editCriteria,
+    editCriteria: criteriaValue,
     setEditCriteria,
-    editDependencyIds,
+    editDependencyIds: dependencyIdsValue,
     setEditDependencyIds,
-    editAutoQueue,
+    editAutoQueue: autoQueueValue,
     setEditAutoQueue,
-    editSubtaskPhaseNumber,
-    setEditSubtaskPhaseNumber,
-    editSubtaskPhaseName,
+    editSubtaskPhaseNumber: phaseNumberValue,
+    editSubtaskPhaseName: phaseNameValue,
+    setEditSubtaskPhase,
     setEditSubtaskPhaseName,
     aiWorkItemDraft,
     setAiWorkItemDraft,
@@ -317,7 +374,22 @@ export function useWorkItemDrawer(
     improveWorkItem,
     improveSpecificWorkItem,
     applyWorkItemImprovement,
-    pendingLibraryChanges
+    /** Saves what is typed in the drawer now, rather than after the pause. */
+    flushEdits: saves.settle,
+    /** The field is being typed in: a change from elsewhere waits until it is left. */
+    beginEdit: saves.beginEdit,
+    /** The field was left: what was typed there saves now. */
+    endEdit: saves.endEdit,
+    /** Resolves once every save requested so far has finished. */
+    waitForSaves: saves.idle,
+    /** The drawer's undo: the last saved change. Returns whether there was one. */
+    undoLastSave: saves.undoLast,
+    saveStatus: saves.status,
+    saveFailures: saves.failures,
+    /** The failed saves right now (read when closing, so not from the last render). */
+    failedSaves: saves.failedNow,
+    retrySaves: saves.retryFailed,
+    discardSaves: saves.discardFailed
   }
 }
 

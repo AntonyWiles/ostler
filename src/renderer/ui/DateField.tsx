@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type FocusEvent } from 'react'
 import { Button } from './Button'
 import { Field, useFieldIds, type FieldChromeProps } from './Field'
 import { Popover } from './Popover'
@@ -18,6 +18,9 @@ export interface DateFieldProps extends FieldChromeProps {
   max?: string
   disabled?: boolean
   id?: string
+  /** Focus leaving or arriving in the date input itself (not the quick-pick button). */
+  onFocus?: (event: FocusEvent<HTMLInputElement>) => void
+  onBlur?: (event: FocusEvent<HTMLInputElement>) => void
 }
 
 /**
@@ -36,7 +39,9 @@ export function DateField({
   min,
   max,
   disabled,
-  id
+  id,
+  onFocus,
+  onBlur
 }: DateFieldProps) {
   const relativeId = `${useId()}-relative`
   const relative = value ? relativeDateText(value, { due }) : ''
@@ -74,6 +79,8 @@ export function DateField({
             aria-describedby={ids.describedBy}
             className="tabular-nums"
             onChange={(event) => onChange(event.target.value)}
+            onFocus={onFocus}
+            onBlur={onBlur}
           />
           <button
             ref={buttonRef}

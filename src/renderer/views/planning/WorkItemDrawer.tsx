@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
 import {
   Button,
   Drawer,
@@ -15,7 +16,7 @@ import {
   Select,
   TextArea,
   TextField,
-  useConfirm
+  isEditable
 } from '../../ui'
 import { Archive, Icon, Plus, Sparkles, Trash2 } from '../../ui/icons'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
@@ -33,6 +34,8 @@ import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
 import { TaskActivitySection } from './TaskActivitySection'
 import { TaskRepeatSection } from './TaskRepeatSection'
+import { DrawerSaveStatus } from './DrawerSaveStatus'
+import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import './WorkItemDrawer.css'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
@@ -47,84 +50,131 @@ const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
 const stampDate = (at: number) =>
   formatDate(new Date(at), { day: 'numeric', month: 'short', year: 'numeric' })
 
+/** The message of a save that failed on this field, until it is saved or discarded. */
+function saveErrorOf(ws: PlanningWorkspace, field: DrawerField): string | undefined {
+  return ws.saveFailures.find((failure) => failure.field === field)?.message
+}
+
 /**
- * The task drawer: the task as a document you
- * can edit. The header holds its status and title, the fields grid the short
- * facts, the body the description, checklist, subtasks, dependencies and
- * Library links, and, while agents are on, the agent run and verification.
+ * The task drawer: the task as a document you can edit. The header holds its
+ * status, title and save state, the fields grid the short facts, the body the
+ * description, checklist, subtasks, dependencies and Library links, and, while
+ * agents are on, the agent run and verification.
  *
- * Edits apply on Save, never as you type: an applied AI re-draft holds its
- * Library changes until then (Library phase 7). Closing with unsaved edits
- * asks first.
+ * Every field saves as it changes (D30): a picker, toggle or date at once, the
+ * title, description and checklist text after a pause, and whatever is typed
+ * when the field is left or the drawer closes. There is no Save or Cancel.
  */
 export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   const item = ws.selectedWorkItem
-  const confirm = useConfirm()
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
+  const [question, setQuestion] = useState<{
+    failures: DrawerFailure[]
+    answer: (choice: FailedSaveChoice) => void
+  } | null>(null)
+  const asking = useRef(false)
 
-  /** Leaves the drawer, asking first when that would lose edits; then runs `then`. */
+  /**
+   * Leaves the drawer once its edits are saved: typing still in progress saves
+   * now, and a save in flight is waited for. A save that failed asks whether to
+   * retry it or discard that change, and the drawer stays open if it still
+   * fails. Then runs `then`.
+   */
   const requestLeave = async (then?: () => void) => {
-    if (ws.isDirty) {
-      const ok = await confirm({
-        title: t('tasks:workItemDrawer.discardChanges'),
-        body: item
-          ? t('tasks:workItemDrawer.editsNotSaved', { title: item.title })
-          : t('tasks:workItemDrawer.editsToTaskNotSaved'),
-        confirmLabel: t('tasks:workItemDrawer.discardChanges2'),
-        cancelLabel: t('tasks:workItemDrawer.keepEditing'),
-        tone: 'danger'
-      })
-      if (!ok) return
+    if (asking.current) return
+    ws.flushEdits()
+    await ws.waitForSaves()
+    if (ws.failedSaves().length > 0) {
+      asking.current = true
+      const choice = await new Promise<FailedSaveChoice>((answer) =>
+        setQuestion({ failures: ws.failedSaves(), answer })
+      )
+      setQuestion(null)
+      asking.current = false
+      if (choice === 'keep') return
+      if (choice === 'discard') {
+        ws.discardSaves()
+      } else {
+        ws.retrySaves()
+        await ws.waitForSaves()
+        if (ws.failedSaves().length > 0) return
+      }
     }
     ws.closeWorkItem()
     then?.()
   }
 
+  /**
+   * Ctrl + Z in the drawer undoes its last saved change. In a text field it is
+   * that field's own undo, as everywhere else (`isEditable`).
+   */
+  const undoWithKeyboard = (event: KeyboardEvent<HTMLElement>) => {
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return
+    if (event.key.toLowerCase() !== 'z' || isEditable(event.target)) return
+    if (!ws.undoLastSave()) return
+    event.preventDefault()
+    // The drawer's undo: the window's toast undo must not run as well.
+    event.stopPropagation()
+  }
+
   return (
-    <Drawer
-      id="task"
-      open={item !== null}
-      onClose={() => void requestLeave()}
-      canDismiss
-      initialFocusRef={titleRef}
-      defaultWidth={560}
-      className="task-drawer"
-      headerStart={item ? <StatusSelect ws={ws} item={item} /> : null}
-      title={
-        // A one-line textarea that grows, so a long title wraps instead of
-        // scrolling out of sight. Enter saves, as in any field of the form.
-        <textarea
-          ref={titleRef}
-          className="task-drawer__title-input"
-          aria-label={t('tasks:workItemDrawer.title')}
-          form="task-drawer-form"
-          rows={1}
-          required
-          value={ws.editTitle}
-          onChange={(event) => ws.setEditTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            const form = document.getElementById('task-drawer-form')
-            if (form instanceof HTMLFormElement) form.requestSubmit()
-          }}
-        />
-      }
-      actions={item ? <TaskMoreMenu ws={ws} item={item} /> : null}
-      footer={
-        item ? <DrawerFooter ws={ws} item={item} onCancel={() => void requestLeave()} /> : null
-      }
-    >
-      {item && (
-        <form
-          id="task-drawer-form"
-          className="task-drawer__form"
-          onSubmit={(event) => void ws.saveWorkItem(event)}
-        >
-          <DrawerBody ws={ws} item={item} requestLeave={requestLeave} />
-        </form>
-      )}
-    </Drawer>
+    <>
+      <Drawer
+        id="task"
+        open={item !== null}
+        onClose={() => void requestLeave()}
+        canDismiss
+        initialFocusRef={titleRef}
+        defaultWidth={560}
+        className="task-drawer"
+        onKeyDown={undoWithKeyboard}
+        headerStart={item ? <StatusSelect ws={ws} item={item} /> : null}
+        title={
+          // A one-line textarea that grows, so a long title wraps instead of
+          // scrolling out of sight. Enter saves the title now.
+          <textarea
+            ref={titleRef}
+            className="task-drawer__title-input"
+            aria-label={t('tasks:workItemDrawer.title')}
+            aria-invalid={saveErrorOf(ws, 'title') ? true : undefined}
+            rows={1}
+            required
+            value={ws.editTitle}
+            onFocus={() => ws.beginEdit('title')}
+            onBlur={() => ws.endEdit('title')}
+            onChange={(event) => ws.setEditTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              ws.flushEdits()
+            }}
+          />
+        }
+        actions={
+          item ? (
+            <>
+              <DrawerSaveStatus status={ws.saveStatus} onRetry={ws.retrySaves} />
+              <TaskMoreMenu ws={ws} item={item} />
+            </>
+          ) : null
+        }
+        footer={item ? <DrawerFooter item={item} /> : null}
+      >
+        {item && (
+          <form
+            id="task-drawer-form"
+            className="task-drawer__form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              ws.flushEdits()
+            }}
+          >
+            <DrawerBody ws={ws} item={item} requestLeave={requestLeave} />
+          </form>
+        )}
+      </Drawer>
+      {question && <FailedSaveDialog failures={question.failures} onChoose={question.answer} />}
+    </>
   )
 }
 
@@ -177,15 +227,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
   )
 }
 
-function DrawerFooter({
-  ws,
-  item,
-  onCancel
-}: {
-  ws: PlanningWorkspace
-  item: PlanningWorkItem
-  onCancel: () => void
-}) {
+function DrawerFooter({ item }: { item: PlanningWorkItem }) {
   return (
     <div className="task-drawer__footer">
       <div className="task-drawer__stamps">
@@ -197,23 +239,6 @@ function DrawerFooter({
               })
             : t('tasks:workItemDrawer.created', { date: stampDate(item.createdAt) })}
         </span>
-        {ws.pendingLibraryChanges?.workItemId === item.id && (
-          <span>{t('tasks:workItemDrawer.reLinkedSourcesAttachments')}</span>
-        )}
-      </div>
-      <div className="task-drawer__footer-actions">
-        <Button variant="secondary" onClick={onCancel}>
-          {t('tasks:workItemDrawer.cancel')}
-        </Button>
-        <Button
-          variant="primary"
-          type="submit"
-          form="task-drawer-form"
-          loading={ws.busy}
-          disabled={ws.busy}
-        >
-          {ws.busy ? t('tasks:workItemDrawer.saving') : t('tasks:workItemDrawer.saveChanges')}
-        </Button>
       </div>
     </div>
   )
@@ -243,6 +268,21 @@ function DrawerBody({
   return (
     <>
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
+      {ws.saveFailures.length > 0 && (
+        <InlineAlert tone="danger">
+          {ws.saveFailures.map((failure) => (
+            <p key={failure.field}>
+              {t('tasks:workItemDrawer.couldntSaveField', {
+                field: drawerFieldName(failure.field),
+                message: failure.message
+              })}
+            </p>
+          ))}
+          <Button size="sm" variant="secondary" onClick={ws.retrySaves}>
+            {t('tasks:workItemDrawer.retry')}
+          </Button>
+        </InlineAlert>
+      )}
       <ImprovementDraft ws={ws} item={item} />
 
       <div className="task-drawer__fields">
@@ -255,6 +295,7 @@ function DrawerBody({
           label={t('tasks:workItemDrawer.priority')}
           size="sm"
           value={ws.editPriority}
+          error={saveErrorOf(ws, 'priority')}
           onChange={(event) => ws.setEditPriority(event.target.value as PlanningPriority)}
           options={PRIORITY_OPTIONS}
         />
@@ -262,23 +303,36 @@ function DrawerBody({
           label={t('tasks:workItemDrawer.milestone')}
           size="sm"
           value={ws.editMilestoneId}
+          error={saveErrorOf(ws, 'milestoneId')}
           onChange={(event) => ws.setEditMilestoneId(event.target.value)}
           options={[
             { value: '', label: t('tasks:workItemDrawer.noMilestone') },
             ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
           ]}
         />
-        <TaskStartDateField value={ws.editStartDate} onChange={ws.setEditStartDate} />
+        <TaskStartDateField
+          value={ws.editStartDate}
+          onChange={ws.setEditStartDate}
+          saveError={saveErrorOf(ws, 'startDate')}
+          onFocus={() => ws.beginEdit('startDate')}
+          onBlur={() => ws.endEdit('startDate')}
+        />
         <TaskDueDateField
           value={ws.editTargetDate}
           startDate={ws.editStartDate}
           done={ws.editStatus === 'done'}
           onChange={ws.setEditTargetDate}
+          saveError={saveErrorOf(ws, 'targetDate')}
+          onFocus={() => ws.beginEdit('targetDate')}
+          onBlur={() => ws.endEdit('targetDate')}
         />
         <TaskEstimateField
           projectId={item.projectId}
           value={ws.editEstimate}
           onChange={ws.setEditEstimate}
+          saveError={saveErrorOf(ws, 'estimate')}
+          onFocus={() => ws.beginEdit('estimate')}
+          onBlur={() => ws.endEdit('estimate')}
         />
         <div className="task-drawer__field-wide">
           <TaskLabelsField
@@ -313,7 +367,11 @@ function DrawerBody({
               label={t('tasks:workItemDrawer.descriptionView')}
               size="sm"
               value={mode}
-              onChange={setMode}
+              onChange={(next) => {
+                // Leaving the editor saves what was typed in it.
+                if (next !== mode) ws.endEdit('description')
+                setMode(next)
+              }}
               options={[
                 { value: 'write', label: t('tasks:workItemDrawer.write') },
                 { value: 'preview', label: t('tasks:workItemDrawer.preview') }
@@ -331,6 +389,9 @@ function DrawerBody({
             rows={4}
             placeholder={t('tasks:workItemDrawer.whatTaskWhatDone')}
             value={ws.editDescription}
+            error={saveErrorOf(ws, 'description')}
+            onFocus={() => ws.beginEdit('description')}
+            onBlur={() => ws.endEdit('description')}
             onChange={(event) => ws.setEditDescription(event.target.value)}
           />
         ) : (
@@ -351,6 +412,8 @@ function DrawerBody({
           saved={item.acceptanceCriteria}
           checked={item.checkedCriteria}
           onCheck={(text, checked) => void ws.setChecklistItemChecked(text, checked)}
+          onTextFocus={() => ws.beginEdit('acceptanceCriteria')}
+          onTextBlur={() => ws.endEdit('acceptanceCriteria')}
         />
       </TaskDrawerSection>
 
@@ -443,17 +506,18 @@ function PhaseFields({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkIt
       candidate.subtaskPhaseNumber === ws.editSubtaskPhaseNumber &&
       candidate.id !== item.id
   ).length
+  const phaseError = saveErrorOf(ws, 'subtaskPhase')
   return (
     <>
       <Select
         label={t('tasks:workItemDrawer.phase')}
         size="sm"
         value={String(ws.editSubtaskPhaseNumber ?? '')}
+        error={phaseError}
         onChange={(event) => {
           const number = Number(event.target.value)
-          ws.setEditSubtaskPhaseNumber(number)
           const phase = phases.find((candidate) => candidate.number === number)
-          ws.setEditSubtaskPhaseName(phase?.name ?? '')
+          ws.setEditSubtaskPhase(number, phase?.name ?? '')
         }}
         options={[
           ...phases.map((phase) => ({
@@ -474,8 +538,11 @@ function PhaseFields({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkIt
         label={t('tasks:workItemDrawer.phaseName')}
         value={ws.editSubtaskPhaseName}
         disabled={siblingCount > 0}
+        error={phaseError}
         hint={siblingCount > 0 ? t('tasks:workItemDrawer.sharedOtherTasksPhase') : undefined}
         placeholder={t('tasks:workItemDrawer.exampleBackend')}
+        onFocus={() => ws.beginEdit('subtaskPhase')}
+        onBlur={() => ws.endEdit('subtaskPhase')}
         onChange={(event) => ws.setEditSubtaskPhaseName(event.target.value)}
       />
     </>
@@ -525,8 +592,7 @@ function ImprovementDraft({ ws, item }: { ws: PlanningWorkspace; item: PlanningW
         <Button size="sm" variant="ghost" onClick={() => ws.setAiWorkItemDraft(null)}>
           {t('tasks:workItemDrawer.dismiss')}
         </Button>
-        {/* Applying holds the ticked attachments (recorded as Nexus AI's) and
-            the re-linked sources as pending; saving the task records them. */}
+        {/* Applying saves the draft's fields and its ticked attachments (recorded as Nexus AI's) at once. */}
         <Button
           size="sm"
           variant="primary"

@@ -21,7 +21,8 @@
  *
  * Ctrl+Z: in a text field, the browser's own undo (the Edit menu's Undo role)
  * undoes typing. Everywhere else it is the app's undo: the `undo` entry below
- * undoes the last action while its toast is shown. `undo` is not allowed in
+ * undoes the last action while its toast is shown, or a task drawer's last
+ * saved change while the drawer is open. `undo` is not allowed in
  * text fields for that reason, so the two never compete.
  */
 

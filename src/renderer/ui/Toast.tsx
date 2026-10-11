@@ -58,8 +58,8 @@ const TONE_ICON = { info: Info, success: CircleCheck, warning: TriangleAlert, da
 
 const NON_TEXT_INPUTS = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file']
 
-/** True when Ctrl+Z belongs to a text field's own undo rather than to a toast. */
-function isEditable(target: EventTarget | null): boolean {
+/** True when Ctrl+Z belongs to a text field's own undo rather than to a toast or a drawer. */
+export function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   if (target.isContentEditable) return true
   if (target instanceof HTMLTextAreaElement) return !target.readOnly

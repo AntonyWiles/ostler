@@ -563,7 +563,6 @@
     "taskHasNoDue": "This task has no due date, so the next one counts from the day you finish it.",
     "stopRepeating": "Stop repeating",
     "cancel": "Cancel",
-    "saveRepeat": "Save repeat",
     "repeats": "Repeats",
     "every": "Every",
     "unit": "Unit",
@@ -602,7 +601,8 @@
     "every2": "Every…",
     "chooseLeastOneDay": "Choose at least one day.",
     "chooseDayEnds": "Choose the day it ends.",
-    "chooseDayTime": "Choose a day and a time."
+    "chooseDayTime": "Choose a day and a time.",
+    "done": "Done"
   },
   "taskSubtasksSection": {
     "subtasks": "Subtasks ({{childrenCount}})",
@@ -660,8 +660,6 @@
     "queuedAgentStatusFollows": "Queued for an agent: its status follows the agent run",
     "taskActions": "Task actions",
     "created": "Created {{date}}",
-    "reLinkedSourcesAttachments": "Re-linked sources and attachments are recorded when you save.",
-    "cancel": "Cancel",
     "priority": "Priority",
     "milestone": "Milestone",
     "startDate": "Start date",
@@ -692,15 +690,12 @@
     "reviewBeforeApplying": "Review before applying",
     "dismiss": "Dismiss",
     "applyEditor": "Apply to editor",
-    "discardChanges": "Discard your changes?",
-    "discardChanges2": "Discard changes",
     "keepEditing": "Keep editing",
     "archive": "Archive",
     "moveTaskProjectArchive": "Move this task to the project archive",
     "moveRecycleBin": "Move to recycle bin",
     "restorable30Days": "Restorable for 30 days",
     "saving": "Saving…",
-    "saveChanges": "Save changes",
     "noMilestone": "No milestone",
     "startDateAfterDue": "The start date is after the due date",
     "improving": "Improving…",
@@ -709,8 +704,13 @@
     "preview": "Preview",
     "phaseNew": "Phase {{nextPhaseNumber}} (new)",
     "createdUpdated": "Created {{created}} · Updated {{updated}}",
-    "editsNotSaved": "Your edits to “{{title}}” are not saved.",
-    "editsToTaskNotSaved": "Your edits to this task are not saved."
+    "saved": "Saved",
+    "notSaved": "Not saved",
+    "retry": "Retry",
+    "discardChange": "Discard change",
+    "failedSaveTitle": "A change didn't save",
+    "failedSaveBody": "What you typed is still in the field. Retry saves it again. Discard change puts the field back the way it was saved.",
+    "couldntSaveField": "Couldn't save {{field}}: {{message}}"
   },
   "workItemSourcesSection": {
     "sources": "Sources",
@@ -912,9 +912,7 @@
   "useWorkItemDrawer": {
     "couldntImproveTaskTry": "Couldn't improve task. Try again.",
     "couldntImproveTaskTry2": "Couldn't improve the task. Try again.",
-    "couldntSaveTaskTry": "Couldn't save task. Try again.",
-    "saved": "Saved \"{{valueTitle}}\"",
-    "savedBut": "Saved, but: {{errors}}"
+    "draftLinksNotAdded": "The draft is applied, but some sources or attachments were not added: {{errors}}"
   },
   "quickAddForm": {
     "quickAddTask": "Quick add a task",

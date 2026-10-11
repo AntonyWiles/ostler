@@ -65,6 +65,8 @@ export interface DrawerProps {
   closeOnBackdrop?: boolean
   initialFocusRef?: RefObject<HTMLElement | null>
   className?: string
+  /** Keys pressed in the panel, before the drawer's own (Escape, Tab). */
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
 }
 
 /**
@@ -90,7 +92,8 @@ function DrawerLayer({
   canDismiss = true,
   closeOnBackdrop = true,
   initialFocusRef,
-  className
+  className,
+  onKeyDown
 }: DrawerProps) {
   const titleId = useId()
   const descriptionId = useId()
@@ -160,7 +163,10 @@ function DrawerLayer({
             tabIndex={-1}
             className={cx('ui-drawer', className)}
             style={{ width }}
-            onKeyDown={onPanelKeyDown}
+            onKeyDown={(event) => {
+              onKeyDown?.(event)
+              onPanelKeyDown(event)
+            }}
           >
             <header className="ui-drawer__header">
               {headerStart && <div className="ui-drawer__start">{headerStart}</div>}

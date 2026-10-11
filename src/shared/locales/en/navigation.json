@@ -130,7 +130,7 @@
     "go-inbox": "Go to Inbox",
     "focus-search": "Focus the view's search or filter",
     "shortcut-help": "Show keyboard shortcuts",
-    "undo": "Undo the last action, while its toast is shown",
+    "undo": "Undo the last action, while its toast is shown or a task drawer is open",
     "escape": "Close the top layer, then clear the selection",
     "project-view": "Project views, in order",
     "next-task": "Move between tasks",

@@ -16,7 +16,7 @@ export function TaskDependencies({
 }: {
   ws: PlanningWorkspace
   item: PlanningWorkItem
-  /** Opens another task in the drawer (asking first about unsaved edits). */
+  /** Opens another task in the drawer, saving what is typed in this one first. */
   openTask: (task: PlanningWorkItem) => void
 }) {
   return (
@@ -30,9 +30,9 @@ export function TaskDependencies({
           description:
             ws.projectedStatus(candidate) === 'done' ? t('tasks:taskDependencies.done') : undefined
         }))}
-      onAdd={(id) => ws.setEditDependencyIds((current) => [...current, id])}
+      onAdd={(id) => ws.setEditDependencyIds([...ws.editDependencyIds, id])}
       onRemove={(id) =>
-        ws.setEditDependencyIds((current) => current.filter((other) => other !== id))
+        ws.setEditDependencyIds(ws.editDependencyIds.filter((other) => other !== id))
       }
       placeholder={
         item.parentWorkItemId
