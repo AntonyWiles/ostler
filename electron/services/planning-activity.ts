@@ -283,8 +283,7 @@ export class PlanningActivity {
          ORDER BY at DESC, id DESC LIMIT 1`
       )
       .get(item.id, field, actor.kind, actor.personId ?? null) as
-      | { id: number; at: number }
-      | undefined
+      { id: number; at: number } | undefined
     if (sitting && continuesSitting(sitting.at, at)) {
       this.db
         .prepare('UPDATE planning_field_changes SET to_value = ?, at = ? WHERE id = ?')

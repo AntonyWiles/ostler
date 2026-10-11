@@ -496,11 +496,7 @@ describe('P5.2 comments and activity', () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2026-10-01T09:00:00Z'))
       const alex = people.create({ name: 'Alex' })
-      const item = planning.createWorkItem(
-        PROJECT,
-        { title: 'Write', description: 'First' },
-        HUMAN
-      )
+      const item = planning.createWorkItem(PROJECT, { title: 'Write', description: 'First' }, HUMAN)
       raw.prepare('DELETE FROM planning_field_changes').run()
 
       // Typing saves a few times a minute: one sitting.
