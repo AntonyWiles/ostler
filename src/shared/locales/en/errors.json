@@ -372,8 +372,8 @@
   },
   "gitWorktree": {
     "nexusCopy": "{{brand}} copy of your project",
-    "acceptConflicts_one": "These changes were not accepted: {{count}} file conflicts with the {{brand}} copy of your project: {{files}}. Nothing was changed. Choose Discard changes to drop this work, or Resolve conflicts… to fix it in a separate copy.",
-    "acceptConflicts_other": "These changes were not accepted: {{count}} files conflict with the {{brand}} copy of your project: {{files}}. Nothing was changed. Choose Discard changes to drop this work, or Resolve conflicts… to fix it in a separate copy.",
+    "acceptConflicts_one": "These changes were not accepted: {{count}} file conflicts with the {{brand}} copy of your project: {{files}}. Nothing was changed. Choose Discard changes to drop this work, or open Review… and choose Resolve conflicts… to fix it in a separate copy.",
+    "acceptConflicts_other": "These changes were not accepted: {{count}} files conflict with the {{brand}} copy of your project: {{files}}. Nothing was changed. Choose Discard changes to drop this work, or open Review… and choose Resolve conflicts… to fix it in a separate copy.",
     "conflictFile": "{{path}} ({{change}})",
     "conflictMore_one": "{{list}} and {{count}} more",
     "conflictMore_other": "{{list}} and {{count}} more",

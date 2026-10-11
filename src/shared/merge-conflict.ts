@@ -52,7 +52,7 @@ export function parseUnmergedStatus(porcelainZ: string): MergeConflictFile[] {
                 : null
     if (change) files.push({ path: file, change })
   }
-  return files.sort((a, b) => a.path.localeCompare(b.path))
+  return files.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))
 }
 
 function listFiles(
