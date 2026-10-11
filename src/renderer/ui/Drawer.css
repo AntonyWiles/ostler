@@ -1,4 +1,7 @@
 .ui-drawer-backdrop {
+  /* Starts below the app's own title bar when it draws one (TitleBar sets this),
+     so the header's actions are not under Windows' caption buttons. */
+  top: var(--title-bar-height, 0);
   z-index: var(--z-drawer);
   justify-content: flex-end;
 }

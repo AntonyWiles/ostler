@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BRAND } from '@shared/brand'
+import { TITLE_BAR_HEIGHT } from '@shared/nexus-api'
 import markUrl from '../../../build/icons/mark.svg?url'
 import { IconButton } from '../ui'
 import { AppMenu } from '../ui/icons'
@@ -37,6 +38,13 @@ export function useCustomTitleBar(): boolean {
  */
 export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boolean }) {
   const menuButton = useRef<HTMLButtonElement>(null)
+  // Overlays that cover the window (the task drawer) start below this strip, so
+  // their header actions are not drawn under Windows' own buttons.
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--title-bar-height', `${TITLE_BAR_HEIGHT}px`)
+    return () => root.style.removeProperty('--title-bar-height')
+  }, [])
   const openMenu = () => {
     const box = menuButton.current?.getBoundingClientRect()
     if (!box) return
