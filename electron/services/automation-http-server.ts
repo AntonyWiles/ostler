@@ -252,9 +252,10 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/merge',
     description:
-      'Approve a review session: merge its workspace branch into the base branch (the desktop Accept) and mark any linked work item done. POST /sessions/:sessionId/approve is an alias.',
+      'Approve a review session: merge its workspace branch into the base branch (the desktop Accept) and mark any linked work item done. POST /sessions/:sessionId/approve is an alias. When the changes conflict, the merge is stopped, nothing is changed, and the answer is 409 with the conflicting files: discard the session, or resolve the conflicts in a separate copy in the app.',
     request: 'No body.',
-    response: '{ ok: true, value: HarnessSession }'
+    response:
+      '{ ok: true, value: HarnessSession } | 409 { ok: false, error, conflict: { files: [{ path, change: "both" | "bothAdded" | "agentDeleted" | "copyDeleted" }] } }'
   },
   {
     method: 'POST',
