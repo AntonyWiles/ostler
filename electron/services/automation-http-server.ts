@@ -1,5 +1,6 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
-import { appendFileSync, createReadStream, mkdirSync, statSync } from 'fs'
+import { appendFileSync, createReadStream, mkdirSync, rmSync, statSync } from 'fs'
+import { pipeline } from 'stream/promises'
 import { join } from 'path'
 import type {
   CreateLibraryItemInput,
@@ -41,6 +42,7 @@ import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
 import type { ImportService } from './import-service'
 import { buildTasksCsv } from './export-service'
+import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
 import { CSV_FIELDS, detectDelimiter, parseCsv } from '@shared/import/csv-import'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
@@ -762,6 +764,15 @@ const HELP_ROUTES: HelpRoute[] = [
     }
   },
   {
+    method: 'POST',
+    path: '/import/project',
+    description:
+      'Import a project file (.nexus-project, as Export project… or GET /export?format=file writes it) as a new project, with its Library files, as the app’s Import does. The request body is the file itself (Content-Type application/zip), up to 2 GB. The file is treated as hostile: it is unpacked only under the data folder, refused with a plain message if it holds absolute paths, drive letters, .., links, more than 10,000 entries or more than 2 GB unpacked, and the unpacked copy is removed whether the import works or not. ?name= names the new project (otherwise the file’s project name, numbered when a project already has it: "Name (2)"); ?fileName= is shown in the import history. An export folder from an earlier version is imported in the app (Import an export folder from an earlier version…).',
+    request: 'Body: the .nexus-project file (application/zip). Query: name?, fileName?',
+    response:
+      '{ ok: true, value: ImportResult { batch, projectId, projectName, skipped, warnings } }: projectId is the new project'
+  },
+  {
     method: 'DELETE',
     path: '/import/:batchId',
     description:
@@ -772,9 +783,9 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, labels, checklist, comments, updated, created). ?format=package returns the project as a project package (kind export: tasks, milestones, goals, labels, people, decisions, Library text items and, unless ?comments=false, comments); Library files travel only in the app’s Export project… folder.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, labels, checklist, comments, updated, created). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false. ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, Library text items and, unless ?comments=false, comments), without the Library’s files.',
     response:
-      'format=csv: text/csv. format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts)'
+      'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts)'
   },
   {
     method: 'GET',
@@ -1174,14 +1185,18 @@ export class AutomationHttpServer {
       const isUpload = req.method === 'POST' && resource === 'library' && id === 'upload'
       // An import carries its CSV text (up to 50 MB, as from a file).
       const isImport = req.method === 'POST' && resource === 'import'
-      const body = await readJsonRecord(
-        req,
-        isUpload
-          ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024
-          : isImport
-            ? Math.ceil(MAX_IMPORT_FILE_BYTES * 1.1) + 64 * 1024
-            : undefined
-      )
+      // A project file is the request body itself, streamed to disk by the import.
+      const isProjectFile = isImport && id === 'project'
+      const body = isProjectFile
+        ? {}
+        : await readJsonRecord(
+            req,
+            isUpload
+              ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024
+              : isImport
+                ? Math.ceil(MAX_IMPORT_FILE_BYTES * 1.1) + 64 * 1024
+                : undefined
+          )
       if (resource === 'import' || resource === 'export') {
         return await this.handleImportExport(req, res, project, parts, body)
       }
@@ -1969,7 +1984,8 @@ export class AutomationHttpServer {
   /**
    * Import and export (P6.1), with the app's own dry run, writer and undo:
    * `POST /import/csv` (CSV text and a mapping; `?dryRun=1` writes nothing),
-   * `DELETE /import/:batchId` (undo) and `GET /export?format=csv|package`.
+   * `POST /import/project` (a project file, as a new project),
+   * `DELETE /import/:batchId` (undo) and `GET /export?format=csv|package|file`.
    */
   private async handleImportExport(
     req: IncomingMessage,
@@ -2004,11 +2020,44 @@ export class AutomationHttpServer {
         })
         return respondJson(res, 200, { ok: true, value })
       }
-      throw new Refusal('format must be csv or package')
+      if (format === 'file') {
+        if (!this.templates) throw new Error('Export unavailable')
+        // The app's own project file (D29), written under the data folder, sent, then removed.
+        const filePath = this.templates.service.exportProjectTemporaryFile(project.id, {
+          comments: query.get('comments') !== 'false'
+        })
+        try {
+          res.writeHead(200, {
+            'Content-Type': 'application/zip',
+            'Content-Length': statSync(filePath).size,
+            'Content-Disposition': `attachment; filename="project.nexus-project"; filename*=UTF-8''${encodeURIComponent(`${project.name}.nexus-project`)}`
+          })
+          await pipeline(createReadStream(filePath), res)
+        } finally {
+          rmSync(filePath, { force: true })
+        }
+        return
+      }
+      throw new Refusal('format must be csv, package or file')
     }
     if (resource !== 'import' || !this.imports)
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     const imports = this.imports.service
+    if (req.method === 'POST' && id === 'project' && parts.length === 4) {
+      if (!this.templates) throw new Error('Import unavailable')
+      const fileName = query.get('fileName')?.trim() || 'project.nexus-project'
+      const file = await imports.readProjectFileStream(req, fileName, ARCHIVE_LIMITS.maxTotalBytes)
+      const value = await imports.runImport(
+        file.fileId,
+        { kind: 'package' },
+        { kind: 'new', name: query.get('name')?.trim() || undefined },
+        AUTOMATION_ACTOR
+      )
+      const created = this.getProjects().find((entry) => entry.id === value.projectId)
+      if (created) this.templates.projectCreated(created)
+      this.recordMutation(project, '/import/project', 'automation-api import project file')
+      return respondJson(res, 200, { ok: true, value })
+    }
     if (req.method === 'POST' && id === 'csv' && parts.length === 4) {
       const dryRun = query.get('dryRun') === '1' || query.get('dryRun') === 'true'
       const value = imports.importCsvText(

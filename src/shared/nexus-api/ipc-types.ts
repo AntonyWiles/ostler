@@ -560,7 +560,7 @@ export interface NexusAPI {
   /** "Import template…": a package file the person picks, kept as a saved template; null when cancelled. */
   importTemplateFile(): Promise<Result<ProjectTemplateSummary | null>>
   // --- Import and export (P6.1) ---
-  /** Main shows the picker and reads the file (or a project export's folder); null when cancelled. */
+  /** Main shows the picker and reads the file (or an export folder from an earlier version); null when cancelled. */
   pickImportFile(mode: 'file' | 'folder'): Promise<Result<ImportFileInfo | null>>
   /** Lets main drop a picked file it holds (the import dialog closed). */
   forgetImportFile(fileId: string): Promise<Result<void>>
@@ -589,7 +589,7 @@ export interface NexusAPI {
   undoImport(batchId: string, includeChanged: boolean): Promise<Result<ImportUndoResult>>
   /** Undoes Undo import: those tasks come back from the recycle bin. */
   restoreImport(batchId: string, taskIds: string[]): Promise<Result<ImportBatch>>
-  /** Exports to a `<project>.nexus-project` folder the person names; its path, or null. */
+  /** Exports to a `<project>.nexus-project` file (a zip, D29) the person names; its path, or null. */
   exportProject(projectId: string, options: ProjectExportOptions): Promise<Result<string | null>>
   /** Tasks as CSV (UTF-8 with a BOM) to a file the person names; its path, or null. */
   exportTasksCsv(projectId: string, request: TaskCsvExportRequest): Promise<Result<string | null>>

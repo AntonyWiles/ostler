@@ -29,6 +29,8 @@ import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { renameProject } from './ProjectActions'
+import { projectNameHint } from './project-name-hint'
+import { useNexus } from '../context/NexusContext'
 import {
   AGENT_DEFAULT_MODELS as DEFAULT_MODELS,
   AGENT_PROVIDER_OPTIONS as PROVIDER_OPTIONS
@@ -54,6 +56,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
   const features = useFeatures()
   const { toastUndo } = useToast()
   const [current, setCurrent] = useState(project)
+  const { projects } = useNexus()
   const [name, setName] = useState(project.name)
   const [nameError, setNameError] = useState<string | null>(null)
   const [colors, setColors] = useState<string[]>([])
@@ -206,6 +209,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
             value={name}
             maxLength={80}
             error={nameError ?? undefined}
+            hint={projectNameHint(name, projects, { exceptId: project.id })}
             onChange={(event) => {
               setName(event.target.value)
               setNameError(null)

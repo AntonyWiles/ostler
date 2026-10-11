@@ -27,6 +27,8 @@ import { ProjectColorPicker } from './ProjectColorPicker'
 import { TemplatePicker } from './TemplatePicker'
 import { WizardSteps } from './WizardSteps'
 import { ImportFlow } from './import/useImportDialog'
+import { projectNameHint, proposeProjectName } from './project-name-hint'
+import { useNexus } from '../context/NexusContext'
 import { t } from '@shared/i18n'
 import { Trans } from '../i18n/Trans'
 
@@ -118,6 +120,7 @@ export function NewProjectWizard({
   /** The success step's primary action. */
   onOpen: (project: RendererProject) => void
 }) {
+  const { projects } = useNexus()
   const [step, setStep] = useState<Step>('start')
   const [start, setStart] = useState<Start>('blank')
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
@@ -189,9 +192,12 @@ export function NewProjectWizard({
         ? (chosenTemplate?.name ?? '')
         : ''
   const suggestedName = startLabel || folderLabel
+  // Proposed free of every project's name ("Website (2)"); the field says why.
+  const proposedName = proposeProjectName(suggestedName, projects)
   useEffect(() => {
-    if (!nameTouched) setName(suggestedName)
-  }, [suggestedName, nameTouched])
+    if (!nameTouched) setName(proposedName)
+  }, [proposedName, nameTouched])
+  const nameHint = projectNameHint(name, projects, { proposedFrom: suggestedName })
 
   // Validate a new folder's path as it is typed, so "already exists" is
   // discovered on the first step and not after pressing Create.
@@ -499,6 +505,7 @@ export function NewProjectWizard({
               }}
               placeholder={t('projects:newProjectWizard.websiteRelaunch')}
               maxLength={80}
+              hint={nameHint}
               data-autofocus
             />
             <ProjectColorPicker

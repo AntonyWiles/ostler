@@ -8,9 +8,8 @@
     "projectName": "Project name",
     "checkingFile": "Checking the file",
     "becomesNewProjectEverything": "“{{packageSummaryName}}”, with $t(common:count.milestone, {\"count\": {{milestoneCount}} }), $t(common:count.task, {\"count\": {{taskCount}} }) and $t(common:count.libraryFile, {\"count\": {{libraryFileCount}} }). It becomes a new project. Everything in the file was checked; nothing is written until you import.",
-    "bringSpreadsheetSavedCsv": "Bring in a spreadsheet saved as CSV (from Excel, Google Sheets, Jira or Asana), a Trello board exported as JSON, or a {{brand}} project file or export folder. The file is read, never changed.",
+    "bringSpreadsheetSavedCsv": "Bring in a spreadsheet saved as CSV (from Excel, Google Sheets, Jira or Asana), a Trello board exported as JSON, or a {{brand}} project file (.nexus-project). The file is read, never changed.",
     "chooseFile": "Choose a file…",
-    "chooseExportFolder": "Choose an export folder…",
     "projectFileBecomesNew": "A project file becomes a new project of its own, with its milestones, people and Library.",
     "importInto": "Import into",
     "readingFile": "Reading the file",
@@ -86,7 +85,8 @@
     "rowCount_other": "{{count}} rows",
     "cardCount_one": "{{count}} card",
     "cardCount_other": "{{count}} cards",
-    "firstShownNothingWritten": "The first {{shown}} of {{total}} are shown. Nothing is written until you import, and the import can be undone from the Inbox."
+    "firstShownNothingWritten": "The first {{shown}} of {{total}} are shown. Nothing is written until you import, and the import can be undone from the Inbox.",
+    "chooseEarlierExportFolder": "Import an export folder from an earlier version…"
   },
   "useImportDialog": {
     "rowsErrorsSkipped_one": "{{count}} row with errors skipped.",
@@ -97,12 +97,12 @@
   },
   "exportProjectDialog": {
     "export": "Export {{projectName}}",
-    "folderCanKeepShare": "A folder you can keep, share or import on another computer.",
     "cancel": "Cancel",
     "chooseWhere": "Choose where…",
     "tasksMilestonesGoalsLabels": "Tasks, milestones, goals, labels, people, decisions and the Library, with its files. Agent history and settings stay here.",
     "includeComments": "Include comments",
-    "exported": "Exported {{projectName}}"
+    "exported": "Exported {{projectName}}",
+    "oneFileCanKeepShare": "One file you can keep, send as an attachment or import on another computer."
   },
   "useUndoImport": {
     "couldntUndoImport": "Couldn't undo the import",

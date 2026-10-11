@@ -5,6 +5,12 @@ import { NewProjectWizard } from '@renderer/components/NewProjectWizard'
 import type { NewProjectRequest, ProjectTemplateSummary, RendererProject } from '@shared/nexus-api'
 import { installNexusApi } from '../fixtures/nexus-api'
 
+// The projects already in Nexus, for the name's duplicate warning.
+const nexus = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }))
+vi.mock('@renderer/context/NexusContext', () => ({
+  useNexus: () => ({ projects: nexus.projects, loading: false, refreshProjects: async () => {} })
+}))
+
 function project(path: string | null): RendererProject {
   return {
     id: 'p1',
@@ -228,5 +234,26 @@ describe('NewProjectWizard', () => {
 
     await waitFor(() => expect(requests).toHaveLength(1))
     expect(requests[0]).toMatchObject({ name: 'Welcome to Nexus', templateId: 'sample' })
+  })
+
+  it('proposes a free name when the sample project is already there, and warns on a typed duplicate', async () => {
+    nexus.projects = [{ id: 'old', name: 'Welcome to Nexus' }]
+    try {
+      const { requests } = setup()
+      fireEvent.click(screen.getByRole('radio', { name: 'Sample project' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      const field = screen.getByLabelText('Project name')
+      expect(field).toHaveProperty('value', 'Welcome to Nexus (2)')
+      expect(field).toHaveAccessibleDescription(/already called “Welcome to Nexus”/)
+      fireEvent.change(field, { target: { value: ' welcome to nexus ' } })
+      expect(field).toHaveAccessibleDescription(/Another project already has this name/)
+      // A warning, not a block.
+      fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+      await waitFor(() => expect(requests).toHaveLength(1))
+      expect(requests[0]).toMatchObject({ name: 'welcome to nexus' })
+    } finally {
+      nexus.projects = []
+    }
   })
 })

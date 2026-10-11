@@ -1489,8 +1489,8 @@ const importBack: Phase = {
     await hand.click(wizard.radio('Import into a new project'))
     await hand.click(wizard.button('Next'))
     const importer = ui.dialog('Import')
-    // An export is a folder (<name>.nexus-project); a person picks it as one.
-    await hand.click(importer.button('Choose an export folder…'))
+    // An export is one file (<name>.nexus-project, D29); a person picks it as one.
+    await hand.click(importer.button('Choose a file…'))
     await hand.wait('the file is read', 1000)
     for (let step = 0; step < 4; step += 1) {
       // "Import 3 tasks" for a spreadsheet, "Import project" for a project export.

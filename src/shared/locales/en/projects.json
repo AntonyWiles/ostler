@@ -425,5 +425,9 @@
     "run": "Run",
     "outputStreamsHereNot": "Output streams here — not an interactive shell.",
     "runCommandIn": "Run a command in {{folder}}"
+  },
+  "projectNames": {
+    "proposedFree": "A project is already called “{{name}}”, so this one gets a number. You can change it.",
+    "alreadyInUse": "Another project already has this name. You can keep it, but the two will look alike in the sidebar."
   }
 }

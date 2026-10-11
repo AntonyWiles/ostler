@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
+import { unzipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
 import { PlanningService } from '../../electron/services/planning-service'
@@ -15,6 +16,11 @@ import { importSource } from '../../electron/services/inbox-sources'
 import { projectScopedTables } from '../../electron/services/project-removal-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+
+// Images decode in Electron only; here they are kept as files, without a thumbnail.
+vi.mock('electron', () => ({
+  nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) }
+}))
 
 let tempDir: string
 let databasePath: string
@@ -72,6 +78,7 @@ beforeEach(async () => {
       if (!found) throw new Error('Project not found')
       return found
     },
+    projectNames: () => store.getProjects().map((entry) => entry.name),
     dataDir: tempDir,
     appVersion: 'test',
     libraryFilePath: (projectId, itemId) => library.originalFilePath(projectId, itemId)
@@ -85,7 +92,8 @@ beforeEach(async () => {
     updateLibraryItem: (projectId, itemId, updates) => {
       library.updateItem(projectId, itemId, updates)
     },
-    locale: () => 'en-GB'
+    locale: () => 'en-GB',
+    unpackDir: path.join(tempDir, 'unpack')
   })
   project = (
     await scaffold.createProject({ name: 'Website', color: '', notes: '', tags: [], folder: null })
@@ -408,56 +416,113 @@ describe('project export and import', () => {
     return created.id
   }
 
-  it('exports to a folder with project.json and library/, and imports it back as an equal project', async () => {
+  // A 1×1 PNG and a one-page PDF: the Library's two common binary kinds.
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  )
+  const PDF = Buffer.from(
+    [
+      '%PDF-1.4',
+      '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj',
+      '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj',
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 10 10]>>endobj',
+      'trailer<</Root 1 0 R>>',
+      '%%EOF',
+      ''
+    ].join('\n'),
+    'latin1'
+  )
+
+  function exportedPackage(projectId: string) {
+    const pkg = packages.exportProjectAsPackage(projectId, { kind: 'export', relativeDates: false })
+    return { ...pkg, exportedAt: null }
+  }
+
+  function libraryFiles(projectId: string): Record<string, string> {
+    return Object.fromEntries(
+      library
+        .listItems(projectId)
+        .filter((item) => item.file)
+        .map((item) => [
+          item.title,
+          fs.readFileSync(library.originalFilePath(projectId, item.id)).toString('base64')
+        ])
+    )
+  }
+
+  it('exports one .nexus-project file and imports it back as an equal project, Library files included', async () => {
     const projectId = await richProject()
-    const folder = path.join(tempDir, 'out', 'Party.nexus-project')
-    const exported = packages.exportProjectFolder(projectId, folder)
-    expect(exported).toMatchObject({ taskCount: 1, fileCount: 1 })
-    expect(fs.readdirSync(path.join(folder, 'library'))).toEqual(['Guest list.txt'])
-    const json = JSON.parse(fs.readFileSync(path.join(folder, 'project.json'), 'utf8'))
+    await library.importPaths(projectId, [writeFile('Logo.png', PNG), writeFile('Brief.pdf', PDF)])
+    const target = path.join(tempDir, 'out.nexus-project')
+    const exported = packages.exportProjectFile(projectId, target)
+    expect(exported).toMatchObject({ taskCount: 1, fileCount: 3 })
+    expect(fs.lstatSync(target).isFile()).toBe(true)
+    // Inside, exactly the export folder's layout.
+    const zipped = unzipSync(new Uint8Array(fs.readFileSync(target)))
+    expect(Object.keys(zipped).sort()).toEqual([
+      'library/Brief.pdf',
+      'library/Guest list.txt',
+      'library/Logo.png',
+      'project.json'
+    ])
+    const json = JSON.parse(new TextDecoder().decode(zipped['project.json']))
     expect(json.comments).toMatchObject([{ taskRef: 't1', body: 'Booked for Saturday' }])
 
-    const file = imports.readFolder(folder)
-    expect(file.packageSummary).toMatchObject({ name: 'Party', taskCount: 1, fileCount: 1 })
+    const file = imports.readFile(target)
+    expect(file).toMatchObject({ kind: 'package', fileName: 'out.nexus-project' })
+    expect(file.packageSummary).toMatchObject({ name: 'Party', taskCount: 1, fileCount: 3 })
     const result = await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
     expect(result.warnings).toEqual([])
     expect(result.batch).toMatchObject({ source: 'package', itemCount: 1 })
+    // "Party" is taken by the original: the copy is proposed free.
+    expect(result.projectName).toBe('Party (2)')
 
-    const strip = (pkg: Record<string, unknown>) => ({ ...pkg, exportedAt: null })
-    const again = packages.exportProjectAsPackage(result.projectId, {
-      kind: 'export',
-      relativeDates: false
+    // The same project, but for its name.
+    expect({ ...exportedPackage(result.projectId), project: null }).toEqual({
+      ...exportedPackage(projectId),
+      project: null
     })
-    const original = packages.exportProjectAsPackage(projectId, {
-      kind: 'export',
-      relativeDates: false
-    })
-    expect(strip(again as never)).toEqual(strip(original as never))
+    expect(libraryFiles(result.projectId)).toEqual(libraryFiles(projectId))
+    expect(planning.listWorkItems(result.projectId)[0].origin).toBe('imported')
+    // The unpacked copy is gone.
+    expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+  })
+
+  it('imports an export folder made by the current version, the same as its file', async () => {
+    const fixture = path.join(fixtures, 'Party.nexus-project')
+    const file = imports.readFolder(fixture)
+    expect(file.packageSummary).toMatchObject({ name: 'Party', taskCount: 1, fileCount: 1 })
+    const result = await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
+    expect(result.warnings).toEqual([])
+    expect(planning.listWorkItems(result.projectId).map((item) => item.title)).toEqual([
+      'Book the hall'
+    ])
     const copied = library.listItems(result.projectId).find((item) => item.kind === 'document')!
-    expect(copied.title).toBe('Guest list')
     expect(fs.readFileSync(library.originalFilePath(result.projectId, copied.id), 'utf8')).toBe(
       'Ana\nBo\n'
     )
-    expect(planning.listWorkItems(result.projectId)[0].origin).toBe('imported')
+    // The folder is read, never changed.
+    expect(fs.readdirSync(path.join(fixture, 'library'))).toEqual(['Guest list.txt'])
   })
 
   it('refuses a folder whose files are missing, before writing anything', async () => {
-    const projectId = await richProject()
     const folder = path.join(tempDir, 'Party.nexus-project')
-    packages.exportProjectFolder(projectId, folder)
+    fs.cpSync(path.join(fixtures, 'Party.nexus-project'), folder, { recursive: true })
     fs.rmSync(path.join(folder, 'library', 'Guest list.txt'))
     const before = rowCounts()
     expect(() => imports.readFolder(folder)).toThrow(/is not in the folder/)
     expect(rowCounts()).toEqual(before)
   })
 
-  it('refuses an export into a folder that is not empty', async () => {
+  it('lets go of an unpacked project file when the dialog closes', async () => {
     const projectId = await richProject()
-    const folder = path.join(tempDir, 'busy')
-    fs.mkdirSync(folder)
-    fs.writeFileSync(path.join(folder, 'keep.txt'), 'mine')
-    expect(() => packages.exportProjectFolder(projectId, folder)).toThrow(/not empty/)
-    expect(fs.readdirSync(folder)).toEqual(['keep.txt'])
+    const target = path.join(tempDir, 'Party.nexus-project')
+    packages.exportProjectFile(projectId, target)
+    const file = imports.readFile(target)
+    expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toHaveLength(1)
+    imports.forgetFile(file.fileId)
+    expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
   })
 
   it('imports a bare project.json, and a template file as a saved template', async () => {

@@ -5,6 +5,7 @@ import { useNexus } from '../context/NexusContext'
 import { homePath, parseAppPath } from '../navigation/paths'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { useImportDialog } from './import/useImportDialog'
+import { projectNameHint } from './project-name-hint'
 import { lazyNamed } from '../lib/lazy-named'
 import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
 import {
@@ -238,6 +239,7 @@ function RenameProjectDialog({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { projects } = useNexus()
   const [name, setName] = useState(project.name)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -283,6 +285,7 @@ function RenameProjectDialog({
           value={name}
           maxLength={80}
           error={error ?? undefined}
+          hint={projectNameHint(name, projects, { exceptId: project.id })}
           onChange={(event) => {
             setName(event.target.value)
             setError(null)

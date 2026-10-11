@@ -39,6 +39,7 @@ import {
 } from '../../ui'
 import { FileInput, FolderOutput, Icon, TriangleAlert, CircleAlert } from '../../ui/icons'
 import { WizardSteps } from '../WizardSteps'
+import { projectNameHint, proposeProjectName } from '../project-name-hint'
 import './ImportDialog.css'
 import { t } from '@shared/i18n'
 import { formatList } from '@shared/format'
@@ -139,8 +140,8 @@ const STEP_LABELS: Record<Step, string> = {
  * Import (P6.1), a guided dialog: pick a file (main reads it), map its
  * columns and values, check a preview of the first 50 rows with every
  * row's problems counted, then import in one step that can be undone.
- * CSV and Trello land in a project or a new one; a Nexus project file or
- * export folder always becomes a new project.
+ * CSV and Trello land in a project or a new one; a Nexus project file (or
+ * an export folder from an earlier version) always becomes a new project.
  */
 export function ImportDialog({
   target,
@@ -163,6 +164,13 @@ export function ImportDialog({
   const [trelloPreview, setTrelloPreview] = useState<TrelloImportPreview | null>(null)
   const [previewing, setPreviewing] = useState(false)
   const [projectName, setProjectName] = useState('')
+  // The name the file carries; the field proposes it free of every project's.
+  const [proposedFrom, setProposedFrom] = useState<string | null>(null)
+  const propose = (name: string) => {
+    setProposedFrom(name)
+    setProjectName(proposeProjectName(name, projects))
+  }
+  const nameHint = projectNameHint(projectName, projects, { proposedFrom })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const imported = useRef(false)
@@ -223,15 +231,13 @@ export function ImportDialog({
     setTrelloOptions({})
     setCsvPreview(null)
     setTrelloPreview(null)
-    setProjectName(
-      result.value.packageSummary?.name ?? result.value.fileName.replace(/\.[^.]+$/, '')
-    )
+    propose(result.value.packageSummary?.name ?? result.value.fileName.replace(/\.[^.]+$/, ''))
   }
 
   const preview: CsvImportPreview | TrelloImportPreview | null =
     file?.kind === 'csv' ? csvPreview : file?.kind === 'trello' ? trelloPreview : null
   useEffect(() => {
-    if (file?.kind === 'trello' && trelloPreview) setProjectName(trelloPreview.boardName)
+    if (file?.kind === 'trello' && trelloPreview) propose(trelloPreview.boardName)
   }, [file?.kind, trelloPreview?.boardName])
 
   const steps: Step[] = isPackage ? ['file', 'package'] : ['file', 'map', 'preview']
@@ -351,6 +357,7 @@ export function ImportDialog({
                 label={t('data:importDialog.projectName')}
                 value={projectName}
                 maxLength={80}
+                hint={nameHint}
                 onChange={(event) => setProjectName(event.target.value)}
               />
             )}
@@ -381,6 +388,7 @@ export function ImportDialog({
               label={t('data:importDialog.projectName')}
               value={projectName}
               maxLength={80}
+              hint={nameHint}
               onChange={(event) => setProjectName(event.target.value)}
             />
           </>
@@ -411,10 +419,12 @@ function FileStep({
         <Button icon={FileInput} onClick={() => onChoose('file')} data-autofocus>
           {t('data:importDialog.chooseFile')}
         </Button>
-        <Button icon={FolderOutput} variant="ghost" onClick={() => onChoose('folder')}>
-          {t('data:importDialog.chooseExportFolder')}
-        </Button>
       </div>
+      <p className="import-dialog__older">
+        <Button size="sm" icon={FolderOutput} variant="ghost" onClick={() => onChoose('folder')}>
+          {t('data:importDialog.chooseEarlierExportFolder')}
+        </Button>
+      </p>
       {file && (
         <p className="import-dialog__file" aria-live="polite">
           <strong>{file.fileName}</strong>

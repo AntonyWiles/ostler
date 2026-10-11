@@ -1,7 +1,6 @@
 import { app, dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { BRAND } from '@shared/brand'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   CsvImportOptions,
@@ -73,7 +72,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     const folder = mode === 'folder'
     const choice = await dialog.showOpenDialog(window(), {
       title: folder
-        ? t('errors:importHandlers.chooseProjectExportFolder')
+        ? t('errors:importHandlers.chooseEarlierExportFolder')
         : t('errors:importHandlers.chooseFileImport'),
       buttonLabel: 'Choose',
       properties: folder ? ['openDirectory'] : ['openFile'],
@@ -82,7 +81,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
         : [
             {
               name: t('errors:importHandlers.spreadsheetsTrelloBoardsProjects'),
-              extensions: ['csv', 'tsv', 'txt', 'json']
+              extensions: ['nexus-project', 'csv', 'tsv', 'txt', 'json']
             },
             { name: t('errors:importHandlers.allFiles'), extensions: ['*'] }
           ]
@@ -144,14 +143,14 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const chosen = await saveTo(
         t('errors:importHandlers.export', { projectName: project.name }),
         `${safeFileName(project.name)}.nexus-project`,
-        [{ name: `${BRAND.name} project folder`, extensions: ['nexus-project'] }]
+        [{ name: t('errors:importHandlers.projectFile'), extensions: ['nexus-project'] }]
       )
       if (!chosen) return null
-      const folder = /\.nexus-project$/i.test(chosen) ? chosen : `${chosen}.nexus-project`
-      deps.projectPackageService.exportProjectFolder(projectId, folder, {
+      const filePath = /\.nexus-project$/i.test(chosen) ? chosen : `${chosen}.nexus-project`
+      deps.projectPackageService.exportProjectFile(projectId, filePath, {
         comments: options?.comments !== false
       })
-      return folder
+      return filePath
     }
   )
 

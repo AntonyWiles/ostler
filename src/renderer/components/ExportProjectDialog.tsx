@@ -5,9 +5,9 @@ import './ExportProjectDialog.css'
 import { t } from '@shared/i18n'
 
 /**
- * "Export project…" (P6.1): a `<project>.nexus-project` folder holding
- * `project.json` and the Library's files, which imports back as a new
- * project. Comments travel if chosen.
+ * "Export project…" (P6.1): one `<project>.nexus-project` file (a zip, D29)
+ * holding `project.json` and the Library's files, which imports back as a
+ * new project. Comments travel if chosen.
  */
 export function ExportProjectDialog({
   project,
@@ -43,7 +43,7 @@ export function ExportProjectDialog({
       open
       size="sm"
       title={t('data:exportProjectDialog.export', { projectName: project.name })}
-      description={t('data:exportProjectDialog.folderCanKeepShare')}
+      description={t('data:exportProjectDialog.oneFileCanKeepShare')}
       onClose={onClose}
       canDismiss={!busy}
       footer={

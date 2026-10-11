@@ -225,7 +225,7 @@ describe('ImportDialog', () => {
       }
     })
     wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Choose an export folder…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a file…' }))
     await screen.findByText('Party.nexus-project')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByText(/2 milestones, 6 tasks and 1 Library file/)).toBeInTheDocument()
@@ -233,6 +233,47 @@ describe('ImportDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import project' }))
     await waitFor(() => expect(runs).toHaveLength(1))
     expect(runs[0].request).toEqual({ kind: 'package' })
+  })
+
+  it('proposes a free name when a project already has the file’s, and says why', async () => {
+    const { runs } = installImportApi()
+    const picked: string[] = []
+    window.nexusAPI.pickImportFile = async (mode) => {
+      picked.push(mode)
+      return {
+        ok: true,
+        value: {
+          fileId: 'f3',
+          fileName: 'Website',
+          kind: 'package',
+          sizeBytes: 0,
+          packageSummary: {
+            name: 'Website',
+            milestoneCount: 0,
+            taskCount: 1,
+            fileCount: 0,
+            isTemplate: false
+          }
+        }
+      }
+    }
+    wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={vi.fn()} />)
+    // An export folder from an earlier version is the quieter second choice.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Import an export folder from an earlier version…' })
+    )
+    await screen.findByText('Website')
+    expect(picked).toEqual(['folder'])
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    const field = screen.getByLabelText('Project name')
+    expect(field).toHaveValue('Website (2)')
+    expect(field).toHaveAccessibleDescription(/already called “Website”/)
+    // Typing the taken name back warns, and does not block.
+    fireEvent.change(field, { target: { value: 'website' } })
+    expect(field).toHaveAccessibleDescription(/Another project already has this name/)
+    fireEvent.click(screen.getByRole('button', { name: 'Import project' }))
+    await waitFor(() => expect(runs).toHaveLength(1))
+    expect(runs[0].target).toEqual({ kind: 'new', name: 'website' })
   })
 })
 

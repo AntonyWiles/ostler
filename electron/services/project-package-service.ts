@@ -31,6 +31,7 @@ import {
   type ProjectPackage
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
+import { freeProjectName } from '@shared/project-names'
 import type { PlanningService } from './planning-service'
 import { PeopleRepository } from './database/people-repository'
 import { LibraryRepository } from './database/library-repository'
@@ -38,6 +39,7 @@ import { ImportBatchRepository } from './database/import-batch-repository'
 import { PersonMatcher } from './person-matcher'
 import { insertLibraryTextItem } from './library-service'
 import { deleteProjectRows } from './project-removal-service'
+import { writeProjectArchive } from './project-archive'
 import { t } from '@shared/i18n'
 
 /** A saved template's id: the name of its file in `<dataDir>/templates/`. */
@@ -87,6 +89,8 @@ export interface ProjectPackageServiceDependencies {
   ): Promise<NewProjectResult<WatchedProject>>
   /** A registered project, or throws. */
   getProject(projectId: string): WatchedProject
+  /** Every registered project's name: a package's own name is proposed free of them. */
+  projectNames?(): string[]
   dataDir: string
   appVersion: string
   /** The stored original of a Library item with a file (a full export copies it). */
@@ -129,7 +133,9 @@ export class ProjectPackageService {
         }
     return this.createProjectWithRecords(
       {
-        name: options.name?.trim() || source.project.name,
+        name:
+          options.name?.trim() ||
+          freeProjectName(source.project.name, this.deps.projectNames?.() ?? []),
         color: options.color || source.project.color || '',
         notes: options.notes ?? '',
         tags: options.tags ?? [],
@@ -331,35 +337,38 @@ export class ProjectPackageService {
   }
 
   /**
-   * A full export (P6.1): `<folder>/project.json` (the package, kind
-   * `export`) and `library/` (the original files). The folder must be new
-   * or empty; nothing is written anywhere else.
+   * A full export (P6.1, one file since D29): `<name>.nexus-project`, a zip
+   * holding `project.json` (the package, kind `export`) and `library/` (the
+   * original files), the layout an export folder had. Nothing is written
+   * anywhere but `filePath`.
    */
-  exportProjectFolder(
+  exportProjectFile(
     projectId: string,
-    folder: string,
+    filePath: string,
     options: { comments?: boolean } = {}
-  ): { folder: string; taskCount: number; fileCount: number } {
+  ): { filePath: string; taskCount: number; fileCount: number } {
     const { pkg, files } = this.buildPackage(projectId, {
       kind: 'export',
       relativeDates: false,
       include: { comments: options.comments !== false }
     })
-    if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0)
-      throw new Error(t('errors:projectPackageService.folderNotEmptyChoose'))
-    fs.mkdirSync(path.join(folder, 'library'), { recursive: true })
-    try {
-      for (const entry of files) fs.copyFileSync(entry.sourcePath, path.join(folder, entry.file))
-      fs.writeFileSync(
-        path.join(folder, 'project.json'),
-        `${JSON.stringify(pkg, null, 2)}\n`,
-        'utf8'
-      )
-    } catch (error) {
-      fs.rmSync(folder, { recursive: true, force: true })
-      throw error
-    }
-    return { folder, taskCount: pkg.tasks.length, fileCount: files.length }
+    writeProjectArchive(filePath, [
+      { name: 'project.json', text: `${JSON.stringify(pkg, null, 2)}\n` },
+      ...files.map((entry) => ({ name: entry.file, filePath: entry.sourcePath }))
+    ])
+    return { filePath, taskCount: pkg.tasks.length, fileCount: files.length }
+  }
+
+  /**
+   * The project file written to a new path under the data folder, for the
+   * automation API to send; the caller removes it once sent.
+   */
+  exportProjectTemporaryFile(projectId: string, options: { comments?: boolean } = {}): string {
+    const folder = path.join(this.deps.dataDir, 'temp', 'exports')
+    fs.mkdirSync(folder, { recursive: true })
+    const filePath = path.join(folder, `${uuidv4()}.nexus-project`)
+    this.exportProjectFile(projectId, filePath, options)
+    return filePath
   }
 
   private buildPackage(
@@ -501,7 +510,7 @@ export class ProjectPackageService {
       : []
 
     // A template carries text items only; a full export also lists its files,
-    // which `exportProjectFolder` copies into `library/` beside the package.
+    // which `exportProjectFile` packs into `library/` beside the package.
     const files: ExportedLibraryFile[] = []
     const usedNames = new Set<string>()
     const library: PackageLibraryItem[] = include.library
