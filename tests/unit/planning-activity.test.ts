@@ -487,6 +487,66 @@ describe('P5.2 comments and activity', () => {
     })
   })
 
+  describe('one row per sitting of text edits', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('folds the saves of one sitting into one row per field, from the text before it', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-10-01T09:00:00Z'))
+      const alex = people.create({ name: 'Alex' })
+      const item = planning.createWorkItem(
+        PROJECT,
+        { title: 'Write', description: 'First' },
+        HUMAN
+      )
+      raw.prepare('DELETE FROM planning_field_changes').run()
+
+      // Typing saves a few times a minute: one sitting.
+      planning.updateWorkItem(item.id, { title: 'Write a', description: 'Second' }, HUMAN)
+      vi.setSystemTime(new Date('2026-10-01T09:01:00Z'))
+      planning.updateWorkItem(item.id, { title: 'Write a b' }, HUMAN)
+      vi.setSystemTime(new Date('2026-10-01T09:02:00Z'))
+      planning.updateWorkItem(item.id, { description: 'Third, longer' }, HUMAN)
+
+      expect(changes(item.id).map((row) => [row.field, row.from_value, row.to_value])).toEqual([
+        ['title', '"Write"', '"Write a b"'],
+        ['description', null, null]
+      ])
+
+      // Five minutes idle starts the next sitting; another person's edit does too.
+      vi.setSystemTime(new Date('2026-10-01T09:08:00Z'))
+      planning.updateWorkItem(item.id, { title: 'Write a b c' }, HUMAN)
+      vi.setSystemTime(new Date('2026-10-01T09:08:30Z'))
+      planning.updateWorkItem(item.id, { title: 'Written' }, { kind: 'human', personId: alex.id })
+
+      expect(changes(item.id).map((row) => [row.field, row.from_value, row.to_value])).toEqual([
+        ['title', '"Write"', '"Write a b"'],
+        ['description', null, null],
+        ['title', '"Write a b"', '"Write a b c"'],
+        ['title', '"Write a b c"', '"Written"']
+      ])
+      expect(changes(item.id)[3].actor_person_id).toBe(alex.id)
+    })
+
+    it('keeps one row per change to a field that is not typed into', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-10-01T09:00:00Z'))
+      const item = planning.createWorkItem(PROJECT, { title: 'Write' }, HUMAN)
+      raw.prepare('DELETE FROM planning_field_changes').run()
+
+      planning.updateWorkItem(item.id, { priority: 'high' }, HUMAN)
+      vi.setSystemTime(new Date('2026-10-01T09:00:10Z'))
+      planning.updateWorkItem(item.id, { priority: 'low' }, HUMAN)
+
+      expect(changes(item.id).map((row) => [row.field, row.to_value])).toEqual([
+        ['priority', '"high"'],
+        ['priority', '"low"']
+      ])
+    })
+  })
+
   it('classifies the harness events an agent run leaves', () => {
     expect(classifyHarnessEvent('task_claimed', 'claim task ab')).toBe('started')
     expect(classifyHarnessEvent('task_claimed', 'force-release task ab')).toBeNull()

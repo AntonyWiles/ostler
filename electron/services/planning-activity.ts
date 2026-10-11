@@ -27,6 +27,7 @@ import {
   type AgentActivityAction
 } from '@shared/activity-summary'
 import { BRAND } from '@shared/brand'
+import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
 import type { PeopleRepository } from './database/people-repository'
 import { t } from '@shared/i18n'
 
@@ -258,8 +259,45 @@ export class PlanningActivity {
   }
 
   /**
+   * A text field edited again within the same sitting (`TEXT_SITTING_GAP_MS`)
+   * by the same actor updates the row that sitting started, so typing a
+   * description saves many times but reads as one history row. The row keeps
+   * the value from before the sitting; only its "to" and time move on.
+   */
+  private recordEdit(
+    item: Pick<PlanningWorkItem, 'id' | 'projectId'>,
+    field: PlanningChangeField,
+    from: unknown,
+    to: unknown,
+    actor: PlanningActor,
+    at: number
+  ): void {
+    if (!isTextSittingField(field)) {
+      this.recordChange(item, field, from, to, actor, at)
+      return
+    }
+    const sitting = this.db
+      .prepare(
+        `SELECT id, at FROM planning_field_changes
+         WHERE work_item_id = ? AND field = ? AND actor_kind = ? AND actor_person_id IS ?
+         ORDER BY at DESC, id DESC LIMIT 1`
+      )
+      .get(item.id, field, actor.kind, actor.personId ?? null) as
+      | { id: number; at: number }
+      | undefined
+    if (sitting && continuesSitting(sitting.at, at)) {
+      this.db
+        .prepare('UPDATE planning_field_changes SET to_value = ?, at = ? WHERE id = ?')
+        .run(to === undefined ? null : JSON.stringify(to), at, sitting.id)
+      return
+    }
+    this.recordChange(item, field, from, to, actor, at)
+  }
+
+  /**
    * One row per field that differs between two versions of a task. Status is
    * left out: it has its own history. A description edit stores neither text.
+   * Text edits in one sitting are one row (`recordEdit`).
    */
   recordUpdate(
     before: PlanningWorkItem,
@@ -268,7 +306,7 @@ export class PlanningActivity {
     at: number
   ): void {
     const record = (field: PlanningChangeField, from: unknown, to: unknown) =>
-      this.recordChange(after, field, from, to, actor, at)
+      this.recordEdit(after, field, from, to, actor, at)
     if (before.title !== after.title) record('title', before.title, after.title)
     if (before.description !== after.description) record('description', undefined, undefined)
     if (before.priority !== after.priority) record('priority', before.priority, after.priority)
