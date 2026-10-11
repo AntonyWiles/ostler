@@ -983,6 +983,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
   planningService.setChangedListener(() => notifyHomeChanged())
+  // A blocker reported or resolved anywhere reaches the Overview at once.
+  planningService.setBlockersChangedListener((projectId) =>
+    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      projectId,
+      field: 'planning',
+      data: { blockers: true }
+    })
+  )
   const { dueReminders, reminderTime } = configStore.get().notifications
   lastReminderSettings = `${dueReminders}|${reminderTime}`
   homeService = new HomeService({

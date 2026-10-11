@@ -24,11 +24,15 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
     }
   }, [projectId])
 
+  // Main sends a planning change whenever a blocker is reported or resolved,
+  // from the app or either API, so the panel follows the same notifications
+  // as the rest of the Overview instead of polling.
   useEffect(() => {
     void load()
-    const interval = setInterval(() => void load(), 15000)
-    return () => clearInterval(interval)
-  }, [load])
+    return window.nexusAPI.onProjectStateChange((update) => {
+      if (update.projectId === projectId && update.field === 'planning') void load()
+    })
+  }, [load, projectId])
 
   const resolve = async (blockerId: string, choice: string) => {
     setBusyId(blockerId)

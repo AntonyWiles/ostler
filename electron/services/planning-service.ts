@@ -247,6 +247,26 @@ export class PlanningService {
     this.changedListener = listener
   }
 
+  private blockersChangedListener: ((projectId: string) => void) | null = null
+
+  /**
+   * Called after a blocker is reported or resolved, from any surface (the
+   * app, the harness API, the automation API), so the Overview's Blockers
+   * panel updates as it happens instead of on a timer.
+   */
+  setBlockersChangedListener(listener: ((projectId: string) => void) | null): void {
+    this.blockersChangedListener = listener
+  }
+
+  private blockersChanged(projectId: string): void {
+    this.changed(projectId)
+    try {
+      this.blockersChangedListener?.(projectId)
+    } catch (error) {
+      console.error('Blocker change listener failed:', error)
+    }
+  }
+
   private changed(projectId: string): void {
     try {
       this.changedListener?.(projectId)
@@ -1300,7 +1320,7 @@ export class PlanningService {
         blocker.resolvedAt,
         blocker.resolvedBy
       )
-    this.changed(item.projectId)
+    this.blockersChanged(item.projectId)
     return blocker
   }
 
@@ -1326,7 +1346,7 @@ export class PlanningService {
          WHERE id = ?`
       )
       .run(resolutionChoice, resolutionNote, resolvedAt, resolvedBy.trim().slice(0, 200), blockerId)
-    this.changed(this.requireWorkItem(current.workItemId).projectId)
+    this.blockersChanged(this.requireWorkItem(current.workItemId).projectId)
     return {
       ...current,
       status: 'resolved',
