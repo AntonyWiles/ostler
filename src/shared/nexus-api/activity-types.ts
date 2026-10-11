@@ -92,7 +92,18 @@ export interface ActivityEntry {
   comment?: PlanningComment
   /** Present for `change` entries. */
   field?: PlanningChangeField
+  /**
+   * For a `created` entry: what the task came from, when one action made
+   * many (R1.4). Recent activity shows such entries as one group.
+   */
+  source?: ActivitySource
 }
+
+/** What one action that created many tasks was, read from what the rows already record. */
+export type ActivitySource =
+  | { kind: 'template'; name: string }
+  | { kind: 'suggestion'; draftId: string }
+  | { kind: 'import'; batchId: string; fileName: string }
 
 export interface ActivityQuery {
   /** A page's `nextBefore`: only entries older than the last one it returned. */

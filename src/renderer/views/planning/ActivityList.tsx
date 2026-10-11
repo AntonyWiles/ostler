@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { ActivityEntry, PlanningComment } from '@shared/nexus-api'
@@ -9,6 +9,8 @@ import { Avatar, Button, IconButton, TextArea, useToast } from '../../ui'
 import { absoluteTimeText, relativeTimeText } from '../../ui/date-text'
 import {
   Bot,
+  ChevronDown,
+  ChevronRight,
   Icon,
   Pencil,
   Plug,
@@ -21,6 +23,7 @@ import {
 import { PersonAvatar } from './AssigneeField'
 import './Activity.css'
 import { t } from '@shared/i18n'
+import { groupActivity, type ActivityFeedItem } from '@shared/activity-groups'
 
 const ACTOR_ICONS: Partial<Record<ActivityEntry['actor']['kind'], LucideIcon>> = {
   agent: Bot,
@@ -259,16 +262,94 @@ function ActivityRow({
   )
 }
 
+/** A task's name in the project feed: a link that opens it, or plain text when it cannot. */
+function TaskName({
+  entry,
+  onOpenTask,
+  canOpenTask
+}: {
+  entry: ActivityEntry
+  onOpenTask: (workItemId: string) => void
+  canOpenTask: (workItemId: string) => boolean
+}) {
+  return !canOpenTask(entry.workItemId) ? (
+    <span className="activity-row__task" title={entry.workItemTitle}>
+      {entry.workItemTitle}
+    </span>
+  ) : (
+    <button
+      type="button"
+      className="activity-row__task"
+      title={t('tasks:activityList.open', { workItemTitle: entry.workItemTitle })}
+      onClick={() => onOpenTask(entry.workItemId)}
+    >
+      {entry.workItemTitle}
+    </button>
+  )
+}
+
+/** One action that made or changed many tasks (R1.4): one row that expands to the tasks. */
+function ActivityGroupRow({
+  group,
+  onOpenTask,
+  canOpenTask
+}: {
+  group: Extract<ActivityFeedItem, { kind: 'group' }>
+  onOpenTask?: (workItemId: string) => void
+  canOpenTask: (workItemId: string) => boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+  const first = group.entries[0]
+  const count = group.entries.length
+  return (
+    <ActivityRow
+      entry={first}
+      headline={group.summary}
+      context={
+        <button
+          type="button"
+          className="activity-group__toggle"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Icon icon={open ? ChevronDown : ChevronRight} />
+          {open
+            ? t('tasks:activityGroups.hideTasks')
+            : t('tasks:activityGroups.showTasks', { count })}
+        </button>
+      }
+    >
+      {open && (
+        <ul id={listId} className="activity-group__tasks">
+          {group.entries.map((entry) => (
+            <li key={entry.id}>
+              {onOpenTask ? (
+                <TaskName entry={entry} onOpenTask={onOpenTask} canOpenTask={canOpenTask} />
+              ) : (
+                <span className="activity-row__task">{entry.workItemTitle}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </ActivityRow>
+  )
+}
+
 /**
  * The merged history (P5.2): comments with their text, everything else as
  * one sentence. `onOpenTask` makes each entry name its task (the project feed).
+ * `grouped` folds one action on many tasks into one row (R1.4, the project feed).
  */
 export function ActivityList({
   entries,
   onChanged,
   onError,
   onOpenTask,
-  canOpenTask = () => true
+  canOpenTask = () => true,
+  grouped = false
 }: {
   entries: ActivityEntry[]
   onChanged: () => void
@@ -276,24 +357,29 @@ export function ActivityList({
   onOpenTask?: (workItemId: string) => void
   /** Whether a task can be opened; an archived or deleted one is named without a link. */
   canOpenTask?: (workItemId: string) => boolean
+  grouped?: boolean
 }) {
+  const items: ActivityFeedItem[] = useMemo(
+    () => (grouped ? groupActivity(entries) : entries.map((entry) => ({ kind: 'entry', entry }))),
+    [entries, grouped]
+  )
   return (
     <ul className="activity-list">
-      {entries.map((entry) => {
-        const context = !onOpenTask ? null : !canOpenTask(entry.workItemId) ? (
-          <span className="activity-row__task" title={entry.workItemTitle}>
-            {entry.workItemTitle}
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="activity-row__task"
-            title={t('tasks:activityList.open', { workItemTitle: entry.workItemTitle })}
-            onClick={() => onOpenTask(entry.workItemId)}
-          >
-            {entry.workItemTitle}
-          </button>
-        )
+      {items.map((item) => {
+        if (item.kind === 'group') {
+          return (
+            <ActivityGroupRow
+              key={item.id}
+              group={item}
+              onOpenTask={onOpenTask}
+              canOpenTask={canOpenTask}
+            />
+          )
+        }
+        const entry = item.entry
+        const context = onOpenTask ? (
+          <TaskName entry={entry} onOpenTask={onOpenTask} canOpenTask={canOpenTask} />
+        ) : null
         if (entry.kind === 'comment' && entry.comment && !onOpenTask) {
           return (
             <CommentEntry

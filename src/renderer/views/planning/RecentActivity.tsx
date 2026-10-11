@@ -9,7 +9,8 @@ const PAGE_SIZE = 15
 
 /**
  * Overview's "Recent activity" (P5.2): the project's last 15 entries across
- * every task, with "Show more". Each entry names its task, which opens it.
+ * every task, with "Show more". Each entry names its task, which opens it;
+ * one action on many tasks (a template, an import) is one row that expands.
  */
 export function RecentActivity({ ws }: { ws: PlanningWorkspace }) {
   const [error, setError] = useState<string | null>(null)
@@ -30,6 +31,7 @@ export function RecentActivity({ ws }: { ws: PlanningWorkspace }) {
       ) : (
         <ActivityList
           entries={feed.entries}
+          grouped
           onChanged={() => void feed.reload()}
           onError={setError}
           canOpenTask={(id) => findTask(id) !== undefined}

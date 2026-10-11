@@ -1286,5 +1286,20 @@
     "discardTitle": "Close this plan?",
     "discardBody": "The rows you typed will be lost.",
     "discard": "Discard plan"
+  },
+  "activityGroups": {
+    "addedFromTemplate_one": "{{who}} added {{count}} task from the {{name}} template",
+    "addedFromTemplate_other": "{{who}} added {{count}} tasks from the {{name}} template",
+    "addedFromSuggestion_one": "{{who}} added {{count}} task from a {{aiName}} suggestion",
+    "addedFromSuggestion_other": "{{who}} added {{count}} tasks from a {{aiName}} suggestion",
+    "importedFrom_one": "{{who}} imported {{count}} task from {{fileName}}",
+    "importedFrom_other": "{{who}} imported {{count}} tasks from {{fileName}}",
+    "addedTasks_one": "{{who}} added {{count}} task",
+    "addedTasks_other": "{{who}} added {{count}} tasks",
+    "sameChange_one": "{{who}} made the same change to {{count}} task",
+    "sameChange_other": "{{who}} made the same change to {{count}} tasks",
+    "showTasks_one": "Show the task",
+    "showTasks_other": "Show the {{count}} tasks",
+    "hideTasks": "Hide the tasks"
   }
 }
