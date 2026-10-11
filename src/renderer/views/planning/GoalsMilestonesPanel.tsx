@@ -26,6 +26,7 @@ import {
 import { Archive, Ellipsis, Milestone, Pencil, Plus, Target, Trash2 } from '../../ui/icons'
 import { canPlanAndSplit, useFeatures } from '../../navigation/features'
 import { MilestoneCard } from './MilestoneCard'
+import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { milestoneProgress } from './milestone-progress'
 import './GoalsMilestonesPanel.css'
 import './planning-dialogs.css'
@@ -479,10 +480,10 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           editing={editing}
           busy={ws.busy}
           onClose={() => setEditing(null)}
-          onSave={(name, outcome) =>
+          onSave={(name, outcome, successCriteria) =>
             editing.kind === 'goal'
               ? ws.editGoalDetails(editing.record, { title: name, outcome })
-              : ws.editMilestoneDetails(editing.record, { name, outcome })
+              : ws.editMilestoneDetails(editing.record, { name, outcome, successCriteria })
           }
         />
       )}
@@ -510,13 +511,16 @@ function RecordEditDialog({
   editing: Editing
   busy: boolean
   onClose: () => void
-  onSave: (name: string, outcome: string) => Promise<boolean>
+  onSave: (name: string, outcome: string, successCriteria: string[]) => Promise<boolean>
 }) {
   const isGoal = editing.kind === 'goal'
   const [name, setName] = useState(
     editing.kind === 'goal' ? editing.record.title : editing.record.name
   )
   const [outcome, setOutcome] = useState(editing.record.outcome ?? '')
+  const [criteria, setCriteria] = useState<string[]>(
+    editing.kind === 'milestone' ? editing.record.successCriteria : []
+  )
   const formId = `edit-${editing.kind}-${editing.record.id}`
 
   return (
@@ -548,7 +552,7 @@ function RecordEditDialog({
         className="dialog-form"
         onSubmit={(event) => {
           event.preventDefault()
-          void onSave(name, outcome).then((saved) => {
+          void onSave(name, outcome, criteria).then((saved) => {
             if (saved) onClose()
           })
         }}
@@ -570,6 +574,7 @@ function RecordEditDialog({
           value={outcome}
           onChange={(event) => setOutcome(event.target.value)}
         />
+        {!isGoal && <SuccessCriteriaEditor items={criteria} onChange={setCriteria} />}
       </form>
     </Dialog>
   )

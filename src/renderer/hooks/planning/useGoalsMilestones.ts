@@ -67,18 +67,23 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
 
   const editMilestoneDetails = async (
     milestone: PlanningMilestone,
-    updates: { name: string; outcome: string }
+    updates: { name: string; outcome: string; successCriteria?: string[] }
   ) => {
     const name = updates.name.trim()
     if (!name) {
       setError(t('tasks:useGoalsMilestones.milestoneNeedsName'))
       return false
     }
+    // The criteria are the whole list, so a save replaces it (blank rows drop out).
+    const successCriteria = updates.successCriteria
+      ?.map((criterion) => criterion.trim())
+      .filter(Boolean)
     return (
       (await runBusy(t('tasks:useGoalsMilestones.couldntUpdateMilestoneTry'), async () => {
         const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
           name,
-          outcome: updates.outcome.trim()
+          outcome: updates.outcome.trim(),
+          ...(successCriteria ? { successCriteria } : {})
         })
         assertResult(result)
         replaceMilestone(result.value)

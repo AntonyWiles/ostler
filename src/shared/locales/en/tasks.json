@@ -1238,5 +1238,58 @@
   "reminderSettings": {
     "notTime": "Not a time: {{value}}",
     "notCalendarDate": "Not a calendar date: {{date}}"
+  },
+  "moreDetails": {
+    "moreDetails": "More details"
+  },
+  "successCriteria": {
+    "title": "Success criteria",
+    "hint": "What must be true for this milestone to count as done. One per line."
+  },
+  "planGrid": {
+    "title": "Plan several tasks",
+    "description": "Type or paste a plan for {{projectName}}. Nothing is created until you choose Create.",
+    "table": "Plan rows",
+    "titlePlaceholder": "Task title",
+    "labelsPlaceholder": "Labels, comma separated",
+    "untitledRow": "Row {{row}}",
+    "cellName": "Row {{row}}, {{column}}",
+    "columns": {
+      "title": "Title",
+      "assignee": "Assignee",
+      "startDate": "Start",
+      "dueDate": "Due",
+      "estimate": "Estimate ({{unit}})",
+      "waitsOn": "Waits on",
+      "milestone": "Milestone",
+      "labels": "Labels",
+      "remove": "Remove"
+    },
+    "removeRow": "Remove row {{row}}",
+    "addRow": "Add a row",
+    "addWait": "Add a task row {{row}} waits on",
+    "addWaitPlaceholder": "Add a wait",
+    "noWaitOptions": "Nothing to wait on yet",
+    "noAssignee": "Nobody",
+    "hint": "Tab moves between cells. Enter in the last cell adds a row. {{indent}} makes a row a subtask of the row above, {{outdent}} moves it up a level. Paste several lines to add a row for each.",
+    "level": "Level {{level}}",
+    "cannotIndent": "This row cannot be a subtask: it needs a row above it at the same level or one level up.",
+    "cannotOutdent": "This row is already at the top level.",
+    "tasksCount_one": "{{count}} task",
+    "tasksCount_other": "{{count}} tasks",
+    "subtasksCount_one": "{{count}} subtask",
+    "subtasksCount_other": "{{count}} subtasks",
+    "dependenciesCount_one": "{{count}} dependency",
+    "dependenciesCount_other": "{{count}} dependencies",
+    "rowsNeedFixes_one": "{{count}} row needs a fix before Create.",
+    "rowsNeedFixes_other": "{{count}} rows need fixes before Create.",
+    "create_one": "Create 1 task",
+    "create_other": "Create {{count}} tasks",
+    "created_one": "Created 1 task",
+    "created_other": "Created {{count}} tasks",
+    "cancel": "Cancel",
+    "discardTitle": "Close this plan?",
+    "discardBody": "The rows you typed will be lost.",
+    "discard": "Discard plan"
   }
 }

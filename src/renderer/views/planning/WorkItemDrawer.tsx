@@ -2,17 +2,13 @@ import { useMemo, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
-import { ESTIMATE_UNIT_SHORT, TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
-import { MAX_ESTIMATE } from '@shared/nexus-api'
-import { compareIsoDates } from '@shared/dates'
+import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import {
   Button,
-  DateField,
   Drawer,
   InlineAlert,
   Menu,
-  NumberField,
   PriorityIcon,
   STATUS_ICONS,
   SegmentedControl,
@@ -28,10 +24,10 @@ import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { TaskChecklistEditor } from './TaskChecklistEditor'
+import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
 import { TaskDependencies } from './TaskDependencies'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
-import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
@@ -234,7 +230,6 @@ function DrawerBody({
 }) {
   // Agent and AI controls appear only while their feature is on (D10, D11).
   const features = useFeatures()
-  const estimateUnit = useProjectEstimateUnit(item.projectId)
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   const knownLabels = useMemo(
     () => [...new Set(ws.workItems.flatMap((candidate) => candidate.labels))].sort(),
@@ -273,37 +268,15 @@ function DrawerBody({
             ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
           ]}
         />
-        <DateField
-          label={t('tasks:workItemDrawer.startDate')}
-          value={ws.editStartDate}
-          onChange={ws.setEditStartDate}
-          due={false}
-        />
-        <DateField
-          label={t('tasks:workItemDrawer.dueDate')}
+        <TaskStartDateField value={ws.editStartDate} onChange={ws.setEditStartDate} />
+        <TaskDueDateField
           value={ws.editTargetDate}
+          startDate={ws.editStartDate}
+          done={ws.editStatus === 'done'}
           onChange={ws.setEditTargetDate}
-          due={ws.editStatus !== 'done'}
-          error={
-            ws.editStartDate &&
-            ws.editTargetDate &&
-            compareIsoDates(ws.editStartDate, ws.editTargetDate) > 0
-              ? t('tasks:workItemDrawer.startDateAfterDue')
-              : undefined
-          }
         />
-        <NumberField
-          label={t('tasks:workItemDrawer.estimate')}
-          min={0}
-          max={MAX_ESTIMATE}
-          step={estimateUnit === 'hours' ? 0.5 : 1}
-          unit={ESTIMATE_UNIT_SHORT[estimateUnit]}
-          placeholder={t('tasks:workItemDrawer.none')}
-          hint={
-            estimateUnit === 'hours'
-              ? t('tasks:workItemDrawer.hours')
-              : t('tasks:workItemDrawer.points')
-          }
+        <TaskEstimateField
+          projectId={item.projectId}
           value={ws.editEstimate}
           onChange={ws.setEditEstimate}
         />
