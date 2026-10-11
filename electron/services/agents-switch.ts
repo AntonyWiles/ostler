@@ -1,4 +1,5 @@
 import type { HarnessProjectState, NexusConfig, WatchedProject } from '@shared/nexus-api'
+import { Refusal } from '@shared/refusal'
 import { describeOpenAgentWork } from './project-folder-service'
 
 /**
@@ -17,7 +18,7 @@ export function assertAgentsCanTurnOff(
     })
     .filter((line): line is string => line !== null)
   if (open.length === 0) return
-  throw new Error(
+  throw new Refusal(
     `Agents can't be turned off while they have work. ${open.join('; ')}. ` +
       'Cancel the queued runs, and stop, accept or discard the others, then try again.'
   )
