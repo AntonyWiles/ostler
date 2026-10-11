@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PlanningRecurrence, PlanningReminder, PlanningWorkItem } from '@shared/nexus-api'
 import { isIsoDate, isoWeekday, todayIsoDate } from '@shared/dates'
 import { describeRecurrence, type RecurrenceRule, type RecurrenceUnit } from '@shared/recurrence'
@@ -19,6 +19,7 @@ import {
 } from '../../ui'
 import { Bell, Icon, Plus, Repeat, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { TYPING_PAUSE_MS } from '../../hooks/planning/drawer-saves'
 import { t } from '@shared/i18n'
 import { formatDate, formatDateTime } from '@shared/format'
 
@@ -139,10 +140,7 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
           item={item}
           current={recurrence}
           onClose={() => setEditingRepeat(false)}
-          onSaved={(next) => {
-            setRecurrence(next)
-            setEditingRepeat(false)
-          }}
+          onSaved={setRecurrence}
         />
       )}
       {addingReminder && (
@@ -302,16 +300,40 @@ function RepeatDialog({
     }
   }
 
-  const save = async () => {
+  /** The rule's settings as one value: a change to any of them is a change to save. */
+  const draftKey = JSON.stringify([
+    preset,
+    weekdays,
+    monthDay,
+    interval,
+    unit,
+    ends,
+    endsOn,
+    remaining
+  ])
+  /** The settings the record holds, as of the last save (or as the dialog opened). */
+  const savedKey = useRef(draftKey)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const attempts = useRef(0)
+
+  /**
+   * Saves the rule as it stands and says whether it is saved. A rule that cannot
+   * be saved yet says why, and the dialog stays open until it can.
+   */
+  const save = async (): Promise<boolean> => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    if (draftKey === savedKey.current) return true
     const next = rule()
     if (next?.every === 'week' && next.weekdays?.length === 0) {
       setError(t('tasks:taskRepeatSection.chooseLeastOneDay'))
-      return
+      return false
     }
     if (next && ends === 'on' && !isIsoDate(endsOn)) {
       setError(t('tasks:taskRepeatSection.chooseDayEnds'))
-      return
+      return false
     }
+    const attempt = ++attempts.current
     setBusy(true)
     const result = await window.nexusAPI.setPlanningRecurrence(
       item.id,
@@ -323,12 +345,49 @@ function RepeatDialog({
           }
         : null
     )
-    setBusy(false)
+    if (attempt === attempts.current) setBusy(false)
     if (!result.ok) {
       setError(result.error)
-      return
+      return false
     }
+    savedKey.current = draftKey
+    setError(null)
     onSaved(result.value)
+    return true
+  }
+  const latestSave = useRef(save)
+  latestSave.current = save
+
+  // Each change saves once the person pauses (D30), not on every keystroke.
+  useEffect(() => {
+    if (draftKey === savedKey.current) return
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => void latestSave.current(), TYPING_PAUSE_MS)
+  }, [draftKey])
+  // Leaving the dialog, by any route, saves what is left.
+  useEffect(() => () => void latestSave.current(), [])
+
+  const close = async () => {
+    if (await latestSave.current()) onClose()
+  }
+
+  const stopRepeating = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const previous = savedKey.current
+    savedKey.current = draftKey
+    setBusy(true)
+    void (async () => {
+      const result = await window.nexusAPI.setPlanningRecurrence(item.id, null)
+      setBusy(false)
+      if (!result.ok) {
+        savedKey.current = previous
+        setError(result.error)
+        return
+      }
+      onSaved(null)
+      onClose()
+    })()
   }
 
   const showWeekdays = preset === 'weekly' || (preset === 'custom' && unit === 'week')
@@ -337,7 +396,7 @@ function RepeatDialog({
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={() => void close()}
       title={t('tasks:taskRepeatSection.repeat')}
       description={
         item.targetDate
@@ -347,28 +406,12 @@ function RepeatDialog({
       footer={
         <>
           {current && (
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                setPreset('none')
-                void (async () => {
-                  setBusy(true)
-                  const result = await window.nexusAPI.setPlanningRecurrence(item.id, null)
-                  setBusy(false)
-                  if (result.ok) onSaved(null)
-                  else setError(result.error)
-                })()
-              }}
-            >
+            <Button variant="ghost" disabled={busy} onClick={stopRepeating}>
               {t('tasks:taskRepeatSection.stopRepeating')}
             </Button>
           )}
-          <Button onClick={onClose} disabled={busy}>
-            {t('tasks:taskRepeatSection.cancel')}
-          </Button>
-          <Button variant="primary" loading={busy} disabled={busy} onClick={() => void save()}>
-            {t('tasks:taskRepeatSection.saveRepeat')}
+          <Button variant="primary" disabled={busy} onClick={() => void close()}>
+            {t('tasks:taskRepeatSection.done')}
           </Button>
         </>
       }
