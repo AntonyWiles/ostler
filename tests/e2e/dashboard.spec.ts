@@ -656,7 +656,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     .locator('.task-card', { hasText: 'Render planning cards' })
     .locator('.task-card__pill')
   await expect(renderPill).toHaveText('Running')
-  await expect(renderPill).toHaveAttribute('title', /Agent starting/)
+  await expect(renderPill).toHaveAttribute('title', /Starting/)
 
   // The agent works from the copied prompt, exactly as a human pastes it.
   const copiedPrompt = await app.evaluate(({ clipboard }) => clipboard.readText())
@@ -668,7 +668,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   const authHeaders = { Authorization: `Bearer ${sessionToken}` }
   const connectResponse = await fetch(`${harnessBase}/status`, { headers: authHeaders })
   expect(connectResponse.ok).toBe(true)
-  await expect(renderPill).toHaveAttribute('title', /Agent active/)
+  await expect(renderPill).toHaveAttribute('title', /Running/)
   await expect(
     window.locator('.nexus-planning-column--active').getByText('Render planning cards')
   ).toBeVisible()

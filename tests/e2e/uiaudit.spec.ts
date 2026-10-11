@@ -242,7 +242,7 @@ test('capture ui', async () => {
     await win.waitForTimeout(1500)
     await shot('10-task-queue')
     const before = await win.locator('.nexus-execution-task-list li').count()
-    const toggle = win.getByRole('checkbox', { name: /Include completed/ })
+    const toggle = win.getByRole('checkbox', { name: /Include accepted/ })
     console.log('QUEUE TOGGLE PRESENT:', await toggle.count())
     console.log('QUEUE TOGGLE CHECKED BY DEFAULT:', await toggle.isChecked())
     await toggle.check()
