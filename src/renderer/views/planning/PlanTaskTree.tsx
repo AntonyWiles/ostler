@@ -3,7 +3,8 @@ import type { AIPlanTaskNode, PlanningPriority } from '@shared/nexus-api'
 import { agentPlanTaskDescription, doneWhenSection } from '@shared/agent-plan-briefing'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
-import { Badge, Checkbox, IconButton, Select, TextArea, TextField } from '../../ui'
+import { AiTaskReviewItem } from '../../components/AiTaskReview'
+import { Badge, IconButton, Select } from '../../ui'
 import { ChevronDown, ChevronRight } from '../../ui/icons'
 import { t } from '@shared/i18n'
 
@@ -37,9 +38,9 @@ export function initialPlanTaskTreeEdits(nodes: AIPlanTaskNode[]): PlanTaskTreeE
 }
 
 /**
- * A reusable, indented tree renderer for the agent-plan-split node shape
+ * A reusable, indented tree renderer for the agent plan split node shape
  * (phases as headers, tasks/subtasks nested up to depth 3). Used both by the
- * wizard's review step (checkboxes, inline editing) and, later, anywhere
+ * wizard's review step (the shared AI task review row for each node) and, later, anywhere
  * plan-derived work items are already shown.
  */
 export function PlanTaskTree({
@@ -118,39 +119,38 @@ function PlanTaskTreeNode({
   const locked = disabled || !edit.included
 
   return (
-    <li className={`plan-tree__node${edit.included ? '' : ' is-excluded'}`}>
-      <div className="plan-tree__row">
-        {hasChildren ? (
-          <IconButton
-            label={
-              expanded
-                ? t('ai:planTaskTree.collapse', { code: node.code })
-                : t('ai:planTaskTree.expand', { code: node.code })
-            }
-            icon={expanded ? ChevronDown : ChevronRight}
-            size="sm"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((current) => !current)}
-          />
-        ) : (
-          <span className="plan-tree__spacer" />
-        )}
-        <Checkbox
-          label={null}
-          aria-label={t('ai:planTaskTree.include', { code: node.code })}
-          checked={edit.included}
-          disabled={disabled}
-          onChange={(event) => onToggle(node.code, event.target.checked)}
-        />
-        <span className="plan-wizard__code">{node.code}</span>
-        <TextField
-          label={t('ai:planTaskTree.title', { code: node.code })}
-          hideLabel
-          className="plan-tree__title"
-          value={edit.title}
-          disabled={locked}
-          onChange={(event) => onEdit(node.code, { title: event.target.value })}
-        />
+    <AiTaskReviewItem
+      compact
+      className="plan-tree__node"
+      name={node.code}
+      included={edit.included}
+      onToggle={(included) => onToggle(node.code, included)}
+      title={edit.title}
+      onTitleChange={(title) => onEdit(node.code, { title })}
+      details={edit.task}
+      onDetailsChange={(task) => onEdit(node.code, { task })}
+      disabled={disabled}
+      lead={
+        <>
+          {hasChildren ? (
+            <IconButton
+              label={
+                expanded
+                  ? t('ai:planTaskTree.collapse', { code: node.code })
+                  : t('ai:planTaskTree.expand', { code: node.code })
+              }
+              icon={expanded ? ChevronDown : ChevronRight}
+              size="sm"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((current) => !current)}
+            />
+          ) : (
+            <span className="plan-tree__spacer" />
+          )}
+          <span className="plan-wizard__code">{node.code}</span>
+        </>
+      }
+      fields={
         <Select
           label={t('ai:planTaskTree.priority', { code: node.code })}
           hideLabel
@@ -162,59 +162,53 @@ function PlanTaskTreeNode({
             onEdit(node.code, { priority: event.target.value as PlanningPriority })
           }
         />
-      </div>
-      <div className="plan-tree__body">
-        {node.reliesOn.length > 0 && (
-          <div className="plan-tree__relies">
-            {node.reliesOn.map((code) => (
-              <Badge key={code}>{t('ai:planTaskTree.relies', { code })}</Badge>
+      }
+      after={
+        expanded &&
+        hasChildren && (
+          <ul className="plan-tree__nodes plan-tree__children">
+            {node.subtasks.map((child) => (
+              <PlanTaskTreeNode
+                key={child.code}
+                projectId={projectId}
+                node={child}
+                edits={edits}
+                onToggle={onToggle}
+                onEdit={onEdit}
+                disabled={disabled}
+              />
             ))}
-          </div>
-        )}
-        <TextArea
-          label={t('ai:planTaskTree.taskDetail', { code: node.code })}
-          hideLabel
-          value={edit.task}
-          disabled={locked}
-          rows={2}
-          onChange={(event) => onEdit(node.code, { task: event.target.value })}
-        />
-        <details className="dialog-disclosure">
-          <summary>{t('ai:planTaskTree.whatAgentWillRead')}</summary>
-          <pre className="plan-tree__briefing">
-            {[
-              agentPlanTaskDescription({ ...node, task: edit.task }),
-              doneWhenSection(node.acceptanceCriteria)
-            ]
-              .filter(Boolean)
-              .join('\n\n')}
-          </pre>
-        </details>
-        {projectId && (
-          <ProposedAttachments
-            projectId={projectId}
-            proposed={node.attachments}
-            selected={edit.attachments}
-            disabled={locked}
-            onChange={(ids) => onEdit(node.code, { attachments: ids })}
-          />
-        )}
-      </div>
-      {expanded && hasChildren && (
-        <ul className="plan-tree__nodes plan-tree__children">
-          {node.subtasks.map((child) => (
-            <PlanTaskTreeNode
-              key={child.code}
-              projectId={projectId}
-              node={child}
-              edits={edits}
-              onToggle={onToggle}
-              onEdit={onEdit}
-              disabled={disabled}
-            />
+          </ul>
+        )
+      }
+    >
+      {node.reliesOn.length > 0 && (
+        <div className="plan-tree__relies">
+          {node.reliesOn.map((code) => (
+            <Badge key={code}>{t('ai:planTaskTree.relies', { code })}</Badge>
           ))}
-        </ul>
+        </div>
       )}
-    </li>
+      <details className="dialog-disclosure">
+        <summary>{t('ai:planTaskTree.whatAgentWillRead')}</summary>
+        <pre className="plan-tree__briefing">
+          {[
+            agentPlanTaskDescription({ ...node, task: edit.task }),
+            doneWhenSection(node.acceptanceCriteria)
+          ]
+            .filter(Boolean)
+            .join('\n\n')}
+        </pre>
+      </details>
+      {projectId && (
+        <ProposedAttachments
+          projectId={projectId}
+          proposed={node.attachments}
+          selected={edit.attachments}
+          disabled={locked}
+          onChange={(ids) => onEdit(node.code, { attachments: ids })}
+        />
+      )}
+    </AiTaskReviewItem>
   )
 }

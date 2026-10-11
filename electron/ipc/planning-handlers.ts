@@ -868,8 +868,7 @@ export function registerPlanningHandlers({
           priority: suggestion.priority,
           acceptanceCriteria: suggestion.acceptanceCriteria,
           milestoneId: suggestion.milestoneId,
-          status: suggestion.status,
-          labels: ['ai-next-five']
+          status: suggestion.status
         })),
         { ...human(), draftId: draft.draftId }
       )

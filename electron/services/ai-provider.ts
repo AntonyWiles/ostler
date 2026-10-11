@@ -279,17 +279,15 @@ const OPEN_CODE_ZEN_RESPONSES_MODELS = new Set([
   'muse-spark-1.2-contributor-free'
 ])
 
+/**
+ * OpenCode Zen serves every Anthropic model through its messages endpoint
+ * (Zen's model table lists each `claude-*` id under `/v1/messages`), so the
+ * whole family routes there and a new Claude release needs no entry here.
+ */
+const OPEN_CODE_ZEN_MESSAGES_FAMILIES = /^claude-/
+
+/** Zen models outside a certain family that also use the messages endpoint. */
 const OPEN_CODE_ZEN_MESSAGES_MODELS = new Set([
-  'claude-fable-5',
-  'claude-opus-5',
-  'claude-opus-4-8',
-  'claude-opus-4-7',
-  'claude-opus-4-6',
-  'claude-opus-4-5',
-  'claude-sonnet-5',
-  'claude-sonnet-4-6',
-  'claude-sonnet-4-5',
-  'claude-haiku-4-5',
   'qwen3.7-max',
   'qwen3.7-plus',
   'qwen3.6-plus',
@@ -392,7 +390,10 @@ function usesOpenCodeMessages(baseUrl: string, model: string): boolean {
   }
 
   if (normalizedBaseUrl === 'https://opencode.ai/zen/v1') {
-    return OPEN_CODE_ZEN_MESSAGES_MODELS.has(normalizedModel)
+    return (
+      OPEN_CODE_ZEN_MESSAGES_MODELS.has(normalizedModel) ||
+      OPEN_CODE_ZEN_MESSAGES_FAMILIES.test(normalizedModel)
+    )
   }
 
   return false

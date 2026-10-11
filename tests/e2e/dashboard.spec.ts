@@ -1060,17 +1060,17 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
   await expect(review.getByText(/0 milestones, 1 task, /)).toBeVisible()
   expect(providerRequestBody).toContain('Existing database task')
   expect(providerRequestBody).toContain('Nexus database evidence')
-  await review.getByRole('button', { name: 'Reject', exact: true }).nth(1).click()
-  await expect(review.getByText('4 of 5 kept')).toBeVisible()
+  await review.getByRole('checkbox', { name: 'Include Suggestion 2' }).uncheck()
+  await expect(review.getByText('4 of 5 will be added')).toBeVisible()
   await review.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(review).not.toBeVisible()
 
   await suggestTasks.click()
   review = window.getByRole('dialog', { name: 'Review the suggested tasks' })
-  await review.getByLabel('Task title').first().fill('Human-edited first task')
+  await review.getByLabel('Suggestion 1 title').fill('Human-edited first task')
   await review.getByLabel('Priority').first().selectOption('critical')
   await review.getByLabel('Initial status').first().selectOption('ready')
-  await review.getByRole('button', { name: 'Reject', exact: true }).nth(1).click()
+  await review.getByRole('checkbox', { name: 'Include Suggestion 2' }).uncheck()
   await review.getByRole('button', { name: 'Add 4 tasks' }).click()
   await expect(review).not.toBeVisible()
 
@@ -1093,7 +1093,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
     status: 'ready',
     origin: 'ai-approved'
   })
-  expect(edited?.labels).toContain('ai-next-five')
+  expect(edited?.labels).toEqual([])
   expect(persisted?.planning.filter((item) => item.origin === 'ai-approved')).toHaveLength(4)
   expect(persisted?.planning.map((item) => item.title)).not.toContain('Suggested task 2')
   expect(persisted?.queue).toEqual([])

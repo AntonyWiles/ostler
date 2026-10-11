@@ -1,10 +1,15 @@
-import React from 'react'
 import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { NextTaskReviewItem } from '../project-detail/types'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { AiByline, AiWarnings } from '../../components/AiByline'
-import { Button, Dialog, InlineAlert, Select, TextArea, TextField } from '../../ui'
+import {
+  AiTaskReviewAddButton,
+  AiTaskReviewItem,
+  AiTaskReviewList,
+  aiSuggestionName
+} from '../../components/AiTaskReview'
+import { Button, Dialog, InlineAlert, Select, TextArea } from '../../ui'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
 
@@ -18,7 +23,6 @@ interface AINextTasksModalProps {
   closeNextTasksDraft: () => void
   generateNextTasks: () => void
   approveNextTasks: () => void
-  setNextTaskReviews: React.Dispatch<React.SetStateAction<NextTaskReviewItem[]>>
 }
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
@@ -38,8 +42,7 @@ export function AINextTasksModal({
   updateNextTaskReview,
   closeNextTasksDraft,
   generateNextTasks,
-  approveNextTasks,
-  setNextTaskReviews
+  approveNextTasks
 }: AINextTasksModalProps) {
   const included = nextTaskReviews.filter((item) => item.included).length
   const missingTitle = nextTaskReviews.some((item) => item.included && !item.title.trim())
@@ -57,7 +60,7 @@ export function AINextTasksModal({
       canDismiss={!nextTasksBusy}
       closeOnBackdrop={false}
       title={t('ai:aINextTasksModal.reviewSuggestedTasks')}
-      description={t('ai:aINextTasksModal.editKeepRejectEach')}
+      description={t('ai:aINextTasksModal.tickEditEach')}
       footer={
         <>
           <Button onClick={closeNextTasksDraft} disabled={nextTasksBusy}>
@@ -66,19 +69,12 @@ export function AINextTasksModal({
           <Button variant="ai" disabled={nextTasksBusy} onClick={() => void generateNextTasks()}>
             {t('ai:aINextTasksModal.suggestAgain')}
           </Button>
-          <Button
-            variant="primary"
+          <AiTaskReviewAddButton
+            count={included}
+            missingTitle={missingTitle}
             loading={nextTasksBusy}
-            disabled={included === 0 || missingTitle}
-            disabledReason={
-              included === 0
-                ? t('ai:aINextTasksModal.keepLeastOneTask')
-                : t('ai:aINextTasksModal.everyKeptTaskNeeds')
-            }
             onClick={() => void approveNextTasks()}
-          >
-            {t('ai:aINextTasksModal.addTasks', { count: included })}
-          </Button>
+          />
         </>
       }
     >
@@ -99,80 +95,25 @@ export function AINextTasksModal({
         <AiWarnings warnings={nextTasksDraft.warnings} assumptions={nextTasksDraft.assumptions} />
         {nextTasksError && <InlineAlert tone="danger">{nextTasksError}</InlineAlert>}
 
-        <div className="suggestion__head">
-          <p className="dialog-muted">
-            {t('ai:aINextTasksModal.kept', {
-              included,
-              nextTaskReviewCount: nextTaskReviews.length
-            })}
-          </p>
-          <div>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={nextTasksBusy}
-              onClick={() =>
-                setNextTaskReviews((current) =>
-                  current.map((item) => ({ ...item, included: false }))
-                )
-              }
-            >
-              {t('ai:aINextTasksModal.rejectAll')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={nextTasksBusy}
-              onClick={() =>
-                setNextTaskReviews((current) =>
-                  current.map((item) => ({ ...item, included: true }))
-                )
-              }
-            >
-              {t('ai:aINextTasksModal.keepAll')}
-            </Button>
-          </div>
-        </div>
-
-        <ol className="suggestion__list">
+        <AiTaskReviewList included={included} total={nextTaskReviews.length}>
           {nextTaskReviews.map((review) => {
             const source = nextTasksDraft.suggestions[review.suggestionIndex]
             const locked = nextTasksBusy || !review.included
+            const update = (updates: Partial<NextTaskReviewItem>) =>
+              updateNextTaskReview(review.suggestionIndex, updates)
             return (
-              <li
+              <AiTaskReviewItem
                 key={review.suggestionIndex}
-                className={`suggestion${review.included ? '' : ' is-excluded'}`}
-                aria-label={t('ai:aINextTasksModal.suggestedTask', {
-                  number: review.suggestionIndex + 1
-                })}
+                name={aiSuggestionName(review.suggestionIndex)}
+                included={review.included}
+                onToggle={(next) => update({ included: next })}
+                title={review.title}
+                onTitleChange={(title) => update({ title })}
+                details={review.description}
+                onDetailsChange={(description) => update({ description })}
+                disabled={nextTasksBusy}
               >
-                <div className="suggestion__head">
-                  <p className="dialog-muted">
-                    {review.included
-                      ? t('ai:aINextTasksModal.kept2')
-                      : t('ai:aINextTasksModal.rejected')}
-                    {source.rationale ? `: ${source.rationale}` : ''}
-                  </p>
-                  <Button
-                    size="sm"
-                    disabled={nextTasksBusy}
-                    onClick={() =>
-                      updateNextTaskReview(review.suggestionIndex, { included: !review.included })
-                    }
-                  >
-                    {review.included
-                      ? t('ai:aINextTasksModal.reject')
-                      : t('ai:aINextTasksModal.keep')}
-                  </Button>
-                </div>
-                <TextField
-                  label={t('ai:aINextTasksModal.taskTitle')}
-                  value={review.title}
-                  disabled={locked}
-                  onChange={(event) =>
-                    updateNextTaskReview(review.suggestionIndex, { title: event.target.value })
-                  }
-                />
+                {source.rationale && <p className="dialog-muted">{source.rationale}</p>}
                 <div className="dialog-form__row">
                   <Select
                     label={t('ai:aINextTasksModal.priority')}
@@ -180,9 +121,7 @@ export function AINextTasksModal({
                     disabled={locked}
                     options={PRIORITY_OPTIONS}
                     onChange={(event) =>
-                      updateNextTaskReview(review.suggestionIndex, {
-                        priority: event.target.value as PlanningPriority
-                      })
+                      update({ priority: event.target.value as PlanningPriority })
                     }
                   />
                   <Select
@@ -194,9 +133,7 @@ export function AINextTasksModal({
                       { value: 'ready', label: t('ai:aINextTasksModal.ready') }
                     ]}
                     onChange={(event) =>
-                      updateNextTaskReview(review.suggestionIndex, {
-                        status: event.target.value as 'backlog' | 'ready'
-                      })
+                      update({ status: event.target.value as 'backlog' | 'ready' })
                     }
                   />
                   <Select
@@ -204,44 +141,23 @@ export function AINextTasksModal({
                     value={review.milestoneId}
                     disabled={locked}
                     options={milestoneOptions}
-                    onChange={(event) =>
-                      updateNextTaskReview(review.suggestionIndex, {
-                        milestoneId: event.target.value
-                      })
-                    }
+                    onChange={(event) => update({ milestoneId: event.target.value })}
                   />
                 </div>
-                <TextArea
-                  label={t('ai:aINextTasksModal.description')}
-                  rows={4}
-                  value={review.description}
-                  disabled={locked}
-                  onChange={(event) =>
-                    updateNextTaskReview(review.suggestionIndex, {
-                      description: event.target.value
-                    })
-                  }
-                />
                 <TextArea
                   label={t('ai:aINextTasksModal.checklist')}
                   hint={t('ai:aINextTasksModal.oneObservableConditionPer')}
                   rows={3}
                   value={review.acceptanceCriteria}
                   disabled={locked}
-                  onChange={(event) =>
-                    updateNextTaskReview(review.suggestionIndex, {
-                      acceptanceCriteria: event.target.value
-                    })
-                  }
+                  onChange={(event) => update({ acceptanceCriteria: event.target.value })}
                 />
                 <ProposedAttachments
                   projectId={nextTasksDraft.projectId}
                   proposed={source.attachments}
                   selected={review.attachments}
                   disabled={locked}
-                  onChange={(ids) =>
-                    updateNextTaskReview(review.suggestionIndex, { attachments: ids })
-                  }
+                  onChange={(ids) => update({ attachments: ids })}
                 />
                 {source.evidence.length > 0 && (
                   <details className="dialog-disclosure">
@@ -253,10 +169,10 @@ export function AINextTasksModal({
                     </ul>
                   </details>
                 )}
-              </li>
+              </AiTaskReviewItem>
             )
           })}
-        </ol>
+        </AiTaskReviewList>
       </div>
     </Dialog>
   )
