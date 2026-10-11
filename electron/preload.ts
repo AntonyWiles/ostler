@@ -309,6 +309,10 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_REPORT, projectId, range),
   createPlanningWorkItem: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM, projectId, input),
+  createPlanningWorkItemBatch: (projectId, rows) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM_BATCH, projectId, rows),
+  checkPlanningWorkItemBatch: (projectId, rows) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHECK_PLANNING_WORK_ITEM_BATCH, projectId, rows),
   updatePlanningWorkItem: (workItemId, updates) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM, workItemId, updates),
   deletePlanningWorkItem: (workItemId) =>

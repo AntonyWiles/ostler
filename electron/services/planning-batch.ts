@@ -1,7 +1,9 @@
 import type {
   CreatePlanningWorkItemInput,
   PlanningActor,
-  PlanningWorkItem
+  PlanningWorkItem,
+  PlanningWorkItemBatchRow,
+  PlanningWorkItemBatchRowError
 } from '@shared/nexus-api'
 import {
   isRef,
@@ -9,11 +11,7 @@ import {
   validateTaskRefs,
   type RefTask
 } from '@shared/project-package'
-import {
-  PlanningFieldError,
-  type PlanningRefusedField,
-  type PlanningService
-} from './planning-service'
+import { PlanningFieldError, type PlanningService } from './planning-service'
 
 /**
  * Creating several tasks at once: a plan typed into the plan grid, a split
@@ -30,27 +28,28 @@ import {
  * `milestoneRef`.
  */
 
-/** One task in a batch. The refs name rows within the batch. */
-export interface PlanBatchRow extends CreatePlanningWorkItemInput {
-  /** A short name other rows use to refer to this one: letters, digits, - or _. */
-  ref?: string
-  /** A milestone, by the ref it was given in the batch or in `milestoneIds`. */
-  milestoneRef?: string
-  /** The row this task is a subtask of. */
-  parentRef?: string
-  /** The rows this task waits on. */
-  dependencyRefs?: string[]
-}
+export type PlanBatchRow = PlanningWorkItemBatchRow
+export type PlanBatchRowError = PlanningWorkItemBatchRowError
+
+/** The most tasks one batch may create. */
+export const MAX_BATCH_ROWS = 500
 
 /**
- * Why a row was refused. `index` is its position in the batch, or -1 when
- * the batch as a whole is malformed. `field` names the cell it belongs to,
- * when the rule is about one field.
+ * The rows a request carries, checked for shape only: a list of objects with
+ * at least one and at most `MAX_BATCH_ROWS`. The rules are the batch's own.
  */
-export interface PlanBatchRowError {
-  index: number
-  field: PlanningRefusedField | null
-  message: string
+export function batchRowsFrom(value: unknown): PlanBatchRow[] {
+  if (!Array.isArray(value)) throw new Error('Plan rows must be a list of tasks')
+  if (value.length === 0) throw new Error('A plan needs at least one task')
+  if (value.length > MAX_BATCH_ROWS) {
+    throw new Error(`A plan can hold at most ${MAX_BATCH_ROWS} tasks`)
+  }
+  return value.map((row, index) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw new Error(`items[${index}] must be a task`)
+    }
+    return row as PlanBatchRow
+  })
 }
 
 /** A batch that was refused. Nothing from it was written. */

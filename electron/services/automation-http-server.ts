@@ -50,6 +50,7 @@ import { dependencyConflicts } from '@shared/planning/timeline'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
 import { splitGoal } from './goal-split'
+import { batchRowsFrom, checkWorkItemBatch, createWorkItemBatch } from './planning-batch'
 import { bearerToken, readJsonRecord, respondJson } from './loopback-http'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
@@ -497,7 +498,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      "JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, assigneeId?, estimate?, autoQueue? }. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
+      "JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName? }. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -506,7 +507,39 @@ const HELP_ROUTES: HelpRoute[] = [
       status: 'backlog',
       priority: 'medium',
       labels: ['documentation'],
-      acceptanceCriteria: ['Checklist is reviewed by the crew']
+      acceptanceCriteria: ['Checklist is reviewed by the crew'],
+      assigneeId: '<person-id>',
+      startDate: '2026-09-01',
+      targetDate: '2026-09-10',
+      estimate: 3,
+      dependencyIds: ['<task-id>']
+    }
+  },
+  {
+    method: 'POST',
+    path: '/work-items/batch',
+    description:
+      "Create a whole plan in one step: its tasks, subtasks, dependencies and milestones, the way the plan grid does. Each task gets the same rules as POST /work-items, and the batch is one transaction: a refused task creates nothing, and the answer (400) names the task and the reason. A task names the other tasks of the plan by ref (letters, digits, - or _): parentRef makes it a subtask of that task, dependencyRefs lists the tasks it waits on, and milestoneRef names a milestone of the plan. A subtask without a milestone of its own takes its parent's. A task can also name existing tasks (dependencyIds, parentWorkItemId) and milestones (milestoneId). Up to 500 tasks. ?dryRun=1 checks the plan and writes nothing: { ok: true, value: { valid, errors: [{ index, field, message }] } }; index is the task's position in items.",
+    request:
+      'JSON body: { items: Array<{ ref?, parentRef?, dependencyRefs?, milestoneRef?, title, ...any field POST /work-items accepts }> }. Items are created in the order they wait on each other, whatever order they are sent in.',
+    response: '{ ok: true, value: PlanningWorkItem[] } in the order sent',
+    exampleBody: {
+      items: [
+        {
+          ref: 'design',
+          title: 'Design the checklist',
+          milestoneId: '<milestone-id>',
+          targetDate: '2026-09-20'
+        },
+        {
+          ref: 'build',
+          title: 'Build the checklist',
+          dependencyRefs: ['design'],
+          estimate: 5,
+          assigneeId: '<person-id>'
+        },
+        { ref: 'tests', title: 'Write the tests', parentRef: 'build' }
+      ]
     }
   },
   {
@@ -1497,7 +1530,17 @@ export class AutomationHttpServer {
           value: this.planning.listOpenBlockers(project.id)
         })
       let value: unknown
-      if (req.method === 'POST' && resource === 'goals' && id && action === 'split')
+      if (req.method === 'POST' && resource === 'work-items' && id === 'batch' && !action) {
+        // A whole plan: one transaction, refused as a whole. ?dryRun=1 only checks it.
+        const rows = batchRowsFrom(body.items)
+        const dryRun = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('dryRun')
+        if (dryRun === '1' || dryRun === 'true') {
+          const errors = checkWorkItemBatch(this.planning, project.id, rows, AUTOMATION_ACTOR)
+          value = { valid: errors.length === 0, errors }
+        } else {
+          value = createWorkItemBatch(this.planning, project.id, rows, AUTOMATION_ACTOR)
+        }
+      } else if (req.method === 'POST' && resource === 'goals' && id && action === 'split')
         value = splitGoal(this.planning, project.id, id, body, AUTOMATION_ACTOR)
       else if (req.method === 'POST' && resource === 'goals' && !id)
         value = this.planning.createGoal(project.id, body as unknown as CreatePlanningGoalInput)

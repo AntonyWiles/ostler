@@ -24,6 +24,7 @@ import type {
   PlanningWorkItemOrigin,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
+  PlanningRefusedField,
   PlanningLabel,
   PlanningLabelDeletion,
   UpdatePlanningDecisionInput,
@@ -193,9 +194,6 @@ interface DecisionRow {
  * or AI provider dependency; those boundaries are joined later by explicit
  * composition flows rather than hidden service-to-service writes.
  */
-/** The fields a refusal can be about, so a batch can say which cell it belongs to. */
-export type PlanningRefusedField = 'dueDate' | 'dependencyIds' | 'parentWorkItemId'
-
 /**
  * A refusal about one field of a task. The message is the one every surface
  * shows; the field only tells a plan grid which cell to put it on.
