@@ -7,6 +7,15 @@ import type {
 } from './nexus-api/planning-types'
 import type { EstimateUnit } from './nexus-api/people-types'
 import type { LibraryAiAccess } from './nexus-api/library-types'
+import {
+  MAX_FIELD_NAME_LENGTH,
+  MAX_FIELD_OPTION_LENGTH,
+  MAX_FIELD_OPTIONS,
+  MAX_FIELD_TEXT_LENGTH,
+  MAX_PROJECT_FIELDS,
+  PLANNING_FIELD_TYPES,
+  type PlanningFieldType
+} from './nexus-api/field-types'
 import { isIsoDate, isoDaysBetween, shiftIsoDate } from './dates'
 import { normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
@@ -79,6 +88,19 @@ export interface PackageMilestone {
   status: PlanningMilestoneStatus
 }
 
+/**
+ * A custom field (R2.2). A Choice's or Choices' value names its options by
+ * `ref`; a Date's value is a package date, relative in a template.
+ */
+export interface PackageField {
+  ref: string
+  name: string
+  type: PlanningFieldType
+  options: { ref: string; name: string; color: string | null }[]
+}
+
+export type PackageFieldValue = string | number | boolean | string[]
+
 export interface PackageChecklistItem {
   text: string
   checked: boolean
@@ -100,6 +122,8 @@ export interface PackageTask {
   estimate: number | null
   dependsOnRefs: string[]
   recurrence: PackageRecurrence | null
+  /** Custom field values by field ref (R2.2); left out when the task has none. */
+  fieldValues?: Record<string, PackageFieldValue>
 }
 
 export interface PackageDecision {
@@ -158,6 +182,8 @@ export interface ProjectPackage {
   project: { name: string; color: string | null; estimateUnit: EstimateUnit }
   people: PackagePerson[]
   labels: PackageLabel[]
+  /** Custom field definitions (R2.2); left out when the project has none. */
+  fields?: PackageField[]
   goals: PackageGoal[]
   milestones: PackageMilestone[]
   tasks: PackageTask[]
@@ -423,7 +449,8 @@ function parseTask(value: unknown, path: string): PackageTask {
       'dueDate',
       'estimate',
       'dependsOnRefs',
-      'recurrence'
+      'recurrence',
+      'fieldValues'
     ]
   )
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
@@ -469,7 +496,85 @@ function parseTask(value: unknown, path: string): PackageTask {
         )
       )
     ],
-    recurrence: parseRecurrence(input.recurrence, `${path}.recurrence`)
+    recurrence: parseRecurrence(input.recurrence, `${path}.recurrence`),
+    ...(input.fieldValues === undefined || input.fieldValues === null
+      ? {}
+      : {
+          fieldValues: record(
+            input.fieldValues,
+            `${path}.fieldValues`
+          ) as PackageTask['fieldValues']
+        })
+  }
+}
+
+function parseField(value: unknown, path: string): PackageField {
+  const input = record(value, path)
+  fields(input, path, ['ref', 'name', 'type'], ['options'])
+  const type = oneOf(input.type, [...PLANNING_FIELD_TYPES], `${path}.type`, 'text')
+  const options = list(input.options, `${path}.options`, MAX_FIELD_OPTIONS).map((entry, i) => {
+    const optionPath = `${path}.options[${i}]`
+    const option = record(entry, optionPath)
+    fields(option, optionPath, ['ref', 'name'], ['color'])
+    return {
+      ref: ref(option.ref, `${optionPath}.ref`),
+      name: text(option.name, `${optionPath}.name`, MAX_FIELD_OPTION_LENGTH, true),
+      color: color(option.color, `${optionPath}.color`)
+    }
+  })
+  if (options.length > 0 && type !== 'choice' && type !== 'choices')
+    fail(t('data:projectPackage.optionsOnlyChoice', { path }))
+  uniqueRefs(options, `${path}.options`)
+  return {
+    ref: ref(input.ref, `${path}.ref`),
+    name: text(input.name, `${path}.name`, MAX_FIELD_NAME_LENGTH, true),
+    type,
+    options
+  }
+}
+
+/** Checks a task's custom field values against the package's fields. */
+function checkFieldValues(task: PackageTask, path: string, byRef: Map<string, PackageField>): void {
+  for (const [fieldRef, value] of Object.entries(task.fieldValues ?? {})) {
+    const valuePath = `${path}.fieldValues.${fieldRef}`
+    const field = byRef.get(fieldRef)
+    if (!field)
+      fail(
+        t('data:projectPackage.doesNotMatchAny', {
+          path: valuePath,
+          value: fieldRef,
+          what: 'field'
+        })
+      )
+    const optionRefs = new Set(field.options.map((option) => option.ref))
+    const wrong = () =>
+      fail(t('data:projectPackage.fieldValueWrong', { path: valuePath, describe: describe(value) }))
+    switch (field.type) {
+      case 'text':
+        if (typeof value !== 'string' || !value.trim() || value.length > MAX_FIELD_TEXT_LENGTH)
+          wrong()
+        break
+      case 'number':
+        if (typeof value !== 'number' || !Number.isFinite(value)) wrong()
+        break
+      case 'date':
+        if (date(value, valuePath) === null) wrong()
+        break
+      case 'checkbox':
+        if (value !== true) wrong()
+        break
+      case 'choice':
+        if (typeof value !== 'string' || !optionRefs.has(value)) wrong()
+        break
+      case 'choices':
+        if (
+          !Array.isArray(value) ||
+          value.length === 0 ||
+          value.some((entry) => typeof entry !== 'string' || !optionRefs.has(entry))
+        )
+          wrong()
+        break
+    }
   }
 }
 
@@ -654,6 +759,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'template',
       'people',
       'labels',
+      'fields',
       'goals',
       'milestones',
       'tasks',
@@ -707,6 +813,9 @@ function parsePackage(json: unknown): ProjectPackage {
     parsePerson(item, `people[${i}]`)
   )
   const labels = list(root.labels, 'labels', 500).map((item, i) => parseLabel(item, `labels[${i}]`))
+  const packageFields = list(root.fields, 'fields', MAX_PROJECT_FIELDS).map((item, i) =>
+    parseField(item, `fields[${i}]`)
+  )
   const goals = list(root.goals, 'goals', 500).map((item, i) => parseGoal(item, `goals[${i}]`))
   const milestones = list(root.milestones, 'milestones', 500).map((item, i) =>
     parseMilestone(item, `milestones[${i}]`)
@@ -742,6 +851,14 @@ function parsePackage(json: unknown): ProjectPackage {
   const goalRefs = uniqueRefs(goals, 'goals')
   const milestoneRefs = uniqueRefs(milestones, 'milestones')
   const taskRefs = uniqueRefs(tasks, 'tasks')
+  uniqueRefs(packageFields, 'fields')
+  const fieldNames = new Set<string>()
+  packageFields.forEach((field, index) => {
+    if (fieldNames.has(field.name.toLowerCase()))
+      fail(t('data:projectPackage.fieldNameListedTwice', { index, fieldName: field.name }))
+    fieldNames.add(field.name.toLowerCase())
+  })
+  const fieldsByRef = new Map(packageFields.map((field) => [field.ref, field]))
   milestones.forEach((milestone, i) =>
     resolves(milestone.goalRef, goalRefs, `milestones[${i}].goalRef`, 'goal')
   )
@@ -755,6 +872,7 @@ function parsePackage(json: unknown): ProjectPackage {
     resolves(task.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
     if (task.recurrence && task.dueDate === null)
       fail(t('data:projectPackage.recurrenceNeedsTaskHave', { path }))
+    checkFieldValues(task, path, fieldsByRef)
   })
   decisions.forEach((decision, i) =>
     decision.taskRefs.forEach((taskRef, t) =>
@@ -778,6 +896,7 @@ function parsePackage(json: unknown): ProjectPackage {
     project,
     people,
     labels,
+    ...(packageFields.length > 0 ? { fields: packageFields } : {}),
     goals,
     milestones,
     tasks,
