@@ -861,8 +861,16 @@ function PreviewStep({
         {'subtaskCount' in preview && (preview.subtaskCount > 0 || preview.dependencyCount > 0) && (
           <p className="import-dialog__hint">
             {t('data:importDialog.structureSummary', {
-              subtasks: t('data:importDialog.subtaskCount', { count: preview.subtaskCount }),
-              links: t('data:importDialog.waitsOnCount', { count: preview.dependencyCount })
+              parts: formatList(
+                [
+                  preview.subtaskCount > 0
+                    ? t('data:importDialog.subtaskCount', { count: preview.subtaskCount })
+                    : '',
+                  preview.dependencyCount > 0
+                    ? t('data:importDialog.waitsOnCount', { count: preview.dependencyCount })
+                    : ''
+                ].filter(Boolean)
+              )
             })}
           </p>
         )}

@@ -4,7 +4,7 @@
     "readAsExport": "Read as an export from {{tool}}. Its columns and values are filled in for you; change any of them below.",
     "exportedFrom": "Exported from",
     "mapColumnsMyself": "Map columns myself",
-    "structureSummary": "The import makes {{subtasks}} and {{links}}.",
+    "structureSummary": "The import makes {{parts}}.",
     "subtaskCount_one": "{{count}} subtask",
     "subtaskCount_other": "{{count}} subtasks",
     "waitsOnCount_one": "{{count}} Waits on link",
