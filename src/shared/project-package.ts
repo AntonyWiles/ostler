@@ -8,6 +8,11 @@ import type {
 import type { EstimateUnit } from './nexus-api/people-types'
 import type { LibraryAiAccess } from './nexus-api/library-types'
 import {
+  MAX_TIME_ENTRY_SECONDS,
+  MAX_TIME_NOTE_LENGTH,
+  type TimeEntrySource
+} from './nexus-api/time-types'
+import {
   MAX_FIELD_NAME_LENGTH,
   MAX_FIELD_OPTION_LENGTH,
   MAX_FIELD_OPTIONS,
@@ -126,6 +131,20 @@ export interface PackageTask {
   fieldValues?: Record<string, PackageFieldValue>
 }
 
+/**
+ * A finished time entry (R2.3). Exports carry them; templates never do. A
+ * timer still running when the project was exported is left out.
+ */
+export interface PackageTimeEntry {
+  taskRef: string
+  personRef: string | null
+  /** The moment it started, ISO 8601 (`2026-10-14T08:30:00.000Z`). */
+  startedAt: string
+  durationSeconds: number
+  note: string
+  source: TimeEntrySource
+}
+
 export interface PackageDecision {
   title: string
   context: string
@@ -189,6 +208,8 @@ export interface ProjectPackage {
   tasks: PackageTask[]
   decisions: PackageDecision[]
   comments: PackageComment[]
+  /** Time entries (R2.3); left out when the project has none, and always from templates. */
+  timeEntries?: PackageTimeEntry[]
   library: PackageLibraryItem[]
 }
 
@@ -609,6 +630,30 @@ function parseComment(value: unknown, path: string): PackageComment {
   }
 }
 
+function parseTimeEntry(value: unknown, path: string): PackageTimeEntry {
+  const input = record(value, path)
+  fields(input, path, ['taskRef', 'startedAt', 'durationSeconds'], ['personRef', 'note', 'source'])
+  const startedAt = text(input.startedAt, `${path}.startedAt`, 40, true)
+  if (!Number.isFinite(Date.parse(startedAt)))
+    fail(t('data:projectPackage.timeStartInvalid', { path }))
+  const seconds = input.durationSeconds
+  if (
+    typeof seconds !== 'number' ||
+    !Number.isInteger(seconds) ||
+    seconds <= 0 ||
+    seconds > MAX_TIME_ENTRY_SECONDS
+  )
+    fail(t('data:projectPackage.timeDurationInvalid', { path }))
+  return {
+    taskRef: ref(input.taskRef, `${path}.taskRef`),
+    personRef: optionalRef(input.personRef, `${path}.personRef`),
+    startedAt,
+    durationSeconds: seconds as number,
+    note: text(input.note, `${path}.note`, MAX_TIME_NOTE_LENGTH),
+    source: oneOf(input.source, ['timer', 'manual'], `${path}.source`, 'manual')
+  }
+}
+
 function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
   const input = record(value, path)
   fields(input, path, ['kind', 'title'], ['summary', 'body', 'url', 'aiAccess', 'tags', 'file'])
@@ -765,6 +810,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'tasks',
       'decisions',
       'comments',
+      'timeEntries',
       'library'
     ]
   )
@@ -835,6 +881,9 @@ function parsePackage(json: unknown): ProjectPackage {
   const comments = list(root.comments, 'comments', 20000).map((item, i) =>
     parseComment(item, `comments[${i}]`)
   )
+  const timeEntries = list(root.timeEntries, 'timeEntries', 100000).map((item, i) =>
+    parseTimeEntry(item, `timeEntries[${i}]`)
+  )
   const library = list(root.library, 'library', 500).map((item, i) =>
     parseLibraryItem(item, `library[${i}]`)
   )
@@ -883,6 +932,10 @@ function parsePackage(json: unknown): ProjectPackage {
     resolves(comment.taskRef, taskRefs, `comments[${i}].taskRef`, 'task')
     resolves(comment.authorRef, personRefs, `comments[${i}].authorRef`, 'person')
   })
+  timeEntries.forEach((entry, i) => {
+    resolves(entry.taskRef, taskRefs, `timeEntries[${i}].taskRef`, 'task')
+    resolves(entry.personRef, personRefs, `timeEntries[${i}].personRef`, 'person')
+  })
 
   return {
     format: PROJECT_PACKAGE_FORMAT,
@@ -902,6 +955,7 @@ function parsePackage(json: unknown): ProjectPackage {
     tasks,
     decisions,
     comments,
+    ...(timeEntries.length > 0 ? { timeEntries } : {}),
     library
   }
 }

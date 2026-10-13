@@ -207,7 +207,9 @@
     "recurrenceNeedsTaskHave": "{{path}}.recurrence needs the task to have a dueDate",
     "optionsOnlyChoice": "{{path}}: only Choice and Choices fields have options",
     "fieldValueWrong": "{{path}}: {{describe}} is not a value this field takes",
-    "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice"
+    "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice",
+    "timeStartInvalid": "{{path}}.startedAt must be a date and time",
+    "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week"
   },
   "calendarFile": {
     "project": "Project: {{name}}",
