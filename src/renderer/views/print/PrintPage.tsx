@@ -1,9 +1,11 @@
+import { currentIteration } from '@shared/planning/iterations'
 import { useEffect, useState } from 'react'
 import type {
   PlanningColumnSettings,
   PlanningFieldDefinition,
   Person,
   PlanningGoal,
+  PlanningIteration,
   PlanningMilestone,
   PlanningWorkItem,
   RendererProject,
@@ -56,6 +58,8 @@ interface PrintData {
   fields: PlanningFieldDefinition[]
   /** The project's column names and hidden columns (R2.4). */
   columns: PlanningColumnSettings | null
+  /** The project's iterations (R6.1), for iteration filters. */
+  iterations: PlanningIteration[]
 }
 
 async function unwrap<T>(call: Promise<{ ok: true; value: T } | { ok: false; error: string }>) {
@@ -86,20 +90,34 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         const projects = await unwrap(api.getProjects())
         const project = projects.find((entry) => entry.id === route.projectId)
         if (!project) throw new Error(t('views:printPage.projectNotFound'))
-        const [items, milestones, goals, people, commentCounts, saved, fields, columns] =
-          await Promise.all([
-            unwrap(api.getPlanningWorkItems(project.id)),
-            unwrap(api.getPlanningMilestones(project.id)),
-            unwrap(api.getPlanningGoals(project.id)),
-            unwrap(api.getPeople({ includeArchived: true })),
-            unwrap(api.getPlanningCommentCounts(project.id)),
-            route.view === 'overview' || route.config
-              ? Promise.resolve(null)
-              : unwrap(api.getDefaultSavedView(project.id, route.view)),
-            unwrap(api.getPlanningFields(project.id)),
-            // Standard words if the column settings cannot be read.
-            api.getPlanningColumnSettings().then((result) => (result.ok ? result.value : {}))
-          ])
+        const [
+          items,
+          milestones,
+          goals,
+          people,
+          commentCounts,
+          saved,
+          fields,
+          columns,
+          iterations
+        ] = await Promise.all([
+          unwrap(api.getPlanningWorkItems(project.id)),
+          unwrap(api.getPlanningMilestones(project.id)),
+          unwrap(api.getPlanningGoals(project.id)),
+          unwrap(api.getPeople({ includeArchived: true })),
+          unwrap(api.getPlanningCommentCounts(project.id)),
+          route.view === 'overview' || route.config
+            ? Promise.resolve(null)
+            : unwrap(api.getDefaultSavedView(project.id, route.view)),
+          unwrap(api.getPlanningFields(project.id)),
+          // Standard words if the column settings cannot be read.
+          api.getPlanningColumnSettings().then((result) => (result.ok ? result.value : {})),
+          typeof api.getPlanningIterations === 'function'
+            ? api
+                .getPlanningIterations(project.id)
+                .then((result) => (result.ok ? result.value : []))
+            : Promise.resolve([])
+        ])
         setData({
           project,
           items,
@@ -109,7 +127,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
           commentCounts,
           config: route.config ?? saved?.config ?? null,
           fields,
-          columns: columns[project.id] ?? null
+          columns: columns[project.id] ?? null,
+          iterations
         })
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
@@ -145,6 +164,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         person: (id) => personName(id) || undefined,
         milestone: (id) => milestoneName(id) || undefined,
         goal: (id) => data.goals.find((goal) => goal.id === id)?.title,
+        iteration: (id) => data.iterations.find((iteration) => iteration.id === id)?.name,
         customField: (id) => data.fields.find((field) => field.id === id),
         columns: data.columns
       })
@@ -165,7 +185,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
               data.milestones.find((milestone) => milestone.id === item.milestoneId)?.goalId ??
               null,
             commentCounts: data.commentCounts,
-            meId: me
+            meId: me,
+            currentIterationId: currentIteration(data.iterations, todayIsoDate())?.id ?? null
           }
         )
 

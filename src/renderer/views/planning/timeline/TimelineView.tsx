@@ -188,7 +188,8 @@ export function TimelineView({
       projectedStatus: ws.projectedStatus,
       goalIdForItem: ws.goalIdForItem,
       commentCounts: ws.commentCounts,
-      meId: people.me?.id ?? null
+      meId: people.me?.id ?? null,
+      currentIterationId: ws.currentIterationId
     }
   )
   const collapsed = useMemo(() => new Set(settings.collapsed), [settings.collapsed])

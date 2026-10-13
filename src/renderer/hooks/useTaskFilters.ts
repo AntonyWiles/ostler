@@ -351,6 +351,8 @@ export interface TaskFilterSources {
   goalIdForItem: (item: PlanningWorkItem) => string | null
   commentCounts?: Record<string, number>
   meId: string | null
+  /** The project's current iteration (R6.1), or null. */
+  currentIterationId?: string | null
 }
 
 export function taskFilterContext(sources: TaskFilterSources): TaskFilterContext {
@@ -359,7 +361,8 @@ export function taskFilterContext(sources: TaskFilterSources): TaskFilterContext
     meId: sources.meId,
     projectedStatus: (task) => sources.projectedStatus(task as PlanningWorkItem),
     goalIdForTask: (task) => sources.goalIdForItem(task as PlanningWorkItem),
-    commentCount: (task) => sources.commentCounts?.[task.id] ?? 0
+    commentCount: (task) => sources.commentCounts?.[task.id] ?? 0,
+    currentIterationId: sources.currentIterationId ?? null
   }
 }
 
