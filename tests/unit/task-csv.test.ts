@@ -134,3 +134,81 @@ describe('CSV export', () => {
     })
   })
 })
+
+describe('custom fields in CSV (R2.2)', () => {
+  const fields = [
+    {
+      id: 'f1',
+      projectId: 'p1',
+      name: 'Size',
+      type: 'choice' as const,
+      options: [
+        { id: 'o1', name: 'Small', color: '#22c55e' },
+        { id: 'o2', name: 'Large', color: '#ef4444' }
+      ],
+      position: 0,
+      createdAt: 0
+    },
+    {
+      id: 'f2',
+      projectId: 'p1',
+      name: 'Teams',
+      type: 'choices' as const,
+      options: [
+        { id: 't1', name: 'Web', color: '#22c55e' },
+        { id: 't2', name: 'Data', color: '#ef4444' }
+      ],
+      position: 1,
+      createdAt: 0
+    },
+    {
+      id: 'f3',
+      projectId: 'p1',
+      name: 'Signed off',
+      type: 'checkbox' as const,
+      options: [],
+      position: 2,
+      createdAt: 0
+    },
+    {
+      id: 'f4',
+      projectId: 'p1',
+      name: 'Cost',
+      type: 'number' as const,
+      options: [],
+      position: 3,
+      createdAt: 0
+    }
+  ]
+
+  it('writes a column per field, headed with its name, and reads it back into the same values', () => {
+    const text = tasksToCsv(
+      [
+        task({
+          title: 'Plan',
+          fieldValues: { f1: 'o2', f2: ['t1', 't2'], f3: true, f4: 12.5 }
+        } as Partial<PlanningWorkItem>),
+        task({ title: 'Do' })
+      ],
+      ['title', 'field:f1', 'field:f2', 'field:f3', 'field:f4'],
+      { ...context, fields }
+    )
+    expect(text).toBe(
+      '﻿Title,Size,Teams,Signed off,Cost\r\nPlan,Large,"Web; Data",Yes,12.5\r\nDo,,,,\r\n'
+    )
+
+    const { plan } = analyzeCsv(
+      decodeCsv(new TextEncoder().encode(text)),
+      {},
+      { milestones: [], people: [], fields },
+      'en-GB'
+    )
+    expect(plan.tasks[0].fieldTexts).toEqual({
+      f1: 'Large',
+      f2: 'Web; Data',
+      f3: 'Yes',
+      f4: '12.5'
+    })
+    expect(plan.tasks[1].fieldTexts).toBeUndefined()
+  })
+})
