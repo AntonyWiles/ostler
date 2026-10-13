@@ -312,17 +312,10 @@ function AgentDetails() {
 function ProjectAgentSettings() {
   const { config } = useSettings()
   const { projects } = useNexus()
-  const withFolder = projects.filter((project) => projectFolder(project) !== null)
-  const [projectId, setProjectId] = useState(withFolder[0]?.id ?? '')
-  const project = withFolder.find((candidate) => candidate.id === projectId) ?? withFolder[0]
+  const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
+  const project = projects.find((candidate) => candidate.id === projectId) ?? projects[0]
 
-  if (!project) {
-    return (
-      <SettingsGroup title={t('agents:agentsSection.projects')}>
-        <p className="nexus-settings-text">{t('agents:agentsSection.agentsWorkProjectsFolder')}</p>
-      </SettingsGroup>
-    )
-  }
+  if (!project) return null
 
   return (
     <SettingsGroup
@@ -332,7 +325,7 @@ function ProjectAgentSettings() {
       <Select
         label={t('agents:agentsSection.project')}
         value={project.id}
-        options={withFolder.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+        options={projects.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
         onChange={(event) => setProjectId(event.target.value)}
       />
       <ProjectAgentTools
@@ -365,15 +358,18 @@ function ProjectAgentTools({
   const [error, setError] = useState<string | null>(null)
   const [snapshotPath, setSnapshotPath] = useState('')
   const id = project.id
+  // Agents work in a folder; the automation token does not need one.
+  const hasFolder = projectFolder(project) !== null
 
   const load = useCallback(async () => {
+    if (!hasFolder) return
     const [stateResult, reportResult] = await Promise.all([
       window.nexusAPI.getHarnessState(id),
       window.nexusAPI.getHarnessReport(id)
     ])
     if (stateResult.ok) setState(stateResult.value)
     if (reportResult.ok) setReport(reportResult.value)
-  }, [id])
+  }, [id, hasFolder])
 
   useEffect(() => {
     void load()
@@ -410,46 +406,52 @@ function ProjectAgentTools({
         </InlineAlert>
       )}
 
-      <section className="nexus-settings-subsection" aria-labelledby={`agent-api-${id}`}>
-        <h4 id={`agent-api-${id}`}>{t('agents:agentsSection.connectAgentYourself')}</h4>
-        <p className="nexus-settings-hint">
-          {t('agents:agentsSection.agentStartOutsideRegisters')}
-        </p>
-        <div className="nexus-settings-inline-actions">
-          <TokenControls
-            projectId={id}
-            kind="harness"
-            label={t('agents:agentsSection.sharedAgentToken')}
-            copyDisabled={!isHarnessPort(harnessPort)}
-            setError={setError}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={async () => {
-              const ok = await confirm({
-                title: t('agents:agentsSection.createNewSharedToken'),
-                body: t('agents:agentsSection.agentsConnectedCurrentToken'),
-                confirmLabel: t('agents:agentsSection.createNewToken'),
-                tone: 'danger'
-              })
-              if (!ok) return
-              const result = await window.nexusAPI.regenerateHarnessToken(id)
-              if (result.ok) replaceProject(result.value)
-              else setError(result.error)
-            }}
-          >
-            {t('agents:agentsSection.newToken')}
-          </Button>
-        </div>
-        <details className="nexus-settings-details">
-          <summary>{t('agents:agentsSection.details')}</summary>
-          <code>
-            http://127.0.0.1:{harnessPort}/harness/{id}
-          </code>
-        </details>
-      </section>
+      {!hasFolder && (
+        <p className="nexus-settings-hint">{t('agents:agentsSection.agentsWorkProjectsFolder')}</p>
+      )}
+
+      {hasFolder && (
+        <section className="nexus-settings-subsection" aria-labelledby={`agent-api-${id}`}>
+          <h4 id={`agent-api-${id}`}>{t('agents:agentsSection.connectAgentYourself')}</h4>
+          <p className="nexus-settings-hint">
+            {t('agents:agentsSection.agentStartOutsideRegisters')}
+          </p>
+          <div className="nexus-settings-inline-actions">
+            <TokenControls
+              projectId={id}
+              kind="harness"
+              label={t('agents:agentsSection.sharedAgentToken')}
+              copyDisabled={!isHarnessPort(harnessPort)}
+              setError={setError}
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: t('agents:agentsSection.createNewSharedToken'),
+                  body: t('agents:agentsSection.agentsConnectedCurrentToken'),
+                  confirmLabel: t('agents:agentsSection.createNewToken'),
+                  tone: 'danger'
+                })
+                if (!ok) return
+                const result = await window.nexusAPI.regenerateHarnessToken(id)
+                if (result.ok) replaceProject(result.value)
+                else setError(result.error)
+              }}
+            >
+              {t('agents:agentsSection.newToken')}
+            </Button>
+          </div>
+          <details className="nexus-settings-details">
+            <summary>{t('agents:agentsSection.details')}</summary>
+            <code>
+              http://127.0.0.1:{harnessPort}/harness/{id}
+            </code>
+          </details>
+        </section>
+      )}
 
       {automationPort !== null && (
         <section className="nexus-settings-subsection" aria-labelledby={`automation-${id}`}>
@@ -527,189 +529,197 @@ function ProjectAgentTools({
         </section>
       )}
 
-      <section className="nexus-settings-subsection" aria-labelledby={`health-${id}`}>
-        <h4 id={`health-${id}`}>
-          {t('agents:agentsSection.health')}{' '}
-          {report && (
-            <Badge tone={HEALTH[report.healthStatus].tone}>
-              {HEALTH[report.healthStatus].label}
-            </Badge>
-          )}
-        </h4>
-        {report ? (
-          <>
-            <p className="nexus-settings-text">{report.summary}</p>
-            <p className="nexus-settings-hint">
-              {t('agents:agentsSection.workingWaitingReviewQueued', {
-                reviewSessions: report.metrics.reviewSessions,
-                usedWorkspaceSlots: report.metrics.usedWorkspaceSlots,
-                maximumWorkspaceSlots: report.metrics.maximumWorkspaceSlots,
-                when: formatRelativeTime(new Date(report.generatedAt).getTime()),
-                agentCount: report.metrics.activeSessions,
-                runCount: report.metrics.pendingTasks
-              })}
-            </p>
-            {report.alerts.length > 0 && (
-              <ul className="nexus-settings-list">
-                {report.alerts.map((alert) => (
-                  <li key={alert.code}>
-                    <strong>{alert.title}</strong> {alert.detail}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="nexus-settings-inline-actions">
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() => void run(() => window.nexusAPI.getHarnessReport(id))}
-              >
-                {t('agents:agentsSection.refresh')}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => void run(() => window.nexusAPI.exportHarnessReport(id, 'markdown'))}
-              >
-                {t('agents:agentsSection.exportMarkdown')}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => void run(() => window.nexusAPI.exportHarnessReport(id, 'json'))}
-              >
-                {t('agents:agentsSection.exportJson')}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <p className="nexus-settings-hint">
-            {t('agents:agentsSection.firstReportAppearsWithin')}
-          </p>
-        )}
-      </section>
-
-      <section className="nexus-settings-subsection" aria-labelledby={`presence-${id}`}>
-        <h4 id={`presence-${id}`}>{t('agents:agentsSection.filesAgentsUsing')}</h4>
-        {state && state.filePresence.length > 1 && (
-          <div className="nexus-settings-inline-actions">
-            <Button
-              size="sm"
-              variant="danger"
-              disabled={busy}
-              onClick={async () => {
-                const paths = state.filePresence.map((file) => file.path)
-                const ok = await confirm({
-                  title: t('agents:agentsSection.releaseAllTitle', { count: paths.length }),
-                  body: t('agents:agentsSection.onlyDoIfAgents'),
-                  confirmLabel: t('agents:agentsSection.releaseFiles'),
-                  tone: 'danger'
-                })
-                if (!ok) return
-                void run(async () => {
-                  for (const path of paths) {
-                    const result = await window.nexusAPI.forceClearHarnessFile(id, path)
-                    if (!result.ok) return result
-                  }
-                  return { ok: true }
-                })
-              }}
-            >
-              {t('agents:agentsSection.releaseAll')}
-            </Button>
-          </div>
-        )}
-        {state && state.filePresence.length > 0 ? (
-          <ul className="nexus-settings-list">
-            {state.filePresence.map((file) => (
-              <li key={file.path} className="nexus-settings-list-row">
-                <code>{file.path}</code>
-                <Badge>
-                  {file.type === 'lock'
-                    ? t('agents:agentsSection.locked')
-                    : t('agents:agentsSection.use')}
+      {hasFolder && (
+        <>
+          <section className="nexus-settings-subsection" aria-labelledby={`health-${id}`}>
+            <h4 id={`health-${id}`}>
+              {t('agents:agentsSection.health')}{' '}
+              {report && (
+                <Badge tone={HEALTH[report.healthStatus].tone}>
+                  {HEALTH[report.healthStatus].label}
                 </Badge>
+              )}
+            </h4>
+            {report ? (
+              <>
+                <p className="nexus-settings-text">{report.summary}</p>
+                <p className="nexus-settings-hint">
+                  {t('agents:agentsSection.workingWaitingReviewQueued', {
+                    reviewSessions: report.metrics.reviewSessions,
+                    usedWorkspaceSlots: report.metrics.usedWorkspaceSlots,
+                    maximumWorkspaceSlots: report.metrics.maximumWorkspaceSlots,
+                    when: formatRelativeTime(new Date(report.generatedAt).getTime()),
+                    agentCount: report.metrics.activeSessions,
+                    runCount: report.metrics.pendingTasks
+                  })}
+                </p>
+                {report.alerts.length > 0 && (
+                  <ul className="nexus-settings-list">
+                    {report.alerts.map((alert) => (
+                      <li key={alert.code}>
+                        <strong>{alert.title}</strong> {alert.detail}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="nexus-settings-inline-actions">
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void run(() => window.nexusAPI.getHarnessReport(id))}
+                  >
+                    {t('agents:agentsSection.refresh')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(() => window.nexusAPI.exportHarnessReport(id, 'markdown'))
+                    }
+                  >
+                    {t('agents:agentsSection.exportMarkdown')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => void run(() => window.nexusAPI.exportHarnessReport(id, 'json'))}
+                  >
+                    {t('agents:agentsSection.exportJson')}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="nexus-settings-hint">
+                {t('agents:agentsSection.firstReportAppearsWithin')}
+              </p>
+            )}
+          </section>
+
+          <section className="nexus-settings-subsection" aria-labelledby={`presence-${id}`}>
+            <h4 id={`presence-${id}`}>{t('agents:agentsSection.filesAgentsUsing')}</h4>
+            {state && state.filePresence.length > 1 && (
+              <div className="nexus-settings-inline-actions">
                 <Button
                   size="sm"
                   variant="danger"
                   disabled={busy}
                   onClick={async () => {
+                    const paths = state.filePresence.map((file) => file.path)
                     const ok = await confirm({
-                      title: t('agents:agentsSection.release2', { path: file.path }),
-                      body: t('agents:agentsSection.onlyDoIfAgent'),
-                      confirmLabel: t('agents:agentsSection.releaseFile'),
+                      title: t('agents:agentsSection.releaseAllTitle', { count: paths.length }),
+                      body: t('agents:agentsSection.onlyDoIfAgents'),
+                      confirmLabel: t('agents:agentsSection.releaseFiles'),
                       tone: 'danger'
                     })
-                    if (ok) void run(() => window.nexusAPI.forceClearHarnessFile(id, file.path))
+                    if (!ok) return
+                    void run(async () => {
+                      for (const path of paths) {
+                        const result = await window.nexusAPI.forceClearHarnessFile(id, path)
+                        if (!result.ok) return result
+                      }
+                      return { ok: true }
+                    })
                   }}
                 >
-                  {t('agents:agentsSection.release')}
+                  {t('agents:agentsSection.releaseAll')}
                 </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="nexus-settings-hint">{t('agents:agentsSection.noAgentUsingFile')}</p>
-        )}
-      </section>
+              </div>
+            )}
+            {state && state.filePresence.length > 0 ? (
+              <ul className="nexus-settings-list">
+                {state.filePresence.map((file) => (
+                  <li key={file.path} className="nexus-settings-list-row">
+                    <code>{file.path}</code>
+                    <Badge>
+                      {file.type === 'lock'
+                        ? t('agents:agentsSection.locked')
+                        : t('agents:agentsSection.use')}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busy}
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: t('agents:agentsSection.release2', { path: file.path }),
+                          body: t('agents:agentsSection.onlyDoIfAgent'),
+                          confirmLabel: t('agents:agentsSection.releaseFile'),
+                          tone: 'danger'
+                        })
+                        if (ok) void run(() => window.nexusAPI.forceClearHarnessFile(id, file.path))
+                      }}
+                    >
+                      {t('agents:agentsSection.release')}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nexus-settings-hint">{t('agents:agentsSection.noAgentUsingFile')}</p>
+            )}
+          </section>
 
-      <section className="nexus-settings-subsection" aria-labelledby={`snapshots-${id}`}>
-        <h4 id={`snapshots-${id}`}>{t('agents:agentsSection.snapshots')}</h4>
-        <p className="nexus-settings-hint">{t('agents:agentsSection.snapshotKeepsCopyOne')}</p>
-        <div className="nexus-settings-inline-actions">
-          <TextField
-            label={t('agents:agentsSection.fileSnapshot')}
-            className="nexus-settings-grow"
-            placeholder={t('agents:agentsSection.exampleSrcAppTs')}
-            value={snapshotPath}
-            onChange={(event) => setSnapshotPath(event.target.value)}
-          />
-          <Button
-            disabled={busy || !snapshotPath.trim()}
-            onClick={async () => {
-              if (await run(() => window.nexusAPI.createHarnessSnapshot(id, snapshotPath.trim())))
-                setSnapshotPath('')
-            }}
-          >
-            {t('agents:agentsSection.takeSnapshot')}
-          </Button>
-        </div>
-        {state && state.snapshots.length > 0 ? (
-          <ul className="nexus-settings-list">
-            {state.snapshots.map((snapshot) => (
-              <li key={snapshot.id} className="nexus-settings-list-row">
-                <code>{snapshot.relativePath}</code>
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={async () => {
-                    // Writes only to Nexus data, never the project's folder,
-                    // so it runs at once and says what it did.
-                    const ok = await run(() =>
-                      window.nexusAPI.restoreHarnessSnapshot(id, snapshot.id, true)
-                    )
-                    if (ok) {
-                      toast({
-                        title: t('agents:agentsSection.savedRecoveryCopy', {
-                          relativePath: snapshot.relativePath
-                        }),
-                        body: t('agents:agentsSection.sDataFolderWasnt'),
-                        tone: 'success'
-                      })
-                    }
-                  }}
-                >
-                  {t('agents:agentsSection.saveRecoveryCopy')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="nexus-settings-hint">{t('agents:agentsSection.noSnapshotsYet')}</p>
-        )}
-      </section>
+          <section className="nexus-settings-subsection" aria-labelledby={`snapshots-${id}`}>
+            <h4 id={`snapshots-${id}`}>{t('agents:agentsSection.snapshots')}</h4>
+            <p className="nexus-settings-hint">{t('agents:agentsSection.snapshotKeepsCopyOne')}</p>
+            <div className="nexus-settings-inline-actions">
+              <TextField
+                label={t('agents:agentsSection.fileSnapshot')}
+                className="nexus-settings-grow"
+                placeholder={t('agents:agentsSection.exampleSrcAppTs')}
+                value={snapshotPath}
+                onChange={(event) => setSnapshotPath(event.target.value)}
+              />
+              <Button
+                disabled={busy || !snapshotPath.trim()}
+                onClick={async () => {
+                  if (
+                    await run(() => window.nexusAPI.createHarnessSnapshot(id, snapshotPath.trim()))
+                  )
+                    setSnapshotPath('')
+                }}
+              >
+                {t('agents:agentsSection.takeSnapshot')}
+              </Button>
+            </div>
+            {state && state.snapshots.length > 0 ? (
+              <ul className="nexus-settings-list">
+                {state.snapshots.map((snapshot) => (
+                  <li key={snapshot.id} className="nexus-settings-list-row">
+                    <code>{snapshot.relativePath}</code>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={async () => {
+                        // Writes only to Nexus data, never the project's folder,
+                        // so it runs at once and says what it did.
+                        const ok = await run(() =>
+                          window.nexusAPI.restoreHarnessSnapshot(id, snapshot.id, true)
+                        )
+                        if (ok) {
+                          toast({
+                            title: t('agents:agentsSection.savedRecoveryCopy', {
+                              relativePath: snapshot.relativePath
+                            }),
+                            body: t('agents:agentsSection.sDataFolderWasnt'),
+                            tone: 'success'
+                          })
+                        }
+                      }}
+                    >
+                      {t('agents:agentsSection.saveRecoveryCopy')}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nexus-settings-hint">{t('agents:agentsSection.noSnapshotsYet')}</p>
+            )}
+          </section>
+        </>
+      )}
     </div>
   )
 }
