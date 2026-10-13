@@ -25,6 +25,8 @@ import {
 } from './services/database/migrations'
 import { applyPendingRestore, backupsDirectory } from './services/backup-service'
 import { t } from '@shared/i18n'
+import { mcpStdioRequest } from './services/mcp/stdio-bridge'
+import { runMcpStdioLauncher } from './app/mcp-stdio'
 
 performance.mark(PERF_MARKS.mainStart)
 installSqlProfiler()
@@ -33,6 +35,11 @@ installSqlProfiler()
 
 const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
+
+// `--mcp-stdio --project <id>` (D39): this process is only an MCP client's
+// bridge to the running Nexus. It takes no lock, creates nothing, registers
+// nothing and starts nothing below; it reads the data folder's config.json.
+const mcpStdio = mcpStdioRequest(process.argv)
 
 // Required for Windows to route Notification API toasts to this app instead of
 // silently dropping them (unpackaged/dev builds have no shortcut-derived AUMID).
@@ -46,9 +53,14 @@ if (process.platform === 'win32') {
 // folder bounces off the first. Locking before setPath would key every
 // instance to the default folder.
 const dataDir = resolveDataDir(process.env, app.getPath('appData'), process.argv, app.isPackaged)
-fs.mkdirSync(dataDir, { recursive: true })
-app.setPath('userData', dataDir)
-const isPrimaryInstance = app.requestSingleInstanceLock()
+if (!mcpStdio) fs.mkdirSync(dataDir, { recursive: true })
+// Chromium writes its own state into userData, safeStorage's key among it:
+// the launcher keeps that out of the data folder the running Nexus owns.
+app.setPath(
+  'userData',
+  mcpStdio ? join(app.getPath('temp'), `${BRAND.dataFolderName}-mcp`) : dataDir
+)
+const isPrimaryInstance = mcpStdio === null && app.requestSingleInstanceLock()
 
 let services: AppServices | null = null
 let mainWindow: BrowserWindow | null = null
@@ -78,7 +90,7 @@ function onSecondInstance(argv: string[]): void {
 
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
 
-registerLibraryScheme()
+if (!mcpStdio) registerLibraryScheme()
 
 /**
  * Gets the data folder ready before anything opens it, in this order: apply a
@@ -145,7 +157,9 @@ function openMainWindow(hidden = false): void {
   desktop.attachWindow(win)
 }
 
-if (!isPrimaryInstance) {
+if (mcpStdio) {
+  runMcpStdioLauncher(mcpStdio, dataDir)
+} else if (!isPrimaryInstance) {
   // Another instance owns this data folder; it focuses itself on 'second-instance'.
   app.quit()
 } else {

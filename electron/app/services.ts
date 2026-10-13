@@ -1467,6 +1467,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         runGuidance.send(project, sessionId, text, 'automation')
     }
   )
+  automationHttpServer.mcpVersion = app.getVersion()
 
   projectRuntimeController = new ProjectRuntimeController({
     getConfig: () => configStore.get(),

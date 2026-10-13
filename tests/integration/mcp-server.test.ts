@@ -2,12 +2,18 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
+import {
+  mcpStdioRequest,
+  readBridgeTarget,
+  runStdioBridge
+} from '../../electron/services/mcp/stdio-bridge'
 import { createMigratedDatabase } from '../helpers/database'
 
 const PORT = 18971
@@ -222,5 +228,124 @@ describe('MCP over the automation API (D39)', () => {
     )
     expect(fromLoopback.status).toBe(200)
     expect(JSON.parse(fromLoopback.text)).toMatchObject({ id: 1, result: expect.any(Object) })
+  })
+
+  interface BridgeAnswer {
+    id: number
+    result?: {
+      serverInfo?: { name: string }
+      tools?: unknown[]
+      isError?: boolean
+      content?: Array<{ text: string }>
+    }
+    error?: { code: number; message: string }
+  }
+
+  describe('the stdio launcher', () => {
+    const writeConfig = (automationApi: { enabled: boolean; port: number }) => {
+      fs.writeFileSync(
+        path.join(root, 'config.json'),
+        JSON.stringify({
+          automationApi,
+          projects: [
+            { id: project.id, automationToken: project.automationToken },
+            { id: 'no-token' }
+          ]
+        })
+      )
+    }
+
+    /** Runs the bridge over in-memory stdio, as a client would, and returns what it wrote. */
+    const bridge = async (projectId: string, messages: unknown[]) => {
+      const input = new PassThrough()
+      const output = new PassThrough()
+      let written = ''
+      output.on('data', (chunk) => (written += chunk))
+      const done = runStdioBridge({
+        input,
+        output,
+        target: () => readBridgeTarget(root, projectId)
+      })
+      for (const message of messages) input.write(`${JSON.stringify(message)}\n`)
+      input.end()
+      await done
+      return written
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as BridgeAnswer)
+        .sort((a, b) => a.id - b.id)
+    }
+
+    it('forwards a handshake and a tool call to the running Nexus', async () => {
+      writeConfig({ enabled: true, port: PORT })
+      planning.createWorkItem(project.id, { title: 'Label the boxes' }, human)
+      const answers = await bridge(project.id, [
+        INITIALIZE,
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+        {
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'post_work_items', arguments: { body: { title: 'Cancel the post' } } }
+        },
+        {
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: { name: 'get_work_items', arguments: {} }
+        }
+      ])
+      expect(answers.map((answer) => answer.id)).toEqual([1, 2, 3, 4])
+      expect(answers[0].result?.serverInfo?.name).toBeTruthy()
+      expect(answers[1].result?.tools?.length).toBeGreaterThan(80)
+      expect(answers[2].result?.isError).toBeFalsy()
+      expect(JSON.parse(answers[3].result!.content![0].text)).toHaveLength(2)
+      expect(planning.listWorkItems(project.id).map((item) => item.title)).toContain(
+        'Cancel the post'
+      )
+    })
+
+    it('answers with a clear MCP error when Nexus is not running', async () => {
+      writeConfig({ enabled: true, port: PORT + 1 })
+      const [answer] = await bridge(project.id, [INITIALIZE])
+      expect(answer).toMatchObject({ id: 1, error: { code: -32000 } })
+      expect(answer.error?.message).toMatch(/not running/)
+    })
+
+    it('answers with a clear MCP error when the API is off, or the project cannot connect', async () => {
+      writeConfig({ enabled: false, port: PORT })
+      expect((await bridge(project.id, [INITIALIZE]))[0].error?.message).toMatch(
+        /automation API is off/
+      )
+      writeConfig({ enabled: true, port: PORT })
+      expect((await bridge('no-token', [INITIALIZE]))[0].error?.message).toMatch(
+        /no automation token/
+      )
+      expect((await bridge('missing', [INITIALIZE]))[0].error?.message).toMatch(/no project/)
+      fs.rmSync(path.join(root, 'config.json'))
+      expect((await bridge(project.id, [INITIALIZE]))[0].error?.message).toMatch(/Start Nexus/)
+    })
+
+    it('passes on a refusal from Nexus, such as a token that changed', async () => {
+      writeConfig({ enabled: true, port: PORT })
+      project.automationToken = 'a-newer-token'
+      const [answer] = await bridge(project.id, [INITIALIZE])
+      expect(answer.error?.message).toMatch(/401.*Invalid or missing automation token/)
+    })
+
+    it('reads its project from the arguments', () => {
+      expect(mcpStdioRequest(['nexus.exe'])).toBeNull()
+      expect(mcpStdioRequest(['nexus.exe', '--mcp-stdio', '--project', 'p1'])).toEqual({
+        projectId: 'p1'
+      })
+      expect(mcpStdioRequest(['electron.exe', '.', '--project=p2', '--mcp-stdio'])).toEqual({
+        projectId: 'p2'
+      })
+      expect(mcpStdioRequest(['nexus.exe', '--mcp-stdio'])).toHaveProperty('error')
+      expect(mcpStdioRequest(['nexus.exe', '--mcp-stdio', '--project', '--x'])).toHaveProperty(
+        'error'
+      )
+    })
   })
 })

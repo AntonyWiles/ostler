@@ -75,7 +75,10 @@ export function toolResult(
     }
     const envelope = (payload ?? {}) as { ok?: unknown; value?: unknown; error?: unknown }
     if (response.status >= 400 || envelope.ok !== true) {
-      const { ok: _ok, error, ...rest } = envelope
+      const rest: Record<string, unknown> = { ...envelope }
+      const error = rest.error
+      delete rest.ok
+      delete rest.error
       const message = typeof error === 'string' ? error : `Request failed (${response.status})`
       const details = Object.keys(rest).length > 0 ? `\n${JSON.stringify(rest)}` : ''
       return { isError: true, content: [{ type: 'text', text: `${message}${details}` }] }
