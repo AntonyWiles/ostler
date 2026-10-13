@@ -551,6 +551,7 @@ export function MyWorkView() {
           )}
           <Select
             label={t('views:myWork.groupByLabel')}
+            hideLabel
             size="sm"
             value={settings.groupBy}
             onChange={(event) => update({ groupBy: event.target.value as MyWorkGroupBy })}

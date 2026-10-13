@@ -7,6 +7,7 @@ export const BUDGETS = {
   coldStart: { label: 'Cold start to Home', budget: 2_500, unit: 'ms' },
   projectSwitch: { label: 'Project switch (slowest)', budget: 300, unit: 'ms' },
   viewSwitch: { label: 'View switch (slowest)', budget: 300, unit: 'ms' },
+  myWorkOpen: { label: 'My work open, busiest person (slowest)', budget: 300, unit: 'ms' },
   boardRender: { label: 'Board, 500 cards: render', budget: 500, unit: 'ms' },
   boardDragLongTask: {
     label: 'Board, 500 cards: longest task while dragging',

@@ -255,6 +255,39 @@ test.describe('one session on the scale dataset', () => {
     record('viewSwitch', Math.max(...all), { project: BOARD_PROJECT_NAME, runs: viewSwitches })
   })
 
+  test('opening My work for the person with the most tasks', async () => {
+    test.setTimeout(120_000)
+    // The scale dataset assigns work to its people, not to Me: My work is
+    // opened on whoever has the most, grouped by due date (its default).
+    const busiest = await window.evaluate(async () => {
+      const people = await window.nexusAPI.getPeople()
+      if (!people.ok) throw new Error(people.error)
+      const today = new Date().toISOString().slice(0, 10)
+      let best = { id: '', count: -1 }
+      for (const person of people.value) {
+        const tasks = await window.nexusAPI.getAssignedTasks({
+          personId: person.id,
+          hideDone: true,
+          today
+        })
+        if (tasks.ok && tasks.value.length > best.count)
+          best = { id: person.id, count: tasks.value.length }
+      }
+      localStorage.setItem('nexus.myWork', JSON.stringify({ personId: best.id, groupBy: 'due' }))
+      return best
+    })
+    const runs: number[] = []
+    for (let round = 0; round < 3; round += 1) {
+      await window.evaluate(() =>
+        document.querySelector<HTMLElement>('nav a[href="/home"], a[href="/home"]')?.click()
+      )
+      await expect(window.locator('.nexus-home')).toBeVisible()
+      runs.push(await timeClickToMark(window, 'a[href="/my-work"]', PERF_MARKS.myWorkRendered))
+    }
+    record('myWorkOpen', Math.max(...runs), { tasks: busiest.count, runs })
+    expect(busiest.count).toBeGreaterThan(0)
+  })
+
   test('Board with 500 cards: render and drag', async () => {
     test.setTimeout(120_000)
     const boardHref = await projectHref(window, BOARD_PROJECT_NAME)
