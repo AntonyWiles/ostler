@@ -16,7 +16,10 @@ import type {
   CreatePlanningMilestoneInput,
   PlanningLabelDeletion,
   PlanningRecurrenceInput,
+  CreatePlanningFieldInput,
   CreatePlanningWorkItemInput,
+  PlanningFieldDeletion,
+  UpdatePlanningFieldInput,
   PlanningPriority,
   PlanningReadinessReport,
   PlanningWorkItem,
@@ -476,7 +479,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
+      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
     request:
       '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
     response: '{ ok: true, value: PlanningWorkItem[] }'
@@ -549,7 +552,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      "JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName? }. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
+      "JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -597,7 +600,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'PATCH',
     path: '/work-items/:workItemId',
     description:
-      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, assignee, estimate, or autoQueue. Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
+      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, assignee, estimate, autoQueue, or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
     request: 'JSON body with any fields accepted by POST /work-items.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: { status: 'done', acceptanceCriteria: ['Checklist is reviewed by the crew'] }
@@ -657,6 +660,57 @@ const HELP_ROUTES: HelpRoute[] = [
     description: 'Undo a label delete: put the label back on those tasks, with its colour.',
     request: 'JSON body: the value DELETE /labels/:name returned.',
     response: '{ ok: true, value: Array<{ name, color, hasColor, taskCount }> }'
+  },
+  {
+    method: 'GET',
+    path: '/fields',
+    description:
+      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }]. A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key.",
+    response: '{ ok: true, value: PlanningFieldDefinition[] }'
+  },
+  {
+    method: 'POST',
+    path: '/fields',
+    description:
+      "Add a custom field (at most 20 per project, 50 options per field, names up to 80 characters and unique in the project). A field's type cannot change after it is made.",
+    request:
+      'JSON body: { name: string, type: "text" | "number" | "date" | "choice" | "choices" | "checkbox", options?: [{ name, color? }] }',
+    response: '{ ok: true, value: PlanningFieldDefinition }',
+    exampleBody: {
+      name: 'Size',
+      type: 'choice',
+      options: [{ name: 'Small' }, { name: 'Large', color: '#ef4444' }]
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/fields/:fieldId',
+    description:
+      'Rename a field, or change its options. options is the whole new list in order: keep an option by sending its id (renaming it never touches values); an option left out is removed and comes off every task.',
+    request: 'JSON body: { name?: string, options?: [{ id?, name, color? }] }',
+    response: '{ ok: true, value: PlanningFieldDefinition }',
+    exampleBody: { name: 'T-shirt size' }
+  },
+  {
+    method: 'POST',
+    path: '/fields/reorder',
+    description: "Put the project's fields in this order (every field id, once).",
+    request: 'JSON body: { fieldIds: string[] }',
+    response: '{ ok: true, value: PlanningFieldDefinition[] }'
+  },
+  {
+    method: 'DELETE',
+    path: '/fields/:fieldId',
+    description:
+      'Delete a field and its values on every task. The response holds the field and its values; POST it to /fields/restore to undo.',
+    response: '{ ok: true, value: { field, values } }'
+  },
+  {
+    method: 'POST',
+    path: '/fields/restore',
+    description: 'Undo a field delete: the field comes back with every value it had.',
+    request: 'JSON body: the value DELETE /fields/:fieldId returned.',
+    response: '{ ok: true, value: PlanningFieldDefinition }'
   },
   {
     method: 'GET',
@@ -1601,6 +1655,8 @@ export class AutomationHttpServer {
           value: items.filter((item) => matchesFilter(item, filter, context))
         })
       }
+      if (req.method === 'GET' && resource === 'fields' && !id)
+        return respondJson(res, 200, { ok: true, value: this.planning.listFields(project.id) })
       if (req.method === 'GET' && resource === 'labels' && !id)
         return respondJson(res, 200, {
           ok: true,
@@ -1751,6 +1807,17 @@ export class AutomationHttpServer {
         if (typeof body.text !== 'string') throw new Refusal('text is required')
         if (typeof body.checked !== 'boolean') throw new Refusal('checked must be true or false')
         value = this.planning.setChecklistItemChecked(id, body.text, body.checked, AUTOMATION_ACTOR)
+      } else if (req.method === 'POST' && resource === 'fields' && !id) {
+        value = this.planning.createField(project.id, body as unknown as CreatePlanningFieldInput)
+      } else if (req.method === 'POST' && resource === 'fields' && id === 'reorder' && !action) {
+        if (!Array.isArray(body.fieldIds)) throw new Refusal('fieldIds must be a list of field ids')
+        value = this.planning.reorderFields(project.id, body.fieldIds as string[])
+      } else if (req.method === 'POST' && resource === 'fields' && id === 'restore' && !action) {
+        value = this.planning.restoreField(project.id, body as unknown as PlanningFieldDeletion)
+      } else if (req.method === 'PATCH' && resource === 'fields' && id && !action) {
+        value = this.planning.updateField(project.id, id, body as UpdatePlanningFieldInput)
+      } else if (req.method === 'DELETE' && resource === 'fields' && id && !action) {
+        value = this.planning.deleteField(project.id, id)
       } else if (req.method === 'POST' && resource === 'labels' && id === 'restore' && !action) {
         value = this.planning.restoreLabel(
           project.id,
