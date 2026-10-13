@@ -48,6 +48,11 @@ export function timesheetPath(week?: string): string {
   return withQuery('/timesheet', { week })
 }
 
+/** Workload (R3.2, D35), from the week starting on `week` (`YYYY-MM-DD`), or this week. */
+export function workloadPath(week?: string): string {
+  return withQuery('/workload', { week })
+}
+
 /**
  * A project's workspace. Without a view it opens the project's last view
  * (or Overview). `params` carry a view's own hand-offs, such as the Library's
@@ -79,6 +84,7 @@ export type AppLocation =
   | { kind: 'my-work' }
   | { kind: 'search' }
   | { kind: 'timesheet' }
+  | { kind: 'workload' }
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
   | { kind: 'task'; projectId: string; taskId: string }
   | { kind: 'settings'; section: SettingsSectionId | null }
@@ -92,6 +98,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'my-work') return { kind: 'my-work' }
   if (parts.length === 1 && parts[0] === 'search') return { kind: 'search' }
   if (parts.length === 1 && parts[0] === 'timesheet') return { kind: 'timesheet' }
+  if (parts.length === 1 && parts[0] === 'workload') return { kind: 'workload' }
   if (parts[0] === 'help' && parts.length <= 2) return { kind: 'help', page: parts[1] ?? null }
   if (parts[0] === 'settings' && parts.length <= 2) {
     const section = parts[1] ?? null

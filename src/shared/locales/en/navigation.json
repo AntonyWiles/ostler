@@ -31,6 +31,10 @@
     "timesheet": {
       "label": "Timesheet",
       "keywords": "time, hours, timer, tracking, log, week"
+    },
+    "workload": {
+      "label": "Workload",
+      "keywords": "capacity, people, team, hours, allocation, over, week, resources"
     }
   },
   "views": {

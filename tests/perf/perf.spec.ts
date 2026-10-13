@@ -288,6 +288,22 @@ test.describe('one session on the scale dataset', () => {
     expect(busiest.count).toBeGreaterThan(0)
   })
 
+  test('opening Workload over every project', async () => {
+    test.setTimeout(120_000)
+    // Workload has no sidebar row: it opens from My work's header (D35).
+    const runs: number[] = []
+    for (let round = 0; round < 3; round += 1) {
+      await window.evaluate(() =>
+        document.querySelector<HTMLElement>('a[href="/my-work"]')?.click()
+      )
+      await expect(window.locator('.my-work')).toBeVisible()
+      runs.push(await timeClickToMark(window, 'a[href="/workload"]', PERF_MARKS.workloadRendered))
+    }
+    const tasks = await window.locator('.workload__cell').count()
+    record('workloadOpen', Math.max(...runs), { cells: tasks, runs })
+    expect(tasks).toBeGreaterThan(0)
+  })
+
   test('Board with 500 cards: render and drag', async () => {
     test.setTimeout(120_000)
     const boardHref = await projectHref(window, BOARD_PROJECT_NAME)
