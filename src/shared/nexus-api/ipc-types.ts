@@ -171,6 +171,12 @@ import type {
   PlanningWipLimits,
   PlanningColumnSettings,
   UpdatePlanningColumnSettingsInput,
+  CreatePlanningIterationInput,
+  PlanningIteration,
+  PlanningIterationCarryOver,
+  PlanningIterationDeletion,
+  PlanningIterationFinish,
+  UpdatePlanningIterationInput,
   PlanningWorkItem,
   PlanningWorkItemMetrics,
   PlanningWorkItemStatus,
@@ -368,6 +374,13 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_MILESTONE: 'nexus:create-planning-milestone',
   UPDATE_PLANNING_MILESTONE: 'nexus:update-planning-milestone',
   DELETE_PLANNING_MILESTONE: 'nexus:delete-planning-milestone',
+  GET_PLANNING_ITERATIONS: 'nexus:get-planning-iterations',
+  CREATE_PLANNING_ITERATION: 'nexus:create-planning-iteration',
+  UPDATE_PLANNING_ITERATION: 'nexus:update-planning-iteration',
+  START_PLANNING_ITERATION: 'nexus:start-planning-iteration',
+  FINISH_PLANNING_ITERATION: 'nexus:finish-planning-iteration',
+  DELETE_PLANNING_ITERATION: 'nexus:delete-planning-iteration',
+  RESTORE_PLANNING_ITERATION: 'nexus:restore-planning-iteration',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_LATEST_STATUS_CHANGES: 'nexus:get-planning-latest-status-changes',
@@ -1032,6 +1045,26 @@ export interface NexusAPI {
     updates: UpdatePlanningMilestoneInput
   ): Promise<Result<PlanningMilestone>>
   deletePlanningMilestone(milestoneId: string): Promise<Result<void>>
+  /** A project's iterations (R6.1, D44), oldest first. */
+  getPlanningIterations(projectId: string): Promise<Result<PlanningIteration[]>>
+  createPlanningIteration(
+    projectId: string,
+    input: CreatePlanningIterationInput
+  ): Promise<Result<PlanningIteration>>
+  updatePlanningIteration(
+    iterationId: string,
+    updates: UpdatePlanningIterationInput
+  ): Promise<Result<PlanningIteration>>
+  /** Makes it the active iteration; refused while another is active. */
+  startPlanningIteration(iterationId: string): Promise<Result<PlanningIteration>>
+  /** Finishes the active iteration, moving unfinished tasks to the next one or to none. */
+  finishPlanningIteration(
+    iterationId: string,
+    carryOver: PlanningIterationCarryOver
+  ): Promise<Result<PlanningIterationFinish>>
+  /** Deletes it; its tasks keep everything but the iteration. Pass the result to restore. */
+  deletePlanningIteration(iterationId: string): Promise<Result<PlanningIterationDeletion>>
+  restorePlanningIteration(deletion: PlanningIterationDeletion): Promise<Result<PlanningIteration>>
   /** Live items by default; pass 'archived' or 'deleted' for the archive and recycle bin. */
   getPlanningWorkItems(
     projectId: string,

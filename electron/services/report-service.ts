@@ -66,6 +66,8 @@ export class ReportService {
       ...item,
       status: projectWorkItemStatus(item, harness)
     }))
+    const iterations = planning.iterations.list(project.id)
+    const active = iterations.find((iteration) => iteration.status === 'active')
     return buildProjectReport({
       projectId: project.id,
       range,
@@ -75,7 +77,9 @@ export class ReportService {
       people: this.deps.listPeople(),
       estimateUnit: project.estimateUnit ?? 'points',
       now,
-      timeEntries: planning.time.listForProject(project.id)
+      timeEntries: planning.time.listForProject(project.id),
+      iterations,
+      iterationJoinedAt: active ? planning.iterations.joinedAt(project.id, active.id) : undefined
     })
   }
 
@@ -130,6 +134,7 @@ export class ReportService {
       dependencies,
       people,
       time,
+      this.deps.planning.iterations.fingerprint(project.id),
       agentView,
       project.estimateUnit ?? 'points',
       `${localIsoDate(now)}T${new Date(now).getHours()}`
