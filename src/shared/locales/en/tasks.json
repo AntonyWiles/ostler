@@ -1415,5 +1415,31 @@
     "save": "Save",
     "cancel": "Cancel",
     "chooseDayTime": "Choose the day and the time it started."
+  },
+  "github": {
+    "title": "GitHub",
+    "refresh": "Refresh",
+    "link": "Link an issue or pull request",
+    "linkLabel": "Issue or pull request",
+    "linkHint": "Paste its github.com address, or owner/name#123.",
+    "linkHintRepository": "Paste its github.com address, or type #123 for {{repository}}.",
+    "add": "Link",
+    "cancel": "Cancel",
+    "none": "No issues or pull requests linked.",
+    "links": "Linked issues and pull requests",
+    "noTitleYet": "(title not fetched yet)",
+    "fetched": "fetched {{when}}",
+    "neverFetched": "not fetched yet",
+    "remove": "Remove {{name}}",
+    "removed": "Removed {{name}}",
+    "couldNotRemove": "Couldn't remove the link",
+    "stateOpen": "Open",
+    "stateClosed": "Closed",
+    "stateMerged": "Merged",
+    "stateDraft": "Draft",
+    "stateUnknown": "Not fetched",
+    "issueSummary": "Issue {{name}}, {{state}}",
+    "pullSummary": "Pull request {{name}}, {{state}}",
+    "cardLinks": "GitHub: {{links}}"
   }
 }

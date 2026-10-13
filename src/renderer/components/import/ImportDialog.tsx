@@ -7,6 +7,8 @@ import type {
   CsvImportOptions,
   CsvImportPreview,
   CsvPresetId,
+  GithubImportPreview,
+  GithubIssueQuery,
   ImportFileInfo,
   ImportPreviewRow,
   ImportRequest,
@@ -34,6 +36,7 @@ import {
   DataTable,
   Dialog,
   InlineAlert,
+  SegmentedControl,
   Select,
   Spinner,
   TextField,
@@ -41,7 +44,14 @@ import {
   type DataTableColumn,
   type DataTableEntry
 } from '../../ui'
-import { FileInput, FolderOutput, Icon, TriangleAlert, CircleAlert } from '../../ui/icons'
+import {
+  CircleDot,
+  FileInput,
+  FolderOutput,
+  Icon,
+  TriangleAlert,
+  CircleAlert
+} from '../../ui/icons'
 import { WizardSteps } from '../WizardSteps'
 import { projectNameHint, proposeProjectName } from '../project-name-hint'
 import './ImportDialog.css'
@@ -164,6 +174,16 @@ export function ImportDialog({
   const [trelloOptions, setTrelloOptions] = useState<TrelloImportOptions>({})
   const [csvPreview, setCsvPreview] = useState<CsvImportPreview | null>(null)
   const [trelloPreview, setTrelloPreview] = useState<TrelloImportPreview | null>(null)
+  // From GitHub issues (R4.4): the source is chosen before anything is read.
+  const [githubMode, setGithubMode] = useState(false)
+  const [githubQuery, setGithubQuery] = useState<GithubQueryDraft>({
+    repository: '',
+    state: 'open',
+    labels: '',
+    milestone: ''
+  })
+  const [githubPreview, setGithubPreview] = useState<GithubImportPreview | null>(null)
+  const [loadingIssues, setLoadingIssues] = useState(false)
   const [previewing, setPreviewing] = useState(false)
   const [projectName, setProjectName] = useState('')
   // The name the file carries; the field proposes it free of every project's.
@@ -201,7 +221,9 @@ export function ImportDialog({
         const result =
           file?.kind === 'csv'
             ? await window.nexusAPI.previewCsvImport(fileId, csvOptions, projectId)
-            : await window.nexusAPI.previewTrelloImport(fileId, trelloOptions, projectId)
+            : file?.kind === 'github'
+              ? await window.nexusAPI.previewGithubImport(fileId, projectId)
+              : await window.nexusAPI.previewTrelloImport(fileId, trelloOptions, projectId)
         if (cancelled) return
         setPreviewing(false)
         if (!result.ok) {
@@ -210,6 +232,7 @@ export function ImportDialog({
         }
         setError(null)
         if (file?.kind === 'csv') setCsvPreview(result.value as CsvImportPreview)
+        else if (file?.kind === 'github') setGithubPreview(result.value as GithubImportPreview)
         else setTrelloPreview(result.value as TrelloImportPreview)
       })()
     }, 150)
@@ -228,6 +251,8 @@ export function ImportDialog({
     }
     if (!result.value) return
     if (fileId) void window.nexusAPI.forgetImportFile(fileId)
+    setGithubMode(false)
+    setGithubPreview(null)
     setFile(result.value)
     setCsvOptions({})
     setTrelloOptions({})
@@ -236,8 +261,47 @@ export function ImportDialog({
     propose(result.value.packageSummary?.name ?? result.value.fileName.replace(/\.[^.]+$/, ''))
   }
 
-  const preview: CsvImportPreview | TrelloImportPreview | null =
-    file?.kind === 'csv' ? csvPreview : file?.kind === 'trello' ? trelloPreview : null
+  const chooseGithub = () => {
+    setError(null)
+    if (fileId) void window.nexusAPI.forgetImportFile(fileId)
+    setFile(null)
+    setGithubPreview(null)
+    setGithubMode(true)
+    const repository = targetProject?.githubRepository ?? ''
+    setGithubQuery((current) => ({ ...current, repository: current.repository || repository }))
+  }
+
+  // The person asked for these issues: the one request to GitHub this dialog makes.
+  const loadIssues = async () => {
+    setLoadingIssues(true)
+    setError(null)
+    const query: GithubIssueQuery = {
+      repository: githubQuery.repository,
+      state: githubQuery.state,
+      labels: githubQuery.labels
+        .split(',')
+        .map((label) => label.trim())
+        .filter(Boolean),
+      milestone: githubQuery.milestone.trim()
+    }
+    const result = await window.nexusAPI.loadGithubIssues(query)
+    setLoadingIssues(false)
+    if (!result.ok) return setError(result.error)
+    if (fileId) void window.nexusAPI.forgetImportFile(fileId)
+    setGithubPreview(null)
+    setFile(result.value)
+    propose(result.value.fileName.split('/').pop() ?? result.value.fileName)
+    setStep('preview')
+  }
+
+  const preview: CsvImportPreview | TrelloImportPreview | GithubImportPreview | null =
+    file?.kind === 'csv'
+      ? csvPreview
+      : file?.kind === 'trello'
+        ? trelloPreview
+        : file?.kind === 'github'
+          ? githubPreview
+          : null
   useEffect(() => {
     if (file?.kind === 'trello' && trelloPreview) propose(trelloPreview.boardName)
   }, [file?.kind, trelloPreview?.boardName])
@@ -247,12 +311,14 @@ export function ImportDialog({
   const isLast = stepIndex === steps.length - 1
   const ready =
     step === 'file'
-      ? file !== null
-      : step === 'map'
-        ? preview !== null
-        : step === 'preview'
-          ? preview !== null && preview.importableCount > 0 && !previewing
-          : true
+      ? file !== null || githubMode
+      : step === 'map' && githubMode
+        ? githubQuery.repository.trim() !== '' && !loadingIssues
+        : step === 'map'
+          ? preview !== null
+          : step === 'preview'
+            ? preview !== null && preview.importableCount > 0 && !previewing
+            : true
 
   const run = async () => {
     if (!file) return
@@ -263,7 +329,9 @@ export function ImportDialog({
         ? { kind: 'csv', options: csvOptions }
         : file.kind === 'trello'
           ? { kind: 'trello', options: trelloOptions }
-          : { kind: 'package' }
+          : file.kind === 'github'
+            ? { kind: 'github' }
+            : { kind: 'package' }
     const importTarget: ImportTarget = intoNew
       ? { kind: 'new', name: projectName.trim() || undefined }
       : { kind: 'project', projectId: destination }
@@ -280,6 +348,7 @@ export function ImportDialog({
   const next = () => {
     setError(null)
     if (isLast) void run()
+    else if (step === 'map' && githubMode) void loadIssues()
     else setStep(steps[stepIndex + 1])
   }
 
@@ -293,12 +362,19 @@ export function ImportDialog({
           {t('data:importDialog.back')}
         </Button>
       )}
-      <Button variant="primary" loading={busy} disabled={busy || !ready} onClick={next}>
+      <Button
+        variant="primary"
+        loading={busy || loadingIssues}
+        disabled={busy || !ready}
+        onClick={next}
+      >
         {isLast
           ? preview
             ? t('data:importDialog.importTasks', { count: preview.importableCount })
             : t('data:importDialog.importProject')
-          : t('data:importDialog.next')}
+          : step === 'map' && githubMode
+            ? t('data:importDialog.readIssues')
+            : t('data:importDialog.next')}
       </Button>
     </>
   )
@@ -334,10 +410,12 @@ export function ImportDialog({
             destination={destination}
             onDestination={setDestination}
             onChoose={(mode) => void choose(mode)}
+            github={githubMode}
+            onGithub={chooseGithub}
           />
         )}
 
-        {step === 'map' && file?.kind === 'csv' && (
+        {step === 'map' && !githubMode && file?.kind === 'csv' && (
           <CsvMapping
             projectId={projectId}
             preview={csvPreview}
@@ -345,7 +423,13 @@ export function ImportDialog({
             onChange={(patch) => setCsvOptions((current) => ({ ...current, ...patch }))}
           />
         )}
-        {step === 'map' && file?.kind === 'trello' && (
+        {step === 'map' && githubMode && (
+          <GithubIssuesStep
+            query={githubQuery}
+            onChange={(patch) => setGithubQuery((current) => ({ ...current, ...patch }))}
+          />
+        )}
+        {step === 'map' && !githubMode && file?.kind === 'trello' && (
           <TrelloMapping
             projectId={projectId}
             preview={trelloPreview}
@@ -407,13 +491,17 @@ function FileStep({
   target,
   destination,
   onDestination,
-  onChoose
+  onChoose,
+  github,
+  onGithub
 }: {
   file: ImportFileInfo | null
   target: ImportDialogTarget
   destination: string
   onDestination: (value: string) => void
   onChoose: (mode: 'file' | 'folder') => void
+  github: boolean
+  onGithub: () => void
 }) {
   const { projects } = useNexus()
   return (
@@ -423,12 +511,22 @@ function FileStep({
         <Button icon={FileInput} onClick={() => onChoose('file')} data-autofocus>
           {t('data:importDialog.chooseFile')}
         </Button>
+        <Button icon={CircleDot} onClick={onGithub}>
+          {t('data:importDialog.fromGithubIssues')}
+        </Button>
       </div>
       <p className="import-dialog__older">
         <Button size="sm" icon={FolderOutput} variant="ghost" onClick={() => onChoose('folder')}>
           {t('data:importDialog.chooseEarlierExportFolder')}
         </Button>
       </p>
+      {github && !file && (
+        <p className="import-dialog__file" aria-live="polite">
+          <strong>{t('data:importDialog.githubIssues')}</strong>
+          {' · '}
+          {t('data:importDialog.githubIssuesNext')}
+        </p>
+      )}
       {file && (
         <p className="import-dialog__file" aria-live="polite">
           <strong>{file.fileName}</strong>
@@ -437,7 +535,9 @@ function FileStep({
             ? t('data:importDialog.spreadsheetCsv')
             : file.kind === 'trello'
               ? t('data:importDialog.trelloBoard')
-              : t('data:importDialog.project2')}
+              : file.kind === 'github'
+                ? t('data:importDialog.githubIssues')
+                : t('data:importDialog.project2')}
         </p>
       )}
       {file?.kind === 'package' && target.kind === 'project' && (
@@ -456,6 +556,65 @@ function FileStep({
           ]}
         />
       )}
+    </>
+  )
+}
+
+/** What the person typed for From GitHub issues, before it is read. */
+interface GithubQueryDraft {
+  repository: string
+  state: 'open' | 'all'
+  /** Comma separated. */
+  labels: string
+  milestone: string
+}
+
+/**
+ * From GitHub issues (R4.4): which repository and which issues. Nothing is
+ * sent to GitHub until the person presses Read issues.
+ */
+function GithubIssuesStep({
+  query,
+  onChange
+}: {
+  query: GithubQueryDraft
+  onChange: (patch: Partial<GithubQueryDraft>) => void
+}) {
+  return (
+    <>
+      <p>{t('data:importDialog.githubIntro')}</p>
+      <TextField
+        label={t('data:importDialog.githubRepository')}
+        placeholder={t('data:importDialog.githubRepositoryPlaceholder')}
+        value={query.repository}
+        maxLength={300}
+        data-autofocus
+        onChange={(event) => onChange({ repository: event.target.value })}
+      />
+      <SegmentedControl
+        label={t('data:importDialog.githubWhich')}
+        value={query.state}
+        onChange={(state) => onChange({ state })}
+        options={[
+          { value: 'open', label: t('data:importDialog.githubOpen') },
+          { value: 'all', label: t('data:importDialog.githubAll') }
+        ]}
+      />
+      <TextField
+        label={t('data:importDialog.githubLabels')}
+        hint={t('data:importDialog.githubLabelsHint')}
+        value={query.labels}
+        maxLength={500}
+        onChange={(event) => onChange({ labels: event.target.value })}
+      />
+      <TextField
+        label={t('data:importDialog.githubMilestone')}
+        hint={t('data:importDialog.githubMilestoneHint')}
+        value={query.milestone}
+        maxLength={200}
+        onChange={(event) => onChange({ milestone: event.target.value })}
+      />
+      <p className="import-dialog__hint">{t('data:importDialog.githubPrivacy')}</p>
     </>
   )
 }
@@ -765,23 +924,32 @@ function PreviewStep({
   kind,
   loading
 }: {
-  preview: CsvImportPreview | TrelloImportPreview
+  preview: CsvImportPreview | TrelloImportPreview | GithubImportPreview
   kind: ImportFileInfo['kind']
   loading: boolean
 }) {
   const fields: CsvField[] = useMemo(() => {
     if ('columns' in preview)
       return CSV_FIELDS.filter((field) => field !== 'title' && preview.columns[field] !== null)
+    if ('repository' in preview) return ['status', 'labels', 'assignee', 'milestone']
     return ['status', 'labels', 'assignee', 'due', 'checklist']
   }, [preview])
+  const unit = kind === 'csv' ? 'row' : kind === 'github' ? 'issue' : 'card'
 
   const columns: DataTableColumn<ImportPreviewRow>[] = [
     {
       id: 'line',
-      header: kind === 'csv' ? t('data:importDialog.row') : t('data:importDialog.card'),
+      header:
+        unit === 'row'
+          ? t('data:importDialog.row')
+          : unit === 'issue'
+            ? t('data:importDialog.issue')
+            : t('data:importDialog.card'),
       width: 64,
       align: 'end',
-      cell: (row) => <span className="tabular-nums">{row.line}</span>
+      cell: (row) => (
+        <span className="tabular-nums">{unit === 'issue' ? `#${row.line}` : row.line}</span>
+      )
     },
     {
       id: 'title',
@@ -822,12 +990,19 @@ function PreviewStep({
     kind: 'row',
     id: String(row.line),
     row,
-    label: t(kind === 'csv' ? 'data:importDialog.rowLabel' : 'data:importDialog.cardLabel', {
-      line: row.line,
-      title: row.title || t('data:importDialog.noTitle'),
-      context: row.errors.length + row.warnings.length > 0 ? 'problems' : undefined,
-      problems: problemCount(row)
-    })
+    label: t(
+      unit === 'row'
+        ? 'data:importDialog.rowLabel'
+        : unit === 'issue'
+          ? 'data:importDialog.issueLabel'
+          : 'data:importDialog.cardLabel',
+      {
+        line: row.line,
+        title: row.title || t('data:importDialog.noTitle'),
+        context: row.errors.length + row.warnings.length > 0 ? 'problems' : undefined,
+        problems: problemCount(row)
+      }
+    )
   }))
 
   return (
@@ -853,13 +1028,36 @@ function PreviewStep({
             t('data:importDialog.warningsShortened', {
               warnings: t('data:importDialog.warningCount', { count: preview.warningCount }),
               rows: t(
-                kind === 'csv' ? 'data:importDialog.rowCount' : 'data:importDialog.cardCount',
+                unit === 'row'
+                  ? 'data:importDialog.rowCount'
+                  : unit === 'issue'
+                    ? 'data:importDialog.issueCount'
+                    : 'data:importDialog.cardCount',
                 {
                   count: preview.warningRowCount
                 }
               )
             })}
         </p>
+        {'repository' in preview && (
+          <p className="import-dialog__hint">
+            {[
+              t('data:importDialog.githubRead', {
+                count: preview.issueCount,
+                repository: preview.repository
+              }),
+              preview.alreadyLinkedCount > 0
+                ? t('data:importDialog.githubAlreadyLinked', {
+                    count: preview.alreadyLinkedCount
+                  })
+                : '',
+              preview.truncated ? t('data:importDialog.githubTruncated') : '',
+              t('data:importDialog.githubLinked')
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
+        )}
         {'subtaskCount' in preview && (preview.subtaskCount > 0 || preview.dependencyCount > 0) && (
           <p className="import-dialog__hint">
             {t('data:importDialog.structureSummary', {

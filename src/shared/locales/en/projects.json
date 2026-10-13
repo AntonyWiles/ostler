@@ -156,7 +156,14 @@
     "tokensPerDay": "Tokens per day",
     "tokensPerMonth": "Tokens per month",
     "tokens": "tokens",
-    "emptyNoLimit": "Leave empty for no limit."
+    "emptyNoLimit": "Leave empty for no limit.",
+    "github": "GitHub",
+    "githubDescription": "Optional. With a repository, a task can link an issue as #123, and Import tasks can bring in its issues. Nothing is sent to GitHub until you link or import.",
+    "githubRepository": "Repository",
+    "githubRepositoryPlaceholder": "owner/name",
+    "githubRepositoryHint": "Its owner and name, or its github.com address. Saved when you leave the field.",
+    "githubSuggested": "The folder's Git remote is {{repository}}.",
+    "githubUseSuggested": "Use it"
   },
   "projectActions": {
     "rename": "Rename {{projectName}}",

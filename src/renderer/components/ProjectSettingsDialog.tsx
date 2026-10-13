@@ -33,6 +33,7 @@ import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectColumnsManager } from './ProjectColumnsManager'
+import { ProjectGithubRepository } from '../github/ProjectGithubRepository'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { renameProject } from './ProjectActions'
 import { projectNameHint } from './project-name-hint'
@@ -261,6 +262,13 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
               </Button>
             </div>
           )}
+        </Group>
+
+        <Group
+          title={t('projects:projectSettingsDialog.github')}
+          description={t('projects:projectSettingsDialog.githubDescription')}
+        >
+          <ProjectGithubRepository project={current} onSaved={done} setError={setError} />
         </Group>
 
         <Group
