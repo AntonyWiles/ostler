@@ -26,7 +26,7 @@
     "extract:agent": "node scripts/extract-agent-session.cjs",
     "test": "npm run rebuild:test && vitest run tests/unit",
     "test:components": "vitest run tests/renderer",
-    "test:integration": "npm run rebuild:test && vitest run tests/integration/automation-http-server.test.ts tests/integration/harness-workflow.test.ts tests/integration/harness-http-server.test.ts tests/integration/reports.test.ts tests/integration/ai-settings.test.ts tests/integration/agent-guidance-events.test.ts",
+    "test:integration": "npm run rebuild:test && vitest run tests/integration/automation-http-server.test.ts tests/integration/harness-workflow.test.ts tests/integration/harness-http-server.test.ts tests/integration/reports.test.ts tests/integration/ai-settings.test.ts tests/integration/agent-guidance-events.test.ts tests/integration/mcp-server.test.ts",
     "test:startup": "npm run build && npm run rebuild:native && vitest run tests/integration/startup-smoke.test.ts",
     "test:e2e": "playwright test",
     "setup:linux": "sh scripts/linux-setup.sh",
@@ -43,6 +43,7 @@
     "docs:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.readme.config.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
     "@monaco-editor/react": "^4.7.0",
     "@tanstack/react-virtual": "^3.14.13",
     "better-sqlite3": "12.11.1",

@@ -10,10 +10,11 @@ export function bearerToken(req: IncomingMessage): string {
   return authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : ''
 }
 
-export async function readJsonRecord(
+/** A request's JSON body, any JSON value; undefined when there is none. */
+export async function readJsonValue(
   req: IncomingMessage,
   maximumBytes = DEFAULT_MAX_BODY_BYTES
-): Promise<Record<string, unknown>> {
+): Promise<unknown> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req) {
@@ -22,15 +23,22 @@ export async function readJsonRecord(
     if (size > maximumBytes) throw new Refusal('Request body too large')
     chunks.push(buffer)
   }
-  if (chunks.length === 0) return {}
+  if (chunks.length === 0) return undefined
   try {
-    const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {}
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
   } catch {
     throw new Refusal('Request body must be valid JSON')
   }
+}
+
+export async function readJsonRecord(
+  req: IncomingMessage,
+  maximumBytes = DEFAULT_MAX_BODY_BYTES
+): Promise<Record<string, unknown>> {
+  const value = await readJsonValue(req, maximumBytes)
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
 }
 
 export function respondJson(res: ServerResponse, status: number, payload: unknown): void {

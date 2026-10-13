@@ -1,5 +1,6 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
 import { appendFileSync, createReadStream, mkdirSync, rmSync, statSync } from 'fs'
+import { Readable, Writable } from 'stream'
 import { pipeline } from 'stream/promises'
 import { join } from 'path'
 import type {
@@ -74,9 +75,17 @@ import {
   bearerToken,
   logRouteFailure,
   readJsonRecord,
+  readJsonValue,
   respondJson,
   routeFailureBody
 } from './loopback-http'
+import { mcpToolsFromRoutes, type McpRouteRequest } from './mcp/mcp-tools'
+import {
+  createMcpServer,
+  mcpRequestRefusal,
+  serveMcpHttp,
+  type CapturedRouteResponse
+} from './mcp/mcp-endpoint'
 import { isMergeConflictRefusal } from '@shared/merge-conflict'
 import { Refusal } from '@shared/refusal'
 import { agentColumnsLocked } from '@shared/board-columns'
@@ -89,13 +98,21 @@ import type { ProjectAiSettingsService } from './project-ai-settings'
 import { EventWaitLimitError, parseEventQuery, type AgentEventStream } from './agent-events'
 import { GuidanceRefusal } from './harness/guidance'
 
-interface HelpRoute {
+/**
+ * One route of the automation API. This table is the API's one description:
+ * GET /help returns it, and the MCP server (D39) makes a tool of every route in
+ * it except agent work and the routes marked `mcp.excluded`
+ * (`electron/services/mcp/mcp-tools.ts`).
+ */
+export interface AutomationRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   path: string
   description: string
   request?: string
   response: string
   exampleBody?: unknown
+  /** Not an MCP tool, and why: a route MCP must not reach, or one a tool cannot carry. */
+  mcp?: { excluded: string }
 }
 
 export interface AutomationStatus {
@@ -152,10 +169,11 @@ function queryFlag(query: URLSearchParams, name: string, fallback: boolean): boo
   return fallback
 }
 
-const HELP_ROUTES: HelpRoute[] = [
+export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'GET',
     path: '/projects',
+    mcp: { excluded: 'It lists every project; an MCP connection reaches one project only.' },
     description:
       'List all registered watched projects without filesystem paths or credential values. hasFolder is false for a project that lives only in Nexus. Requires any valid automation token.',
     response:
@@ -164,6 +182,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
     path: '/help',
+    mcp: { excluded: 'MCP lists its own tools.' },
     description: 'Describe this API, response envelopes, and the typical flow.',
     response: '{ ok: true, value: { instructions, routes } }'
   },
@@ -976,6 +995,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'POST',
     path: '/import/project',
+    mcp: { excluded: 'Its body is the project file itself, which a tool call cannot carry.' },
     description:
       'Import a project file (.nexus-project, as Export project… or GET /export?format=file writes it) as a new project, with its Library files, as the app’s Import does. The request body is the file itself (Content-Type application/zip), up to 2 GB. The file is treated as hostile: it is unpacked only under the data folder, refused with a plain message if it holds absolute paths, drive letters, .., links, more than 10,000 entries or more than 2 GB unpacked, and the unpacked copy is removed whether the import works or not. ?name= names the new project (otherwise the file’s project name, numbered when a project already has it: "Name (2)"); ?fileName= is shown in the import history. An export folder from an earlier version is imported in the app (Import an export folder from an earlier version…).',
     request: 'Body: the .nexus-project file (application/zip). Query: name?, fileName?',
@@ -1177,6 +1197,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'PATCH',
     path: '/conventions',
+    mcp: { excluded: 'Conventions are read only over MCP.' },
     description:
       'Replace the conventions, as Project settings › Agents does (at most 20,000 characters; "" clears them). The next agent run and every claim after this get the new text. Conventions are project context, never extra access.',
     request: 'JSON body { agentConventions: string }.',
@@ -1205,6 +1226,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
     path: '/ai-settings',
+    mcp: { excluded: 'Nexus AI settings are not planning.' },
     description:
       'Read whether Nexus AI can read this project (access) and how its planning prompts write tasks: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository). While access is false every Nexus AI request about the project is refused.',
     response: '{ ok: true, value: { projectId, access, profileSetting, profile } }'
@@ -1212,6 +1234,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'PATCH',
     path: '/ai-settings',
+    mcp: { excluded: 'Nexus AI settings are not planning.' },
     description:
       'Change either setting, as the project settings dialog does. Turning access off keeps the project out of Nexus AI entirely: chat, planning drafts, summaries and reviews refuse it.',
     request:
@@ -1258,8 +1281,44 @@ const HELP_ROUTES: HelpRoute[] = [
   }
 ]
 
+/** The largest JSON body any route takes: an import's CSV text. */
+const IMPORT_MAX_BODY_BYTES = Math.ceil(MAX_IMPORT_FILE_BYTES * 1.1) + 64 * 1024
+
+/** The MCP tools (D39): the route table's, made once. */
+const MCP_TOOLS = mcpToolsFromRoutes(HELP_ROUTES)
+
+/** A response a route writes when a tool runs it in-process: kept in memory. */
+class CapturedResponse extends Writable {
+  status = 200
+  headers: Record<string, unknown> = {}
+  private readonly chunks: Buffer[] = []
+
+  writeHead(status: number, headers?: Record<string, unknown>): this {
+    this.status = status
+    if (headers) this.headers = headers
+    return this
+  }
+
+  override _write(chunk: unknown, _encoding: BufferEncoding, done: () => void): void {
+    this.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)))
+    done()
+  }
+
+  captured(): CapturedRouteResponse {
+    return {
+      status: this.status,
+      contentType: String(this.headers['Content-Type'] ?? ''),
+      body: Buffer.concat(this.chunks)
+    }
+  }
+}
+
 export class AutomationHttpServer {
   private server: Server | null = null
+  /** The port listened on, which an MCP request's Host must name. */
+  private port: number | null = null
+  /** The version the MCP server reports; main sets the app's. */
+  mcpVersion = '0.0.0'
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
@@ -1341,6 +1400,7 @@ export class AutomationHttpServer {
 
   start(port: number): void {
     this.stop()
+    this.port = port
     this.server = createServer((req, res) =>
       this.handle(req, res).catch((error: unknown) => {
         logRouteFailure(
@@ -1366,6 +1426,85 @@ export class AutomationHttpServer {
     this.running = new AbortController()
     this.server?.close()
     this.server = null
+    this.port = null
+  }
+
+  /**
+   * Runs one route in-process, exactly as a request over HTTP would run it:
+   * the same token check, validation, refusals and audit. This is how an MCP
+   * tool call reaches the API (D39).
+   */
+  async invokeRoute(
+    projectId: string,
+    token: string,
+    request: McpRouteRequest
+  ): Promise<CapturedRouteResponse> {
+    const search = new URLSearchParams(request.query).toString()
+    const url = `/automation/${encodeURIComponent(projectId)}${request.path}${search ? `?${search}` : ''}`
+    const body =
+      request.body === undefined ? [] : [Buffer.from(JSON.stringify(request.body), 'utf8')]
+    const req = Object.assign(Readable.from(body), {
+      method: request.method,
+      url,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }
+    }) as unknown as IncomingMessage
+    const res = new CapturedResponse()
+    try {
+      await this.handle(req, res as unknown as ServerResponse)
+    } catch (error) {
+      logRouteFailure('Automation API', `MCP ${request.method} ${request.path}`, error)
+      respondJson(res as unknown as ServerResponse, 500, {
+        ok: false,
+        error: 'Internal server error'
+      })
+    }
+    if (res.writableEnded && !res.writableFinished)
+      await new Promise((resolve) => res.once('finish', resolve))
+    return res.captured()
+  }
+
+  /** POST /automation/:projectId/mcp: the project's MCP endpoint (D39). */
+  private async handleMcp(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject
+  ): Promise<void> {
+    const refusal = mcpRequestRefusal(req, this.port)
+    if (refusal) return respondJson(res, 403, { ok: false, error: refusal })
+    const token = bearerToken(req)
+    if (!project.automationToken || token !== project.automationToken) {
+      return respondJson(res, 401, { ok: false, error: 'Invalid or missing automation token' })
+    }
+    // Stateless: there is no session to stream to or end.
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST', 'Content-Type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          error: { code: -32000, message: 'Method not allowed: send MCP messages with POST' },
+          id: null
+        })
+      )
+      return
+    }
+    let body: unknown
+    try {
+      body = await readJsonValue(req, IMPORT_MAX_BODY_BYTES)
+    } catch (error) {
+      return respondJson(res, 400, {
+        jsonrpc: '2.0',
+        error: { code: -32700, message: error instanceof Error ? error.message : 'Parse error' },
+        id: null
+      })
+    }
+    const server = createMcpServer({
+      projectId: project.id,
+      tools: MCP_TOOLS,
+      invoke: (request) => this.invokeRoute(project.id, token, request),
+      version: this.mcpVersion,
+      maximumFileBytes: LIBRARY_MAX_FILE_BYTES
+    })
+    await serveMcpHttp(req, res, body, server)
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -1391,6 +1530,7 @@ export class AutomationHttpServer {
     }
     const project = projects.find((p) => p.id === parts[1])
     if (!project) return respondJson(res, 404, { ok: false, error: 'Unknown project' })
+    if (parts[2] === 'mcp' && parts.length === 3) return this.handleMcp(req, res, project)
     const isHelp = req.method === 'GET' && parts.slice(2).join('/') === 'help'
     const token = bearerToken(req)
     if (!isHelp && (!project.automationToken || token !== project.automationToken)) {
@@ -1420,7 +1560,7 @@ export class AutomationHttpServer {
             isUpload
               ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024
               : isImport
-                ? Math.ceil(MAX_IMPORT_FILE_BYTES * 1.1) + 64 * 1024
+                ? IMPORT_MAX_BODY_BYTES
                 : undefined
           )
       if (resource === 'import' || resource === 'export') {
