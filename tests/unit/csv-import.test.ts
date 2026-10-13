@@ -8,7 +8,8 @@ import {
   guessColumns,
   guessDateFormat,
   parseCsv,
-  parseImportDate
+  parseImportDate,
+  suggestFieldType
 } from '../../src/shared/import/csv-import'
 import { cleanImportedText, guessPriority, guessStatus } from '../../src/shared/import/import-plan'
 
@@ -280,5 +281,40 @@ describe('the dry run', () => {
     const { preview, plan } = analyze('Notes\nhello\n', { columns: { title: null } })
     expect(preview.errorRowCount).toBe(1)
     expect(plan.tasks).toEqual([])
+  })
+})
+
+describe('custom field columns (R2.2)', () => {
+  it('suggests a type from a column’s values', () => {
+    expect(suggestFieldType(['yes', 'no', ''])).toBe('checkbox')
+    expect(suggestFieldType(['12', '3.5', '1,200'])).toBe('number')
+    expect(suggestFieldType(['2026-10-20', '2026-11-01'])).toBe('date')
+    expect(suggestFieldType(['Web', 'Data', 'Web', 'Web'])).toBe('choice')
+    expect(suggestFieldType(['Web; Data', 'Data', 'Ops'])).toBe('choices')
+    expect(suggestFieldType(['a long note', 'another one'])).toBe('text')
+  })
+
+  it('leaves columns no field takes out, and does not create past the limit of 20', () => {
+    const fields = Array.from({ length: 20 }, (_, index) => ({
+      id: `f${index}`,
+      projectId: 'p',
+      name: `Field ${index}`,
+      type: 'text' as const,
+      options: [],
+      position: index,
+      createdAt: 0
+    }))
+    const { preview, plan } = analyzeCsv(
+      {
+        text: ['Title,Field 3,Extra', 'A,hello,x'].join(String.fromCharCode(10)),
+        encoding: 'utf-8'
+      },
+      { fieldColumns: { '2': { create: { name: 'Extra', type: 'text' } } } },
+      { ...known, fields },
+      'en-GB'
+    )
+    expect(preview.customColumns.map((column) => column.target)).toEqual([{ fieldId: 'f3' }, null])
+    expect(plan.newFields).toBeUndefined()
+    expect(plan.tasks[0].fieldTexts).toEqual({ f3: 'hello' })
   })
 })

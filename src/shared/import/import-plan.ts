@@ -1,6 +1,8 @@
 import type {
+  PlanningFieldType,
   ImportPreviewRow,
   ImportPreviewTotals,
+  PlanningFieldDefinition,
   PlanningPriority,
   PlanningWorkItemStatus
 } from '../nexus-api'
@@ -55,6 +57,22 @@ export interface ImportTaskDraft {
   estimate: number | null
   /** Matched to a milestone by name (any case), or created. */
   milestoneName: string | null
+  /**
+   * Custom field values as written (R2.2), by `ImportFieldRef`: read against
+   * the field when the import writes, so a new field's options exist first.
+   */
+  fieldTexts?: Record<string, string>
+}
+
+/** A custom field a plan fills: an existing one (`id`) or one it creates (`new:<name>`). */
+export type ImportFieldRef = string
+
+export interface ImportNewField {
+  ref: ImportFieldRef
+  name: string
+  type: PlanningFieldType
+  /** For Choice and Choices: the option names, in the order first seen. */
+  options: string[]
 }
 
 export interface ImportPlan {
@@ -65,12 +83,16 @@ export interface ImportPlan {
   people: string[]
   /** Rows not imported because of an error. */
   skipped: number
+  /** Custom fields to create before the tasks (R2.2). */
+  newFields?: ImportNewField[]
 }
 
 /** What a preview knows about the project it imports into. */
 export interface ImportKnownRecords {
   milestones: string[]
   people: string[]
+  /** The project's custom fields (R2.2). */
+  fields?: PlanningFieldDefinition[]
 }
 
 /**

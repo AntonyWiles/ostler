@@ -86,7 +86,12 @@
     "cardCount_one": "{{count}} card",
     "cardCount_other": "{{count}} cards",
     "firstShownNothingWritten": "The first {{shown}} of {{total}} are shown. Nothing is written until you import, and the import can be undone from the Inbox.",
-    "chooseEarlierExportFolder": "Import an export folder from an earlier version…"
+    "chooseEarlierExportFolder": "Import an export folder from an earlier version…",
+    "customFields": "Custom fields",
+    "customFieldsHint": "Columns no task field uses can fill a custom field: one the project has, or a new one named after the column.",
+    "newField": "New field: {{type}}",
+    "newFieldSuggested": "New field: {{type}} (suggested)",
+    "newFieldsCreated": "These fields will be created: {{names}}."
   },
   "useImportDialog": {
     "rowsErrorsSkipped_one": "{{count}} row with errors skipped.",
@@ -145,7 +150,8 @@
     "notNumberSoLeft": "“{{trim}}” is not a number, so it is left empty",
     "estimateMust0So": "The estimate must be from 0 to {{estimate}}, so it is left empty",
     "taskHasOneAssignee": "A task has one assignee, so only {{first}} is assigned",
-    "onlyFirstChecklistItems": "Only the first {{checklist}} checklist items are kept"
+    "onlyFirstChecklistItems": "Only the first {{checklist}} checklist items are kept",
+    "fieldValueDropped": "\"{{text}}\" is not a value {{fieldName}} takes, so it was left out."
   },
   "trelloImport": {
     "notTrelloBoardExport": "This is not a Trello board export: it has no lists and cards",

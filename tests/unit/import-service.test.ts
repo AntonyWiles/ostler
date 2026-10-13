@@ -117,6 +117,53 @@ const CSV = [
 ].join('\r\n')
 
 describe('CSV import', () => {
+  it('fills custom fields: an existing one by header name, and a new one it creates (R2.2)', async () => {
+    const size = planning.createField(project.id, {
+      name: 'Size',
+      type: 'choice',
+      options: [{ name: 'Small' }, { name: 'Large' }]
+    })
+    const file = imports.readFile(
+      writeFile(
+        'fields.csv',
+        ['Summary,Size,Team,Cost', 'One,small,Web,12', 'Two,Huge,Data,x', 'Three,,Web,3'].join(
+          String.fromCharCode(10)
+        )
+      )
+    )
+    const preview = imports.previewCsv(
+      file.fileId,
+      { fieldColumns: { '2': { create: { name: 'Team', type: 'choice' } } } },
+      project.id
+    )
+    expect(preview.customColumns.map((column) => [column.header, column.target])).toEqual([
+      ['Size', { fieldId: size.id }],
+      ['Team', { create: { name: 'Team', type: 'choice' } }],
+      ['Cost', null]
+    ])
+    expect(preview.customColumns[2].suggestedType).toBe('text')
+    expect(preview.newFields).toEqual(['Team'])
+    expect(preview.warningRowCount).toBe(1)
+
+    await imports.runImport(
+      file.fileId,
+      {
+        kind: 'csv',
+        options: { fieldColumns: { '2': { create: { name: 'Team', type: 'choice' } } } }
+      },
+      { kind: 'project', projectId: project.id }
+    )
+    const team = planning.listFields(project.id).find((field) => field.name === 'Team')!
+    expect(team.options.map((option) => option.name)).toEqual(['Web', 'Data'])
+    const byTitle = new Map(planning.listWorkItems(project.id).map((item) => [item.title, item]))
+    expect(byTitle.get('One')!.fieldValues).toEqual({
+      [size.id]: size.options[0].id,
+      [team.id]: team.options[0].id
+    })
+    // "Huge" is not a Size, so only the team came across.
+    expect(byTitle.get('Two')!.fieldValues).toEqual({ [team.id]: team.options[1].id })
+  })
+
   it('previews, then imports through the planning write points in one batch', async () => {
     const file = imports.readFile(writeFile('tasks.csv', CSV))
     expect(file.kind).toBe('csv')

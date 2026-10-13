@@ -42,6 +42,9 @@ function preview(options: CsvImportOptions): CsvImportPreview {
     delimiter: options.delimiter ?? ';',
     dateFormat: options.dateFormat ?? 'dmy',
     headers: ['Summary', 'Status', 'Due Date'],
+    customColumns: [],
+    newFields: [],
+    existingFields: [],
     columns: {
       title: 0,
       description: null,

@@ -248,8 +248,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   // A grouping by a field that is gone shows the board ungrouped.
   const groupFieldId = fieldIdOf(ws.boardGroupBy)
   const groupField = (() => {
-    const field =
-      groupFieldId === null ? undefined : ws.fields.find((f) => f.id === groupFieldId)
+    const field = groupFieldId === null ? undefined : ws.fields.find((f) => f.id === groupFieldId)
     return field && isGroupableField(field) ? field : undefined
   })()
   const ungrouped = ws.boardGroupBy === 'none' || (groupFieldId !== null && !groupField)

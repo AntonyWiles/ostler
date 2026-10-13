@@ -1,7 +1,9 @@
 import Papa from 'papaparse'
 import type {
   CsvColumnMap,
+  CsvCustomColumn,
   CsvDateFormat,
+  CsvFieldTarget,
   CsvDelimiter,
   CsvEncoding,
   CsvField,
@@ -10,9 +12,19 @@ import type {
   CsvValueMapping,
   ImportPreviewRow,
   ImportRowIssue,
+  PlanningFieldDefinition,
+  PlanningFieldType,
   PlanningPriority,
   PlanningWorkItemStatus
 } from '../nexus-api'
+import {
+  MAX_FIELD_NAME_LENGTH,
+  MAX_FIELD_OPTION_LENGTH,
+  MAX_FIELD_OPTIONS,
+  MAX_PROJECT_FIELDS,
+  PLANNING_FIELD_TYPES
+} from '../nexus-api'
+import { hasOptions, parseFieldValueText } from '../planning/custom-fields'
 import { isIsoDate } from '../dates'
 import {
   cleanImportedText,
@@ -24,7 +36,9 @@ import {
   PREVIEW_ROWS,
   previewTotals,
   type ImportChecklistItem,
+  type ImportFieldRef,
   type ImportKnownRecords,
+  type ImportNewField,
   type ImportPlan,
   type ImportTaskDraft
 } from './import-plan'
@@ -415,6 +429,8 @@ export function analyzeCsv(
           normaliseHeader(header) === normaliseHeader(headers[columns.labels!]) ? [index] : []
         )
 
+  const custom = customFieldColumns(headers, body, columns, labelColumns, options, known)
+
   const rows: ImportPreviewRow[] = []
   const tasks: ImportTaskDraft[] = []
   body.forEach((raw, index) => {
@@ -517,6 +533,18 @@ export function analyzeCsv(
       checklist.length = LIMITS.checklist
     }
 
+    const fieldTexts: Record<ImportFieldRef, string> = {}
+    for (const entry of custom.mapped) {
+      const text = cleanImportedText(raw[entry.column] ?? '').trim()
+      if (!text) continue
+      try {
+        parseFieldValueText(entry.field, text)
+        fieldTexts[entry.ref] = text
+      } catch {
+        warn(null, t('data:csvImport.fieldValueDropped', { fieldName: entry.field.name, text }))
+      }
+    }
+
     const cells: ImportPreviewRow['cells'] = {}
     for (const field of CSV_FIELDS) if (columns[field] !== null) cells[field] = cell(field)
     // Every row counts towards the totals; the preview shows the first 50.
@@ -534,7 +562,8 @@ export function analyzeCsv(
       startDate,
       dueDate,
       estimate,
-      milestoneName
+      milestoneName,
+      ...(Object.keys(fieldTexts).length > 0 ? { fieldTexts } : {})
     })
   })
 
@@ -542,7 +571,8 @@ export function analyzeCsv(
     tasks,
     labelColors: [],
     people: [],
-    skipped: body.length - tasks.length
+    skipped: body.length - tasks.length,
+    ...(custom.newFields.length > 0 ? { newFields: custom.newFields } : {})
   }
   return {
     plan,
@@ -555,7 +585,145 @@ export function analyzeCsv(
       columns,
       statuses,
       priorities,
+      customColumns: custom.columns,
+      newFields: custom.newFields.map((field) => field.name),
+      existingFields: (known.fields ?? []).map((field) => ({ id: field.id, name: field.name })),
       rows: rows.slice(0, PREVIEW_ROWS)
     }
   }
+}
+
+// ─── Custom fields (R2.2) ───────────────────────────────────────────────────
+
+const YES_NO = /^(yes|no|true|false|y|n|x|✓|0|1)$/i
+const NUMBER = /^-?[\d,]*\.?\d+$/
+
+/** The type a new field would take from a column's values: what they all are. */
+export function suggestFieldType(values: string[]): PlanningFieldType {
+  const written = values.map((value) => value.trim()).filter(Boolean)
+  if (written.length === 0) return 'text'
+  if (written.every((value) => YES_NO.test(value)) && written.some((v) => !/^[01]$/.test(v)))
+    return 'checkbox'
+  if (written.every((value) => NUMBER.test(value))) return 'number'
+  if (written.every((value) => isIsoDate(value))) return 'date'
+  const distinct = new Set(written.map((value) => value.toLowerCase()))
+  if (written.some((value) => /[;]/.test(value)) && distinct.size > 1) {
+    const parts = new Set(
+      written.flatMap((value) => splitList(value, /[;,]/)).map((part) => part.toLowerCase())
+    )
+    if (parts.size <= MAX_FIELD_OPTIONS) return 'choices'
+  }
+  // Few distinct values, each used more than once on average: a choice.
+  if (distinct.size <= Math.min(MAX_FIELD_OPTIONS, 12) && distinct.size * 2 <= written.length)
+    return 'choice'
+  return 'text'
+}
+
+function isFieldTarget(value: unknown): value is CsvFieldTarget {
+  if (!value || typeof value !== 'object') return false
+  const target = value as Record<string, unknown>
+  if (typeof target.fieldId === 'string') return true
+  const create = target.create as Record<string, unknown> | undefined
+  return (
+    !!create &&
+    typeof create.name === 'string' &&
+    create.name.trim() !== '' &&
+    PLANNING_FIELD_TYPES.includes(create.type as PlanningFieldType)
+  )
+}
+
+interface MappedFieldColumn {
+  column: number
+  ref: ImportFieldRef
+  /** The field, or a stand-in for one the import creates, to check values against. */
+  field: PlanningFieldDefinition
+}
+
+/**
+ * The columns no task field uses, and the custom fields they fill: what the
+ * person chose, or else the existing field named like the header. New
+ * fields take their options from the column's values and stop at the
+ * project's limit of fields.
+ */
+function customFieldColumns(
+  headers: string[],
+  body: string[][],
+  columns: CsvColumnMap,
+  labelColumns: number[],
+  options: CsvImportOptions,
+  known: ImportKnownRecords
+): { columns: CsvCustomColumn[]; mapped: MappedFieldColumn[]; newFields: ImportNewField[] } {
+  const fields = known.fields ?? []
+  const used = new Set<number>([
+    ...CSV_FIELDS.flatMap((field) => (columns[field] === null ? [] : [columns[field]!])),
+    ...labelColumns
+  ])
+  const result: CsvCustomColumn[] = []
+  const mapped: MappedFieldColumn[] = []
+  const newFields: ImportNewField[] = []
+  const taken = new Set<string>()
+  let room = MAX_PROJECT_FIELDS - fields.length
+  headers.forEach((header, column) => {
+    if (used.has(column)) return
+    const values = body.map((row) => cleanImportedText(row[column] ?? ''))
+    const suggestedType = suggestFieldType(values)
+    const chosen = options.fieldColumns?.[String(column)]
+    let target: CsvFieldTarget | null
+    if (chosen === null) target = null
+    else if (chosen !== undefined && isFieldTarget(chosen)) target = chosen
+    else {
+      const named = fields.find((field) => field.name.toLowerCase() === header.toLowerCase())
+      target = named ? { fieldId: named.id } : null
+    }
+    if (target && 'fieldId' in target) {
+      const fieldId = target.fieldId
+      const field = fields.find((candidate) => candidate.id === fieldId)
+      if (!field || taken.has(field.id)) target = null
+      else {
+        taken.add(field.id)
+        mapped.push({ column, ref: field.id, field })
+      }
+    } else if (target) {
+      const name = target.create.name.trim().slice(0, MAX_FIELD_NAME_LENGTH)
+      const ref = `new:${name.toLowerCase()}`
+      const clash =
+        fields.some((field) => field.name.toLowerCase() === name.toLowerCase()) ||
+        newFields.some((field) => field.ref === ref)
+      if (clash || room <= 0) target = null
+      else {
+        room -= 1
+        const type = target.create.type
+        const optionNames = hasOptions(type) ? optionNamesOf(values, type) : []
+        newFields.push({ ref, name, type, options: optionNames })
+        mapped.push({
+          column,
+          ref,
+          field: {
+            id: ref,
+            projectId: '',
+            name,
+            type,
+            options: optionNames.map((option) => ({ id: option, name: option, color: '' })),
+            position: 0,
+            createdAt: 0
+          } as PlanningFieldDefinition
+        })
+      }
+    }
+    result.push({ column, header, target, suggestedType })
+  })
+  return { columns: result, mapped, newFields }
+}
+
+/** A new Choice or Choices field's options: the column's values (or parts), first seen first. */
+function optionNamesOf(values: string[], type: PlanningFieldType): string[] {
+  const seen = new Map<string, string>()
+  for (const value of values) {
+    const parts = type === 'choices' ? splitList(value, /[;,]/) : [value.trim()].filter(Boolean)
+    for (const part of parts) {
+      const name = part.slice(0, MAX_FIELD_OPTION_LENGTH)
+      if (!seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name)
+    }
+  }
+  return [...seen.values()].slice(0, MAX_FIELD_OPTIONS)
 }

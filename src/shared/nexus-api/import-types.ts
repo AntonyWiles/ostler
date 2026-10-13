@@ -1,4 +1,5 @@
 import type { PlanningPriority, PlanningWorkItemStatus } from './planning-types'
+import type { PlanningFieldType } from './field-types'
 import type { SavedViewConfig } from './search-types'
 
 // ─── Import and export (P6.1) ───────────────────────────────────────────────
@@ -58,6 +59,26 @@ export interface CsvImportOptions {
   statusMap?: Record<string, PlanningWorkItemStatus>
   priorityMap?: Record<string, PlanningPriority>
   dateFormat?: CsvDateFormat
+  /**
+   * Custom fields (R2.2): a column (by index, as a string key) to an existing
+   * field, a new field, or null to leave it out. A column left out here goes
+   * to the field with its header's name, when the project has one.
+   */
+  fieldColumns?: Record<string, CsvFieldTarget | null>
+}
+
+/** Where a CSV column's values go among custom fields (R2.2). */
+export type CsvFieldTarget =
+  | { fieldId: string }
+  | { create: { name: string; type: PlanningFieldType } }
+
+/** A column no task field uses, and the custom field it fills, if any. */
+export interface CsvCustomColumn {
+  column: number
+  header: string
+  target: CsvFieldTarget | null
+  /** The type a new field from this column would get, from its values. */
+  suggestedType: PlanningFieldType
 }
 
 /** A distinct value in the status or priority column, how often, and where it maps. */
@@ -105,6 +126,12 @@ export interface CsvImportPreview extends ImportPreviewTotals {
   columns: CsvColumnMap
   statuses: CsvValueMapping<PlanningWorkItemStatus>[]
   priorities: CsvValueMapping<PlanningPriority>[]
+  /** The columns no task field uses, for custom fields (R2.2). */
+  customColumns: CsvCustomColumn[]
+  /** Fields the import will create. */
+  newFields: string[]
+  /** The project's custom fields, for mapping a column to one. */
+  existingFields: { id: string; name: string }[]
   /** The first 50 rows. */
   rows: ImportPreviewRow[]
 }
