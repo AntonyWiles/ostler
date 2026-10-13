@@ -234,6 +234,11 @@ const api: NexusAPI = {
   checkAgentRequirements: () => ipcRenderer.invoke(IPC_CHANNELS.CHECK_AGENT_REQUIREMENTS),
   listRecentAgentRuns: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_LIST_RECENT_RUNS, projectId),
+  getAgentRunHistory: (projectId, filter) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_RUN_HISTORY, projectId, filter),
+  exportAgentRunHistory: (projectId, filter) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_EXPORT_RUN_HISTORY, projectId, filter),
+  getAgentUsage: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_AGENT_USAGE, projectId),
   getProjectAutoDispatchConfig: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG, projectId),
   updateProjectAutoDispatchConfig: (projectId, updates) =>

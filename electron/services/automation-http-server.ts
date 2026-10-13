@@ -91,6 +91,7 @@ import {
 } from './mcp/mcp-endpoint'
 import { isMergeConflictRefusal } from '@shared/merge-conflict'
 import { Refusal } from '@shared/refusal'
+import { normalizeAgentLimits } from '@shared/agent-run-history'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
@@ -356,6 +357,21 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: 'Optional JSON body: { note?: string }.',
     response: '{ ok: true, value: { sessionId, stopped: true } }',
     exampleBody: { note: 'Stopped by automation: superseded.' }
+  },
+  {
+    method: 'GET',
+    path: '/agent-runs',
+    description:
+      "The run history (D43): every agent run, built-in (provenance embedded) or connected (external), newest first, with totals and a breakdown by model, as the Agents view's History shows it. A run is { sessionId, taskId, title, provenance, model, effort, startedAt, endedAt, durationMs (epoch ms), outcome: in_review | accepted | discarded | rejected | abandoned | unreported | stopped | failed (the review's verdict once there is one), endedAs (how the run itself ended), detail, stalls, nudges, guidance, commits, filesChanged, inputTokens, outputTokens, usageReported }. usageReported true means the tokens are what a connected agent reported in its completion, not measured by Nexus. totals and byModel carry runs, finished, accepted, successRate (accepted out of finished), medianDurationMs, inputTokens, outputTokens and cost (null unless the person entered prices in Settings › Agents › Usage; never guessed). Filters: ?outcome=, ?model=, ?from=YYYY-MM-DD&to=YYYY-MM-DD (the local day a run started, inclusive). ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv).",
+    response: '{ ok: true, value: AgentRunHistory } (format=csv: text/csv)'
+  },
+  {
+    method: 'GET',
+    path: '/agent-usage',
+    description:
+      "The built-in agent's token limits and how much of each is used (D43): limits { tokensPerDay, tokensPerMonth } (null is no limit), and day and month { limit, used, resetsAt (epoch ms: local midnight, or the first of next month), reached }. A run counts in the day and month it started. At a limit no new built-in run starts and a running one stops at its next turn boundary, its work kept for review. Read only: limits are a safety control set in the app, in Project settings › Agents, and no route changes them.",
+    response:
+      '{ ok: true, value: { projectId, limits: AgentUsageLimits, day: AgentLimitUsage, month: AgentLimitUsage } }'
   },
   {
     method: 'GET',
@@ -1811,6 +1827,46 @@ export class AutomationHttpServer {
       }
       if (resource === 'events' && !id && req.method === 'GET') {
         return await this.handleEvents(req, res, project)
+      }
+      if (resource === 'agent-runs' && !id && !action && req.method === 'GET') {
+        if (!this.harness) throw new Error('Harness API unavailable')
+        const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+        const filter = {
+          outcome: params.get('outcome') ?? undefined,
+          model: params.get('model') ?? undefined,
+          from: params.get('from') ?? undefined,
+          to: params.get('to') ?? undefined
+        }
+        if (params.get('format') === 'csv') {
+          const text = await this.harness.getRunHistoryCsv(project, filter)
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Length': Buffer.byteLength(text)
+          })
+          res.end(text)
+          return
+        }
+        return respondJson(res, 200, {
+          ok: true,
+          value: await this.harness.getRunHistory(project, filter)
+        })
+      }
+      if (resource === 'agent-usage' && !id && !action) {
+        if (!this.harness) throw new Error('Harness API unavailable')
+        if (req.method !== 'GET') {
+          return respondJson(res, 405, {
+            ok: false,
+            error:
+              'Token limits are read only through the API: the person sets them in Project settings › Agents.'
+          })
+        }
+        return respondJson(res, 200, {
+          ok: true,
+          value: {
+            ...this.harness.getAgentUsage(project),
+            limits: normalizeAgentLimits(project.agentLimits)
+          }
+        })
       }
       if (resource === 'sessions' && id && action === 'guidance') {
         return await this.handleGuidance(req, res, project, id, body)

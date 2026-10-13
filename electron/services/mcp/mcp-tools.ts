@@ -26,7 +26,9 @@ export const AGENT_WORK_RESOURCES: ReadonlySet<string> = new Set([
   'checkout',
   'auto-dispatch',
   'report',
-  'workspace-setup'
+  'workspace-setup',
+  'agent-runs',
+  'agent-usage'
 ])
 
 export interface McpToolDefinition {

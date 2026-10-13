@@ -1,4 +1,5 @@
 import { queueNewTask } from '../services/task-intake'
+import { safeFileName } from '../app/file-names'
 import { syncAgentWorkItemStatus } from '../services/agent-status-sync'
 import { dialog, type BrowserWindow } from 'electron'
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
@@ -449,6 +450,24 @@ export function registerHarnessHandlers({
   projectIpc(IPC_CHANNELS.HARNESS_LIST_RECENT_RUNS, async (project) =>
     harnessService.getRecentRuns(project)
   )
+  projectIpc(IPC_CHANNELS.HARNESS_RUN_HISTORY, async (project, filter: unknown) =>
+    harnessService.getRunHistory(project, filter)
+  )
+  projectIpc(IPC_CHANNELS.HARNESS_AGENT_USAGE, async (project) =>
+    harnessService.getAgentUsage(project)
+  )
+  projectIpc(IPC_CHANNELS.HARNESS_EXPORT_RUN_HISTORY, async (project, filter: unknown) => {
+    const text = await harnessService.getRunHistoryCsv(project, filter)
+    const choice = await dialog.showSaveDialog(getMainWindow()!, {
+      title: t('errors:runHistory.exportTitle'),
+      defaultPath: `${safeFileName(t('errors:runHistory.exportFileName', { project: project.name }))}.csv`,
+      filters: [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
+    })
+    if (choice.canceled || !choice.filePath) return null
+    const filePath = /\.csv$/i.test(choice.filePath) ? choice.filePath : `${choice.filePath}.csv`
+    fs.writeFileSync(filePath, text, 'utf8')
+    return filePath
+  })
   handleIpc(IPC_CHANNELS.GET_PROJECT_AUTO_DISPATCH_CONFIG, async (_event, projectId: string) =>
     configStore.getProjectAutoDispatchConfig(projectId)
   )

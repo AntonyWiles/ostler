@@ -85,7 +85,10 @@ import type {
   ProjectAutoDispatchConfig,
   ProjectDriftOverview,
   AgentRequirements,
-  RecentAgentRun
+  RecentAgentRun,
+  AgentRunFilter,
+  AgentRunHistory,
+  AgentUsageStatus
 } from './harness-types'
 import type {
   CreatePersonInput,
@@ -312,6 +315,9 @@ export const IPC_CHANNELS = {
   GET_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:get-project-auto-dispatch-config',
   CHECK_AGENT_REQUIREMENTS: 'nexus:check-agent-requirements',
   HARNESS_LIST_RECENT_RUNS: 'nexus:harness-list-recent-runs',
+  HARNESS_RUN_HISTORY: 'nexus:harness-run-history',
+  HARNESS_EXPORT_RUN_HISTORY: 'nexus:harness-export-run-history',
+  HARNESS_AGENT_USAGE: 'nexus:harness-agent-usage',
   UPDATE_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:update-project-auto-dispatch-config',
   HARNESS_SET_TASK_HOLD: 'nexus:harness-set-task-hold',
   HARNESS_SET_TASK_RUN_MODEL: 'nexus:harness-set-task-run-model',
@@ -884,6 +890,12 @@ export interface NexusAPI {
   checkAgentRequirements(): Promise<Result<AgentRequirements>>
   /** The Agents view's Recent runs: finished agent runs, newest first. */
   listRecentAgentRuns(projectId: string): Promise<Result<RecentAgentRun[]>>
+  /** The Agents view's History (R5.3): runs that pass the filter, totals and a breakdown by model. */
+  getAgentRunHistory(projectId: string, filter: AgentRunFilter): Promise<Result<AgentRunHistory>>
+  /** Saves the filtered history as CSV; the file's path, or null when the person cancelled. */
+  exportAgentRunHistory(projectId: string, filter: AgentRunFilter): Promise<Result<string | null>>
+  /** How much of each token limit the built-in agent has used (D43). */
+  getAgentUsage(projectId: string): Promise<Result<AgentUsageStatus>>
   updateProjectAutoDispatchConfig(
     projectId: string,
     updates: Partial<ProjectAutoDispatchConfig>
