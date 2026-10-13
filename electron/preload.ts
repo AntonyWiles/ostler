@@ -323,6 +323,20 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_MILESTONE, milestoneId, updates),
   deletePlanningMilestone: (milestoneId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_MILESTONE, milestoneId),
+  getPlanningIterations: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_ITERATIONS, projectId),
+  createPlanningIteration: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_ITERATION, projectId, input),
+  updatePlanningIteration: (iterationId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_ITERATION, iterationId, updates),
+  startPlanningIteration: (iterationId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.START_PLANNING_ITERATION, iterationId),
+  finishPlanningIteration: (iterationId, carryOver) =>
+    ipcRenderer.invoke(IPC_CHANNELS.FINISH_PLANNING_ITERATION, iterationId, carryOver),
+  deletePlanningIteration: (iterationId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_ITERATION, iterationId),
+  restorePlanningIteration: (deletion) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_ITERATION, deletion),
   getPlanningWorkItems: (projectId, scope) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId, scope),
   getPlanningWorkItemMetrics: (workItemId) =>

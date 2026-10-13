@@ -22,6 +22,7 @@ import {
 } from '@shared/task-filter'
 import { TASK_PRIORITIES } from '@shared/task-labels'
 import { visibleStatuses } from '@shared/board-columns'
+import { ITERATION_CURRENT } from '@shared/planning/iterations'
 import { Button } from './Button'
 import { Checkbox } from './Checkbox'
 import { DateField } from './DateField'
@@ -45,6 +46,8 @@ export interface FilterChoices {
   milestones: FilterChoice[]
   goals: FilterChoice[]
   labels: FilterChoice[]
+  /** The project's iterations (R6.1); without any, Iteration is not offered. */
+  iterations?: FilterChoice[]
 }
 
 export interface FilterBuilderProps {
@@ -99,7 +102,12 @@ export function FilterBuilder({
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
   const [fieldQuery, setFieldQuery] = useState('')
-  const fields = FIELD_SPECS.filter((spec) => !hiddenFields.includes(spec.field))
+  const fields = FIELD_SPECS.filter(
+    (spec) =>
+      !hiddenFields.includes(spec.field) &&
+      // A project without iterations is not offered the field (R6.1).
+      (spec.field !== 'iteration' || (choices.iterations?.length ?? 0) > 0)
+  )
   const query = fieldQuery.trim().toLowerCase()
   const shownCustom = customFields.filter((field) => field.name.toLowerCase().includes(query))
   const allNames: FilterNames = {
@@ -352,6 +360,12 @@ function ConditionEditor({
         ]
       case 'goals':
         return [{ value: 'none', label: t('common:filterBuilder.noGoal') }, ...choices.goals]
+      case 'iterations':
+        return [
+          { value: ITERATION_CURRENT, label: t('common:filterBuilder.currentIteration') },
+          { value: 'none', label: t('common:filterBuilder.noIteration') },
+          ...(choices.iterations ?? [])
+        ]
       case 'options':
         return (custom?.options ?? []).map((option) => ({ value: option.id, label: option.name }))
       default:

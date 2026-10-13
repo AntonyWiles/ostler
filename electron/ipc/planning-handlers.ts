@@ -15,6 +15,10 @@ import type {
   CreatePlanningDecisionInput,
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
+  CreatePlanningIterationInput,
+  PlanningIterationCarryOver,
+  PlanningIterationDeletion,
+  UpdatePlanningIterationInput,
   CreatePlanningWorkItemInput,
   HarnessTask,
   PlanningHarnessHandoff,
@@ -149,6 +153,35 @@ export function registerPlanningHandlers({
     planningService.deleteMilestone(milestoneId)
     return undefined
   })
+  // Iterations (R6.1): the service resolves each id and checks its project.
+  projectIpc(IPC_CHANNELS.GET_PLANNING_ITERATIONS, (project) =>
+    planningService.iterations.list(project.id)
+  )
+  projectIpc(
+    IPC_CHANNELS.CREATE_PLANNING_ITERATION,
+    (project, input: CreatePlanningIterationInput) =>
+      planningService.iterations.create(project.id, input)
+  )
+  handleIpc(
+    IPC_CHANNELS.UPDATE_PLANNING_ITERATION,
+    (_event, iterationId: string, updates: UpdatePlanningIterationInput) =>
+      planningService.iterations.update(iterationId, updates)
+  )
+  handleIpc(IPC_CHANNELS.START_PLANNING_ITERATION, (_event, iterationId: string) =>
+    planningService.iterations.start(iterationId)
+  )
+  handleIpc(
+    IPC_CHANNELS.FINISH_PLANNING_ITERATION,
+    (_event, iterationId: string, carryOver: PlanningIterationCarryOver) =>
+      planningService.iterations.finish(iterationId, carryOver, planningService.humanActor())
+  )
+  handleIpc(IPC_CHANNELS.DELETE_PLANNING_ITERATION, (_event, iterationId: string) =>
+    planningService.iterations.delete(iterationId)
+  )
+  handleIpc(
+    IPC_CHANNELS.RESTORE_PLANNING_ITERATION,
+    (_event, deletion: PlanningIterationDeletion) => planningService.iterations.restore(deletion)
+  )
   projectIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, (project, scope?: PlanningWorkItemScope) =>
     planningService.listWorkItems(
       project.id,

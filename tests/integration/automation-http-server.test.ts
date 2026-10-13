@@ -217,6 +217,63 @@ describe('automation-http-server.ts planning routes', () => {
     expect((await json<{ value: unknown[] }>(workItems)).value).toHaveLength(1)
   })
 
+  it('plans, starts, finishes and deletes iterations, with the app rules (R6.1)', async () => {
+    const base = `/automation/${project.id}`
+    const create = (name: string, startDate: string, endDate: string) =>
+      call('POST', `${base}/iterations`, { name, startDate, endDate })
+    const one = (
+      await json<{ value: { id: string } }>(await create('One', '2026-10-01', '2026-10-14'))
+    ).value
+    const two = (
+      await json<{ value: { id: string } }>(await create('Two', '2026-10-15', '2026-10-28'))
+    ).value
+    expect((await create('Clash', '2026-10-14', '2026-10-20')).status).toBe(400)
+
+    const renamed = await call('PATCH', `${base}/iterations/${two.id}`, { goal: 'Ship it' })
+    expect((await json<{ value: { goal: string } }>(renamed)).value.goal).toBe('Ship it')
+
+    const task = (
+      await json<{ value: { id: string; iterationId: string } }>(
+        await call('POST', `${base}/work-items`, { title: 'Open', iterationId: one.id })
+      )
+    ).value
+    expect(task.iterationId).toBe(one.id)
+
+    expect((await call('POST', `${base}/iterations/${one.id}/start`, {})).status).toBe(200)
+    expect((await call('POST', `${base}/iterations/${two.id}/start`, {})).status).toBe(400)
+    const filtered = await call(
+      'GET',
+      `${base}/work-items?filter=${encodeURIComponent(
+        JSON.stringify({
+          match: 'all',
+          conditions: [{ field: 'iteration', op: 'is', value: ['current'] }]
+        })
+      )}`
+    )
+    expect((await json<{ value: unknown[] }>(filtered)).value).toHaveLength(1)
+
+    const finished = await call('POST', `${base}/iterations/${one.id}/finish`, {
+      carryOver: 'next'
+    })
+    expect(finished.status).toBe(200)
+    const finish = (
+      await json<{ value: { iteration: { status: string }; movedTaskIds: string[] } }>(finished)
+    ).value
+    expect(finish.iteration.status).toBe('finished')
+    expect(finish.movedTaskIds).toEqual([task.id])
+    expect(
+      (await call('POST', `${base}/iterations/${two.id}/finish`, { carryOver: 'x' })).status
+    ).toBe(400)
+
+    expect((await call('DELETE', `${base}/iterations/${two.id}`)).status).toBe(200)
+    const listed = await json<{ value: Array<{ name: string }> }>(
+      await call('GET', `${base}/iterations`)
+    )
+    expect(listed.value.map((iteration) => iteration.name)).toEqual(['One'])
+    expect(planning.listWorkItems(project.id)[0].iterationId).toBeNull()
+    expect((await call('PATCH', `${base}/iterations/nope`, { name: 'X' })).status).toBe(400)
+  })
+
   it('lists the tasks that start before a dependency is due, as the Timeline flags them', async () => {
     const create = async (body: Record<string, unknown>) =>
       (

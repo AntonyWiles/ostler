@@ -4,6 +4,7 @@ import type {
   AIMilestoneAdvisory,
   PlanningGoal,
   PlanningGoalStatus,
+  PlanningIteration,
   PlanningMilestone,
   PlanningMilestoneStatus,
   TaskSplitJob
@@ -23,11 +24,24 @@ import {
   useConfirm,
   useToast
 } from '../../ui'
-import { Archive, Ellipsis, Milestone, Pencil, Plus, Target, Trash2 } from '../../ui/icons'
+import {
+  Archive,
+  Ellipsis,
+  IterationCw,
+  Milestone,
+  Pencil,
+  Plus,
+  Target,
+  Trash2
+} from '../../ui/icons'
 import { canPlanAndSplit, useFeatures } from '../../navigation/features'
 import { MilestoneCard } from './MilestoneCard'
 import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { milestoneProgress } from './milestone-progress'
+import { IterationsSection } from '../../iterations/IterationsSection'
+import { IterationDialog } from '../../iterations/IterationDialog'
+import { FinishIterationDialog } from '../../iterations/FinishIterationDialog'
+import { useProjectEstimateUnit } from '../../context/NexusContext'
 import './GoalsMilestonesPanel.css'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
@@ -176,6 +190,12 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const { toastUndo } = useToast()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [archiveOpen, setArchiveOpen] = useState(false)
+  // Iterations (R6.1): the dialog's iteration (null for a new one), and the one finishing.
+  const [iterationEditing, setIterationEditing] = useState<PlanningIteration | null | undefined>(
+    undefined
+  )
+  const [finishing, setFinishing] = useState<PlanningIteration | null>(null)
+  const estimateUnit = useProjectEstimateUnit(ws.projectId)
   // `?edit=goal:<id>` or `?edit=milestone:<id>` (a search result, P5.7) opens its editor.
   const [params, setParams] = useOptionalSearchParams()
   const requestedEdit = params.get('edit')
@@ -264,6 +284,19 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
     void ws.deleteMilestone(milestone)
   }
 
+  // Deleting an iteration is reversible: it happens at once, with Undo.
+  const removeIteration = async (iteration: PlanningIteration) => {
+    const deletion = await ws.deleteIteration(iteration)
+    if (!deletion) return
+    toastUndo(
+      t('tasks:iterations.deleted', { name: iteration.name }),
+      () => void ws.restoreIteration(deletion),
+      deletion.taskIds.length > 0
+        ? t('tasks:iterations.deletedBody', { count: deletion.taskIds.length })
+        : undefined
+    )
+  }
+
   const newMilestone = (goalId = '') => {
     ws.setMilestoneGoalId(goalId)
     ws.setCreateMode('milestone')
@@ -307,6 +340,9 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
               {t('tasks:goalsMilestonesPanel.archived', { archivedCount })}
             </Button>
           )}
+          <Button icon={IterationCw} onClick={() => setIterationEditing(null)}>
+            {t('tasks:iterations.newIteration')}
+          </Button>
           <Button icon={Plus} onClick={() => ws.setCreateMode('goal')}>
             {t('tasks:goalsMilestonesPanel.goal')}
           </Button>
@@ -321,6 +357,13 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           {reviewError}
         </InlineAlert>
       )}
+
+      <IterationsSection
+        ws={ws}
+        onEdit={(iteration) => setIterationEditing(iteration)}
+        onFinish={setFinishing}
+        onDelete={(iteration) => void removeIteration(iteration)}
+      />
 
       {empty && (
         <EmptyState
@@ -485,6 +528,47 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
               ? ws.editGoalDetails(editing.record, { title: name, outcome })
               : ws.editMilestoneDetails(editing.record, { name, outcome, successCriteria })
           }
+        />
+      )}
+
+      {iterationEditing !== undefined && (
+        <IterationDialog
+          iteration={iterationEditing}
+          iterations={ws.iterations}
+          busy={ws.busy}
+          error={ws.error}
+          onClose={() => {
+            ws.setError(null)
+            setIterationEditing(undefined)
+          }}
+          onSave={async (draft) => {
+            const input = {
+              name: draft.name.trim(),
+              startDate: draft.startDate,
+              endDate: draft.endDate,
+              goal: draft.goal.trim()
+            }
+            const saved = iterationEditing
+              ? await ws.updateIteration(iterationEditing, input)
+              : await ws.createIteration(input)
+            return saved !== null
+          }}
+        />
+      )}
+
+      {finishing && (
+        <FinishIterationDialog
+          iteration={finishing}
+          iterations={ws.iterations}
+          tasks={ws.workItems}
+          unit={estimateUnit}
+          busy={ws.busy}
+          error={ws.error}
+          onClose={() => {
+            ws.setError(null)
+            setFinishing(null)
+          }}
+          onFinish={async (carryOver) => (await ws.finishIteration(finishing, carryOver)) !== null}
         />
       )}
 

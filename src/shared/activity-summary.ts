@@ -41,6 +41,8 @@ export interface ActivitySummaryContext {
   actorName: string
   personName(personId: string): string
   milestoneName(milestoneId: string): string
+  /** An iteration's name (R6.1); absent where no iteration can be named. */
+  iterationName?(iterationId: string): string
   workItemTitle(workItemId: string): string
   /** The project's column settings (R2.4), for its status words; standard when absent. */
   columns?: PlanningColumnSettings | null
@@ -203,6 +205,20 @@ function changeSummary(
         who,
         quoted: quoted(context.milestoneName(before)),
         quoted2: quoted(context.milestoneName(after))
+      })
+    }
+    case 'iteration': {
+      const name = (id: string) => quoted(context.iterationName?.(id) ?? id)
+      const before = textOrNull(from)
+      const after = textOrNull(to)
+      if (!after)
+        return t('tasks:activitySummary.tookTaskOutIteration', { who, quoted: name(before ?? '') })
+      if (!before)
+        return t('tasks:activitySummary.addedTaskIteration', { who, quoted: name(after) })
+      return t('tasks:activitySummary.movedTaskIteration', {
+        who,
+        quoted: name(before),
+        quoted2: name(after)
       })
     }
     case 'labels':

@@ -44,6 +44,7 @@ export function useWorkItemDrawer(
   const [statusValue, setStatusValue] = useState<PlanningWorkItemStatus>('backlog')
   const [priorityValue, setPriorityValue] = useState<PlanningPriority>('medium')
   const [milestoneValue, setMilestoneValue] = useState('')
+  const [iterationValue, setIterationValue] = useState('')
   const [targetDateValue, setTargetDateValue] = useState('')
   const [startDateValue, setStartDateValue] = useState('')
   const [assigneeValue, setAssigneeValue] = useState<string | null>(null)
@@ -93,6 +94,9 @@ export function useWorkItemDrawer(
         return
       case 'milestoneId':
         setMilestoneValue((value as string | null) ?? '')
+        return
+      case 'iterationId':
+        setIterationValue((value as string | null) ?? '')
         return
       case 'targetDate':
         setTargetDateValue((value as string | null) ?? '')
@@ -147,6 +151,7 @@ export function useWorkItemDrawer(
     setStatusValue(selectors.projectedStatus(item))
     setPriorityValue(item.priority)
     setMilestoneValue(item.milestoneId ?? '')
+    setIterationValue(item.iterationId ?? '')
     setTargetDateValue(item.targetDate ?? '')
     setStartDateValue(item.startDate ?? '')
     setAssigneeValue(item.assigneeId)
@@ -299,6 +304,10 @@ export function useWorkItemDrawer(
     setMilestoneValue(value)
     saves.change('milestoneId', value, 'now')
   }
+  const setEditIterationId = (value: string) => {
+    setIterationValue(value)
+    saves.change('iterationId', value, 'now')
+  }
   const setEditTargetDate = (value: string) => {
     setTargetDateValue(value)
     saves.change('targetDate', value, 'pause')
@@ -371,6 +380,8 @@ export function useWorkItemDrawer(
     setEditPriority,
     editMilestoneId: milestoneValue,
     setEditMilestoneId,
+    editIterationId: iterationValue,
+    setEditIterationId,
     editTargetDate: targetDateValue,
     setEditTargetDate,
     editStartDate: startDateValue,

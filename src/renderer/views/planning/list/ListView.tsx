@@ -435,7 +435,8 @@ export function ListView({
     projectedStatus: ws.projectedStatus,
     goalIdForItem: ws.goalIdForItem,
     commentCounts: ws.commentCounts,
-    meId: people.me?.id ?? null
+    meId: people.me?.id ?? null,
+    currentIterationId: ws.currentIterationId
   })
   const groups = groupTasks(filtered, settings.groupBy, {
     projectedStatus: ws.projectedStatus,

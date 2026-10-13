@@ -1,3 +1,4 @@
+import { iterationDates, iterationStatusLabel } from '../../iterations/iteration-words'
 import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { dropIndex } from '@shared/planning/board'
@@ -313,6 +314,32 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     }
   ]
 
+  // Iterations in date order, the current one first (R6.1), then the tasks in none.
+  const iterationLanes = (): Swimlane[] => {
+    const ordered = [
+      ...ws.iterations.filter((iteration) => iteration.id === ws.currentIterationId),
+      ...ws.iterations.filter((iteration) => iteration.id !== ws.currentIterationId)
+    ]
+    return [
+      ...ordered.map((iteration) => ({
+        id: `iteration-${iteration.id}`,
+        title: iteration.name,
+        subtitle: [iterationDates(iteration), iterationStatusLabel(iteration.status)].join(' · '),
+        items: ws.filteredWorkItems.filter((item) => item.iterationId === iteration.id)
+      })),
+      {
+        id: 'iteration-none',
+        title: t('tasks:iterations.noIteration'),
+        subtitle: t('tasks:iterations.laneNoneSubtitle'),
+        items: ws.filteredWorkItems.filter(
+          (item) =>
+            !item.iterationId ||
+            !ws.iterations.some((iteration) => iteration.id === item.iterationId)
+        )
+      }
+    ]
+  }
+
   const fieldLanes = (): Swimlane[] =>
     groupField
       ? groupByField(ws.filteredWorkItems, groupField).map((group) => ({
@@ -326,13 +353,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     ? fieldLanes()
     : ws.boardGroupBy === 'assignee'
       ? assigneeLanes()
-      : ws.boardGroupBy === 'milestone'
-        ? milestoneLanes()
-        : ws.boardGroupBy === 'goal'
-          ? goalLanes()
-          : ws.boardGroupBy === 'origin'
-            ? originLanes()
-            : []
+      : ws.boardGroupBy === 'iteration'
+        ? iterationLanes()
+        : ws.boardGroupBy === 'milestone'
+          ? milestoneLanes()
+          : ws.boardGroupBy === 'goal'
+            ? goalLanes()
+            : ws.boardGroupBy === 'origin'
+              ? originLanes()
+              : []
 
   /** One column, on the board or inside a lane. */
   const renderColumn = (

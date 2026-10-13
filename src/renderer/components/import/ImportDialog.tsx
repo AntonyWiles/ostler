@@ -731,7 +731,13 @@ function CsvMapping({
         <legend>{t('data:importDialog.columns')}</legend>
         <p className="import-dialog__hint">{t('data:importDialog.whichColumnHoldsEach')}</p>
         <div className="import-dialog__grid">
-          {CSV_FIELDS.map((field) => (
+          {CSV_FIELDS.filter(
+            // Iteration only where it can mean something (R6.1).
+            (field) =>
+              field !== 'iteration' ||
+              preview.columns.iteration !== null ||
+              (preview.iterationCount ?? 0) > 0
+          ).map((field) => (
             <Select
               key={field}
               label={

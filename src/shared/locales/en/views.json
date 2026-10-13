@@ -174,7 +174,13 @@
     "leaveOutOpenTasks_hours_other": "{{summary}} The hours leave out {{count}} open tasks with no estimate.",
     "day": "Day",
     "person": "Person",
-    "tasksColumn": "Tasks"
+    "tasksColumn": "Tasks",
+    "burnDown": "Burn-down: {{name}}",
+    "burnDownInTasks": "Shown in tasks because a task in the iteration has no estimate.",
+    "remaining": "Remaining ({{units}})",
+    "ideal": "Ideal ({{units}})",
+    "remaining2": "Remaining",
+    "ideal2": "Ideal"
   },
   "overviewInsights": {
     "insights": "Insights",
@@ -501,6 +507,14 @@
       "atRisk": "At risk: {{list}}.",
       "unforecast_one": "{{count}} milestone cannot be forecast yet: not enough history.",
       "unforecast_other": "{{count}} milestones cannot be forecast yet: not enough history."
+    },
+    "burnDown": {
+      "notStarted": "The iteration starts on {{date}}.",
+      "allDone": "All {{start}} in this iteration are done.",
+      "onTrack_one": "On track: {{remaining}} of {{start}} left, {{count}} day to go.",
+      "onTrack_other": "On track: {{remaining}} of {{start}} left, {{count}} days to go.",
+      "behind_one": "Behind the ideal line: {{remaining}} of {{start}} left, {{count}} day to go.",
+      "behind_other": "Behind the ideal line: {{remaining}} of {{start}} left, {{count}} days to go."
     }
   },
   "timesheet": {

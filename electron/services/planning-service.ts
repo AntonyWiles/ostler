@@ -81,6 +81,8 @@ import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'
 import { PlanningGithubLinks } from './planning-github-links'
 import { PlanningColumns } from './planning-columns'
+import { PlanningIterations } from './planning-iterations'
+import { currentIteration } from '@shared/planning/iterations'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -153,6 +155,7 @@ interface WorkItemRow {
   archived_at: number | null
   deleted_at: number | null
   recurred_to_id?: string | null
+  iteration_id?: string | null
 }
 
 interface RecurrenceRow {
@@ -256,6 +259,8 @@ export class PlanningService {
   readonly githubLinks: PlanningGithubLinks
   /** A project's column names and hidden columns (R2.4), for every surface. */
   readonly columns: PlanningColumns
+  /** Iterations (R6.1, D44): sprints and cycles, for every surface. */
+  readonly iterations: PlanningIterations
   /** Content search (P5.7), kept at each write point below. */
   readonly search: SearchService
   /** Saved views (P5.7), on the same connection. */
@@ -297,6 +302,13 @@ export class PlanningService {
     this.githubLinks = new PlanningGithubLinks(this.db, (projectId) =>
       this.requireProject(projectId)
     )
+    this.iterations = new PlanningIterations(this.db, {
+      requireProject: (projectId) => this.requireProject(projectId),
+      changed: (projectId) => this.changed(projectId),
+      recordMove: (task, from, to, actor, at) =>
+        this.activity.recordChange(task, 'iteration', from, to, actor, at),
+      reindexTask: (taskId) => this.search.indexEntity('task', taskId)
+    })
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)
@@ -446,7 +458,8 @@ export class PlanningService {
       today,
       meId: this.people.getMe()?.id ?? null,
       goalIdForTask: (value) => (value.milestoneId ? (goals.get(value.milestoneId) ?? null) : null),
-      commentCount: (value) => comments[value.id] ?? 0
+      commentCount: (value) => comments[value.id] ?? 0,
+      currentIterationId: currentIteration(this.iterations.list(projectId), today)?.id ?? null
     }
   }
 
@@ -861,6 +874,8 @@ export class PlanningService {
     const who = this.activity.requireActor(actor)
     const milestoneId = input.milestoneId ?? null
     if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
+    const iterationId = input.iterationId ?? null
+    if (iterationId) this.iterations.requireInProject(iterationId, projectId)
     const now = Date.now()
     const id = uuidv4()
     const parentWorkItemId = input.parentWorkItemId ?? null
@@ -910,7 +925,8 @@ export class PlanningService {
       recurring: false,
       importBatchId,
       orderKey: '',
-      fieldValues: {}
+      fieldValues: {},
+      iterationId
     }
     const fieldValues = this.fields.validate(projectId, input.fieldValues)
     for (const [fieldId, value] of fieldValues)
@@ -933,8 +949,8 @@ export class PlanningService {
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
-             import_batch_id, order_key)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             import_batch_id, order_key, iteration_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -968,7 +984,8 @@ export class PlanningService {
           item.createdAt,
           item.updatedAt,
           importBatchId,
-          item.orderKey
+          item.orderKey,
+          item.iterationId
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(projectId, item.id, fieldValues)
@@ -1077,6 +1094,9 @@ export class PlanningService {
     const milestoneId =
       updates.milestoneId === undefined ? current.milestoneId : updates.milestoneId
     if (milestoneId) this.requireMilestoneForProject(milestoneId, current.projectId)
+    const iterationId =
+      updates.iterationId === undefined ? (current.iterationId ?? null) : updates.iterationId
+    if (iterationId) this.iterations.requireInProject(iterationId, current.projectId)
     const dependencyIds =
       updates.dependencyIds === undefined
         ? current.dependencyIds
@@ -1109,6 +1129,7 @@ export class PlanningService {
     const item: PlanningWorkItem = {
       ...current,
       milestoneId,
+      iterationId,
       subtaskPhaseNumber,
       subtaskPhaseName,
       title:
@@ -1167,7 +1188,8 @@ export class PlanningService {
           `UPDATE planning_work_items
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
-               auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?
+               auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
+               iteration_id = ?
            WHERE id = ?`
         )
         .run(
@@ -1186,6 +1208,7 @@ export class PlanningService {
           item.subtaskPhaseNumber,
           item.subtaskPhaseName,
           item.updatedAt,
+          item.iterationId,
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
@@ -2588,7 +2611,8 @@ export class PlanningService {
       deletedAt: row.deleted_at ?? null,
       recurring,
       importBatchId: row.import_batch_id ?? null,
-      orderKey: row.order_key ?? ''
+      orderKey: row.order_key ?? '',
+      iterationId: row.iteration_id ?? null
     }
   }
 

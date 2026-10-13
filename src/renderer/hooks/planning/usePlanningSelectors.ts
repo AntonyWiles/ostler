@@ -2,6 +2,8 @@ import { useCallback, useMemo } from 'react'
 import { projectWorkItemStatus, workItemDeletionBlocker } from '@shared/work-item-status'
 import { unmetDependencyIds } from '@shared/planning/dependencies'
 import { todayLists } from '@shared/planning/board'
+import { currentIteration } from '@shared/planning/iterations'
+import { todayIsoDate } from '@shared/dates'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import type { PlanningRecords } from './usePlanningRecords'
 
@@ -12,7 +14,7 @@ import type { PlanningRecords } from './usePlanningRecords'
  * this binds them to the current records. Depends on `usePlanningRecords`.
  */
 export function usePlanningSelectors(records: PlanningRecords) {
-  const { goals, milestones, workItems, harnessState } = records
+  const { goals, milestones, workItems, harnessState, iterations } = records
   const { openBlockers } = records.internal
 
   const milestoneNames = useMemo(
@@ -33,6 +35,9 @@ export function usePlanningSelectors(records: PlanningRecords) {
       (item.milestoneId && goalIdByMilestoneId.get(item.milestoneId)) || null,
     [goalIdByMilestoneId]
   )
+
+  /** The project's current iteration (R6.1), for "Current iteration" filters. */
+  const currentIterationId = currentIteration(iterations, todayIsoDate())?.id ?? null
 
   const workItemsById = useMemo(
     () => new Map(workItems.map((item) => [item.id, item])),
@@ -97,6 +102,7 @@ export function usePlanningSelectors(records: PlanningRecords) {
   )
 
   return {
+    currentIterationId,
     milestoneNames,
     goalNames,
     goalIdForItem,

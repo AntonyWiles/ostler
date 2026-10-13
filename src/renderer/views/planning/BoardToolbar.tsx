@@ -69,6 +69,10 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
             { value: 'goal', label: t('tasks:boardToolbar.goal') },
             { value: 'origin', label: t('tasks:boardToolbar.origin') },
             { value: 'assignee', label: t('tasks:boardToolbar.assignee') },
+            // Offered once the project has an iteration (R6.1).
+            ...(ws.iterations.length > 0 || ws.boardGroupBy === 'iteration'
+              ? [{ value: 'iteration', label: t('tasks:iterations.field') }]
+              : []),
             ...ws.fields
               .filter(isGroupableField)
               .map((field) => ({ value: fieldColumnId(field.id), label: field.name }))

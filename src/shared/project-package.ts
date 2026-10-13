@@ -2,6 +2,7 @@ import type { Result } from './nexus-api/common-types'
 import {
   MAX_COLUMN_NAME_LENGTH,
   type PlanningGoalStatus,
+  type PlanningIterationStatus,
   type PlanningMilestoneStatus,
   type PlanningPriority,
   type PlanningWorkItemStatus
@@ -96,6 +97,28 @@ export interface PackageMilestone {
 }
 
 /**
+ * An iteration (R6.1, D44). Its summary travels without the iteration its
+ * unfinished tasks went to; a template's iterations are planned, with none.
+ */
+export interface PackageIteration {
+  ref: string
+  name: string
+  startDate: PackageDate
+  endDate: PackageDate
+  goal: string
+  status: PlanningIterationStatus
+  summary: PackageIterationSummary | null
+}
+
+export interface PackageIterationSummary {
+  doneCount: number
+  doneEstimate: number
+  carriedCount: number
+  carriedEstimate: number
+  carryOver: 'next' | 'none'
+}
+
+/**
  * A custom field (R2.2). A Choice's or Choices' value names its options by
  * `ref`; a Date's value is a package date, relative in a template.
  */
@@ -131,6 +154,8 @@ export interface PackageTask {
   recurrence: PackageRecurrence | null
   /** Custom field values by field ref (R2.2); left out when the task has none. */
   fieldValues?: Record<string, PackageFieldValue>
+  /** The iteration it is in (R6.1); left out when none. */
+  iterationRef?: string
 }
 
 /**
@@ -217,6 +242,8 @@ export interface ProjectPackage {
   fields?: PackageField[]
   goals: PackageGoal[]
   milestones: PackageMilestone[]
+  /** Iterations (R6.1); left out when the project has none. */
+  iterations?: PackageIteration[]
   tasks: PackageTask[]
   decisions: PackageDecision[]
   comments: PackageComment[]
@@ -493,7 +520,8 @@ function parseTask(value: unknown, path: string): PackageTask {
       'estimate',
       'dependsOnRefs',
       'recurrence',
-      'fieldValues'
+      'fieldValues',
+      'iterationRef'
     ]
   )
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
@@ -540,6 +568,9 @@ function parseTask(value: unknown, path: string): PackageTask {
       )
     ],
     recurrence: parseRecurrence(input.recurrence, `${path}.recurrence`),
+    ...(input.iterationRef === undefined || input.iterationRef === null
+      ? {}
+      : { iterationRef: ref(input.iterationRef, `${path}.iterationRef`) }),
     ...(input.fieldValues === undefined || input.fieldValues === null
       ? {}
       : {
@@ -548,6 +579,50 @@ function parseTask(value: unknown, path: string): PackageTask {
             `${path}.fieldValues`
           ) as PackageTask['fieldValues']
         })
+  }
+}
+
+const ITERATION_STATUSES: PlanningIterationStatus[] = ['planned', 'active', 'finished']
+
+function count(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1_000_000)
+    fail(t('data:projectPackage.mustCount', { path }))
+  return value
+}
+
+function parseIteration(value: unknown, path: string): PackageIteration {
+  const input = record(value, path)
+  fields(input, path, ['ref', 'name', 'startDate', 'endDate'], ['goal', 'status', 'summary'])
+  const startDate = date(input.startDate, `${path}.startDate`)
+  const endDate = date(input.endDate, `${path}.endDate`)
+  if (startDate === null) fail(t('data:projectPackage.missing2', { path: `${path}.startDate` }))
+  if (endDate === null) fail(t('data:projectPackage.missing2', { path: `${path}.endDate` }))
+  let summary: PackageIterationSummary | null = null
+  if (input.summary !== undefined && input.summary !== null) {
+    const summaryPath = `${path}.summary`
+    const raw = record(input.summary, summaryPath)
+    fields(
+      raw,
+      summaryPath,
+      ['doneCount', 'doneEstimate', 'carriedCount', 'carriedEstimate'],
+      ['carryOver']
+    )
+    summary = {
+      doneCount: count(raw.doneCount, `${summaryPath}.doneCount`),
+      doneEstimate: count(raw.doneEstimate, `${summaryPath}.doneEstimate`),
+      carriedCount: count(raw.carriedCount, `${summaryPath}.carriedCount`),
+      carriedEstimate: count(raw.carriedEstimate, `${summaryPath}.carriedEstimate`),
+      carryOver: oneOf(raw.carryOver, ['next', 'none'], `${summaryPath}.carryOver`, 'none')
+    }
+  }
+  return {
+    ref: ref(input.ref, `${path}.ref`),
+    name: text(input.name, `${path}.name`, 80, true),
+    startDate: startDate!,
+    endDate: endDate!,
+    goal: text(input.goal, `${path}.goal`, 300),
+    status: oneOf(input.status, ITERATION_STATUSES, `${path}.status`, 'planned'),
+    summary
   }
 }
 
@@ -869,6 +944,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'fields',
       'goals',
       'milestones',
+      'iterations',
       'tasks',
       'decisions',
       'comments',
@@ -930,6 +1006,9 @@ function parsePackage(json: unknown): ProjectPackage {
   const milestones = list(root.milestones, 'milestones', 500).map((item, i) =>
     parseMilestone(item, `milestones[${i}]`)
   )
+  const iterations = list(root.iterations, 'iterations', 500).map((item, i) =>
+    parseIteration(item, `iterations[${i}]`)
+  )
   const taskList = list(root.tasks, 'tasks', Infinity)
   if (taskList.length > MAX_PACKAGE_TASKS)
     fail(
@@ -969,6 +1048,7 @@ function parsePackage(json: unknown): ProjectPackage {
   const goalRefs = uniqueRefs(goals, 'goals')
   const milestoneRefs = uniqueRefs(milestones, 'milestones')
   const taskRefs = uniqueRefs(tasks, 'tasks')
+  const iterationRefs = uniqueRefs(iterations, 'iterations')
   uniqueRefs(packageFields, 'fields')
   const fieldNames = new Set<string>()
   packageFields.forEach((field, index) => {
@@ -988,6 +1068,7 @@ function parsePackage(json: unknown): ProjectPackage {
   tasks.forEach((task, i) => {
     const path = `tasks[${i}]`
     resolves(task.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
+    resolves(task.iterationRef ?? null, iterationRefs, `${path}.iterationRef`, 'iteration')
     if (task.recurrence && task.dueDate === null)
       fail(t('data:projectPackage.recurrenceNeedsTaskHave', { path }))
     checkFieldValues(task, path, fieldsByRef)
@@ -1024,6 +1105,7 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(packageFields.length > 0 ? { fields: packageFields } : {}),
     goals,
     milestones,
+    ...(iterations.length > 0 ? { iterations } : {}),
     tasks,
     decisions,
     comments,

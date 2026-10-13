@@ -59,6 +59,8 @@ export interface ImportTaskDraft {
   estimate: number | null
   /** Matched to a milestone by name (any case), or created. */
   milestoneName: string | null
+  /** Matched to one of the project's iterations by name, any case (R6.1); never created. */
+  iterationName?: string | null
   /**
    * Custom field values as written (R2.2), by `ImportFieldRef`: read against
    * the field when the import writes, so a new field's options exist first.
@@ -108,6 +110,8 @@ export interface ImportPlan {
 export interface ImportKnownRecords {
   milestones: string[]
   people: string[]
+  /** The project's iteration names (R6.1); absent when there is no project yet. */
+  iterations?: string[]
   /** The project's custom fields (R2.2). */
   fields?: PlanningFieldDefinition[]
   /** The project's column names (R2.4): a value naming one maps to its status. */

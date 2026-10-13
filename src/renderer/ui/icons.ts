@@ -114,6 +114,7 @@ export {
   PanelLeftClose,
   PanelLeftOpen,
   Pause,
+  IterationCw,
   Pencil,
   Play,
   Square,

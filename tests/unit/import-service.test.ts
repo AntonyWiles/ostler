@@ -653,3 +653,35 @@ describe('CSV export', () => {
     expect(buildTasksCsv(planning, project).taskCount).toBe(3)
   })
 })
+
+describe('Iterations in CSV (R6.1)', () => {
+  it('exports an Iteration column and imports it back by name, dropping unknown names', async () => {
+    const one = planning.iterations.create(project.id, {
+      name: 'Sprint 1',
+      startDate: '2026-10-05',
+      endDate: '2026-10-18'
+    })
+    planning.createWorkItem(project.id, { title: 'In it', iterationId: one.id }, { kind: 'human' })
+    const { text } = buildTasksCsv(planning, project, { columns: ['title', 'iteration'] })
+    expect(text).toBe('﻿Title,Iteration\r\nIn it,Sprint 1\r\n')
+
+    const file = imports.readFile(
+      writeFile('iterations.csv', ['Title,Iteration', 'Back,sprint 1', 'Lost,Sprint 9'].join('\n'))
+    )
+    const preview = imports.previewCsv(file.fileId, {}, project.id)
+    expect(preview.warningRowCount).toBe(1)
+    await imports.runImport(
+      file.fileId,
+      { kind: 'csv', options: {} },
+      { kind: 'project', projectId: project.id }
+    )
+    const byTitle = new Map(planning.listWorkItems(project.id).map((item) => [item.title, item]))
+    expect(byTitle.get('Back')!.iterationId).toBe(one.id)
+    expect(byTitle.get('Lost')!.iterationId).toBeNull()
+  })
+
+  it('leaves the Iteration column out of a project without iterations', () => {
+    planning.createWorkItem(project.id, { title: 'Plain' }, { kind: 'human' })
+    expect(buildTasksCsv(planning, project).text).not.toContain('Iteration')
+  })
+})

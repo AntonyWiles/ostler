@@ -1,3 +1,4 @@
+import { IterationField } from '../../iterations/IterationField'
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
@@ -334,6 +335,13 @@ function DrawerBody({
             { value: '', label: t('tasks:workItemDrawer.noMilestone') },
             ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
           ]}
+        />
+        <IterationField
+          size="sm"
+          iterations={ws.iterations}
+          value={ws.editIterationId}
+          error={saveErrorOf(ws, 'iterationId')}
+          onChange={ws.setEditIterationId}
         />
         <TaskStartDateField
           value={ws.editStartDate}

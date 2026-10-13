@@ -16,7 +16,10 @@ import type {
   ReportRange,
   ReportTaskRef,
   ThroughputWeek,
-  WorkloadRow
+  WorkloadRow,
+  IterationBurndownPoint,
+  IterationBurndownReport,
+  PlanningIteration
 } from '@shared/nexus-api'
 import { TASK_STATUSES } from '@shared/task-labels'
 import { formatList, formatNumber } from '@shared/format'
@@ -26,6 +29,7 @@ import { dependencyConflicts } from '@shared/planning/timeline'
 import { throughputWeekStart } from '@shared/planning/stats'
 import { lastEntryInto, metricsForItem, percentile } from './planning-metrics'
 import { entrySeconds } from '@shared/time/timesheet'
+import { iterationBurndown } from '@shared/planning/iterations'
 
 /*
  * The project dashboard's numbers (P6.2), from the same per-task metrics the
@@ -75,6 +79,10 @@ export interface ReportInput {
   now: number
   /** The project's time entries (R2.3), for the time logged in range. */
   timeEntries?: ReadonlyArray<{ startedAt: number; durationSeconds: number | null }>
+  /** The project's iterations (R6.1), for the active one's burn-down. */
+  iterations?: readonly PlanningIteration[]
+  /** When each task last joined the active iteration, from its change history. */
+  iterationJoinedAt?: ReadonlyMap<string, number>
 }
 
 /** `YYYY-MM-DD` in local time, as every date in Nexus is. */
@@ -276,7 +284,55 @@ export function buildProjectReport(input: ReportInput): ProjectReport {
     throughput,
     cycleTime,
     workload,
-    atRisk
+    atRisk,
+    iterationBurndown: buildIterationBurndown(input, today)
+  }
+}
+
+/** The active iteration's burn-down (R6.1), from the status history, or null. */
+function buildIterationBurndown(input: ReportInput, today: string): IterationBurndownReport | null {
+  const iteration = input.iterations?.find((candidate) => candidate.status === 'active')
+  if (!iteration) return null
+  const series = iterationBurndown({
+    iteration,
+    tasks: input.items,
+    transitions: input.history,
+    joinedAt: input.iterationJoinedAt ?? new Map(),
+    today
+  })
+  const word: BurnUpWord = input.estimateUnit === 'hours' ? 'hour' : 'point'
+  const sentence = (
+    read: (point: IterationBurndownPoint) => number | null,
+    start: number,
+    unit: BurnUpWord
+  ): string => {
+    const shown = series.days.filter((point) => read(point) !== null)
+    const last = shown[shown.length - 1]
+    if (!last) return t('views:report.burnDown.notStarted', { date: iteration.startDate })
+    const remaining = read(last) ?? 0
+    const ideal = unit === 'task' ? last.idealCount : last.idealEstimate
+    const daysLeft = Math.max(0, isoDaysBetween(today, iteration.endDate))
+    const values = {
+      remaining: amount(remaining, unit),
+      start: amount(start, unit),
+      count: daysLeft
+    }
+    if (remaining === 0) return t('views:report.burnDown.allDone', values)
+    if (remaining > ideal) return t('views:report.burnDown.behind', values)
+    return t('views:report.burnDown.onTrack', values)
+  }
+  return {
+    iterationId: iteration.id,
+    name: iteration.name,
+    startDate: iteration.startDate,
+    endDate: iteration.endDate,
+    goal: iteration.goal,
+    points: series.days,
+    defaultMeasure: series.allEstimated ? 'estimate' : 'count',
+    summary: sentence((point) => point.remainingCount, series.startCount, 'task'),
+    estimateSummary: series.allEstimated
+      ? sentence((point) => point.remainingEstimate, series.startEstimate, word)
+      : null
   }
 }
 

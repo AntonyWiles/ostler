@@ -9,6 +9,7 @@ import type {
 import { isIsoDate, isoWeekday, shiftIsoDate, toIsoDate } from './dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { t } from './i18n'
+import { ITERATION_CURRENT } from './planning/iterations'
 
 /**
  * One filter model for every task view and the automation API (P5.7): a list
@@ -28,6 +29,8 @@ export type TaskFilterField =
   | 'labels'
   | 'milestone'
   | 'goal'
+  /** The iteration a task is in (R6.1): ids, "none", or "current". */
+  | 'iteration'
   | 'due'
   | 'start'
   | 'estimate'
@@ -91,6 +94,8 @@ export type FilterValueKind =
   | 'labels'
   | 'milestones'
   | 'goals'
+  /** Iteration ids, "none" or "current" (R6.1). */
+  | 'iterations'
   | 'relativeDate'
   | 'date'
   | 'number'
@@ -257,6 +262,22 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
           return t('tasks:taskFilter.not')
         },
         kind: 'goals'
+      }
+    ]
+  },
+  {
+    field: 'iteration',
+    get label() {
+      return t('tasks:taskFilter.iteration')
+    },
+    ops: [
+      { op: 'is', label: 'is', kind: 'iterations' },
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'iterations'
       }
     ]
   },
@@ -501,6 +522,7 @@ export type FilterableTask = Pick<
   | 'estimate'
   | 'createdAt'
   | 'updatedAt'
+  | 'iterationId'
 > & { recurring?: boolean; fieldValues?: PlanningWorkItem['fieldValues'] }
 
 export interface TaskFilterContext {
@@ -514,6 +536,11 @@ export interface TaskFilterContext {
   goalIdForTask?: (task: FilterableTask) => string | null
   /** Comments on a task. */
   commentCount?: (task: FilterableTask) => number
+  /**
+   * The project's current iteration (R6.1, `currentIteration`), for
+   * "iteration is current"; null or absent when it has none.
+   */
+  currentIterationId?: string | null
 }
 
 /** Whether `task` meets `filter`. The one implementation (see the file comment). */
@@ -609,6 +636,13 @@ function matchesCondition(
       return inList(task.milestoneId, list, NO_RECORD, op)
     case 'goal':
       return inList(ctx.goalIdForTask ? ctx.goalIdForTask(task) : null, list, NO_RECORD, op)
+    case 'iteration': {
+      // With no current iteration, "current" matches no task.
+      const ids = list.map((entry) =>
+        entry === ITERATION_CURRENT ? (ctx.currentIterationId ?? ' no-iteration') : entry
+      )
+      return inList(task.iterationId ?? null, ids, NO_RECORD, op)
+    }
     case 'due':
       return matchesDate(task.targetDate, op, value, ctx, status === 'done')
     case 'start':
@@ -742,6 +776,10 @@ function checkValue(spec: FilterOpSpec, value: unknown): string | null {
         : `a list of milestone ids or "${NO_RECORD}"`
     case 'goals':
       return isStringList(value) && value.length > 0 ? null : `a list of goal ids or "${NO_RECORD}"`
+    case 'iterations':
+      return isStringList(value) && value.length > 0
+        ? null
+        : `a list of iteration ids, "${ITERATION_CURRENT}" or "${NO_RECORD}"`
     case 'relativeDate':
       return typeof value === 'string' && (spec.relative ?? []).includes(value as RelativeDate)
         ? null
@@ -868,6 +906,8 @@ export interface FilterNames {
   person?: (id: string) => string | undefined
   milestone?: (id: string) => string | undefined
   goal?: (id: string) => string | undefined
+  /** An iteration's name by id (R6.1). */
+  iteration?: (id: string) => string | undefined
   /** A custom field by id (R2.2), for its name and option names. */
   customField?: (id: string) => PlanningFieldDefinition | undefined
   /** The project's column settings (R2.4): status words, and the statuses offered. */
@@ -897,6 +937,11 @@ export function describeValue(
       return value === NO_RECORD
         ? t('tasks:taskFilter.noGoal')
         : (names.goal?.(value) ?? t('tasks:taskFilter.deletedGoal'))
+    case 'iteration':
+      if (value === ITERATION_CURRENT) return t('tasks:taskFilter.currentIteration')
+      return value === NO_RECORD
+        ? t('tasks:taskFilter.noIteration')
+        : (names.iteration?.(value) ?? t('tasks:taskFilter.deletedIteration'))
     default:
       return value
   }
@@ -1021,6 +1066,8 @@ export function defaultCondition(field: TaskFilterField): TaskFilterCondition {
       case 'milestones':
       case 'goals':
         return [NO_RECORD]
+      case 'iterations':
+        return [ITERATION_CURRENT]
       case 'relativeDate':
         return operator.relative![0]
       case 'date':

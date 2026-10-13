@@ -65,6 +65,7 @@ export const CSV_FIELDS: readonly CsvField[] = [
   'due',
   'estimate',
   'milestone',
+  'iteration',
   'checklist',
   'key',
   'parent',
@@ -103,6 +104,9 @@ export const CSV_FIELD_LABELS: Record<CsvField, string> = {
   },
   get milestone() {
     return t('data:csvImport.milestone')
+  },
+  get iteration() {
+    return t('data:csvImport.iteration')
   },
   get checklist() {
     return t('data:csvImport.checklist')
@@ -226,6 +230,7 @@ const HEADER_NAMES: Record<CsvField, string[]> = {
     'effort'
   ],
   milestone: ['milestone', 'sprint', 'fixversion', 'fixversions', 'epic', 'epiclink', 'phase'],
+  iteration: ['iteration', 'iterationname', 'cycle'],
   checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items'],
   // A plain CSV's structure is mapped by hand; presets name these columns.
   key: [],
@@ -598,6 +603,17 @@ export function analyzeCsv(
     let milestoneName: string | null = cell('milestone').trim() || null
     if (milestoneName) [milestoneName] = clip(milestoneName, LIMITS.milestone)
 
+    // An iteration is matched by name (R6.1); it has dates, so one that is not there is left out.
+    let iterationName: string | null = cell('iteration').trim() || null
+    if (
+      iterationName &&
+      known.iterations &&
+      !known.iterations.some((name) => name.toLowerCase() === iterationName!.toLowerCase())
+    ) {
+      warn('iteration', t('data:csvImport.noSuchIteration', { name: iterationName }))
+      iterationName = null
+    }
+
     const checklist: ImportChecklistItem[] = []
     for (const entry of splitList(cell('checklist'), /\n|;/)) {
       const ticked = /^\[[xX✓]\]\s*/.test(entry)
@@ -657,6 +673,7 @@ export function analyzeCsv(
       dueDate,
       estimate,
       milestoneName,
+      ...(iterationName ? { iterationName } : {}),
       ...(Object.keys(fieldTexts).length > 0 ? { fieldTexts } : {})
     })
   })
@@ -691,6 +708,7 @@ export function analyzeCsv(
       customColumns: custom.columns,
       newFields: custom.newFields.map((field) => field.name),
       existingFields: (known.fields ?? []).map((field) => ({ id: field.id, name: field.name })),
+      iterationCount: known.iterations?.length ?? 0,
       rows: rows.slice(0, PREVIEW_ROWS)
     }
   }

@@ -1,11 +1,16 @@
 import { useMemo, type ReactNode } from 'react'
-import type { PlanningFieldDefinition, PlanningWorkItem } from '@shared/nexus-api'
+import type {
+  PlanningFieldDefinition,
+  PlanningIteration,
+  PlanningWorkItem
+} from '@shared/nexus-api'
+import { ITERATION_CURRENT } from '@shared/planning/iterations'
 import type { FilterNames, TaskFilterCondition } from '@shared/task-filter'
 import { useProjectColumns } from '../../context/ColumnsContext'
 import type { TaskView } from '../../hooks/useTaskFilters'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, FilterBuilder, SearchField, type FilterChoices } from '../../ui'
-import { User } from '../../ui/icons'
+import { IterationCw, User } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions } from './task-options'
 import { ViewsMenu } from './ViewsMenu'
@@ -20,6 +25,17 @@ function isMine(condition: TaskFilterCondition): boolean {
     Array.isArray(condition.value) &&
     condition.value.length === 1 &&
     condition.value[0] === 'me'
+  )
+}
+
+/** "Iteration is the current iteration", the condition the "Current iteration" toggle adds (R6.1). */
+function isCurrentIteration(condition: TaskFilterCondition): boolean {
+  return (
+    condition.field === 'iteration' &&
+    condition.op === 'is' &&
+    Array.isArray(condition.value) &&
+    condition.value.length === 1 &&
+    condition.value[0] === ITERATION_CURRENT
   )
 }
 
@@ -42,6 +58,8 @@ export function TaskFilterFields({
   ws: Pick<PlanningWorkspace, 'milestones' | 'goals'> & {
     /** The project's custom fields (R2.2), offered in Add filter. */
     fields?: readonly PlanningFieldDefinition[]
+    /** The project's iterations (R6.1): with any, the "Current iteration" toggle and filter. */
+    iterations?: readonly PlanningIteration[]
   }
   /** The view's tasks, so archived people who still have work are offered. */
   workItems: readonly PlanningWorkItem[]
@@ -58,17 +76,24 @@ export function TaskFilterFields({
       goals: ws.goals.map((goal) => ({ value: goal.id, label: goal.title })),
       labels: [...new Set(workItems.flatMap((item) => item.labels))]
         .sort((a, b) => a.localeCompare(b))
-        .map((label) => ({ value: label, label }))
+        .map((label) => ({ value: label, label })),
+      iterations: (ws.iterations ?? []).map((iteration) => ({
+        value: iteration.id,
+        label: iteration.name
+      }))
     }),
-    [people, workItems, ws.milestones, ws.goals]
+    [people, workItems, ws.milestones, ws.goals, ws.iterations]
   )
   const mine = filters.filter.conditions.some(isMine)
+  const current = filters.filter.conditions.some(isCurrentIteration)
+  const hasIterations = (ws.iterations?.length ?? 0) > 0
   // This project's column words, and only the columns it shows (R2.4).
   const columns = useProjectColumns()
   const names: FilterNames = {
     person: (id) => people.all.find((person) => person.id === id)?.name,
     milestone: (id) => ws.milestones.find((milestone) => milestone.id === id)?.name,
     goal: (id) => ws.goals.find((goal) => goal.id === id)?.title,
+    iteration: (id) => ws.iterations?.find((iteration) => iteration.id === id)?.name,
     customField: (id) => ws.fields?.find((field) => field.id === id),
     columns
   }
@@ -100,6 +125,27 @@ export function TaskFilterFields({
           }
         >
           {t('tasks:taskFilterFields.assignedMe')}
+        </Button>
+      )}
+      {(hasIterations || current) && (
+        <Button
+          size="sm"
+          variant={current ? 'secondary' : 'ghost'}
+          icon={IterationCw}
+          aria-pressed={current}
+          onClick={() =>
+            filters.setFilter({
+              ...filters.filter,
+              conditions: current
+                ? filters.filter.conditions.filter((condition) => !isCurrentIteration(condition))
+                : [
+                    ...filters.filter.conditions,
+                    { field: 'iteration', op: 'is', value: [ITERATION_CURRENT] }
+                  ]
+            })
+          }
+        >
+          {t('tasks:taskFilterFields.currentIteration')}
         </Button>
       )}
       <FilterBuilder

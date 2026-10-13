@@ -155,4 +155,34 @@ export interface ProjectReport {
   cycleTime: { buckets: CycleTimeBucket[]; sampleSize: number; summary: string }
   workload: { rows: WorkloadRow[]; summary: string }
   atRisk: ReportAtRisk
+  /**
+   * The active iteration's burn-down (R6.1), whatever the range; absent when
+   * no iteration is active.
+   */
+  iterationBurndown?: IterationBurndownReport | null
+}
+
+/** One day of an iteration's burn-down; the remaining values are null after today. */
+export interface IterationBurndownPoint {
+  date: string
+  remainingCount: number | null
+  remainingEstimate: number | null
+  idealCount: number
+  idealEstimate: number
+}
+
+/** The active iteration's remaining work per day against an ideal line (R6.1). */
+export interface IterationBurndownReport {
+  iterationId: string
+  name: string
+  startDate: string
+  endDate: string
+  goal: string
+  points: IterationBurndownPoint[]
+  /** `estimate` only when every task in the iteration has an estimate. */
+  defaultMeasure: 'count' | 'estimate'
+  /** In tasks. */
+  summary: string
+  /** In the project's estimate unit; null when a task has no estimate. */
+  estimateSummary: string | null
 }

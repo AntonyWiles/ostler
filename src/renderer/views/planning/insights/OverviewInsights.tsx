@@ -5,6 +5,7 @@ import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import { InlineAlert, Section, SegmentedControl, Select, Skeleton } from '../../../ui'
 import { AtRiskList } from './AtRiskList'
 import {
+  BurnDownChart,
   BurnUpChart,
   CumulativeFlowChart,
   CycleTimeChart,
@@ -34,7 +35,10 @@ export function OverviewInsights({
   const [range, setRange] = useState<ReportRange>('30d')
   const [measure, setMeasure] = useState<Measure>('estimate')
   const [burnMilestone, setBurnMilestone] = useState<string | null>(null)
-  const revision = useMemo(() => [ws.workItems, ws.milestones], [ws.workItems, ws.milestones])
+  const revision = useMemo(
+    () => [ws.workItems, ws.milestones, ws.iterations],
+    [ws.workItems, ws.milestones, ws.iterations]
+  )
   const { report, error, loading } = useProjectReport(ws.projectId, range, revision)
 
   const milestones = ws.milestones.filter((milestone) => milestone.status !== 'archived')
@@ -98,6 +102,13 @@ export function OverviewInsights({
             <p className="overview-muted">{t('views:overviewInsights.burnUpShowsTask')}</p>
           )}
           <div className="insights__grid">
+            {report.iterationBurndown && (
+              <BurnDownChart
+                burnDown={report.iterationBurndown}
+                measure={measure}
+                unit={report.estimateUnit}
+              />
+            )}
             <BurnUpChart
               burnUps={report.burnUp}
               selectedId={burnMilestone}

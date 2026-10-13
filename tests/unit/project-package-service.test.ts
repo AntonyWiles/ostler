@@ -672,3 +672,77 @@ describe('columns in the project file (R2.4)', () => {
     )
   })
 })
+
+describe('Iterations in the project file (R6.1)', () => {
+  async function partyWithIterations() {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const one = planning.iterations.create(project.id, {
+      name: 'Week one',
+      startDate: '2026-10-05',
+      endDate: '2026-10-11',
+      goal: 'Book it'
+    })
+    const two = planning.iterations.create(project.id, {
+      name: 'Week two',
+      startDate: '2026-10-12',
+      endDate: '2026-10-18'
+    })
+    const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!
+    const invites = planning
+      .listWorkItems(project.id)
+      .find((item) => item.title === 'Send invites')!
+    planning.updateWorkItem(hall.id, { iterationId: one.id, status: 'done' }, { kind: 'human' })
+    planning.updateWorkItem(invites.id, { iterationId: one.id }, { kind: 'human' })
+    planning.iterations.start(one.id)
+    planning.iterations.finish(one.id, 'next', { kind: 'human' })
+    return { project, one, two }
+  }
+
+  it('carries iterations, their summaries and task membership through export and import', async () => {
+    const { project } = await partyWithIterations()
+    const first = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(first).ok).toBe(true)
+    expect(first.iterations?.map((i) => [i.name, i.status, i.summary?.doneCount ?? null])).toEqual([
+      ['Week one', 'finished', 1],
+      ['Week two', 'planned', null]
+    ])
+    const { project: copy } = await service.createProjectFromPackage(first, {}, TODAY)
+    const iterations = planning.iterations.list(copy.id)
+    expect(iterations.map((i) => [i.name, i.status, i.goal])).toEqual([
+      ['Week one', 'finished', 'Book it'],
+      ['Week two', 'planned', '']
+    ])
+    const byTitle = new Map(planning.listWorkItems(copy.id).map((item) => [item.title, item]))
+    expect(byTitle.get('Book the hall')?.iterationId).toBe(iterations[0].id)
+    expect(byTitle.get('Send invites')?.iterationId).toBe(iterations[1].id)
+    expect(byTitle.get('Plan the food')?.iterationId).toBeNull()
+  })
+
+  it('a template keeps only the unfinished iterations, as planned', async () => {
+    const { project } = await partyWithIterations()
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Sprinted party' })
+    const template = service.getTemplatePackage(saved.id)
+    expect(template.iterations?.map((i) => [i.name, i.status, i.summary])).toEqual([
+      ['Week two', 'planned', null]
+    ])
+  })
+
+  it('leaves iterations out of a project without any', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const pkg = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    expect(pkg.iterations).toBeUndefined()
+    expect(pkg.tasks.every((task) => task.iterationRef === undefined)).toBe(true)
+  })
+
+  it('refuses a task naming an iteration the file does not have', () => {
+    const iteration = { ref: 'i1', name: 'One', startDate: '+0d', endDate: '+13d' }
+    const tasks = [{ ...PARTY.tasks[0], iterationRef: 'i1' }]
+    expect(validateProjectPackage({ ...PARTY, iterations: [iteration], tasks }).ok).toBe(true)
+    expect(
+      validateProjectPackage({ ...PARTY, tasks: [{ ...PARTY.tasks[0], iterationRef: 'i9' }] }).ok
+    ).toBe(false)
+  })
+})

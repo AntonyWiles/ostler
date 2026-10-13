@@ -556,7 +556,8 @@
   },
   "taskFilterFields": {
     "searchTasks": "Search tasks",
-    "assignedMe": "Assigned to me"
+    "assignedMe": "Assigned to me",
+    "currentIteration": "Current iteration"
   },
   "taskLabelsField": {
     "labels": "Labels",
@@ -1088,7 +1089,10 @@
     },
     "and_comment": "{{addText}} and {{removeText}} are the change phrases below, such as “added the label urgent” and “removed 2 labels”.",
     "actorDid": "{{who}} {{change}}",
-    "actorDid_comment": "{{who}} is a person or agent; {{change}} is a change phrase such as “added the label urgent”."
+    "actorDid_comment": "{{who}} is a person or agent; {{change}} is a change phrase such as “added the label urgent”.",
+    "tookTaskOutIteration": "{{who}} took the task out of iteration {{quoted}}",
+    "addedTaskIteration": "{{who}} put the task in iteration {{quoted}}",
+    "movedTaskIteration": "{{who}} moved the task from iteration {{quoted}} to {{quoted2}}"
   },
   "health": {
     "track": "On track",
@@ -1243,7 +1247,11 @@
     "deletedOption": "a deleted option",
     "andRange": "{{low}} and {{high}}",
     "isSetWords": "{{field}} is set",
-    "isEmptyWords": "{{field}} is empty"
+    "isEmptyWords": "{{field}} is empty",
+    "iteration": "Iteration",
+    "currentIteration": "the current iteration",
+    "noIteration": "no iteration",
+    "deletedIteration": "a deleted iteration"
   },
   "workItemStatus": {
     "activeQueuedAgentWork": "Active or queued agent work cannot be deleted; cancel it first",
@@ -1441,5 +1449,71 @@
     "issueSummary": "Issue {{name}}, {{state}}",
     "pullSummary": "Pull request {{name}}, {{state}}",
     "cardLinks": "GitHub: {{links}}"
+  },
+  "iterations": {
+    "couldntSave": "Couldn't save the iteration. Try again.",
+    "couldntStart": "Couldn't start the iteration. Try again.",
+    "couldntFinish": "Couldn't finish the iteration. Try again.",
+    "couldntDelete": "Couldn't delete the iteration. Try again.",
+    "couldntRestore": "Couldn't bring the iteration back. Try again.",
+    "dates": "{{start}} – {{end}}",
+    "status": {
+      "planned": "Planned",
+      "active": "Active",
+      "finished": "Finished"
+    },
+    "amount": {
+      "points_one": "{{value}} point",
+      "points_other": "{{value}} points",
+      "hours_one": "{{value}} hour",
+      "hours_other": "{{value}} hours"
+    },
+    "defaultName": "Iteration {{number}}",
+    "newIteration": "New iteration",
+    "newTitle": "New iteration",
+    "editTitle": "Edit iteration",
+    "dialogDescription": "A fixed period of work, such as a two-week sprint. Iterations in a project can't overlap.",
+    "cancel": "Cancel",
+    "save": "Save iteration",
+    "create": "Create iteration",
+    "name": "Name",
+    "start": "Starts",
+    "end": "Ends",
+    "endHint": "The iteration includes this day.",
+    "endBeforeStart": "The end can't be before the start.",
+    "goal": "Goal (optional)",
+    "goalHint": "One sentence: what this iteration is for.",
+    "finishTitle": "Finish {{name}}",
+    "finish": "Finish iteration",
+    "finishIteration": "Finish iteration",
+    "doneHeading_one": "Done: {{count}} task, {{estimate}}",
+    "doneHeading_other": "Done: {{count}} tasks, {{estimate}}",
+    "nothingDone": "Nothing was finished.",
+    "openHeading_one": "Not done: {{count}} task, {{estimate}}",
+    "openHeading_other": "Not done: {{count}} tasks, {{estimate}}",
+    "nothingOpen": "Everything is done.",
+    "carryOverLegend": "Where should the tasks that aren't done go?",
+    "carryNext": "Move them to {{name}}",
+    "carryNextNone": "Move them to the next iteration",
+    "carryNextNoneHint": "There's no planned iteration after this one yet.",
+    "carryNone": "Take them out of any iteration",
+    "summary_one": "{{count}} task done ({{doneEstimate}}), {{carried}} carried over ({{carriedEstimate}})",
+    "summary_other": "{{count}} tasks done ({{doneEstimate}}), {{carried}} carried over ({{carriedEstimate}})",
+    "noTasks": "No tasks yet",
+    "progress_one": "{{done}} of {{count}} task done",
+    "progress_other": "{{done}} of {{count}} tasks done",
+    "heading": "Iterations",
+    "intro": "Sprints or cycles: what the project is doing in each fixed period.",
+    "moreActions": "More actions for {{name}}",
+    "start2": "Start",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleted": "Deleted {{name}}",
+    "deletedBody_one": "{{count}} task left the iteration and kept everything else.",
+    "deletedBody_other": "{{count}} tasks left the iteration and kept everything else.",
+    "noIteration": "No iteration",
+    "optionWithStatus": "{{name}} ({{status}})",
+    "field": "Iteration",
+    "laneNoneSubtitle": "Tasks not in any iteration"
   }
 }

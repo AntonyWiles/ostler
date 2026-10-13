@@ -18,6 +18,9 @@ import type {
   CreatePersonInput,
   UpdatePersonInput,
   CreatePlanningMilestoneInput,
+  CreatePlanningIterationInput,
+  PlanningIterationCarryOver,
+  UpdatePlanningIterationInput,
   PlanningLabelDeletion,
   TimeEntry,
   PlanningRecurrenceInput,
@@ -544,9 +547,57 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/iterations',
+    description:
+      "List the project's iterations (sprints or cycles), oldest first. Each has a name, startDate and endDate (YYYY-MM-DD, local days, the end day included), an optional goal sentence and a status: planned, active or finished. A finished one keeps its summary: doneCount and doneEstimate, carriedCount and carriedEstimate, carryOver and carriedToIterationId. A project's iterations never overlap and at most one is active. Tasks name theirs in iterationId; filter them with ?filter= on GET /work-items (field iteration). The active iteration's burn-down is iterationBurndown in GET /reports.",
+    response: '{ ok: true, value: PlanningIteration[] }'
+  },
+  {
+    method: 'POST',
+    path: '/iterations',
+    description:
+      'Create an iteration, planned. Refused when its dates overlap another iteration of the project, or it ends before it starts.',
+    request:
+      'JSON body: { name: string (up to 80 characters), startDate: "YYYY-MM-DD", endDate: "YYYY-MM-DD", goal?: string (up to 300) }',
+    response: '{ ok: true, value: PlanningIteration }',
+    exampleBody: { name: 'Sprint 1', startDate: '2026-10-19', endDate: '2026-11-01' }
+  },
+  {
+    method: 'PATCH',
+    path: '/iterations/:iterationId',
+    description: 'Rename an iteration, change its dates or its goal. Overlaps are refused.',
+    request: 'JSON body with any of { name, startDate, endDate, goal }.',
+    response: '{ ok: true, value: PlanningIteration }',
+    exampleBody: { endDate: '2026-11-03' }
+  },
+  {
+    method: 'POST',
+    path: '/iterations/:iterationId/start',
+    description:
+      'Make a planned iteration the active one. Refused while another iteration is active, or when it is finished.',
+    response: '{ ok: true, value: PlanningIteration }'
+  },
+  {
+    method: 'POST',
+    path: '/iterations/:iterationId/finish',
+    description:
+      'Finish the active iteration. Its unfinished tasks (live and not Done) move to the next planned iteration (carryOver "next": the earliest that starts after this one ends; refused when there is none) or out of any iteration (carryOver "none"). Done and archived tasks stay in it. The iteration keeps its summary.',
+    request: 'JSON body: { carryOver: "next" | "none" }',
+    response: '{ ok: true, value: { iteration: PlanningIteration, movedTaskIds: string[] } }',
+    exampleBody: { carryOver: 'next' }
+  },
+  {
+    method: 'DELETE',
+    path: '/iterations/:iterationId',
+    description:
+      "Delete an iteration. Its tasks keep everything but the iteration. The answer holds what was deleted and the tasks that were in it, as the app's Undo uses.",
+    response: '{ ok: true, value: { iteration: PlanningIteration, taskIds: string[] } }'
+  },
+  {
+    method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
+      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
     request:
       '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
     response: '{ ok: true, value: PlanningWorkItem[] }'
@@ -619,7 +670,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      "JSON body: { title: string, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
+      "JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project's iterations (see GET /iterations), or null for none; a task is in at most one. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -1088,7 +1139,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, labels, checklist, comments, updated, created, timeLogged; every column includes Time logged (hours) once the project has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false. ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. Library files are never included.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false. ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. Library files are never included.',
     response:
       'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html'
   },
@@ -1258,7 +1309,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/reports',
     description:
-      "The project dashboard, exactly as the Overview's Insights show it: key numbers (open, done in range, overdue, due in 7 days, median and 85th-percentile cycle time, median lead time), a burn-up per milestone (scope and done per day, in tasks, and in estimates when every task has one), cumulative flow (tasks per status per day), weekly throughput, cycle-time buckets, workload per assignee and the at-risk list (overdue, blocked over 3 days, dependency conflicts, milestones behind pace with the forecast as a range of days, or 'not enough history'). Each chart carries a one-sentence summary. Query: range=30d (default), 90d or milestone:<milestoneId>, which also narrows every section to that milestone's tasks. Days before a task existed are left out rather than drawn as zeros.",
+      "The project dashboard, exactly as the Overview's Insights show it: key numbers (open, done in range, overdue, due in 7 days, median and 85th-percentile cycle time, median lead time), a burn-up per milestone (scope and done per day, in tasks, and in estimates when every task has one), cumulative flow (tasks per status per day), weekly throughput, cycle-time buckets, workload per assignee and the at-risk list (overdue, blocked over 3 days, dependency conflicts, milestones behind pace with the forecast as a range of days, or 'not enough history'), and while an iteration is active its burn-down as iterationBurndown (remaining tasks and estimate at the end of each day against an ideal line, from the status history; null after today), whatever the range. Each chart carries a one-sentence summary. Query: range=30d (default), 90d or milestone:<milestoneId>, which also narrows every section to that milestone's tasks. Days before a task existed are left out rather than drawn as zeros.",
     response:
       '{ ok: true, value: { projectId, range, rangeLabel, from, to, generatedAt, estimateUnit, keyNumbers, burnUp: [...], cumulativeFlow: { points, summary }, throughput: { weeks, summary }, cycleTime: { buckets, sampleSize, summary }, workload: { rows, summary }, atRisk: { overdue, blocked, conflicts, lateMilestones, unforecastMilestones, summary } } }'
   },
@@ -2039,6 +2090,11 @@ export class AutomationHttpServer {
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
         return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
+      if (req.method === 'GET' && resource === 'iterations' && !id)
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.iterations.list(project.id)
+        })
       if (resource === 'search' || resource === 'views') {
         return this.handleSearchAndViews(req, res, project, parts, body)
       }
@@ -2235,6 +2291,23 @@ export class AutomationHttpServer {
           body as UpdatePlanningColumnSettingsInput,
           { agentsLocked: agentColumnsLocked(true, projectFolder(project) !== null) }
         )
+      } else if (resource === 'iterations' && parts.length <= 5) {
+        // Iterations (R6.1): the same rules as the app, through planning.iterations.
+        const iterations = this.planning.iterations
+        if (id) iterations.requireInProject(id, project.id)
+        if (req.method === 'POST' && !id)
+          value = iterations.create(project.id, body as unknown as CreatePlanningIterationInput)
+        else if (req.method === 'PATCH' && id && !action)
+          value = iterations.update(id, body as UpdatePlanningIterationInput)
+        else if (req.method === 'POST' && id && action === 'start') value = iterations.start(id)
+        else if (req.method === 'POST' && id && action === 'finish')
+          value = iterations.finish(
+            id,
+            body.carryOver as PlanningIterationCarryOver,
+            AUTOMATION_ACTOR
+          )
+        else if (req.method === 'DELETE' && id && !action) value = iterations.delete(id)
+        else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (req.method === 'POST' && resource === 'fields' && !id) {
         value = this.planning.createField(project.id, body as unknown as CreatePlanningFieldInput)
       } else if (req.method === 'POST' && resource === 'fields' && id === 'reorder' && !action) {

@@ -146,7 +146,8 @@ export function CalendarView({
       projectedStatus: ws.projectedStatus,
       goalIdForItem: ws.goalIdForItem,
       commentCounts: ws.commentCounts,
-      meId: people.me?.id ?? null
+      meId: people.me?.id ?? null,
+      currentIterationId: ws.currentIterationId
     }
   )
   const unscheduled = filtered.filter((item) => taskCalendarRange(item) === null)

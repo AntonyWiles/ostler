@@ -35,6 +35,7 @@ const EXPECTED_TABLES = [
   'planning_fields',
   'planning_github_links',
   'planning_goals',
+  'planning_iterations',
   'planning_labels',
   'planning_milestones',
   'planning_recurrences',
@@ -689,6 +690,35 @@ describe('migrateNexusDatabase', () => {
       ).toEqual({ title: '', state: null, fetched_at: null })
       db.prepare("DELETE FROM planning_work_items WHERE id = 't1'").run()
       expect(db.prepare('SELECT COUNT(*) AS n FROM planning_github_links').get()).toEqual({ n: 0 })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds iterations to a version 16 database, leaving tasks in none (R6.1)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 16))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(16)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT title, iteration_id FROM planning_work_items').all()).toEqual([
+        { title: 'Kept', iteration_id: null }
+      ])
+      db.prepare(
+        "INSERT INTO planning_iterations (id, project_id, name, start_date, end_date, created_at, updated_at) VALUES ('i1', 'p1', 'One', '2026-10-01', '2026-10-14', 1, 1)"
+      ).run()
+      expect(
+        db.prepare("SELECT goal, status, summary FROM planning_iterations WHERE id = 'i1'").get()
+      ).toEqual({ goal: '', status: 'planned', summary: null })
     } finally {
       db.close()
     }

@@ -45,6 +45,8 @@ export type CsvField =
   | 'due'
   | 'estimate'
   | 'milestone'
+  /** An iteration of the project, by name (R6.1); one that is not there is left out. */
+  | 'iteration'
   | 'checklist'
   /** The other tool's id for the row, which parents and dependencies name (R4.2). */
   | 'key'
@@ -156,6 +158,8 @@ export interface CsvImportPreview extends ImportPreviewTotals {
   newFields: string[]
   /** The project's custom fields, for mapping a column to one. */
   existingFields: { id: string; name: string }[]
+  /** How many iterations the project has (R6.1): with none, the Iteration column is not offered. */
+  iterationCount?: number
   /** The first 50 rows. */
   rows: ImportPreviewRow[]
 }

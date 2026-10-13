@@ -1,3 +1,4 @@
+import { IterationField } from '../../iterations/IterationField'
 import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { type CreateMode, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -239,6 +240,11 @@ export function CreateRecordModal({
                   label: milestone.name
                 }))
               ]}
+            />
+            <IterationField
+              iterations={ws.iterations}
+              value={ws.itemIterationId}
+              onChange={ws.setItemIterationId}
             />
             <TextField
               label={t('tasks:createRecordModal.labels')}
