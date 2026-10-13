@@ -21,7 +21,7 @@ export const DEFAULT_AI_ACCESS: Record<LibraryItemKind, LibraryAiAccess> = {
 }
 
 /** Text budget for the full sections of one AI request's library context. */
-export const LIBRARY_CONTEXT_BUDGET_CHARS = 20000
+export const LIBRARY_CONTEXT_BUDGET_CHARS = 100_000
 /** Images from 'always' items included in one request. */
 export const LIBRARY_MAX_ALWAYS_IMAGES = 4
 /** Images of any access level included in one request. */
