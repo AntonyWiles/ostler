@@ -79,7 +79,7 @@ import {
   respondJson,
   routeFailureBody
 } from './loopback-http'
-import { mcpToolsFromRoutes, type McpRouteRequest } from './mcp/mcp-tools'
+import { AGENT_WORK_RESOURCES, mcpToolsFromRoutes, type McpRouteRequest } from './mcp/mcp-tools'
 import {
   createMcpServer,
   mcpRequestRefusal,
@@ -1319,6 +1319,12 @@ export class AutomationHttpServer {
   private port: number | null = null
   /** The version the MCP server reports; main sets the app's. */
   mcpVersion = '0.0.0'
+  /**
+   * Whether AI agents are on (D10). The API has its own switch (D38), so its
+   * agent-work routes check this: agent work must never be made while the
+   * screens that show it are hidden.
+   */
+  agentsOn: () => boolean = () => true
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
@@ -1541,6 +1547,13 @@ export class AutomationHttpServer {
       return respondJson(res, 403, {
         ok: false,
         error: 'Project is disabled; automation cannot modify it'
+      })
+    }
+    if (AGENT_WORK_RESOURCES.has(parts[2] ?? '') && !this.agentsOn()) {
+      return respondJson(res, 409, {
+        ok: false,
+        error:
+          'AI agents are off in Nexus, so routes about agent work are unavailable. Only the human can turn agents on, in Settings › Agents.'
       })
     }
     try {

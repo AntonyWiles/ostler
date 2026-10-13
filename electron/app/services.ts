@@ -1474,6 +1474,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     }
   )
   automationHttpServer.mcpVersion = app.getVersion()
+  automationHttpServer.agentsOn = () => configStore.get().harness.enabled
 
   projectRuntimeController = new ProjectRuntimeController({
     getConfig: () => configStore.get(),

@@ -190,6 +190,19 @@ describe('MCP over the automation API (D39)', () => {
     expect(text(result)).toMatch(/disabled/)
   })
 
+  it('answers agent-work routes with 409 while agents are off (D38)', async () => {
+    const get = (route: string) =>
+      fetch(`http://127.0.0.1:${PORT}/automation/${project.id}${route}`, {
+        headers: { Authorization: `Bearer ${project.automationToken}` }
+      })
+    server.agentsOn = () => false
+    const queue = await get('/tasks')
+    expect(queue.status).toBe(409)
+    expect(((await queue.json()) as { error: string }).error).toMatch(/AI agents are off/)
+    expect((await get('/sessions')).status).toBe(409)
+    expect((await get('/work-items')).status).toBe(200)
+  })
+
   it('refuses a missing token, a wrong one and another project’s', async () => {
     const at = `/automation/${project.id}/mcp`
     const host = { Host: `127.0.0.1:${PORT}` }
