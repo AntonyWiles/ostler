@@ -176,7 +176,11 @@ describe('iteration rules', () => {
   })
 
   it('matches "current" to no task when there is no current iteration', () => {
-    const ctx: TaskFilterContext = { today: '2026-10-14', currentIterationId: null }
+    const ctx: TaskFilterContext = {
+      today: '2026-10-14',
+      meId: null,
+      currentIterationId: null
+    }
     const filter = {
       match: 'all',
       conditions: [{ field: 'iteration', op: 'is', value: ['current'] }]
