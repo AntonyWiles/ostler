@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState, type DragEvent, type KeyboardEvent } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
+import { stepPlacement } from '@shared/planning/board'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { Button, Select, StatusBadge, TextField } from '../../ui'
+import { Button, Select, StatusBadge, TextField, useAnnounce } from '../../ui'
 import { Plus } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { AssigneeField } from './AssigneeField'
@@ -82,6 +83,16 @@ export function TaskSubtasksSection({
   const [phaseChoice, setPhaseChoice] = useState('')
   const [newPhaseName, setNewPhaseName] = useState('')
   const [details, setDetails] = useState<SubtaskDetails>(NO_DETAILS)
+  const announce = useAnnounce()
+  const [dragged, setDragged] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
+  /** The subtask whose button gets focus back after Alt and an arrow moved it. */
+  const [refocusId, setRefocusId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!refocusId) return
+    document.querySelector<HTMLElement>(`[data-subtask-id="${refocusId}"]`)?.focus()
+    setRefocusId(null)
+  })
 
   const depth = depthOf(item, ws.workItemsById)
   const children = ws.workItems.filter((candidate) => candidate.parentWorkItemId === item.id)
@@ -118,6 +129,66 @@ export function TaskSubtasksSection({
     setDetails((current) => ({ ...current, ...patch }))
   const choice = phaseChoice || (phases.length === 0 ? 'new' : '')
 
+  /** Alt and Up or Down on a subtask: one place up or down in its phase (D31). */
+  const onSubtaskKeyDown = (
+    event: KeyboardEvent<HTMLElement>,
+    child: PlanningWorkItem,
+    siblings: PlanningWorkItem[]
+  ) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    const step = event.key === 'ArrowUp' ? -1 : 1
+    const placement = stepPlacement(siblings, child, step)
+    if (!placement) {
+      announce(t('tasks:boardView.cannotMoveFurther'))
+      return
+    }
+    const index = siblings.findIndex((candidate) => candidate.id === child.id)
+    void ws.placeWorkItem(child, placement)
+    setRefocusId(child.id)
+    announce(
+      t(step < 0 ? 'tasks:boardView.movedAbove' : 'tasks:boardView.movedBelow', {
+        title: siblings[index + step].title,
+        position: index + step + 1,
+        count: siblings.length
+      })
+    )
+  }
+
+  /** Drag handlers for a subtask's row: it can be dropped above or below another in its phase. */
+  const dragProps = (child: PlanningWorkItem, siblings: PlanningWorkItem[]) => ({
+    draggable: !ws.busy,
+    onDragStart: (event: DragEvent<HTMLElement>) => {
+      setDragged(child.id)
+      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.setData('text/plain', child.id)
+    },
+    onDragEnd: () => {
+      setDragged(null)
+      setDropAt(null)
+    },
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      if (!dragged || !siblings.some((sibling) => sibling.id === dragged)) return
+      event.preventDefault()
+      const box = event.currentTarget.getBoundingClientRect()
+      const side = event.clientY < box.top + box.height / 2 ? 'before' : 'after'
+      if (dropAt?.id !== child.id || dropAt.side !== side) setDropAt({ id: child.id, side })
+    },
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      event.preventDefault()
+      const moved = siblings.find((sibling) => sibling.id === dragged)
+      const side = dropAt?.id === child.id ? dropAt.side : 'before'
+      setDragged(null)
+      setDropAt(null)
+      if (!moved || moved.id === child.id) return
+      void ws.placeWorkItem(
+        moved,
+        side === 'before' ? { beforeId: child.id } : { afterId: child.id }
+      )
+    }
+  })
+
   return (
     <TaskDrawerSection
       title={
@@ -137,20 +208,36 @@ export function TaskSubtasksSection({
         <div key={phase.number} className="task-subtasks__phase">
           <h4 className="task-subtasks__phase-label">{phaseLabel(phase)}</h4>
           <ul className="task-subtasks__list">
-            {children
-              .filter((child) => (child.subtaskPhaseNumber ?? 1) === phase.number)
-              .map((child) => (
-                <li key={child.id} className="task-subtasks__row">
+            {(() => {
+              const siblings = children.filter(
+                (child) => (child.subtaskPhaseNumber ?? 1) === phase.number
+              )
+              return siblings.map((child) => (
+                <li
+                  key={child.id}
+                  className={[
+                    'task-subtasks__row',
+                    dragged === child.id && 'is-dragging',
+                    dropAt?.id === child.id && dragged !== child.id && `is-drop-${dropAt.side}`
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  {...dragProps(child, siblings)}
+                >
                   <StatusBadge status={ws.projectedStatus(child)} iconOnly />
                   <button
                     type="button"
                     className="task-subtasks__open"
+                    data-subtask-id={child.id}
+                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                     onClick={() => openTask(child)}
+                    onKeyDown={(event) => onSubtaskKeyDown(event, child, siblings)}
                   >
                     {child.title}
                   </button>
                 </li>
-              ))}
+              ))
+            })()}
           </ul>
         </div>
       ))}

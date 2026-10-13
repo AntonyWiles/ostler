@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  PlanningWorkItem,
+  PlanningWorkItemPlacement,
+  PlanningWorkItemStatus
+} from '@shared/nexus-api'
+import { columnPlacement, stepPlacement } from '@shared/planning/board'
 import { isTypingTarget } from '../utils/dom'
 
 export interface BoardColumn {
@@ -13,6 +18,24 @@ interface BoardKeyboardNavOptions {
   enabled: boolean
   onOpen: (item: PlanningWorkItem) => void
   onMove: (item: PlanningWorkItem, status: PlanningWorkItemStatus) => void
+  /**
+   * Under Manual order: Alt and an arrow key place the focused card (D31).
+   * `move` says where it went, to be announced; null when it cannot go
+   * further. Leave out to keep Alt and the arrows inert.
+   */
+  onPlace?: (item: PlanningWorkItem, move: BoardPlaceMove | null) => void
+}
+
+/** A keyboard move under Manual order and the words that announce it. */
+export interface BoardPlaceMove {
+  placement: PlanningWorkItemPlacement
+  /** Above or below `neighbour` in its column, or into another column. */
+  kind: 'above' | 'below' | 'column'
+  neighbour?: PlanningWorkItem
+  status: PlanningWorkItemStatus
+  /** 1-based, among `count` cards once it has moved. */
+  position: number
+  count: number
 }
 
 /**
@@ -32,14 +55,15 @@ export function useBoardKeyboardNav({
   columns,
   enabled,
   onOpen,
-  onMove
+  onMove,
+  onPlace
 }: BoardKeyboardNavOptions): string | null {
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null)
 
   // The handler reads live values through a ref so the listener is bound once
   // rather than re-bound on every board re-render (which is every poll tick).
-  const stateRef = useRef({ columns, onOpen, onMove })
-  stateRef.current = { columns, onOpen, onMove }
+  const stateRef = useRef({ columns, onOpen, onMove, onPlace })
+  stateRef.current = { columns, onOpen, onMove, onPlace }
 
   const locate = useCallback((itemId: string | null) => {
     const { columns: cols } = stateRef.current
@@ -54,6 +78,16 @@ export function useBoardKeyboardNav({
     if (!enabled) return
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        event.key.startsWith('Arrow')
+      ) {
+        placeByKey(event)
+        return
+      }
       if (event.ctrlKey || event.metaKey || event.altKey) return
       if (event.defaultPrevented || isTypingTarget(event.target)) return
       // An open overlay or menu owns the keyboard; the board is behind it.
@@ -129,6 +163,49 @@ export function useBoardKeyboardNav({
         setFocusedItemId(items[Math.min(current.row, items.length - 1)].id)
         return
       }
+    }
+
+    /** Alt and an arrow key on the focused card, under Manual order (D31). */
+    const placeByKey = (event: KeyboardEvent) => {
+      const { columns: cols, onPlace: place } = stateRef.current
+      if (!place || event.defaultPrevented || isTypingTarget(event.target)) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return
+      if (!isBoardTarget(event.target)) return
+      const current = locate(focusedItemId)
+      if (!current) return
+      event.preventDefault()
+      const column = cols[current.column]
+      const items = column.items
+      const item = items[current.row]
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        const step = event.key === 'ArrowUp' ? -1 : 1
+        const placement = stepPlacement(items, item, step)
+        place(
+          item,
+          placement && {
+            placement,
+            kind: step < 0 ? 'above' : 'below',
+            neighbour: items[current.row + step],
+            status: column.status,
+            position: current.row + step + 1,
+            count: items.length
+          }
+        )
+        return
+      }
+      const target = cols[current.column + (event.key === 'ArrowRight' ? 1 : -1)]
+      if (!target) {
+        place(item, null)
+        return
+      }
+      const row = Math.min(current.row, target.items.length)
+      place(item, {
+        placement: columnPlacement(target.items, current.row, target.status),
+        kind: 'column',
+        status: target.status,
+        position: row + 1,
+        count: target.items.length + 1
+      })
     }
 
     window.addEventListener('keydown', onKeyDown)

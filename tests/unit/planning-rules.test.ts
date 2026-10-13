@@ -3,7 +3,12 @@ import type { PlanningWorkItem } from '../../src/shared/nexus-api'
 import { projectWorkItemStatus } from '../../src/shared/work-item-status'
 import { dependencyCandidates, unmetDependencyIds } from '../../src/shared/planning/dependencies'
 import {
+  columnPlacement,
   dropIndex,
+  dropPlacement,
+  inManualOrder,
+  predictOrderKey,
+  stepPlacement,
   groupByProjectedStatus,
   matchesBoardFilter,
   sortWorkItems,
@@ -218,13 +223,42 @@ describe('board rules', () => {
       makeWorkItem('z', { priority: 'low', title: 'Delta' })
     ]
     const dragged = makeWorkItem('d', { priority: 'medium', title: 'Beta' })
-    // Manual is the database order, most recently updated first: a move lands on top.
+    // Manual: where the pointer is, here the top.
     expect(dropIndex(column, dragged, 'manual', 'asc')).toBe(0)
-    // Among equals the moved card is the most recently updated, so it goes first.
+    // Among equals it is placed first.
     expect(dropIndex(column, dragged, 'priority', 'asc')).toBe(1)
     expect(dropIndex(column, dragged, 'title', 'asc')).toBe(1)
     expect(dropIndex(column, dragged, 'title', 'desc')).toBe(2)
     expect(dropIndex(column, column[1], 'title', 'asc')).toBeNull()
+  })
+
+  it('places a card by hand under Manual order (D31)', () => {
+    const column = ['a', 'b', 'c'].map((id) => makeWorkItem(id, { orderKey: id }))
+    const own = column[0]
+    // Between b and c, or at the end; a drop beside the card itself is no move.
+    expect(dropIndex(column, own, 'manual', 'asc', 2)).toBe(2)
+    expect(dropIndex(column, own, 'manual', 'asc', 0)).toBeNull()
+    expect(dropIndex(column, own, 'manual', 'asc', 1)).toBeNull()
+    expect(dropIndex(column, own, 'manual', 'asc', 9)).toBe(3)
+    expect(dropPlacement(column, own, 2, 'ready')).toEqual({ beforeId: 'c', status: 'ready' })
+    expect(dropPlacement(column, own, 3, 'ready')).toEqual({ afterId: 'c', status: 'ready' })
+    const other = makeWorkItem('x', { orderKey: 'x' })
+    expect(dropPlacement(column, other, 0, 'done')).toEqual({ beforeId: 'a', status: 'done' })
+    expect(dropPlacement([], other, 0, 'done')).toEqual({ position: 'end', status: 'done' })
+    // Under any other sort a card is not moved within its own column.
+    expect(dropIndex(column, own, 'priority', 'asc', 2)).toBeNull()
+
+    expect(stepPlacement(column, column[1], -1)).toEqual({ beforeId: 'a' })
+    expect(stepPlacement(column, column[1], 1)).toEqual({ afterId: 'c' })
+    expect(stepPlacement(column, column[0], -1)).toBeNull()
+    expect(columnPlacement(column, 1, 'review')).toEqual({ beforeId: 'b', status: 'review' })
+    expect(columnPlacement(column, 5, 'review')).toEqual({ position: 'end', status: 'review' })
+
+    const shuffled = [column[2], column[0], column[1]]
+    expect(ids(inManualOrder(shuffled))).toEqual(['a', 'b', 'c'])
+    const key = predictOrderKey(column, 'c', { beforeId: 'b' })!
+    expect(key > 'a' && key < 'b').toBe(true)
+    expect(predictOrderKey(column, 'c', { position: 'end' })).toBeUndefined()
   })
 
   it('groups by projected column and builds the Today lists', () => {

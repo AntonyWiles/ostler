@@ -108,6 +108,8 @@ export const SHORTCUTS = [
     allowInText: true,
     allowInDialog: true
   },
+  { id: 'move-task-order', keys: 'Alt+Up or Down', group: 'tasks' },
+  { id: 'move-task-column', keys: 'Alt+Left or Right', group: 'tasks' },
   { id: 'select-task', keys: 'X', group: 'tasks' },
   { id: 'edit-title', keys: 'E', group: 'tasks' },
   { id: 'delete-task', keys: 'Delete', group: 'tasks' },

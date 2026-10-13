@@ -122,7 +122,7 @@ describe('BoardView columns', () => {
     const dataTransfer = { getData: () => 'item-4', setData: vi.fn(), dropEffect: '' }
     fireEvent.drop(column('active'), { dataTransfer })
 
-    expect(dropWorkItem).toHaveBeenCalledWith('active', undefined, 'item-4')
+    expect(dropWorkItem).toHaveBeenCalledWith('active', undefined, 'item-4', items)
   })
 
   it('lets a user set a new WIP limit from the column header', async () => {
@@ -163,16 +163,17 @@ describe('BoardView columns', () => {
     const ws = await createMockWorkspace(items, {
       draggingWorkItemId: 'c',
       dragOverStatus: 'ready',
-      dragOverLaneId: null
+      dragOverLaneId: null,
+      dragOverIndex: 1
     })
     render(<BoardView ws={ws} />)
 
     const ready = column('ready')
     expect(ready.className).toContain('is-drop-target')
-    // Manual order is most recently updated first, so a moved card lands on top.
+    // Manual order: the line is where the pointer is, here between the two cards.
     const line = ready.querySelector('.board-column__drop-line')!
     expect(line).toBeTruthy()
-    expect(line.nextElementSibling?.getAttribute('aria-label')).toBe('Item a')
+    expect(line.nextElementSibling?.getAttribute('aria-label')).toBe('Item b')
     expect(column('backlog').querySelector('.board-column__drop-line')).toBeNull()
   })
 })

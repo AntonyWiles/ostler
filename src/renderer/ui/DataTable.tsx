@@ -101,6 +101,15 @@ export interface DataTableProps<Row> {
   /** Moves keyboard focus to this row once (cleared by `onFocusRowDone`). */
   focusRowId?: string | null
   onFocusRowDone?: () => void
+  /**
+   * Rows that can be dragged to a new place, and what a drop does: the
+   * dragged row's id, the row it was dropped on, and which half of it. Leave
+   * out for a table whose order is not the person's to set.
+   */
+  rowDrag?: {
+    canDrag: (rowId: string) => boolean
+    onDrop: (rowId: string, targetRowId: string, side: 'before' | 'after') => void
+  }
   className?: string
 }
 
@@ -149,6 +158,7 @@ export function DataTable<Row>({
   activeRowId = null,
   focusRowId = null,
   onFocusRowDone,
+  rowDrag,
   className
 }: DataTableProps<Row>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -159,6 +169,9 @@ export function DataTable<Row>({
   const resizing = useRef(false)
   const [dragWidth, setDragWidth] = useState<{ id: string; width: number } | null>(null)
   const [draggedColumn, setDraggedColumn] = useState<string | null>(null)
+  const [draggedRow, setDraggedRow] = useState<string | null>(null)
+  /** Where a dragged row would land: above or below this row. */
+  const [rowDropAt, setRowDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const selected = selectedIds ?? new Set<string>()
 
@@ -636,6 +649,39 @@ export function DataTable<Row>({
       )
     }
     const isSelected = selected.has(entry.id)
+    const dropSide = rowDropAt?.id === entry.id ? rowDropAt.side : null
+    const dragProps = rowDrag
+      ? {
+          draggable: rowDrag.canDrag(entry.id),
+          onDragStart: (event: DragEvent<HTMLElement>) => {
+            if ((event.target as HTMLElement).closest('input, select, textarea')) return
+            setDraggedRow(entry.id)
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', entry.id)
+          },
+          onDragEnd: () => {
+            setDraggedRow(null)
+            setRowDropAt(null)
+          },
+          onDragOver: (event: DragEvent<HTMLElement>) => {
+            if (!draggedRow) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'move'
+            const box = event.currentTarget.getBoundingClientRect()
+            const side = event.clientY < box.top + box.height / 2 ? 'before' : 'after'
+            if (rowDropAt?.id !== entry.id || rowDropAt.side !== side)
+              setRowDropAt({ id: entry.id, side })
+          },
+          onDrop: (event: DragEvent<HTMLElement>) => {
+            event.preventDefault()
+            const id = draggedRow
+            const side = rowDropAt?.id === entry.id ? rowDropAt.side : 'before'
+            setDraggedRow(null)
+            setRowDropAt(null)
+            if (id && id !== entry.id) rowDrag.onDrop(id, entry.id, side)
+          }
+        }
+      : {}
     return (
       <div
         role="row"
@@ -644,9 +690,12 @@ export function DataTable<Row>({
         className={cx(
           'ui-data-table__row',
           isSelected && 'is-selected',
-          activeRowId === entry.id && 'is-active'
+          activeRowId === entry.id && 'is-active',
+          draggedRow === entry.id && 'is-dragging',
+          dropSide && draggedRow !== entry.id && `is-drop-${dropSide}`
         )}
         style={rowStyle}
+        {...dragProps}
         onDoubleClick={(event) => {
           if ((event.target as HTMLElement).closest('input, button, select, textarea')) return
           onRowActivate?.(entry.row, entry.id)

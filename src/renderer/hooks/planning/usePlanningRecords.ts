@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import { paletteColorFor } from '@shared/project-colors'
+import { inManualOrder } from '@shared/planning/board'
 import type {
   HarnessProjectState,
   PlanningAggregateMetrics,
@@ -59,7 +60,10 @@ export function usePlanningRecords(
 ) {
   const [goals, setGoals] = useState<PlanningGoal[]>([])
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
-  const [workItems, setWorkItems] = useState<PlanningWorkItem[]>([])
+  const [storedWorkItems, setWorkItems] = useState<PlanningWorkItem[]>([])
+  // Always in the manual order (D31), wherever a change put an item in the
+  // array: every view reads this, and the Board's Manual sort is this order.
+  const workItems = useMemo(() => inManualOrder(storedWorkItems), [storedWorkItems])
   const [projectMetrics, setProjectMetrics] = useState<PlanningAggregateMetrics | null>(null)
   /**
    * When each work item last changed status, which is all the board actually

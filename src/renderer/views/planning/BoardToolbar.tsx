@@ -100,6 +100,13 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           checked={ws.boardHideDone}
           onChange={(event) => ws.setBoardHideDone(event.target.checked)}
         />
+        {ws.boardSortBy !== 'manual' && (
+          <p className="task-view-options__hint">
+            {t('tasks:boardView.sortedHint', {
+              sort: t(`tasks:boardView.sortName.${ws.boardSortBy}`)
+            })}
+          </p>
+        )}
         {ws.boardGroupBy === 'none' && (
           <p className="task-view-options__hint">{t('tasks:boardToolbar.arrowKeysJK')}</p>
         )}
