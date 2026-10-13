@@ -13,6 +13,7 @@ import { useAgentQueue } from './planning/useAgentQueue'
 import { useAutoDispatchSettings } from './planning/useAutoDispatchSettings'
 import { useGoalsMilestones } from './planning/useGoalsMilestones'
 import { useDecisions } from './planning/useDecisions'
+import { useIterations } from './planning/useIterations'
 
 export { COLUMNS } from './planning/columns'
 export type { CreateMode } from './planning/usePlanningCreateForm'
@@ -89,6 +90,7 @@ export function usePlanningWorkspace(
   const autoDispatch = useAutoDispatchSettings(projectId, runner, records)
   const goalsMilestones = useGoalsMilestones(runner, records)
   const decisions = useDecisions(runner, records, createForm)
+  const iterations = useIterations(projectId, runner, records)
 
   return {
     projectId,
@@ -105,7 +107,8 @@ export function usePlanningWorkspace(
     ...agentQueue,
     ...autoDispatch,
     ...goalsMilestones,
-    ...decisions
+    ...decisions,
+    ...iterations
   }
 }
 

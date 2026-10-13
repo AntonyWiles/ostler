@@ -1,4 +1,4 @@
-import type { MilestoneBurnUp, ProjectReport } from '@shared/nexus-api'
+import type { IterationBurndownReport, MilestoneBurnUp, ProjectReport } from '@shared/nexus-api'
 import { isStatusHidden } from '@shared/board-columns'
 import { useStatusWords } from '../../../context/ColumnsContext'
 import {
@@ -135,6 +135,93 @@ export function BurnUpChart({
           ]}
         />
       )}
+    </ChartFrame>
+  )
+}
+
+type BurnDownRow = { date: string; remaining: number | null; ideal: number }
+
+/**
+ * The active iteration's burn-down (R6.1): remaining work at the end of each
+ * day against an ideal straight line to nothing on its last day, in tasks or
+ * estimates as the Overview's switch says (estimates only when every task in
+ * it has one).
+ */
+export function BurnDownChart({
+  burnDown,
+  measure,
+  unit
+}: {
+  burnDown: IterationBurndownReport
+  measure: Measure
+  unit: ProjectReport['estimateUnit']
+}) {
+  const useEstimates = measure === 'estimate' && burnDown.defaultMeasure === 'estimate'
+  const units = useEstimates ? unitWord(unit) : t('views:insightCharts.unit.tasks')
+  const remaining = burnDown.points.map((point) =>
+    useEstimates ? point.remainingEstimate : point.remainingCount
+  )
+  const ideal = burnDown.points.map((point) =>
+    useEstimates ? point.idealEstimate : point.idealCount
+  )
+  const summary = useEstimates ? (burnDown.estimateSummary ?? burnDown.summary) : burnDown.summary
+  return (
+    <ChartFrame
+      title={t('views:insightCharts.burnDown', { name: burnDown.name })}
+      summary={
+        measure === 'estimate' && !useEstimates
+          ? `${summary} ${t('views:insightCharts.burnDownInTasks')}`
+          : summary
+      }
+      legend={[
+        { label: t('views:insightCharts.remaining', { units }), color: 1 },
+        { label: t('views:insightCharts.ideal', { units }), color: 2, dashed: true }
+      ]}
+      table={{
+        columns: [
+          column<BurnDownRow>('date', t('views:insightCharts.day'), (row) => row.date, {
+            width: 120
+          }),
+          column<BurnDownRow>(
+            'remaining',
+            t('views:insightCharts.remaining', { units }),
+            (row) => row.remaining ?? '—',
+            { numeric: true, width: 140 }
+          ),
+          column<BurnDownRow>(
+            'ideal',
+            t('views:insightCharts.ideal', { units }),
+            (row) => row.ideal,
+            { numeric: true, width: 140 }
+          )
+        ],
+        rows: burnDown.points.map((point, index) => ({
+          id: point.date,
+          label: point.date,
+          row: { date: point.date, remaining: remaining[index], ideal: ideal[index] }
+        }))
+      }}
+    >
+      <LineChart
+        categories={burnDown.points.map((point) => point.date)}
+        formatCategory={shortDate}
+        series={[
+          {
+            id: 'remaining',
+            label: t('views:insightCharts.remaining2'),
+            color: 1,
+            values: remaining,
+            area: true
+          },
+          {
+            id: 'ideal',
+            label: t('views:insightCharts.ideal2'),
+            color: 2,
+            values: ideal,
+            dashed: true
+          }
+        ]}
+      />
     </ChartFrame>
   )
 }

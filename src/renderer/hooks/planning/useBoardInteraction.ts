@@ -39,7 +39,7 @@ export function useBoardInteraction(
   const { setError } = runner
   const { workItems, commentCounts } = records
   const { setWipLimits } = records.internal
-  const { projectedStatus, goalIdForItem } = selectors
+  const { projectedStatus, goalIdForItem, currentIterationId } = selectors
   const people = usePeople()
   // The project's own column words and hidden columns (R2.4).
   const statusWords = useStatusWords(projectId)
@@ -95,7 +95,7 @@ export function useBoardInteraction(
         applyTaskFilters(
           workItems,
           { filter: boardFilter, query: boardQuery, hideDone: boardHideDone },
-          { projectedStatus, goalIdForItem, commentCounts, meId }
+          { projectedStatus, goalIdForItem, commentCounts, meId, currentIterationId }
         ),
         boardSortBy,
         boardSortDir
@@ -109,6 +109,7 @@ export function useBoardInteraction(
       goalIdForItem,
       commentCounts,
       meId,
+      currentIterationId,
       boardSortBy,
       boardSortDir
     ]
@@ -222,7 +223,15 @@ export function useBoardInteraction(
 }
 
 /** `field:<id>` swimlanes group by a Choice or Checkbox custom field (R2.2). */
-export type BoardGroupBy = 'none' | 'milestone' | 'goal' | 'origin' | 'assignee' | `field:${string}`
+export type BoardGroupBy =
+  | 'none'
+  | 'milestone'
+  | 'goal'
+  | 'origin'
+  | 'assignee'
+  /** One lane per iteration (R6.1). */
+  | 'iteration'
+  | `field:${string}`
 
 /** The Board's own options in its saved views: grouping and sort. */
 export interface BoardViewOptions {
@@ -233,7 +242,14 @@ export interface BoardViewOptions {
   cardFields: string[]
 }
 
-const BOARD_GROUPS: readonly BoardGroupBy[] = ['none', 'milestone', 'goal', 'origin', 'assignee']
+const BOARD_GROUPS: readonly BoardGroupBy[] = [
+  'none',
+  'milestone',
+  'goal',
+  'origin',
+  'assignee',
+  'iteration'
+]
 const BOARD_SORTS: readonly BoardSortBy[] = ['manual', 'priority', 'targetDate', 'title', 'created']
 
 export const BOARD_VIEW_SPEC: TaskViewSpec<BoardViewOptions> = {

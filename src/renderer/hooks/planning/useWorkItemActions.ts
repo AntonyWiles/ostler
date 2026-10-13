@@ -132,6 +132,7 @@ export function useWorkItemActions(
           description: createForm.itemDescription,
           status: createForm.itemStatus,
           milestoneId: createForm.itemMilestoneId || null,
+          iterationId: createForm.itemIterationId || null,
           priority: createForm.itemPriority,
           labels: splitList(createForm.itemLabels, ','),
           acceptanceCriteria: splitList(createForm.itemCriteria, '\n'),

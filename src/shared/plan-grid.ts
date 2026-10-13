@@ -38,6 +38,8 @@ export interface PlanRow {
   waitsOn: PlanWaitsOn[]
   /** A milestone id, or '' for none. */
   milestoneId: string
+  /** An iteration id (R6.1), or '' or absent for none. */
+  iterationId?: string
   /** Comma-separated labels, as the create form takes them. */
   labels: string
   /** From a `!high` in a pasted line; the grid has no priority column. */
@@ -178,6 +180,7 @@ export function planBatchRows(rows: PlanRow[]): PlanningWorkItemBatchRow[] {
     const fieldValues = Object.entries(row.fieldValues ?? {}).filter(([, value]) => value !== null)
     if (fieldValues.length > 0) batchRow.fieldValues = Object.fromEntries(fieldValues)
     if (row.milestoneId) batchRow.milestoneId = row.milestoneId
+    if (row.iterationId) batchRow.iterationId = row.iterationId
     if (parent !== null) batchRow.parentRef = refOf(parent)
     if (dependencyRefs.length > 0) batchRow.dependencyRefs = dependencyRefs
     if (dependencyIds.length > 0) batchRow.dependencyIds = dependencyIds

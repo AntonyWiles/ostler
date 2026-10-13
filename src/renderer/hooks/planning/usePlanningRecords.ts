@@ -9,6 +9,7 @@ import type {
   PlanningDecision,
   PlanningFieldDefinition,
   PlanningGoal,
+  PlanningIteration,
   PlanningMilestone,
   PlanningWipLimits,
   PlanningWorkItem,
@@ -87,6 +88,8 @@ export function usePlanningRecords(
   const [labelColors, setLabelColors] = useState<Map<string, string>>(() => new Map())
   /** The project's custom fields (R2.2), in their order. */
   const [fields, setFields] = useState<PlanningFieldDefinition[]>([])
+  /** The project's iterations (R6.1), oldest first; empty for most projects. */
+  const [iterations, setIterations] = useState<PlanningIteration[]>([])
   const [loading, setLoading] = useState(false)
   /** The project whose records are loaded: `loaded` is true once the first load lands. */
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
@@ -143,7 +146,8 @@ export function usePlanningRecords(
           blockerResult,
           labelResult,
           commentCountResult,
-          fieldResult
+          fieldResult,
+          iterationResult
         ] = await Promise.all([
           window.nexusAPI.getPlanningGoals(projectId),
           window.nexusAPI.getPlanningMilestones(projectId),
@@ -160,6 +164,9 @@ export function usePlanningRecords(
             : null,
           typeof window.nexusAPI.getPlanningFields === 'function'
             ? window.nexusAPI.getPlanningFields(projectId)
+            : null,
+          typeof window.nexusAPI.getPlanningIterations === 'function'
+            ? window.nexusAPI.getPlanningIterations(projectId)
             : null
         ])
         assertResult(goalResult)
@@ -198,6 +205,7 @@ export function usePlanningRecords(
         }
         if (commentCountResult?.ok) setCommentCounts(commentCountResult.value)
         setFields(fieldResult?.ok ? fieldResult.value : [])
+        setIterations(iterationResult?.ok ? iterationResult.value : [])
         loadedProjectId.current = projectId
         setLoadedFor(projectId)
       } catch (loadError) {
@@ -331,6 +339,7 @@ export function usePlanningRecords(
     milestones,
     workItems,
     fields,
+    iterations,
     labelColor,
     lastStatusChangeAt,
     projectMetrics,
@@ -347,6 +356,7 @@ export function usePlanningRecords(
     internal: {
       setGoals,
       setMilestones,
+      setIterations,
       setWorkItems,
       setDecisions,
       setWipLimits,
