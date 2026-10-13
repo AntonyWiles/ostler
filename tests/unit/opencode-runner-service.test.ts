@@ -534,7 +534,7 @@ describe('opencode-runner-service.ts', () => {
       {
         launch: vi.fn().mockResolvedValue({ pid: 4243 }),
         fetchImpl,
-        resolveBinary: () => 'C:\fake\opencode.exe',
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
         killProcess: vi.fn().mockResolvedValue(undefined),
         choosePort: async () => 42013,
         pollIntervalMs: 100000,
