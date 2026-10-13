@@ -1,5 +1,14 @@
 {
   "importDialog": {
+    "looksLikeExport": "This looks like an export from {{tool}}. Its columns and values are filled in for you; change any of them below.",
+    "readAsExport": "Read as an export from {{tool}}. Its columns and values are filled in for you; change any of them below.",
+    "exportedFrom": "Exported from",
+    "mapColumnsMyself": "Map columns myself",
+    "structureSummary": "The import makes {{subtasks}} and {{links}}.",
+    "subtaskCount_one": "{{count}} subtask",
+    "subtaskCount_other": "{{count}} subtasks",
+    "waitsOnCount_one": "{{count}} Waits on link",
+    "waitsOnCount_other": "{{count}} Waits on links",
     "cancel": "Cancel",
     "back": "Back",
     "importTasksInto": "Import tasks into {{targetProjectName}}",

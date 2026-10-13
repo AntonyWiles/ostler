@@ -466,8 +466,7 @@ export function analyzeCsv(
   const dateValues = [columns.start, columns.due].flatMap((column) =>
     column === null ? [] : body.slice(0, 500).map((row) => row[column] ?? '')
   )
-  const dateFormat =
-    options.dateFormat ?? preset?.dateFormat ?? guessDateFormat(dateValues, locale)
+  const dateFormat = options.dateFormat ?? preset?.dateFormat ?? guessDateFormat(dateValues, locale)
   const statuses = mapValues(
     distinctValues(body, columns.status),
     options.statusMap,
@@ -645,11 +644,7 @@ export function analyzeCsv(
       line,
       title,
       description,
-      status: finished
-        ? 'done'
-        : statusText
-          ? (statusOf.get(statusText) ?? 'backlog')
-          : 'backlog',
+      status: finished ? 'done' : statusText ? (statusOf.get(statusText) ?? 'backlog') : 'backlog',
       priority: priorityText ? (priorityOf.get(priorityText) ?? 'medium') : 'medium',
       labels,
       checklist,
