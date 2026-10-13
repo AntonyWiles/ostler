@@ -529,6 +529,7 @@
     "to": "To",
     "chooseRange": "Choose a first and a last day, the last on or after the first.",
     "exported": "Time entries exported"
+  },
   "myWork": {
     "title": "My work",
     "subtitle": "Every open task assigned to a person, across your projects.",
