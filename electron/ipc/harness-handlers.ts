@@ -24,6 +24,7 @@ import {
 import { toRendererProject, toRendererSession } from '@shared/renderer-config'
 import { describeProjectSetup } from '../services/harness/workspace-setup'
 import { t } from '@shared/i18n'
+import type { RunGuidanceService } from '../services/run-guidance'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
   harnessService: HarnessService
@@ -33,6 +34,7 @@ export interface HarnessHandlerDependencies {
   getProject(projectId: string): WatchedProject
   validateProjectRelativePath(project: WatchedProject, relativePath: string): string
   notifyHarnessState(project: WatchedProject): void
+  runGuidance: RunGuidanceService
 }
 /** Registers the agent harness, workspace recovery, and dispatch-control IPC surface. */
 export function registerHarnessHandlers({
@@ -43,7 +45,8 @@ export function registerHarnessHandlers({
   getMainWindow,
   getProject,
   validateProjectRelativePath,
-  notifyHarnessState
+  notifyHarnessState,
+  runGuidance
 }: HarnessHandlerDependencies): void {
   const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
 
@@ -210,6 +213,12 @@ export function registerHarnessHandlers({
       return question
     }
   )
+  mutatingIpc(IPC_CHANNELS.HARNESS_SEND_GUIDANCE, (project, sessionId: unknown, text: unknown) => {
+    if (typeof sessionId !== 'string' || !sessionId || typeof text !== 'string') {
+      throw new Error('A session and a message are required')
+    }
+    return runGuidance.send(project, sessionId, text, 'app')
+  })
   handleIpc(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, async (_event, projectId: string) =>
     toRendererProject(configStore.regenerateHarnessToken(projectId))
   )

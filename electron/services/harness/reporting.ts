@@ -132,6 +132,7 @@ export function getState(ctx: HarnessContext, project: WatchedProject): HarnessP
     taskQueue: orderTaskQueue(ctx, project.id, stored.tasks),
     filePresence: stored.filePresence,
     questions: stored.questions,
+    guidance: stored.guidance,
     watcherRunning: stored.watcherRunning,
     snapshots: stored.snapshots,
     recoveryRecords: stored.recoveryRecords,

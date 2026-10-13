@@ -15,6 +15,7 @@ import {
   type OpenCodeRunnerDeps
 } from '../../electron/services/opencode-runner-service'
 import { resolveProjectConventions } from '../../electron/services/project-conventions'
+import { RunGuidanceService } from '../../electron/services/run-guidance'
 import {
   isPathWithinSlot,
   assertPathWithinSlot
@@ -53,6 +54,9 @@ function fakeFetch(messageCounts: number[] = [1]): typeof fetch {
     }
     if (method === 'POST' && url.endsWith('/message')) {
       return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }
+    if (method === 'POST' && url.endsWith('/prompt_async')) {
+      return new Response(null, { status: 204 })
     }
     if (method === 'GET' && url.endsWith('/message')) {
       pollIndex += 1
@@ -1666,6 +1670,70 @@ describe('opencode-runner-service.ts', () => {
       .reviewSessions.find((s) => s.id === session.id)
     expect(finished?.embeddedRuntime?.stopReason).toBe('abandoned')
     expect(finished?.embeddedRuntime?.nudgeCount).toBe(1)
+  })
+
+  it("posts the person's guidance into the running session without spending a continuation nudge", async () => {
+    const task = harnessService.addTask(project, 'Task', 'details')
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    const { runner, fetchImpl, killProcess, headers, bridgeUrl } = await startWithBridge(
+      session.id,
+      task.id,
+      5062,
+      42033,
+      { maxContinuationNudges: 1 }
+    )
+    const guidance = new RunGuidanceService(harnessService, runner, () => 'Jordan')
+    await modelReplied(bridgeUrl, headers, session.id, project.id)
+
+    const sent = await guidance.send(project, session.id, 'Skip the **old** tests.', 'app')
+
+    // Posted into the live session as a user message, labelled as the person's,
+    // through opencode's prompt_async: a turn in progress is not aborted.
+    const posted = vi
+      .mocked(fetchImpl)
+      .mock.calls.filter(([input]) => String(input).endsWith('/session/oc-session-1/prompt_async'))
+      .map(([, init]) => JSON.parse(String(init?.body)) as { parts: Array<{ text: string }> })
+    expect(posted).toHaveLength(1)
+    expect(posted[0].parts[0].text).toBe(
+      '[Guidance from Jordan, the person you are working for, sent through Nexus]\nSkip the **old** tests.'
+    )
+    expect(sent.deliveredAt).not.toBeNull()
+    expect(harnessService.getState(project).guidance?.[0].deliveredAt).toBe(sent.deliveredAt)
+    expect(await runner.getLiveTranscript(session.id)).toContainEqual(
+      expect.objectContaining({ role: 'user', content: expect.stringContaining('Skip the') })
+    )
+
+    const idle = (id: string) =>
+      fetch(`${bridgeUrl}/event`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          sessionId: session.id,
+          projectId: project.id,
+          event: { id, type: 'session.idle', properties: {} }
+        })
+      })
+
+    // The completion gate behaves exactly as before: its one nudge is still there.
+    await idle('evt_idle_1')
+    expect(runner.isRunning(session.id)).toBe(true)
+    const nudges = sentMessages(fetchImpl).filter((text) => text.includes('Automated message'))
+    expect(nudges).toHaveLength(1)
+    expect(nudges[0]).toContain('continuation 1 of 1')
+
+    await idle('evt_idle_2')
+    expect(runner.isRunning(session.id)).toBe(false)
+    expect(killProcess).toHaveBeenCalledWith(5062)
+    const finished = harnessService
+      .getState(project)
+      .reviewSessions.find((s) => s.id === session.id)
+    expect(finished?.embeddedRuntime?.nudgeCount).toBe(1)
+    expect(finished?.embeddedRuntime?.stopReason).toBe('abandoned')
+
+    // A run that is no longer running is refused plainly.
+    await expect(guidance.send(project, session.id, 'Too late', 'app')).rejects.toThrow(
+      /no longer running/
+    )
   })
 
   it('nudges an agent that edited files but never committed them, naming the uncommitted files', async () => {

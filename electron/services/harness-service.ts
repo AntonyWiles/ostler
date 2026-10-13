@@ -3,6 +3,7 @@ import type {
   HarnessAttachmentFetch,
   HarnessAttachmentGiven,
   HarnessEmbeddedRuntime,
+  HarnessGuidance,
   HarnessMergeReviewWorkspace,
   HumanControlConflict,
   HumanControlReconciliation,
@@ -35,6 +36,8 @@ import * as taskQueue from './harness/task-queue'
 import * as filePresence from './harness/file-presence'
 import * as snapshots from './harness/snapshots'
 import * as questions from './harness/questions'
+import * as guidance from './harness/guidance'
+import type { AgentEventStream } from './agent-events'
 import * as reporting from './harness/reporting'
 import { recentAgentRuns } from './harness/recent-runs'
 import type {
@@ -620,6 +623,45 @@ export class HarnessService {
   /** An agent session blocks itself pending human input. Surfaced as a report alert until answered. */
   askQuestion(project: WatchedProject, sessionId: string, question: string): HarnessQuestion {
     return questions.askQuestion(this.ctx, project, sessionId, question)
+  }
+
+  /**
+   * Sends every state change on to the agent event stream (D41) as events:
+   * runs, questions, the queue and guidance, from whichever path wrote them.
+   */
+  setAgentEventStream(stream: AgentEventStream | null): void {
+    this.ctx.setEventSink(
+      stream
+        ? (projectId, events) => {
+            for (const event of events) stream.publish(projectId, event)
+          }
+        : null
+    )
+  }
+
+  /**
+   * Stores a message from the person for a running run (D41). Refused for a
+   * run that has ended, an empty or over-long message, or one over the rate
+   * cap. Delivery is separate: see `RunGuidanceService`.
+   */
+  addGuidance(
+    project: WatchedProject,
+    sessionId: string,
+    text: string,
+    from: string,
+    via: HarnessGuidance['via']
+  ): HarnessGuidance {
+    return guidance.addGuidance(this.ctx, project, sessionId, text, from, via)
+  }
+
+  /** Marks a message delivered once the embedded runner has posted it into the session. */
+  markGuidanceDelivered(project: WatchedProject, guidanceId: string): HarnessGuidance | null {
+    return guidance.markGuidanceDelivered(this.ctx, project, guidanceId)
+  }
+
+  /** An external agent's waiting messages, marked delivered: each is returned once. */
+  takeUndeliveredGuidance(project: WatchedProject, sessionId: string): HarnessGuidance[] {
+    return guidance.takeUndeliveredGuidance(this.ctx, project, sessionId)
   }
 
   /** A human answers a pending agent question, unblocking the session. */

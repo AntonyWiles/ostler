@@ -369,6 +369,60 @@ export interface HarnessQuestion {
   status: 'pending' | 'answered'
 }
 
+/**
+ * A message the person sent to a running agent run (D41). Kept with the
+ * session in the harness data, so an undelivered one survives a restart.
+ */
+export interface HarnessGuidance {
+  id: string
+  sessionId: string
+  /** Markdown, as the person wrote it. */
+  text: string
+  /** The person's name from Settings, which the agent sees on the message. */
+  from: string
+  /** Where it was sent from: the app, or the automation API on the person's behalf. */
+  via: 'app' | 'automation'
+  sentAt: string
+  /**
+   * When the agent received it: posted into an embedded session, or returned
+   * on an external agent's next read of its session. Null until then.
+   */
+  deliveredAt: string | null
+}
+
+/** What an agent event is about (D41). */
+export type AgentEventType =
+  | 'run.started'
+  | 'run.updated'
+  | 'run.review'
+  | 'run.ended'
+  | 'question.asked'
+  | 'question.answered'
+  | 'task.queued'
+  | 'task.claimed'
+  | 'task.released'
+  | 'blocker.reported'
+  | 'blocker.resolved'
+  | 'guidance.sent'
+  | 'guidance.delivered'
+
+/** One entry of the harness and automation APIs' `GET /events` (D41). */
+export interface AgentEvent {
+  /** Increases with every event; pass the last one seen as `since`. */
+  cursor: number
+  type: AgentEventType
+  at: string
+  projectId: string
+  sessionId?: string
+  taskId?: string
+  questionId?: string
+  guidanceId?: string
+  blockerId?: string
+  workItemId?: string
+  /** A guidance message's text, on guidance.sent only. */
+  text?: string
+}
+
 export interface ProjectAutoDispatchConfig {
   projectId: string
   enabled: boolean
@@ -595,6 +649,8 @@ export interface HarnessProjectState {
   taskQueue: HarnessTask[]
   filePresence: HarnessFilePresence[]
   questions: HarnessQuestion[]
+  /** Messages the person sent to running agents (D41), oldest first. */
+  guidance?: HarnessGuidance[]
   watcherRunning: boolean
   snapshots: HarnessSnapshot[]
   recoveryRecords: HarnessRecoveryRecord[]

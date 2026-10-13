@@ -127,6 +127,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_HARNESS_REPORT, projectId, format),
   answerHarnessQuestion: (projectId, questionId, answer) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ANSWER_QUESTION, projectId, questionId, answer),
+  sendHarnessGuidance: (projectId, sessionId, text) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SEND_GUIDANCE, projectId, sessionId, text),
   regenerateHarnessToken: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, projectId),
   generateAutomationToken: (projectId) =>

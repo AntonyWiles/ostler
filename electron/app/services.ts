@@ -35,6 +35,8 @@ import {
 } from '../services/opencode-runner-service'
 import { DispatcherService } from '../services/dispatcher-service'
 import { AutomationHttpServer } from '../services/automation-http-server'
+import { AgentEventStream } from '../services/agent-events'
+import { RunGuidanceService } from '../services/run-guidance'
 import { PlanningService } from '../services/planning-service'
 import { PeopleService } from '../services/people-service'
 import { AIPlanningService } from '../services/ai-planning-service'
@@ -125,6 +127,9 @@ let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
 let dispatcherService!: DispatcherService
 let automationHttpServer!: AutomationHttpServer
+/** Both APIs' GET /events (D41): one stream, in memory. */
+let agentEvents!: AgentEventStream
+let runGuidance!: RunGuidanceService
 let planningService!: PlanningService
 let peopleService!: PeopleService
 let aiPlanningService!: AIPlanningService
@@ -574,7 +579,8 @@ function registerHandlers(): void {
     getMainWindow: () => mainWindow,
     getProject,
     validateProjectRelativePath,
-    notifyHarnessState
+    notifyHarnessState,
+    runGuidance
   })
 
   registerAiHandlers({
@@ -830,6 +836,16 @@ function recordWorkItemSources(
   })
 }
 
+/** The queued task a blocker's work item was handed to, for its event. */
+function blockerTaskId(workItemId: string): { taskId?: string } {
+  try {
+    const taskId = planningService.getWorkItem(workItemId).linkedHarnessTaskId
+    return taskId ? { taskId } : {}
+  } catch {
+    return {}
+  }
+}
+
 function notifyHarnessState(project: WatchedProject): void {
   harnessService.refreshReport(project)
   notifyHomeIfAttentionChanged(project)
@@ -983,14 +999,22 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
   planningService.setChangedListener(() => notifyHomeChanged())
-  // A blocker reported or resolved anywhere reaches the Overview at once.
-  planningService.setBlockersChangedListener((projectId) =>
+  agentEvents = new AgentEventStream()
+  // A blocker reported or resolved anywhere reaches the Overview at once, and
+  // the agent event stream.
+  planningService.setBlockersChangedListener((projectId, change) => {
     sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
       projectId,
       field: 'planning',
       data: { blockers: true }
     })
-  )
+    agentEvents.publish(projectId, {
+      type: change.kind === 'reported' ? 'blocker.reported' : 'blocker.resolved',
+      blockerId: change.blockerId,
+      workItemId: change.workItemId,
+      ...blockerTaskId(change.workItemId)
+    })
+  })
   const { dueReminders, reminderTime } = configStore.get().notifications
   lastReminderSettings = `${dueReminders}|${reminderTime}`
   homeService = new HomeService({
@@ -1115,6 +1139,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  harnessService.setAgentEventStream(agentEvents)
   reportService = new ReportService({
     planning: planningService,
     listPeople: () => peopleService.list({ includeArchived: true }),
@@ -1215,6 +1240,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     dataDir,
     { taskAttachments: libraryService }
   )
+  runGuidance = new RunGuidanceService(
+    harnessService,
+    openCodeRunnerService,
+    () => peopleService?.getMe()?.name ?? null
+  )
   dispatcherService = new DispatcherService(
     harnessService,
     openCodeRunnerService,
@@ -1248,7 +1278,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     (project) => notifyHarnessState(project),
     dataDir,
     planningService,
-    libraryService
+    libraryService,
+    agentEvents
   )
   automationHttpServer = new AutomationHttpServer(
     () => configStore.getProjects(),
@@ -1381,6 +1412,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         })
         return project.agentSetup ?? { mode: 'auto' }
       }
+    },
+    {
+      events: agentEvents,
+      sendGuidance: (project, sessionId, text) =>
+        runGuidance.send(project, sessionId, text, 'automation')
     }
   )
 
