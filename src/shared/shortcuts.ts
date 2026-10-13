@@ -75,6 +75,7 @@ export const SHORTCUTS = [
   { id: 'sidebar', keys: 'Ctrl+B', group: 'anywhere' },
   { id: 'go-home', keys: 'G then H', group: 'anywhere' },
   { id: 'go-inbox', keys: 'G then I', group: 'anywhere' },
+  { id: 'go-my-work', keys: 'G then M', group: 'anywhere' },
   {
     id: 'focus-search',
     keys: '/',

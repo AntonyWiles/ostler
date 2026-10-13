@@ -8,6 +8,10 @@
       "label": "Inbox",
       "keywords": "notifications, updates, reminders, unread"
     },
+    "myWork": {
+      "label": "My work",
+      "keywords": "assigned, tasks, mine, person, across projects, everything"
+    },
     "search": {
       "label": "Search",
       "keywords": "find, results, comments, decisions, library"
@@ -128,6 +132,7 @@
     "sidebar": "Collapse or expand the sidebar",
     "go-home": "Go to Home",
     "go-inbox": "Go to Inbox",
+    "go-my-work": "Go to My work",
     "focus-search": "Focus the view's search or filter",
     "shortcut-help": "Show keyboard shortcuts",
     "undo": "Undo the last action, while its toast is shown or a task drawer is open",

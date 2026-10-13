@@ -9,6 +9,7 @@ import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navig
 import {
   homePath,
   inboxPath,
+  myWorkPath,
   parseAppPath,
   projectPath,
   helpPath,
@@ -76,6 +77,7 @@ export function Sidebar({
   const destination = (id: GlobalViewId): string => {
     if (id === 'home') return homePath()
     if (id === 'inbox') return inboxPath()
+    if (id === 'my-work') return myWorkPath()
     if (id === 'settings') return settingsPath()
     if (id === 'search') return searchPath()
     if (id === 'help') return helpPath()
@@ -84,6 +86,7 @@ export function Sidebar({
   const isActive = (id: GlobalViewId): boolean =>
     (id === 'home' && here?.kind === 'home') ||
     (id === 'inbox' && here?.kind === 'inbox') ||
+    (id === 'my-work' && here?.kind === 'my-work') ||
     (id === 'settings' && here?.kind === 'settings') ||
     (id === 'agents' && here?.kind === 'project' && here.view === 'agents')
 

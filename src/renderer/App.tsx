@@ -27,6 +27,7 @@ const UiGallery = import.meta.env.DEV
 // when first opened (P9.1). Settings and the user guide are the big ones.
 const SettingsView = lazyNamed(() => import('./views/SettingsView'), 'SettingsView')
 const InboxView = lazyNamed(() => import('./views/inbox/InboxView'), 'InboxView')
+const MyWorkView = lazyNamed(() => import('./views/my-work/MyWorkView'), 'MyWorkView')
 const SearchView = lazyNamed(() => import('./views/search/SearchView'), 'SearchView')
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
 
@@ -78,6 +79,14 @@ export function App() {
                                   element={
                                     <Page>
                                       <InboxView />
+                                    </Page>
+                                  }
+                                />
+                                <Route
+                                  path="my-work"
+                                  element={
+                                    <Page>
+                                      <MyWorkView />
                                     </Page>
                                   }
                                 />
