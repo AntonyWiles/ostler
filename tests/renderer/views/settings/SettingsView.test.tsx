@@ -2,16 +2,42 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RendererConfig, RendererConfigUpdate, Result } from '@shared/nexus-api'
+import type {
+  RendererConfig,
+  RendererConfigUpdate,
+  RendererProject,
+  Result
+} from '@shared/nexus-api'
 import { SettingsView } from '@renderer/views/SettingsView'
 import { FeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { getModelOptions } from '@renderer/views/settings/model-options'
 import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
 
+const nexus = vi.hoisted(() => ({ projects: [] as RendererProject[] }))
 vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], refreshProjects: async () => {}, watcherStatus: null })
+  useNexus: () => ({
+    projects: nexus.projects,
+    refreshProjects: async () => {},
+    watcherStatus: null
+  })
 }))
+
+const garden: RendererProject = {
+  id: 'p1',
+  name: 'Garden',
+  path: null,
+  color: '#3b82f6',
+  enabled: true,
+  customIgnorePatterns: [],
+  notes: '',
+  tags: [],
+  addedAt: 0,
+  lastActivity: null,
+  hasAutomationToken: false,
+  aiAccess: true,
+  aiProfile: 'auto'
+}
 
 let config: RendererConfig
 let updateConfig: ReturnType<typeof vi.fn>
@@ -87,6 +113,7 @@ const heading = (name: string) => screen.findByRole('heading', { level: 2, name 
 describe('SettingsView', () => {
   beforeEach(() => {
     config = structuredClone(RENDERER_DEFAULT_CONFIG)
+    nexus.projects = []
     install()
   })
 
@@ -195,6 +222,23 @@ describe('SettingsView', () => {
     )
     expect(await screen.findByRole('heading', { name: 'Automation API' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Built-in agent' })).toBeInTheDocument()
+  })
+
+  it('Agents lists a project without a folder and offers only its automation token', async () => {
+    config = merge(config, { harness: { enabled: true }, automationApi: { enabled: true } })
+    nexus.projects = [garden]
+    const getHarnessState = vi.fn()
+    install({ getHarnessState })
+    renderSettings('agents')
+    await heading('Agents')
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveDisplayValue('Garden')
+    expect(screen.getByRole('button', { name: 'Create automation token' })).toBeInTheDocument()
+    expect(screen.getByText(/Link a folder to a project/)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Connect an agent yourself' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Health/ })).not.toBeInTheDocument()
+    expect(getHarnessState).not.toHaveBeenCalled()
   })
 
   it('Agents shows the refusal and stays on while agent work is in flight', async () => {
