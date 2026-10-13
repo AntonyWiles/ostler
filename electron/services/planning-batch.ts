@@ -183,7 +183,15 @@ function planRows(
   }
 
   const ordered = [...created.entries()].sort(([left], [right]) => left - right)
-  return { created: ordered.map(([, item]) => item), errors }
+  // Made parents and dependencies first; shown in the order the rows were listed.
+  const keys = service.keepListedOrder(
+    projectId,
+    ordered.map(([, item]) => item.id)
+  )
+  return {
+    created: ordered.map(([, item], index) => ({ ...item, orderKey: keys[index] })),
+    errors
+  }
 }
 
 /**

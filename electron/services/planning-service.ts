@@ -22,6 +22,7 @@ import type {
   PlanningWipLimits,
   PlanningWorkItem,
   PlanningWorkItemOrigin,
+  PlanningWorkItemPlacement,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
   PlanningRefusedField,
@@ -70,6 +71,7 @@ import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
+import { PlanningOrder, type OrderPlacement } from './planning-order'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -138,6 +140,7 @@ interface WorkItemRow {
   verification_notes: string
   created_at: number
   updated_at: number
+  order_key?: string
   archived_at: number | null
   deleted_at: number | null
   recurred_to_id?: string | null
@@ -224,6 +227,8 @@ export class PlanningService {
   private readonly workflows: PlanningWorkflowService
   private readonly people: PeopleRepository
   private readonly activity: PlanningActivity
+  /** The manual order (D31): every task's place among the project's tasks. */
+  private readonly order: PlanningOrder
   readonly reminders: PlanningReminders
   /** Content search (P5.7), kept at each write point below. */
   readonly search: SearchService
@@ -250,6 +255,7 @@ export class PlanningService {
     this.workflows = new PlanningWorkflowService(this)
     this.people = new PeopleRepository(this.db)
     this.activity = new PlanningActivity(this.db, this.people)
+    this.order = new PlanningOrder(this.db)
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)
@@ -726,7 +732,7 @@ export class PlanningService {
     this.requireProject(projectId)
     const rows = this.db
       .prepare(
-        `SELECT * FROM planning_work_items WHERE project_id = ? AND ${where} ORDER BY updated_at DESC`
+        `SELECT * FROM planning_work_items WHERE project_id = ? AND ${where} ORDER BY order_key`
       )
       .all(projectId) as WorkItemRow[]
     const dependencies = this.dependenciesForProject(projectId)
@@ -856,7 +862,8 @@ export class PlanningService {
       archivedAt: null,
       deletedAt: null,
       recurring: false,
-      importBatchId
+      importBatchId,
+      orderKey: ''
     }
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     onField('dependencyIds', () =>
@@ -866,6 +873,8 @@ export class PlanningService {
       })
     )
     const insert = this.db.transaction(() => {
+      // A new task goes to the end: the order is the person's, not the clock's.
+      item.orderKey = this.order.nextKey(projectId)
       this.db
         .prepare(
           `INSERT INTO planning_work_items
@@ -874,8 +883,8 @@ export class PlanningService {
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
-             import_batch_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             import_batch_id, order_key)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -908,7 +917,8 @@ export class PlanningService {
           item.verificationNotes,
           item.createdAt,
           item.updatedAt,
-          importBatchId
+          importBatchId,
+          item.orderKey
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
@@ -919,6 +929,71 @@ export class PlanningService {
     insert()
     this.changed(projectId)
     return item
+  }
+
+  /**
+   * Moves a task in the manual order (D31): before or after another task of
+   * the project, or to the start or end of a status. With `status`, the task
+   * also moves to that status, through `updateWorkItem` like any status
+   * change. Writes the task's own row only; nothing else moves, and
+   * `updatedAt` stays, since a new place is not an edit.
+   */
+  moveWorkItemInOrder(
+    workItemId: string,
+    placement: PlanningWorkItemPlacement,
+    actor: PlanningActor
+  ): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    this.activity.requireActor(actor)
+    const target = this.orderPlacement(current, placement)
+    const status =
+      placement.status === undefined
+        ? undefined
+        : this.enumValue(placement.status, WORK_ITEM_STATUSES, 'work item status')
+    let item = current
+    this.db.transaction(() => {
+      if (status !== undefined && status !== current.status)
+        item = this.updateWorkItem(workItemId, { status }, actor)
+      item = { ...item, orderKey: this.order.place(current.projectId, workItemId, target) }
+    })()
+    this.changed(current.projectId)
+    return item
+  }
+
+  /**
+   * Puts these tasks at the end of their project in the order given: a plan
+   * or a project file creates parents and dependencies first, and this keeps
+   * the order its tasks were listed in.
+   */
+  keepListedOrder(projectId: string, workItemIds: string[]): string[] {
+    return this.order.appendInOrder(projectId, workItemIds)
+  }
+
+  private orderPlacement(
+    item: PlanningWorkItem,
+    placement: PlanningWorkItemPlacement
+  ): OrderPlacement {
+    const anchors = [placement.beforeId, placement.afterId, placement.position].filter(
+      (value) => value !== undefined
+    )
+    if (anchors.length !== 1) throw new Refusal(t('errors:planningService.placementNeedsOneAnchor'))
+    const anchorId = placement.beforeId ?? placement.afterId
+    if (anchorId !== undefined) {
+      if (typeof anchorId !== 'string' || anchorId === item.id)
+        throw new Refusal(t('errors:planningService.placementAnchorInvalid'))
+      this.requireWorkItemForProject(anchorId, item.projectId)
+      return placement.beforeId !== undefined ? { beforeId: anchorId } : { afterId: anchorId }
+    }
+    if (placement.position !== 'start' && placement.position !== 'end')
+      throw new Refusal(t('errors:planningService.placementPositionInvalid'))
+    return {
+      position: placement.position,
+      status:
+        placement.status === undefined
+          ? item.status
+          : this.enumValue(placement.status, WORK_ITEM_STATUSES, 'work item status')
+    }
   }
 
   /** `actor` is the human who approved the draft, with the draft's id. */
@@ -2371,7 +2446,8 @@ export class PlanningService {
       archivedAt: row.archived_at ?? null,
       deletedAt: row.deleted_at ?? null,
       recurring,
-      importBatchId: row.import_batch_id ?? null
+      importBatchId: row.import_batch_id ?? null,
+      orderKey: row.order_key ?? ''
     }
   }
 
