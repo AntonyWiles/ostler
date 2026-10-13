@@ -24,6 +24,7 @@ import {
 import { toRendererProject, toRendererSession } from '@shared/renderer-config'
 import { describeProjectSetup } from '../services/harness/workspace-setup'
 import { t } from '@shared/i18n'
+import { validateAgentRunChoice, validateRunAgainChoice } from '../services/agent-run-model'
 import type { RunGuidanceService } from '../services/run-guidance'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
@@ -144,14 +145,26 @@ export function registerHarnessHandlers({
   mutatingIpc(
     IPC_CHANNELS.HARNESS_ADD_TASK,
     // Backed by a work item like every other task, so it shows on the Board.
-    (project, title: string, details: string, priority: PlanningPriority = 'medium') =>
-      queueNewTask(
+    async (
+      project,
+      title: string,
+      details: string,
+      priority: PlanningPriority = 'medium',
+      runChoice?: unknown
+    ) => {
+      // Checked before the work item is made, so a refused model leaves nothing.
+      const choice =
+        runChoice !== undefined && runChoice !== null
+          ? await validateAgentRunChoice(configStore.get(), project, runChoice)
+          : undefined
+      return queueNewTask(
         planningService,
         harnessService,
         project,
-        { title, details, priority },
+        { title, details, priority, runChoice: choice },
         planningService.humanActor()
       ).task
+    }
   )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_UPDATE_TASK,
@@ -402,12 +415,20 @@ export function registerHarnessHandlers({
   )
   mutatingIpc(
     IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
-    (
+    async (
       project,
       sessionId: string,
       reason: string,
-      disposition: HarnessTaskRejection['disposition']
-    ) => harnessService.rejectSessionWorkspace(project, sessionId, reason, disposition)
+      disposition: HarnessTaskRejection['disposition'],
+      runAgainWith?: unknown
+    ) =>
+      harnessService.rejectSessionWorkspace(
+        project,
+        sessionId,
+        reason,
+        disposition,
+        await validateRunAgainChoice(configStore.get(), project, disposition, runAgainWith)
+      )
   )
   projectIpc(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, (project, sessionId: string) =>
     harnessService.prepareMergeReview(project, sessionId)
@@ -438,6 +459,15 @@ export function registerHarnessHandlers({
   )
   mutatingIpc(IPC_CHANNELS.HARNESS_SET_TASK_HOLD, (project, taskId: string, hold: boolean) =>
     harnessService.setTaskHold(project, taskId, hold)
+  )
+  mutatingIpc(
+    IPC_CHANNELS.HARNESS_SET_TASK_RUN_MODEL,
+    async (project, taskId: string, choice: unknown) =>
+      harnessService.setTaskRunModel(
+        project,
+        taskId,
+        await validateAgentRunChoice(configStore.get(), project, choice)
+      )
   )
   projectIpc(IPC_CHANNELS.HARNESS_GET_SESSION_TRANSCRIPT, async (project, sessionId: string) => {
     const live = await openCodeRunnerService?.getLiveTranscript(sessionId)

@@ -53,6 +53,8 @@ import {
 } from '../services/ai-project-boundary'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import { t } from '@shared/i18n'
+import type { AgentRunChoice } from '@shared/agent-model'
+import { validateAgentRunChoice } from '../services/agent-run-model'
 export interface PlanningHandlerDependencies {
   configStore: ConfigStore
   database: EventDatabase
@@ -64,7 +66,7 @@ export interface PlanningHandlerDependencies {
   queueWorkItemForHarness(
     project: WatchedProject,
     workItemId: string,
-    options?: { allowUnmetDependencies?: boolean }
+    options?: { allowUnmetDependencies?: boolean; runChoice?: AgentRunChoice }
   ): {
     workItem: PlanningWorkItem
     task: HarnessTask
@@ -436,10 +438,18 @@ export function registerPlanningHandlers({
         )
       })
   )
-  mutatingIpc(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, (project, workItemId: string) =>
-    // Queuing is not starting: work joins the queue now and every claim path
-    // re-checks its dependencies before an agent is given it.
-    queueWorkItemForHarness(project, workItemId, { allowUnmetDependencies: true })
+  mutatingIpc(
+    IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,
+    async (project, workItemId: string, runChoice?: unknown) =>
+      // Queuing is not starting: work joins the queue now and every claim path
+      // re-checks its dependencies before an agent is given it. A model chosen
+      // for this run is checked as the automation API checks it (D42).
+      queueWorkItemForHarness(project, workItemId, {
+        allowUnmetDependencies: true,
+        ...(runChoice !== undefined && runChoice !== null
+          ? { runChoice: await validateAgentRunChoice(configStore.get(), project, runChoice) }
+          : {})
+      })
   )
   mutatingIpc(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS, (project, workItemIds: string[]) => {
     const projectId = project.id

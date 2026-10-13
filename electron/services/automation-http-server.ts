@@ -4,6 +4,7 @@ import { Readable, Writable } from 'stream'
 import { pipeline } from 'stream/promises'
 import { join } from 'path'
 import type {
+  NexusConfig,
   UpdatePlanningColumnSettingsInput,
   CreateLibraryItemInput,
   CreatePlanningGoalInput,
@@ -68,6 +69,8 @@ import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planni
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
+import { validateAgentRunChoice, validateRunAgainChoice } from './agent-run-model'
+import type { AgentRunChoice } from '@shared/agent-model'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
 import { splitGoal } from './goal-split'
 import { batchRowsFrom, checkWorkItemBatch, createWorkItemBatch } from './planning-batch'
@@ -147,12 +150,17 @@ export interface AutomationAuditEntry {
   origin: 'automation-api'
 }
 
+/** How a run's model is chosen over this API (D42), said once for every route that takes one. */
+const RUN_CHOICE_RULE =
+  "model and effort choose the built-in agent's model for this run (D42): model is one the app offers for the provider in effect (Settings › Agents, or the project's override), effort is minimal, low, medium, high, xhigh or max and is checked with the model's provider as Settings checks it; \"\" or left out is the default (the project's, else Settings'). A refused choice is HTTP 400. External agents choose their own model; a model on a task applies only if the built-in agent runs it."
+
 const AUTO_DISPATCH_FIELDS = [
   'enabled',
   'maxConcurrentEmbeddedSessions',
   'aiOverrideEnabled',
   'defaultProvider',
   'defaultModel',
+  'defaultEffort',
   'autoQueueReadyWork',
   'autoAcceptNoChangeSessions',
   'autoArchiveDoneAfterDays'
@@ -203,7 +211,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/auto-dispatch',
     description:
-      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, auto-queue Ready work, auto-close no-change sessions, project AI override, and auto-archive days.',
+      "Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, auto-queue Ready work, auto-close no-change sessions, the project's own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), and auto-archive days.",
     response: '{ ok: true, value: ProjectAutoDispatchConfig }'
   },
   {
@@ -212,7 +220,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'Change any of those settings, as Settings does; dispatch is re-evaluated immediately. Note: maxConcurrentEmbeddedSessions 0 means no embedded sessions start, so set it to 1 or more when enabling.',
     request:
-      'JSON body with any of { enabled, maxConcurrentEmbeddedSessions, autoQueueReadyWork, autoAcceptNoChangeSessions, aiOverrideEnabled, defaultProvider, defaultModel, autoArchiveDoneAfterDays }.',
+      'JSON body with any of { enabled, maxConcurrentEmbeddedSessions, autoQueueReadyWork, autoAcceptNoChangeSessions, aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort, autoArchiveDoneAfterDays }. defaultEffort is "" (the provider default) or an effort level.',
     response: '{ ok: true, value: ProjectAutoDispatchConfig }',
     exampleBody: { enabled: true, maxConcurrentEmbeddedSessions: 1 }
   },
@@ -227,7 +235,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/tasks',
     description:
       'Queue a task for an agent. Every task is a planning work item, so it shows on the Board: pass workItemId to queue an existing item, or a title to create a Ready work item and queue it in one step. Work whose dependencies are not done can be queued: the task waits (waitingOnDependencies) until every dependency is merged, so a whole plan can be queued at once. The agent always gets the current text of its work item, so edit the item rather than re-queueing. GET /work-items reports the Board column of each item (Ready while queued, Active while an agent has it, Review until merged, Done after).',
-    request: 'JSON body: { workItemId } or { title, description?/details?, priority? }.',
+    request: `JSON body: { workItemId } or { title, description?/details?, priority? }, either with model? and effort?. ${RUN_CHOICE_RULE} The task returns them as model and effort; a run returns what it used as embeddedRuntime.model and embeddedRuntime.effort on GET /sessions.`,
     response: '{ ok: true, value: HarnessTask }',
     exampleBody: {
       title: 'Review the release notes',
@@ -250,6 +258,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: 'JSON body: { priority: "low" | "medium" | "high" | "critical" }.',
     response: '{ ok: true, value: HarnessTask }',
     exampleBody: { priority: 'high' }
+  },
+  {
+    method: 'PATCH',
+    path: '/tasks/:taskId/model',
+    description:
+      "Change the model and effort for a queued task's run, as the app's queue card does. Only while the task waits in the queue: once a run has taken it, the run's model is fixed and this is refused (HTTP 400).",
+    request: `JSON body: { model?, effort? }. ${RUN_CHOICE_RULE} Send both as "" to go back to the default.`,
+    response: '{ ok: true, value: HarnessTask }',
+    exampleBody: { model: 'claude-haiku-5-5', effort: '' }
   },
   {
     method: 'POST',
@@ -319,7 +336,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/sessions/:sessionId/reject',
     description:
       'Reject a review session with a reason recorded on the task. disposition: "retry" re-queues it, "rework" cancels the queue entry, "hold" keeps it queued but held. Defaults to "retry".',
-    request: 'JSON body: { reason: string, disposition?: "retry" | "rework" | "hold" }.',
+    request: `JSON body: { reason: string, disposition?: "retry" | "rework" | "hold", model?, effort? }. model and effort are the app's "Run again with…": with "retry" only, they set the next run's model. ${RUN_CHOICE_RULE}`,
     response: '{ ok: true, value: HarnessSession }',
     exampleBody: { reason: 'Tests for the parser are missing.', disposition: 'retry' }
   },
@@ -1325,6 +1342,11 @@ export class AutomationHttpServer {
    * screens that show it are hidden.
    */
   agentsOn: () => boolean = () => true
+  /**
+   * The settings a model chosen for a run is checked against (D42), exactly as
+   * the app checks it; main sets it. Unset, choosing a model is refused.
+   */
+  getConfig: (() => NexusConfig) | null = null
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
@@ -1713,11 +1735,15 @@ export class AutomationHttpServer {
           // merge. Refusing that here alone meant an API driver could not queue
           // a plan, only poll and queue each item as the one before it merged.
           const workItemId = typeof body?.workItemId === 'string' ? body.workItemId : null
+          // Checked before anything is queued or created, so a refused model
+          // leaves nothing behind.
+          const runChoice = await this.runChoiceFrom(project, body)
           value = (
             workItemId
               ? queueWorkItemForHarness(this.planning, this.harness, project, workItemId, {
                   allowUnmetDependencies: true,
-                  attachments: this.agentAttachmentsFor(project.id, workItemId)
+                  attachments: this.agentAttachmentsFor(project.id, workItemId),
+                  runChoice
                 })
               : queueNewTask(
                   this.planning,
@@ -1726,7 +1752,8 @@ export class AutomationHttpServer {
                   {
                     title: body.title as string,
                     details: (body.description ?? body.details ?? '') as string,
-                    priority: (body.priority ?? 'medium') as PlanningPriority
+                    priority: (body.priority ?? 'medium') as PlanningPriority,
+                    runChoice
                   },
                   AUTOMATION_ACTOR
                 )
@@ -1748,6 +1775,12 @@ export class AutomationHttpServer {
           if (!this.startEmbeddedTask) throw new Error('Embedded runner unavailable')
           requireProjectFolder(project, 'Starting an agent session')
           value = await this.startEmbeddedTask(project, id)
+        } else if (req.method === 'PATCH' && id && action === 'model') {
+          value = this.harness.setTaskRunModel(
+            project,
+            id,
+            await validateAgentRunChoice(this.requireConfig(), project, body)
+          )
         } else if (req.method === 'POST' && id && action === 'hold') {
           if (typeof body.hold !== 'boolean') throw new Refusal('hold must be true or false')
           value = this.harness.setTaskHold(project, id, body.hold)
@@ -1837,7 +1870,20 @@ export class AutomationHttpServer {
             const disposition = body?.disposition ?? 'retry'
             if (disposition !== 'retry' && disposition !== 'rework' && disposition !== 'hold')
               throw new Refusal('disposition must be "retry", "rework", or "hold"')
-            value = await this.harness.rejectSessionWorkspace(project, id, reason, disposition)
+            const runAgainWith =
+              body?.model !== undefined || body?.effort !== undefined
+                ? await validateRunAgainChoice(this.requireConfig(), project, disposition, {
+                    model: body.model,
+                    effort: body.effort
+                  })
+                : undefined
+            value = await this.harness.rejectSessionWorkspace(
+              project,
+              id,
+              reason,
+              disposition,
+              runAgainWith
+            )
           }
           this.recordMutation(
             project,
@@ -2773,6 +2819,23 @@ export class AutomationHttpServer {
   }
 
   /** A work item's agent-visible attachments for its task text; queueing reports any bad id itself. */
+  private requireConfig(): NexusConfig {
+    if (!this.getConfig) throw new Error('Agent settings unavailable')
+    return this.getConfig()
+  }
+
+  /** A run's model and effort from a queueing body (D42), or none when it names neither. */
+  private async runChoiceFrom(
+    project: WatchedProject,
+    body: Record<string, unknown> | undefined
+  ): Promise<AgentRunChoice | undefined> {
+    if (body?.model === undefined && body?.effort === undefined) return undefined
+    return validateAgentRunChoice(this.requireConfig(), project, {
+      model: body.model,
+      effort: body.effort
+    })
+  }
+
   private agentAttachmentsFor(projectId: string, workItemId: string): WorkItemAttachment[] {
     try {
       return this.library?.service.agentAttachments(projectId, workItemId).given ?? []

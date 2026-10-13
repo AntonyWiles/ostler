@@ -13,6 +13,14 @@ import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { GettingStartedService } from '../../electron/services/getting-started-service'
 import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
+import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+
+// Choosing a run's model asks the provider which efforts the model takes, as
+// Settings does. Here the provider says: low and high, never anything else.
+vi.mock('../../electron/services/ai-access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../electron/services/ai-access')>()),
+  aiModelEffortSupport: async () => ({ levels: ['low', 'high'], source: 'listing' })
+}))
 
 const PORT = 18935
 
@@ -913,6 +921,80 @@ describe('automation-http-server.ts task queue routes', () => {
       'embedded'
     )
     expect(embeddedStarts).toEqual([task.id])
+  })
+
+  it("queues with the run's model and effort, checked as the app checks them (D42)", async () => {
+    const config: NexusConfig = {
+      ...DEFAULT_CONFIG,
+      ai: { ...DEFAULT_CONFIG.ai, provider: 'anthropic', model: 'claude-sonnet-5-5' }
+    }
+    server.getConfig = () => config
+    const tasks = `/automation/${project.id}/tasks`
+
+    const added = await call('POST', tasks, {
+      title: 'Rename a file',
+      model: 'claude-haiku-5-5',
+      effort: 'low'
+    })
+    expect(added.status).toBe(200)
+    const task = (await json<{ value: { id: string; model: string; effort: string } }>(added)).value
+    expect(task).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' })
+    const listed = (
+      await json<{ value: { id: string; model?: string }[] }>(await call('GET', tasks))
+    ).value
+    expect(listed.find((entry) => entry.id === task.id)).toMatchObject({
+      model: 'claude-haiku-5-5',
+      effort: 'low'
+    })
+
+    // Refused before anything is created: no work item is left behind.
+    const before = planning.listWorkItems(project.id).length
+    const wrongModel = await call('POST', tasks, { title: 'Hard work', model: 'gpt-5' })
+    expect(wrongModel.status).toBe(400)
+    expect((await json<{ error: string }>(wrongModel)).error).toBe(
+      '"gpt-5" is not a model Settings offers for anthropic.'
+    )
+    const wrongEffort = await call('POST', tasks, {
+      title: 'Hard work',
+      model: 'claude-opus-5-5',
+      effort: 'max'
+    })
+    expect(wrongEffort.status).toBe(400)
+    expect((await json<{ error: string }>(wrongEffort)).error).toBe(
+      'claude-opus-5-5 does not take the effort "max".'
+    )
+    expect(planning.listWorkItems(project.id)).toHaveLength(before)
+
+    // Changed while it waits, back to the default.
+    const changed = await call('PATCH', `${tasks}/${task.id}/model`, { model: '', effort: '' })
+    expect(changed.status).toBe(200)
+    const cleared = (await json<{ value: { model?: string; effort?: string } }>(changed)).value
+    expect(cleared.model).toBeUndefined()
+    expect(cleared.effort).toBeUndefined()
+
+    // Not once an agent has taken it.
+    const session = await harness.startSession(project, 'Agent', '')
+    harness.updateTask(project, task.id, 'claim', session.id)
+    const late = await call('PATCH', `${tasks}/${task.id}/model`, { model: 'claude-opus-5-5' })
+    expect(late.status).toBe(400)
+    expect((await json<{ error: string }>(late)).error).toMatch(/already started/)
+
+    // "Run again with…" names a model only when the task goes back to the queue.
+    const held = await call('POST', `/automation/${project.id}/sessions/${session.id}/reject`, {
+      reason: 'Too slow',
+      disposition: 'hold',
+      model: 'claude-opus-5-5'
+    })
+    expect(held.status).toBe(400)
+
+    const help = (
+      await json<{ value: { routes: { method: string; path: string }[] } }>(
+        await call('GET', `/automation/${project.id}/help`)
+      )
+    ).value.routes
+    expect(help).toContainEqual(
+      expect.objectContaining({ method: 'PATCH', path: '/tasks/:taskId/model' })
+    )
   })
 
   afterEach(() => {
