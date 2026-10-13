@@ -12,6 +12,7 @@ import {
 } from '../../electron/services/database/migrations'
 
 const EXPECTED_TABLES = [
+  'agent_runs',
   'ai_conversations',
   'git_events',
   'harness_events',
@@ -623,6 +624,34 @@ describe('migrateNexusDatabase', () => {
       expect(
         db.prepare('SELECT name, weekly_capacity_hours, working_days FROM people').all()
       ).toEqual([{ name: 'Ada', weekly_capacity_hours: null, working_days: 31 }])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds the run history to a version 14 database, keeping its tasks (R5.3)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 14))
+    const old = new Database(dbPath)
+    old
+      .prepare(
+        "INSERT INTO people (id, name, initials, color, is_me, created_at, updated_at) VALUES ('a', 'Ada', '', '#123456', 1, 1, 1)"
+      )
+      .run()
+    old.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(14)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT name FROM people').all()).toEqual([{ name: 'Ada' }])
+      db.prepare(
+        `INSERT INTO agent_runs (session_id, project_id, provenance, started_at, ended_at, outcome,
+           ended_as, updated_at) VALUES ('s1', 'p1', 'embedded', 1, 2, 'in_review', 'in_review', 2)`
+      ).run()
+      expect(
+        db.prepare('SELECT session_id, usage_reported, commits FROM agent_runs').all()
+      ).toEqual([{ session_id: 's1', usage_reported: 0, commits: null }])
     } finally {
       db.close()
     }

@@ -18,6 +18,7 @@ import { customFields } from './0011-custom-fields'
 import { timeEntries } from './0012-time-entries'
 import { boardColumns } from './0013-board-columns'
 import { peopleCapacity } from './0014-people-capacity'
+import { agentRuns } from './0015-agent-runs'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -37,7 +38,8 @@ export const MIGRATIONS: readonly Migration[] = [
   customFields,
   timeEntries,
   boardColumns,
-  peopleCapacity
+  peopleCapacity,
+  agentRuns
 ]
 
 /** The schema version this build writes. */
