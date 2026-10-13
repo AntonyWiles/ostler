@@ -219,6 +219,15 @@ function onField<T>(field: PlanningRefusedField, check: () => T): T {
   }
 }
 
+/** Which blocker changed, and how: the agent event stream's blocker events (D41). */
+export interface BlockerChange {
+  kind: 'reported' | 'resolved'
+  blockerId: string
+  workItemId: string
+}
+
+export type BlockersChangedListener = (projectId: string, change: BlockerChange) => void
+
 export class PlanningService {
   private readonly db: Database.Database
   private readonly workflows: PlanningWorkflowService
@@ -272,21 +281,21 @@ export class PlanningService {
     this.changedListener = listener
   }
 
-  private blockersChangedListener: ((projectId: string) => void) | null = null
+  private blockersChangedListener: BlockersChangedListener | null = null
 
   /**
    * Called after a blocker is reported or resolved, from any surface (the
    * app, the harness API, the automation API), so the Overview's Blockers
    * panel updates as it happens instead of on a timer.
    */
-  setBlockersChangedListener(listener: ((projectId: string) => void) | null): void {
+  setBlockersChangedListener(listener: BlockersChangedListener | null): void {
     this.blockersChangedListener = listener
   }
 
-  private blockersChanged(projectId: string): void {
+  private blockersChanged(projectId: string, change: BlockerChange): void {
     this.changed(projectId)
     try {
-      this.blockersChangedListener?.(projectId)
+      this.blockersChangedListener?.(projectId, change)
     } catch (error) {
       console.error('Blocker change listener failed:', error)
     }
@@ -1353,7 +1362,11 @@ export class PlanningService {
         blocker.resolvedAt,
         blocker.resolvedBy
       )
-    this.blockersChanged(item.projectId)
+    this.blockersChanged(item.projectId, {
+      kind: 'reported',
+      blockerId: blocker.id,
+      workItemId: blocker.workItemId
+    })
     return blocker
   }
 
@@ -1379,7 +1392,11 @@ export class PlanningService {
          WHERE id = ?`
       )
       .run(resolutionChoice, resolutionNote, resolvedAt, resolvedBy.trim().slice(0, 200), blockerId)
-    this.blockersChanged(this.requireWorkItem(current.workItemId).projectId)
+    this.blockersChanged(this.requireWorkItem(current.workItemId).projectId, {
+      kind: 'resolved',
+      blockerId,
+      workItemId: current.workItemId
+    })
     return {
       ...current,
       status: 'resolved',
