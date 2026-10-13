@@ -298,7 +298,15 @@ describe('PlanningCard custom fields (R2.2)', () => {
       position: 0,
       createdAt: 0
     },
-    { id: 'f-cost', projectId: 'p1', name: 'Cost', type: 'number' as const, options: [], position: 1, createdAt: 0 }
+    {
+      id: 'f-cost',
+      projectId: 'p1',
+      name: 'Cost',
+      type: 'number' as const,
+      options: [],
+      position: 1,
+      createdAt: 0
+    }
   ]
 
   it('shows no fields until the person chooses some', () => {

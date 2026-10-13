@@ -69,8 +69,7 @@ export interface CsvImportOptions {
 
 /** Where a CSV column's values go among custom fields (R2.2). */
 export type CsvFieldTarget =
-  | { fieldId: string }
-  | { create: { name: string; type: PlanningFieldType } }
+  { fieldId: string } | { create: { name: string; type: PlanningFieldType } }
 
 /** A column no task field uses, and the custom field it fills, if any. */
 export interface CsvCustomColumn {
