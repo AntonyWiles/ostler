@@ -15,6 +15,7 @@ import { ChevronRight, Icon, RefreshCw } from '../../ui/icons'
 import { transcriptEntryKind, TRANSCRIPT_KIND_LABEL } from './transcript-entry'
 import './LiveTranscriptModal.css'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
+import { SendGuidanceButton } from './SendGuidance'
 import { t } from '@shared/i18n'
 import { formatNumber, formatTime } from '@shared/format'
 
@@ -147,6 +148,7 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
               entrieCount: entries.length
             })}
           </span>
+          <SendGuidanceButton projectId={projectId} session={session} size="md" />
           <Button variant="secondary" onClick={onClose}>
             {t('agents:liveTranscriptModal.close')}
           </Button>

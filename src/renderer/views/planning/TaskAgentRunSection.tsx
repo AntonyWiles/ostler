@@ -8,6 +8,7 @@ import { Copy } from '../../ui/icons'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { SendGuidanceButton } from './SendGuidance'
 import { t } from '@shared/i18n'
 import { Trans } from '../../i18n/Trans'
 
@@ -82,6 +83,16 @@ export function TaskAgentRunSection({
           <Button size="sm" variant="secondary" onClick={() => setReportOpen(true)}>
             {t('agents:taskAgentRunSection.viewReport')}
           </Button>
+        </div>
+      )}
+
+      {session && session.status !== 'done' && (
+        <div className="task-drawer__panel task-drawer__panel--row">
+          <div>
+            <strong>{t('agents:taskAgentRunSection.messageAgent')}</strong>
+            <p className="task-drawer__muted">{t('agents:taskAgentRunSection.messageAgentHint')}</p>
+          </div>
+          <SendGuidanceButton projectId={ws.projectId} session={session} runTitle={item.title} />
         </div>
       )}
 
