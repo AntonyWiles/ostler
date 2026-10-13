@@ -447,6 +447,51 @@ describe('harness-http-server.ts', () => {
     expect(state.reviewSessions[0].workspace).not.toBeNull()
   })
 
+  it('keeps the token usage an agent reports with its completion, marked as reported (R5.3)', async () => {
+    fs.writeFileSync(path.join(project.path!, 'README.md'), '# HTTP test\n')
+    const git = simpleGit(project.path!)
+    await git.init()
+    await git.addConfig('user.email', 'test@example.com')
+    await git.addConfig('user.name', 'Test')
+    await git.add('.')
+    await git.commit('initial commit')
+    const task = harnessService.addTask(project, 'Reported usage', 'Report tokens')
+    const session = await harnessService.startSessionForTask(project, task.id)
+    const worktree = simpleGit(session.workspace!.worktreePath)
+    await worktree.addConfig('user.email', 'agent@example.com')
+    await worktree.addConfig('user.name', 'Agent')
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'README.md'), '# Agent work\n')
+    await worktree.add('.')
+    await worktree.commit('agent change')
+
+    const res = await call(
+      'POST',
+      `/harness/${project.id}/tasks/${task.id}/complete`,
+      {
+        sessionId: session.id,
+        report: {
+          filesChanged: ['README.md'],
+          summary: 'Done.',
+          usage: { inputTokens: 1200, outputTokens: 300, model: 'gpt-5', extra: 'ignored' }
+        }
+      },
+      session.token
+    )
+
+    expect(res.status).toBe(200)
+    const state = harnessService.getState(project)
+    expect(state.taskQueue.find((item) => item.id === task.id)?.report?.usage).toEqual({
+      inputTokens: 1200,
+      outputTokens: 300,
+      model: 'gpt-5'
+    })
+    const history = await harnessService.getRunHistory(project)
+    expect(history.runs).toMatchObject([
+      { sessionId: session.id, inputTokens: 1200, outputTokens: 300, usageReported: true }
+    ])
+    expect(history.totals.includesReportedUsage).toBe(true)
+  })
+
   it('records when a session last connected, keyed off its own token', async () => {
     const session = await harnessService.startSession(project, 'Sandboxed agent', '')
     expect(session.lastSeenAt).toBeNull()
