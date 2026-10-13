@@ -1689,6 +1689,48 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     ).toMatchObject({ status: 400, error: 'checked must be true or false' })
   })
 
+  it('moves a task before or after another, or to the start or end of a status, and lists in that order (D31)', async () => {
+    const make = async (title: string, status = 'ready') =>
+      (await call<{ id: string }>('POST', '/work-items', { title, status })).value.id
+    const a = await make('A')
+    const b = await make('B')
+    const c = await make('C')
+    const backlog = await make('Backlog', 'backlog')
+    const order = async () =>
+      (await call<Array<{ title: string }>>('GET', '/work-items')).value.map((item) => item.title)
+    expect(await order()).toEqual(['A', 'B', 'C', 'Backlog'])
+
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    expect(
+      help.value.routes.some(
+        (route) => route.method === 'POST' && route.path === '/work-items/:workItemId/move'
+      )
+    ).toBe(true)
+
+    expect(await call('POST', `/work-items/${c}/move`, { beforeId: a })).toMatchObject({
+      status: 200
+    })
+    expect(await order()).toEqual(['C', 'A', 'B', 'Backlog'])
+    await call('POST', `/work-items/${c}/move`, { afterId: b })
+    expect(await order()).toEqual(['A', 'B', 'C', 'Backlog'])
+    await call('POST', `/work-items/${a}/move`, { position: 'end' })
+    expect(await order()).toEqual(['B', 'C', 'A', 'Backlog'])
+    const moved = await call<{ status: string }>('POST', `/work-items/${backlog}/move`, {
+      position: 'start',
+      status: 'ready'
+    })
+    expect(moved.value.status).toBe('ready')
+    expect(await order()).toEqual(['Backlog', 'B', 'C', 'A'])
+    // The key is internal: nothing sets it, and a move must say where.
+    expect(await call('POST', `/work-items/${a}/move`, { orderKey: '0' })).toMatchObject({
+      status: 400
+    })
+    expect(await call('POST', `/work-items/${a}/move`, { beforeId: 7 })).toMatchObject({
+      status: 400,
+      error: 'beforeId must be a string'
+    })
+  })
+
   it('lists, recolours, renames, deletes and restores labels across the project', async () => {
     const a = await call<{ id: string }>('POST', '/work-items', {
       title: 'A',
