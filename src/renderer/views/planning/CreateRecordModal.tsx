@@ -9,6 +9,7 @@ import { MoreDetails } from './MoreDetails'
 import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
 import { WaitsOnField } from './WaitsOnField'
+import { CustomFieldInput } from './CustomFieldInput'
 import { waitsOnChoices } from './TaskDependencies'
 import { dependencyCandidates } from '@shared/planning/dependencies'
 import './planning-dialogs.css'
@@ -290,6 +291,21 @@ export function CreateRecordModal({
                     : t('tasks:taskDependencies.noMatchingTasks')
                 }
               />
+              {ws.fields.length > 0 && (
+                <fieldset className="create-task__fields">
+                  <legend>{t('tasks:customFields.fields')}</legend>
+                  {ws.fields.map((field) => (
+                    <CustomFieldInput
+                      key={field.id}
+                      field={field}
+                      value={ws.itemFieldValues[field.id] ?? undefined}
+                      onChange={(value) =>
+                        ws.setItemFieldValues((current) => ({ ...current, [field.id]: value }))
+                      }
+                    />
+                  ))}
+                </fieldset>
+              )}
             </MoreDetails>
             {features.agents && (
               <Checkbox

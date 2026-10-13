@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  PlanningFieldValuesInput,
+  PlanningPriority,
+  PlanningWorkItemStatus
+} from '@shared/nexus-api'
 
 export type CreateMode = 'goal' | 'milestone' | 'work-item' | 'decision' | null
 
@@ -32,6 +36,8 @@ export function usePlanningCreateForm() {
   const [itemTargetDate, setItemTargetDate] = useState('')
   const [itemEstimate, setItemEstimate] = useState<number | null>(null)
   const [itemDependencyIds, setItemDependencyIds] = useState<string[]>([])
+  /** Custom field values for the new task (R2.2), by field id. */
+  const [itemFieldValues, setItemFieldValues] = useState<PlanningFieldValuesInput>({})
   /** The success criteria a milestone is created with, as the checklist holds them. */
   const [milestoneCriteria, setMilestoneCriteria] = useState<string[]>([])
   /** The plan grid (several tasks at once) is open. */
@@ -69,6 +75,7 @@ export function usePlanningCreateForm() {
     setItemTargetDate('')
     setItemEstimate(null)
     setItemDependencyIds([])
+    setItemFieldValues({})
     setMilestoneCriteria([])
     setDecisionTitle('')
     setDecisionContext('')
@@ -134,6 +141,8 @@ export function usePlanningCreateForm() {
     setItemEstimate,
     itemDependencyIds,
     setItemDependencyIds,
+    itemFieldValues,
+    setItemFieldValues,
     milestoneCriteria,
     setMilestoneCriteria,
     planGridOpen,

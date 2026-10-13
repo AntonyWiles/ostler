@@ -36,6 +36,7 @@ import { TaskActivitySection } from './TaskActivitySection'
 import { TaskRepeatSection } from './TaskRepeatSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
+import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
 import './WorkItemDrawer.css'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
@@ -184,7 +185,13 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           </form>
         )}
       </Drawer>
-      {question && <FailedSaveDialog failures={question.failures} onChoose={question.answer} />}
+      {question && (
+        <FailedSaveDialog
+          failures={question.failures}
+          onChoose={question.answer}
+          customFieldName={(id) => ws.fields.find((field) => field.id === id)?.name}
+        />
+      )}
     </>
   )
 }
@@ -284,7 +291,10 @@ function DrawerBody({
           {ws.saveFailures.map((failure) => (
             <p key={failure.field}>
               {t('tasks:workItemDrawer.couldntSaveField', {
-                field: drawerFieldName(failure.field),
+                field: drawerFieldName(
+                  failure.field,
+                  (id) => ws.fields.find((field) => field.id === id)?.name
+                ),
                 message: failure.message
               })}
             </p>
@@ -355,6 +365,8 @@ function DrawerBody({
         </div>
         {item.parentWorkItemId && <PhaseFields ws={ws} item={item} />}
       </div>
+
+      <TaskCustomFieldsSection ws={ws} />
 
       <TaskDrawerSection
         title={t('tasks:workItemDrawer.description')}

@@ -1303,7 +1303,10 @@
     "cancel": "Cancel",
     "discardTitle": "Close this plan?",
     "discardBody": "The rows you typed will be lost.",
-    "discard": "Discard plan"
+    "discard": "Discard plan",
+    "addFieldColumn": "Add a field column",
+    "chooseField": "Choose a field",
+    "removeFieldColumn": "Remove the {{fieldName}} column"
   },
   "activityGroups": {
     "addedFromTemplate_one": "{{who}} added {{count}} task from the {{name}} template",
@@ -1329,6 +1332,37 @@
       "choices": "Choices",
       "checkbox": "Checkbox"
     },
-    "yes": "Yes"
+    "yes": "Yes",
+    "fields": "Fields",
+    "noFieldsYet": "No fields yet. Add one to give this project's tasks a field of their own.",
+    "typeWithOptions_one": "{{type}}, {{count}} option",
+    "typeWithOptions_other": "{{type}}, {{count}} options",
+    "moveFieldUp": "Move {{fieldName}} up",
+    "moveFieldDown": "Move {{fieldName}} down",
+    "editField": "Edit field {{fieldName}}",
+    "deleteField": "Delete field {{fieldName}}",
+    "deletedField_one": "Deleted the field “{{fieldName}}” and its value on {{count}} task",
+    "deletedField_other": "Deleted the field “{{fieldName}}” and its values on {{count}} tasks",
+    "addField": "Add field",
+    "atFieldLimit": "A project can have up to {{max}} fields.",
+    "fieldName": "Field name",
+    "fieldType": "Type",
+    "typeCannotChangeLater": "A field's type can't change after it is made.",
+    "typeIsFixed": "Type: {{type}}. A field's type can't change; to use another type, make a new field.",
+    "options": "Options",
+    "noOptionsYet": "No options yet.",
+    "optionNumber": "Option {{n}}",
+    "optionName": "Option {{n}} name",
+    "optionColour": "Colour of {{option}}",
+    "moveOptionUp": "Move {{option}} up",
+    "moveOptionDown": "Move {{option}} down",
+    "removeOption": "Remove {{option}}",
+    "addOption": "Add option",
+    "removingOptionClears": "Removing an option clears it from every task that has it. Renaming one keeps it on its tasks.",
+    "cancel": "Cancel",
+    "saveField": "Save field",
+    "createField": "Add field",
+    "aField": "A field",
+    "none": "None"
   }
 }
