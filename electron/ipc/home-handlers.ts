@@ -1,5 +1,11 @@
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { InboxSnooze, PlanningRecurrenceInput, WatchedProject } from '@shared/nexus-api'
+import type {
+  AssignedTasksQuery,
+  InboxSnooze,
+  PlanningRecurrenceInput,
+  WatchedProject
+} from '@shared/nexus-api'
+import { parseTaskFilter } from '@shared/task-filter'
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { localInstant } from '@shared/reminder-settings'
 import type { GettingStartedActivity } from '@shared/getting-started'
@@ -27,6 +33,36 @@ export function snoozeUntil(until: InboxSnooze, now: Date): number {
   return until === 'hour'
     ? now.getTime() + 60 * 60 * 1000
     : localInstant(shiftIsoDate(todayIsoDate(now), 1), '09:00')
+}
+
+/**
+ * My work's query from the renderer, checked field by field: a person id, an
+ * enabled project when one is named, and a filter `parseTaskFilter` accepts.
+ */
+export function assignedTasksQuery(
+  raw: unknown,
+  getProject: (projectId: string) => WatchedProject
+): AssignedTasksQuery {
+  if (!raw || typeof raw !== 'object') throw new Error('Send what My work should list')
+  const input = raw as Record<string, unknown>
+  if (typeof input.personId !== 'string' || !input.personId || input.personId.length > 100)
+    throw new Error('Choose a person')
+  if (typeof input.today !== 'string') throw new Error('today must use YYYY-MM-DD')
+  if (input.query !== undefined && (typeof input.query !== 'string' || input.query.length > 200))
+    throw new Error('Search for at most 200 characters')
+  let projectId: string | null = null
+  if (input.projectId !== undefined && input.projectId !== null) {
+    if (typeof input.projectId !== 'string') throw new Error('Choose a project')
+    projectId = getProject(input.projectId).id
+  }
+  return {
+    personId: input.personId,
+    projectId,
+    hideDone: input.hideDone === true,
+    query: typeof input.query === 'string' ? input.query : undefined,
+    filter: input.filter === undefined ? undefined : parseTaskFilter(input.filter),
+    today: input.today
+  }
 }
 
 /**
@@ -59,6 +95,9 @@ export function registerHomeHandlers({
 
   handleIpc(IPC_CHANNELS.GET_MY_WORK, async (_event, today: string) =>
     homeService.getMyWork({ today })
+  )
+  handleIpc(IPC_CHANNELS.GET_ASSIGNED_TASKS, async (_event, raw: unknown) =>
+    homeService.getAssignedTasks(assignedTasksQuery(raw, getProject))
   )
   handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
   handleIpc(IPC_CHANNELS.GET_GETTING_STARTED, async () => gettingStartedService.read())

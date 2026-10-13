@@ -1,5 +1,7 @@
 import type Database from 'better-sqlite3'
 import type {
+  AssignedTask,
+  AssignedTasksQuery,
   HomeDay,
   HomeTask,
   MyWork,
@@ -10,6 +12,7 @@ import type {
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
 import { matchesFilter, type FilterableTask, type TaskFilter } from '@shared/task-filter'
+import { queryAssignedTasks } from './assigned-tasks'
 
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
@@ -172,6 +175,15 @@ export class HomeService {
         )
       }))
     return { today: todayTasks, upcoming: days }
+  }
+
+  /**
+   * My work (R3.1): every live task assigned to one person across the enabled
+   * projects, in one query (`assigned-tasks.ts`).
+   */
+  getAssignedTasks(query: AssignedTasksQuery): AssignedTask[] {
+    if (!isIsoDate(query.today)) throw new Error('today must use YYYY-MM-DD')
+    return queryAssignedTasks(this.deps.db, this.enabledProjects(), query, this.deps.getMeId())
   }
 
   /** Blocked tasks, and, while agents are on, agent questions and reviews waiting. */
