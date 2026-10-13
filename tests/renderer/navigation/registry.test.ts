@@ -18,22 +18,22 @@ describe('navigation registry', () => {
     [
       { hasFolder: false, agents: false, ai: false },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'inbox', 'settings']
+      ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: false, agents: false, ai: true },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'inbox', 'settings']
+      ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: false },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'inbox', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'agents', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: true },
       ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
-      ['home', 'inbox', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: false },
@@ -48,7 +48,7 @@ describe('navigation registry', () => {
         'decisions',
         'files'
       ],
-      ['home', 'inbox', 'settings']
+      ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: true },
@@ -63,7 +63,7 @@ describe('navigation registry', () => {
         'decisions',
         'files'
       ],
-      ['home', 'inbox', 'settings']
+      ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: false },
@@ -79,7 +79,7 @@ describe('navigation registry', () => {
         'files',
         'agents'
       ],
-      ['home', 'inbox', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: true },
@@ -95,7 +95,7 @@ describe('navigation registry', () => {
         'files',
         'agents'
       ],
-      ['home', 'inbox', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'agents', 'settings']
     ]
   ]
 
