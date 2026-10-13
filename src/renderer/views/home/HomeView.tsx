@@ -8,7 +8,7 @@ import { usePeople } from '../../context/PeopleContext'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
-import { projectPath, taskPath } from '../../navigation/paths'
+import { myWorkPath, projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
 import {
   Avatar,
@@ -91,7 +91,10 @@ export function HomeView() {
           <QuickAddForm />
 
           <div className="nexus-home-columns">
-            <Section title={t('views:homeView.today')}>
+            <Section
+              title={t('views:homeView.today')}
+              actions={<Link to={myWorkPath()}>{t('views:homeView.seeAllMyWork')}</Link>}
+            >
               {work.value === null ? (
                 <Skeleton lines={3} />
               ) : work.value.today.length === 0 ? (
