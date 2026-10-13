@@ -1,4 +1,4 @@
-import type { ProjectAutoDispatchConfig } from './harness-types'
+import type { AgentUsageLimits, ProjectAutoDispatchConfig } from './harness-types'
 import type { AgentSetupSetting } from '../workspace-setup'
 import type { EstimateUnit } from './people-types'
 import { t } from '../i18n'
@@ -40,6 +40,12 @@ export interface WatchedProject {
    * command Nexus runs.
    */
   agentSetup?: AgentSetupSetting
+  /**
+   * Token limits per day and per month for the built-in agent (R5.3, D43).
+   * Config migration 17 writes none; read it through `normalizeAgentLimits`.
+   * Set in the app only: the automation API can read them, never change them.
+   */
+  agentLimits?: AgentUsageLimits
 }
 
 /** The longest project conventions text a project may hold (D25). */
