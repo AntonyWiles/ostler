@@ -69,7 +69,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
 
   afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
-  it('turns agents on and off, starting and stopping both servers without a restart', async () => {
+  it('starts and stops each server on its own switch, without a restart (D38)', async () => {
     let result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, {
       harness: { enabled: true },
       automationApi: { enabled: true }
@@ -81,6 +81,10 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
     result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, { harness: { enabled: false } })
     expect(result.ok).toBe(true)
     expect(harnessServer.stop).toHaveBeenCalled()
+    expect(automationServer.stop).not.toHaveBeenCalled()
+
+    result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, { automationApi: { enabled: false } })
+    expect(result.ok).toBe(true)
     expect(automationServer.stop).toHaveBeenCalled()
   })
 
