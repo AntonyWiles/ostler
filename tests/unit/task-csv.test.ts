@@ -212,3 +212,39 @@ describe('custom fields in CSV (R2.2)', () => {
     expect(plan.tasks[1].fieldTexts).toBeUndefined()
   })
 })
+
+describe('a project’s column names in CSV (R2.4)', () => {
+  const columns = { names: { active: 'Doing', ready: 'Up next' }, hidden: ['review' as const] }
+
+  it('export writes the project’s names', () => {
+    const text = tasksToCsv(
+      [
+        task({ id: 't1', title: 'Paint', status: 'active' }),
+        task({ id: 't2', title: 'Fix', status: 'done' })
+      ],
+      ['title', 'status'],
+      { ...context, columns }
+    )
+    expect(text).toBe('﻿Title,Status\r\nPaint,Doing\r\nFix,Done\r\n')
+  })
+
+  it('import maps the project’s names and the standard words', () => {
+    const { plan, preview } = analyzeCsv(
+      {
+        text: 'Title,Status\nA,Doing\nB,up next\nC,In progress\nD,In review\nE,Blocked\n',
+        encoding: 'utf-8'
+      },
+      {},
+      { milestones: [], people: [], columns },
+      'en-GB'
+    )
+    expect(plan.tasks.map((draft) => draft.status)).toEqual([
+      'active',
+      'ready',
+      'active',
+      'review',
+      'blocked'
+    ])
+    expect(preview.statuses.find((entry) => entry.value === 'Doing')?.mapped).toBe('active')
+  })
+})

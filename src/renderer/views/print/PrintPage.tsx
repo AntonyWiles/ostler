@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type {
+  PlanningColumnSettings,
   PlanningFieldDefinition,
   Person,
   PlanningGoal,
@@ -53,6 +54,8 @@ interface PrintData {
   config: SavedViewConfig | null
   /** The project's custom fields (R2.2), for their columns, groups and filter words. */
   fields: PlanningFieldDefinition[]
+  /** The project's column names and hidden columns (R2.4). */
+  columns: PlanningColumnSettings | null
 }
 
 async function unwrap<T>(call: Promise<{ ok: true; value: T } | { ok: false; error: string }>) {
@@ -83,17 +86,20 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         const projects = await unwrap(api.getProjects())
         const project = projects.find((entry) => entry.id === route.projectId)
         if (!project) throw new Error(t('views:printPage.projectNotFound'))
-        const [items, milestones, goals, people, commentCounts, saved, fields] = await Promise.all([
-          unwrap(api.getPlanningWorkItems(project.id)),
-          unwrap(api.getPlanningMilestones(project.id)),
-          unwrap(api.getPlanningGoals(project.id)),
-          unwrap(api.getPeople({ includeArchived: true })),
-          unwrap(api.getPlanningCommentCounts(project.id)),
-          route.view === 'overview' || route.config
-            ? Promise.resolve(null)
-            : unwrap(api.getDefaultSavedView(project.id, route.view)),
-          unwrap(api.getPlanningFields(project.id))
-        ])
+        const [items, milestones, goals, people, commentCounts, saved, fields, columns] =
+          await Promise.all([
+            unwrap(api.getPlanningWorkItems(project.id)),
+            unwrap(api.getPlanningMilestones(project.id)),
+            unwrap(api.getPlanningGoals(project.id)),
+            unwrap(api.getPeople({ includeArchived: true })),
+            unwrap(api.getPlanningCommentCounts(project.id)),
+            route.view === 'overview' || route.config
+              ? Promise.resolve(null)
+              : unwrap(api.getDefaultSavedView(project.id, route.view)),
+            unwrap(api.getPlanningFields(project.id)),
+            // Standard words if the column settings cannot be read.
+            api.getPlanningColumnSettings().then((result) => (result.ok ? result.value : {}))
+          ])
         setData({
           project,
           items,
@@ -102,7 +108,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
           people,
           commentCounts,
           config: route.config ?? saved?.config ?? null,
-          fields
+          fields,
+          columns: columns[project.id] ?? null
         })
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
@@ -138,7 +145,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         person: (id) => personName(id) || undefined,
         milestone: (id) => milestoneName(id) || undefined,
         goal: (id) => data.goals.find((goal) => goal.id === id)?.title,
-        customField: (id) => data.fields.find((field) => field.id === id)
+        customField: (id) => data.fields.find((field) => field.id === id),
+        columns: data.columns
       })
     ),
     ...(query ? [t('views:printPage.matching', { query })] : []),
@@ -235,14 +243,16 @@ function PrintList({
     projectedStatus: (item) => item.status,
     milestones: data.milestones,
     people: data.people,
-    fields: data.fields
+    fields: data.fields,
+    columns: data.columns
   })
   const context = {
     personName: (id: string) => personName(id) || null,
     milestoneName: (id: string) => milestoneName(id) || null,
     commentCount: (id: string) => data.commentCounts[id] ?? 0,
     estimateUnit: data.project.estimateUnit ?? 'points',
-    fields: data.fields
+    fields: data.fields,
+    columns: data.columns
   }
   const grouped = settings.groupBy !== 'none'
   return (
@@ -434,7 +444,7 @@ function PrintOverview({
         if (tasks.length === 0) return null
         return (
           <section key={status}>
-            <h2>{`${taskStatusLabel(status)} (${tasks.length})`}</h2>
+            <h2>{`${taskStatusLabel(status, data.columns)} (${tasks.length})`}</h2>
             <table className="print-table">
               <thead>
                 <tr>

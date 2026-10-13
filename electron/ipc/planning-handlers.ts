@@ -2,10 +2,12 @@ import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
+import { agentColumnsLocked } from '@shared/board-columns'
 import { Refusal } from '@shared/refusal'
 import { clipForModel, perRecordBudget } from '@shared/ai-evidence'
 import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
 import type {
+  UpdatePlanningColumnSettingsInput,
   AIDecisionApproval,
   AIDraftSource,
   AINextTaskApproval,
@@ -422,6 +424,17 @@ export function registerPlanningHandlers({
     IPC_CHANNELS.SET_PLANNING_WIP_LIMIT,
     (project, status: PlanningWorkItemStatus, limit: number | null) =>
       planningService.setWipLimit(project.id, status, limit)
+  )
+  handleIpc(IPC_CHANNELS.GET_PLANNING_COLUMN_SETTINGS, () => planningService.columns.all())
+  projectIpc(
+    IPC_CHANNELS.UPDATE_PLANNING_COLUMN_SETTINGS,
+    (project, change: UpdatePlanningColumnSettingsInput) =>
+      planningService.columns.update(project.id, change, {
+        agentsLocked: agentColumnsLocked(
+          configStore.get().harness.enabled,
+          projectFolder(project) !== null
+        )
+      })
   )
   mutatingIpc(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, (project, workItemId: string) =>
     // Queuing is not starting: work joins the queue now and every claim path

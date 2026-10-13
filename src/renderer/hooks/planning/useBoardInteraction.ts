@@ -15,7 +15,9 @@ import {
 import { applyTaskFilters, useTaskView } from '../useTaskFilters'
 import type { TaskViewSpec } from '../task-view-spec'
 import { usePeople } from '../../context/PeopleContext'
-import { COLUMNS } from './columns'
+import { TASK_STATUSES } from '@shared/task-labels'
+import { useStatusWords } from '../../context/ColumnsContext'
+import { boardColumns } from './columns'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
@@ -39,6 +41,12 @@ export function useBoardInteraction(
   const { setWipLimits } = records.internal
   const { projectedStatus, goalIdForItem } = selectors
   const people = usePeople()
+  // The project's own column words and hidden columns (R2.4).
+  const statusWords = useStatusWords(projectId)
+  const columns = useMemo(() => {
+    const occupied = new Set(workItems.map((item) => projectedStatus(item)))
+    return boardColumns(statusWords.columns, (status) => occupied.has(status))
+  }, [statusWords.columns, workItems, projectedStatus])
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
   const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
@@ -107,12 +115,7 @@ export function useBoardInteraction(
   )
 
   const itemsByStatus = useMemo(
-    () =>
-      groupByProjectedStatus(
-        filteredWorkItems,
-        COLUMNS.map((column) => column.status),
-        projectedStatus
-      ),
+    () => groupByProjectedStatus(filteredWorkItems, [...TASK_STATUSES], projectedStatus),
     [filteredWorkItems, projectedStatus]
   )
 
@@ -181,6 +184,10 @@ export function useBoardInteraction(
 
   return {
     boardView,
+    /** The Board's columns for this project, in order, in its words. */
+    columns,
+    /** This project's status words and the statuses its pickers offer. */
+    statusWords,
     setColumnWipLimit,
     draggingWorkItemId,
     setDraggingWorkItemId,

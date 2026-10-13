@@ -9,7 +9,7 @@ import type {
 import {
   cleanImportedText,
   clip,
-  guessStatus,
+  guessProjectStatus,
   LIMITS,
   MAX_IMPORT_ROWS,
   nearestPaletteColor,
@@ -225,7 +225,10 @@ export function analyzeTrello(
   const listById = new Map(lists.map((list) => [list.id, list]))
   const archived = (card: TrelloCard) => card.closed || listById.get(card.idList)?.closed === true
   const statusFor = new Map<string, PlanningWorkItemStatus>(
-    lists.map((list) => [list.id, options.listMap?.[list.id] ?? guessStatus(list.name)])
+    lists.map((list) => [
+      list.id,
+      options.listMap?.[list.id] ?? guessProjectStatus(list.name, known.columns)
+    ])
   )
   const labelById = new Map(board.labels.map((label) => [label.id, label]))
   const memberById = new Map(board.members.map((member) => [member.id, member]))

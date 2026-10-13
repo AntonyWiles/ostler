@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import type {
   ActivityActor,
+  PlanningColumnSettings,
   ActivityEntry,
   ActivitySource,
   ActivityFilter,
@@ -185,7 +186,9 @@ export class PlanningActivity {
 
   constructor(
     private readonly db: Database.Database,
-    private readonly people: PeopleRepository
+    private readonly people: PeopleRepository,
+    /** A project's column settings (R2.4): status changes read in its words. */
+    private readonly columnsFor: (projectId: string) => PlanningColumnSettings | null = () => null
   ) {}
 
   setHarnessResolver(resolver: HarnessActivityResolver | null): void {
@@ -798,7 +801,8 @@ export class PlanningActivity {
             { name: string } | undefined
         )?.name ?? t('errors:planningActivity.deletedMilestone'),
       workItemTitle: (id) =>
-        titles.get(id) ?? this.titles([id]).get(id) ?? t('errors:planningActivity.deletedTask')
+        titles.get(id) ?? this.titles([id]).get(id) ?? t('errors:planningActivity.deletedTask'),
+      columns: this.columnsFor(projectId)
     })
     const record = candidate.record
     return {

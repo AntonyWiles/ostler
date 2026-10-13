@@ -441,7 +441,8 @@ export function ListView({
     projectedStatus: ws.projectedStatus,
     milestones: ws.milestones,
     people: people.all,
-    fields: ws.fields
+    fields: ws.fields,
+    columns: ws.statusWords.columns
   })
   const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
   const grouped = settings.groupBy !== 'none'

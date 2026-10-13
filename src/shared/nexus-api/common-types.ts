@@ -24,7 +24,8 @@ export interface ProjectStateUpdate {
    * the model requests waiting for a response (projectId is empty); `people`
    * means the people list changed (projectId is empty: people are global);
    * `home` means something Home or the Inbox shows may have changed, from
-   * any project (projectId is empty; P5.6).
+   * any project (projectId is empty; P5.6); `columns` means a project's
+   * column names or hidden columns changed (R2.4).
    * Listeners reload only what the field names.
    */
   field:
@@ -41,6 +42,7 @@ export interface ProjectStateUpdate {
     | 'library'
     | 'people'
     | 'home'
+    | 'columns'
   data: unknown
 }
 

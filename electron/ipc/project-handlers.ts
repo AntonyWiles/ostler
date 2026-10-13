@@ -18,7 +18,11 @@ import type { FileWatcherService } from '../services/file-watcher'
 import type { GitReaderService } from '../services/git-reader'
 import type { HarnessHttpServer } from '../services/harness-http-server'
 import type { AutomationHttpServer } from '../services/automation-http-server'
-import { assertAgentsCanTurnOff, syncHttpServers } from '../services/agents-switch'
+import {
+  assertAgentsCanTurnOff,
+  showAgentColumnsWhereNeeded,
+  syncHttpServers
+} from '../services/agents-switch'
 import type { HarnessService } from '../services/harness-service'
 import type { ProjectRemovalService } from '../services/project-removal-service'
 import type { ProjectScaffoldService } from '../services/project-scaffold-service'
@@ -49,6 +53,8 @@ export interface ProjectHandlerDependencies {
   projectRemovalService: ProjectRemovalService
   projectScaffoldService: ProjectScaffoldService
   projectPackageService: ProjectPackageService
+  /** Shows a project's hidden Ready and In review (R2.4); returns the statuses it showed. */
+  showAgentColumns(projectId: string): readonly string[]
   runtimeController: ProjectRuntimeController
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
@@ -147,9 +153,11 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     harness: harnessService,
     runtime: runtimeController
   })
-  handleIpc(IPC_CHANNELS.LINK_PROJECT_FOLDER, (_event, id: string, folderPath: string) =>
-    toRendererProject(projectFolders.link(id, folderPath))
-  )
+  handleIpc(IPC_CHANNELS.LINK_PROJECT_FOLDER, (_event, id: string, folderPath: string) => {
+    const linked = projectFolders.link(id, folderPath)
+    showAgentColumnsWhereNeeded(configStore.get(), dependencies.showAgentColumns, id)
+    return toRendererProject(linked)
+  })
   handleIpc(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, (_event, id: string) =>
     toRendererProject(projectFolders.unlink(id))
   )
@@ -339,6 +347,8 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
       assertAgentsCanTurnOff(previous.projects, (project) => harnessService.getState(project))
     }
     const config = configStore.update(updates)
+    if (!previous.harness.enabled && config.harness.enabled)
+      showAgentColumnsWhereNeeded(config, dependencies.showAgentColumns)
     if (updates.ui) applyNativeTheme(config.ui)
     runtimeController.reconfigure(previous, config)
     syncHttpServers(previous, config, {

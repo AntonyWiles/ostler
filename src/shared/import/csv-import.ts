@@ -43,6 +43,7 @@ import {
   type ImportTaskDraft
 } from './import-plan'
 import { t } from '../i18n'
+import { statusFromColumnWord } from '../board-columns'
 import { csvPreset, detectCsvPreset, normaliseHeader, type CsvPreset } from './csv-presets'
 import { resolveImportStructure, type ImportRowRefs } from './import-structure'
 
@@ -470,7 +471,10 @@ export function analyzeCsv(
   const statuses = mapValues(
     distinctValues(body, columns.status),
     options.statusMap,
-    (value) => preset?.statuses?.[value.toLowerCase()] ?? guessStatus(value),
+    (value) =>
+      (known.columns ? statusFromColumnWord(value, known.columns) : null) ??
+      preset?.statuses?.[value.toLowerCase()] ??
+      guessStatus(value),
     STATUSES
   )
   const priorities = mapValues(

@@ -3,7 +3,7 @@ import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
-import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
 import {
   Button,
@@ -211,7 +211,9 @@ function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
         disabled={linked}
         title={linked ? t('tasks:workItemDrawer.queuedAgentStatusFollows') : undefined}
         onChange={(event) => ws.setEditStatus(event.target.value as PlanningWorkItemStatus)}
-        options={COLUMNS.map((column) => ({ value: column.status, label: column.label }))}
+        options={ws.statusWords
+          .visible(ws.editStatus)
+          .map((status) => ({ value: status, label: ws.statusWords.label(status) }))}
       />
     </div>
   )

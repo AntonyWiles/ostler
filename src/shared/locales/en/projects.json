@@ -433,5 +433,16 @@
   "projectNames": {
     "proposedFree": "A project is already called “{{name}}”, so this one gets a number. You can change it.",
     "alreadyInUse": "Another project already has this name. You can keep it, but the two will look alike in the sidebar."
+  },
+  "boardColumns": {
+    "title": "Columns",
+    "description": "Name the Board’s columns in your own words, and hide the ones this project never uses. The statuses underneath stay the same, so agents, reports and the automation API are not affected.",
+    "nameFor": "Name for {{status}}",
+    "show": "Show {{column}}",
+    "alwaysShown": "Always shown",
+    "agentsUseIt": "Agents use this column while they’re on and the project has a folder.",
+    "agentColumnsShown_one": "Ready and In review show again in {{projects}}",
+    "agentColumnsShown_other": "Ready and In review show again in {{count}} projects: {{projects}}",
+    "agentColumnsWhy": "Agents use these columns in a project with a folder, so they show while agents are on."
   }
 }

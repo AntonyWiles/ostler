@@ -16,6 +16,7 @@ import { performanceIndexes } from './0009-performance-indexes'
 import { manualOrder } from './0010-manual-order'
 import { customFields } from './0011-custom-fields'
 import { timeEntries } from './0012-time-entries'
+import { boardColumns } from './0013-board-columns'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -33,7 +34,8 @@ export const MIGRATIONS: readonly Migration[] = [
   performanceIndexes,
   manualOrder,
   customFields,
-  timeEntries
+  timeEntries,
+  boardColumns
 ]
 
 /** The schema version this build writes. */

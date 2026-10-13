@@ -1,4 +1,5 @@
 import type {
+  PlanningColumnSettings,
   PlanningFieldDefinition,
   PlanningFieldType,
   PlanningPriority,
@@ -869,6 +870,8 @@ export interface FilterNames {
   goal?: (id: string) => string | undefined
   /** A custom field by id (R2.2), for its name and option names. */
   customField?: (id: string) => PlanningFieldDefinition | undefined
+  /** The project's column settings (R2.4): status words, and the statuses offered. */
+  columns?: PlanningColumnSettings | null
 }
 
 /** One value as words: a status, a priority, a person, "no milestone". */
@@ -879,7 +882,7 @@ export function describeValue(
 ): string {
   switch (condition.field) {
     case 'status':
-      return taskStatusLabel(value as PlanningWorkItemStatus)
+      return taskStatusLabel(value as PlanningWorkItemStatus, names.columns)
     case 'priority':
       return taskPriorityLabel(value as PlanningPriority)
     case 'assignee':

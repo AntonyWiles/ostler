@@ -1,6 +1,6 @@
 import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
-import { COLUMNS, type CreateMode, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { type CreateMode, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { Button, Checkbox, DateField, Dialog, Select, TextArea, TextField } from '../../ui'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
@@ -214,7 +214,9 @@ export function CreateRecordModal({
                 label={t('tasks:createRecordModal.status')}
                 value={ws.itemStatus}
                 onChange={(event) => ws.setItemStatus(event.target.value as PlanningWorkItemStatus)}
-                options={COLUMNS.map((column) => ({ value: column.status, label: column.label }))}
+                options={ws.statusWords
+                  .visible(ws.itemStatus)
+                  .map((status) => ({ value: status, label: ws.statusWords.label(status) }))}
               />
               <Select
                 label={t('tasks:createRecordModal.priority')}

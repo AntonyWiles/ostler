@@ -1,5 +1,6 @@
 import type { HarnessProjectState, NexusConfig, WatchedProject } from '@shared/nexus-api'
 import { Refusal } from '@shared/refusal'
+import { projectFolder } from '@shared/project-folder'
 import { describeOpenAgentWork } from './project-folder-service'
 
 /**
@@ -22,6 +23,29 @@ export function assertAgentsCanTurnOff(
     `Agents can't be turned off while they have work. ${open.join('; ')}. ` +
       'Cancel the queued runs, and stop, accept or discard the others, then try again.'
   )
+}
+
+/**
+ * Agents use Ready and In review, so while agents are on, a project with a
+ * folder shows them (D34): turning agents on, or linking a folder while they
+ * are on, shows them again where a project hid them. `show` unhides one
+ * project's and returns what it showed.
+ */
+export function showAgentColumnsWhereNeeded(
+  config: Pick<NexusConfig, 'harness' | 'projects'>,
+  show: (projectId: string) => readonly string[],
+  only?: string
+): void {
+  if (!config.harness.enabled) return
+  for (const project of config.projects) {
+    if (only !== undefined && project.id !== only) continue
+    if (projectFolder(project) === null) continue
+    const shown = show(project.id)
+    if (shown.length > 0)
+      console.log(
+        `[columns] Showed ${shown.join(', ')} again in project ${project.id}: agents are on and it has a folder`
+      )
+  }
 }
 
 /** The ports main listens on for a config: each server only while its switch is on. */

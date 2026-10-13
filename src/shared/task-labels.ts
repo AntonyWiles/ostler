@@ -1,4 +1,9 @@
-import type { EstimateUnit, PlanningPriority, PlanningWorkItemStatus } from './nexus-api'
+import type {
+  EstimateUnit,
+  PlanningColumnSettings,
+  PlanningPriority,
+  PlanningWorkItemStatus
+} from './nexus-api'
 import { formatNumber } from './format'
 import { t } from './i18n'
 
@@ -82,8 +87,19 @@ export const TASK_PRIORITY_LABELS: Record<PlanningPriority, string> = {
   }
 }
 
-export function taskStatusLabel(status: PlanningWorkItemStatus): string {
-  return TASK_STATUS_LABELS[status] ?? status
+/**
+ * A status's word, for a project when its column settings are given (R2.4,
+ * D34): the project's own name for the column, or the standard word when it
+ * has none. The one function every surface that shows a project's status
+ * words uses. Agents, the harness, the API's values and log lines never pass
+ * settings, so they keep the standard words.
+ */
+export function taskStatusLabel(
+  status: PlanningWorkItemStatus,
+  columns?: Pick<PlanningColumnSettings, 'names'> | null
+): string {
+  const named = columns?.names[status]?.trim()
+  return named || (TASK_STATUS_LABELS[status] ?? status)
 }
 
 export function taskPriorityLabel(priority: PlanningPriority): string {

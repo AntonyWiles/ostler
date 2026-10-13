@@ -4,7 +4,6 @@ import type {
   PlanningFieldDefinition,
   PlanningFieldValue,
   PlanningPriority,
-  PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
 import { formatIsoDate } from '@shared/dates'
@@ -16,13 +15,7 @@ import {
   type ListTreeRow
 } from '@shared/planning/list'
 import { fieldValueText } from '@shared/planning/custom-fields'
-import {
-  ESTIMATE_UNIT_SHORT,
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  taskPriorityLabel,
-  taskStatusLabel
-} from '@shared/task-labels'
+import { ESTIMATE_UNIT_SHORT, TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { PeopleState } from '../../../context/PeopleContext'
 import {
@@ -535,8 +528,8 @@ export function listColumns(
           editor={menu(
             row,
             t('views:listCells.status2', { itemTitle: row.item.title }),
-            TASK_STATUSES.map((status: PlanningWorkItemStatus) => ({
-              label: taskStatusLabel(status),
+            ws.statusWords.visible(ws.projectedStatus(row.item)).map((status) => ({
+              label: ws.statusWords.label(status),
               icon: STATUS_ICONS[status],
               onSelect: () => {
                 if (status !== ws.projectedStatus(row.item)) save(row, { status })

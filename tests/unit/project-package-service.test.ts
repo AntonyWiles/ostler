@@ -528,3 +528,86 @@ describe('saved templates', () => {
     expect(() => service.deleteTemplate('event-planning')).toThrow('Template not found')
   })
 })
+
+describe('columns in the project file (R2.4)', () => {
+  it('carries names and hidden columns through export and import', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    planning.columns.update(
+      project.id,
+      { names: { backlog: 'To do', active: 'Doing' }, hidden: ['blocked', 'review'] },
+      { agentsLocked: false }
+    )
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.columns).toEqual({
+      names: { backlog: 'To do', active: 'Doing' },
+      hidden: ['blocked', 'review']
+    })
+    expect(validateProjectPackage(file).ok).toBe(true)
+    const { project: copy } = await service.createProjectFromPackage(file, {}, TODAY)
+    expect(planning.columns.get(copy.id)).toEqual(file.columns)
+    // A saved template keeps them too.
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Our party' })
+    expect(service.getTemplatePackage(saved.id).columns).toEqual(file.columns)
+  })
+
+  it('leaves the standard columns out of the file', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.columns).toBeUndefined()
+  })
+
+  it('shows a hidden column a task in the file is in', async () => {
+    // PARTY has a task in Ready.
+    const { project } = await service.createProjectFromPackage(
+      { ...PARTY, columns: { names: {}, hidden: ['ready', 'blocked'] } },
+      {},
+      TODAY
+    )
+    expect(planning.columns.get(project.id).hidden).toEqual(['blocked'])
+  })
+
+  it('built-in templates that are not software hide the columns their tasks never use', async () => {
+    const hidden: Record<string, string[]> = {}
+    for (const id of [
+      'blank',
+      'software-project',
+      'website-launch',
+      'marketing-campaign',
+      'event-planning',
+      'content-calendar',
+      'product-launch',
+      'moving-house',
+      'study-plan'
+    ]) {
+      const { project } = await service.createProjectFromTemplate(id, {}, TODAY)
+      hidden[id] = planning.columns.get(project.id).hidden
+    }
+    expect(hidden).toEqual({
+      blank: [],
+      'software-project': [],
+      'website-launch': [],
+      'marketing-campaign': ['ready'],
+      'event-planning': ['ready', 'review'],
+      'content-calendar': ['ready', 'blocked'],
+      'product-launch': ['ready'],
+      'moving-house': ['ready', 'review'],
+      'study-plan': ['ready', 'blocked', 'review']
+    })
+  })
+
+  it('refuses columns that always show, or a name that is too long', () => {
+    expect(validateProjectPackage({ ...PARTY, columns: { hidden: ['done'] } }).ok).toBe(false)
+    expect(
+      validateProjectPackage({ ...PARTY, columns: { names: { backlog: 'x'.repeat(41) } } }).ok
+    ).toBe(false)
+    expect(validateProjectPackage({ ...PARTY, columns: { names: { later: 'Soon' } } }).ok).toBe(
+      false
+    )
+  })
+})

@@ -1,9 +1,8 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { dropIndex } from '@shared/planning/board'
 import { fieldIdOf, groupByField, isGroupableField } from '@shared/planning/list'
-import { taskStatusLabel } from '@shared/task-labels'
-import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { MemoPlanningCard } from './PlanningCard'
 import { BoardColumnItems } from './BoardColumnItems'
 import { BoardFilterBar } from './BoardToolbar'
@@ -39,7 +38,7 @@ function ColumnCount({
   const [draft, setDraft] = useState<number | null>(null)
   const limit = ws.wipLimits[status]
   const overLimit = limit !== undefined && count > limit
-  const word = taskStatusLabel(status)
+  const word = ws.statusWords.label(status)
 
   if (editing) {
     return (
@@ -126,10 +125,13 @@ export function pointerIndex(
 }
 
 /** "Moved above Pay invoice, 3 of 8": what a keyboard move says. */
-function placeAnnouncement(move: BoardPlaceMove): string {
+function placeAnnouncement(
+  move: BoardPlaceMove,
+  label: (status: PlanningWorkItemStatus) => string
+): string {
   const values = { position: move.position, count: move.count }
   if (move.kind === 'column')
-    return t('tasks:boardView.movedToColumn', { ...values, column: taskStatusLabel(move.status) })
+    return t('tasks:boardView.movedToColumn', { ...values, column: label(move.status) })
   return t(move.kind === 'above' ? 'tasks:boardView.movedAbove' : 'tasks:boardView.movedBelow', {
     ...values,
     title: move.neighbour?.title ?? ''
@@ -255,12 +257,14 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 
   const boardColumns = useMemo(
     () =>
-      COLUMNS.map((column) => ({
+      ws.columns.map((column) => ({
         status: column.status,
         items: ws.itemsByStatus.get(column.status) ?? []
       })),
-    [ws.itemsByStatus]
+    [ws.columns, ws.itemsByStatus]
   )
+  // A project may hide columns (R2.4): the grid has as many as it shows.
+  const columnCount = { '--board-column-count': ws.columns.length } as CSSProperties
   const focusedItemId = useBoardKeyboardNav({
     columns: boardColumns,
     enabled: ungrouped,
@@ -281,7 +285,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                 item,
                 item.linkedHarnessTaskId ? { ...move.placement, status: undefined } : move.placement
               )
-            announce(placeAnnouncement(move))
+            announce(placeAnnouncement(move, ws.statusWords.label))
           }
         : undefined
   })
@@ -336,7 +340,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     items: PlanningWorkItem[],
     lane?: Swimlane
   ) => {
-    const word = taskStatusLabel(status)
+    const word = ws.statusWords.label(status)
     // "Ready", or "Ready in Website launch" inside a swimlane.
     const column = lane
       ? t('tasks:boardView.columnInLane', { column: word, lane: lane.title })
@@ -392,7 +396,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       >
         <header
           className="board-column__header"
-          title={COLUMNS.find((c) => c.status === status)?.hint}
+          title={ws.columns.find((c) => c.status === status)?.hint}
         >
           <Heading className="board-column__title">
             <StatusBadge status={status} />
@@ -492,6 +496,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       {ungrouped ? (
         <div
           className="board__columns nexus-planning-board"
+          style={columnCount}
           aria-label={t('tasks:boardView.planningBoard')}
           aria-busy={ws.loading}
         >
@@ -530,8 +535,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                   <Badge>{t('tasks:boardView.tasks', { count: lane.items.length })}</Badge>
                 </header>
                 {!collapsed && (
-                  <div className="board-lane__grid">
-                    {COLUMNS.map((column) =>
+                  <div className="board-lane__grid" style={columnCount}>
+                    {ws.columns.map((column) =>
                       renderColumn(
                         column.status,
                         lane.items.filter((item) => ws.projectedStatus(item) === column.status),
@@ -587,7 +592,7 @@ function MilestoneMoveDialog({ ws }: { ws: PlanningWorkspace }) {
               title: move.item.title,
               from: milestoneName(move.item.milestoneId),
               to: milestoneName(move.targetMilestoneId),
-              status: taskStatusLabel(move.targetStatus)
+              status: ws.statusWords.label(move.targetStatus)
             }}
             components={{ strong: <strong /> }}
           />

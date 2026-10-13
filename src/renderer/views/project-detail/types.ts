@@ -1,11 +1,6 @@
-import { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import { PlanningPriority } from '@shared/nexus-api'
 import { AGENT_RUN_STATES, agentRunStateLabel, type AgentRunState } from '@shared/agent-run-state'
-import { TASK_STATUSES, TASK_STATUS_LABELS } from '@shared/task-labels'
 import { t } from '@shared/i18n'
-
-/** Status choices, in Board order, with the shared words (src/shared/task-labels.ts). */
-export const PROJECT_TASK_STATUSES: { value: PlanningWorkItemStatus; label: string }[] =
-  TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }))
 
 /** The queue's filter chips: every run that is not finished, then each state. */
 export type AgentRunFilter = AgentRunState | 'all'

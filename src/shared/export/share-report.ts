@@ -1,4 +1,5 @@
 import type {
+  PlanningColumnSettings,
   PlanningDecision,
   PlanningMilestone,
   PlanningWorkItem,
@@ -50,6 +51,8 @@ export interface ShareReportInput {
   milestones: readonly PlanningMilestone[]
   decisions: readonly PlanningDecision[]
   personName: (personId: string) => string | null
+  /** The project's column names (R2.4): status headings and cells use them. */
+  columns?: PlanningColumnSettings | null
   options?: ShareReportOptions
   now: number
   /** Markdown to sanitised HTML with no links or images. */
@@ -184,7 +187,7 @@ export function buildShareReport(input: ShareReportInput): string {
           }
         ]
       : TASK_STATUSES.map((status: PlanningWorkItemStatus) => ({
-          title: taskStatusLabel(status),
+          title: taskStatusLabel(status, input.columns),
           tasks: visible.filter((task) => task.status === status)
         }))
   parts.push(`<section><h2>${escapeHtml(t('data:shareReport.tasks'))}</h2>`)
@@ -212,7 +215,7 @@ export function buildShareReport(input: ShareReportInput): string {
           : ''
       parts.push(
         `<tr><td>${escapeHtml(task.title)}${description}</td>` +
-          `<td class="n">${escapeHtml(taskStatusLabel(task.status))}</td>` +
+          `<td class="n">${escapeHtml(taskStatusLabel(task.status, input.columns))}</td>` +
           (options.people ? `<td>${escapeHtml(person(task.assigneeId))}</td>` : '') +
           `<td class="n">${date(task.startDate)}</td>` +
           `<td class="n">${date(task.targetDate)}</td></tr>`

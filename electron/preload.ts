@@ -437,6 +437,9 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, projectId),
   setPlanningWipLimit: (projectId, status, limit) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_WIP_LIMIT, projectId, status, limit),
+  getPlanningColumnSettings: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_COLUMN_SETTINGS),
+  updatePlanningColumnSettings: (projectId, change) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_COLUMN_SETTINGS, projectId, change),
   search: (query, options) => ipcRenderer.invoke(IPC_CHANNELS.SEARCH, query, options),
   listSavedViews: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SAVED_VIEWS, projectId),
   createSavedView: (projectId, input) =>

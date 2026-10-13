@@ -3,6 +3,7 @@ import type { PrintRequest } from '@shared/nexus-api'
 import { isPrintableView } from '@shared/print-route'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useNexus } from '../../context/NexusContext'
+import { ProjectColumnsScope } from '../../context/ColumnsContext'
 import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
 import {
@@ -55,7 +56,9 @@ export function ProjectWorkspace() {
   // old Planning page did when its drop-down changed.
   return (
     <ProjectFeaturesProvider project={project}>
-      <Workspace key={project.id} project={project} onRenamed={() => void refreshProjects()} />
+      <ProjectColumnsScope projectId={project.id}>
+        <Workspace key={project.id} project={project} onRenamed={() => void refreshProjects()} />
+      </ProjectColumnsScope>
     </ProjectFeaturesProvider>
   )
 }

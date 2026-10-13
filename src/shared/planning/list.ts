@@ -1,5 +1,6 @@
 import type {
   CreatePlanningWorkItemInput,
+  PlanningColumnSettings,
   PlanningFieldDefinition,
   PlanningPriority,
   PlanningWorkItem,
@@ -7,6 +8,7 @@ import type {
 } from '../nexus-api'
 import { addDays, compareIsoDates, daysFromToday, toIsoDate } from '../dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
+import { isStatusHidden } from '../board-columns'
 import { t } from '../i18n'
 import { compareFieldValues } from './custom-fields'
 
@@ -331,6 +333,8 @@ export interface ListGroupContext {
   people: readonly { id: string; name: string; isMe: boolean }[]
   /** The project's custom fields (R2.2), for grouping by one. */
   fields?: readonly PlanningFieldDefinition[]
+  /** The project's column settings (R2.4): its words, and no group for a hidden empty column. */
+  columns?: PlanningColumnSettings | null
   today?: Date
 }
 
@@ -367,9 +371,11 @@ export function groupTasks(
       return [{ key: 'all', label: t('tasks:list.allTasks'), items: [...items], quickAdd: {} }]
     case 'status': {
       const of = by((item) => context.projectedStatus(item))
-      return TASK_STATUSES.map((status) => ({
+      return TASK_STATUSES.filter(
+        (status) => !isStatusHidden(status, context.columns) || of(status).length > 0
+      ).map((status) => ({
         key: `status:${status}`,
-        label: taskStatusLabel(status),
+        label: taskStatusLabel(status, context.columns),
         items: of(status),
         quickAdd: { status }
       }))

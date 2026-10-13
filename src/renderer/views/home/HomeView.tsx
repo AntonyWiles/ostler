@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { HomeTask, NeedsYouEntry, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { daysFromToday, formatIsoDate, formatIsoDateShort, todayIsoDate } from '@shared/dates'
-import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
+import { taskStatusLabel } from '@shared/task-labels'
+import { visibleStatuses } from '@shared/board-columns'
+import { useAllProjectColumns } from '../../context/ColumnsContext'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import { PERF_MARKS } from '@shared/perf-marks'
@@ -196,6 +198,7 @@ const REASON_TEXT: Record<NonNullable<HomeTask['reason']>, string> = {
 /** Task rows: status (changed in place), title, project, due and assignee. */
 function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => void }) {
   const people = usePeople()
+  const { byProject } = useAllProjectColumns()
   const { toast } = useToast()
 
   const setStatus = async (task: HomeTask, status: PlanningWorkItemStatus) => {
@@ -226,6 +229,8 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
     <ul className="nexus-home-tasks" aria-label={t('views:homeView.tasks')}>
       {tasks.map((task) => {
         const assignee = task.assigneeId ? people.byId.get(task.assigneeId) : undefined
+        const columns = byProject[task.projectId]
+        const label = (status: PlanningWorkItemStatus) => taskStatusLabel(status, columns)
         const due = task.targetDate
           ? relativeDateText(task.targetDate) || formatIsoDateShort(task.targetDate)
           : null
@@ -243,16 +248,16 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
                   label={
                     task.linked
                       ? t('views:homeView.queuedAgentStatusFollows', {
-                          taskStatusLabel: taskStatusLabel(task.status)
+                          taskStatusLabel: label(task.status)
                         })
                       : t('views:homeView.changeStatus', {
-                          taskStatusLabel: taskStatusLabel(task.status)
+                          taskStatusLabel: label(task.status)
                         })
                   }
                 />
               )}
-              items={TASK_STATUSES.map((status) => ({
-                label: taskStatusLabel(status),
+              items={visibleStatuses(columns, task.status).map((status) => ({
+                label: label(status),
                 icon: STATUS_ICONS[status],
                 disabled: status === task.status,
                 onSelect: () => void setStatus(task, status)
