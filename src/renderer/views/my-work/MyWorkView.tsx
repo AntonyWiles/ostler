@@ -684,7 +684,9 @@ export function MyWorkView() {
         subtitle={
           <>
             {t('views:myWork.subtitle')}{' '}
-            <Link to={homePath()}>{t('views:myWork.todayOnHome')}</Link>
+            <Link className="my-work__home-link" to={homePath()}>
+              {t('views:myWork.todayOnHome')}
+            </Link>
           </>
         }
       />
