@@ -17,7 +17,7 @@ import {
   Spinner,
   TextField
 } from '../../ui'
-import { getModelOptions } from './model-options'
+import { getModelOptions } from '@shared/model-options'
 import './AiSetupDialog.css'
 import { t } from '@shared/i18n'
 import { Trans } from '../../i18n/Trans'

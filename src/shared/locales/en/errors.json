@@ -509,5 +509,13 @@
     "rangeInvalid": "Choose a date range.",
     "exportTitle": "Export time entries",
     "exportFileName": "Time entries"
+  },
+  "agentRunModel": {
+    "modelNotText": "The model must be text.",
+    "unknownEffort": "\"{{effort}}\" is not an effort level. Use minimal, low, medium, high, xhigh or max.",
+    "modelNotOffered": "\"{{model}}\" is not a model Settings offers for {{provider}}.",
+    "effortNotTaken": "{{model}} does not take the effort \"{{effort}}\".",
+    "runStarted": "The model can change only while the task waits in the queue. This run has already started.",
+    "runAgainRetryOnly": "A model for the next run can be chosen only when the task is run again."
   }
 }

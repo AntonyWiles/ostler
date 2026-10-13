@@ -27,6 +27,7 @@ import type {
   SessionTranscriptEntry,
   WatchedProject
 } from '@shared/nexus-api'
+import type { AgentRunChoice } from '@shared/agent-model'
 import type { EventDatabase } from './event-database'
 import { abortAllWorkspaceSetups, abortWorkspaceSetup, HarnessContextImpl } from './harness/context'
 import * as gitWorktree from './harness/git-worktree'
@@ -476,9 +477,17 @@ export class HarnessService {
     project: WatchedProject,
     sessionId: string,
     reason: string,
-    disposition: HarnessTaskRejection['disposition']
+    disposition: HarnessTaskRejection['disposition'],
+    runAgainWith?: AgentRunChoice
   ): Promise<HarnessSession> {
-    return gitWorktree.rejectSessionWorkspace(this.ctx, project, sessionId, reason, disposition)
+    return gitWorktree.rejectSessionWorkspace(
+      this.ctx,
+      project,
+      sessionId,
+      reason,
+      disposition,
+      runAgainWith
+    )
   }
 
   async discardSessionWorkspace(
@@ -567,6 +576,11 @@ export class HarnessService {
       planningWorkItemId,
       autoContinue
     )
+  }
+
+  /** Human queue action: the model and effort for a queued task's run (D42), already validated. */
+  setTaskRunModel(project: WatchedProject, taskId: string, choice: AgentRunChoice): HarnessTask {
+    return taskQueue.setTaskRunModel(this.ctx, project, taskId, choice)
   }
 
   setTaskHold(project: WatchedProject, taskId: string, hold: boolean): HarnessTask {

@@ -2,6 +2,7 @@ import * as path from 'path'
 import { requireProjectFolder } from '@shared/project-folder'
 import { randomBytes } from 'crypto'
 import type {
+  AIEffortSetting,
   HarnessFilePresence,
   HarnessGuidance,
   HarnessQuestion,
@@ -40,6 +41,8 @@ export interface StoredTask {
   hold: boolean
   report?: HarnessTaskReport | null
   rejections?: HarnessTaskRejection[]
+  model?: string
+  effort?: AIEffortSetting
 }
 
 /**
