@@ -581,7 +581,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   const moreFor = (title: string) =>
     window.getByRole('button', { name: `More actions for ${title}`, exact: true })
   await moreFor('Render planning cards').click()
-  let queueItem = window.getByRole('menuitem', { name: 'Queue for agent' })
+  let queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
   await expect(queueItem).not.toHaveAttribute('aria-disabled', 'true')
   await expect(queueItem).toHaveAttribute('title', /waits in the queue/)
   await window.keyboard.press('Escape')
@@ -589,7 +589,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await moreFor('Define planning contract').click()
   await window.getByRole('menuitem', { name: 'Done' }).click()
   await moreFor('Render planning cards').click()
-  queueItem = window.getByRole('menuitem', { name: 'Queue for agent' })
+  queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
   await expect(queueItem).toHaveAttribute('title', 'Add this task to the agent queue')
   await queueItem.click()
   await expect(
@@ -774,7 +774,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
 
   // Queue for agent is in the card's More menu (P4.1).
   await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
-  await window.getByRole('menuitem', { name: 'Queue for agent' }).click()
+  await window.getByRole('menuitem', { name: 'Queue for agent', exact: true }).click()
   await expect(managedCard.getByText('Queued', { exact: true })).toBeVisible()
   await window.getByRole('tab', { name: /^Agents/ }).click()
   await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
@@ -857,7 +857,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await window.getByRole('tab', { name: 'Board' }).click()
   await expect(managedCard.getByRole('img', { name: 'Critical priority' })).toBeVisible()
   await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
-  await expect(window.getByRole('menuitem', { name: 'Queue for agent' })).toBeVisible()
+  await expect(window.getByRole('menuitem', { name: 'Queue for agent', exact: true })).toBeVisible()
   await window.keyboard.press('Escape')
   await window.getByRole('tab', { name: /^Agents/ }).click()
 
