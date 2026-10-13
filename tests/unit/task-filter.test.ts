@@ -46,6 +46,45 @@ const one = (condition: TaskFilterCondition, t: FilterableTask, context = ctx) =
 
 type Row = [string, TaskFilterCondition, Partial<FilterableTask>, boolean]
 
+const VALUES = {
+  fieldValues: {
+    'f-text': 'Acme Holdings',
+    'f-num': 4,
+    'f-date': '2026-11-02',
+    'f-room': 'kitchen',
+    'f-tags': ['one', 'three'],
+    'f-ok': true
+  }
+}
+
+function customRows(): Row[] {
+  const c = (fieldId: string, op: TaskFilterCondition['op'], value: TaskFilterCondition['value']) =>
+    ({ field: 'custom', fieldId, op, value }) as TaskFilterCondition
+  return [
+    ['custom text contains', c('f-text', 'contains', 'acme'), VALUES, true],
+    ['custom text does not contain', c('f-text', 'notContains', 'acme'), VALUES, false],
+    ['custom text is empty', c('f-text', 'isEmpty', 'empty'), {}, true],
+    ['custom text is set', c('f-text', 'isEmpty', 'set'), VALUES, true],
+    ['custom number between', c('f-num', 'between', [3, 5]), VALUES, true],
+    ['custom number between, outside', c('f-num', 'between', [5, 9]), VALUES, false],
+    ['custom number equals', c('f-num', 'equals', 4), VALUES, true],
+    ['custom number less than', c('f-num', 'lessThan', 4), VALUES, false],
+    ['custom number more than', c('f-num', 'greaterThan', 3), VALUES, true],
+    ['custom number empty never between', c('f-num', 'between', [0, 9]), {}, false],
+    ['custom date before', c('f-date', 'before', '2026-12-01'), VALUES, true],
+    ['custom date after', c('f-date', 'after', '2026-12-01'), VALUES, false],
+    ['custom choice is one of', c('f-room', 'is', ['hall', 'kitchen']), VALUES, true],
+    ['custom choice is not', c('f-room', 'isNot', ['kitchen']), VALUES, false],
+    ['custom choice is not, empty', c('f-room', 'isNot', ['kitchen']), {}, true],
+    ['custom choices include any', c('f-tags', 'hasAny', ['two', 'three']), VALUES, true],
+    ['custom choices include all', c('f-tags', 'hasAll', ['one', 'two']), VALUES, false],
+    ['custom choices include none', c('f-tags', 'hasNone', ['two']), VALUES, true],
+    ['custom checkbox ticked', c('f-ok', 'is', true), VALUES, true],
+    ['custom checkbox not ticked', c('f-ok', 'is', false), {}, true],
+    ['custom field deleted, is empty', c('f-gone', 'isEmpty', 'empty'), VALUES, true]
+  ]
+}
+
 const ROWS: Row[] = [
   ['text in title', { field: 'text', op: 'contains', value: 'FENCE' }, {}, true],
   ['text in description', { field: 'text', op: 'contains', value: 'colour' }, {}, true],
@@ -222,7 +261,9 @@ const ROWS: Row[] = [
   ['created this week', { field: 'created', op: 'is', value: 'thisWeek' }, {}, false],
   ['created before', { field: 'created', op: 'before', value: '2026-10-02' }, {}, true],
   ['updated last 7 days', { field: 'updated', op: 'is', value: 'last7Days' }, {}, true],
-  ['updated today', { field: 'updated', op: 'is', value: 'today' }, { updatedAt: at(TODAY) }, true]
+  ['updated today', { field: 'updated', op: 'is', value: 'today' }, { updatedAt: at(TODAY) }, true],
+  // Custom fields (R2.2): f-text, f-num, f-date, f-room (choice), f-tags (choices), f-ok (checkbox).
+  ...customRows()
 ]
 
 describe('matchesFilter', () => {
@@ -250,7 +291,8 @@ describe('matchesFilter', () => {
         'hasComments',
         'recurring',
         'created',
-        'updated'
+        'updated',
+        'custom'
       ].sort()
     )
   })
@@ -288,6 +330,20 @@ describe('matchesFilter', () => {
 })
 
 describe('parseTaskFilter', () => {
+  it('checks custom field conditions by their operator', () => {
+    expect(() =>
+      parseTaskFilter({ conditions: [{ field: 'custom', op: 'contains', value: 'x' }] })
+    ).toThrow(/needs the field's id/)
+    expect(() =>
+      parseTaskFilter({
+        conditions: [{ field: 'custom', fieldId: 'f', op: 'between', value: [1] }]
+      })
+    ).toThrow(/two numbers/)
+    expect(() =>
+      parseTaskFilter({ conditions: [{ field: 'custom', fieldId: 'f', op: 'wobbles', value: 1 }] })
+    ).toThrow(/can't use "wobbles"/)
+  })
+
   it.each([
     [null, 'must be an object'],
     [{ match: 'some' }, 'must be "all" or "any"'],
@@ -322,6 +378,37 @@ describe('describeCondition', () => {
         { person: (id) => (id === 'p2' ? 'Sam' : undefined) }
       )
     ).toBe('Assignee is not me or Sam')
+  })
+
+  it('describes a custom field condition with its name and option names', () => {
+    const field = {
+      id: 'f-room',
+      projectId: 'p',
+      name: 'Room',
+      type: 'choice' as const,
+      options: [
+        { id: 'kitchen', name: 'Kitchen', color: '#000000' },
+        { id: 'hall', name: 'Hall', color: '#000000' }
+      ],
+      position: 0,
+      createdAt: 0
+    }
+    const names = { customField: (id: string) => (id === field.id ? field : undefined) }
+    expect(
+      describeCondition(
+        { field: 'custom', fieldId: 'f-room', op: 'is', value: ['kitchen', 'hall'] },
+        names
+      )
+    ).toBe('Room is one of Kitchen or Hall')
+    expect(
+      describeCondition(
+        { field: 'custom', fieldId: 'f-room', op: 'isEmpty', value: 'empty' },
+        names
+      )
+    ).toBe('Room is empty')
+    expect(
+      describeCondition({ field: 'custom', fieldId: 'gone', op: 'isEmpty', value: 'empty' }, names)
+    ).toBe('A deleted field')
   })
 
   it('leaves conditions still being edited out of the effective filter', () => {

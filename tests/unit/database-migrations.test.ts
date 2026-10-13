@@ -29,6 +29,8 @@ const EXPECTED_TABLES = [
   'planning_decisions',
   'planning_dependencies',
   'planning_field_changes',
+  'planning_field_values',
+  'planning_fields',
   'planning_goals',
   'planning_labels',
   'planning_milestones',
@@ -497,6 +499,47 @@ describe('migrateNexusDatabase', () => {
         .join(' / ')
       expect(plan).toContain('idx_planning_work_items_project_order')
       expect(plan).not.toContain('TEMP B-TREE')
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds custom fields to a version 10 database, keeping its tasks (R2.2)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 10))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(10)
+    const db = new Database(dbPath)
+    try {
+      db.pragma('foreign_keys = ON')
+      expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([{ title: 'Kept' }])
+      db.prepare(
+        "INSERT INTO planning_fields (id, project_id, name, type, options, position, created_at) VALUES ('f1', 'p1', 'Client', 'text', '[]', 0, 1)"
+      ).run()
+      db.prepare(
+        "INSERT INTO planning_field_values (project_id, work_item_id, field_id, text_value) VALUES ('p1', 't1', 'f1', 'Acme')"
+      ).run()
+      const plan = (
+        db
+          .prepare(
+            'EXPLAIN QUERY PLAN SELECT work_item_id FROM planning_field_values WHERE field_id = ? AND text_value = ?'
+          )
+          .all('f1', 'Acme') as Array<{ detail: string }>
+      )
+        .map((row) => row.detail)
+        .join(' / ')
+      expect(plan).toContain('idx_planning_field_values_text')
+      // A value goes with its field and with its task.
+      db.prepare("DELETE FROM planning_fields WHERE id = 'f1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_field_values').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

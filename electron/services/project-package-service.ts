@@ -13,7 +13,10 @@ import type {
   ProjectTemplateSummary,
   SaveProjectTemplateInput,
   WatchedProject,
-  EstimateUnit
+  EstimateUnit,
+  PlanningFieldDefinition,
+  PlanningFieldValue,
+  PlanningFieldValuesInput
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { todayIsoDate } from '@shared/dates'
@@ -27,6 +30,8 @@ import {
   validateProjectPackage,
   type PackageDate,
   type PackageLibraryItem,
+  type PackageField,
+  type PackageFieldValue,
   type PackageTask,
   type ProjectPackage
 } from '@shared/project-package'
@@ -229,6 +234,53 @@ export class ProjectPackageService {
       milestoneIds.set(milestone.ref, created.id)
     }
 
+    // Custom fields (R2.2): a field named like one the project has already is reused.
+    const fieldIds = new Map<string, PlanningFieldDefinition>()
+    const optionIds = new Map<string, string>()
+    const existingFields = planning.listFields(projectId)
+    for (const field of pkg.fields ?? []) {
+      const created =
+        existingFields.find(
+          (candidate) =>
+            candidate.name.toLowerCase() === field.name.toLowerCase() &&
+            candidate.type === field.type
+        ) ??
+        planning.createField(projectId, {
+          name: field.name,
+          type: field.type,
+          options: field.options.map((option) => ({
+            name: option.name,
+            ...(option.color ? { color: option.color } : {})
+          }))
+        })
+      fieldIds.set(field.ref, created)
+      for (const option of field.options) {
+        const match = created.options.find(
+          (candidate) => candidate.name.toLowerCase() === option.name.toLowerCase()
+        )
+        if (match) optionIds.set(`${field.ref}/${option.ref}`, match.id)
+      }
+    }
+    const fieldValuesOf = (task: ProjectPackage['tasks'][number]): PlanningFieldValuesInput => {
+      const values: PlanningFieldValuesInput = {}
+      for (const [fieldRef, value] of Object.entries(task.fieldValues ?? {})) {
+        const field = fieldIds.get(fieldRef)
+        if (!field) continue
+        const option = (ref: string) => optionIds.get(`${fieldRef}/${ref}`)
+        if (field.type === 'choice') {
+          const id = option(String(value))
+          if (id) values[field.id] = id
+        } else if (field.type === 'choices') {
+          const ids = (value as string[]).flatMap((ref) => option(ref) ?? [])
+          if (ids.length > 0) values[field.id] = ids
+        } else if (field.type === 'date') {
+          const resolved = day(String(value))
+          if (resolved) values[field.id] = resolved
+        } else values[field.id] = value as PlanningFieldValue
+      }
+      return values
+    }
+
     // Every ref a task names exists before the task: parents and dependencies first.
     const taskIds = new Map<string, string>()
     for (const task of packageCreationOrder(pkg.tasks)) {
@@ -247,7 +299,8 @@ export class ProjectPackageService {
           assigneeId: task.assigneeRef ? personIds.get(task.assigneeRef)! : null,
           estimate: task.estimate,
           milestoneId: task.milestoneRef ? milestoneIds.get(task.milestoneRef)! : null,
-          parentWorkItemId: task.parentRef ? taskIds.get(task.parentRef)! : null
+          parentWorkItemId: task.parentRef ? taskIds.get(task.parentRef)! : null,
+          fieldValues: fieldValuesOf(task)
         },
         actor,
         importBatch ? 'imported' : 'human',
@@ -442,20 +495,60 @@ export class ProjectPackageService {
         planning.listWorkItems(projectId)
       : []
     const taskRefs = new Map(items.map((item, index) => [item.id, `t${index + 1}`]))
+
+    // Custom fields (R2.2): every definition, and each task's values by ref.
+    const fieldRefs = new Map<string, string>()
+    const optionRefs = new Map<string, string>()
+    const packageFields: PackageField[] = planning.listFields(projectId).map((field, index) => {
+      const ref = `f${index + 1}`
+      fieldRefs.set(field.id, ref)
+      return {
+        ref,
+        name: field.name,
+        type: field.type,
+        options: field.options.map((option, optionIndex) => {
+          const optionRef = `o${optionIndex + 1}`
+          optionRefs.set(option.id, optionRef)
+          return { ref: optionRef, name: option.name, color: option.color || null }
+        })
+      }
+    })
+    const fieldDefs = new Map(planning.listFields(projectId).map((field) => [field.id, field]))
+    const packageValues = (item: PlanningWorkItem): PackageTask['fieldValues'] => {
+      const values: Record<string, PackageFieldValue> = {}
+      for (const [fieldId, value] of Object.entries(item.fieldValues ?? {})) {
+        const ref = fieldRefs.get(fieldId)
+        const field = fieldDefs.get(fieldId)
+        if (!ref || !field) continue
+        if (field.type === 'choice') {
+          const optionRef = optionRefs.get(String(value))
+          if (optionRef) values[ref] = optionRef
+        } else if (field.type === 'choices') {
+          const refs = (value as string[]).flatMap((id) => optionRefs.get(id) ?? [])
+          if (refs.length > 0) values[ref] = refs
+        } else if (field.type === 'date') {
+          const shifted = day(String(value))
+          if (shifted) values[ref] = shifted
+        } else values[ref] = value
+      }
+      return Object.keys(values).length > 0 ? values : undefined
+    }
     const personRefs = new Map<string, string>()
     const personRef = (personId: string | null): string | null => {
       if (!personId || !include.people) return null
       if (!personRefs.has(personId)) personRefs.set(personId, `p${personRefs.size + 1}`)
       return personRefs.get(personId)!
     }
-    const tasks: PackageTask[] = items.map((item) =>
-      this.exportTask(item, taskRefs, {
+    const tasks: PackageTask[] = items.map((item) => {
+      const task = this.exportTask(item, taskRefs, {
         template,
         milestoneRef: item.milestoneId ? (milestoneRefs.get(item.milestoneId) ?? null) : null,
         assigneeRef: personRef(item.assigneeId),
         day
       })
-    )
+      const fieldValues = packageValues(item)
+      return fieldValues ? { ...task, fieldValues } : task
+    })
 
     const comments = include.comments
       ? items.flatMap((item) =>
@@ -563,6 +656,7 @@ export class ProjectPackageService {
       },
       people,
       labels,
+      ...(packageFields.length > 0 ? { fields: packageFields } : {}),
       goals,
       milestones,
       tasks,

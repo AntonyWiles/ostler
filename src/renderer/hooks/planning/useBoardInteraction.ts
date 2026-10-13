@@ -58,6 +58,8 @@ export function useBoardInteraction(
   const setBoardGroupBy = (groupBy: BoardGroupBy) => boardView.setOptions({ groupBy })
   const setBoardSortBy = (sortBy: BoardSortBy) => boardView.setOptions({ sortBy })
   const setBoardSortDir = (sortDir: BoardSortDir) => boardView.setOptions({ sortDir })
+  const boardCardFields = boardView.options.cardFields
+  const setBoardCardFields = (cardFields: string[]) => boardView.setOptions({ cardFields })
 
   const toggleLaneCollapsed = (laneId: string) =>
     setCollapsedLaneIds((current) =>
@@ -199,6 +201,8 @@ export function useBoardInteraction(
     setBoardSortBy,
     boardSortDir,
     setBoardSortDir,
+    boardCardFields,
+    setBoardCardFields,
     boardHideDone: boardView.hideDone,
     setBoardHideDone: boardView.setHideDone,
     collapsedLaneIds,
@@ -210,13 +214,16 @@ export function useBoardInteraction(
   }
 }
 
-export type BoardGroupBy = 'none' | 'milestone' | 'goal' | 'origin' | 'assignee'
+/** `field:<id>` swimlanes group by a Choice or Checkbox custom field (R2.2). */
+export type BoardGroupBy = 'none' | 'milestone' | 'goal' | 'origin' | 'assignee' | `field:${string}`
 
 /** The Board's own options in its saved views: grouping and sort. */
 export interface BoardViewOptions {
   groupBy: BoardGroupBy
   sortBy: BoardSortBy
   sortDir: BoardSortDir
+  /** The custom fields shown on cards, by id, in this order (R2.2). None by default. */
+  cardFields: string[]
 }
 
 const BOARD_GROUPS: readonly BoardGroupBy[] = ['none', 'milestone', 'goal', 'origin', 'assignee']
@@ -226,13 +233,18 @@ export const BOARD_VIEW_SPEC: TaskViewSpec<BoardViewOptions> = {
   normalize: (raw) => {
     const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
     return {
-      groupBy: BOARD_GROUPS.includes(value.groupBy as BoardGroupBy)
-        ? (value.groupBy as BoardGroupBy)
-        : 'none',
+      groupBy:
+        BOARD_GROUPS.includes(value.groupBy as BoardGroupBy) ||
+        (typeof value.groupBy === 'string' && /^field:./.test(value.groupBy))
+          ? (value.groupBy as BoardGroupBy)
+          : 'none',
       sortBy: BOARD_SORTS.includes(value.sortBy as BoardSortBy)
         ? (value.sortBy as BoardSortBy)
         : 'manual',
-      sortDir: value.sortDir === 'desc' ? 'desc' : 'asc'
+      sortDir: value.sortDir === 'desc' ? 'desc' : 'asc',
+      cardFields: Array.isArray(value.cardFields)
+        ? [...new Set(value.cardFields.filter((id): id is string => typeof id === 'string'))]
+        : []
     }
   }
 }

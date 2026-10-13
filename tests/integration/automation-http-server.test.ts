@@ -1766,6 +1766,93 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     ])
   })
 
+  it('manages custom fields, writes values on work items and filters by them (R2.2)', async () => {
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    for (const [method, route] of [
+      ['GET', '/fields'],
+      ['POST', '/fields'],
+      ['PATCH', '/fields/:fieldId'],
+      ['POST', '/fields/reorder'],
+      ['DELETE', '/fields/:fieldId'],
+      ['POST', '/fields/restore']
+    ])
+      expect(help.value.routes.some((r) => r.method === method && r.path === route)).toBe(true)
+
+    type Field = { id: string; name: string; options: { id: string; name: string }[] }
+    const size = await call<Field>('POST', '/fields', {
+      name: 'Size',
+      type: 'choice',
+      options: [{ name: 'Small' }, { name: 'Large' }]
+    })
+    expect(size.status).toBe(200)
+    const cost = await call<Field>('POST', '/fields', { name: 'Cost', type: 'number' })
+    const [small, large] = size.value.options
+
+    const a = await call<{ id: string; fieldValues?: Record<string, unknown> }>(
+      'POST',
+      '/work-items',
+      {
+        title: 'A',
+        fieldValues: { [size.value.id]: small.id, [cost.value.id]: 5 }
+      }
+    )
+    expect(a.value.fieldValues).toEqual({ [size.value.id]: small.id, [cost.value.id]: 5 })
+    const b = await call<{ id: string }>('POST', '/work-items', {
+      title: 'B',
+      fieldValues: { [size.value.id]: large.id }
+    })
+    expect(
+      await call('PATCH', `/work-items/${b.value.id}`, { fieldValues: { [cost.value.id]: 'lots' } })
+    ).toMatchObject({ status: 400 })
+    const patched = await call<{ fieldValues?: Record<string, unknown> }>(
+      'PATCH',
+      `/work-items/${a.value.id}`,
+      { fieldValues: { [cost.value.id]: null } }
+    )
+    expect(patched.value.fieldValues).toEqual({ [size.value.id]: small.id })
+
+    const filter = (conditions: unknown[]) =>
+      call<Array<{ title: string }>>(
+        'GET',
+        `/work-items?filter=${encodeURIComponent(JSON.stringify({ conditions }))}`
+      )
+    const large_ = await filter([
+      { field: 'custom', fieldId: size.value.id, op: 'is', value: [large.id] }
+    ])
+    expect(large_.value.map((item) => item.title)).toEqual(['B'])
+    const noCost = await filter([
+      { field: 'custom', fieldId: cost.value.id, op: 'isEmpty', value: 'empty' }
+    ])
+    expect(noCost.value.map((item) => item.title).sort()).toEqual(['A', 'B'])
+
+    const renamed = await call<Field>('PATCH', `/fields/${size.value.id}`, {
+      options: [
+        { id: small.id, name: 'S' },
+        { id: large.id, name: 'L' }
+      ]
+    })
+    expect(renamed.value.options.map((option) => option.name)).toEqual(['S', 'L'])
+    const reordered = await call<Field[]>('POST', '/fields/reorder', {
+      fieldIds: [cost.value.id, size.value.id]
+    })
+    expect(reordered.value.map((field) => field.name)).toEqual(['Cost', 'Size'])
+
+    const deleted = await call<{ field: Field; values: unknown[] }>(
+      'DELETE',
+      `/fields/${size.value.id}`
+    )
+    expect(deleted.value.values).toHaveLength(2)
+    expect((await call<Field[]>('GET', '/fields')).value).toHaveLength(1)
+    await call('POST', '/fields/restore', deleted.value)
+    const items = await call<Array<{ title: string; fieldValues?: Record<string, unknown> }>>(
+      'GET',
+      '/work-items'
+    )
+    expect(items.value.find((item) => item.title === 'B')?.fieldValues).toEqual({
+      [size.value.id]: large.id
+    })
+  })
+
   it('filters work items by the shared filter, searches, and manages saved views (P5.7)', async () => {
     const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
     for (const [method, route] of [

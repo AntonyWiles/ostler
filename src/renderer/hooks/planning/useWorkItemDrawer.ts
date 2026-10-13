@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import type {
   AIWorkItemImprovement,
+  PlanningFieldValue,
+  PlanningFieldValues,
   PlanningPriority,
   PlanningWorkItem,
   PlanningWorkItemStatus
@@ -10,7 +12,12 @@ import type {
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
-import { useDrawerSaves, type DrawerField, type SubtaskPhase } from './drawer-saves'
+import {
+  customDrawerField,
+  useDrawerSaves,
+  type DrawerField,
+  type SubtaskPhase
+} from './drawer-saves'
 import { t } from '@shared/i18n'
 
 /**
@@ -48,6 +55,8 @@ export function useWorkItemDrawer(
   const [autoQueueValue, setAutoQueueValue] = useState(false)
   const [phaseNumberValue, setPhaseNumberValue] = useState<number | null>(null)
   const [phaseNameValue, setPhaseNameValue] = useState('')
+  /** Custom field values as shown (R2.2), by field id; a field with no value has no key. */
+  const [fieldValues, setFieldValues] = useState<PlanningFieldValues>({})
   const [aiWorkItemDraft, setAiWorkItemDraft] = useState<AIWorkItemImprovement | null>(null)
   const [aiImproveBusy, setAiImproveBusy] = useState(false)
   const [redraftSourceIds, setRedraftSourceIds] = useState<string[] | null>(null)
@@ -64,6 +73,11 @@ export function useWorkItemDrawer(
 
   /** Shows a saved value in the editor: undo, a change from elsewhere, a discarded failure. */
   const applyValue = (field: DrawerField, value: unknown) => {
+    if (field.startsWith('custom:')) {
+      const fieldId = field.slice('custom:'.length)
+      setFieldValues((current) => withFieldValue(current, fieldId, value))
+      return
+    }
     switch (field) {
       case 'title':
         setTitleValue(value as string)
@@ -143,6 +157,7 @@ export function useWorkItemDrawer(
     setAutoQueueValue(item.autoQueue)
     setPhaseNumberValue(item.subtaskPhaseNumber)
     setPhaseNameValue(item.subtaskPhaseName)
+    setFieldValues(item.fieldValues ?? {})
     setAiWorkItemDraft(null)
   }
 
@@ -332,6 +347,15 @@ export function useWorkItemDrawer(
     )
   }
 
+  /**
+   * A custom field's value (R2.2). `typed` is true for text and numbers,
+   * which save after the pause like the title; pickers save at once.
+   */
+  const setEditFieldValue = (fieldId: string, value: unknown, typed = false) => {
+    setFieldValues((current) => withFieldValue(current, fieldId, value))
+    saves.change(customDrawerField(fieldId), value, typed ? 'pause' : 'now')
+  }
+
   return {
     selectedWorkItemId,
     selectedWorkItem,
@@ -368,6 +392,8 @@ export function useWorkItemDrawer(
     editSubtaskPhaseName: phaseNameValue,
     setEditSubtaskPhase,
     setEditSubtaskPhaseName,
+    editFieldValues: fieldValues,
+    setEditFieldValue,
     aiWorkItemDraft,
     setAiWorkItemDraft,
     aiImproveBusy,
@@ -394,3 +420,22 @@ export function useWorkItemDrawer(
 }
 
 export type WorkItemDrawer = ReturnType<typeof useWorkItemDrawer>
+
+/** `values` with one field set, or without it when `value` is empty. */
+function withFieldValue(
+  values: PlanningFieldValues,
+  fieldId: string,
+  value: unknown
+): PlanningFieldValues {
+  const next = { ...values }
+  if (
+    value === null ||
+    value === undefined ||
+    value === false ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  )
+    delete next[fieldId]
+  else next[fieldId] = value as PlanningFieldValue
+  return next
+}

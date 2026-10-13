@@ -1,5 +1,6 @@
 import type {
   CreatePlanningWorkItemInput,
+  PlanningFieldDefinition,
   PlanningPriority,
   PlanningWorkItem,
   PlanningWorkItemStatus
@@ -7,6 +8,7 @@ import type {
 import { addDays, compareIsoDates, daysFromToday, toIsoDate } from '../dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
 import { t } from '../i18n'
+import { compareFieldValues } from './custom-fields'
 
 /**
  * The List view's rules (P5.3): how tasks group, which due bucket a date is
@@ -32,6 +34,28 @@ export const LIST_COLUMN_IDS = [
 ] as const
 
 export type ListColumnId = (typeof LIST_COLUMN_IDS)[number]
+
+/** A custom field's column (R2.2): `field:<field id>`. */
+export type FieldColumnId = `field:${string}`
+
+/** Any List column: a built-in one or a custom field's. */
+export type ListColumnKey = ListColumnId | FieldColumnId
+
+export function fieldColumnId(fieldId: string): FieldColumnId {
+  return `field:${fieldId}`
+}
+
+/** The field id of a custom field's column or grouping, or null for a built-in one. */
+export function fieldIdOf(key: string): string | null {
+  return key.startsWith('field:') && key.length > 'field:'.length
+    ? key.slice('field:'.length)
+    : null
+}
+
+/** Whether a field's values can group the List and the Board's swimlanes. */
+export function isGroupableField(field: Pick<PlanningFieldDefinition, 'type'>): boolean {
+  return field.type === 'choice' || field.type === 'checkbox'
+}
 
 export const LIST_COLUMN_LABELS: Record<ListColumnId, string> = {
   get title() {
@@ -76,7 +100,15 @@ export const LIST_COLUMN_LABELS: Record<ListColumnId, string> = {
 }
 
 export type ListGroupBy =
-  'none' | 'status' | 'assignee' | 'milestone' | 'priority' | 'label' | 'due'
+  | 'none'
+  | 'status'
+  | 'assignee'
+  | 'milestone'
+  | 'priority'
+  | 'label'
+  | 'due'
+  /** A Choice or Checkbox custom field (R2.2). */
+  | FieldColumnId
 
 export const LIST_GROUP_BY: readonly { value: ListGroupBy; label: string }[] = [
   {
@@ -124,7 +156,67 @@ export const LIST_GROUP_BY: readonly { value: ListGroupBy; label: string }[] = [
 ]
 
 export function isListGroupBy(value: unknown): value is ListGroupBy {
-  return LIST_GROUP_BY.some((option) => option.value === value)
+  return (
+    LIST_GROUP_BY.some((option) => option.value === value) ||
+    (typeof value === 'string' && fieldIdOf(value) !== null)
+  )
+}
+
+/** The List's Group by choices: the built-in ones, then the project's Choice and Checkbox fields. */
+export function listGroupByOptions(
+  fields: readonly PlanningFieldDefinition[]
+): { value: ListGroupBy; label: string }[] {
+  return [
+    ...LIST_GROUP_BY,
+    ...fields
+      .filter(isGroupableField)
+      .map((field) => ({ value: fieldColumnId(field.id), label: field.name }))
+  ]
+}
+
+/**
+ * Tasks grouped by a Choice or Checkbox field: one group per option in the
+ * field's order (or Yes), then the tasks with none. A new task added to a
+ * group gets that value.
+ */
+export function groupByField(
+  items: readonly PlanningWorkItem[],
+  field: PlanningFieldDefinition
+): ListGroup[] {
+  const valueOf = (item: PlanningWorkItem) => item.fieldValues?.[field.id]
+  if (field.type === 'checkbox')
+    return [
+      {
+        key: `field:${field.id}:yes`,
+        label: t('tasks:customFields.groupYes', { fieldName: field.name }),
+        items: items.filter((item) => valueOf(item) === true),
+        quickAdd: { fieldValues: { [field.id]: true } }
+      },
+      {
+        key: `field:${field.id}:none`,
+        label: t('tasks:customFields.groupNo', { fieldName: field.name }),
+        items: items.filter((item) => valueOf(item) !== true),
+        quickAdd: {}
+      }
+    ]
+  const known = new Set(field.options.map((option) => option.id))
+  return [
+    ...field.options.map((option) => ({
+      key: `field:${field.id}:${option.id}`,
+      label: option.name,
+      items: items.filter((item) => valueOf(item) === option.id),
+      quickAdd: { fieldValues: { [field.id]: option.id } }
+    })),
+    {
+      key: `field:${field.id}:none`,
+      label: t('tasks:customFields.groupNone', { fieldName: field.name }),
+      items: items.filter((item) => {
+        const value = valueOf(item)
+        return typeof value !== 'string' || !known.has(value)
+      }),
+      quickAdd: {}
+    }
+  ]
 }
 
 export type DueBucket = 'overdue' | 'today' | 'this-week' | 'next-week' | 'later' | 'none'
@@ -237,6 +329,8 @@ export interface ListGroupContext {
   milestones: readonly { id: string; name: string }[]
   /** People in display order (Me first), archived ones included. */
   people: readonly { id: string; name: string; isMe: boolean }[]
+  /** The project's custom fields (R2.2), for grouping by one. */
+  fields?: readonly PlanningFieldDefinition[]
   today?: Date
 }
 
@@ -261,6 +355,13 @@ export function groupTasks(
     return (key: K) => groups.get(key) ?? []
   }
 
+  const fieldId = fieldIdOf(groupBy)
+  if (fieldId !== null) {
+    const field = context.fields?.find((candidate) => candidate.id === fieldId)
+    // A grouping by a field that is gone shows the tasks ungrouped.
+    if (field && isGroupableField(field)) return groupByField(items, field)
+    return [{ key: 'all', label: t('tasks:list.allTasks'), items: [...items], quickAdd: {} }]
+  }
   switch (groupBy) {
     case 'none':
       return [{ key: 'all', label: t('tasks:list.allTasks'), items: [...items], quickAdd: {} }]
@@ -339,7 +440,7 @@ export function groupTasks(
         { key: 'label:none', label: t('tasks:list.noLabel'), items: of(''), quickAdd: {} }
       ]
     }
-    case 'due': {
+    default: {
       const of = by((item) => dueBucket(item.targetDate, today))
       return DUE_BUCKETS.map((bucket) => {
         const start = dueBucketStart(bucket.id, today)
@@ -486,5 +587,14 @@ export function listComparers(context: ListSortContext): Record<ListColumnId, Li
     },
     updated: { compare: (a, b) => a.updatedAt - b.updatedAt },
     created: { compare: (a, b) => a.createdAt - b.createdAt }
+  }
+}
+
+/** How a custom field's column sorts (R2.2): by its type, empty last. */
+export function fieldComparer(field: PlanningFieldDefinition): ListComparer {
+  return {
+    compare: (a, b) =>
+      compareFieldValues(field, a.fieldValues?.[field.id], b.fieldValues?.[field.id]),
+    isEmpty: (item) => item.fieldValues?.[field.id] === undefined
   }
 }

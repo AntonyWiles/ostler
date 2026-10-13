@@ -1,6 +1,7 @@
 import type { AIProvider } from './ai-types'
 import type { HarnessTask } from './harness-types'
 import type { AIDraftSource } from './library-types'
+import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-types'
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
 
@@ -168,6 +169,11 @@ export interface PlanningWorkItem {
    * built outside the database (tests, drafts).
    */
   orderKey?: string
+  /**
+   * Its custom field values (R2.2, D32), by field id. A field with no value
+   * has no key. Loaded with the task in one query per project.
+   */
+  fieldValues?: PlanningFieldValues
 }
 
 /**
@@ -232,6 +238,8 @@ export interface CreatePlanningWorkItemInput {
   /** Required (and only meaningful) when parentWorkItemId is set. Defaults to 1 if omitted. */
   subtaskPhaseNumber?: number | null
   subtaskPhaseName?: string
+  /** Custom field values by field id (R2.2). */
+  fieldValues?: PlanningFieldValuesInput
 }
 
 /** The fields a task in a batch can refuse about, so a plan grid can mark that cell. */
@@ -277,7 +285,10 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'subtaskPhaseNumber'
     | 'subtaskPhaseName'
   >
->
+> & {
+  /** Custom field values by field id (R2.2): only the fields named change; `null` clears one. */
+  fieldValues?: PlanningFieldValuesInput
+}
 
 /** The narrow, four-column write path used by ACCEPT_TASK_STATUS_REVIEW. Nothing else is touched. */
 export interface UpdatePlanningVerificationInput {

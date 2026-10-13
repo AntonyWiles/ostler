@@ -106,7 +106,8 @@
     "title": "Title",
     "created": "Created",
     "ascending": "Ascending",
-    "descending": "Descending"
+    "descending": "Descending",
+    "fieldsOnCards": "Fields on cards"
   },
   "boardView": {
     "sortedHint": "Sorted by {{sort}}. Choose Manual order to arrange cards by hand.",
@@ -1234,7 +1235,15 @@
     "deletedGoal": "a deleted goal",
     "or": "{{words}} or {{words2}}",
     "or2": "{{join}} or {{words}}",
-    "unknownFilter": "Unknown filter"
+    "unknownFilter": "Unknown filter",
+    "isEmptyOp": "empty or set",
+    "between": "between",
+    "isOneOf": "is one of",
+    "deletedField": "A deleted field",
+    "deletedOption": "a deleted option",
+    "andRange": "{{low}} and {{high}}",
+    "isSetWords": "{{field}} is set",
+    "isEmptyWords": "{{field}} is empty"
   },
   "workItemStatus": {
     "activeQueuedAgentWork": "Active or queued agent work cannot be deleted; cancel it first",
@@ -1295,7 +1304,10 @@
     "cancel": "Cancel",
     "discardTitle": "Close this plan?",
     "discardBody": "The rows you typed will be lost.",
-    "discard": "Discard plan"
+    "discard": "Discard plan",
+    "addFieldColumn": "Add a field column",
+    "chooseField": "Choose a field",
+    "removeFieldColumn": "Remove the {{fieldName}} column"
   },
   "activityGroups": {
     "addedFromTemplate_one": "{{who}} added {{count}} task from the {{name}} template",
@@ -1311,5 +1323,50 @@
     "showTasks_one": "Show the task",
     "showTasks_other": "Show the {{count}} tasks",
     "hideTasks": "Hide the tasks"
+  },
+  "customFields": {
+    "type": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date",
+      "choice": "Choice",
+      "choices": "Choices",
+      "checkbox": "Checkbox"
+    },
+    "yes": "Yes",
+    "fields": "Fields",
+    "noFieldsYet": "No fields yet. Add one to give this project's tasks a field of their own.",
+    "typeWithOptions_one": "{{type}}, {{count}} option",
+    "typeWithOptions_other": "{{type}}, {{count}} options",
+    "moveFieldUp": "Move {{fieldName}} up",
+    "moveFieldDown": "Move {{fieldName}} down",
+    "editField": "Edit field {{fieldName}}",
+    "deleteField": "Delete field {{fieldName}}",
+    "deletedField_one": "Deleted the field “{{fieldName}}” and its value on {{count}} task",
+    "deletedField_other": "Deleted the field “{{fieldName}}” and its values on {{count}} tasks",
+    "addField": "Add field",
+    "atFieldLimit": "A project can have up to {{max}} fields.",
+    "fieldName": "Field name",
+    "fieldType": "Type",
+    "typeCannotChangeLater": "A field's type can't change after it is made.",
+    "typeIsFixed": "Type: {{type}}. A field's type can't change; to use another type, make a new field.",
+    "options": "Options",
+    "noOptionsYet": "No options yet.",
+    "optionNumber": "Option {{n}}",
+    "optionName": "Option {{n}} name",
+    "optionColour": "Colour of {{option}}",
+    "moveOptionUp": "Move {{option}} up",
+    "moveOptionDown": "Move {{option}} down",
+    "removeOption": "Remove {{option}}",
+    "addOption": "Add option",
+    "removingOptionClears": "Removing an option clears it from every task that has it. Renaming one keeps it on its tasks.",
+    "cancel": "Cancel",
+    "saveField": "Save field",
+    "createField": "Add field",
+    "aField": "A field",
+    "none": "None",
+    "groupYes": "{{fieldName}}: yes",
+    "groupNo": "{{fieldName}}: no",
+    "groupNone": "No {{fieldName}}"
   }
 }

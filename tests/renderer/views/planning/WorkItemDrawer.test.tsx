@@ -178,7 +178,10 @@ async function renderLiveDrawer(
 ) {
   let store = [task]
   const storeAnswer: SaveAnswer = async (id, patch) => {
-    const saved = { ...store.find((candidate) => candidate.id === id)!, ...patch }
+    const saved = {
+      ...store.find((candidate) => candidate.id === id)!,
+      ...patch
+    } as PlanningWorkItem
     store = store.map((candidate) => (candidate.id === id ? saved : candidate))
     return { ok: true, value: saved }
   }
@@ -256,7 +259,7 @@ describe('Task drawer saves as you go', () => {
     const harness = await renderLiveDrawer(task, {
       updatePlanningWorkItem: async (_id, patch) => {
         await gate
-        return { ok: true, value: { ...task, ...patch } }
+        return { ok: true, value: { ...task, ...patch } as PlanningWorkItem }
       }
     })
 
@@ -287,7 +290,7 @@ describe('Task drawer saves as you go', () => {
       updatePlanningWorkItem: async (_id, patch) =>
         failing
           ? { ok: false, error: 'The server refused it' }
-          : { ok: true, value: { ...task, ...patch } }
+          : { ok: true, value: { ...task, ...patch } as PlanningWorkItem }
     })
 
     fireEvent.focus(description())

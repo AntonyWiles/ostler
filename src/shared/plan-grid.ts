@@ -1,4 +1,8 @@
-import type { PlanningPriority, PlanningWorkItemBatchRow } from './nexus-api'
+import type {
+  PlanningFieldValuesInput,
+  PlanningPriority,
+  PlanningWorkItemBatchRow
+} from './nexus-api'
 import { parseQuickAdd, type QuickAddContext } from './quick-add'
 
 /**
@@ -38,6 +42,8 @@ export interface PlanRow {
   labels: string
   /** From a `!high` in a pasted line; the grid has no priority column. */
   priority: PlanningPriority | null
+  /** Custom field values (R2.2), by field id, for the field columns the grid shows. */
+  fieldValues?: PlanningFieldValuesInput
 }
 
 const SPACES_PER_LEVEL = 2
@@ -169,6 +175,8 @@ export function planBatchRows(rows: PlanRow[]): PlanningWorkItemBatchRow[] {
       labels: planLabels(row.labels)
     }
     if (row.priority) batchRow.priority = row.priority
+    const fieldValues = Object.entries(row.fieldValues ?? {}).filter(([, value]) => value !== null)
+    if (fieldValues.length > 0) batchRow.fieldValues = Object.fromEntries(fieldValues)
     if (row.milestoneId) batchRow.milestoneId = row.milestoneId
     if (parent !== null) batchRow.parentRef = refOf(parent)
     if (dependencyRefs.length > 0) batchRow.dependencyRefs = dependencyRefs

@@ -28,6 +28,7 @@ import {
 import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
+import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { renameProject } from './ProjectActions'
 import { projectNameHint } from './project-name-hint'
 import { useNexus } from '../context/NexusContext'
@@ -306,6 +307,13 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
           description={t('projects:projectSettingsDialog.labelsProjectsTasksColour')}
         >
           <ProjectLabelsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
+        </Group>
+
+        <Group
+          title={t('projects:projectSettingsDialog.fields')}
+          description={t('projects:projectSettingsDialog.fieldsDescription')}
+        >
+          <ProjectFieldsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
         </Group>
 
         {autoRun && (

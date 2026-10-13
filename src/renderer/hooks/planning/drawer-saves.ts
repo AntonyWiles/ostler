@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type {
   PlanningChangeField,
+  PlanningFieldValue,
   PlanningWorkItem,
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
@@ -31,6 +32,26 @@ export type DrawerField =
   | 'dependencyIds'
   | 'autoQueue'
   | 'subtaskPhase'
+  /** A custom field's value (R2.2): `custom:<field id>`. */
+  | CustomDrawerField
+
+export type CustomDrawerField = `custom:${string}`
+
+/** The drawer field for a custom field. */
+export function customDrawerField(fieldId: string): CustomDrawerField {
+  return `custom:${fieldId}`
+}
+
+function customFieldId(field: DrawerField): string | null {
+  return field.startsWith('custom:') ? field.slice('custom:'.length) : null
+}
+
+/** The drawer fields a task's custom values make, besides `DRAWER_FIELDS`. */
+function customFieldsOf(...items: PlanningWorkItem[]): CustomDrawerField[] {
+  return [
+    ...new Set(items.flatMap((item) => Object.keys(item.fieldValues ?? {}).map(customDrawerField)))
+  ]
+}
 
 export const DRAWER_FIELDS: readonly DrawerField[] = [
   'title',
@@ -82,6 +103,13 @@ const cleanList = (entries: string[]) => entries.map((entry) => entry.trim()).fi
  * Callers compare and send normalised values only.
  */
 export function normalizeSavedValue(field: DrawerField, value: unknown): unknown {
+  if (customFieldId(field) !== null) {
+    // Empty in any form is null: what the main process stores as no value.
+    if (value === undefined || value === null || value === false) return null
+    if (typeof value === 'string') return value.trim() === '' ? null : value.trim()
+    if (Array.isArray(value)) return value.length === 0 ? null : value
+    return value
+  }
   switch (field) {
     case 'title':
     case 'description':
@@ -125,6 +153,8 @@ export function savedValueOf(
   field: DrawerField,
   statusOf: (item: PlanningWorkItem) => PlanningWorkItemStatus
 ): unknown {
+  const fieldId = customFieldId(field)
+  if (fieldId !== null) return item.fieldValues?.[fieldId] ?? null
   switch (field) {
     case 'status':
       return statusOf(item)
@@ -146,12 +176,15 @@ export function savedValueOf(
     case 'dependencyIds':
       return item.dependencyIds
     default:
-      return item[field]
+      return item[field as keyof PlanningWorkItem]
   }
 }
 
 /** The update the main process receives for one field. */
 export function patchFor(field: DrawerField, value: unknown): UpdatePlanningWorkItemInput {
+  const fieldId = customFieldId(field)
+  if (fieldId !== null)
+    return { fieldValues: { [fieldId]: (value ?? null) as PlanningFieldValue | null } }
   if (field === 'subtaskPhase') {
     const phase = value as SubtaskPhase
     return {
@@ -452,7 +485,7 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     }
     if (!before) return
     const { statusOf } = latest.current
-    for (const field of DRAWER_FIELDS) {
+    for (const field of [...DRAWER_FIELDS, ...customFieldsOf(before, item)]) {
       const shown = savedValueOf(before, field, statusOf)
       const next = savedValueOf(item, field, statusOf)
       if (sameSavedValue(field, shown, next)) continue

@@ -232,7 +232,8 @@
     "showSubtasks_other": "Show {{count}} subtasks of {{title}}",
     "hideSubtasks_one": "Hide {{count}} subtask of {{title}}",
     "hideSubtasks_other": "Hide {{count}} subtasks of {{title}}",
-    "unassigned": "Unassigned"
+    "unassigned": "Unassigned",
+    "fieldOfTask": "{{fieldName}} of {{itemTitle}}"
   },
   "listView": {
     "taskTitleThenEnter": "Task title, then Enter",
@@ -260,7 +261,9 @@
     "showDoneTasks": "Show done tasks",
     "tasks2": "Tasks",
     "addTask": "Add task to {{groupLabel}}",
-    "addTask2": "Add task"
+    "addTask2": "Add task",
+    "customFields": "Custom fields",
+    "findField": "Find a field"
   },
   "timelineView": {
     "timelineFilters": "Timeline filters",

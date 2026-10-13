@@ -169,7 +169,15 @@
     "nobody": "Nobody",
     "noMilestone": "No milestone",
     "noGoal": "No goal",
-    "editFilterField": "Edit filter: {{field}}"
+    "editFilterField": "Edit filter: {{field}}",
+    "customFields": "Custom fields",
+    "findField": "Find a field",
+    "noFieldMatches": "No field matches.",
+    "fieldDeleted": "This field was deleted. Remove the filter.",
+    "from": "From",
+    "to": "To",
+    "isEmpty": "is empty",
+    "isSet": "is set"
   },
   "inlineAlert": {
     "dismiss": "Dismiss"

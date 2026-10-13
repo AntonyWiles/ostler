@@ -18,7 +18,8 @@ import type {
   UpdateLibraryItemInput,
   WatchedProject
 } from '@shared/nexus-api'
-import { LIBRARY_MAX_FILE_BYTES } from '@shared/nexus-api'
+import { LIBRARY_MAX_FILE_BYTES, type PlanningFieldValuesInput } from '@shared/nexus-api'
+import { parseFieldValueText } from '@shared/planning/custom-fields'
 import { analyzeCsv, decodeCsv } from '@shared/import/csv-import'
 import {
   MAX_IMPORT_FILE_BYTES,
@@ -303,7 +304,8 @@ export class ImportService {
     this.requireProject(projectId)
     return {
       milestones: this.deps.planning.listMilestones(projectId).map((milestone) => milestone.name),
-      people
+      people,
+      fields: this.deps.planning.listFields(projectId)
     }
   }
 
@@ -507,6 +509,36 @@ export class ImportService {
         milestones.set(key, planning.createMilestone(projectId, { name }).id)
       return milestones.get(key)!
     }
+    // Custom fields (R2.2): the new ones first, so their options exist for the values.
+    const fields = new Map(planning.listFields(projectId).map((field) => [field.id, field]))
+    for (const field of plan.newFields ?? []) {
+      const existing = [...fields.values()].find(
+        (candidate) => candidate.name.toLowerCase() === field.name.toLowerCase()
+      )
+      fields.set(
+        field.ref,
+        existing ??
+          planning.createField(projectId, {
+            name: field.name,
+            type: field.type,
+            options: field.options.map((name) => ({ name }))
+          })
+      )
+    }
+    const fieldValuesOf = (texts: Record<string, string> | undefined) => {
+      const values: PlanningFieldValuesInput = {}
+      for (const [ref, text] of Object.entries(texts ?? {})) {
+        const field = fields.get(ref)
+        if (!field) continue
+        try {
+          const value = parseFieldValueText(field, text)
+          if (value !== null) values[field.id] = value
+        } catch {
+          // The dry run said this value would be left out.
+        }
+      }
+      return values
+    }
     for (const task of plan.tasks) {
       const item = planning.createWorkItem(
         projectId,
@@ -521,7 +553,8 @@ export class ImportService {
           startDate: task.startDate,
           assigneeId: task.assigneeName ? people.resolve(task.assigneeName) : null,
           estimate: task.estimate,
-          milestoneId: task.milestoneName ? milestoneId(task.milestoneName) : null
+          milestoneId: task.milestoneName ? milestoneId(task.milestoneName) : null,
+          fieldValues: fieldValuesOf(task.fieldTexts)
         },
         actor,
         'imported',

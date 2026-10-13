@@ -1,13 +1,18 @@
 import { useRef, useState } from 'react'
+import type { PlanningFieldDefinition } from '@shared/nexus-api'
 import {
   CHECKLIST_VALUES,
+  CUSTOM_FIELD_OPS,
   FIELD_SPECS,
   RELATIVE_DATE_LABELS,
   defaultCondition,
+  defaultCustomCondition,
+  defaultValueOfKind,
   describeCondition,
   describeValue,
   fieldSpec,
   opSpec,
+  type FilterFieldSpec,
   type FilterNames,
   type RelativeDate,
   type TaskFilter,
@@ -23,6 +28,7 @@ import { NumberField } from './NumberField'
 import { Popover } from './Popover'
 import { Select } from './Select'
 import { TextField } from './TextField'
+import { SearchField } from './SearchField'
 import { Icon, ListFilter, Plus, X } from './icons'
 import './FilterBuilder.css'
 import { t } from '@shared/i18n'
@@ -48,7 +54,28 @@ export interface FilterBuilderProps {
   names?: FilterNames
   /** Fields not to offer (a view that has no use for one). */
   hiddenFields?: readonly TaskFilterField[]
+  /** The project's custom fields (R2.2), offered under their own heading. */
+  customFields?: readonly PlanningFieldDefinition[]
   className?: string
+}
+
+/** With more custom fields than this, "Add filter" offers a box to find one by name. */
+const FIELD_SEARCH_FROM = 6
+
+/** A condition's field as the editor needs it: built-in, or a custom field by its type. */
+function specFor(
+  condition: TaskFilterCondition,
+  customFields: readonly PlanningFieldDefinition[]
+): { spec: FilterFieldSpec | null; custom: PlanningFieldDefinition | null } {
+  if (condition.field !== 'custom')
+    return { spec: fieldSpec(condition.field) ?? null, custom: null }
+  const custom = customFields.find((field) => field.id === condition.fieldId) ?? null
+  return {
+    spec: custom
+      ? { field: 'custom', label: custom.name, ops: CUSTOM_FIELD_OPS[custom.type] }
+      : null,
+    custom
+  }
 }
 
 /**
@@ -63,13 +90,21 @@ export function FilterBuilder({
   choices,
   names = {},
   hiddenFields = [],
+  customFields = [],
   className
 }: FilterBuilderProps) {
   const addRef = useRef<HTMLButtonElement | null>(null)
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
+  const [fieldQuery, setFieldQuery] = useState('')
   const fields = FIELD_SPECS.filter((spec) => !hiddenFields.includes(spec.field))
+  const query = fieldQuery.trim().toLowerCase()
+  const shownCustom = customFields.filter((field) => field.name.toLowerCase().includes(query))
+  const allNames: FilterNames = {
+    customField: (id) => customFields.find((field) => field.id === id),
+    ...names
+  }
 
   const setConditions = (conditions: TaskFilterCondition[]) => onChange({ ...value, conditions })
   const replaceAt = (index: number, condition: TaskFilterCondition) =>
@@ -79,12 +114,14 @@ export function FilterBuilder({
     setConditions(value.conditions.filter((_, at) => at !== index))
     addRef.current?.focus()
   }
-  const add = (field: TaskFilterField) => {
+  const addCondition = (condition: TaskFilterCondition) => {
     setAdding(false)
-    setConditions([...value.conditions, defaultCondition(field)])
+    setFieldQuery('')
+    setConditions([...value.conditions, condition])
     // Open the new chip's editor once it is rendered.
     setEditing(value.conditions.length)
   }
+  const add = (field: TaskFilterField) => addCondition(defaultCondition(field))
 
   const editingRef = {
     get current() {
@@ -114,7 +151,7 @@ export function FilterBuilder({
         />
       )}
       {value.conditions.map((condition, index) => {
-        const words = describeCondition(condition, names)
+        const words = describeCondition(condition, allNames)
         return (
           <span key={index} className="ui-chip ui-filter-chip">
             <button
@@ -187,6 +224,39 @@ export function FilterBuilder({
             </li>
           ))}
         </ul>
+        {customFields.length > 0 && (
+          <section
+            className="ui-filter-builder__custom"
+            aria-label={t('common:filterBuilder.customFields')}
+          >
+            <h3 className="ui-filter-builder__heading">{t('common:filterBuilder.customFields')}</h3>
+            {customFields.length >= FIELD_SEARCH_FROM && (
+              <SearchField
+                label={t('common:filterBuilder.findField')}
+                placeholder={t('common:filterBuilder.findField')}
+                value={fieldQuery}
+                onChange={(event) => setFieldQuery(event.target.value)}
+                onClear={() => setFieldQuery('')}
+              />
+            )}
+            <ul className="ui-filter-builder__field-list">
+              {shownCustom.map((field) => (
+                <li key={field.id}>
+                  <button
+                    type="button"
+                    className="ui-filter-builder__field"
+                    onClick={() => addCondition(defaultCustomCondition(field))}
+                  >
+                    {field.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {shownCustom.length === 0 && (
+              <p className="ui-filter-builder__label">{t('common:filterBuilder.noFieldMatches')}</p>
+            )}
+          </section>
+        )}
       </Popover>
 
       {editing !== null && value.conditions[editing] && (
@@ -195,14 +265,15 @@ export function FilterBuilder({
           onClose={() => setEditing(null)}
           anchorRef={editingRef}
           label={t('common:filterBuilder.editFilterField', {
-            field: fieldSpec(value.conditions[editing].field)?.label ?? ''
+            field: specFor(value.conditions[editing], customFields).spec?.label ?? ''
           })}
           className="ui-filter-builder__editor"
         >
           <ConditionEditor
             condition={value.conditions[editing]}
             choices={choices}
-            names={names}
+            names={allNames}
+            customFields={customFields}
             onChange={(next) => replaceAt(editing, next)}
           />
           <div className="ui-filter-builder__editor-actions">
@@ -223,21 +294,32 @@ function ConditionEditor({
   condition,
   choices,
   names,
+  customFields,
   onChange
 }: {
   condition: TaskFilterCondition
   choices: FilterChoices
   names: FilterNames
+  customFields: readonly PlanningFieldDefinition[]
   onChange: (next: TaskFilterCondition) => void
 }) {
-  const spec = fieldSpec(condition.field)!
-  const operator = opSpec(condition.field, condition.op) ?? spec.ops[0]
+  const { spec, custom } = specFor(condition, customFields)
+  if (!spec)
+    return <p className="ui-filter-builder__label">{t('common:filterBuilder.fieldDeleted')}</p>
+  const operator =
+    (custom
+      ? spec.ops.find((candidate) => candidate.op === condition.op)
+      : opSpec(condition.field, condition.op)) ?? spec.ops[0]
 
   const changeOp = (op: TaskFilterOp) => {
     const next = spec.ops.find((candidate) => candidate.op === op)!
     // Keep the value while it still fits the new operator's kind.
     const value =
-      next.kind === operator.kind ? condition.value : defaultValueFor(condition.field, op)
+      next.kind === operator.kind
+        ? condition.value
+        : custom
+          ? defaultValueOfKind(next)
+          : defaultValueFor(condition.field, op)
     onChange({ ...condition, op, value })
   }
 
@@ -268,17 +350,29 @@ function ConditionEditor({
         ]
       case 'goals':
         return [{ value: 'none', label: t('common:filterBuilder.noGoal') }, ...choices.goals]
+      case 'options':
+        return (custom?.options ?? []).map((option) => ({ value: option.id, label: option.name }))
       default:
         return []
     }
   }
 
-  const list = Array.isArray(condition.value) ? condition.value : []
+  const list = Array.isArray(condition.value) ? (condition.value as unknown[]).map(String) : []
   const options = listChoices()
   // A value no longer offered (a removed person) stays listed so it can be unticked.
-  for (const entry of list)
-    if (!options.some((option) => option.value === entry))
-      options.push({ value: entry, label: describeValue(condition, entry, names) })
+  if (operator.kind !== 'numberRange')
+    for (const entry of list)
+      if (!options.some((option) => option.value === entry))
+        options.push({
+          value: entry,
+          label: custom
+            ? t('tasks:taskFilter.deletedOption')
+            : describeValue(condition, entry, names)
+        })
+  const range =
+    operator.kind === 'numberRange' && Array.isArray(condition.value)
+      ? (condition.value as unknown[]).map(Number)
+      : [0, 0]
 
   return (
     <div className="ui-filter-builder__condition">
@@ -325,7 +419,7 @@ function ConditionEditor({
           ))}
         </fieldset>
       )}
-      {['labels'].includes(operator.kind) && options.length === 0 && (
+      {['labels', 'options'].includes(operator.kind) && options.length === 0 && (
         <p className="ui-filter-builder__label">{t('common:filterBuilder.noTaskProjectHas')}</p>
       )}
       {operator.kind === 'relativeDate' && (
@@ -351,12 +445,39 @@ function ConditionEditor({
       )}
       {operator.kind === 'number' && (
         <NumberField
-          label={t('common:filterBuilder.estimate')}
+          label={custom ? spec.label : t('common:filterBuilder.estimate')}
           hideLabel
-          min={0}
-          max={1000}
+          min={custom ? undefined : 0}
+          max={custom ? undefined : 1000}
           value={typeof condition.value === 'number' ? condition.value : null}
           onChange={(number) => onChange({ ...condition, value: number ?? 0 })}
+        />
+      )}
+      {operator.kind === 'numberRange' && (
+        <div className="ui-filter-builder__range">
+          <NumberField
+            label={t('common:filterBuilder.from')}
+            value={range[0]}
+            onChange={(number) => onChange({ ...condition, value: [number ?? 0, range[1]] })}
+          />
+          <NumberField
+            label={t('common:filterBuilder.to')}
+            value={range[1]}
+            onChange={(number) => onChange({ ...condition, value: [range[0], number ?? 0] })}
+          />
+        </div>
+      )}
+      {operator.kind === 'presence' && (
+        <Select
+          label={spec.label}
+          hideLabel
+          size="sm"
+          value={String(condition.value)}
+          onChange={(event) => onChange({ ...condition, value: event.target.value })}
+          options={[
+            { value: 'empty', label: t('common:filterBuilder.isEmpty') },
+            { value: 'set', label: t('common:filterBuilder.isSet') }
+          ]}
         />
       )}
       {operator.kind === 'estimatePresence' && (

@@ -46,6 +46,7 @@ import {
   type SelectOption
 } from '../../ui'
 import { Plus, X } from '../../ui/icons'
+import { CustomFieldInput } from './CustomFieldInput'
 import './plan-grid.css'
 
 /** How long the grid waits after the last edit before it checks the plan. */
@@ -128,6 +129,24 @@ export function PlanGridDialog({
   const [saving, setSaving] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [check, setCheck] = useState<CheckState>({ ids: [], errors: [] })
+  /** The custom fields shown as columns (R2.2), by id, in the order they were added. */
+  const [fieldColumnIds, setFieldColumnIds] = useState<string[]>([])
+  const fieldColumns = fieldColumnIds
+    .map((id) => ws.fields.find((field) => field.id === id))
+    .filter((field) => field !== undefined)
+  const unshownFields = ws.fields.filter((field) => !fieldColumnIds.includes(field.id))
+  const removeFieldColumn = (fieldId: string) => {
+    setFieldColumnIds((ids) => ids.filter((id) => id !== fieldId))
+    // A hidden column's values do not go into the plan.
+    setRows((current) =>
+      current.map((row) => {
+        if (!row.fieldValues || !(fieldId in row.fieldValues)) return row
+        const rest = { ...row.fieldValues }
+        delete rest[fieldId]
+        return { ...row, fieldValues: rest }
+      })
+    )
+  }
   const focusRef = useRef<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
 
@@ -432,6 +451,23 @@ export function PlanGridDialog({
             </p>
           )}
         </div>
+        {unshownFields.length > 0 && (
+          <div className="plan-grid__field-columns">
+            <Select
+              label={t('tasks:planGrid.addFieldColumn')}
+              size="sm"
+              value=""
+              onChange={(event) => {
+                const id = event.target.value
+                if (id) setFieldColumnIds((ids) => [...ids, id])
+              }}
+              options={[
+                { value: '', label: t('tasks:planGrid.chooseField'), disabled: true },
+                ...unshownFields.map((field) => ({ value: field.id, label: field.name }))
+              ]}
+            />
+          </div>
+        )}
         {createError && <InlineAlert tone="danger">{createError}</InlineAlert>}
         {planErrors.map((error) => (
           <InlineAlert key={error.message} tone="danger">
@@ -450,6 +486,19 @@ export function PlanGridDialog({
                 <th scope="col">{t('tasks:planGrid.columns.waitsOn')}</th>
                 <th scope="col">{t('tasks:planGrid.columns.milestone')}</th>
                 <th scope="col">{t('tasks:planGrid.columns.labels')}</th>
+                {fieldColumns.map((field) => (
+                  <th key={field.id} scope="col">
+                    <span className="plan-grid__field-head">
+                      {field.name}
+                      <IconButton
+                        size="sm"
+                        icon={X}
+                        label={t('tasks:planGrid.removeFieldColumn', { fieldName: field.name })}
+                        onClick={() => removeFieldColumn(field.id)}
+                      />
+                    </span>
+                  </th>
+                ))}
                 <th scope="col">
                   <span className="ui-visually-hidden">{t('tasks:planGrid.columns.remove')}</span>
                 </th>
@@ -582,9 +631,26 @@ export function PlanGridDialog({
                         placeholder={t('tasks:planGrid.labelsPlaceholder')}
                         value={row.labels}
                         onChange={(event) => updateRow(row.id, { labels: event.target.value })}
-                        onKeyDown={(event) => onLastCellEnter(event, index)}
+                        onKeyDown={(event) =>
+                          fieldColumns.length === 0 && onLastCellEnter(event, index)
+                        }
                       />
                     </td>
+                    {fieldColumns.map((field) => (
+                      <td key={field.id}>
+                        <CustomFieldInput
+                          field={field}
+                          hideLabel
+                          label={cellName(field.name)}
+                          value={row.fieldValues?.[field.id] ?? undefined}
+                          onChange={(value) =>
+                            updateRow(row.id, {
+                              fieldValues: { ...row.fieldValues, [field.id]: value }
+                            })
+                          }
+                        />
+                      </td>
+                    ))}
                     <td>
                       <IconButton
                         size="sm"

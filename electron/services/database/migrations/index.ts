@@ -14,6 +14,7 @@ import { dropBoardPresets } from './0007-drop-board-presets'
 import { importBatches } from './0008-import-batches'
 import { performanceIndexes } from './0009-performance-indexes'
 import { manualOrder } from './0010-manual-order'
+import { customFields } from './0011-custom-fields'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -29,7 +30,8 @@ export const MIGRATIONS: readonly Migration[] = [
   dropBoardPresets,
   importBatches,
   performanceIndexes,
-  manualOrder
+  manualOrder,
+  customFields
 ]
 
 /** The schema version this build writes. */

@@ -20,7 +20,11 @@ type SaveAnswer = (
 async function workspaceWith(saveAnswer?: SaveAnswer) {
   const item = makeWorkItem('a', { labels: ['x'], acceptanceCriteria: ['One'], title: 'Task A' })
   const answer: SaveAnswer =
-    saveAnswer ?? (async (id, patch, saved) => ({ ok: true, value: { ...saved, id, ...patch } }))
+    saveAnswer ??
+    (async (id, patch, saved) => ({
+      ok: true,
+      value: { ...saved, id, ...patch } as PlanningWorkItem
+    }))
   const updatePlanningWorkItem = vi.fn((id: string, patch: UpdatePlanningWorkItemInput) =>
     answer(id, patch, item)
   )
@@ -85,7 +89,7 @@ describe('task drawer saves as you go (D30)', () => {
     const { hook, updatePlanningWorkItem } = await workspaceWith(async (id, patch, saved) =>
       failing
         ? { ok: false, error: 'Planning dependencies cannot contain a cycle' }
-        : { ok: true, value: { ...saved, id, ...patch } }
+        : { ok: true, value: { ...saved, id, ...patch } as PlanningWorkItem }
     )
     act(() => hook.result.current.setEditDependencyIds(['b']))
     await waitFor(() => expect(hook.result.current.saveFailures).toHaveLength(1))

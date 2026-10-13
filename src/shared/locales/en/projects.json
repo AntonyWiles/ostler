@@ -145,7 +145,9 @@
     "general": "General",
     "commitRulesMustValid": "Commit rules must be valid JSON, like the example below.",
     "keepConventionsUnderCharacters": "Keep conventions under {{localeString}} characters.",
-    "conventionsExample": "- Run npm test before committing\n- Use tabs, not spaces"
+    "conventionsExample": "- Run npm test before committing\n- Use tabs, not spaces",
+    "fields": "Fields",
+    "fieldsDescription": "Fields of this project's own, such as a client or a room, on every task. Text, Number, Date, Choice, Choices or Checkbox."
   },
   "projectActions": {
     "rename": "Rename {{projectName}}",

@@ -17,6 +17,9 @@ import type {
   HarnessTask,
   PlanningHarnessHandoff,
   PlanningLabelDeletion,
+  CreatePlanningFieldInput,
+  PlanningFieldDeletion,
+  UpdatePlanningFieldInput,
   ActivityQuery,
   PlanningComment,
   PlanningWorkItem,
@@ -309,6 +312,25 @@ export function registerPlanningHandlers({
   )
   labelIpc(IPC_CHANNELS.RESTORE_PLANNING_LABEL, (project, deletion: PlanningLabelDeletion) =>
     planningService.restoreLabel(project.id, deletion, human())
+  )
+  // Custom fields (R2.2): a change reaches every task view, so each one tells it.
+  projectIpc(IPC_CHANNELS.GET_PLANNING_FIELDS, (project) => planningService.listFields(project.id))
+  labelIpc(IPC_CHANNELS.CREATE_PLANNING_FIELD, (project, input: CreatePlanningFieldInput) =>
+    planningService.createField(project.id, input)
+  )
+  labelIpc(
+    IPC_CHANNELS.UPDATE_PLANNING_FIELD,
+    (project, fieldId: string, input: UpdatePlanningFieldInput) =>
+      planningService.updateField(project.id, fieldId, input)
+  )
+  labelIpc(IPC_CHANNELS.REORDER_PLANNING_FIELDS, (project, fieldIds: string[]) =>
+    planningService.reorderFields(project.id, fieldIds)
+  )
+  labelIpc(IPC_CHANNELS.DELETE_PLANNING_FIELD, (project, fieldId: string) =>
+    planningService.deleteField(project.id, fieldId)
+  )
+  labelIpc(IPC_CHANNELS.RESTORE_PLANNING_FIELD, (project, deletion: PlanningFieldDeletion) =>
+    planningService.restoreField(project.id, deletion)
   )
   handleIpc(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) =>
     archiveWorkItem(

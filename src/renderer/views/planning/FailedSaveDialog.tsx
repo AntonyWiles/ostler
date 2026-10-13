@@ -3,8 +3,16 @@ import { Button, Dialog } from '../../ui'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
 import { t } from '@shared/i18n'
 
-/** A drawer field's name in the words the editor uses for it. */
-export function drawerFieldName(field: DrawerField): string {
+/**
+ * A drawer field's name in the words the editor uses for it. A custom field
+ * (R2.2) is named by `customName`, its own name.
+ */
+export function drawerFieldName(
+  field: DrawerField,
+  customName: (fieldId: string) => string | undefined = () => undefined
+): string {
+  if (field.startsWith('custom:'))
+    return customName(field.slice('custom:'.length)) ?? t('tasks:customFields.aField')
   switch (field) {
     case 'title':
       return t('tasks:workItemDrawer.title')
@@ -34,6 +42,8 @@ export function drawerFieldName(field: DrawerField): string {
       return t('agents:taskAgentRunSection.autoContinue')
     case 'subtaskPhase':
       return t('tasks:workItemDrawer.phase')
+    default:
+      return t('tasks:customFields.aField')
   }
 }
 
@@ -46,10 +56,13 @@ export type FailedSaveChoice = 'retry' | 'discard' | 'keep'
  */
 export function FailedSaveDialog({
   failures,
-  onChoose
+  onChoose,
+  customFieldName
 }: {
   failures: DrawerFailure[]
   onChoose: (choice: FailedSaveChoice) => void
+  /** A custom field's name by its id (R2.2). */
+  customFieldName?: (fieldId: string) => string | undefined
 }) {
   const retryRef = useRef<HTMLButtonElement | null>(null)
   return (
@@ -79,7 +92,7 @@ export function FailedSaveDialog({
         {failures.map((failure) => (
           <li key={failure.field}>
             {t('tasks:workItemDrawer.couldntSaveField', {
-              field: drawerFieldName(failure.field),
+              field: drawerFieldName(failure.field, customFieldName),
               message: failure.message
             })}
           </li>

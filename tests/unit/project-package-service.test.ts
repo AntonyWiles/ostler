@@ -10,7 +10,11 @@ import { LibraryService } from '../../electron/services/library-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { projectScopedTables } from '../../electron/services/project-removal-service'
-import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
+import {
+  resolvePackageDate,
+  validateProjectPackage,
+  type ProjectPackage
+} from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
 
 const TODAY = '2026-10-09'
@@ -339,6 +343,85 @@ describe('exportProjectAsPackage', () => {
       true
     )
     expect(validateProjectPackage(pkg).ok).toBe(true)
+  })
+})
+
+describe('custom fields in the project file (R2.2)', () => {
+  async function partyWithFields() {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const size = planning.createField(project.id, {
+      name: 'Size',
+      type: 'choice',
+      options: [{ name: 'Small', color: '#22c55e' }, { name: 'Large' }]
+    })
+    const venue = planning.createField(project.id, { name: 'Venue ready', type: 'date' })
+    const tags = planning.createField(project.id, {
+      name: 'Teams',
+      type: 'choices',
+      options: [{ name: 'Food' }, { name: 'Music' }]
+    })
+    const cost = planning.createField(project.id, { name: 'Cost', type: 'number' })
+    const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!
+    planning.updateWorkItem(
+      hall.id,
+      {
+        fieldValues: {
+          [size.id]: size.options[1].id,
+          [venue.id]: '2026-10-25',
+          [tags.id]: [tags.options[0].id, tags.options[1].id],
+          [cost.id]: 120.5
+        }
+      },
+      planning.humanActor()
+    )
+    return project
+  }
+
+  it('carries definitions and values through export and import', async () => {
+    const project = await partyWithFields()
+    const first = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(first).ok).toBe(true)
+    expect(first.fields!.map((field) => [field.ref, field.name, field.type])).toEqual([
+      ['f1', 'Size', 'choice'],
+      ['f2', 'Venue ready', 'date'],
+      ['f3', 'Teams', 'choices'],
+      ['f4', 'Cost', 'number']
+    ])
+    expect(first.tasks.find((task) => task.title === 'Book the hall')!.fieldValues).toEqual({
+      f1: 'o2',
+      f2: '2026-10-25',
+      f3: ['o1', 'o2'],
+      f4: 120.5
+    })
+    const { project: copy } = await service.createProjectFromPackage(first, {}, TODAY)
+    const second = service.exportProjectAsPackage(copy.id, { kind: 'export', relativeDates: false })
+    expect(comparable(second)).toEqual(comparable(first))
+    expect(planning.listFields(copy.id)[0].options[0].color).toBe('#22c55e')
+  })
+
+  it('a saved template carries them too, with a date value relative to the day it is used', async () => {
+    const project = await partyWithFields()
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Fields party' })
+    const pkg = service.getTemplatePackage(saved.id)
+    const hall = pkg.tasks.find((task) => task.title === 'Book the hall')!
+    const relative = String(hall.fieldValues!.f2)
+    expect(relative).toMatch(/^[+-]\d+d$/)
+    const { project: reused } = await service.createProjectFromTemplate(saved.id, {}, '2026-11-01')
+    const field = planning.listFields(reused.id).find((entry) => entry.name === 'Venue ready')!
+    const item = planning.listWorkItems(reused.id).find((entry) => entry.title === 'Book the hall')!
+    expect(item.fieldValues![field.id]).toBe(resolvePackageDate(relative, '2026-11-01'))
+  })
+
+  it('refuses a value that names no option of its field', () => {
+    const result = validateProjectPackage({
+      ...PARTY,
+      fields: [{ ref: 'f1', name: 'Size', type: 'choice', options: [{ ref: 'o1', name: 'S' }] }],
+      tasks: [{ ...PARTY.tasks[0], fieldValues: { f1: 'o9' } }, ...PARTY.tasks.slice(1)]
+    })
+    expect(result.ok).toBe(false)
   })
 })
 

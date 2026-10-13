@@ -54,6 +54,7 @@ beforeEach(() => {
   installNexusApi({
     getProjects: async () => ({ ok: true, value: [project] }),
     getPlanningWorkItems: async () => ({ ok: true, value: items }),
+    getPlanningFields: async () => ({ ok: true, value: [] }),
     getPlanningMilestones: async () => ({ ok: true, value: milestones }),
     getPlanningGoals: async () => ({ ok: true, value: [] }),
     getPeople: async () => ({ ok: true, value: people }),

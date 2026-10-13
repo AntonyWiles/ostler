@@ -115,3 +115,15 @@
   color: var(--color-text-muted);
   font-size: var(--text-caption);
 }
+
+/* Custom field columns (R2.2): added from the picker, removed from their header. */
+.plan-grid__field-columns {
+  display: flex;
+  max-width: calc(var(--space-1000) * 3);
+}
+
+.plan-grid__field-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+}

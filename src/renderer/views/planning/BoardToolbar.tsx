@@ -3,6 +3,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Checkbox, Popover, SegmentedControl, Select, Toolbar } from '../../ui'
 import { SlidersHorizontal } from '../../ui/icons'
 import { TaskFilterFields } from './TaskFilterFields'
+import { fieldColumnId, isGroupableField } from '@shared/planning/list'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
 
@@ -67,7 +68,10 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
             { value: 'milestone', label: t('tasks:boardToolbar.milestone') },
             { value: 'goal', label: t('tasks:boardToolbar.goal') },
             { value: 'origin', label: t('tasks:boardToolbar.origin') },
-            { value: 'assignee', label: t('tasks:boardToolbar.assignee') }
+            { value: 'assignee', label: t('tasks:boardToolbar.assignee') },
+            ...ws.fields
+              .filter(isGroupableField)
+              .map((field) => ({ value: fieldColumnId(field.id), label: field.name }))
           ]}
         />
         <Select
@@ -100,6 +104,27 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           checked={ws.boardHideDone}
           onChange={(event) => ws.setBoardHideDone(event.target.checked)}
         />
+        {ws.fields.length > 0 && (
+          <fieldset className="task-view-options__fields">
+            <legend className="task-view-options__legend">
+              {t('tasks:boardToolbar.fieldsOnCards')}
+            </legend>
+            {ws.fields.map((field) => (
+              <Checkbox
+                key={field.id}
+                label={field.name}
+                checked={ws.boardCardFields.includes(field.id)}
+                onChange={(event) =>
+                  ws.setBoardCardFields(
+                    event.target.checked
+                      ? [...ws.boardCardFields, field.id]
+                      : ws.boardCardFields.filter((id) => id !== field.id)
+                  )
+                }
+              />
+            ))}
+          </fieldset>
+        )}
         {ws.boardSortBy !== 'manual' && (
           <p className="task-view-options__hint">
             {t('tasks:boardView.sortedHint', {

@@ -140,7 +140,8 @@ export function useWorkItemActions(
           startDate: createForm.itemStartDate || null,
           targetDate: createForm.itemTargetDate || null,
           estimate: createForm.itemEstimate,
-          dependencyIds: createForm.itemDependencyIds
+          dependencyIds: createForm.itemDependencyIds,
+          fieldValues: createForm.itemFieldValues
         })
         assertResult(result)
       }

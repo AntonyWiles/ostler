@@ -18,6 +18,12 @@ import type {
 } from '@shared/nexus-api'
 import { CSV_FIELDS, CSV_FIELD_LABELS } from '@shared/import/csv-import'
 import {
+  PLANNING_FIELD_TYPES,
+  type CsvFieldTarget,
+  type PlanningFieldType
+} from '@shared/nexus-api'
+import { fieldTypeLabel } from '@shared/planning/custom-fields'
+import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   taskPriorityLabel,
@@ -456,6 +462,19 @@ function FileStep({
   )
 }
 
+/** A custom-field target as a Select value: `id:<field>`, `new:<type>`, or '' for none. */
+function fieldTargetValue(target: CsvFieldTarget | null): string {
+  if (!target) return ''
+  return 'fieldId' in target ? `id:${target.fieldId}` : `new:${target.create.type}`
+}
+
+function fieldTargetFrom(value: string, header: string): CsvFieldTarget | null {
+  if (value.startsWith('id:')) return { fieldId: value.slice(3) }
+  if (value.startsWith('new:'))
+    return { create: { name: header, type: value.slice(4) as PlanningFieldType } }
+  return null
+}
+
 function CsvMapping({
   preview,
   options,
@@ -536,6 +555,55 @@ function CsvMapping({
           ))}
         </div>
       </fieldset>
+      {preview.customColumns.length > 0 && (
+        <fieldset className="import-dialog__group">
+          <legend>{t('data:importDialog.customFields')}</legend>
+          <p className="import-dialog__hint">{t('data:importDialog.customFieldsHint')}</p>
+          <div className="import-dialog__grid">
+            {preview.customColumns.map((entry) => (
+              <Select
+                key={entry.column}
+                label={entry.header}
+                size="sm"
+                value={fieldTargetValue(entry.target)}
+                options={[
+                  { value: '', label: t('data:importDialog.notImported') },
+                  ...preview.existingFields.map((field) => ({
+                    value: `id:${field.id}`,
+                    label: field.name
+                  })),
+                  ...PLANNING_FIELD_TYPES.map((type) => ({
+                    value: `new:${type}`,
+                    label:
+                      type === entry.suggestedType
+                        ? t('data:importDialog.newFieldSuggested', { type: fieldTypeLabel(type) })
+                        : t('data:importDialog.newField', { type: fieldTypeLabel(type) })
+                  }))
+                ]}
+                onChange={(event) =>
+                  onChange({
+                    fieldColumns: {
+                      ...Object.fromEntries(
+                        preview.customColumns.map((column) => [
+                          String(column.column),
+                          column.target
+                        ])
+                      ),
+                      ...options.fieldColumns,
+                      [String(entry.column)]: fieldTargetFrom(event.target.value, entry.header)
+                    }
+                  })
+                }
+              />
+            ))}
+          </div>
+          {preview.newFields.length > 0 && (
+            <p className="import-dialog__hint">
+              {t('data:importDialog.newFieldsCreated', { names: formatList(preview.newFields) })}
+            </p>
+          )}
+        </fieldset>
+      )}
       {(preview.statuses.length > 0 || preview.priorities.length > 0) && (
         <fieldset className="import-dialog__group">
           <legend>{t('data:importDialog.values')}</legend>

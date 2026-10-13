@@ -71,6 +71,28 @@ describe('SavedViewsService', () => {
     expect(again.list('project-one').map((view) => view.name)).toEqual(['Late', 'Mine'])
   })
 
+  it('keeps a filter on a custom field (R2.2)', () => {
+    const config = {
+      filter: {
+        match: 'all',
+        conditions: [
+          { field: 'custom', fieldId: 'field-1', op: 'between', value: [1, 5] },
+          { field: 'custom', fieldId: 'field-2', op: 'is', value: ['option-a'] }
+        ]
+      },
+      query: '',
+      options: { groupBy: 'field:field-2', sort: [{ columnId: 'field:field-1', direction: 'asc' }] }
+    }
+    const view = service.views.create('project-one', {
+      name: 'By room',
+      viewType: 'list',
+      config: config as never
+    })
+    service.close()
+    service = new PlanningService(databasePath, () => projectIds)
+    expect(service.views.list('project-one').find((v) => v.id === view.id)?.config).toEqual(config)
+  })
+
   it('refuses bad input with plain messages', () => {
     const views = service.views
     expect(() =>

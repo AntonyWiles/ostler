@@ -1,6 +1,7 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { dropIndex } from '@shared/planning/board'
+import { fieldIdOf, groupByField, isGroupableField } from '@shared/planning/list'
 import { taskStatusLabel } from '@shared/task-labels'
 import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { MemoPlanningCard } from './PlanningCard'
@@ -243,6 +244,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     }
   ]
 
+  // One lane per option of a Choice field (or Yes and No), then the tasks with none (R2.2).
+  // A grouping by a field that is gone shows the board ungrouped.
+  const groupFieldId = fieldIdOf(ws.boardGroupBy)
+  const groupField = (() => {
+    const field = groupFieldId === null ? undefined : ws.fields.find((f) => f.id === groupFieldId)
+    return field && isGroupableField(field) ? field : undefined
+  })()
+  const ungrouped = ws.boardGroupBy === 'none' || (groupFieldId !== null && !groupField)
+
   const boardColumns = useMemo(
     () =>
       COLUMNS.map((column) => ({
@@ -253,7 +263,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   )
   const focusedItemId = useBoardKeyboardNav({
     columns: boardColumns,
-    enabled: ws.boardGroupBy === 'none',
+    enabled: ungrouped,
     onOpen: (item) => ws.openWorkItem(item),
     onMove: (item, status) => void ws.moveWorkItem(item, status),
     onPlace:
@@ -299,8 +309,18 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     }
   ]
 
-  const lanes =
-    ws.boardGroupBy === 'assignee'
+  const fieldLanes = (): Swimlane[] =>
+    groupField
+      ? groupByField(ws.filteredWorkItems, groupField).map((group) => ({
+          id: group.key,
+          title: group.label,
+          items: group.items
+        }))
+      : []
+
+  const lanes = groupField
+    ? fieldLanes()
+    : ws.boardGroupBy === 'assignee'
       ? assigneeLanes()
       : ws.boardGroupBy === 'milestone'
         ? milestoneLanes()
@@ -469,7 +489,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         />
       )}
 
-      {ws.boardGroupBy === 'none' ? (
+      {ungrouped ? (
         <div
           className="board__columns nexus-planning-board"
           aria-label={t('tasks:boardView.planningBoard')}

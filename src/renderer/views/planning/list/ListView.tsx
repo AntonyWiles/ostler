@@ -6,8 +6,9 @@ import type {
 } from '@shared/nexus-api'
 import { stepPlacement } from '@shared/planning/board'
 import {
+  fieldIdOf,
   groupTasks,
-  LIST_GROUP_BY,
+  listGroupByOptions,
   nestSubtasks,
   type ListGroupBy,
   type ListTreeRow
@@ -26,6 +27,7 @@ import {
   EmptyState,
   IconButton,
   Popover,
+  SearchField,
   Select,
   Skeleton,
   sortRows,
@@ -47,8 +49,21 @@ import {
 } from '../../../ui/icons'
 import { TaskBulkBar } from '../TaskBulkBar'
 import { TaskFilterFields } from '../TaskFilterFields'
-import { EDITABLE_COLUMNS, LIST_COLUMN_LABELS, listColumns, type ListEditing } from './ListCells'
-import { LIST_VIEW_SPEC, type ListColumnId, type ListViewSettings } from './list-settings'
+import {
+  EDITABLE_COLUMNS,
+  LIST_COLUMN_LABELS,
+  fieldListColumns,
+  listColumns,
+  type ListEditing
+} from './ListCells'
+import {
+  LIST_VIEW_SPEC,
+  withFieldColumns,
+  type ListColumnId,
+  type ListColumnKey,
+  type ListViewSettings
+} from './list-settings'
+import type { PlanningFieldDefinition } from '@shared/nexus-api'
 import '../TaskToolbar.css'
 import './ListView.css'
 import { t } from '@shared/i18n'
@@ -117,21 +132,81 @@ function QuickAddRow({
   )
 }
 
-/** Shows, hides and reorders the List's columns. The title always shows. */
+/** With more custom fields than this, the column picker offers a box to find one. */
+const FIELD_SEARCH_FROM = 6
+
+/**
+ * Shows, hides and reorders the List's columns. The title always shows.
+ * Custom fields (R2.2) are listed under their own heading, searchable once
+ * there are many, and move among themselves.
+ */
 function ColumnPicker({
   settings,
+  fields,
   onChange
 }: {
   settings: ListViewSettings
+  fields: readonly PlanningFieldDefinition[]
   onChange: (columns: ListViewSettings['columns']) => void
 }) {
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
-  const move = (index: number, step: -1 | 1) => {
+  const [query, setQuery] = useState('')
+  const move = (from: number, to: number) => {
     const next = [...settings.columns]
-    const [column] = next.splice(index, 1)
-    next.splice(index + step, 0, column)
+    const [column] = next.splice(from, 1)
+    next.splice(to, 0, column)
     onChange(next)
+  }
+  const fieldName = (id: ListColumnKey) => {
+    const fieldId = fieldIdOf(id)
+    return fieldId === null
+      ? LIST_COLUMN_LABELS[id as ListColumnId]
+      : (fields.find((field) => field.id === fieldId)?.name ?? '')
+  }
+  const isField = (id: ListColumnKey) => fieldIdOf(id) !== null
+  const builtIn = settings.columns.filter((column) => !isField(column.id))
+  const custom = settings.columns.filter((column) => isField(column.id))
+  const needle = query.trim().toLowerCase()
+  const shownCustom = custom.filter((column) => fieldName(column.id).toLowerCase().includes(needle))
+  const item = (column: ListViewSettings['columns'][number], list: typeof builtIn) => {
+    const name = fieldName(column.id)
+    const index = settings.columns.indexOf(column)
+    const at = list.indexOf(column)
+    return (
+      <li key={column.id} className="list-columns__item">
+        <Checkbox
+          label={name}
+          checked={column.visible}
+          disabled={column.id === 'title'}
+          onChange={(event) =>
+            onChange(
+              settings.columns.map((candidate) =>
+                candidate.id === column.id
+                  ? { ...candidate, visible: event.target.checked }
+                  : candidate
+              )
+            )
+          }
+        />
+        <span className="list-columns__moves">
+          <IconButton
+            size="sm"
+            icon={ArrowUp}
+            label={t('views:listView.moveUp', { name })}
+            disabled={at === 0}
+            onClick={() => move(index, settings.columns.indexOf(list[at - 1]))}
+          />
+          <IconButton
+            size="sm"
+            icon={ArrowDown}
+            label={t('views:listView.moveDown', { name })}
+            disabled={at === list.length - 1}
+            onClick={() => move(index, settings.columns.indexOf(list[at + 1]))}
+          />
+        </span>
+      </li>
+    )
   }
   return (
     <>
@@ -154,45 +229,24 @@ function ColumnPicker({
         placement="bottom-end"
         className="list-columns"
       >
-        <ul className="list-columns__list">
-          {settings.columns.map((column, index) => {
-            const name = LIST_COLUMN_LABELS[column.id]
-            return (
-              <li key={column.id} className="list-columns__item">
-                <Checkbox
-                  label={name}
-                  checked={column.visible}
-                  disabled={column.id === 'title'}
-                  onChange={(event) =>
-                    onChange(
-                      settings.columns.map((candidate) =>
-                        candidate.id === column.id
-                          ? { ...candidate, visible: event.target.checked }
-                          : candidate
-                      )
-                    )
-                  }
-                />
-                <span className="list-columns__moves">
-                  <IconButton
-                    size="sm"
-                    icon={ArrowUp}
-                    label={t('views:listView.moveUp', { name })}
-                    disabled={index === 0}
-                    onClick={() => move(index, -1)}
-                  />
-                  <IconButton
-                    size="sm"
-                    icon={ArrowDown}
-                    label={t('views:listView.moveDown', { name })}
-                    disabled={index === settings.columns.length - 1}
-                    onClick={() => move(index, 1)}
-                  />
-                </span>
-              </li>
-            )
-          })}
-        </ul>
+        <ul className="list-columns__list">{builtIn.map((column) => item(column, builtIn))}</ul>
+        {custom.length > 0 && (
+          <section className="list-columns__custom" aria-label={t('views:listView.customFields')}>
+            <h3 className="list-columns__heading">{t('views:listView.customFields')}</h3>
+            {custom.length >= FIELD_SEARCH_FROM && (
+              <SearchField
+                label={t('views:listView.findField')}
+                placeholder={t('views:listView.findField')}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onClear={() => setQuery('')}
+              />
+            )}
+            <ul className="list-columns__list">
+              {shownCustom.map((column) => item(column, custom))}
+            </ul>
+          </section>
+        )}
       </Popover>
     </>
   )
@@ -205,7 +259,8 @@ function ListViewOptions({
   groupBy,
   onGroupBy,
   hideDone,
-  onHideDone
+  onHideDone,
+  fields
 }: {
   /** No column sort: the project's manual order (D31), the Board's own. */
   manual: boolean
@@ -214,6 +269,7 @@ function ListViewOptions({
   onGroupBy: (value: ListGroupBy) => void
   hideDone: boolean
   onHideDone: (value: boolean) => void
+  fields: readonly PlanningFieldDefinition[]
 }) {
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
@@ -256,7 +312,10 @@ function ListViewOptions({
           size="sm"
           value={groupBy}
           onChange={(event) => onGroupBy(event.target.value as ListGroupBy)}
-          options={LIST_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}
+          options={listGroupByOptions(fields).map((option) => ({
+            value: option.value,
+            label: option.label
+          }))}
         />
         <Checkbox
           label={t('views:listView.hideDone')}
@@ -298,7 +357,11 @@ export function ListView({
   const announce = useAnnounce()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
   const filters = useTaskView(ws.projectId, 'list', LIST_VIEW_SPEC)
-  const settings = filters.options
+  // The project's fields as they are now: their columns, and none for a deleted one (R2.2).
+  const settings = useMemo(
+    () => withFieldColumns(filters.options, ws.fields),
+    [filters.options, ws.fields]
+  )
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
   const [collapsedParents, setCollapsedParents] = useState<ReadonlySet<string>>(new Set())
@@ -331,14 +394,32 @@ export function ListView({
     toggleParent: (id) => setCollapsedParents((current) => toggle(current, id)),
     knownLabels
   })
+  const fieldColumnsById = fieldListColumns(
+    {
+      ws,
+      people,
+      estimateUnit,
+      editing,
+      setEditing,
+      refocus: setFocusRowId,
+      collapsedParents,
+      toggleParent: (id) => setCollapsedParents((current) => toggle(current, id)),
+      knownLabels
+    },
+    ws.fields
+  )
+  const allColumns: Record<string, (typeof columnsById)[ListColumnId]> = {
+    ...columnsById,
+    ...fieldColumnsById
+  }
   const visibleColumns = settings.columns
-    .filter((column) => column.visible)
-    .map((column) => columnsById[column.id])
+    .filter((column) => column.visible && allColumns[column.id])
+    .map((column) => allColumns[column.id])
   const widths = Object.fromEntries(
     settings.columns.flatMap((column) => (column.width ? [[column.id, column.width]] : []))
   )
   const comparers: Record<string, RowComparer<Row> | undefined> = Object.fromEntries(
-    Object.values(columnsById).map((column) => [
+    Object.values(allColumns).map((column) => [
       column.id,
       column.compare && { compare: column.compare, isEmpty: column.isEmpty }
     ])
@@ -359,7 +440,8 @@ export function ListView({
   const groups = groupTasks(filtered, settings.groupBy, {
     projectedStatus: ws.projectedStatus,
     milestones: ws.milestones,
-    people: people.all
+    people: people.all,
+    fields: ws.fields
   })
   const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
   const grouped = settings.groupBy !== 'none'
@@ -513,12 +595,14 @@ export function ListView({
       return true
     }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey
-    const id = columnId as ListColumnId
+    const id = columnId as ListColumnKey
     if (plain && !event.shiftKey && event.key.toLowerCase() === 'e') {
       setEditing({ rowId: row.item.id, columnId: 'title' })
       return true
     }
-    if (plain && (event.key === 'Enter' || event.key === 'F2') && EDITABLE_COLUMNS.includes(id)) {
+    const editable =
+      EDITABLE_COLUMNS.includes(id as ListColumnId) || (fieldIdOf(id) !== null && !!allColumns[id])
+    if (plain && (event.key === 'Enter' || event.key === 'F2') && editable) {
       setEditing({ rowId: row.item.id, columnId: id })
       return true
     }
@@ -551,7 +635,11 @@ export function ListView({
                 workItemCount: ws.workItems.length
               })}
             </span>
-            <ColumnPicker settings={settings} onChange={(columns) => update({ columns })} />
+            <ColumnPicker
+              settings={settings}
+              fields={ws.fields}
+              onChange={(columns) => update({ columns })}
+            />
             <ListViewOptions
               manual={manual}
               onManual={() => update({ sort: [] })}
@@ -559,6 +647,7 @@ export function ListView({
               onGroupBy={(groupBy) => update({ groupBy })}
               hideDone={filters.hideDone}
               onHideDone={filters.setHideDone}
+              fields={ws.fields}
             />
             {toolbarEnd}
           </>

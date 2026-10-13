@@ -7,6 +7,7 @@ import type {
   PlanningAggregateMetrics,
   PlanningBlockerWithWorkItem,
   PlanningDecision,
+  PlanningFieldDefinition,
   PlanningGoal,
   PlanningMilestone,
   PlanningWipLimits,
@@ -84,6 +85,8 @@ export function usePlanningRecords(
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
   /** Chosen label colours; a label without one gets its stable default. */
   const [labelColors, setLabelColors] = useState<Map<string, string>>(() => new Map())
+  /** The project's custom fields (R2.2), in their order. */
+  const [fields, setFields] = useState<PlanningFieldDefinition[]>([])
   const [loading, setLoading] = useState(false)
   /** The project whose records are loaded: `loaded` is true once the first load lands. */
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
@@ -139,7 +142,8 @@ export function usePlanningRecords(
           harnessResult,
           blockerResult,
           labelResult,
-          commentCountResult
+          commentCountResult,
+          fieldResult
         ] = await Promise.all([
           window.nexusAPI.getPlanningGoals(projectId),
           window.nexusAPI.getPlanningMilestones(projectId),
@@ -153,6 +157,9 @@ export function usePlanningRecords(
             : null,
           typeof window.nexusAPI.getPlanningCommentCounts === 'function'
             ? window.nexusAPI.getPlanningCommentCounts(projectId)
+            : null,
+          typeof window.nexusAPI.getPlanningFields === 'function'
+            ? window.nexusAPI.getPlanningFields(projectId)
             : null
         ])
         assertResult(goalResult)
@@ -190,6 +197,7 @@ export function usePlanningRecords(
           )
         }
         if (commentCountResult?.ok) setCommentCounts(commentCountResult.value)
+        setFields(fieldResult?.ok ? fieldResult.value : [])
         loadedProjectId.current = projectId
         setLoadedFor(projectId)
       } catch (loadError) {
@@ -298,6 +306,7 @@ export function usePlanningRecords(
     goals,
     milestones,
     workItems,
+    fields,
     labelColor,
     lastStatusChangeAt,
     projectMetrics,

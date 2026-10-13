@@ -286,3 +286,48 @@ describe('PlanningCard agents', () => {
     expect(queueWorkItem).toHaveBeenCalled()
   })
 })
+
+describe('PlanningCard custom fields (R2.2)', () => {
+  const fields = [
+    {
+      id: 'f-size',
+      projectId: 'p1',
+      name: 'Size',
+      type: 'choice' as const,
+      options: [{ id: 'o-s', name: 'Small', color: '#888888' }],
+      position: 0,
+      createdAt: 0
+    },
+    {
+      id: 'f-cost',
+      projectId: 'p1',
+      name: 'Cost',
+      type: 'number' as const,
+      options: [],
+      position: 1,
+      createdAt: 0
+    }
+  ]
+
+  it('shows no fields until the person chooses some', () => {
+    const { container } = render(
+      <PlanningCard
+        item={workItem({ fieldValues: { 'f-size': 'o-s' } })}
+        ws={workspace({ fields, boardCardFields: [] })}
+      />
+    )
+    expect(container.querySelector('.task-card__fields')).toBeNull()
+  })
+
+  it('shows the chosen fields that have a value, in the chosen order', () => {
+    const { container } = render(
+      <PlanningCard
+        item={workItem({ fieldValues: { 'f-size': 'o-s', 'f-cost': 12 } })}
+        ws={workspace({ fields, boardCardFields: ['f-cost', 'f-size'] })}
+      />
+    )
+    const terms = [...container.querySelectorAll('.task-card__field dt')].map((n) => n.textContent)
+    expect(terms).toEqual(['Cost', 'Size'])
+    expect(screen.getByText('Small')).toBeTruthy()
+  })
+})

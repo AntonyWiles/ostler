@@ -128,7 +128,8 @@ export class SearchService {
               body: lines(
                 row.description,
                 ...jsonList(row.acceptance_criteria),
-                ...jsonList(row.labels)
+                ...jsonList(row.labels),
+                ...this.textFieldValues(id)
               )
             }
           : null
@@ -188,6 +189,20 @@ export class SearchService {
         return row ? { projectId: row.project_id, title: '', body: row.body } : null
       }
     }
+  }
+
+  /** A task's Text custom field values (R2.2): found like its description. */
+  private textFieldValues(workItemId: string): string[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT v.text_value FROM planning_field_values v
+           JOIN planning_fields f ON f.id = v.field_id
+           WHERE v.work_item_id = ? AND f.type = 'text' AND v.text_value IS NOT NULL
+           ORDER BY f.position`
+        )
+        .all(workItemId) as { text_value: string }[]
+    ).map((row) => row.text_value)
   }
 
   // ─── Searching ────────────────────────────────────────────────────────────

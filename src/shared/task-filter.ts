@@ -1,4 +1,10 @@
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from './nexus-api'
+import type {
+  PlanningFieldDefinition,
+  PlanningFieldType,
+  PlanningPriority,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
+} from './nexus-api'
 import { isIsoDate, isoWeekday, shiftIsoDate, toIsoDate } from './dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { t } from './i18n'
@@ -29,6 +35,8 @@ export type TaskFilterField =
   | 'recurring'
   | 'created'
   | 'updated'
+  /** A project's custom field (R2.2): the condition's `fieldId` says which. */
+  | 'custom'
 
 export type TaskFilterOp =
   | 'contains'
@@ -43,13 +51,17 @@ export type TaskFilterOp =
   | 'equals'
   | 'lessThan'
   | 'greaterThan'
+  | 'between'
+  | 'isEmpty'
 
-export type TaskFilterValue = string | number | boolean | string[]
+export type TaskFilterValue = string | number | boolean | string[] | number[]
 
 export interface TaskFilterCondition {
   field: TaskFilterField
   op: TaskFilterOp
   value: TaskFilterValue
+  /** For `field: 'custom'`: the custom field's id. */
+  fieldId?: string
 }
 
 export interface TaskFilter {
@@ -84,6 +96,12 @@ export type FilterValueKind =
   | 'estimatePresence'
   | 'checklist'
   | 'boolean'
+  /** Two numbers, low and high, both included. */
+  | 'numberRange'
+  /** "empty" or "set". */
+  | 'presence'
+  /** A custom Choice or Choices field's option ids. */
+  | 'options'
 
 export interface FilterOpSpec {
   op: TaskFilterOp
@@ -316,6 +334,125 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
   }
 ]
 
+const presenceOp: FilterOpSpec = {
+  op: 'isEmpty',
+  get label() {
+    return t('tasks:taskFilter.isEmptyOp')
+  },
+  kind: 'presence'
+}
+
+/**
+ * The operators a custom field offers, by its type (R2.2): text contains,
+ * number between, date before or after, choice is one of, and "is empty"
+ * for every type but a checkbox.
+ */
+export const CUSTOM_FIELD_OPS: Record<PlanningFieldType, readonly FilterOpSpec[]> = {
+  text: [
+    { op: 'contains', label: 'contains', kind: 'text' },
+    {
+      op: 'notContains',
+      get label() {
+        return t('tasks:taskFilter.doesNotContain')
+      },
+      kind: 'text'
+    },
+    presenceOp
+  ],
+  number: [
+    {
+      op: 'between',
+      get label() {
+        return t('tasks:taskFilter.between')
+      },
+      kind: 'numberRange'
+    },
+    { op: 'equals', label: 'equals', kind: 'number' },
+    {
+      op: 'lessThan',
+      get label() {
+        return t('tasks:taskFilter.lessThan')
+      },
+      kind: 'number'
+    },
+    {
+      op: 'greaterThan',
+      get label() {
+        return t('tasks:taskFilter.moreThan')
+      },
+      kind: 'number'
+    },
+    presenceOp
+  ],
+  date: [
+    {
+      op: 'before',
+      get label() {
+        return t('tasks:taskFilter.before')
+      },
+      kind: 'date'
+    },
+    {
+      op: 'after',
+      get label() {
+        return t('tasks:taskFilter.after')
+      },
+      kind: 'date'
+    },
+    presenceOp
+  ],
+  choice: [
+    {
+      op: 'is',
+      get label() {
+        return t('tasks:taskFilter.isOneOf')
+      },
+      kind: 'options'
+    },
+    {
+      op: 'isNot',
+      get label() {
+        return t('tasks:taskFilter.not')
+      },
+      kind: 'options'
+    },
+    presenceOp
+  ],
+  choices: [
+    {
+      op: 'hasAny',
+      get label() {
+        return t('tasks:taskFilter.includeAny')
+      },
+      kind: 'options'
+    },
+    {
+      op: 'hasAll',
+      get label() {
+        return t('tasks:taskFilter.includeAll')
+      },
+      kind: 'options'
+    },
+    {
+      op: 'hasNone',
+      get label() {
+        return t('tasks:taskFilter.includeNone')
+      },
+      kind: 'options'
+    },
+    presenceOp
+  ],
+  checkbox: [{ op: 'is', label: 'is', kind: 'boolean' }]
+}
+
+/** The custom-field spec for a condition, by its field's type; undefined when the field is gone. */
+export function customOpSpec(
+  field: Pick<PlanningFieldDefinition, 'type'> | undefined,
+  op: TaskFilterOp
+): FilterOpSpec | undefined {
+  return field ? CUSTOM_FIELD_OPS[field.type].find((spec) => spec.op === op) : undefined
+}
+
 export const RELATIVE_DATE_LABELS: Record<RelativeDate, string> = {
   today: 'today',
   overdue: 'overdue',
@@ -363,7 +500,7 @@ export type FilterableTask = Pick<
   | 'estimate'
   | 'createdAt'
   | 'updatedAt'
-> & { recurring?: boolean }
+> & { recurring?: boolean; fieldValues?: PlanningWorkItem['fieldValues'] }
 
 export interface TaskFilterContext {
   /** Local today, `YYYY-MM-DD`. */
@@ -444,7 +581,7 @@ function matchesCondition(
 ): boolean {
   const { op, value } = condition
   const status = ctx.projectedStatus ? ctx.projectedStatus(task) : task.status
-  const list = Array.isArray(value) ? value : []
+  const list = Array.isArray(value) ? (value as unknown[]).map(String) : []
   switch (condition.field) {
     case 'text': {
       const needle = String(value).trim().toLowerCase()
@@ -500,6 +637,62 @@ function matchesCondition(
     }
     case 'recurring':
       return Boolean(task.recurring) === value
+    case 'custom':
+      return matchesCustom(task, condition)
+    default:
+      return false
+  }
+}
+
+/**
+ * A custom field condition (R2.2). The operator and the value's shape say
+ * what to compare, so no field definition is needed here: a field's type
+ * never changes, and a deleted field's values are gone (only "is empty"
+ * still matches).
+ */
+function matchesCustom(task: FilterableTask, condition: TaskFilterCondition): boolean {
+  const { op, value } = condition
+  const actual = condition.fieldId ? task.fieldValues?.[condition.fieldId] : undefined
+  const list = Array.isArray(value) ? (value as unknown[]).map(String) : []
+  switch (op) {
+    case 'isEmpty':
+      return value === 'set' ? actual !== undefined : actual === undefined
+    case 'contains':
+    case 'notContains': {
+      const needle = String(value).trim().toLowerCase()
+      if (!needle) return true
+      const found = typeof actual === 'string' && actual.toLowerCase().includes(needle)
+      return op === 'notContains' ? !found : found
+    }
+    case 'equals':
+    case 'lessThan':
+    case 'greaterThan':
+    case 'between': {
+      if (typeof actual !== 'number') return false
+      if (op === 'equals') return actual === Number(value)
+      if (op === 'lessThan') return actual < Number(value)
+      if (op === 'greaterThan') return actual > Number(value)
+      const [low, high] = (value as number[]).map(Number)
+      return actual >= Math.min(low, high) && actual <= Math.max(low, high)
+    }
+    case 'before':
+      return typeof actual === 'string' && actual < String(value)
+    case 'after':
+      return typeof actual === 'string' && actual > String(value)
+    case 'is':
+    case 'isNot': {
+      if (typeof value === 'boolean') return (actual === true) === value
+      const found = typeof actual === 'string' && list.includes(actual)
+      return op === 'isNot' ? !found : found
+    }
+    case 'hasAny':
+    case 'hasAll':
+    case 'hasNone': {
+      const chosen = Array.isArray(actual) ? actual : []
+      if (op === 'hasAll') return list.every((id) => chosen.includes(id))
+      const any = list.some((id) => chosen.includes(id))
+      return op === 'hasNone' ? !any : any
+    }
     default:
       return false
   }
@@ -562,8 +755,21 @@ function checkValue(spec: FilterOpSpec, value: unknown): string | null {
       return value === 'complete' || value === 'incomplete' ? null : '"complete" or "incomplete"'
     case 'boolean':
       return typeof value === 'boolean' ? null : 'true or false'
+    case 'numberRange':
+      return Array.isArray(value) &&
+        value.length === 2 &&
+        value.every((entry) => typeof entry === 'number' && Number.isFinite(entry))
+        ? null
+        : 'two numbers, [low, high]'
+    case 'presence':
+      return value === 'empty' || value === 'set' ? null : '"empty" or "set"'
+    case 'options':
+      return isStringList(value) && value.length > 0 ? null : 'a list of option ids'
   }
 }
+
+/** Every operator custom fields use, for checking a stored condition without its field. */
+const CUSTOM_OPS: FilterOpSpec[] = Object.values(CUSTOM_FIELD_OPS).flat()
 
 /**
  * A filter from untrusted input (a saved view, `?filter=`), checked field by
@@ -584,11 +790,12 @@ export function parseTaskFilter(raw: unknown): TaskFilter {
     const where = `Filter condition ${index + 1}`
     if (!entry || typeof entry !== 'object')
       throw new Error(`${where} must be an object: { field, op, value }`)
-    const { field, op, value } = entry as Record<string, unknown>
+    const { field, op, value, fieldId } = entry as Record<string, unknown>
+    if (field === 'custom') return parseCustomCondition(where, op, value, fieldId)
     const spec = fieldSpec(field as TaskFilterField)
     if (!spec)
       throw new Error(
-        `${where}: unknown field "${String(field)}". Use one of: ${FIELD_SPECS.map((s) => s.field).join(', ')}`
+        `${where}: unknown field "${String(field)}". Use one of: ${FIELD_SPECS.map((s) => s.field).join(', ')}, custom`
       )
     const operator = spec.ops.find((candidate) => candidate.op === op)
     if (!operator)
@@ -607,6 +814,43 @@ export function parseTaskFilter(raw: unknown): TaskFilter {
   return { match, conditions }
 }
 
+/**
+ * A custom field condition from untrusted input: `{ field: "custom", fieldId,
+ * op, value }`. The value must fit one of the operator's kinds; whether the
+ * field still exists is the view's business (a deleted field matches only
+ * "is empty").
+ */
+function parseCustomCondition(
+  where: string,
+  op: unknown,
+  value: unknown,
+  fieldId: unknown
+): TaskFilterCondition {
+  if (typeof fieldId !== 'string' || fieldId.length === 0 || fieldId.length > 200)
+    throw new Error(`${where}: a "custom" condition needs the field's id as "fieldId"`)
+  const specs = CUSTOM_OPS.filter((spec) => spec.op === op)
+  if (specs.length === 0)
+    throw new Error(
+      `${where}: "custom" can't use "${String(op)}". Use one of: ${[
+        ...new Set(CUSTOM_OPS.map((spec) => spec.op))
+      ].join(', ')}`
+    )
+  const problems = specs.map((spec) => checkValue(spec, value))
+  if (problems.every((problem) => problem !== null))
+    throw new Error(
+      `${where}: the value for "custom ${String(op)}" must be ${[...new Set(problems)].join(' or ')}`
+    )
+  return {
+    field: 'custom',
+    fieldId,
+    op: op as TaskFilterOp,
+    value:
+      Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+        ? [...new Set(value as string[])]
+        : (value as TaskFilterValue)
+  }
+}
+
 /** `parseTaskFilter` that falls back to no filter, for stored state the renderer reads. */
 export function normalizeTaskFilter(raw: unknown): TaskFilter {
   try {
@@ -623,6 +867,8 @@ export interface FilterNames {
   person?: (id: string) => string | undefined
   milestone?: (id: string) => string | undefined
   goal?: (id: string) => string | undefined
+  /** A custom field by id (R2.2), for its name and option names. */
+  customField?: (id: string) => PlanningFieldDefinition | undefined
 }
 
 /** One value as words: a status, a priority, a person, "no milestone". */
@@ -664,19 +910,93 @@ function joinWords(words: string[]): string {
 
 /** A condition as a chip's words: "Due is this week", "Priority is High or Critical". */
 export function describeCondition(condition: TaskFilterCondition, names: FilterNames = {}): string {
+  if (condition.field === 'custom') return describeCustomCondition(condition, names)
   const spec = fieldSpec(condition.field)
   const operator = opSpec(condition.field, condition.op)
   if (!spec || !operator) return t('tasks:taskFilter.unknownFilter')
   const { value } = condition
   let words: string
   if (Array.isArray(value)) {
-    const parts = value.map((entry) => describeValue(condition, entry, names))
+    const parts = (value as unknown[])
+      .map(String)
+      .map((entry) => describeValue(condition, entry, names))
     words = condition.op === 'hasAll' ? parts.join(' and ') : joinWords(parts)
   } else if (operator.kind === 'relativeDate') words = RELATIVE_DATE_LABELS[value as RelativeDate]
   else if (operator.kind === 'boolean') words = value ? 'yes' : 'no'
   else if (operator.kind === 'text') words = `"${String(value)}"`
   else words = String(value)
   return `${spec.label} ${operator.label} ${words}`
+}
+
+/** A custom field condition's words: "Room is one of Kitchen or Hall", "Version between 1 and 3". */
+function describeCustomCondition(condition: TaskFilterCondition, names: FilterNames): string {
+  const field = condition.fieldId ? names.customField?.(condition.fieldId) : undefined
+  if (!field) return t('tasks:taskFilter.deletedField')
+  const operator = customOpSpec(field, condition.op)
+  if (!operator) return t('tasks:taskFilter.unknownFilter')
+  const { value } = condition
+  let words: string
+  switch (operator.kind) {
+    case 'options': {
+      const parts = (Array.isArray(value) ? value : []).map(
+        (id) =>
+          field.options.find((option) => option.id === id)?.name ??
+          t('tasks:taskFilter.deletedOption')
+      )
+      words = condition.op === 'hasAll' ? parts.join(' and ') : joinWords(parts)
+      break
+    }
+    case 'numberRange': {
+      const [low, high] = Array.isArray(value) ? value : []
+      words = t('tasks:taskFilter.andRange', { low, high })
+      break
+    }
+    case 'presence':
+      return value === 'set'
+        ? t('tasks:taskFilter.isSetWords', { field: field.name })
+        : t('tasks:taskFilter.isEmptyWords', { field: field.name })
+    case 'boolean':
+      words = value ? 'yes' : 'no'
+      break
+    case 'text':
+      words = `"${String(value)}"`
+      break
+    default:
+      words = String(value)
+  }
+  return `${field.name} ${operator.label} ${words}`
+}
+
+/** The first condition "Add filter" makes for a custom field. */
+export function defaultCustomCondition(field: PlanningFieldDefinition): TaskFilterCondition {
+  const operator = CUSTOM_FIELD_OPS[field.type][0]
+  return {
+    field: 'custom',
+    fieldId: field.id,
+    op: operator.op,
+    value: defaultValueOfKind(operator)
+  }
+}
+
+/** A first value for an operator's kind, so a chip is valid (or nearly) as soon as it exists. */
+export function defaultValueOfKind(operator: FilterOpSpec): TaskFilterValue {
+  switch (operator.kind) {
+    case 'text':
+    case 'date':
+      return ''
+    case 'number':
+      return 1
+    case 'numberRange':
+      return [0, 10]
+    case 'presence':
+      return 'empty'
+    case 'options':
+      return []
+    case 'boolean':
+      return true
+    default:
+      return ''
+  }
 }
 
 /** A sensible first value for a new condition, so a chip is valid as soon as it exists. */
@@ -710,6 +1030,8 @@ export function defaultCondition(field: TaskFilterField): TaskFilterCondition {
         return 'incomplete'
       case 'boolean':
         return true
+      default:
+        return defaultValueOfKind(operator)
     }
   })()
   return { field, op: operator.op, value }
@@ -717,7 +1039,12 @@ export function defaultCondition(field: TaskFilterField): TaskFilterCondition {
 
 /** Whether a condition is complete enough to apply (an empty list or text is not yet). */
 export function isConditionComplete(condition: TaskFilterCondition): boolean {
-  const operator = opSpec(condition.field, condition.op)
+  const operator =
+    condition.field === 'custom'
+      ? CUSTOM_OPS.find(
+          (spec) => spec.op === condition.op && checkValue(spec, condition.value) === null
+        )
+      : opSpec(condition.field, condition.op)
   return (
     !!operator &&
     checkValue(operator, condition.value) === null &&
