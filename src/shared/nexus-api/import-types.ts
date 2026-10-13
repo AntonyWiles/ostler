@@ -198,6 +198,26 @@ export interface ProjectExportOptions {
   comments?: boolean
 }
 
+/** "Export to calendar file…" and `GET /export?format=ics` (R4.1, D37). */
+export interface CalendarExportOptions {
+  /** Finished tasks and milestones too (default false). */
+  includeFinished?: boolean
+}
+
+/** "Share as a web page…" and `GET /export?format=html` (R4.1, D37). */
+export interface ShareReportOptions {
+  /** Task descriptions (default false). */
+  descriptions?: boolean
+  /** The decisions log (default false). */
+  decisions?: boolean
+  /** Finished tasks (default true). */
+  finished?: boolean
+  /** People's names (default true). */
+  people?: boolean
+  /** How the task list is grouped (default status). */
+  groupBy?: 'status' | 'milestone'
+}
+
 export type PrintableView = 'list' | 'overview' | 'timeline'
 
 export interface PrintRequest {

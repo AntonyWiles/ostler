@@ -41,7 +41,7 @@ import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
 import type { ImportService } from './import-service'
-import { buildTasksCsv } from './export-service'
+import { buildProjectCalendarFile, buildProjectShareReport, buildTasksCsv } from './export-service'
 import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
 import { CSV_FIELDS, detectDelimiter, parseCsv } from '@shared/import/csv-import'
@@ -123,6 +123,14 @@ const AUTO_DISPATCH_FIELDS = [
 
 /** Every planning write made over this API is by `automation` (P5.2). */
 const AUTOMATION_ACTOR: PlanningActor = { kind: 'automation' }
+
+/** A true/false query option: `1`/`true` or `0`/`false`, else its default. */
+function queryFlag(query: URLSearchParams, name: string, fallback: boolean): boolean {
+  const value = query.get(name)
+  if (value === '1' || value === 'true') return true
+  if (value === '0' || value === 'false') return false
+  return fallback
+}
 
 const HELP_ROUTES: HelpRoute[] = [
   {
@@ -783,9 +791,9 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, labels, checklist, comments, updated, created). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false. ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, Library text items and, unless ?comments=false, comments), without the Library’s files.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (title, description, status, priority, assignee, start, due, estimate, milestone, labels, checklist, comments, updated, created). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false. ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. Library files are never included.',
     response:
-      'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts)'
+      'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html'
   },
   {
     method: 'GET',
@@ -2038,7 +2046,42 @@ export class AutomationHttpServer {
         }
         return
       }
-      throw new Refusal('format must be csv, package or file')
+      if (format === 'ics') {
+        if (!this.planning) throw new Error('Planning API unavailable')
+        // The app's own calendar file (D37): every dated task and milestone, finished ones on request.
+        const { text } = buildProjectCalendarFile(this.planning, project, {
+          includeFinished: queryFlag(query, 'includeFinished', false)
+        })
+        res.writeHead(200, {
+          'Content-Type': 'text/calendar; charset=utf-8',
+          'Content-Length': Buffer.byteLength(text),
+          'Content-Disposition': `attachment; filename="project.ics"; filename*=UTF-8''${encodeURIComponent(`${project.name}.ics`)}`
+        })
+        res.end(text)
+        return
+      }
+      if (format === 'html') {
+        if (!this.planning || !this.reports) throw new Error('Export unavailable')
+        // The app's own shareable report (D37): one page, no scripts, no requests.
+        const groupBy = query.get('groupBy')
+        if (groupBy !== null && groupBy !== 'status' && groupBy !== 'milestone')
+          throw new Refusal('groupBy must be status or milestone')
+        const html = buildProjectShareReport(this.planning, this.reports, project, {
+          descriptions: queryFlag(query, 'descriptions', false),
+          decisions: queryFlag(query, 'decisions', false),
+          finished: queryFlag(query, 'finished', true),
+          people: queryFlag(query, 'people', true),
+          groupBy: groupBy ?? 'status'
+        })
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': Buffer.byteLength(html),
+          'Content-Disposition': `attachment; filename="project.html"; filename*=UTF-8''${encodeURIComponent(`${project.name}.html`)}`
+        })
+        res.end(html)
+        return
+      }
+      throw new Refusal('format must be csv, package, file, ics or html')
     }
     if (resource !== 'import' || !this.imports)
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })

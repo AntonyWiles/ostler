@@ -266,6 +266,21 @@ function Workspace({
     )
   }, [requestedNewTask, routeView])
 
+  // ?exportCalendar=1 is how the command palette opens "Export to calendar file…".
+  const requestedCalendarFile = searchParams.get('exportCalendar')
+  useEffect(() => {
+    if (!requestedCalendarFile || here?.kind !== 'project' || routeView === null) return
+    actions.items(project, ['exportCalendar'])[0].onSelect?.()
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('exportCalendar')
+        return next
+      },
+      { replace: true }
+    )
+  }, [requestedCalendarFile, routeView])
+
   // ?planTasks=1 is how the command palette opens the plan grid in this project.
   const requestedPlanTasks = searchParams.get('planTasks')
   useEffect(() => {
@@ -324,6 +339,8 @@ function Workspace({
     ...actions.items(project, ['settings', 'template']),
     { type: 'separator' as const },
     ...actions.items(project, ['import', 'exportProject', 'exportTasks']),
+    ...(view === 'calendar' ? actions.items(project, ['exportCalendar']) : []),
+    ...actions.items(project, ['shareReport']),
     ...(view === 'list'
       ? [
           {

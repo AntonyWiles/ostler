@@ -3,11 +3,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
+  CalendarExportOptions,
   CsvImportOptions,
   ImportRequest,
   ImportTarget,
   PrintRequest,
   ProjectExportOptions,
+  ShareReportOptions,
   TaskCsvExportRequest,
   TrelloImportOptions,
   WatchedProject
@@ -18,7 +20,12 @@ import type { ImportService } from '../services/import-service'
 import type { PlanningService } from '../services/planning-service'
 import type { ProjectPackageService } from '../services/project-package-service'
 import type { ProjectRuntimeController } from '../services/project-runtime-controller'
-import { buildTasksCsv } from '../services/export-service'
+import {
+  buildProjectCalendarFile,
+  buildProjectShareReport,
+  buildTasksCsv
+} from '../services/export-service'
+import type { ReportService } from '../services/report-service'
 import { pdfOf, printContents, renderPrintWindow } from '../app/print-window'
 import { safeFileName } from '../app/file-names'
 import { handleIpc } from './handle-ipc'
@@ -28,6 +35,8 @@ export interface ImportHandlerDependencies {
   importService: ImportService
   projectPackageService: ProjectPackageService
   planningService: PlanningService
+  /** The Overview's key numbers, for the shareable report. */
+  getReportService(): ReportService
   runtimeController: ProjectRuntimeController
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
@@ -167,6 +176,45 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       if (!chosen) return null
       fs.writeFileSync(chosen, text, 'utf8')
       return chosen
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.EXPORT_CALENDAR_FILE,
+    async (_event, projectId: string, options: CalendarExportOptions) => {
+      const project = getProject(projectId)
+      const { text } = buildProjectCalendarFile(planningService, project, options)
+      const chosen = await saveTo(
+        t('errors:importHandlers.exportCalendarFile'),
+        `${safeFileName(project.name)}.ics`,
+        [{ name: t('errors:importHandlers.calendarFile'), extensions: ['ics'] }]
+      )
+      if (!chosen) return null
+      const filePath = /\.ics$/i.test(chosen) ? chosen : `${chosen}.ics`
+      fs.writeFileSync(filePath, text, 'utf8')
+      return filePath
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.EXPORT_SHARE_REPORT,
+    async (_event, projectId: string, options: ShareReportOptions) => {
+      const project = getProject(projectId)
+      const html = buildProjectShareReport(
+        planningService,
+        deps.getReportService(),
+        project,
+        options
+      )
+      const chosen = await saveTo(
+        t('errors:importHandlers.shareWebPage'),
+        `${safeFileName(project.name)}.html`,
+        [{ name: t('errors:importHandlers.webPage'), extensions: ['html', 'htm'] }]
+      )
+      if (!chosen) return null
+      const filePath = /\.html?$/i.test(chosen) ? chosen : `${chosen}.html`
+      fs.writeFileSync(filePath, html, 'utf8')
+      return filePath
     }
   )
 

@@ -33,6 +33,7 @@ import { markPerf, useRenderedMark } from '../lib/perf-marks'
 import { Dialog, Kbd, SearchField } from '../ui'
 import {
   Bug,
+  CalendarDays,
   Copy,
   FolderKanban,
   Gift,
@@ -187,6 +188,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         icon: Plus,
         keywords: keywordList('navigation:commandPalette.keywords.create'),
         run: go(projectPath(currentProject.id, undefined, { planTasks: '1' }))
+      })
+      list.push({
+        id: 'current:export-calendar-file',
+        group: currentProject.name,
+        label: t('navigation:commandPalette.exportCalendarFile'),
+        icon: CalendarDays,
+        keywords: keywordList('navigation:commandPalette.keywords.calendarFile'),
+        run: go(projectPath(currentProject.id, 'calendar', { exportCalendar: '1' }))
       })
     }
 

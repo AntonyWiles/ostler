@@ -170,7 +170,9 @@
     "remove": "Remove…",
     "removed": "Removed {{removingName}}",
     "projectsFilesWerentTouched": "Your project's files weren't touched.",
-    "enterName": "Enter a name."
+    "enterName": "Enter a name.",
+    "exportCalendarFile": "Export to calendar file…",
+    "shareWebPage": "Share as a web page…"
   },
   "projectColorPicker": {
     "colour": "Colour",

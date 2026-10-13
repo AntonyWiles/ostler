@@ -217,12 +217,14 @@
       "report": "bug, issue, feedback",
       "diagnostics": "log, support",
       "create": "add, create",
-      "savedView": "saved view, filter"
+      "savedView": "saved view, filter",
+      "calendarFile": "ics, calendar, outlook, google calendar, export, due dates"
     },
     "move_comment": "Beside the arrow keys in the palette's key legend: what they do.",
     "open_comment": "Beside the Enter key in the palette's key legend: opens the selected result.",
     "close_comment": "Beside the Esc key in the palette's key legend: closes the palette.",
-    "planTasks": "Plan several tasks"
+    "planTasks": "Plan several tasks",
+    "exportCalendarFile": "Export to calendar file…"
   },
   "statusBar": {
     "aiBusy": "AI busy",

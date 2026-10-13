@@ -38,7 +38,9 @@ function bundleReport(): PluginOption[] {
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    // react-markdown and rehype-sanitize are ESM only: bundled into the CJS
+    // main build for the shareable report's Markdown (R4.1).
+    plugins: [externalizeDepsPlugin({ exclude: ['react-markdown', 'rehype-sanitize'] })],
     build: {
       lib: {
         entry: resolve('electron/main.ts')

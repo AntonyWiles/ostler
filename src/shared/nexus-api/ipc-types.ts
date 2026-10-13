@@ -38,6 +38,8 @@ import type {
   ImportUndoResult,
   PrintRequest,
   ProjectExportOptions,
+  CalendarExportOptions,
+  ShareReportOptions,
   TaskCsvExportRequest,
   TrelloImportOptions,
   TrelloImportPreview
@@ -206,6 +208,8 @@ export const IPC_CHANNELS = {
   RESTORE_IMPORT: 'nexus:restore-import',
   EXPORT_PROJECT: 'nexus:export-project',
   EXPORT_TASKS_CSV: 'nexus:export-tasks-csv',
+  EXPORT_CALENDAR_FILE: 'nexus:export-calendar-file',
+  EXPORT_SHARE_REPORT: 'nexus:export-share-report',
   PRINT_PROJECT_VIEW: 'nexus:print-project-view',
   LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
   UNLINK_PROJECT_FOLDER: 'nexus:unlink-project-folder',
@@ -593,6 +597,13 @@ export interface NexusAPI {
   exportProject(projectId: string, options: ProjectExportOptions): Promise<Result<string | null>>
   /** Tasks as CSV (UTF-8 with a BOM) to a file the person names; its path, or null. */
   exportTasksCsv(projectId: string, request: TaskCsvExportRequest): Promise<Result<string | null>>
+  /** Due dates as an iCalendar `.ics` file the person names (D37); its path, or null. */
+  exportCalendarFile(
+    projectId: string,
+    options: CalendarExportOptions
+  ): Promise<Result<string | null>>
+  /** The project as one self-contained `.html` page the person names (D37); its path, or null. */
+  exportShareReport(projectId: string, options: ShareReportOptions): Promise<Result<string | null>>
   /** Prints List, Overview or Timeline in full, or saves it as a PDF; the PDF's path, or null. */
   printProjectView(projectId: string, request: PrintRequest): Promise<Result<string | null>>
   /** Links a folder to a project without one; refused if agent history came from another folder. */
