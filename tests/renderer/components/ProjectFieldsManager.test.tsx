@@ -98,6 +98,12 @@ describe('ProjectFieldsManager (R2.2)', () => {
     expect(within(form).queryByLabelText(/^Type/)).toBeNull()
   })
 
+  it('keeps an option colour from outside the palette as it is', async () => {
+    setup([field({ options: [{ id: 'o1', name: 'Small', color: '#123456' }] })])
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit field Size' }))
+    expect(screen.getByLabelText('Colour of Small')).toHaveValue('#123456')
+  })
+
   it('deletes a field at once, and Undo puts it back with its values', async () => {
     const { deletePlanningField, restorePlanningField } = setup([field({})])
     fireEvent.click(await screen.findByRole('button', { name: 'Delete field Size' }))

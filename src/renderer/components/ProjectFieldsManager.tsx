@@ -322,7 +322,11 @@ function FieldEditor({
                     size="sm"
                     value={color}
                     onChange={(event) => setOption(index, { color: event.target.value })}
-                    options={PROJECT_COLORS.map((value) => ({
+                    // A colour from outside the palette (set through the API or a file) stays listed.
+                    options={[
+                      ...(PROJECT_COLORS.includes(color) ? [] : [color]),
+                      ...PROJECT_COLORS
+                    ].map((value) => ({
                       value,
                       label: projectColorName(value)
                     }))}
