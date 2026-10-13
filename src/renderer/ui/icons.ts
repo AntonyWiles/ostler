@@ -66,6 +66,7 @@ export {
   ArrowDown,
   ArrowUp,
   Ban,
+  Gauge,
   Bot,
   CalendarDays,
   CalendarX2,

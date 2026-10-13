@@ -693,3 +693,66 @@
 .agents-running {
   flex-wrap: wrap;
 }
+
+/* History (R5.3): limit usage, filters, totals and the run tables */
+
+.agents-history__limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-300);
+}
+
+.agents-history__limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  min-width: 0;
+}
+
+.agents-history__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-300);
+}
+
+.agents-history__scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.agents-history__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-body-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.agents-history__table caption {
+  padding-bottom: var(--space-200);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+}
+
+.agents-history__table th,
+.agents-history__table td {
+  padding: var(--space-150) var(--space-200);
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.agents-history__table thead th {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.agents-history__table tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.agents-history__task {
+  display: block;
+  overflow-wrap: anywhere;
+}

@@ -15,6 +15,7 @@ import { Eye } from '../../ui/icons'
 import { NeedsYouSection } from './agents/NeedsYouSection'
 import { RunningNowSection } from './agents/RunningNowSection'
 import { RecentRunsSection } from './agents/RecentRunsSection'
+import { AgentHistorySection } from './agents/AgentHistorySection'
 import '../planning/AgentsView.css'
 import { t } from '@shared/i18n'
 
@@ -22,7 +23,7 @@ import { t } from '@shared/i18n'
  * The project's agent work as a control room (P7.2): the status and the
  * switches that govern the queue, then Needs you (questions and runs waiting
  * for review), Running now, the Queue with its emergency controls, Recent
- * runs, and Bring agent work into your folder. Session review and
+ * runs, History (R5.3), and Bring agent work into your folder. Session review and
  * transcripts stay dialogs opened from here.
  */
 export function AgentsTab({ project, ws }: ProjectViewProps) {
@@ -275,6 +276,8 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
         workItems={ws.workItems}
         openWorkItem={(item) => ws.openWorkItem(item)}
       />
+
+      <AgentHistorySection projectId={projectId} refreshKey={harnessState} />
 
       <section className="agents-group" aria-labelledby="agents-bring-into-folder">
         <header className="agents-section__header">

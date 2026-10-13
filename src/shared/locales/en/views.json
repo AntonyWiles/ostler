@@ -82,7 +82,8 @@
     "untilTomorrow0900": "Until tomorrow at 09:00",
     "couldntChange": "Couldn't change it",
     "unreadSentence": "Unread",
-    "itemName": "{{kind}}: {{title}}"
+    "itemName": "{{kind}}: {{title}}",
+    "agentLimit": "Token limit"
   },
   "calendarView": {
     "today": "Today",
