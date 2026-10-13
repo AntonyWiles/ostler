@@ -33,6 +33,7 @@ import {
   type PackageField,
   type PackageFieldValue,
   type PackageTask,
+  type PackageTimeEntry,
   type ProjectPackage
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
@@ -147,7 +148,15 @@ export class ProjectPackageService {
         folder: options.folder ?? null
       },
       source.project.estimateUnit,
-      (projectId) => this.writeRecords(projectId, source, actor, today, options.importBatch)
+      (projectId) =>
+        this.writeRecords(
+          projectId,
+          source,
+          actor,
+          today,
+          options.importBatch,
+          !options.templateName
+        )
     )
   }
 
@@ -189,7 +198,9 @@ export class ProjectPackageService {
     pkg: ProjectPackage,
     actor: PlanningActor,
     today: string,
-    importBatch?: CreateFromPackageOptions['importBatch']
+    importBatch?: CreateFromPackageOptions['importBatch'],
+    /** Time entries come with an exported project, never with a template (R2.3). */
+    withTimeEntries = true
   ): string[] {
     const planning = this.deps.planning
     const day = (value: PackageDate | null) => resolvePackageDate(value, today)
@@ -348,6 +359,27 @@ export class ProjectPackageService {
         taskIds.get(comment.taskRef)!,
         comment.body,
         comment.authorRef ? { kind: 'human', personId: personIds.get(comment.authorRef)! } : actor
+      )
+    }
+
+    // Time entries (R2.3) come with an exported project, never with a template.
+    if (withTimeEntries && pkg.timeEntries && pkg.timeEntries.length > 0) {
+      const now = Date.now()
+      planning.time.importEntries(
+        projectId,
+        pkg.timeEntries.map((entry) => ({
+          id: uuidv4(),
+          projectId,
+          workItemId: taskIds.get(entry.taskRef)!,
+          workItemTitle: '',
+          personId: entry.personRef ? (personIds.get(entry.personRef) ?? null) : null,
+          startedAt: Date.parse(entry.startedAt),
+          durationSeconds: entry.durationSeconds,
+          note: entry.note,
+          source: entry.source,
+          createdAt: now,
+          updatedAt: now
+        }))
       )
     }
 
@@ -563,6 +595,21 @@ export class ProjectPackageService {
         )
       : []
 
+    // Finished time entries (R2.3); a template carries none.
+    const timeEntries: PackageTimeEntry[] = template
+      ? []
+      : planning.time
+          .listForProject(projectId)
+          .filter((entry) => entry.durationSeconds !== null && taskRefs.has(entry.workItemId))
+          .map((entry) => ({
+            taskRef: taskRefs.get(entry.workItemId)!,
+            personRef: personRef(entry.personId),
+            startedAt: new Date(entry.startedAt).toISOString(),
+            durationSeconds: entry.durationSeconds!,
+            note: entry.note,
+            source: entry.source
+          }))
+
     const peopleRepository = new PeopleRepository(db)
     const people = [...personRefs.entries()].flatMap(([id, ref]) => {
       const person = peopleRepository.get(id)
@@ -662,6 +709,7 @@ export class ProjectPackageService {
       tasks,
       decisions,
       comments,
+      ...(timeEntries.length > 0 ? { timeEntries } : {}),
       library
     }
     return { pkg, files }

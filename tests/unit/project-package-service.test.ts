@@ -425,6 +425,78 @@ describe('custom fields in the project file (R2.2)', () => {
   })
 })
 
+describe('time entries in the project file (R2.3)', () => {
+  async function partyWithTime() {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!
+    planning.time.create(project.id, {
+      workItemId: hall.id,
+      startedAt: Date.UTC(2026, 9, 12, 8, 30),
+      durationSeconds: 5400,
+      note: 'Called the venue'
+    })
+    planning.time.startTimer(project.id, hall.id)
+    return { project, hall }
+  }
+
+  it('carries finished entries through export and import, but not a running timer', async () => {
+    const { project } = await partyWithTime()
+    const first = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(first).ok).toBe(true)
+    expect(first.timeEntries).toEqual([
+      {
+        taskRef: expect.any(String),
+        personRef: expect.any(String),
+        startedAt: '2026-10-12T08:30:00.000Z',
+        durationSeconds: 5400,
+        note: 'Called the venue',
+        source: 'manual'
+      }
+    ])
+    planning.time.stopTimer()
+    const { project: copy } = await service.createProjectFromPackage(first, {}, TODAY)
+    const entries = planning.time.listForProject(copy.id)
+    expect(entries.map((entry) => [entry.workItemTitle, entry.durationSeconds])).toEqual([
+      ['Book the hall', 5400]
+    ])
+  })
+
+  it('a template carries none', async () => {
+    const { project } = await partyWithTime()
+    planning.time.stopTimer()
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Timed party' })
+    expect(service.getTemplatePackage(saved.id).timeEntries).toBeUndefined()
+    const withEntries = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    const { project: fromFile } = await service.createProjectFromPackage(
+      withEntries,
+      { templateName: 'Party' },
+      TODAY
+    )
+    expect(planning.time.listForProject(fromFile.id)).toEqual([])
+  })
+
+  it('refuses an entry with a bad duration or a task it does not have', () => {
+    const entry = {
+      taskRef: PARTY.tasks[0].ref,
+      startedAt: '2026-10-12T08:30:00Z',
+      durationSeconds: 60
+    }
+    expect(validateProjectPackage({ ...PARTY, timeEntries: [entry] }).ok).toBe(true)
+    expect(
+      validateProjectPackage({ ...PARTY, timeEntries: [{ ...entry, durationSeconds: 0 }] }).ok
+    ).toBe(false)
+    expect(
+      validateProjectPackage({ ...PARTY, timeEntries: [{ ...entry, taskRef: 'zz' }] }).ok
+    ).toBe(false)
+  })
+})
+
 describe('saved templates', () => {
   it('saves a project as a template, and a new project can start from it', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)

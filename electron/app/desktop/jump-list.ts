@@ -8,7 +8,14 @@ import { t } from '@shared/i18n'
  * projects. Every entry starts Nexus with a deep link, so a running Nexus
  * receives it through `second-instance` and one that is not running opens on
  * it. Pure, so the list is testable.
+ *
+ * While a timer runs (R2.3), Stop timer is the first task. It is not a link
+ * (a link only ever navigates): it starts Nexus with `STOP_TIMER_ARGUMENT`,
+ * which the running Nexus receives the same way.
  */
+
+/** The argument the jump list's Stop timer starts Nexus with. */
+export const STOP_TIMER_ARGUMENT = '--stop-timer'
 
 export interface JumpListOptions {
   /** The executable to start (`process.execPath`). */
@@ -19,6 +26,8 @@ export interface JumpListOptions {
   iconPath: string
   /** Most recent first; only projects that still exist and are not archived. */
   recentProjects: { id: string; name: string }[]
+  /** A timer runs: offer Stop timer. */
+  timerRunning?: boolean
 }
 
 /** How many recent projects the list shows. */
@@ -57,6 +66,19 @@ export function buildJumpList(options: JumpListOptions): JumpListCategory[] {
     {
       type: 'tasks',
       items: [
+        ...(options.timerRunning
+          ? [
+              {
+                type: 'task' as const,
+                title: t('desktop:jumpList.stopTimer'),
+                description: t('desktop:jumpList.stopTheRunningTimer'),
+                program: options.program,
+                args: [...options.baseArgs, STOP_TIMER_ARGUMENT].map(quoteArgument).join(' '),
+                iconPath: options.iconPath,
+                iconIndex: 0
+              }
+            ]
+          : []),
         linkTask(options, t('desktop:jumpList.newTask'), t('desktop:jumpList.quickAddTask'), {
           kind: 'quick-add'
         }),

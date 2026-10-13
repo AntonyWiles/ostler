@@ -67,6 +67,7 @@ import { registerProjectHandlers } from '../ipc/project-handlers'
 import { registerHarnessHandlers } from '../ipc/harness-handlers'
 import { registerAiHandlers } from '../ipc/ai-handlers'
 import { registerPlanningHandlers } from '../ipc/planning-handlers'
+import { registerTimeHandlers } from '../ipc/time-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
@@ -180,8 +181,16 @@ const deferredStartup = createDeferredStartup({
   onReleased: () => performance.mark(PERF_MARKS.deferredStartup)
 })
 
+/** How often Nexus notes that it is still running with a timer (R2.3, D33). */
+const TIMER_HEARTBEAT_MS = 60_000
+let timerHeartbeat: ReturnType<typeof setInterval> | null = null
+
 function startServices(): void {
   const config = configStore.get()
+
+  // The last moment Nexus was seen running with a timer: "the time Nexus closed" next start.
+  timerHeartbeat = setInterval(() => planningService.time.heartbeat(), TIMER_HEARTBEAT_MS)
+  timerHeartbeat.unref?.()
 
   // Start every per-project runtime through the same lifecycle path used by IPC updates.
   for (const project of config.projects) {
@@ -243,6 +252,8 @@ export interface DesktopHooks {
   agentQuestionArrived(): void
   /** Progress on the taskbar button: a fraction, indeterminate, or none. */
   progress(source: 'import' | 'task-split', value: number | 'indeterminate' | null): void
+  /** The timer started or stopped: the tray's and the jump list's Stop timer (R2.3). */
+  timerChanged(): void
 }
 
 let desktopHooks: DesktopHooks | null = null
@@ -524,6 +535,13 @@ function runHousekeeping(): void {
 
 async function stopServices(): Promise<void> {
   deferredStartup.cancel()
+  if (timerHeartbeat) clearInterval(timerHeartbeat)
+  timerHeartbeat = null
+  try {
+    planningService.time.heartbeat()
+  } catch (error) {
+    console.error('Could not note the timer at quit:', error)
+  }
   if (housekeepingTimer) clearInterval(housekeepingTimer)
   housekeepingTimer = null
   if (homePushTimer) clearTimeout(homePushTimer)
@@ -620,6 +638,13 @@ function registerHandlers(): void {
       }),
     recordWorkItemSources,
     recordWorkItemAttachments
+  })
+
+  registerTimeHandlers({
+    planningService,
+    getProject,
+    getProjects: () => configStore.getProjects(),
+    getMainWindow: () => mainWindow
   })
 
   registerPlanningWorkflowHandlers({
@@ -982,6 +1007,9 @@ export interface AppServices {
   /** Development only: writes the P9.1 scale dataset (`npm run seed:scale`). */
   seedScale: (projectsParent: string) => Promise<void>
   remindersPausedUntil: () => number | null
+  /** The running timer's task title, or null (R2.3). */
+  runningTimerTitle: () => string | null
+  stopTimer: () => void
 }
 
 /** Constructs and wires every service over the prepared data folder. */
@@ -1000,6 +1028,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
   planningService.setChangedListener(() => notifyHomeChanged())
+  // A time entry or the timer changed anywhere: the window, the tray and the jump list (R2.3).
+  planningService.time.setChangedListener((projectId) => {
+    sendToRenderer(IPC_CHANNELS.ON_TIME_CHANGE, { projectId })
+    desktopHooks?.timerChanged()
+  })
   agentEvents = new AgentEventStream()
   // A blocker reported or resolved anywhere reaches the Overview at once, and
   // the agent event stream.
@@ -1463,6 +1496,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     stopAllAi,
     pauseReminders: (until) => reminderService.pauseUntil(until),
     remindersPausedUntil: () => reminderService.pausedUntil(),
+    runningTimerTitle: () => planningService.time.timerState().running?.workItemTitle ?? null,
+    stopTimer: () => {
+      planningService.time.stopTimer()
+    },
     seedScale: async (projectsParent) => {
       const { seedScaleDataset } = await import('./dev-seed/seed-scale')
       await seedScaleDataset({

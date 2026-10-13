@@ -275,6 +275,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'setTranscriptSessionId',
   'setWorkspaceView',
   'startWorkItemAgent',
+  'timeTotals',
   'toggleLaneCollapsed',
   'transcriptSessionId',
   'undoBriefActionCreation',

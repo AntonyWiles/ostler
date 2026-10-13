@@ -19,6 +19,15 @@ describe('buildJumpList', () => {
     expect(tasks.items?.[0].program).toBe(base.program)
   })
 
+  it('offers Stop timer first while a timer runs, as an argument rather than a link (R2.3)', () => {
+    const [tasks] = buildJumpList({ ...base, recentProjects: [], timerRunning: true })
+    expect(tasks.items?.map((item) => [item.title, item.args])).toEqual([
+      ['Stop timer', '--stop-timer'],
+      ['New task', 'nexus-dashboard://quick-add'],
+      ['Inbox', 'nexus-dashboard://inbox']
+    ])
+  })
+
   it('adds Recent projects only when there are some', () => {
     expect(buildJumpList({ ...base, recentProjects: [] })).toHaveLength(1)
     const list = buildJumpList({

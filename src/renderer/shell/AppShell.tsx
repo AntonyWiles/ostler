@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CommandPalette } from '../components/CommandPalette'
 import { Sidebar } from '../components/Sidebar'
 import { StatusBar } from '../components/StatusBar'
+import { TimerProvider } from '../time/TimerProvider'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { NewProjectWizardLazy as NewProjectWizard } from '../components/NewProjectWizardLazy'
 import { useNexus } from '../context/NexusContext'
@@ -64,7 +65,9 @@ export function AppShell() {
     <AgentActivityProvider>
       <QuickAddProvider>
         <HelpProvider>
-          <Shell />
+          <TimerProvider>
+            <Shell />
+          </TimerProvider>
         </HelpProvider>
       </QuickAddProvider>
     </AgentActivityProvider>

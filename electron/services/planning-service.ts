@@ -77,6 +77,7 @@ import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
+import { TimeTracking } from './time-tracking'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -246,6 +247,8 @@ export class PlanningService {
   /** Custom fields (R2.2): definitions and values. */
   private readonly fields: PlanningFields
   readonly reminders: PlanningReminders
+  /** Time tracking (R2.3): entries and the one timer, for every surface. */
+  readonly time: TimeTracking
   /** Content search (P5.7), kept at each write point below. */
   readonly search: SearchService
   /** Saved views (P5.7), on the same connection. */
@@ -273,6 +276,12 @@ export class PlanningService {
     this.activity = new PlanningActivity(this.db, this.people)
     this.order = new PlanningOrder(this.db)
     this.fields = new PlanningFields(this.db)
+    this.time = new TimeTracking(this.db, {
+      requireProject: (projectId) => this.requireProject(projectId),
+      meId: () => this.people.getMe()?.id ?? null,
+      personExists: (personId) => this.people.get(personId) !== null,
+      changed: (projectId) => this.changed(projectId)
+    })
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)

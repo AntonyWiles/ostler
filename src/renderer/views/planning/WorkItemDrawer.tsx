@@ -34,6 +34,7 @@ import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
 import { TaskActivitySection } from './TaskActivitySection'
 import { TaskRepeatSection } from './TaskRepeatSection'
+import { TaskTimeSection } from '../../time/TaskTimeSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
@@ -454,6 +455,8 @@ function DrawerBody({
       </TaskDrawerSection>
 
       <TaskRepeatSection item={item} />
+
+      <TaskTimeSection item={item} />
 
       <TaskDrawerSection
         title={t('tasks:workItemDrawer.decisions')}

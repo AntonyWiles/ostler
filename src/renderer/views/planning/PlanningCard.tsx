@@ -6,6 +6,7 @@ import { useFeatures } from '../../navigation/features'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
 import { cardDateRangeTitle, cardDue } from './card-due'
 import { usePeople } from '../../context/PeopleContext'
+import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
 import {
@@ -34,8 +35,11 @@ import {
   ListTree,
   PanelRightOpen,
   Paperclip,
+  Timer,
   Undo2
 } from '../../ui/icons'
+import { useTimer } from '../../time/TimerProvider'
+import { timeAgainstEstimate } from '@shared/time/estimate'
 import { cardPropsEqual } from './card-memo'
 import { fieldValueText, hasFieldValue } from '@shared/planning/custom-fields'
 import './PlanningCard.css'
@@ -110,6 +114,11 @@ export function PlanningCard({
   const sourceChanged = ws.changedSourceWorkItemIds.has(item.id)
   const attachedCount = ws.attachmentCounts[item.id] ?? 0
   const commentCount = ws.commentCounts?.[item.id] ?? 0
+  // Time logged (R2.3): against the estimate in an hours project, alone in a points one.
+  const estimateUnit = useProjectEstimateUnit(item.projectId)
+  const timer = useTimer()
+  const timing = timer.running?.workItemId === item.id
+  const time = timeAgainstEstimate(ws.timeTotals?.[item.id] ?? 0, item.estimate, estimateUnit)
   const due = item.targetDate ? cardDue(item.targetDate, status === 'done') : null
   const rangeTitle = cardDateRangeTitle(item.startDate, item.targetDate, status === 'done')
   const people = usePeople()
@@ -124,7 +133,7 @@ export function PlanningCard({
   const checklistTotal = item.acceptanceCriteria.length
   const checklistDone = item.checkedCriteria.length
   // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
-  const menuItems = () => taskMenuItems(item, ws, features)
+  const menuItems = () => taskMenuItems(item, ws, features, timer)
 
   // Agent facts, read only while agents are on.
   const pill = features.agents ? ws.agentPillOf(item) : null
@@ -349,6 +358,28 @@ export function PlanningCard({
                 {' '}
                 {t('tasks:planningCard.commentsWord', { count: commentCount })}
               </VisuallyHidden>
+            </span>
+          )}
+          {(time || timing) && (
+            <span
+              className={`task-card__time${time?.over ? ' is-over' : ''}${timing ? ' is-timing' : ''}`}
+              title={[timing ? t('tasks:time.timerRunning') : '', time?.text ?? '']
+                .filter(Boolean)
+                .join(' · ')}
+            >
+              <Icon icon={timing ? Timer : Clock} />
+              {time?.text}
+              {(time?.over || timing) && (
+                <VisuallyHidden>
+                  {' '}
+                  {[
+                    time?.over ? t('tasks:time.overEstimate') : '',
+                    timing ? t('tasks:time.timerRunning') : ''
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </VisuallyHidden>
+              )}
             </span>
           )}
           {subtaskCount > 0 && (

@@ -297,6 +297,30 @@ export function usePlanningRecords(
     }
   }, [projectId])
 
+  // Time logged per task (R2.3), for the cards: one call per project, again
+  // whenever main says time changed in this project.
+  const [timeTotals, setTimeTotals] = useState<Record<string, number>>({})
+  useEffect(() => {
+    setTimeTotals({})
+    if (!projectId || typeof window.nexusAPI.getTimeTotals !== 'function') return
+    let cancelled = false
+    const load = () =>
+      void window.nexusAPI.getTimeTotals(projectId).then((result) => {
+        if (!cancelled && result.ok) setTimeTotals(result.value)
+      })
+    load()
+    const unsubscribe =
+      typeof window.nexusAPI.onTimeChange === 'function'
+        ? window.nexusAPI.onTimeChange((change) => {
+            if (change.projectId === projectId) load()
+          })
+        : () => {}
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [projectId])
+
   const labelColor = useCallback(
     (name: string) => labelColors.get(name) ?? paletteColorFor(name),
     [labelColors]
@@ -316,6 +340,7 @@ export function usePlanningRecords(
     changedSourceWorkItemIds,
     attachmentCounts,
     commentCounts,
+    timeTotals,
     loading,
     loaded: loadedFor === projectId,
     loadPlanning,

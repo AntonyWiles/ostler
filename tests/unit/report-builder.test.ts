@@ -96,6 +96,19 @@ function report(overrides: Partial<ReportInput>) {
 }
 
 describe('project reports', () => {
+  it('counts the time logged on entries that started in the range, only once a project has any (R2.3)', () => {
+    expect(report({ timeEntries: [] }).keyNumbers.timeLoggedSeconds).toBeUndefined()
+    const result = report({
+      timeEntries: [
+        { startedAt: at(10, 1), durationSeconds: 3600 },
+        { startedAt: at(10, 8, 11), durationSeconds: null },
+        { startedAt: at(8, 1), durationSeconds: 7200 }
+      ]
+    })
+    // Inside the last 30 days: an hour, and the running timer's hour up to now.
+    expect(result.keyNumbers.timeLoggedSeconds).toBe(3600 + 3600)
+  })
+
   it('says there is nothing to show for an empty project, without plotting zeros', () => {
     const result = report({})
     expect(result.keyNumbers).toEqual({

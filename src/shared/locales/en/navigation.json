@@ -23,6 +23,10 @@
     "settings": {
       "label": "Settings",
       "keywords": "preferences, options"
+    },
+    "timesheet": {
+      "label": "Timesheet",
+      "keywords": "time, hours, timer, tracking, log, week"
     }
   },
   "views": {

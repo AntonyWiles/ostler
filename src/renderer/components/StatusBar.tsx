@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { useFeatures } from '../navigation/features'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { Bot, Icon, OctagonX, Sparkles } from '../ui/icons'
+import { StatusBarTimer } from '../time/StatusBarTimer'
 import './StatusBar.css'
 import { t } from '@shared/i18n'
 
 /**
- * The app's footer: background activity only. Agents running, Nexus AI busy, and Stop all AI while
+ * The app's footer: the running timer (R2.3), then background activity. Agents running, Nexus AI busy, and Stop all AI while
  * AI or agents are on. The watcher, database size and AI setup live in
  * Settings.
  */
@@ -72,19 +73,22 @@ export function StatusBar() {
 
   return (
     <footer className="nexus-statusbar tabular-nums">
-      <div className="statusbar-left" role="status" aria-live="polite">
-        {features.agents && activity.running > 0 && (
-          <span className="statusbar-item">
-            <Icon icon={Bot} />
-            {t('navigation:statusBar.agentsRunning', { count: activity.running })}
-          </span>
-        )}
-        {activeRequests > 0 && (
-          <span className="statusbar-item">
-            <Icon icon={Sparkles} />
-            {t('navigation:statusBar.aiBusy')}
-          </span>
-        )}
+      <div className="statusbar-left">
+        <StatusBarTimer />
+        <span className="statusbar-activity" role="status" aria-live="polite">
+          {features.agents && activity.running > 0 && (
+            <span className="statusbar-item">
+              <Icon icon={Bot} />
+              {t('navigation:statusBar.agentsRunning', { count: activity.running })}
+            </span>
+          )}
+          {activeRequests > 0 && (
+            <span className="statusbar-item">
+              <Icon icon={Sparkles} />
+              {t('navigation:statusBar.aiBusy')}
+            </span>
+          )}
+        </span>
       </div>
       <div className="statusbar-right">
         {stopNotice && (

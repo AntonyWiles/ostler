@@ -28,6 +28,7 @@ const UiGallery = import.meta.env.DEV
 const SettingsView = lazyNamed(() => import('./views/SettingsView'), 'SettingsView')
 const InboxView = lazyNamed(() => import('./views/inbox/InboxView'), 'InboxView')
 const SearchView = lazyNamed(() => import('./views/search/SearchView'), 'SearchView')
+const TimesheetView = lazyNamed(() => import('./views/timesheet/TimesheetView'), 'TimesheetView')
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
 
 /** A page that loads on first use, with a spinner while it does. */
@@ -86,6 +87,14 @@ export function App() {
                                   element={
                                     <Page>
                                       <SearchView />
+                                    </Page>
+                                  }
+                                />
+                                <Route
+                                  path="timesheet"
+                                  element={
+                                    <Page>
+                                      <TimesheetView />
                                     </Page>
                                   }
                                 />

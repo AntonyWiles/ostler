@@ -100,6 +100,15 @@ import type {
   UpdatePlanningFieldInput
 } from './field-types'
 import type {
+  CreateTimeEntryInput,
+  TimeEntry,
+  TimeEntryQuery,
+  TimerStart,
+  TimerState,
+  TimeTotals,
+  UpdateTimeEntryInput
+} from './time-types'
+import type {
   InboxList,
   InboxSnooze,
   MyWork,
@@ -358,6 +367,19 @@ export const IPC_CHANNELS = {
   REORDER_PLANNING_FIELDS: 'nexus:reorder-planning-fields',
   DELETE_PLANNING_FIELD: 'nexus:delete-planning-field',
   RESTORE_PLANNING_FIELD: 'nexus:restore-planning-field',
+  GET_TASK_TIME_ENTRIES: 'nexus:get-task-time-entries',
+  GET_TIME_TOTALS: 'nexus:get-time-totals',
+  LIST_TIME_ENTRIES: 'nexus:list-time-entries',
+  CREATE_TIME_ENTRY: 'nexus:create-time-entry',
+  UPDATE_TIME_ENTRY: 'nexus:update-time-entry',
+  DELETE_TIME_ENTRY: 'nexus:delete-time-entry',
+  RESTORE_TIME_ENTRY: 'nexus:restore-time-entry',
+  EXPORT_TIME_CSV: 'nexus:export-time-csv',
+  GET_TIMER: 'nexus:get-timer',
+  START_TIMER: 'nexus:start-timer',
+  STOP_TIMER: 'nexus:stop-timer',
+  UNDO_TIMER_START: 'nexus:undo-timer-start',
+  RESOLVE_INTERRUPTED_TIMER: 'nexus:resolve-interrupted-timer',
   GET_PLANNING_ACTIVITY: 'nexus:get-planning-activity',
   GET_PLANNING_PROJECT_ACTIVITY: 'nexus:get-planning-project-activity',
   GET_PLANNING_COMMENT_COUNTS: 'nexus:get-planning-comment-counts',
@@ -531,6 +553,7 @@ export const IPC_CHANNELS = {
   ON_NAVIGATE: 'nexus:on-navigate',
   ON_APP_COMMAND: 'nexus:on-app-command',
   ON_UPDATE_STATE: 'nexus:on-update-state',
+  ON_TIME_CHANGE: 'nexus:on-time-change',
 
   // Windows integration (P8.2)
   SET_MENU_CONTEXT: 'nexus:set-menu-context',
@@ -1030,6 +1053,31 @@ export interface NexusAPI {
     projectId: string,
     deletion: PlanningFieldDeletion
   ): Promise<Result<PlanningFieldDefinition>>
+  /** A task's time entries, newest first (R2.3). */
+  getTaskTimeEntries(projectId: string, workItemId: string): Promise<Result<TimeEntry[]>>
+  /** Seconds logged per task in a project, finished entries only: one call for every card. */
+  getTimeTotals(projectId: string): Promise<Result<TimeTotals>>
+  /** Entries that started in a range, across projects (the Timesheet). */
+  listTimeEntries(query: TimeEntryQuery): Promise<Result<TimeEntry[]>>
+  createTimeEntry(projectId: string, input: CreateTimeEntryInput): Promise<Result<TimeEntry>>
+  updateTimeEntry(
+    projectId: string,
+    entryId: string,
+    input: UpdateTimeEntryInput
+  ): Promise<Result<TimeEntry>>
+  /** Deletes an entry; the result is what `restoreTimeEntry` puts back. */
+  deleteTimeEntry(projectId: string, entryId: string): Promise<Result<TimeEntry>>
+  restoreTimeEntry(projectId: string, entry: TimeEntry): Promise<Result<TimeEntry>>
+  /** Saves entries in a range as CSV where the person chooses; null when they cancel. */
+  exportTimeCsv(query: TimeEntryQuery): Promise<Result<string | null>>
+  getTimer(): Promise<Result<TimerState>>
+  /** Starts a timer on a task; a timer already running stops (D33). */
+  startTimer(projectId: string, workItemId: string): Promise<Result<TimerStart>>
+  stopTimer(): Promise<Result<TimeEntry | null>>
+  /** Undoes a start: the new entry goes and the stopped timer runs on. */
+  undoTimerStart(startedId: string, stoppedId: string | null): Promise<Result<TimerState>>
+  /** Keeps a timer found running at start, or stops it at the time Nexus closed (D33). */
+  resolveInterruptedTimer(choice: 'keep' | 'stop'): Promise<Result<TimerState>>
   /** A task's comments, changes, status moves and agent runs, newest first (P5.2). */
   getPlanningActivity(
     projectId: string,
@@ -1447,6 +1495,8 @@ export interface NexusAPI {
   onAppCommand(callback: (command: AppCommand) => void): () => void
   /** Updating moved on: checking, downloading, ready to restart (P10.1). */
   onUpdateState(callback: (state: UpdateState) => void): () => void
+  /** A time entry or the timer changed, from any surface (R2.3). */
+  onTimeChange(callback: (change: { projectId: string }) => void): () => void
 
   // --- Values ---
   /**

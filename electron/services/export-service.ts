@@ -3,11 +3,13 @@ import type {
   PlanningWorkItem,
   ShareReportOptions,
   TaskCsvExportRequest,
+  TimeEntryQuery,
   WatchedProject
 } from '@shared/nexus-api'
 import { buildCalendarFile } from '@shared/export/calendar-ics'
 import { buildShareReport, normalizeShareReportOptions } from '@shared/export/share-report'
 import { allTaskCsvColumns, isTaskCsvColumn, tasksToCsv } from '@shared/export/task-csv'
+import { timeEntriesToCsv } from '@shared/export/time-csv'
 import { fieldIdOf } from '@shared/planning/list'
 import type { PlanningService } from './planning-service'
 import type { ReportService } from './report-service'
@@ -51,6 +53,9 @@ export function buildTasksCsv(
         )
       ]
     : allTaskCsvColumns(fields)
+  const totals = planning.time.totals(project.id)
+  // Export all tasks carries the time logged once the project has any (R2.3).
+  if (!Array.isArray(request?.columns) && Object.keys(totals).length > 0) columns.push('timeLogged')
   if (columns.length === 0) throw new Error('Choose at least one column to export')
 
   const people = peopleNames(planning)
@@ -63,9 +68,35 @@ export function buildTasksCsv(
     milestoneName: (id) => milestones.get(id) ?? null,
     commentCount: (id) => comments[id] ?? 0,
     estimateUnit: project.estimateUnit ?? 'points',
-    fields
+    fields,
+    timeLogged: (id) => totals[id] ?? 0
   })
   return { text, taskCount: tasks.length }
+}
+
+/**
+ * Time entries as CSV (R2.3) for the Timesheet's Export CSV and
+ * `GET /time-entries?format=csv`: entries that started in the range, in the
+ * projects asked for (every known project by default), by one writer.
+ */
+export function buildTimeEntriesCsv(
+  planning: PlanningService,
+  projects: readonly WatchedProject[],
+  query: TimeEntryQuery,
+  now = Date.now()
+): { text: string; entryCount: number } {
+  const entries = planning.time.list(
+    query,
+    projects.map((project) => project.id)
+  )
+  const people = peopleNames(planning)
+  const names = new Map(projects.map((project) => [project.id, project.name]))
+  const text = timeEntriesToCsv(entries, {
+    projectName: (id) => names.get(id) ?? '',
+    personName: (id) => people.get(id) ?? null,
+    now
+  })
+  return { text, entryCount: entries.length }
 }
 
 function peopleNames(planning: PlanningService): Map<string, string> {

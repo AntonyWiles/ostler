@@ -14,6 +14,7 @@ import {
   Milestone,
   Scale,
   Search,
+  Timer,
   Settings,
   SquareKanban,
   Trash2,
@@ -144,6 +145,22 @@ export const GLOBAL_VIEWS = [
     placement: 'more',
     get keywords() {
       return keywordList('navigation:globalViews.search.keywords')
+    },
+    isAvailable: always
+  },
+  {
+    // The Timesheet (R2.3, D35): no sidebar row. Reached from the command
+    // palette, the status bar's timer and a task's Time section.
+    id: 'timesheet',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.timesheet.label')
+    },
+    icon: Timer,
+    order: 40,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:globalViews.timesheet.keywords')
     },
     isAvailable: always
   },

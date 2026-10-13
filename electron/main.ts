@@ -216,6 +216,8 @@ async function startApp(): Promise<void> {
     stopAllAi: () => started.stopAllAi(),
     pauseReminders: (until) => started.pauseReminders(until),
     remindersPausedUntil: () => started.remindersPausedUntil(),
+    runningTimerTitle: () => started.runningTimerTitle(),
+    stopTimer: () => started.stopTimer(),
     saveZoom: (level) => {
       const ui = started.configStore.get().ui
       started.configStore.update({ ui: { ...ui, zoom: level } })
@@ -230,7 +232,8 @@ async function startApp(): Promise<void> {
     projectsChanged: () => integration.projectsChanged(),
     configChanged: () => integration.configChanged(),
     agentQuestionArrived: () => integration.agentQuestionArrived(),
-    progress: (source, value) => integration.setProgress(source, value)
+    progress: (source, value) => integration.setProgress(source, value),
+    timerChanged: () => integration.timerChanged()
   })
   services.setNotificationShell({
     // A click takes the same route as a deep link: parsed, checked, then navigated.

@@ -88,3 +88,9 @@
   text-overflow: ellipsis;
   color: var(--color-text-secondary);
 }
+
+.statusbar-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-400);
+}

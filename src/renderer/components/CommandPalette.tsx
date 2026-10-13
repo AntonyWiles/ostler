@@ -21,6 +21,7 @@ import {
   projectPath,
   helpPath,
   searchPath,
+  timesheetPath,
   settingsPath
 } from '../navigation/paths'
 import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
@@ -44,8 +45,11 @@ import {
   Search,
   Settings,
   Sparkles,
+  Square,
+  Timer,
   type LucideIcon
 } from '../ui/icons'
+import { useTimer } from '../time/TimerProvider'
 import './CommandPalette.css'
 import { keywordList, t } from '@shared/i18n'
 
@@ -102,6 +106,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     if (open) recordGettingStarted('usedSearch')
   }, [open])
   const [query, setQuery] = useState('')
+  // "Start timer on…" (R2.3) turns the palette into a task picker.
+  const [mode, setMode] = useState<'all' | 'timer'>('all')
+  const timer = useTimer()
   const [activeIndex, setActiveIndex] = useState(0)
   const [savedViews, setSavedViews] = useState<SavedView[]>([])
   const [found, setFound] = useState<{ query: string; results: SearchResult[] }>({
@@ -118,6 +125,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   useEffect(() => {
     if (!open) return
     setQuery('')
+    setMode('all')
     setActiveIndex(0)
     setFound({ query: '', results: [] })
     let cancelled = false
@@ -136,15 +144,20 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     let cancelled = false
     const timer = setTimeout(() => {
       markPerf(PERF_MARKS.searchStarted, { key: trimmed })
-      void window.nexusAPI.search(trimmed, { limit: CONTENT_LIMIT }).then((result) => {
-        if (!cancelled) setFound({ query: trimmed, results: result.ok ? result.value : [] })
-      })
+      void window.nexusAPI
+        .search(trimmed, {
+          limit: CONTENT_LIMIT,
+          ...(mode === 'timer' ? { types: ['task' as const] } : {})
+        })
+        .then((result) => {
+          if (!cancelled) setFound({ query: trimmed, results: result.ok ? result.value : [] })
+        })
     }, SEARCH_DELAY_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [open, trimmed])
+  }, [open, trimmed, mode])
 
   const close = () => setOpen(false)
 
@@ -212,6 +225,34 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }
     })
     list.push({
+      id: 'timer:start',
+      group: t('navigation:commandPalette.create'),
+      label: t('tasks:time.startTimerOn'),
+      icon: Timer,
+      keywords: keywordList('tasks:time.keywords'),
+      run: () => {
+        setMode('timer')
+        setQuery('')
+        setFound({ query: '', results: [] })
+        setActiveIndex(0)
+        inputRef.current?.focus()
+      }
+    })
+    if (timer.running) {
+      const running = timer.running
+      list.push({
+        id: 'timer:stop',
+        group: t('navigation:commandPalette.create'),
+        label: t('tasks:time.stopTimerOn', { task: running.workItemTitle }),
+        icon: Square,
+        keywords: keywordList('tasks:time.keywords'),
+        run: () => {
+          setOpen(false)
+          void timer.stop()
+        }
+      })
+    }
+    list.push({
       id: 'new-project',
       group: t('navigation:commandPalette.create'),
       label: t('navigation:commandPalette.newProject'),
@@ -244,9 +285,11 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
               ? settingsPath()
               : view.id === 'search'
                 ? searchPath()
-                : view.id === 'help'
-                  ? helpPath()
-                  : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
+                : view.id === 'timesheet'
+                  ? timesheetPath()
+                  : view.id === 'help'
+                    ? helpPath()
+                    : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,
@@ -400,7 +443,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     currentProject,
     activity.byProject,
     openSampleProject,
-    help
+    help,
+    timer
   ])
 
   /** Content results, grouped by type in the order search ranks the types' best. */
@@ -442,7 +486,26 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     ]
   }, [trimmed, found, projects, navigate, setOpen])
 
+  /** The task picker's results: starting a timer on one closes the palette. */
+  const timerCommands = useMemo<Command[]>(() => {
+    if (mode !== 'timer' || !trimmed || found.query !== trimmed) return []
+    return found.results
+      .filter((result) => result.type === 'task')
+      .map((result) => ({
+        id: `timer-task:${result.id}`,
+        group: t('tasks:time.startTimerOn'),
+        label: result.title,
+        icon: Timer,
+        hint: projects.find((candidate) => candidate.id === result.projectId)?.name,
+        run: () => {
+          setOpen(false)
+          void timer.start(result.projectId, result.id)
+        }
+      }))
+  }, [mode, trimmed, found, projects, setOpen, timer])
+
   const results = useMemo(() => {
+    if (mode === 'timer') return timerCommands
     const needle = query.trim().toLowerCase()
     // No query: navigation only; records and every project's views would
     // otherwise bury it.
@@ -454,7 +517,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         .includes(needle)
     )
     return [...matches.slice(0, 25), ...contentCommands]
-  }, [commands, contentCommands, query])
+  }, [commands, contentCommands, query, mode, timerCommands])
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest' })
@@ -503,7 +566,11 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       <SearchField
         ref={inputRef}
         label={t('navigation:commandPalette.commandPaletteSearch')}
-        placeholder={t('navigation:commandPalette.goProjectViewSetting')}
+        placeholder={
+          mode === 'timer'
+            ? t('tasks:time.findTaskToTime')
+            : t('navigation:commandPalette.goProjectViewSetting')
+        }
         value={query}
         role="combobox"
         aria-expanded
@@ -523,7 +590,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       >
         {results.length === 0 && (
           <li className="palette__empty" role="presentation">
-            {t('navigation:commandPalette.noMatches')}
+            {mode === 'timer' && !trimmed
+              ? t('tasks:time.typeTaskName')
+              : t('navigation:commandPalette.noMatches')}
           </li>
         )}
         {results.map((command, index) => {

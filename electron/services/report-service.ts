@@ -74,7 +74,8 @@ export class ReportService {
       milestones: planning.listMilestones(project.id),
       people: this.deps.listPeople(),
       estimateUnit: project.estimateUnit ?? 'points',
-      now
+      now,
+      timeEntries: planning.time.listForProject(project.id)
     })
   }
 
@@ -107,6 +108,12 @@ export class ReportService {
     const people = db
       .prepare('SELECT COUNT(*) AS count, MAX(updated_at) AS updated FROM people')
       .get()
+    const time = db
+      .prepare(
+        'SELECT COUNT(*) AS count, MAX(updated_at) AS updated, SUM(duration_seconds IS NULL) AS running ' +
+          'FROM planning_time_entries WHERE project_id = ?'
+      )
+      .get(project.id)
     const harness = this.deps.harnessState?.(project)
     const agentView = harness
       ? [
@@ -122,6 +129,7 @@ export class ReportService {
       milestones,
       dependencies,
       people,
+      time,
       agentView,
       project.estimateUnit ?? 'points',
       `${localIsoDate(now)}T${new Date(now).getHours()}`

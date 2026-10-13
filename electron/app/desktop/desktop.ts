@@ -29,7 +29,7 @@ import { USER_DATA_ARGUMENT } from '../data-dir'
 import { focusWindow } from '../window'
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
-import { buildJumpList, recentProjects } from './jump-list'
+import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
 import { buildTrayMenu, PAUSE_REMINDERS_MS, type TrayAction } from './tray-menu'
 import { formatTime } from '@shared/format'
 import { t } from '@shared/i18n'
@@ -52,6 +52,9 @@ export interface DesktopDependencies {
   stopAllAi(): Promise<unknown>
   pauseReminders(until: number | null): void
   remindersPausedUntil(): number | null
+  /** The running timer's task title, or null (R2.3). */
+  runningTimerTitle(): string | null
+  stopTimer(): void
   /** Saves the page zoom as `ui.zoom` (P9.2). */
   saveZoom(level: number): void
   /** The data folder, for development runs that register the shell (`--nexus-user-data`). */
@@ -209,6 +212,11 @@ export class DesktopIntegration {
 
   /** A second launch's arguments, or this launch's: the link among them, if any. */
   receiveArgv(argv: readonly string[]): void {
+    // The jump list's Stop timer (R2.3): an ordinary write, nothing else happens.
+    if (argv.includes(STOP_TIMER_ARGUMENT)) {
+      this.deps.stopTimer()
+      return
+    }
     const link = findDeepLinkArgument(argv, BRAND.urlScheme)
     if (link) this.openLink(link)
   }
@@ -298,6 +306,15 @@ export class DesktopIntegration {
     else win.setProgressBar(Math.min(...fractions), { mode: 'normal' })
   }
 
+  /** The timer started or stopped: the tray's and the jump list's Stop timer (R2.3). */
+  timerChanged(): void {
+    const running = this.deps.runningTimerTitle() !== null
+    this.refreshTray()
+    if (running !== this.jumpListTimer) this.refreshJumpList()
+  }
+
+  private jumpListTimer = false
+
   /** Projects changed: the jump list's recent projects. */
   projectsChanged(): void {
     this.refreshJumpList()
@@ -305,6 +322,7 @@ export class DesktopIntegration {
 
   private refreshJumpList(): void {
     if (!this.shellIntegration || process.platform !== 'win32') return
+    this.jumpListTimer = this.deps.runningTimerTitle() !== null
     try {
       app.setJumpList(
         buildJumpList({
@@ -315,7 +333,8 @@ export class DesktopIntegration {
           recentProjects: recentProjects(
             this.deps.getConfig().projects,
             this.context.recentProjectIds
-          )
+          ),
+          timerRunning: this.jumpListTimer
         })
       )
     } catch (error) {
@@ -403,6 +422,7 @@ export class DesktopIntegration {
       unread: this.deps.unreadInboxCount(),
       aiOn: config.harness.enabled || isAiConfigured({ ...ai, hasApiKey: ai.apiKey !== '' }),
       remindersPausedUntil: this.deps.remindersPausedUntil(),
+      timerTask: this.deps.runningTimerTitle(),
       time: (at) => formatTime(new Date(at), { hour: '2-digit', minute: '2-digit' })
     })
     this.tray.setContextMenu(
@@ -430,6 +450,9 @@ export class DesktopIntegration {
         return
       case 'inbox':
         this.navigate({ kind: 'inbox' })
+        return
+      case 'stop-timer':
+        this.deps.stopTimer()
         return
       case 'pause-reminders':
         this.deps.pauseReminders(Date.now() + PAUSE_REMINDERS_MS)

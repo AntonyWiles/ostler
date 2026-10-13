@@ -14,6 +14,7 @@ import {
 } from '../planning/list'
 import { fieldValueText } from '../planning/custom-fields'
 import { taskPriorityLabel, taskStatusLabel } from '../task-labels'
+import { csvHours } from '../time/duration'
 
 /**
  * Tasks as CSV (P6.1): the current List view (its rows, in order, and its
@@ -29,7 +30,7 @@ import { taskPriorityLabel, taskStatusLabel } from '../task-labels'
  * title, plus a column per custom field (`field:<id>`, R2.2), headed with the
  * field's name.
  */
-export type TaskCsvColumn = ListColumnId | 'description' | FieldColumnId
+export type TaskCsvColumn = ListColumnId | 'description' | FieldColumnId | 'timeLogged'
 
 export const TASK_CSV_COLUMNS: readonly TaskCsvColumn[] = [
   'title',
@@ -45,6 +46,7 @@ export const TASK_CSV_LABELS: Record<ListColumnId | 'description', string> = {
 export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
   return (
     (TASK_CSV_COLUMNS as readonly unknown[]).includes(value) ||
+    value === 'timeLogged' ||
     (typeof value === 'string' && fieldIdOf(value) !== null)
   )
 }
@@ -61,6 +63,7 @@ export function taskCsvHeader(
 ): string {
   const fieldId = fieldIdOf(column)
   if (fieldId !== null) return context.fields?.find((field) => field.id === fieldId)?.name ?? ''
+  if (column === 'timeLogged') return 'Time logged (hours)'
   if (column === 'estimate') return `${TASK_CSV_LABELS.estimate} (${context.estimateUnit})`
   return TASK_CSV_LABELS[column as ListColumnId | 'description']
 }
@@ -73,6 +76,8 @@ export interface TaskCsvContext {
   estimateUnit: EstimateUnit
   /** The project's custom fields (R2.2), for their columns. */
   fields?: readonly PlanningFieldDefinition[]
+  /** Seconds logged on each task (R2.3), for the Time logged column. */
+  timeLogged?: (taskId: string) => number
 }
 
 const UTF8_BOM = '\ufeff'
@@ -94,6 +99,10 @@ export function taskCellText(
   if (fieldId !== null) {
     const field = context.fields?.find((candidate) => candidate.id === fieldId)
     return field ? fieldValueText(field, task.fieldValues?.[fieldId]) : ''
+  }
+  if (column === 'timeLogged') {
+    const seconds = context.timeLogged?.(task.id) ?? 0
+    return seconds > 0 ? csvHours(seconds) : ''
   }
   switch (column as ListColumnId | 'description') {
     case 'title':

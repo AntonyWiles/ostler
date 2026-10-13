@@ -213,6 +213,15 @@
   color: var(--color-success);
 }
 
+/* Time logged (R2.3): the warning colour once it passes the estimate. */
+.task-card__time.is-over {
+  color: var(--color-warning);
+}
+
+.task-card__time.is-timing svg {
+  color: var(--color-accent);
+}
+
 /* Custom fields the person chose to show on cards (R2.2). */
 .task-card__fields {
   display: grid;

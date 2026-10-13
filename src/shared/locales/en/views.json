@@ -197,7 +197,8 @@
     "n85FinishWithin": "85% finish within",
     "startDone": "Start to done",
     "medianLeadTime": "Median lead time",
-    "addedDone": "Added to done"
+    "addedDone": "Added to done",
+    "timeLogged": "Time logged"
   },
   "listCells": {
     "overdue": "(overdue)",
@@ -499,5 +500,33 @@
       "unforecast_one": "{{count}} milestone cannot be forecast yet: not enough history.",
       "unforecast_other": "{{count}} milestones cannot be forecast yet: not enough history."
     }
+  },
+  "timesheet": {
+    "title": "Timesheet",
+    "weekOf": "{{first}} to {{last}} · {{total}}",
+    "previous": "Previous",
+    "previousWeek": "Previous week",
+    "thisWeek": "This week",
+    "next": "Next",
+    "nextWeek": "Next week",
+    "exportCsv": "Export CSV",
+    "project": "Project",
+    "allProjects": "All projects",
+    "person": "Person",
+    "everyone": "Everyone",
+    "nobody": "Nobody",
+    "noTimeThisWeek": "No time logged this week",
+    "noTimeDescription": "Start a timer from a task, its card's menu or the command palette (Start timer on…), or add time in a task's Time section.",
+    "noEntries": "Nothing logged",
+    "editEntry": "{{task}}, {{time}}. Edit",
+    "totals": "Totals",
+    "byProject": "By project",
+    "byTask": "By task",
+    "exportTitle": "Export time entries",
+    "exportDescription": "Every entry that started on these days, with the project and person chosen on the Timesheet. Durations are in hours, as numbers a spreadsheet can add up.",
+    "from": "From",
+    "to": "To",
+    "chooseRange": "Choose a first and a last day, the last on or after the first.",
+    "exported": "Time entries exported"
   }
 }
