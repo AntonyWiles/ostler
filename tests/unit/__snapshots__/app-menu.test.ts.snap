@@ -130,6 +130,13 @@ exports[`buildMenuTemplate > builds File, Edit, View, Go and Help from the share
         "label": "Inbox",
       },
       {
+        "command": {
+          "id": "go-my-work",
+          "kind": "shortcut",
+        },
+        "label": "My work",
+      },
+      {
         "accelerator": "CmdOrCtrl+B",
         "command": {
           "id": "sidebar",

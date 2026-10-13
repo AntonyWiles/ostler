@@ -155,6 +155,7 @@ export function buildMenuTemplate({
     submenu: [
       shortcutItem('go-home', t('desktop:appMenu.home')),
       shortcutItem('go-inbox', t('desktop:appMenu.inbox')),
+      shortcutItem('go-my-work', t('desktop:appMenu.myWork')),
       shortcutItem('sidebar', t('desktop:appMenu.toggleSidebar')),
       separator,
       {

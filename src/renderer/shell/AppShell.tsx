@@ -7,7 +7,14 @@ import { TimerProvider } from '../time/TimerProvider'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { NewProjectWizardLazy as NewProjectWizard } from '../components/NewProjectWizardLazy'
 import { useNexus } from '../context/NexusContext'
-import { homePath, inboxPath, projectPath, settingsPath, taskPath } from '../navigation/paths'
+import {
+  homePath,
+  inboxPath,
+  myWorkPath,
+  projectPath,
+  settingsPath,
+  taskPath
+} from '../navigation/paths'
 import { isProjectViewId } from '../navigation/registry'
 import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddProvider'
 import { useShortcuts } from '../navigation/shortcuts'
@@ -139,6 +146,7 @@ function Shell() {
     sidebar: toggleSidebar,
     'go-home': () => navigate(homePath()),
     'go-inbox': () => navigate(inboxPath()),
+    'go-my-work': () => navigate(myWorkPath()),
     'quick-add': () => quickAdd.open(),
     // Outside a project; a project workspace handles Ctrl+N itself.
     'new-task': () => quickAdd.open()

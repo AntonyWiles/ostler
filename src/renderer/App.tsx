@@ -10,6 +10,7 @@ import { ThemeProvider } from './ui/theme/ThemeProvider'
 import { AnnouncerProvider, ConfirmProvider, ToastProvider } from './ui'
 import { FeaturesProvider } from './navigation/features'
 import { homePath } from './navigation/paths'
+import { GLOBAL_VIEWS } from './navigation/registry'
 import { FirstRunGate } from './welcome/FirstRunGate'
 import { LanguageBoundary, LocaleProvider } from './i18n/LocaleProvider'
 import { lazyNamed } from './lib/lazy-named'
@@ -27,6 +28,8 @@ const UiGallery = import.meta.env.DEV
 // when first opened (P9.1). Settings and the user guide are the big ones.
 const SettingsView = lazyNamed(() => import('./views/SettingsView'), 'SettingsView')
 const InboxView = lazyNamed(() => import('./views/inbox/InboxView'), 'InboxView')
+// My work's code is the registry's, warmed after the first screen like the project views'.
+const MyWorkView = GLOBAL_VIEWS.find((view) => view.id === 'my-work')!.element!
 const SearchView = lazyNamed(() => import('./views/search/SearchView'), 'SearchView')
 const TimesheetView = lazyNamed(() => import('./views/timesheet/TimesheetView'), 'TimesheetView')
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
@@ -79,6 +82,14 @@ export function App() {
                                   element={
                                     <Page>
                                       <InboxView />
+                                    </Page>
+                                  }
+                                />
+                                <Route
+                                  path="my-work"
+                                  element={
+                                    <Page>
+                                      <MyWorkView />
                                     </Page>
                                   }
                                 />

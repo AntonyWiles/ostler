@@ -18,6 +18,7 @@
     "findSomethingWith_comment": "<kbd/> is the command palette key, Ctrl+K."
   },
   "homeView": {
+    "seeAllMyWork": "See all my work",
     "addProjectBegin": "Add a project to begin",
     "projectHoldsTasksMilestones": "A project holds your tasks, milestones, decisions and documents. Start one from scratch or a template, or look around the sample project first.",
     "newProject": "New project…",
@@ -528,5 +529,56 @@
     "to": "To",
     "chooseRange": "Choose a first and a last day, the last on or after the first.",
     "exported": "Time entries exported"
+  "myWork": {
+    "title": "My work",
+    "subtitle": "Every open task assigned to a person, across your projects.",
+    "todayOnHome": "Today’s work is on Home.",
+    "filters": "My work filters",
+    "person": "Person",
+    "choosePerson": "Choose a person",
+    "you": "{{name}} (you)",
+    "archivedPerson": "{{name}} (archived)",
+    "project": "Project",
+    "allProjects": "All projects",
+    "search": "Search tasks",
+    "groupByLabel": "Group by",
+    "groupBy": {
+      "due": "Due date",
+      "project": "Project",
+      "status": "Status",
+      "priority": "Priority",
+      "none": "None"
+    },
+    "allTasks": "All tasks",
+    "hideDone": "Hide done",
+    "count_one": "{{count}} task",
+    "count_other": "{{count}} tasks",
+    "columns": {
+      "title": "Title",
+      "project": "Project",
+      "status": "Status",
+      "due": "Due",
+      "start": "Start",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "milestone": "Milestone",
+      "estimate": "Estimate"
+    },
+    "statusOf": "Status of {{title}}",
+    "priorityOf": "Priority of {{title}}",
+    "assigneeOf": "Assignee of {{title}}",
+    "dueDate": "Due date",
+    "unassigned": "Unassigned",
+    "couldntChange": "Couldn’t change {{title}}",
+    "couldntLoad": "Couldn’t load My work: {{error}}",
+    "loading": "Loading tasks",
+    "tableLabel": "Tasks assigned to {{name}}",
+    "noPersonTitle": "Choose whose work to see",
+    "noPersonBody": "Pick a person above, or set who you are in Settings › People.",
+    "nothingTitle": "Nothing assigned",
+    "nothingBody": "No open task in your projects is assigned to {{name}}.",
+    "noMatchTitle": "No tasks match",
+    "noMatchBody": "Nothing assigned here matches these filters.",
+    "clearFilters": "Clear filters"
   }
 }

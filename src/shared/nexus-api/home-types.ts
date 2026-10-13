@@ -1,5 +1,7 @@
 import type { RecurrenceRule } from '../recurrence'
+import type { TaskFilter } from '../task-filter'
 import type { PlanningPriority, PlanningWorkItemStatus } from './planning-types'
+import type { EstimateUnit } from './people-types'
 
 // ─── Home, Inbox, reminders and recurring tasks (P5.6) ──────────────────────
 
@@ -35,6 +37,48 @@ export interface HomeDay {
 export interface MyWork {
   today: HomeTask[]
   upcoming: HomeDay[]
+}
+
+/**
+ * A task as My work lists it (R3.1): a live task assigned to one person, with
+ * its project's name, colour and estimate unit and its milestone's name.
+ */
+export interface AssignedTask {
+  id: string
+  projectId: string
+  projectName: string
+  projectColor: string
+  estimateUnit: EstimateUnit
+  title: string
+  status: PlanningWorkItemStatus
+  priority: PlanningPriority
+  /** The due date, `YYYY-MM-DD`. */
+  targetDate: string | null
+  startDate: string | null
+  assigneeId: string | null
+  milestoneId: string | null
+  milestoneName: string | null
+  estimate: number | null
+  labels: string[]
+  /** Queued for an agent: its status follows the agent run. */
+  linked: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+/** What My work asks for (`getAssignedTasks`). */
+export interface AssignedTasksQuery {
+  /** The person whose tasks to list; an archived person is allowed. */
+  personId: string
+  /** One project only; null or absent for every enabled project. */
+  projectId?: string | null
+  /** Leave out done tasks. */
+  hideDone?: boolean
+  /** Words the title or description contains. */
+  query?: string
+  filter?: TaskFilter
+  /** The renderer's local date, `YYYY-MM-DD`, for relative date filters. */
+  today: string
 }
 
 export type NeedsYouKind = 'blocked' | 'question' | 'review'

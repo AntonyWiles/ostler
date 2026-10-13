@@ -17,6 +17,7 @@ import { useOptionalHelp } from '../help/HelpProvider'
 import {
   homePath,
   inboxPath,
+  myWorkPath,
   parseAppPath,
   projectPath,
   helpPath,
@@ -281,15 +282,17 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           ? homePath()
           : view.id === 'inbox'
             ? inboxPath()
-            : view.id === 'settings'
-              ? settingsPath()
-              : view.id === 'search'
-                ? searchPath()
-                : view.id === 'timesheet'
-                  ? timesheetPath()
-                  : view.id === 'help'
-                    ? helpPath()
-                    : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
+            : view.id === 'my-work'
+              ? myWorkPath()
+              : view.id === 'settings'
+                ? settingsPath()
+                : view.id === 'search'
+                  ? searchPath()
+                  : view.id === 'timesheet'
+                    ? timesheetPath()
+                    : view.id === 'help'
+                      ? helpPath()
+                      : agentsDestination(projects, currentProject?.id ?? null, activity.byProject)
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,

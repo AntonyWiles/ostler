@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Library,
   List,
+  ListTodo,
   Milestone,
   Scale,
   Search,
@@ -131,6 +132,23 @@ export const GLOBAL_VIEWS = [
       return keywordList('navigation:globalViews.inbox.keywords')
     },
     isAvailable: always
+  },
+  {
+    // Every task assigned to a person, across projects (R3.1, D35).
+    id: 'my-work',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.myWork.label')
+    },
+    icon: ListTodo,
+    order: 25,
+    placement: 'tab',
+    shortcut: 'go-my-work',
+    get keywords() {
+      return keywordList('navigation:globalViews.myWork.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(() => import('../views/my-work/MyWorkView'), 'MyWorkView')
   },
   {
     // Reached from the command palette ("See all results") and Ctrl+K's

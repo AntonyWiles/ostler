@@ -89,7 +89,7 @@ export const EDITABLE_COLUMNS: readonly ListColumnId[] = [
 ]
 
 /** A date as the card shows it ("Today", "Fri", "3 Nov"); a due date in its warning colours. */
-function dateText(value: string, done: boolean, due: boolean) {
+export function dateText(value: string, done: boolean, due: boolean) {
   const shown = cardDue(value, done || !due)
   if (!shown) return null
   const title = due
@@ -112,13 +112,13 @@ function timeText(at: number) {
   return <time title={absoluteTimeText(at)}>{relativeTimeText(at)}</time>
 }
 
-const muted = (text: string) => <span className="list-cell__empty">{text}</span>
+export const muted = (text: string) => <span className="list-cell__empty">{text}</span>
 
 /**
  * One cell's anchor and its editor: the shown value, and while editing, the
  * editor hung from it. `editor` gets the anchor and a close callback.
  */
-function EditableCell({
+export function EditableCell({
   editing,
   display,
   editor
@@ -183,7 +183,7 @@ function TitleEditor({
 }
 
 /** A date picked in a pop-up, saved with its button or Enter; Esc or clicking away keeps it. */
-function DateEditor({
+export function DateEditor({
   anchor,
   label,
   initial,

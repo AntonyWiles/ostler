@@ -30,6 +30,14 @@ export function inboxPath(): string {
   return '/inbox'
 }
 
+/**
+ * My work (R3.1): every task assigned to a person. `person` opens it on that
+ * person (an archived one too, from a link) instead of the remembered one.
+ */
+export function myWorkPath(params?: { person?: string | null }): string {
+  return withQuery('/my-work', params)
+}
+
 /** The search page (P5.7), with its words and, optionally, a type and project. */
 export function searchPath(query?: string, params?: Params): string {
   return withQuery('/search', { q: query, ...params })
@@ -68,6 +76,7 @@ export function settingsPath(section?: SettingsSectionId): string {
 export type AppLocation =
   | { kind: 'home' }
   | { kind: 'inbox' }
+  | { kind: 'my-work' }
   | { kind: 'search' }
   | { kind: 'timesheet' }
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
@@ -80,6 +89,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   const parts = pathname.split('/').filter(Boolean).map(safeDecode)
   if (parts.length === 1 && parts[0] === 'home') return { kind: 'home' }
   if (parts.length === 1 && parts[0] === 'inbox') return { kind: 'inbox' }
+  if (parts.length === 1 && parts[0] === 'my-work') return { kind: 'my-work' }
   if (parts.length === 1 && parts[0] === 'search') return { kind: 'search' }
   if (parts.length === 1 && parts[0] === 'timesheet') return { kind: 'timesheet' }
   if (parts[0] === 'help' && parts.length <= 2) return { kind: 'help', page: parts[1] ?? null }

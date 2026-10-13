@@ -17,6 +17,8 @@ export const PERF_MARKS = {
   homeRendered: 'nexus:home-rendered',
   /** Window: a project view has its project's tasks and has painted. Set on every switch. */
   projectViewRendered: 'nexus:project-view-rendered',
+  /** Window: My work (R3.1) has its tasks and has painted. Set on every load. */
+  myWorkRendered: 'nexus:my-work-rendered',
   /** Window: a search request was sent, after typing settled (detail.key is the query). */
   searchStarted: 'nexus:search-started',
   /** Window: search results for a query are on screen. Set for every query. */
