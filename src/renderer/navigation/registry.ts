@@ -146,7 +146,8 @@ export const GLOBAL_VIEWS = [
     get keywords() {
       return keywordList('navigation:globalViews.myWork.keywords')
     },
-    isAvailable: always
+    isAvailable: always,
+    ...lazyView(() => import('../views/my-work/MyWorkView'), 'MyWorkView')
   },
   {
     // Reached from the command palette ("See all results") and Ctrl+K's
