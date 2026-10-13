@@ -290,6 +290,29 @@ describe('CSV import', () => {
     })
     expect(result).toMatchObject({ batch: { itemCount: 3, source: 'csv' } })
   })
+
+  it('writes a preset’s subtasks and Waits on, and undoes them in one step (R4.2)', async () => {
+    const text = fs.readFileSync(
+      path.join(__dirname, 'fixtures', 'import', 'jira-export.csv'),
+      'utf8'
+    )
+    const file = imports.readFile(writeFile('jira-export.csv', text))
+    const result = await imports.runImport(
+      file.fileId,
+      { kind: 'csv', options: {} },
+      { kind: 'project', projectId: project.id }
+    )
+    expect(result.batch.itemCount).toBe(4)
+    const byTitle = new Map(planning.listWorkItems(project.id).map((item) => [item.title, item]))
+    const build = byTitle.get('Set up the build')!
+    expect(byTitle.get('Write the build script')!.parentWorkItemId).toBe(build.id)
+    expect(byTitle.get('Deploy to staging')!.dependencyIds).toEqual([build.id])
+    expect(build.milestoneId).not.toBeNull()
+    // Nothing was changed after it was created, so undo takes everything.
+    expect(imports.checkUndo(result.batch.id).changed).toEqual([])
+    imports.undo(result.batch.id, false, planning.humanActor())
+    expect(planning.listWorkItems(project.id)).toEqual([])
+  })
 })
 
 describe('Trello import', () => {
