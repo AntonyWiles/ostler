@@ -201,7 +201,10 @@ describe('the status bar timer', () => {
 
 describe('the Timesheet', () => {
   it('moves a week at a time and back to this week, asking for each week by local days', async () => {
-    const listTimeEntries = vi.fn(async () => ({ ok: true as const, value: [entry()] }))
+    const listTimeEntries = vi.fn(async (_query: { from: number; to: number }) => ({
+      ok: true as const,
+      value: [entry()]
+    }))
     installNexusApi({
       getTimer: async () => ({ ok: true, value: { running: null, interrupted: null } }),
       getProjects: async () => ({ ok: true, value: [] }),
@@ -222,7 +225,7 @@ describe('the Timesheet', () => {
       </ToastProvider>
     )
     expect(await screen.findByText('First draft')).toBeTruthy()
-    const firstQuery = listTimeEntries.mock.calls[0][0] as { from: number; to: number }
+    const firstQuery = listTimeEntries.mock.calls[0][0]
     expect(firstQuery.from).toBe(new Date(2026, 9, 12).getTime())
     expect(firstQuery.to).toBe(new Date(2026, 9, 19).getTime())
 
