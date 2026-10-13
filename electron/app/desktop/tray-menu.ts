@@ -3,11 +3,19 @@ import { t } from '@shared/i18n'
 /**
  * The tray's menu (P8.2), as data, so it is testable: Open, Quick add, Inbox
  * with its count, Pause reminders for 1 hour, Stop all AI (only while AI or
- * agents are on), and Quit.
+ * agents are on), and Quit. While a timer runs (R2.3), Stop timer comes
+ * first, naming its task.
  */
 
 export type TrayAction =
-  'open' | 'quick-add' | 'inbox' | 'pause-reminders' | 'resume-reminders' | 'stop-ai' | 'quit'
+  | 'open'
+  | 'quick-add'
+  | 'inbox'
+  | 'stop-timer'
+  | 'pause-reminders'
+  | 'resume-reminders'
+  | 'stop-ai'
+  | 'quit'
 
 export type TrayMenuItem = { type: 'separator' } | { label: string; action: TrayAction }
 
@@ -17,6 +25,8 @@ export interface TrayMenuState {
   aiOn: boolean
   /** When paused reminders resume, or null. */
   remindersPausedUntil: number | null
+  /** The running timer's task title, or null when no timer runs. */
+  timerTask?: string | null
   /** Formats a moment as a short local time ("14:05"). */
   time: (at: number) => string
 }
@@ -25,7 +35,18 @@ export const PAUSE_REMINDERS_MS = 60 * 60 * 1000
 
 export function buildTrayMenu(state: TrayMenuState): TrayMenuItem[] {
   const separator = { type: 'separator' } as const
+  const timer: TrayMenuItem[] =
+    state.timerTask === null || state.timerTask === undefined
+      ? []
+      : [
+          {
+            label: t('desktop:trayMenu.stopTimer', { task: shortTitle(state.timerTask) }),
+            action: 'stop-timer'
+          },
+          separator
+        ]
   return [
+    ...timer,
     { label: t('desktop:trayMenu.open'), action: 'open' },
     { label: t('desktop:trayMenu.quickAdd'), action: 'quick-add' },
     {
@@ -48,4 +69,10 @@ export function buildTrayMenu(state: TrayMenuState): TrayMenuItem[] {
     separator,
     { label: t('desktop:trayMenu.quit'), action: 'quit' }
   ]
+}
+
+/** A task title short enough for a menu item. */
+function shortTitle(title: string): string {
+  const clean = title.replace(/\s+/g, ' ').trim()
+  return clean.length > 40 ? `${clean.slice(0, 39)}…` : clean
 }

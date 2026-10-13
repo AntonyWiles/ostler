@@ -489,5 +489,20 @@
     "fieldNotInProject": "That field belongs to another project",
     "reorderNeedsEveryField": "Reordering needs every field of the project, each once",
     "valuesMustBeObject": "Field values are an object of field id to value"
+  },
+  "timeTracking": {
+    "entryNotFound": "That time entry no longer exists.",
+    "taskNotFound": "That task no longer exists.",
+    "taskNotInProject": "That task belongs to another project.",
+    "taskClosed": "Time can only be logged on a task that is not archived or in the recycle bin.",
+    "personNotFound": "That person no longer exists.",
+    "startInvalid": "Choose when the time started.",
+    "durationInvalid": "Enter a duration between 1 minute and a week, such as 1h 30m, 1.5h or 90m.",
+    "noteInvalid": "A note must be text.",
+    "noteTooLong": "A note can be at most {{max}} characters.",
+    "stopFirst": "Stop the timer before changing how long it ran.",
+    "rangeInvalid": "Choose a date range.",
+    "exportTitle": "Export time entries",
+    "exportFileName": "Time entries"
   }
 }

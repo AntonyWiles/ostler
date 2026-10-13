@@ -36,6 +36,7 @@ const EXPECTED_TABLES = [
   'planning_milestones',
   'planning_recurrences',
   'planning_status_history',
+  'planning_time_entries',
   'planning_wip_limits',
   'planning_work_items',
   'reminders',
@@ -540,6 +541,37 @@ describe('migrateNexusDatabase', () => {
       // A value goes with its field and with its task.
       db.prepare("DELETE FROM planning_fields WHERE id = 'f1'").run()
       expect(db.prepare('SELECT COUNT(*) AS n FROM planning_field_values').get()).toEqual({ n: 0 })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds time entries to a version 11 database, one running timer at most (R2.3)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 11))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(11)
+    const db = new Database(dbPath)
+    try {
+      db.pragma('foreign_keys = ON')
+      expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([{ title: 'Kept' }])
+      const insert = db.prepare(
+        "INSERT INTO planning_time_entries (id, project_id, work_item_id, started_at, duration_seconds, source, created_at, updated_at) VALUES (?, 'p1', 't1', 1, ?, 'timer', 1, 1)"
+      )
+      insert.run('e1', 60)
+      insert.run('e2', null)
+      expect(() => insert.run('e3', null)).toThrow()
+      insert.run('e4', 90)
+      db.prepare("DELETE FROM planning_work_items WHERE id = 't1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_time_entries').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

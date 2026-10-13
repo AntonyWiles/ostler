@@ -15,6 +15,7 @@ import type {
   CreatePersonInput,
   CreatePlanningMilestoneInput,
   PlanningLabelDeletion,
+  TimeEntry,
   PlanningRecurrenceInput,
   CreatePlanningFieldInput,
   CreatePlanningWorkItemInput,
@@ -46,7 +47,15 @@ import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
 import type { ImportService } from './import-service'
-import { buildProjectCalendarFile, buildProjectShareReport, buildTasksCsv } from './export-service'
+import {
+  buildProjectCalendarFile,
+  buildProjectShareReport,
+  buildTasksCsv,
+  buildTimeEntriesCsv
+} from './export-service'
+import { parseDuration } from '@shared/time/duration'
+import { isIsoDate } from '@shared/dates'
+import { dayRange } from '@shared/time/timesheet'
 import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
 import { CSV_FIELDS, detectDelimiter, parseCsv } from '@shared/import/csv-import'
@@ -711,6 +720,81 @@ const HELP_ROUTES: HelpRoute[] = [
     description: 'Undo a field delete: the field comes back with every value it had.',
     request: 'JSON body: the value DELETE /fields/:fieldId returned.',
     response: '{ ok: true, value: PlanningFieldDefinition }'
+  },
+  {
+    method: 'GET',
+    path: '/time-entries',
+    description:
+      'List the project\'s time entries, in start order. An entry is { id, projectId, workItemId, workItemTitle, personId, startedAt (epoch ms), durationSeconds (null while its timer runs), note, source: "timer" | "manual", createdAt, updatedAt }. An entry belongs to the local day it started on. ?from=YYYY-MM-DD&to=YYYY-MM-DD keeps entries that started on those local days (inclusive); ?workItemId= keeps one task\'s; ?personId= keeps one person\'s ("nobody" for entries without one). ?format=csv returns the Timesheet\'s CSV instead (Content-Type text/csv): Date, Project, Task, Person, Duration (hours) as a plain number, Note.',
+    response: '{ ok: true, value: TimeEntry[] } (format=csv: text/csv)'
+  },
+  {
+    method: 'GET',
+    path: '/time-entries/:entryId',
+    description: 'One time entry of this project.',
+    response: '{ ok: true, value: TimeEntry }'
+  },
+  {
+    method: 'POST',
+    path: '/time-entries',
+    description:
+      'Log time on a task by hand (source "manual"). The task must be in this project and not archived or in the recycle bin. personId defaults to Me (see GET /people); null logs it to nobody. A duration is at most a week; a note at most 500 characters.',
+    request:
+      'JSON body: { workItemId: string, startedAt: epoch ms or "YYYY-MM-DDTHH:mm" (local time), durationSeconds?: number, duration?: "1h 30m" | "1.5h" | "90m", note?: string, personId?: string | null }. Send durationSeconds or duration.',
+    response: '{ ok: true, value: TimeEntry }',
+    exampleBody: {
+      workItemId: '<work item id>',
+      startedAt: '2026-10-14T09:30',
+      duration: '1h 30m',
+      note: 'Client call'
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/time-entries/:entryId',
+    description:
+      "Change an entry's start, duration, note or person. A running timer's duration cannot be set: stop it first (POST /timer/stop).",
+    request:
+      'JSON body: { startedAt?, durationSeconds?, duration?, note?, personId? }, as POST /time-entries.',
+    response: '{ ok: true, value: TimeEntry }'
+  },
+  {
+    method: 'DELETE',
+    path: '/time-entries/:entryId',
+    description:
+      'Delete an entry (a running timer stops with it). The response is the entry; POST it to /time-entries/restore to undo.',
+    response: '{ ok: true, value: TimeEntry }'
+  },
+  {
+    method: 'POST',
+    path: '/time-entries/restore',
+    description: 'Undo an entry delete.',
+    request: 'JSON body: the value DELETE /time-entries/:entryId returned.',
+    response: '{ ok: true, value: TimeEntry }'
+  },
+  {
+    method: 'GET',
+    path: '/timer',
+    description:
+      'The one timer that runs across Nexus. running is its entry (durationSeconds null; elapsed time is now minus startedAt), which may belong to another project, or null. interrupted is set when Nexus started and found a timer running from before it closed and the person has not yet chosen to keep it or stop it at closedAt.',
+    response:
+      '{ ok: true, value: { running: TimeEntry | null, interrupted: { entryId, closedAt } | null } }'
+  },
+  {
+    method: 'POST',
+    path: '/timer/start',
+    description:
+      "Start a timer on a task of this project, for Me. A timer already running (in any project) stops now; the response's stopped is that entry, or null.",
+    request: 'JSON body: { workItemId: string }',
+    response: '{ ok: true, value: { started: TimeEntry, stopped: TimeEntry | null } }',
+    exampleBody: { workItemId: '<work item id>' }
+  },
+  {
+    method: 'POST',
+    path: '/timer/stop',
+    description:
+      'Stop the running timer now, whichever project it is in. Returns its entry, or null when no timer runs. A timer stopped within its first second keeps no entry.',
+    response: '{ ok: true, value: TimeEntry | null }'
   },
   {
     method: 'GET',
@@ -1630,6 +1714,9 @@ export class AutomationHttpServer {
       if (resource === 'search' || resource === 'views') {
         return this.handleSearchAndViews(req, res, project, parts, body)
       }
+      if (resource === 'time-entries' || resource === 'timer') {
+        return this.handleTime(req, res, project, parts, body)
+      }
       if (req.method === 'GET' && resource === 'work-items') {
         const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
         const scope = params.get('scope')
@@ -2142,6 +2229,100 @@ export class AutomationHttpServer {
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} saved view`)
     this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * Time tracking (R2.3): a project's time entries and the one timer, through
+   * `planning.time`, the same rules the app uses. The timer is shared by
+   * every project, so `GET /timer` may name another project's task.
+   */
+  private handleTime(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const time = this.planning!.time
+    const [, , resource, id, action] = parts
+    if (parts.length > 4 || action)
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    if (resource === 'timer') {
+      if (req.method === 'GET' && !id)
+        return respondJson(res, 200, { ok: true, value: time.timerState() })
+      let value: unknown
+      if (req.method === 'POST' && id === 'start') {
+        value = time.startTimer(project.id, body.workItemId as string)
+      } else if (req.method === 'POST' && id === 'stop') {
+        value = time.stopTimer()
+      } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+      this.recordMutation(project, `/timer/${id}`, `automation-api timer ${id}`)
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method === 'GET' && !id) {
+      const day = (name: string) => {
+        const text = params.get(name)
+        if (text === null) return null
+        if (!isIsoDate(text)) throw new Refusal(`${name} must be a date, YYYY-MM-DD`)
+        return text
+      }
+      const from = day('from')
+      const to = day('to')
+      const range =
+        from === null && to === null
+          ? { from: 0, to: Number.MAX_SAFE_INTEGER }
+          : dayRange(from ?? '1970-01-01', to ?? '9999-12-31')
+      const personText = params.get('personId')
+      const query = {
+        ...range,
+        projectIds: [project.id],
+        ...(personText === null ? {} : { personId: personText === 'nobody' ? null : personText })
+      }
+      const workItemId = params.get('workItemId')
+      if (params.get('format') === 'csv') {
+        const { text } = buildTimeEntriesCsv(this.planning!, [project], query)
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Length': Buffer.byteLength(text)
+        })
+        res.end(text)
+        return
+      }
+      const entries = time.list(query, [project.id])
+      return respondJson(res, 200, {
+        ok: true,
+        value:
+          workItemId === null ? entries : entries.filter((entry) => entry.workItemId === workItemId)
+      })
+    }
+    if (req.method === 'GET' && id)
+      return respondJson(res, 200, { ok: true, value: time.getForProject(project.id, id) })
+    let value: unknown
+    if (req.method === 'POST' && id === 'restore') {
+      value = time.restore(project.id, body as unknown as TimeEntry)
+    } else if (req.method === 'POST' && !id) {
+      value = time.create(project.id, {
+        workItemId: body.workItemId as string,
+        startedAt: apiMoment(body.startedAt),
+        durationSeconds: apiDuration(body),
+        ...(body.note === undefined ? {} : { note: body.note as string }),
+        ...(body.personId === undefined ? {} : { personId: body.personId as string | null })
+      })
+    } else if (req.method === 'PATCH' && id) {
+      value = time.update(project.id, id, {
+        ...(body.startedAt === undefined ? {} : { startedAt: apiMoment(body.startedAt) }),
+        ...(body.durationSeconds === undefined && body.duration === undefined
+          ? {}
+          : { durationSeconds: apiDuration(body) }),
+        ...(body.note === undefined ? {} : { note: body.note as string }),
+        ...(body.personId === undefined ? {} : { personId: body.personId as string | null })
+      })
+    } else if (req.method === 'DELETE' && id) {
+      value = time.delete(project.id, id)
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} time entry`)
     return respondJson(res, 200, { ok: true, value })
   }
 
@@ -2743,4 +2924,27 @@ function csvOptionsFrom(mapping: unknown, csv: string): CsvImportOptions {
     options.columns = columns
   }
   return options
+}
+
+/** A moment from the API: epoch milliseconds, or an ISO 8601 date and time. */
+function apiMoment(value: unknown): number {
+  if (typeof value === 'number') return value
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const at = Date.parse(value)
+    if (Number.isFinite(at)) return at
+  }
+  throw new Refusal(
+    'startedAt must be epoch milliseconds or an ISO date and time, such as 2026-10-14T09:30'
+  )
+}
+
+/** durationSeconds, or duration as "1h 30m", "1.5h" or "90m". */
+function apiDuration(body: Record<string, unknown>): number {
+  if (body.durationSeconds !== undefined) return body.durationSeconds as number
+  const seconds = typeof body.duration === 'string' ? parseDuration(body.duration, '.') : null
+  if (seconds === null)
+    throw new Refusal(
+      'Send durationSeconds, or duration as "1h 30m", "1.5h" or "90m" (at most a week)'
+    )
+  return seconds
 }

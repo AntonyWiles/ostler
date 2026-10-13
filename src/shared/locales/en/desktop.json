@@ -55,7 +55,8 @@
     "pauseReminders1Hour": "Pause reminders for 1 hour",
     "resumeRemindersPausedUntil": "Resume reminders (paused until {{time}})",
     "stopAllAi": "Stop all AI",
-    "quit": "Quit {{brand}}"
+    "quit": "Quit {{brand}}",
+    "stopTimer": "Stop timer: {{task}}"
   },
   "jumpList": {
     "newTask": "New task",
@@ -63,7 +64,9 @@
     "openInbox": "Open the Inbox",
     "recentProjects": "Recent projects",
     "inbox": "Inbox",
-    "openProject": "Open {{project}}"
+    "openProject": "Open {{project}}",
+    "stopTimer": "Stop timer",
+    "stopTheRunningTimer": "Stop the running timer"
   },
   "desktop": {
     "unreadInbox": "{{count}} unread in the Inbox",

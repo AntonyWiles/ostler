@@ -360,6 +360,27 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_FIELD, projectId, fieldId),
   restorePlanningField: (projectId, deletion) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_FIELD, projectId, deletion),
+  getTaskTimeEntries: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_TIME_ENTRIES, projectId, workItemId),
+  getTimeTotals: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TIME_TOTALS, projectId),
+  listTimeEntries: (query) => ipcRenderer.invoke(IPC_CHANNELS.LIST_TIME_ENTRIES, query),
+  createTimeEntry: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_TIME_ENTRY, projectId, input),
+  updateTimeEntry: (projectId, entryId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_TIME_ENTRY, projectId, entryId, input),
+  deleteTimeEntry: (projectId, entryId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_TIME_ENTRY, projectId, entryId),
+  restoreTimeEntry: (projectId, entry) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_TIME_ENTRY, projectId, entry),
+  exportTimeCsv: (query) => ipcRenderer.invoke(IPC_CHANNELS.EXPORT_TIME_CSV, query),
+  getTimer: () => ipcRenderer.invoke(IPC_CHANNELS.GET_TIMER),
+  startTimer: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.START_TIMER, projectId, workItemId),
+  stopTimer: () => ipcRenderer.invoke(IPC_CHANNELS.STOP_TIMER),
+  undoTimerStart: (startedId, stoppedId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_TIMER_START, startedId, stoppedId),
+  resolveInterruptedTimer: (choice) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_INTERRUPTED_TIMER, choice),
   getPlanningActivity: (projectId, workItemId, query) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_ACTIVITY, projectId, workItemId, query),
   getPlanningProjectActivity: (projectId, query) =>
@@ -662,6 +683,8 @@ const api: NexusAPI = {
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
   onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
   onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
+  onTimeChange: (callback) =>
+    subscribe<{ projectId: string }>(IPC_CHANNELS.ON_TIME_CHANGE, callback),
 
   // --- Values ---
   // Main passes it through webPreferences.additionalArguments (window.ts).

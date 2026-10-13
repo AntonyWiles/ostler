@@ -15,6 +15,7 @@ import { importBatches } from './0008-import-batches'
 import { performanceIndexes } from './0009-performance-indexes'
 import { manualOrder } from './0010-manual-order'
 import { customFields } from './0011-custom-fields'
+import { timeEntries } from './0012-time-entries'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -31,7 +32,8 @@ export const MIGRATIONS: readonly Migration[] = [
   importBatches,
   performanceIndexes,
   manualOrder,
-  customFields
+  customFields,
+  timeEntries
 ]
 
 /** The schema version this build writes. */
