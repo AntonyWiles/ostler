@@ -139,7 +139,10 @@ describe('totals', () => {
       [run(), run({ sessionId: 'x', provenance: 'external', usageReported: true, model: null })],
       PRICES
     )
-    const lines = text.replace(/^\ufeff/, '').trim().split('\r\n')
+    const lines = text
+      .replace(/^\ufeff/, '')
+      .trim()
+      .split('\r\n')
     expect(lines).toHaveLength(3)
     expect(lines[0]).toContain('Usage source')
     expect(lines[1]).toContain('6.0000')
