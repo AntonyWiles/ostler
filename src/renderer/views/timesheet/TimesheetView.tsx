@@ -55,7 +55,7 @@ export function TimesheetView() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<TimeEntry | null>(null)
   const [exporting, setExporting] = useState(false)
-  const now = useNow(timer.running !== null, 30_000)
+  const now = useNow(timer.running !== null)
 
   const query = useMemo<TimeEntryQuery>(() => {
     const range = dayRange(days[0], days[6])
