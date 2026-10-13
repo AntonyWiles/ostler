@@ -6,6 +6,7 @@ import type {
   CsvField,
   CsvImportOptions,
   CsvImportPreview,
+  CsvPresetId,
   ImportFileInfo,
   ImportPreviewRow,
   ImportRequest,
@@ -17,6 +18,7 @@ import type {
   TrelloImportPreview
 } from '@shared/nexus-api'
 import { CSV_FIELDS, CSV_FIELD_LABELS } from '@shared/import/csv-import'
+import { CSV_PRESETS, csvPreset } from '@shared/import/csv-presets'
 import {
   PLANNING_FIELD_TYPES,
   type CsvFieldTarget,
@@ -507,11 +509,43 @@ function CsvMapping({
         [value]: priority
       }
     })
+  const detected = csvPreset(preview.detectedPreset)
+  const inUse = csvPreset(preview.preset)
+  // Another tool's mapping starts again from that tool's own.
+  const choosePreset = (value: string) =>
+    onChange({
+      preset: value as CsvPresetId | 'none',
+      columns: undefined,
+      statusMap: undefined,
+      priorityMap: undefined,
+      dateFormat: undefined,
+      fieldColumns: undefined
+    })
   return (
     <>
+      {inUse && (
+        <InlineAlert tone="info">
+          {t(
+            inUse === detected
+              ? 'data:importDialog.looksLikeExport'
+              : 'data:importDialog.readAsExport',
+            { tool: inUse.name }
+          )}
+        </InlineAlert>
+      )}
       <fieldset className="import-dialog__group">
         <legend>{t('data:importDialog.file')}</legend>
         <div className="import-dialog__grid">
+          <Select
+            label={t('data:importDialog.exportedFrom')}
+            size="sm"
+            value={preview.preset ?? 'none'}
+            options={[
+              ...CSV_PRESETS.map((preset) => ({ value: preset.id, label: preset.name })),
+              { value: 'none', label: t('data:importDialog.mapColumnsMyself') }
+            ]}
+            onChange={(event) => choosePreset(event.target.value)}
+          />
           <Select
             label={t('data:importDialog.encoding')}
             size="sm"
@@ -824,6 +858,22 @@ function PreviewStep({
               )
             })}
         </p>
+        {'subtaskCount' in preview && (preview.subtaskCount > 0 || preview.dependencyCount > 0) && (
+          <p className="import-dialog__hint">
+            {t('data:importDialog.structureSummary', {
+              parts: formatList(
+                [
+                  preview.subtaskCount > 0
+                    ? t('data:importDialog.subtaskCount', { count: preview.subtaskCount })
+                    : '',
+                  preview.dependencyCount > 0
+                    ? t('data:importDialog.waitsOnCount', { count: preview.dependencyCount })
+                    : ''
+                ].filter(Boolean)
+              )
+            })}
+          </p>
+        )}
         {(preview.newMilestones.length > 0 || preview.newPeople.length > 0) && (
           <p className="import-dialog__hint">
             {[

@@ -43,6 +43,8 @@ import {
   type ImportTaskDraft
 } from './import-plan'
 import { t } from '../i18n'
+import { csvPreset, detectCsvPreset, normaliseHeader, type CsvPreset } from './csv-presets'
+import { resolveImportStructure, type ImportRowRefs } from './import-structure'
 
 /**
  * CSV import (P6.1): decoding, delimiter detection, parsing (papaparse),
@@ -62,7 +64,12 @@ export const CSV_FIELDS: readonly CsvField[] = [
   'due',
   'estimate',
   'milestone',
-  'checklist'
+  'checklist',
+  'key',
+  'parent',
+  'waitsOn',
+  'blocks',
+  'done'
 ]
 
 export const CSV_FIELD_LABELS: Record<CsvField, string> = {
@@ -98,6 +105,21 @@ export const CSV_FIELD_LABELS: Record<CsvField, string> = {
   },
   get checklist() {
     return t('data:csvImport.checklist')
+  },
+  get key() {
+    return t('data:csvImport.key')
+  },
+  get parent() {
+    return t('data:csvImport.parent')
+  },
+  get waitsOn() {
+    return t('data:csvImport.waitsOn')
+  },
+  get blocks() {
+    return t('data:csvImport.blocks')
+  },
+  get done() {
+    return t('data:csvImport.done')
   }
 }
 
@@ -203,23 +225,52 @@ const HEADER_NAMES: Record<CsvField, string[]> = {
     'effort'
   ],
   milestone: ['milestone', 'sprint', 'fixversion', 'fixversions', 'epic', 'epiclink', 'phase'],
-  checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items']
-}
-
-function normaliseHeader(header: string): string {
-  return header.toLowerCase().replace(/[^a-z0-9]+/g, '')
+  checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items'],
+  // A plain CSV's structure is mapped by hand; presets name these columns.
+  key: [],
+  parent: [],
+  waitsOn: [],
+  blocks: [],
+  done: []
 }
 
 export function emptyColumnMap(): CsvColumnMap {
   return Object.fromEntries(CSV_FIELDS.map((field) => [field, null])) as CsvColumnMap
 }
 
-/** Each field's column, guessed from the headers; each column used once. */
-export function guessColumns(headers: string[]): CsvColumnMap {
+/**
+ * Each field's column, guessed from the headers; each column used once. A
+ * preset's columns (and those its `prepare` added) come first; the fields it
+ * does not name are guessed as for any CSV.
+ */
+export function guessColumns(
+  headers: string[],
+  preset: CsvPreset | null = null,
+  added: Partial<Record<CsvField, number>> = {}
+): CsvColumnMap {
   const map = emptyColumnMap()
   const used = new Set<number>()
   const names = headers.map(normaliseHeader)
   for (const field of CSV_FIELDS) {
+    const index = added[field]
+    if (index !== undefined) {
+      map[field] = index
+      used.add(index)
+    }
+  }
+  for (const field of CSV_FIELDS) {
+    if (!preset || map[field] !== null) continue
+    for (const candidate of preset.columns[field] ?? []) {
+      const index = names.findIndex((name, i) => !used.has(i) && name === candidate)
+      if (index >= 0) {
+        map[field] = index
+        used.add(index)
+        break
+      }
+    }
+  }
+  for (const field of CSV_FIELDS) {
+    if (map[field] !== null) continue
     for (const candidate of HEADER_NAMES[field]) {
       const index = names.findIndex((name, i) => !used.has(i) && name === candidate)
       if (index >= 0) {
@@ -378,19 +429,29 @@ export function analyzeCsv(
       : detectDelimiter(file.text)
   const table = parseCsv(cleanImportedText(file.text), delimiter)
   if (table.length === 0) throw new Error(t('data:csvImport.fileEmpty'))
-  const headers = table[0].map(
+  const fileHeaders = table[0].map(
     (header, index) => header.trim() || t('data:csvImport.column', { number: index + 1 })
   )
-  const body = table.slice(1)
-  if (body.length > MAX_IMPORT_ROWS)
+  if (table.length - 1 > MAX_IMPORT_ROWS)
     throw new Error(
       t('data:csvImport.fileHasRowsImport', {
-        localeString: body.length.toLocaleString('en'),
+        localeString: (table.length - 1).toLocaleString('en'),
         localeString2: MAX_IMPORT_ROWS.toLocaleString('en')
       })
     )
 
-  const guessed = guessColumns(headers)
+  // The other tool the file came from (R4.2): chosen, or recognised by its header.
+  const detected = detectCsvPreset(fileHeaders)
+  const preset = options.preset === 'none' ? null : (csvPreset(options.preset) ?? detected)
+  const prepared = (preset?.prepare ?? ((same) => same))({
+    headers: fileHeaders,
+    rows: table.slice(1),
+    lines: table.slice(1).map((_row, index) => index + 2)
+  })
+  const headers = prepared.headers
+  const body = prepared.rows
+
+  const guessed = guessColumns(headers, preset, prepared.added)
   const columns = emptyColumnMap()
   for (const field of CSV_FIELDS) {
     const chosen = options.columns?.[field]
@@ -405,36 +466,50 @@ export function analyzeCsv(
   const dateValues = [columns.start, columns.due].flatMap((column) =>
     column === null ? [] : body.slice(0, 500).map((row) => row[column] ?? '')
   )
-  const dateFormat = options.dateFormat ?? guessDateFormat(dateValues, locale)
+  const dateFormat = options.dateFormat ?? preset?.dateFormat ?? guessDateFormat(dateValues, locale)
   const statuses = mapValues(
     distinctValues(body, columns.status),
     options.statusMap,
-    guessStatus,
+    (value) => preset?.statuses?.[value.toLowerCase()] ?? guessStatus(value),
     STATUSES
   )
   const priorities = mapValues(
     distinctValues(body, columns.priority),
     options.priorityMap,
-    guessPriority,
+    (value) => preset?.priorities?.[value.toLowerCase()] ?? guessPriority(value),
     PRIORITIES
   )
   const statusOf = new Map(statuses.map((entry) => [entry.value, entry.mapped]))
   const priorityOf = new Map(priorities.map((entry) => [entry.value, entry.mapped]))
 
-  // Jira repeats a column per label: every column named like the mapped one counts.
-  const labelColumns =
-    columns.labels === null
+  // Jira repeats a column per label or link: every column named like the mapped one counts.
+  const sameNamed = (column: number | null) =>
+    column === null
       ? []
       : headers.flatMap((header, index) =>
-          normaliseHeader(header) === normaliseHeader(headers[columns.labels!]) ? [index] : []
+          normaliseHeader(header) === normaliseHeader(headers[column]) ? [index] : []
         )
+  const labelColumns = sameNamed(columns.labels)
+  const waitsOnColumns = sameNamed(columns.waitsOn)
+  const blocksColumns = sameNamed(columns.blocks)
+  const refColumns = headers.flatMap((header, index) =>
+    preset?.refColumns?.includes(normaliseHeader(header)) ? [index] : []
+  )
 
-  const custom = customFieldColumns(headers, body, columns, labelColumns, options, known)
+  const custom = customFieldColumns(
+    headers,
+    body,
+    columns,
+    [...labelColumns, ...waitsOnColumns, ...blocksColumns],
+    options,
+    known
+  )
+  const refs: ImportRowRefs[] = []
 
   const rows: ImportPreviewRow[] = []
   const tasks: ImportTaskDraft[] = []
   body.forEach((raw, index) => {
-    const line = index + 2
+    const line = prepared.lines[index]
     const cell = (field: CsvField) => {
       const column = columns[field]
       return column === null ? '' : (raw[column] ?? '')
@@ -508,6 +583,7 @@ export function analyzeCsv(
     else estimate = estimateValue
 
     let assigneeName: string | null = cell('assignee').trim() || null
+    if (assigneeName && preset?.person) assigneeName = preset.person(assigneeName) || null
     if (assigneeName && /[;,]/.test(assigneeName)) {
       const [first] = splitList(assigneeName, /[;,]/)
       warn('assignee', t('data:csvImport.taskHasOneAssignee', { first }))
@@ -545,16 +621,30 @@ export function analyzeCsv(
       }
     }
 
+    const cellsOf = (list: number[]) => list.map((column) => raw[column] ?? '')
+    refs.push({
+      line,
+      title,
+      keys: [columns.key, ...refColumns].flatMap((column) =>
+        column === null ? [] : [(raw[column] ?? '').trim()]
+      ),
+      parent: cell('parent'),
+      waitsOn: cellsOf(waitsOnColumns),
+      blocks: cellsOf(blocksColumns)
+    })
+
     const cells: ImportPreviewRow['cells'] = {}
     for (const field of CSV_FIELDS) if (columns[field] !== null) cells[field] = cell(field)
     // Every row counts towards the totals; the preview shows the first 50.
     rows.push({ line, title, cells, errors, warnings })
     if (errors.length > 0) return
+    // A filled "done" cell (a completion date) wins over the status column.
+    const finished = !['', 'false', 'no', '0'].includes(cell('done').trim().toLowerCase())
     tasks.push({
       line,
       title,
       description,
-      status: statusText ? (statusOf.get(statusText) ?? 'backlog') : 'backlog',
+      status: finished ? 'done' : statusText ? (statusOf.get(statusText) ?? 'backlog') : 'backlog',
       priority: priorityText ? (priorityOf.get(priorityText) ?? 'medium') : 'medium',
       labels,
       checklist,
@@ -567,8 +657,13 @@ export function analyzeCsv(
     })
   })
 
+  const rowAt = new Map(rows.map((row) => [row.line, row]))
+  const ordered = resolveImportStructure(tasks, refs, (line, field, message) =>
+    rowAt.get(line)?.warnings.push({ field, message })
+  )
+
   const plan: ImportPlan = {
-    tasks,
+    tasks: ordered,
     labelColors: [],
     people: [],
     skipped: body.length - tasks.length,
@@ -578,6 +673,10 @@ export function analyzeCsv(
     plan,
     preview: {
       ...previewTotals(rows, plan, known),
+      preset: preset?.id ?? null,
+      detectedPreset: detected?.id ?? null,
+      subtaskCount: ordered.filter((task) => task.parentLine !== undefined).length,
+      dependencyCount: ordered.reduce((sum, task) => sum + (task.waitsOnLines?.length ?? 0), 0),
       encoding: file.encoding,
       delimiter,
       dateFormat,

@@ -2431,4 +2431,51 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
     expect(response.status).toBe(400)
     expect(((await response.json()) as { error: string }).error).toMatch(/no column "Summary"/)
   })
+
+  // R4.2: another tool's export, by preset id or detected from the header.
+  const linear = [
+    'ID,Team,Title,Description,Status,Estimate,Priority,Project ID,Project,Creator,Assignee,Labels,Cycle Number,Cycle Name,Cycle Start,Cycle End,Created,Updated,Started,Triaged,Completed,Canceled,Archived,Due Date,Parent issue,Initiatives,Project Milestone ID,Project Milestone,SLA Status',
+    'ENG-1,Engineering,Ship the onboarding,,In Progress,,High,,,,,,,,,,,,,,,,,,,,,,',
+    'ENG-2,Engineering,Add the welcome screen,,Todo,,Urgent,,,,,,,,,,,,,,,,,,ENG-1,,,,',
+    'ENG-3,Engineering,Fix the login,,Todo,,Low,,,,,,,,,,,,,,,,,,ENG-9,,,,'
+  ].join('\n')
+
+  it('detects a preset when none is given, and imports its subtasks', async () => {
+    const dry = await call('POST', '/import/csv?dryRun=1', { csv: linear })
+    const preview = ((await dry.json()) as { value: Record<string, unknown> }).value
+    expect(preview).toMatchObject({
+      preset: 'linear',
+      detectedPreset: 'linear',
+      importableCount: 3,
+      subtaskCount: 1,
+      warningRowCount: 1
+    })
+    const done = await call('POST', '/import/csv', { csv: linear })
+    expect(done.status).toBe(200)
+    const items = planning.listWorkItems(projects[0].id)
+    const parent = items.find((item) => item.title === 'Ship the onboarding')!
+    expect(items.find((item) => item.title === 'Add the welcome screen')).toMatchObject({
+      parentWorkItemId: parent.id,
+      status: 'ready',
+      priority: 'critical'
+    })
+  })
+
+  it('takes a preset id, or none, and refuses an unknown one', async () => {
+    const none = await call('POST', '/import/csv?dryRun=1', { csv: linear, preset: 'none' })
+    expect(((await none.json()) as { value: Record<string, unknown> }).value).toMatchObject({
+      preset: null,
+      detectedPreset: 'linear',
+      subtaskCount: 0
+    })
+    const named = await call('POST', '/import/csv?dryRun=1', { csv, preset: 'jira', mapping })
+    expect(((await named.json()) as { value: Record<string, unknown> }).value).toMatchObject({
+      preset: 'jira',
+      detectedPreset: null,
+      importableCount: 2
+    })
+    const refused = await call('POST', '/import/csv?dryRun=1', { csv, preset: 'trello' })
+    expect(refused.status).toBe(400)
+    expect(((await refused.json()) as { error: string }).error).toMatch(/preset must be one of/)
+  })
 })

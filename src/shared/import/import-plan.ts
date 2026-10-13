@@ -62,6 +62,10 @@ export interface ImportTaskDraft {
    * the field when the import writes, so a new field's options exist first.
    */
   fieldTexts?: Record<string, string>
+  /** The draft (by `line`) this one is a subtask of (R4.2); it comes earlier in the plan. */
+  parentLine?: number
+  /** The drafts (by `line`) this one waits on (R4.2); they come earlier in the plan. */
+  waitsOnLines?: number[]
 }
 
 /** A custom field a plan fills: an existing one (`id`) or one it creates (`new:<name>`). */

@@ -36,12 +36,16 @@ vi.mock('@renderer/context/NexusContext', () => ({
   useNexus: () => ({ projects: [website], loading: false, refreshProjects: async () => {} })
 }))
 
-function preview(options: CsvImportOptions): CsvImportPreview {
+function preview(options: CsvImportOptions, detected: 'asana' | null = null): CsvImportPreview {
   return {
     encoding: options.encoding ?? 'windows-1252',
     delimiter: options.delimiter ?? ';',
     dateFormat: options.dateFormat ?? 'dmy',
     headers: ['Summary', 'Status', 'Due Date'],
+    preset: options.preset === 'none' ? null : (options.preset ?? detected),
+    detectedPreset: detected,
+    subtaskCount: detected ? 1 : 0,
+    dependencyCount: detected ? 2 : 0,
     customColumns: [],
     newFields: [],
     existingFields: [],
@@ -57,6 +61,11 @@ function preview(options: CsvImportOptions): CsvImportPreview {
       estimate: null,
       milestone: null,
       checklist: null,
+      key: null,
+      parent: null,
+      waitsOn: null,
+      blocks: null,
+      done: null,
       ...options.columns
     },
     statuses: [{ value: 'Doing', count: 2, mapped: options.statusMap?.Doing ?? 'active' }],
@@ -110,7 +119,7 @@ function wrap(element: React.ReactNode) {
   )
 }
 
-function installImportApi() {
+function installImportApi(detected: 'asana' | null = null) {
   const previews: CsvImportOptions[] = []
   const runs: { request: ImportRequest; target: ImportTarget }[] = []
   const api = installNexusApi({
@@ -120,7 +129,7 @@ function installImportApi() {
     }),
     previewCsvImport: async (_fileId, options) => {
       previews.push(options)
-      return { ok: true, value: preview(options) }
+      return { ok: true, value: preview(options, detected) }
     },
     runImport: async (_fileId, request, target) => {
       runs.push({ request, target })
@@ -186,6 +195,33 @@ describe('ImportDialog', () => {
       kind: 'csv',
       options: { statusMap: { Doing: 'review' }, dateFormat: 'mdy' }
     })
+  })
+
+  it('says which tool an export is from, and maps it by hand on request (R4.2)', async () => {
+    const { previews } = installImportApi('asana')
+    wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a file…' }))
+    await screen.findByText('Excel export.csv')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(await screen.findByText(/This looks like an export from Asana/)).toBeInTheDocument()
+    const from = screen.getByLabelText('Exported from')
+    expect(from).toHaveValue('asana')
+    fireEvent.change(screen.getByLabelText('Status “Doing” (2)'), { target: { value: 'review' } })
+    await waitFor(() => expect(previews.at(-1)?.statusMap).toEqual({ Doing: 'review' }))
+
+    // Mapping by hand starts the mapping again, without the preset.
+    fireEvent.change(from, { target: { value: 'none' } })
+    await waitFor(() => expect(previews.at(-1)).toMatchObject({ preset: 'none' }))
+    expect(previews.at(-1)?.statusMap).toBeUndefined()
+    await waitFor(() => expect(screen.queryByText(/This looks like/)).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Exported from')).toHaveValue('none')
+
+    fireEvent.change(screen.getByLabelText('Exported from'), { target: { value: 'asana' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    expect(
+      await screen.findByText('The import makes 1 subtask and 2 Waits on links.')
+    ).toBeInTheDocument()
   })
 
   it('imports into the project it was opened from', async () => {
