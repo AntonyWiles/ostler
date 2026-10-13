@@ -7,3 +7,8 @@
 .nexus-export-project p {
   margin: 0;
 }
+
+.nexus-export-project__note {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}

@@ -10,6 +10,7 @@ import { lazyNamed } from '../lib/lazy-named'
 import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
 import {
   Archive,
+  CalendarDays,
   Download,
   FileInput,
   FolderOutput,
@@ -17,6 +18,7 @@ import {
   Palette,
   Pencil,
   Settings,
+  Share2,
   Trash2
 } from '../ui/icons'
 import { t } from '@shared/i18n'
@@ -28,6 +30,11 @@ const ProjectSettingsDialog = lazyNamed(
 )
 const SaveTemplateDialog = lazyNamed(() => import('./SaveTemplateDialog'), 'SaveTemplateDialog')
 const ExportProjectDialog = lazyNamed(() => import('./ExportProjectDialog'), 'ExportProjectDialog')
+const ExportCalendarDialog = lazyNamed(
+  () => import('./share/ExportCalendarDialog'),
+  'ExportCalendarDialog'
+)
+const ShareReportDialog = lazyNamed(() => import('./share/ShareReportDialog'), 'ShareReportDialog')
 const ProjectRemovalWizard = lazyNamed(
   () => import('../views/settings/ProjectRemovalWizard'),
   'ProjectRemovalWizard'
@@ -41,6 +48,8 @@ export type ProjectAction =
   | 'import'
   | 'exportProject'
   | 'exportTasks'
+  | 'exportCalendar'
+  | 'shareReport'
   | 'archive'
   | 'remove'
 
@@ -62,6 +71,8 @@ export function useProjectActions(): {
   const [configuring, setConfiguring] = useState<RendererProject | null>(null)
   const [templating, setTemplating] = useState<RendererProject | null>(null)
   const [exporting, setExporting] = useState<RendererProject | null>(null)
+  const [exportingCalendar, setExportingCalendar] = useState<RendererProject | null>(null)
+  const [sharing, setSharing] = useState<RendererProject | null>(null)
   const importer = useImportDialog()
 
   const leaveIfOpen = (project: RendererProject) => {
@@ -144,6 +155,16 @@ export function useProjectActions(): {
       icon: Download,
       onSelect: () => void exportTasks(project)
     }),
+    exportCalendar: (project) => ({
+      label: t('projects:projectActions.exportCalendarFile'),
+      icon: CalendarDays,
+      onSelect: () => setExportingCalendar(project)
+    }),
+    shareReport: (project) => ({
+      label: t('projects:projectActions.shareWebPage'),
+      icon: Share2,
+      onSelect: () => setSharing(project)
+    }),
     archive: (project) => ({
       label: t('projects:projectActions.archiveProject'),
       icon: Archive,
@@ -182,6 +203,13 @@ export function useProjectActions(): {
         <SaveTemplateDialog project={templating} onClose={() => setTemplating(null)} />
       )}
       {exporting && <ExportProjectDialog project={exporting} onClose={() => setExporting(null)} />}
+      {exportingCalendar && (
+        <ExportCalendarDialog
+          project={exportingCalendar}
+          onClose={() => setExportingCalendar(null)}
+        />
+      )}
+      {sharing && <ShareReportDialog project={sharing} onClose={() => setSharing(null)} />}
       {importer.dialog}
       {renaming && (
         <RenameProjectDialog

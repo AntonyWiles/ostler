@@ -2043,3 +2043,56 @@ test('exports the sample project as one file and imports it back under a free na
     fs.rmSync(exportPath, { force: true })
   }
 })
+
+test('exports the Calendar as a calendar file and shares the project as a web page', async () => {
+  await launchApp(undefined, { fresh: true })
+  await window.getByRole('textbox', { name: 'What should we call you?' }).fill('Robin')
+  await window.getByRole('button', { name: 'Continue' }).click()
+  await window.getByRole('button', { name: 'Create project' }).click()
+  await window.getByRole('button', { name: 'Open the project' }).click()
+  await window.getByRole('tab', { name: 'Calendar' }).click()
+
+  const base = path.join(dataDir, '..', path.basename(dataDir))
+  const calendarPath = `${base}-dates.ics`
+  const pagePath = `${base}-report.html`
+  const saveTo = (filePath: string) =>
+    app.evaluate(({ dialog }, chosen) => {
+      dialog.showSaveDialog = (async () => ({
+        canceled: false,
+        filePath: chosen
+      })) as unknown as typeof dialog.showSaveDialog
+    }, filePath)
+  try {
+    await saveTo(calendarPath)
+    await window.getByRole('button', { name: 'More project actions' }).click()
+    await window.getByRole('menuitem', { name: 'Export to calendar file…' }).click()
+    const calendar = window.getByRole('dialog', { name: /to a calendar file$/ })
+    await expect(
+      calendar.getByRole('checkbox', { name: 'Include finished tasks' })
+    ).not.toBeChecked()
+    await calendar.getByRole('button', { name: 'Choose where…' }).click()
+    await expect(calendar).toHaveCount(0)
+    const ics = fs.readFileSync(calendarPath, 'utf8')
+    expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true)
+    expect(ics).toContain('BEGIN:VEVENT')
+    expect(ics).toMatch(/URL:nexus-dashboard:\/\/task\//)
+
+    await saveTo(pagePath)
+    await window.getByRole('button', { name: 'More project actions' }).click()
+    await window.getByRole('menuitem', { name: 'Share as a web page…' }).click()
+    const share = window.getByRole('dialog', { name: /as a web page$/ })
+    await expect(share.getByRole('checkbox', { name: 'Include finished tasks' })).toBeChecked()
+    await expect(
+      share.getByRole('checkbox', { name: 'Include task descriptions' })
+    ).not.toBeChecked()
+    await share.getByRole('button', { name: 'Choose where…' }).click()
+    await expect(share).toHaveCount(0)
+    const html = fs.readFileSync(pagePath, 'utf8')
+    expect(html).toContain('<h1>Welcome to Nexus</h1>')
+    expect(html).toContain('Water the plants')
+    expect(html.toLowerCase()).not.toContain('<script')
+  } finally {
+    fs.rmSync(calendarPath, { force: true })
+    fs.rmSync(pagePath, { force: true })
+  }
+})

@@ -199,5 +199,71 @@
     "packageHasTasksPackage": "The package has {{taskListCount}} tasks; a package may hold at most {{MAX_PACKAGE_TASKS}}",
     "labelsNameListedTwice": "labels[{{index}}].name '{{labelName}}' is listed twice",
     "recurrenceNeedsTaskHave": "{{path}}.recurrence needs the task to have a dueDate"
+  },
+  "calendarFile": {
+    "project": "Project: {{name}}",
+    "status": "Status: {{status}}",
+    "assignee": "Assignee: {{name}}",
+    "unassigned": "Not assigned",
+    "milestone": "Milestone: {{name}}"
+  },
+  "exportCalendarDialog": {
+    "title": "Export {{projectName}} to a calendar file",
+    "description": "An .ics file you can import into Outlook, Google Calendar or any other calendar.",
+    "whatIsIncluded": "Every task with a due date becomes an all-day event, from its start date when it has one. Dated milestones are included too. Each event links back to its task in {{appName}}.",
+    "includeFinished": "Include finished tasks",
+    "cancel": "Cancel",
+    "chooseWhere": "Choose where…",
+    "exported": "Exported the calendar file for {{projectName}}",
+    "notLive": "The file is a copy of today's dates. Export it again after plans change."
+  },
+  "shareReportDialog": {
+    "title": "Share {{projectName}} as a web page",
+    "description": "One web page you can send to anyone. It opens in any browser, offline, and holds only what you choose here.",
+    "whatIsIncluded": "The project's key numbers, its milestones with their progress, and its tasks with their status and dates. Library files are never included.",
+    "groupBy": "Group tasks by",
+    "groupByStatus": "Status",
+    "groupByMilestone": "Milestone",
+    "includeDescriptions": "Include task descriptions",
+    "includeDecisions": "Include the decisions log",
+    "includeFinished": "Include finished tasks",
+    "includePeople": "Include people's names",
+    "cancel": "Cancel",
+    "chooseWhere": "Choose where…",
+    "exported": "Saved {{projectName}} as a web page"
+  },
+  "shareReport": {
+    "exported": "Exported {{date}}",
+    "keyNumbers": "Key numbers",
+    "numbers": {
+      "tasks": "Tasks",
+      "open": "Open",
+      "doneLast30": "Done in the last 30 days",
+      "overdue": "Overdue",
+      "dueNext7": "Due in the next 7 days"
+    },
+    "milestones": "Milestones",
+    "noMilestones": "No milestones.",
+    "tasks": "Tasks",
+    "noTasks": "No tasks.",
+    "noMilestone": "No milestone",
+    "column": {
+      "milestone": "Milestone",
+      "task": "Task",
+      "status": "Status",
+      "assignee": "Assignee",
+      "start": "Start",
+      "due": "Due",
+      "progress": "Progress"
+    },
+    "decisions": "Decisions",
+    "noDecisions": "No decisions recorded.",
+    "decision": {
+      "decision": "Decision",
+      "context": "Context",
+      "alternatives": "Alternatives considered",
+      "consequences": "Consequences"
+    },
+    "footer": "Made with {{appName}}."
   }
 }

@@ -155,4 +155,54 @@ describe('reports: IPC and GET /reports', () => {
       { ok: false, error: 'Project not found' }
     )
   })
+
+  const exportVia = (query: string) =>
+    fetch(`http://127.0.0.1:${PORT}/automation/${project.id}/export?${query}`, {
+      headers: { Authorization: `Bearer ${project.automationToken}` }
+    })
+
+  it('returns the calendar file as text/calendar, finished tasks only on request', async () => {
+    planning.createWorkItem(
+      project.id,
+      { title: 'Book the venue', startDate: '2026-11-02', targetDate: '2026-11-04' },
+      human
+    )
+    const done = planning.createWorkItem(
+      project.id,
+      { title: 'Pick a date', targetDate: '2026-10-01' },
+      human
+    )
+    planning.updateWorkItem(done.id, { status: 'done' }, human)
+
+    const response = await exportVia('format=ics')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('text/calendar; charset=utf-8')
+    const text = await response.text()
+    expect(text.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true)
+    expect(text).toContain('DTSTART;VALUE=DATE:20261102\r\nDTEND;VALUE=DATE:20261105\r\n')
+    expect(text).not.toContain('Pick a date')
+
+    const all = await (await exportVia('format=ics&includeFinished=true')).text()
+    expect(all).toContain('SUMMARY:Pick a date')
+  })
+
+  it('returns the shareable report as text/html with its options', async () => {
+    planning.createWorkItem(
+      project.id,
+      { title: '<script>alert(1)</script>', description: 'Secret **plan**' },
+      human
+    )
+    const response = await exportVia('format=html')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    const html = await response.text()
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).not.toContain('<script')
+    expect(html).not.toContain('Secret')
+
+    const withDescriptions = await (await exportVia('format=html&descriptions=true')).text()
+    expect(withDescriptions).toContain('Secret <strong>plan</strong>')
+    expect((await exportVia('format=html&groupBy=owner')).status).toBe(400)
+    expect((await exportVia('format=pdf')).status).toBe(400)
+  })
 })

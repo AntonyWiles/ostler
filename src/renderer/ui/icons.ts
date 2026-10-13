@@ -15,6 +15,7 @@ export {
   Keyboard,
   Code,
   Globe,
+  Share2,
   LayoutTemplate,
   Download,
   FileDown,

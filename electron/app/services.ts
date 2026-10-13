@@ -644,6 +644,7 @@ function registerHandlers(): void {
     importService,
     projectPackageService,
     planningService,
+    getReportService: () => reportService,
     runtimeController: projectRuntimeController,
     getMainWindow: () => mainWindow,
     getProject,
