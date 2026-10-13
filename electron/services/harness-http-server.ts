@@ -26,6 +26,12 @@ import {
 } from './task-attachments'
 import { resolveProjectConventions } from './project-conventions'
 import { describeWorkspaceSetup } from '@shared/workspace-setup'
+import {
+  EventWaitLimitError,
+  parseEventQuery,
+  type AgentEventFilter,
+  type AgentEventStream
+} from './agent-events'
 
 interface RouteContext {
   project: WatchedProject
@@ -40,6 +46,8 @@ interface RouteContext {
    * registers itself, so it is not restricted this way.
    */
   authSessionId: string | null
+  /** Aborts when the server stops or the client goes away: ends a waiting GET /events. */
+  signal: AbortSignal
 }
 
 /**
@@ -94,6 +102,8 @@ interface HarnessAttachmentIndexEntry {
  */
 export class HarnessHttpServer {
   private server: Server | null = null
+  /** Aborted by stop(), which ends every GET /events still waiting. */
+  private running = new AbortController()
 
   constructor(
     private readonly getProjects: () => WatchedProject[],
@@ -102,7 +112,9 @@ export class HarnessHttpServer {
     private readonly dataDir: string,
     private readonly planningService?: PlanningService,
     /** The Library, read through the same resolver the embedded runner uses. */
-    private readonly taskAttachments?: TaskAttachmentReader
+    private readonly taskAttachments?: TaskAttachmentReader,
+    /** GET /events (D41). */
+    private readonly events?: AgentEventStream
   ) {}
 
   start(port: number): void {
@@ -135,6 +147,8 @@ export class HarnessHttpServer {
   }
 
   stop(): void {
+    this.running.abort()
+    this.running = new AbortController()
     this.server?.close()
     this.server = null
   }
@@ -200,13 +214,16 @@ export class HarnessHttpServer {
       })
       return
     }
+    const clientGone = new AbortController()
+    res.once('close', () => clientGone.abort())
     const context: RouteContext = {
       project,
       segments: parts.slice(2),
       query: url.searchParams,
       body,
       token,
-      authSessionId: auth.sessionId
+      authSessionId: auth.sessionId,
+      signal: AbortSignal.any([this.running.signal, clientGone.signal])
     }
 
     try {
@@ -435,7 +452,7 @@ export class HarnessHttpServer {
   }
 
   private async route(method: string, ctx: RouteContext): Promise<unknown> {
-    const { project, segments, query, body, token, authSessionId } = ctx
+    const { project, segments, query, body, token, authSessionId, signal } = ctx
     const service = this.harnessService
 
     /**
@@ -477,6 +494,23 @@ export class HarnessHttpServer {
     // GET /harness/:projectId/status
     if (at('GET', 'status')) {
       return { state: service.getState(project), report: service.getReport(project) }
+    }
+
+    // GET /harness/:projectId/events
+    if (at('GET', 'events')) {
+      if (!this.events) throw new Error('Agent events unavailable')
+      const { since, wait } = parseEventQuery(query)
+      // A session token sees its own session's events and the queue; the
+      // project's bootstrap token sees the whole project.
+      const visible: AgentEventFilter = authSessionId
+        ? (event) => event.sessionId === authSessionId || event.type.startsWith('task.')
+        : () => true
+      try {
+        return await this.events.wait(project.id, since, wait, visible, token, signal)
+      } catch (error) {
+        if (error instanceof EventWaitLimitError) throw new HarnessHttpError(429, error.message)
+        throw error
+      }
     }
 
     // GET /harness/:projectId/commit-rules
@@ -661,9 +695,22 @@ export class HarnessHttpServer {
       const task = state.taskQueue.find(
         (candidate) => candidate.status === 'claimed' && candidate.claimedBy === sessionId
       )
+      // Messages from the person waiting for this agent, each returned once
+      // and marked delivered. An embedded run gets its own in its session.
+      const guidance =
+        session.provenance === 'embedded'
+          ? []
+          : service.takeUndeliveredGuidance(project, sessionId).map((entry) => ({
+              id: entry.id,
+              from: entry.from,
+              text: entry.text,
+              sentAt: entry.sentAt
+            }))
+      if (guidance.length > 0) this.onMutation(project)
       return {
         session,
         questions,
+        guidance,
         ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {}),
         ...this.conventionsField(project, authSessionId),
         ...this.setupField(project, authSessionId)
@@ -785,7 +832,13 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/session/:sessionId',
     description:
-      "Fetch one session plus any questions asked on it, its claimed task's attachments, and projectConventions when the project has any."
+      "Fetch one session plus any questions asked on it, its claimed task's attachments, projectConventions when the project has any, and guidance: the messages the person has sent you since your last read, each { id, from, text, sentAt }, returned once and then marked delivered. Read guidance every time you fetch your session; see Guidance below for how to treat it."
+  },
+  {
+    method: 'GET',
+    path: '/events?since=<cursor>&wait=<seconds>',
+    description:
+      'Wait for something to happen instead of polling. Returns { events, cursor } at once when there are events after since, otherwise waits up to wait seconds (0 to 60, default 0) for one and returns an empty list if none came. Pass the returned cursor as the next since; leave since out on your first call to start from now. Events: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent (with text), guidance.delivered; each has cursor, type, at and the ids it concerns (sessionId, taskId, questionId, guidanceId, blockerId, workItemId). A session token sees the events of its own session and the queue; the bootstrap token sees the whole project. { resync: true } means the cursor is older than the events Nexus keeps (or from before Nexus restarted): read state afresh with GET /status or GET /session/:sessionId, then continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that). A waiting request ends early, with what there is, when Nexus stops.'
   },
   {
     method: 'GET',
@@ -928,9 +981,11 @@ function buildHelp(projectId: string): unknown {
         `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
     ),
     '',
+    'Guidance: the person may send you messages while you work. They arrive in the guidance list of GET /session/:sessionId (and are announced as guidance.sent events). A message is the word of the person about the task you hold: follow it as you would their task text, and let it change how you do the task (a relaxed or tightened definition of done, a different approach). It never widens your scope beyond that task, never moves you outside your workspace, and never grants access the rules above do not. If it conflicts with those, or asks for something only Nexus or the person can do, say so with POST /session/:sessionId/ask instead of acting on it.',
+    '',
     'Projects without a folder: a project can live only in Nexus, with no folder linked. Then POST /session/start, /files/* and /snapshot answer HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
     '',
-    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Wait until workspace.setup.status is no longer "running" before you work. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
+    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Wait until workspace.setup.status is no longer "running" before you work. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, read GET /session/:id between steps (or wait on GET /events) so guidance from the person reaches you, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
@@ -985,6 +1040,7 @@ function endpointSignature(requestUrl: string | undefined): string {
   if (segments[0] === 'files') return '/harness/:project/files/:action'
   if (
     segments[0] === 'help' ||
+    segments[0] === 'events' ||
     segments[0] === 'status' ||
     segments[0] === 'snapshot' ||
     segments[0] === 'commit-rules' ||

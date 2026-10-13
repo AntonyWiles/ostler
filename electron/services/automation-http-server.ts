@@ -26,6 +26,7 @@ import type {
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
+  HarnessGuidance,
   HarnessQuestion,
   HarnessSession,
   SessionTranscriptEntry,
@@ -68,6 +69,8 @@ import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
 import type { SavedViewType, SearchEntityType } from '@shared/nexus-api'
 import type { ReportService } from './report-service'
 import type { ProjectAiSettingsService } from './project-ai-settings'
+import { EventWaitLimitError, parseEventQuery, type AgentEventStream } from './agent-events'
+import { GuidanceRefusal } from './harness/guidance'
 
 interface HelpRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
@@ -330,6 +333,34 @@ const HELP_ROUTES: HelpRoute[] = [
     request: 'JSON body: { answer: string }.',
     response: '{ ok: true, value: HarnessQuestion }',
     exampleBody: { answer: 'Use the existing migration; do not add a new one.' }
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/guidance',
+    description:
+      "Send guidance to a running agent run on the person's behalf, labelled with their name from Settings › People, exactly as Send guidance in the app does. A built-in (embedded) run gets it in its session at once, without its current turn being aborted; an external agent gets it on its next GET /session/:sessionId and as a guidance.sent event. It never counts against the run's continuation nudges. Refused with 409 when the run is not running, 413 over 4000 characters, 429 over 5 messages to one run in 10 minutes.",
+    request: 'JSON body: { text: string } (Markdown).',
+    response:
+      '{ ok: true, value: HarnessGuidance }: { id, sessionId, text, from, via: "automation", sentAt, deliveredAt (null until the agent has it) }',
+    exampleBody: {
+      text: 'The tests for the old parser can stay as they are; only cover the new one.'
+    }
+  },
+  {
+    method: 'GET',
+    path: '/sessions/:sessionId/guidance',
+    description:
+      'The guidance sent to a run, oldest first, with deliveredAt showing whether its agent has received each message.',
+    response: '{ ok: true, value: HarnessGuidance[] }'
+  },
+  {
+    method: 'GET',
+    path: '/events',
+    description:
+      "Wait for agent activity in this project instead of polling. ?since=<cursor> returns the events after that cursor at once; when there are none, ?wait=<seconds> (0 to 60, default 0) waits up to that long for one and then returns an empty list. Leave since out on the first call to start from now, and pass each response's cursor as the next since. Event types: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent, guidance.delivered. Events are kept in memory only, a few hundred per project: { resync: true } means your cursor is older than that (or from before Nexus restarted), so read state afresh (GET /sessions, /questions, /tasks) and continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that); a waiting request ends early, with what there is, when Nexus stops.",
+    request: 'Query: since (cursor, optional), wait (seconds, optional).',
+    response:
+      '{ ok: true, value: { events: Array<{ cursor, type, at, projectId, sessionId?, taskId?, questionId?, guidanceId?, blockerId?, workItemId?, text? }>, cursor, resync?: true } }'
   },
   {
     method: 'GET',
@@ -1055,6 +1086,8 @@ const HELP_ROUTES: HelpRoute[] = [
 
 export class AutomationHttpServer {
   private server: Server | null = null
+  /** Aborted by stop(), which ends every GET /events still waiting. */
+  private running = new AbortController()
   constructor(
     private readonly getProjects: () => WatchedProject[],
     private readonly dataDir: string,
@@ -1120,6 +1153,15 @@ export class AutomationHttpServer {
     /** How a new agent workspace is prepared (Project settings › Agents), validated as the settings dialog validates it. */
     private readonly workspaceSetup?: {
       update(projectId: string, value: unknown): AgentSetupSetting
+    },
+    /** The agent event stream and guidance to running runs (D41). */
+    private readonly agentRuns?: {
+      events: AgentEventStream
+      sendGuidance(
+        project: WatchedProject,
+        sessionId: string,
+        text: string
+      ): Promise<HarnessGuidance>
     }
   ) {}
 
@@ -1146,6 +1188,8 @@ export class AutomationHttpServer {
     this.server.listen(port, '127.0.0.1')
   }
   stop(): void {
+    this.running.abort()
+    this.running = new AbortController()
     this.server?.close()
     this.server = null
   }
@@ -1404,6 +1448,12 @@ export class AutomationHttpServer {
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value })
         }
+      }
+      if (resource === 'events' && !id && req.method === 'GET') {
+        return await this.handleEvents(req, res, project)
+      }
+      if (resource === 'sessions' && id && action === 'guidance') {
+        return await this.handleGuidance(req, res, project, id, body)
       }
       if (resource === 'sessions') {
         if (!this.harness) throw new Error('Harness API unavailable')
@@ -1738,6 +1788,75 @@ export class AutomationHttpServer {
         isFolderRequiredError(error) || isMergeConflictRefusal(error) ? 409 : 400,
         error instanceof Error ? routeFailureBody(error) : { ok: false, error: 'Invalid request' }
       )
+    }
+  }
+
+  /**
+   * GET /events (D41): the project's agent events after `since`, at once, or
+   * after waiting up to `wait` seconds for one. Ends early when the server
+   * stops or the client goes away.
+   */
+  private async handleEvents(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject
+  ): Promise<void> {
+    if (!this.agentRuns) throw new Error('Agent events unavailable')
+    const { since, wait } = parseEventQuery(
+      new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    )
+    const clientGone = new AbortController()
+    res.once('close', () => clientGone.abort())
+    try {
+      const value = await this.agentRuns.events.wait(
+        project.id,
+        since,
+        wait,
+        () => true,
+        project.automationToken ?? '',
+        AbortSignal.any([this.running.signal, clientGone.signal])
+      )
+      return respondJson(res, 200, { ok: true, value })
+    } catch (error) {
+      if (!(error instanceof EventWaitLimitError)) throw error
+      logRouteFailure('Automation API', 'GET /events', error)
+      return respondJson(res, 429, { ok: false, error: error.message })
+    }
+  }
+
+  /**
+   * Guidance to a running run on the person's behalf (D41): the same path as
+   * the app's Send guidance, labelled with the person's name.
+   */
+  private async handleGuidance(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    sessionId: string,
+    body: Record<string, unknown>
+  ): Promise<void> {
+    if (!this.agentRuns || !this.harness) throw new Error('Agent runs unavailable')
+    if (req.method === 'GET') {
+      const value = (this.harness.getState(project).guidance ?? []).filter(
+        (entry) => entry.sessionId === sessionId
+      )
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method !== 'POST') return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const text = typeof body?.text === 'string' ? body.text : ''
+    try {
+      const value = await this.agentRuns.sendGuidance(project, sessionId, text)
+      this.recordMutation(
+        project,
+        `/sessions/${sessionId}/guidance`,
+        'automation-api guidance sent'
+      )
+      this.onHarnessStateChange?.(project)
+      return respondJson(res, 200, { ok: true, value })
+    } catch (error) {
+      if (!(error instanceof GuidanceRefusal)) throw error
+      logRouteFailure('Automation API', 'POST /sessions/:sessionId/guidance', error)
+      return respondJson(res, error.status, { ok: false, error: error.message })
     }
   }
 

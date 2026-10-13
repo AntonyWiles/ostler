@@ -69,6 +69,7 @@ import type {
   HarnessControlExport,
   HarnessControlExportMerge,
   HarnessProjectState,
+  HarnessGuidance,
   HarnessQuestion,
   HarnessRecoveryRecord,
   HarnessReport,
@@ -251,6 +252,7 @@ export const IPC_CHANNELS = {
   GET_HARNESS_REPORT: 'nexus:get-harness-report',
   EXPORT_HARNESS_REPORT: 'nexus:export-harness-report',
   HARNESS_ANSWER_QUESTION: 'nexus:harness-answer-question',
+  HARNESS_SEND_GUIDANCE: 'nexus:harness-send-guidance',
   HARNESS_REGENERATE_TOKEN: 'nexus:harness-regenerate-token',
   AUTOMATION_GENERATE_TOKEN: 'nexus:automation-generate-token',
   AUTOMATION_REVOKE_TOKEN: 'nexus:automation-revoke-token',
@@ -706,6 +708,12 @@ export interface NexusAPI {
     questionId: string,
     answer: string
   ): Promise<Result<HarnessQuestion>>
+  /** Sends the person's message to a running run (D41), labelled as theirs. */
+  sendHarnessGuidance(
+    projectId: string,
+    sessionId: string,
+    text: string
+  ): Promise<Result<HarnessGuidance>>
   regenerateHarnessToken(projectId: string): Promise<Result<RendererProject>>
   generateAutomationToken(projectId: string): Promise<Result<RendererProject>>
   revokeAutomationToken(projectId: string): Promise<Result<RendererProject>>

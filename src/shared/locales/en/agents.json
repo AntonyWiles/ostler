@@ -535,7 +535,9 @@
     "reject": "Reject…",
     "discardChanges2": "Discard the changes for \"{{itemTitle}}\"?",
     "completeAgentSession": "Complete agent session: {{sessionTitle}}",
-    "acceptNoChanges": "Accept with no changes"
+    "acceptNoChanges": "Accept with no changes",
+    "messageAgent": "Message the agent",
+    "messageAgentHint": "Changed your mind about this task while it runs? Tell the agent."
   },
   "workspaceBoundarySection": {
     "copyProject": "{{brand}} copy of your project",
@@ -725,5 +727,23 @@
     "automationApiPortUnavailable": "Automation API port is unavailable",
     "copied": "Copied",
     "copyPrompt": "Copy prompt"
+  },
+  "guidance": {
+    "send": "Send guidance…",
+    "sendTo": "Send guidance to {{title}}",
+    "title": "Send guidance: {{title}}",
+    "descriptionBuiltIn": "The agent gets your message in its session straight away, labelled as from you, and carries on with it in mind.",
+    "descriptionConnected": "The agent gets your message, labelled as from you, the next time it reads its session.",
+    "earlier": "Sent so far",
+    "sentBy": "{{name}}, {{when}}",
+    "delivered": "Delivered",
+    "waiting": "Waiting for the agent",
+    "message": "Message",
+    "hint": "Markdown. The agent takes it as your word on this task; it cannot widen what the agent may do. Up to {{max}} characters.",
+    "writeFirst": "Write a message first.",
+    "sendButton": "Send",
+    "close": "Close",
+    "sentDelivered": "Guidance delivered",
+    "sentWaiting": "Guidance sent. The agent gets it when it next reads its session."
   }
 }

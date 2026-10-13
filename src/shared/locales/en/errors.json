@@ -454,5 +454,11 @@
     "unsupported": "This project file was refused: “{{name}}” is packed in a way {{brand}} doesn't read.",
     "duplicate": "This project file was refused: it holds “{{name}}” twice.",
     "notPartOfProject": "This project file was refused: “{{name}}” is not part of a {{brand}} project."
+  },
+  "guidance": {
+    "empty": "Write a message first.",
+    "tooLong": "This message is {{length}} characters long. A message to an agent can be at most {{max}}.",
+    "notRunning": "This run is no longer running, so the message was not sent.",
+    "tooMany": "That is {{limit}} messages to this run in the last {{minutes}} minutes. Wait a little before sending another."
   }
 }

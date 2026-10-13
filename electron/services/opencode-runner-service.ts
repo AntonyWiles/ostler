@@ -29,6 +29,7 @@ import {
 } from 'fs'
 import type {
   AIEffortLevel,
+  HarnessGuidance,
   HarnessQuestion,
   HarnessSession,
   HarnessTask,
@@ -39,6 +40,8 @@ import type {
   WorkspaceSetupRecord
 } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
+import { GuidanceRefusal } from './harness/guidance'
+import { t } from '@shared/i18n'
 import { isSandboxSupported } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
 import {
@@ -590,6 +593,11 @@ interface RunningEmbeddedSession {
   /** Continuation nudges sent so far, capped by `maxContinuationNudges`. */
   nudgeCount: number
   /**
+   * Messages from the person (D41) whose post into the session is still in
+   * flight. Defers finishing like a nudge does, and never counts as a nudge.
+   */
+  guidancePending: number
+  /**
    * True once the model has actually produced something in this session --
    * assistant text or a tool call. Until then nothing has run, whatever else
    * the session looks like: opencode accepting a request, going idle, and
@@ -680,6 +688,15 @@ function buildTaskPrompt(
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+/**
+ * A message from the person as the embedded agent sees it: labelled as theirs
+ * and as guidance, so it is never mistaken for Nexus's own automated nudges.
+ * How to treat it is in NEXUS_AGENT_INSTRUCTIONS.md, not here.
+ */
+export function embeddedGuidanceMessage(guidance: HarnessGuidance): string {
+  return `[Guidance from ${guidance.from}, the person you are working for, sent through Nexus]\n${guidance.text}`
 }
 
 /**
@@ -1778,6 +1795,7 @@ export class OpenCodeRunnerService {
         turnCount: 0,
         nudgePending: false,
         nudgeCount: 0,
+        guidancePending: 0,
         modelResponded: false,
         lastProgressAt: Date.now(),
         toolInFlight: null,
@@ -2342,7 +2360,7 @@ ${serverLog}`,
    * resolve it once we know whether the call really succeeded.
    */
   private async finishOrDefer(running: RunningEmbeddedSession, reason: string): Promise<void> {
-    if (running.initialMessagePending || running.nudgePending) {
+    if (running.initialMessagePending || running.nudgePending || running.guidancePending > 0) {
       running.deferredFinishReason = reason
       return
     }
@@ -2541,9 +2559,7 @@ ${serverLog}`,
     })
     this.syncSessionRuntimeStats(running)
 
-    const baseUrl = `http://127.0.0.1:${running.port}`
-    const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
-    const target = resolveOpenCodeTarget(this.getConfig(), running.project)
+    const { baseUrl, authHeader, target } = this.sessionEndpoint(running)
 
     try {
       await this.sendMessage(baseUrl, authHeader, running.openCodeSessionId, message, target)
@@ -2572,6 +2588,65 @@ ${serverLog}`,
         })`,
         running.abortedForStall
       )
+    }
+  }
+
+  /**
+   * Posts a message from the person (D41) into the running session as a user
+   * message, labelled as theirs, through the same opencode session the nudges
+   * use. opencode's `prompt_async` takes a message while a turn is in
+   * progress without aborting it: the agent reads it at its next step.
+   *
+   * Guidance is not a continuation nudge. It leaves `nudgeCount` alone, so it
+   * never spends the completion gate's budget, and it is not a sign of life:
+   * `lastProgressAt` moves only on what the agent itself does, so the stall
+   * watchdog sees a hung turn exactly as before.
+   */
+  async deliverGuidance(guidance: HarnessGuidance): Promise<void> {
+    const running = this.running.get(guidance.sessionId)
+    if (!running || running.stopped) {
+      throw new GuidanceRefusal(409, t('errors:guidance.notRunning'))
+    }
+    const message = embeddedGuidanceMessage(guidance)
+    this.log(`${running.sessionId}: delivering a message from the person (${guidance.id})`)
+    running.guidancePending += 1
+    try {
+      const { baseUrl, authHeader, target } = this.sessionEndpoint(running)
+      await this.postMessageAsync(baseUrl, authHeader, running.openCodeSessionId, message, target)
+      this.recordTranscript(running.sessionId, {
+        role: 'user',
+        content: message,
+        timestamp: new Date().toISOString()
+      })
+      this.scheduleTranscriptSave(running.sessionId)
+    } finally {
+      running.guidancePending -= 1
+    }
+    // An idle that arrived while the post was in flight was held back; judge
+    // it now, as any other idle, unless another send still holds it.
+    if (
+      running.guidancePending === 0 &&
+      running.deferredFinishReason &&
+      !running.initialMessagePending &&
+      !running.nudgePending &&
+      !running.stopped
+    ) {
+      const deferred = running.deferredFinishReason
+      running.deferredFinishReason = null
+      await this.finish(running, deferred)
+    }
+  }
+
+  /** Where a running session's opencode server is, and the model its turns use. */
+  private sessionEndpoint(running: RunningEmbeddedSession): {
+    baseUrl: string
+    authHeader: string
+    target: { providerID: string; modelID: string }
+  } {
+    return {
+      baseUrl: `http://127.0.0.1:${running.port}`,
+      authHeader: `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`,
+      target: resolveOpenCodeTarget(this.getConfig(), running.project)
     }
   }
 
@@ -2640,9 +2715,10 @@ ${serverLog}`,
       await this.discardIfEmpty(running)
       return
     }
-    if (running.nudgePending) {
+    if (running.nudgePending || running.guidancePending > 0) {
       // A nudge's own send is still in flight; the same race as the initial
-      // message. Let sendContinuationNudge() resolve this once it settles.
+      // message. Let sendContinuationNudge() (or deliverGuidance()) resolve
+      // this once it settles.
       running.deferredFinishReason = reason
       return
     }
@@ -2928,6 +3004,36 @@ ${serverLog}`,
         })
       }
       throw error
+    }
+  }
+
+  /**
+   * Posts a user message without waiting for the turn it joins: opencode
+   * answers 204 once it has taken the message, and a turn already in progress
+   * carries on with it rather than being aborted.
+   */
+  private async postMessageAsync(
+    baseUrl: string,
+    authHeader: string,
+    openCodeSessionId: string,
+    text: string,
+    target: { providerID: string; modelID: string }
+  ): Promise<void> {
+    const response = await this.deps.fetchImpl(
+      `${baseUrl}/session/${openCodeSessionId}/prompt_async`,
+      {
+        method: 'POST',
+        headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          providerID: target.providerID,
+          modelID: target.modelID,
+          parts: [{ type: 'text', text }]
+        }),
+        signal: AbortSignal.timeout(this.deps.requestTimeoutMs)
+      }
+    )
+    if (!response.ok) {
+      throw new Error(`The agent's session did not take the message: HTTP ${response.status}`)
     }
   }
 

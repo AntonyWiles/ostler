@@ -3,6 +3,7 @@ import { requireProjectFolder } from '@shared/project-folder'
 import { randomBytes } from 'crypto'
 import type {
   HarnessFilePresence,
+  HarnessGuidance,
   HarnessQuestion,
   HarnessReport,
   HarnessRecoveryRecord,
@@ -86,6 +87,7 @@ export interface StoredHarnessState {
   tasks: StoredTask[]
   filePresence: HarnessFilePresence[]
   questions: StoredQuestion[]
+  guidance: HarnessGuidance[]
   snapshots: HarnessSnapshot[]
   recoveryRecords: HarnessRecoveryRecord[]
   workspaceSlots: StoredWorkspaceSlot[]
@@ -142,6 +144,7 @@ export function emptyState(): StoredHarnessState {
     tasks: [],
     filePresence: [],
     questions: [],
+    guidance: [],
     snapshots: [],
     recoveryRecords: [],
     workspaceSlots: [],

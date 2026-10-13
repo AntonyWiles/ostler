@@ -5,6 +5,7 @@ import { sessionOwnsTask } from '../../../hooks/usePlanningWorkspace'
 import { Badge, Button, Menu, useConfirm } from '../../../ui'
 import { Eye } from '../../../ui/icons'
 import { sessionEmergencyEntries } from './session-emergency'
+import { SendGuidanceButton } from '../../planning/SendGuidance'
 import { t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 
@@ -111,6 +112,11 @@ export function RunningNowSection({
                   >
                     {t('agents:runningNowSection.watch')}
                   </Button>
+                  <SendGuidanceButton
+                    projectId={projectId}
+                    session={session}
+                    runTitle={task?.title ?? session.title}
+                  />
                   <Button size="sm" variant="ghost" onClick={() => openSessionReview(session.id)}>
                     {t('agents:runningNowSection.details')}
                   </Button>

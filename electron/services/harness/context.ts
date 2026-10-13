@@ -10,6 +10,8 @@ import type {
 } from '@shared/nexus-api'
 import type { EventDatabase } from '../event-database'
 import { writeCommitRules } from '../harness-commit-hook'
+import type { AgentEventInput } from '../agent-events'
+import { harnessStateEvents } from './state-events'
 import {
   DEFAULT_MAX_WORKSPACE_SLOTS,
   emptyState,
@@ -459,6 +461,7 @@ export class HarnessContextImpl implements HarnessContext {
         })),
         filePresence: parsed.filePresence ?? [],
         questions: parsed.questions ?? [],
+        guidance: parsed.guidance ?? [],
         snapshots: parsed.snapshots ?? [],
         recoveryRecords: parsed.recoveryRecords ?? [],
         workspaceSlots: parsed.workspaceSlots ?? []
@@ -471,7 +474,37 @@ export class HarnessContextImpl implements HarnessContext {
     }
   }
 
+  private eventSink: ((projectId: string, events: AgentEventInput[]) => void) | null = null
+
+  /** Wired by HarnessService: where the agent events each state write makes go (D41). */
+  setEventSink(sink: ((projectId: string, events: AgentEventInput[]) => void) | null): void {
+    this.eventSink = sink
+  }
+
+  /** The state as it was before a write, for the events the write makes. */
+  private stateBeforeWrite(projectId: string): StoredHarnessState | null {
+    if (!this.eventSink) return null
+    try {
+      return this.loadState(projectId)
+    } catch {
+      return null
+    }
+  }
+
   saveState(projectId: string, state: StoredHarnessState): void {
+    const before = this.stateBeforeWrite(projectId)
+    this.writeState(projectId, state)
+    if (!this.eventSink) return
+    try {
+      const events = harnessStateEvents(before, state)
+      if (events.length > 0) this.eventSink(projectId, events)
+    } catch (error) {
+      // The event stream is a convenience for waiting clients; a write never fails over it.
+      console.error(`[HarnessService] Agent events failed for project ${projectId}:`, error)
+    }
+  }
+
+  private writeState(projectId: string, state: StoredHarnessState): void {
     const projectDir = this.projectDir(projectId)
     fs.mkdirSync(projectDir, { recursive: true })
     const statePath = path.join(projectDir, 'state.json')
