@@ -6,6 +6,7 @@ import type {
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
+  GithubLink,
   PlanningBlocker,
   PlanningBlockerReportedBy,
   PlanningBlockerStatus,
@@ -78,6 +79,7 @@ import { Refusal } from '@shared/refusal'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'
+import { PlanningGithubLinks } from './planning-github-links'
 import { PlanningColumns } from './planning-columns'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
@@ -250,6 +252,8 @@ export class PlanningService {
   readonly reminders: PlanningReminders
   /** Time tracking (R2.3): entries and the one timer, for every surface. */
   readonly time: TimeTracking
+  /** GitHub links on tasks (R4.4): stored here, fetched by `GithubLinkService`. */
+  readonly githubLinks: PlanningGithubLinks
   /** A project's column names and hidden columns (R2.4), for every surface. */
   readonly columns: PlanningColumns
   /** Content search (P5.7), kept at each write point below. */
@@ -290,6 +294,9 @@ export class PlanningService {
       personExists: (personId) => this.people.get(personId) !== null,
       changed: (projectId) => this.changed(projectId)
     })
+    this.githubLinks = new PlanningGithubLinks(this.db, (projectId) =>
+      this.requireProject(projectId)
+    )
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)
@@ -773,6 +780,7 @@ export class PlanningService {
     const checks = this.checksForProject(projectId)
     // One query for the whole project's custom field values, never one per task.
     const fieldValues = this.fields.valuesForProject(projectId)
+    const githubLinks = this.githubLinks.byWorkItem(projectId)
     const recurring = new Set(
       (
         this.db
@@ -787,7 +795,8 @@ export class PlanningService {
         checks.get(row.id) ?? [],
         recurring.has(row.id)
       ),
-      fieldValues: fieldValues.get(row.id) ?? {}
+      fieldValues: fieldValues.get(row.id) ?? {},
+      ...withGithubLinks(githubLinks.get(row.id) ?? [])
     }))
   }
 
@@ -2292,7 +2301,8 @@ export class PlanningService {
         checks.map((check) => check.criterion_text),
         recurring
       ),
-      fieldValues: this.fields.valuesForWorkItem(row.project_id, id)
+      fieldValues: this.fields.valuesForWorkItem(row.project_id, id),
+      ...withGithubLinks(this.githubLinks.listForWorkItem(id))
     }
   }
 
@@ -2701,4 +2711,9 @@ export class PlanningService {
       return []
     }
   }
+}
+
+/** A task's GitHub links as a work item carries them: only when it has some. */
+function withGithubLinks(links: GithubLink[]): { githubLinks?: GithubLink[] } {
+  return links.length > 0 ? { githubLinks: links } : {}
 }

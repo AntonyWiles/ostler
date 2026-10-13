@@ -234,7 +234,8 @@
     "fieldValueWrong": "{{path}}: {{describe}} is not a value this field takes",
     "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice",
     "timeStartInvalid": "{{path}}.startedAt must be a date and time",
-    "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week"
+    "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week",
+    "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address"
   },
   "calendarFile": {
     "project": "Project: {{name}}",
@@ -301,5 +302,14 @@
       "consequences": "Consequences"
     },
     "footer": "Made with {{appName}}."
+  },
+  "githubImport": {
+    "untitledIssue": "Issue {{number}}",
+    "titleCut": "Title cut to {{count}} characters",
+    "bodyCut": "Description cut to {{count}} characters",
+    "labelsCut": "Only the first {{count}} labels are kept",
+    "oneAssignee": "A task has one assignee: {{person}}",
+    "open": "Open",
+    "closed": "Closed"
   }
 }

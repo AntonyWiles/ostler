@@ -419,6 +419,23 @@ export class GitReaderService {
   }
 
   /**
+   * Read-only (`git remote`): the `origin` remote's fetch URL, or null when
+   * there is no folder, no repository or no origin. Project settings suggests
+   * a GitHub repository from it (R4.4).
+   */
+  public async getOriginUrl(projectPath: string | null): Promise<string | null> {
+    const git = this.createGit(projectPath)
+    if (!git) return null
+    try {
+      if (!(await git.checkIsRepo())) return null
+      const origin = (await git.getRemotes(true)).find((remote) => remote.name === 'origin')
+      return origin?.refs.fetch || origin?.refs.push || null
+    } catch {
+      return null
+    }
+  }
+
+  /**
    * The source-like files committed at HEAD, bounded, for planning evidence.
    * Read-only (`git ls-tree`): the working tree, index and refs are untouched.
    * Returns null when the path is not a repository or has no commits.

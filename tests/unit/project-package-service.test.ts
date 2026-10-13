@@ -497,6 +497,67 @@ describe('time entries in the project file (R2.3)', () => {
   })
 })
 
+describe('GitHub links in the project file (R4.4)', () => {
+  async function partyWithLinks() {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!
+    planning.githubLinks.add(project.id, hall.id, {
+      owner: 'acme',
+      repo: 'party',
+      number: 7,
+      kind: null,
+      fetched: { kind: 'pull', title: 'Cached title', state: 'merged', fetchedAt: 5 }
+    })
+    return { project, hall }
+  }
+
+  it('carries links through export and import, without the cached title and state', async () => {
+    const { project } = await partyWithLinks()
+    const first = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(first).ok).toBe(true)
+    expect(first.githubLinks).toEqual([
+      { taskRef: expect.any(String), url: 'https://github.com/acme/party/pull/7' }
+    ])
+    expect(JSON.stringify(first)).not.toContain('Cached title')
+    const { project: copy } = await service.createProjectFromPackage(first, {}, TODAY)
+    const hall = planning.listWorkItems(copy.id).find((item) => item.title === 'Book the hall')!
+    expect(hall.githubLinks).toEqual([
+      expect.objectContaining({
+        owner: 'acme',
+        repo: 'party',
+        number: 7,
+        kind: 'pull',
+        title: '',
+        state: null,
+        fetchedAt: null
+      })
+    ])
+  })
+
+  it('a template carries none', async () => {
+    const { project } = await partyWithLinks()
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Linked party' })
+    expect(service.getTemplatePackage(saved.id).githubLinks).toBeUndefined()
+  })
+
+  it('refuses a link that is not a github.com issue or pull request, or names no task', () => {
+    const link = { taskRef: PARTY.tasks[0].ref, url: 'https://github.com/acme/party/issues/3' }
+    expect(validateProjectPackage({ ...PARTY, githubLinks: [link] }).ok).toBe(true)
+    expect(
+      validateProjectPackage({
+        ...PARTY,
+        githubLinks: [{ ...link, url: 'https://gitlab.com/acme/party/issues/3' }]
+      }).ok
+    ).toBe(false)
+    expect(validateProjectPackage({ ...PARTY, githubLinks: [{ ...link, taskRef: 'zz' }] }).ok).toBe(
+      false
+    )
+  })
+})
+
 describe('saved templates', () => {
   it('saves a project as a template, and a new project can start from it', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)

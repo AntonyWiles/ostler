@@ -202,7 +202,8 @@
     "project": "{{brand}} project",
     "tasksInto_one": "{{count}} task into {{projectName}}",
     "tasksInto_other": "{{count}} tasks into {{projectName}}",
-    "undone": " · Undone"
+    "undone": " · Undone",
+    "githubIssues": "GitHub issues"
   },
   "notificationsSection": {
     "reminders": "Reminders",

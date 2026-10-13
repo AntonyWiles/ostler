@@ -18,6 +18,9 @@ const SOURCES: Record<ImportSource, string> = {
   },
   get package() {
     return t('settings:importGroup.project')
+  },
+  get github() {
+    return t('settings:importGroup.githubIssues')
   }
 }
 

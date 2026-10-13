@@ -787,4 +787,40 @@ describe('config migrations', () => {
       })
     })
   })
+
+  describe('GitHub (version 18)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 18)!
+
+    // Nothing reaches GitHub until the person sets it up (R4.4, D40).
+    it('writes no token and no repository, keeping ones already there', () => {
+      const raw: Record<string, unknown> = {
+        projects: [{ id: 'a' }, { id: 'b', githubRepository: 'acme/site' }, 'junk']
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.github).toEqual({ token: '' })
+      expect(raw.projects).toEqual([
+        { id: 'a', githubRepository: '' },
+        { id: 'b', githubRepository: 'acme/site' },
+        'junk'
+      ])
+    })
+
+    it('upgrades a version 17 config on load, and saves a repository it checked', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ configVersion: 17, projects: [{ id: 'p1', name: 'Site', path: null }] })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
+      expect(store.get().github).toEqual({ token: '' })
+      expect(onDisk().projects[0].githubRepository).toBe('')
+      store.updateProject('p1', { githubRepository: 'git@github.com:acme/site.git' })
+      expect(new ConfigStore(configPath).getProjects()[0].githubRepository).toBe('acme/site')
+      expect(() =>
+        store.updateProject('p1', { githubRepository: 'gitlab.com/acme/site' })
+      ).toThrow()
+      store.updateProject('p1', { githubRepository: '' })
+      expect(store.getProjects()[0].githubRepository).toBe('')
+    })
+  })
 })

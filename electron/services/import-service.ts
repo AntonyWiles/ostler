@@ -4,6 +4,8 @@ import { v4 as uuidv4 } from 'uuid'
 import type {
   CsvImportOptions,
   CsvImportPreview,
+  GithubImportPreview,
+  GithubIssueQuery,
   ImportBatch,
   ImportFileInfo,
   ImportRequest,
@@ -32,6 +34,10 @@ import {
   readTrelloBoard,
   type TrelloBoard
 } from '@shared/import/trello-import'
+import { analyzeGithubIssues, type GithubImportSource } from '@shared/import/github-import'
+import { formatGithubRepository, parseGithubRepository } from '@shared/github/github-reference'
+import { Refusal } from '@shared/refusal'
+import type { GithubIssue, GithubIssueListQuery } from './github/github-client'
 import {
   PROJECT_PACKAGE_FORMAT,
   validateProjectPackage,
@@ -59,6 +65,8 @@ interface LoadedFile {
   strictFiles?: boolean
   /** A project file was unpacked here (under the data folder); removed when the file is let go. */
   temporaryFolder?: string
+  /** Issues read from GitHub (R4.4). */
+  github?: GithubImportSource
 }
 
 export interface ImportServiceDependencies {
@@ -71,6 +79,10 @@ export interface ImportServiceDependencies {
   updateLibraryItem?(projectId: string, itemId: string, updates: UpdateLibraryItemInput): void
   /** For the date format's default (month first in the US). */
   locale(): string
+  /** Reads a repository's issues (R4.4); only when the person imports from GitHub. */
+  github?: {
+    listIssues(query: GithubIssueListQuery): Promise<{ issues: GithubIssue[]; truncated: boolean }>
+  }
   now?: () => number
   /**
    * Where project files are unpacked, under the data folder. Each import
@@ -294,6 +306,56 @@ export class ImportService {
     return { found, missing }
   }
 
+  /**
+   * Import tasks › From GitHub issues (R4.4, D40): reads the repository's
+   * issues, as the person asked, and holds them like a picked file until the
+   * import runs or the dialog closes.
+   */
+  async loadGithubIssues(query: GithubIssueQuery): Promise<ImportFileInfo> {
+    const source = await this.readGithubIssues(query)
+    return this.hold({
+      fileName: formatGithubRepository(source),
+      kind: 'github',
+      github: source
+    })
+  }
+
+  private async readGithubIssues(query: GithubIssueQuery): Promise<GithubImportSource> {
+    if (!this.deps.github) throw new Error('GitHub is not available here')
+    const repository = parseGithubRepository(
+      typeof query?.repository === 'string' ? query.repository : ''
+    )
+    if (!repository) throw new Refusal(t('errors:github.repositoryInvalid'))
+    const labels = Array.isArray(query.labels)
+      ? query.labels
+          .filter((label): label is string => typeof label === 'string')
+          .map((label) => label.trim())
+          .filter((label) => label.length > 0 && label.length <= 100 && !label.includes(','))
+          .slice(0, 20)
+      : []
+    const milestone =
+      typeof query.milestone === 'string' ? query.milestone.trim().slice(0, 200) : ''
+    const { issues, truncated } = await this.deps.github.listIssues({
+      ...repository,
+      state: query.state === 'all' ? 'all' : 'open',
+      labels,
+      milestone
+    })
+    return {
+      ...repository,
+      truncated,
+      issues: issues.map((issue) => ({
+        number: issue.number,
+        title: issue.title,
+        state: issue.state === 'open' ? 'open' : 'closed',
+        body: issue.body,
+        labels: issue.labels,
+        assignees: issue.assignees,
+        milestone: issue.milestone
+      }))
+    }
+  }
+
   // ─── Dry runs ─────────────────────────────────────────────────────────────
 
   private known(projectId: string | null): ImportKnownRecords {
@@ -333,6 +395,18 @@ export class ImportService {
     return analyzeTrello(file.board!, options ?? {}, this.known(projectId)).preview
   }
 
+  previewGithub(fileId: string, projectId: string | null = null): GithubImportPreview {
+    return this.analyzeGithub(this.held(fileId, 'github').github!, projectId).preview
+  }
+
+  /** Issues already linked to a task in the project are left out (D40). */
+  private analyzeGithub(source: GithubImportSource, projectId: string | null) {
+    const linked = projectId
+      ? this.deps.planning.githubLinks.linkedNumbers(projectId, source.owner, source.repo)
+      : new Set<number>()
+    return analyzeGithubIssues(source, this.known(projectId), linked)
+  }
+
   // ─── Importing ────────────────────────────────────────────────────────────
 
   /** Runs an import the dialog prepared, into a project or a new one. */
@@ -355,6 +429,9 @@ export class ImportService {
     } else if (kind === 'trello') {
       plan = analyzeTrello(file.board!, request.options ?? {}, this.known(projectId)).plan
       name = file.board!.name
+    } else if (kind === 'github') {
+      plan = this.analyzeGithub(file.github!, projectId).plan
+      name = file.github!.repo
     } else {
       throw new Error('Unknown import')
     }
@@ -399,6 +476,29 @@ export class ImportService {
     )
     if (dryRun) return analysis.preview
     return this.importPlan(projectId, analysis.plan, 'csv', fileName, actor)
+  }
+
+  /**
+   * Issues from GitHub through the automation API (R4.4), with the app's dry
+   * run and writer. `dryRun` returns the preview and writes nothing.
+   */
+  async importGithubIssues(
+    projectId: string,
+    query: GithubIssueQuery,
+    dryRun: boolean,
+    actor: PlanningActor
+  ): Promise<GithubImportPreview | ImportResult> {
+    this.requireProject(projectId)
+    const source = await this.readGithubIssues(query)
+    const analysis = this.analyzeGithub(source, projectId)
+    if (dryRun) return analysis.preview
+    return this.importPlan(
+      projectId,
+      analysis.plan,
+      'github',
+      formatGithubRepository(source),
+      actor
+    )
   }
 
   /** Into an existing project, in one transaction: all of it or none of it. */
@@ -571,6 +671,26 @@ export class ImportService {
         batch.id
       )
       created.set(task.line, item.id)
+      // The task links the issue it came from, with what the import just read (R4.4).
+      if (task.githubIssue) {
+        planning.githubLinks.add(
+          projectId,
+          item.id,
+          {
+            owner: task.githubIssue.owner,
+            repo: task.githubIssue.repo,
+            number: task.githubIssue.number,
+            kind: 'issue',
+            fetched: {
+              kind: 'issue',
+              title: task.githubIssue.title,
+              state: task.githubIssue.state,
+              fetchedAt: this.now()
+            }
+          },
+          this.now()
+        )
+      }
       for (const entry of task.checklist) {
         if (entry.checked) planning.setChecklistItemChecked(item.id, entry.text, true, actor)
       }

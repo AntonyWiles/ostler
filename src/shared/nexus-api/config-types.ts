@@ -150,6 +150,12 @@ export interface NexusConfig {
   updates: UpdateSettings
   /** Automatic backups of the data folder (backup-service.ts). */
   backups: BackupSettings
+  /**
+   * GitHub (R4.4, D40). `token` is optional and read only; it is encrypted
+   * with safeStorage on disk and never leaves the main process: the renderer
+   * sees `hasToken`. Set with `setGithubToken`, never through `updateConfig`.
+   */
+  github: { token: string }
 }
 
 /** Partial nested configuration update used by the settings UI. */
@@ -165,6 +171,8 @@ export type NexusConfigUpdate = {
   backups?: Partial<NexusConfig['backups']>
   desktop?: Partial<NexusConfig['desktop']>
   updates?: Partial<NexusConfig['updates']>
+  /** Main only (R4.4): the renderer sets the token through `setGithubToken`. */
+  github?: Partial<NexusConfig['github']>
 }
 
 /**
@@ -172,9 +180,11 @@ export type NexusConfigUpdate = {
  * project tokens. `hasApiKey` and `apiKeyHint` (the key's last four
  * characters) are all a screen needs to say a key is saved.
  */
-export interface RendererConfig extends Omit<NexusConfig, 'projects' | 'ai'> {
+export interface RendererConfig extends Omit<NexusConfig, 'projects' | 'ai' | 'github'> {
   projects: RendererProject[]
   ai: Omit<NexusConfig['ai'], 'apiKey'> & { hasApiKey: boolean; apiKeyHint: string }
+  /** Whether a GitHub token is saved; never the token (R4.4). */
+  github: { hasToken: boolean }
 }
 
 /**
@@ -182,7 +192,7 @@ export interface RendererConfig extends Omit<NexusConfig, 'projects' | 'ai'> {
  * own calls, never here. A missing or empty `ai.apiKey` keeps the saved key;
  * `clearAiApiKey` removes it.
  */
-export type RendererConfigUpdate = Omit<NexusConfigUpdate, 'projects'>
+export type RendererConfigUpdate = Omit<NexusConfigUpdate, 'projects' | 'github'>
 
 // ─── Notification Types ─────────────────────────────────────────────────────
 
@@ -313,5 +323,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
   // Config migration 11 writes these into every config (P8.2).
   desktop: { ...DEFAULT_DESKTOP_SETTINGS },
   // Config migration 13 writes these into every config (P10.1).
-  updates: { ...DEFAULT_UPDATE_SETTINGS }
+  updates: { ...DEFAULT_UPDATE_SETTINGS },
+  // Config migration 18 writes this into every config (R4.4).
+  github: { token: '' }
 }

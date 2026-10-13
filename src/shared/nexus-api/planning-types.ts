@@ -1,4 +1,5 @@
 import type { AIProvider } from './ai-types'
+import type { GithubLink } from './github-types'
 import type { HarnessTask } from './harness-types'
 import type { AIDraftSource } from './library-types'
 import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-types'
@@ -174,6 +175,12 @@ export interface PlanningWorkItem {
    * has no key. Loaded with the task in one query per project.
    */
   fieldValues?: PlanningFieldValues
+  /**
+   * Its GitHub issues and pull requests (R4.4, D40), with the title and state
+   * cached from the last fetch. Absent when it links none. Loaded with the
+   * task in one query per project; change them with the GitHub link calls.
+   */
+  githubLinks?: GithubLink[]
 }
 
 /**

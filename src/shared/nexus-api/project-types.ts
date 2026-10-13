@@ -46,6 +46,12 @@ export interface WatchedProject {
    * Set in the app only: the automation API can read them, never change them.
    */
   agentLimits?: AgentUsageLimits
+  /**
+   * The project's GitHub repository as `owner/repo` (R4.4, D40), or '' for
+   * none: what a `#123` link and Import from GitHub issues mean. Config
+   * migration 18 writes ''. Saved through `normalizeGithubRepositorySetting`.
+   */
+  githubRepository?: string
 }
 
 /** The longest project conventions text a project may hold (D25). */

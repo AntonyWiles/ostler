@@ -19,6 +19,7 @@ import { timeEntries } from './0012-time-entries'
 import { boardColumns } from './0013-board-columns'
 import { peopleCapacity } from './0014-people-capacity'
 import { agentRuns } from './0015-agent-runs'
+import { githubLinks } from './0016-github-links'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -39,7 +40,8 @@ export const MIGRATIONS: readonly Migration[] = [
   timeEntries,
   boardColumns,
   peopleCapacity,
-  agentRuns
+  agentRuns,
+  githubLinks
 ]
 
 /** The schema version this build writes. */
