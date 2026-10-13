@@ -212,3 +212,28 @@
 .task-card__checklist.is-complete {
   color: var(--color-success);
 }
+
+/* Custom fields the person chose to show on cards (R2.2). */
+.task-card__fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-100);
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.task-card__field {
+  display: contents;
+}
+
+.task-card__field dt {
+  color: var(--color-text-muted);
+}
+
+.task-card__field dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

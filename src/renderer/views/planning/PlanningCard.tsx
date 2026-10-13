@@ -37,6 +37,7 @@ import {
   Undo2
 } from '../../ui/icons'
 import { cardPropsEqual } from './card-memo'
+import { fieldValueText, hasFieldValue } from '@shared/planning/custom-fields'
 import './PlanningCard.css'
 import { t } from '@shared/i18n'
 import { formatDateTime, formatList } from '@shared/format'
@@ -112,6 +113,13 @@ export function PlanningCard({
   const due = item.targetDate ? cardDue(item.targetDate, status === 'done') : null
   const rangeTitle = cardDateRangeTitle(item.startDate, item.targetDate, status === 'done')
   const people = usePeople()
+  // The custom fields the person chose for cards, in their order, that this task has (R2.2).
+  const cardFields = ws.boardCardFields.flatMap((fieldId) => {
+    const field = ws.fields.find((candidate) => candidate.id === fieldId)
+    if (!field || !hasFieldValue(item.fieldValues, fieldId)) return []
+    const text = fieldValueText(field, item.fieldValues?.[fieldId])
+    return text ? [{ field, text }] : []
+  })
   const assignee = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
   const checklistTotal = item.acceptanceCriteria.length
   const checklistDone = item.checkedCriteria.length
@@ -424,6 +432,17 @@ export function PlanningCard({
               </span>
             )}
           </div>
+        )}
+
+        {cardFields.length > 0 && (
+          <dl className="task-card__fields">
+            {cardFields.map(({ field, text }) => (
+              <div key={field.id} className="task-card__field">
+                <dt>{field.name}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
         )}
 
         {contextual && (

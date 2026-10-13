@@ -26,7 +26,9 @@ export const CARD_WORKSPACE_INPUTS = [
   'commentCounts',
   'labelColor',
   'workspaceSlotsFull',
-  'projectedStatus'
+  'projectedStatus',
+  'fields',
+  'boardCardFields'
 ] as const satisfies ReadonlyArray<keyof PlanningWorkspace>
 
 export interface CardMemoProps {

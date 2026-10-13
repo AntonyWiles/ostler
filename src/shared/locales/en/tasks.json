@@ -106,7 +106,8 @@
     "title": "Title",
     "created": "Created",
     "ascending": "Ascending",
-    "descending": "Descending"
+    "descending": "Descending",
+    "fieldsOnCards": "Fields on cards"
   },
   "boardView": {
     "sortedHint": "Sorted by {{sort}}. Choose Manual order to arrange cards by hand.",

@@ -57,3 +57,17 @@
   justify-content: flex-end;
   gap: var(--space-200);
 }
+
+.task-view-options__fields {
+  display: grid;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.task-view-options__legend {
+  padding: 0;
+  margin-block-end: var(--space-100);
+  font-weight: var(--weight-medium);
+}
