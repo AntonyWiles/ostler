@@ -7,7 +7,8 @@ import type {
 } from '@shared/nexus-api'
 import { buildCalendarFile } from '@shared/export/calendar-ics'
 import { buildShareReport, normalizeShareReportOptions } from '@shared/export/share-report'
-import { isTaskCsvColumn, tasksToCsv, TASK_CSV_COLUMNS } from '@shared/export/task-csv'
+import { allTaskCsvColumns, isTaskCsvColumn, tasksToCsv } from '@shared/export/task-csv'
+import { fieldIdOf } from '@shared/planning/list'
 import type { PlanningService } from './planning-service'
 import type { ReportService } from './report-service'
 import { PeopleRepository } from './database/people-repository'
@@ -35,9 +36,21 @@ export function buildTasksCsv(
   } else {
     tasks = [...live].sort((a, b) => a.createdAt - b.createdAt)
   }
+  const fields = planning.listFields(project.id)
+  const known = new Set(fields.map((field) => field.id))
   const columns = Array.isArray(request?.columns)
-    ? [...new Set(request.columns.filter(isTaskCsvColumn))]
-    : [...TASK_CSV_COLUMNS]
+    ? [
+        ...new Set(
+          request.columns
+            .filter(isTaskCsvColumn)
+            // A column for a field the project no longer has is left out.
+            .filter((column) => {
+              const fieldId = fieldIdOf(column)
+              return fieldId === null || known.has(fieldId)
+            })
+        )
+      ]
+    : allTaskCsvColumns(fields)
   if (columns.length === 0) throw new Error('Choose at least one column to export')
 
   const people = peopleNames(planning)
@@ -49,7 +62,8 @@ export function buildTasksCsv(
     personName: (id) => people.get(id) ?? null,
     milestoneName: (id) => milestones.get(id) ?? null,
     commentCount: (id) => comments[id] ?? 0,
-    estimateUnit: project.estimateUnit ?? 'points'
+    estimateUnit: project.estimateUnit ?? 'points',
+    fields
   })
   return { text, taskCount: tasks.length }
 }

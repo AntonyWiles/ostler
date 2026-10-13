@@ -1,5 +1,18 @@
-import type { EstimateUnit, PlanningWorkItem, PlanningWorkItemStatus } from '../nexus-api'
-import { LIST_COLUMN_IDS, LIST_COLUMN_LABELS, type ListColumnId } from '../planning/list'
+import type {
+  EstimateUnit,
+  PlanningFieldDefinition,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
+} from '../nexus-api'
+import {
+  fieldColumnId,
+  fieldIdOf,
+  LIST_COLUMN_IDS,
+  LIST_COLUMN_LABELS,
+  type FieldColumnId,
+  type ListColumnId
+} from '../planning/list'
+import { fieldValueText } from '../planning/custom-fields'
 import { taskPriorityLabel, taskStatusLabel } from '../task-labels'
 
 /**
@@ -11,8 +24,12 @@ import { taskPriorityLabel, taskStatusLabel } from '../task-labels'
  * read back in through the CSV import.
  */
 
-/** Every column the export knows: the List's, plus the description after the title. */
-export type TaskCsvColumn = ListColumnId | 'description'
+/**
+ * Every column the export knows: the List's, plus the description after the
+ * title, plus a column per custom field (`field:<id>`, R2.2), headed with the
+ * field's name.
+ */
+export type TaskCsvColumn = ListColumnId | 'description' | FieldColumnId
 
 export const TASK_CSV_COLUMNS: readonly TaskCsvColumn[] = [
   'title',
@@ -20,13 +37,32 @@ export const TASK_CSV_COLUMNS: readonly TaskCsvColumn[] = [
   ...LIST_COLUMN_IDS.filter((id) => id !== 'title')
 ]
 
-export const TASK_CSV_LABELS: Record<TaskCsvColumn, string> = {
+export const TASK_CSV_LABELS: Record<ListColumnId | 'description', string> = {
   ...LIST_COLUMN_LABELS,
   description: 'Description'
 }
 
 export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
-  return (TASK_CSV_COLUMNS as readonly unknown[]).includes(value)
+  return (
+    (TASK_CSV_COLUMNS as readonly unknown[]).includes(value) ||
+    (typeof value === 'string' && fieldIdOf(value) !== null)
+  )
+}
+
+/** Every column, a project's custom fields included: what "Export all tasks" writes. */
+export function allTaskCsvColumns(fields: readonly PlanningFieldDefinition[]): TaskCsvColumn[] {
+  return [...TASK_CSV_COLUMNS, ...fields.map((field) => fieldColumnId(field.id))]
+}
+
+/** A column's header: its label, or a custom field's own name. Empty for a field that is gone. */
+export function taskCsvHeader(
+  column: TaskCsvColumn,
+  context: Pick<TaskCsvContext, 'estimateUnit' | 'fields'>
+): string {
+  const fieldId = fieldIdOf(column)
+  if (fieldId !== null) return context.fields?.find((field) => field.id === fieldId)?.name ?? ''
+  if (column === 'estimate') return `${TASK_CSV_LABELS.estimate} (${context.estimateUnit})`
+  return TASK_CSV_LABELS[column as ListColumnId | 'description']
 }
 
 export interface TaskCsvContext {
@@ -35,6 +71,8 @@ export interface TaskCsvContext {
   commentCount: (taskId: string) => number
   projectedStatus?: (task: PlanningWorkItem) => PlanningWorkItemStatus
   estimateUnit: EstimateUnit
+  /** The project's custom fields (R2.2), for their columns. */
+  fields?: readonly PlanningFieldDefinition[]
 }
 
 const UTF8_BOM = '\ufeff'
@@ -52,7 +90,12 @@ export function taskCellText(
   column: TaskCsvColumn,
   context: TaskCsvContext
 ): string {
-  switch (column) {
+  const fieldId = fieldIdOf(column)
+  if (fieldId !== null) {
+    const field = context.fields?.find((candidate) => candidate.id === fieldId)
+    return field ? fieldValueText(field, task.fieldValues?.[fieldId]) : ''
+  }
+  switch (column as ListColumnId | 'description') {
     case 'title':
       return task.title
     case 'description':
@@ -83,6 +126,8 @@ export function taskCellText(
       return moment(task.updatedAt)
     case 'created':
       return moment(task.createdAt)
+    default:
+      return ''
   }
 }
 
@@ -108,13 +153,7 @@ export function tasksToCsv(
   columns: readonly TaskCsvColumn[],
   context: TaskCsvContext
 ): string {
-  const header = csvRecord(
-    columns.map((column) =>
-      column === 'estimate'
-        ? `${TASK_CSV_LABELS.estimate} (${context.estimateUnit})`
-        : TASK_CSV_LABELS[column]
-    )
-  )
+  const header = csvRecord(columns.map((column) => taskCsvHeader(column, context)))
   const records = tasks.map((task) =>
     csvRecord(columns.map((column) => taskCellText(task, column, context)))
   )

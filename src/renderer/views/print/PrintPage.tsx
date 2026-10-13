@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type {
+  PlanningFieldDefinition,
   Person,
   PlanningGoal,
   PlanningMilestone,
@@ -8,8 +9,15 @@ import type {
   SavedViewConfig
 } from '@shared/nexus-api'
 import { todayIsoDate } from '@shared/dates'
-import { taskCellText, TASK_CSV_LABELS } from '@shared/export/task-csv'
-import { groupTasks, listComparers, nestSubtasks, type ListTreeRow } from '@shared/planning/list'
+import { taskCellText, taskCsvHeader } from '@shared/export/task-csv'
+import {
+  fieldColumnId,
+  fieldComparer,
+  groupTasks,
+  listComparers,
+  nestSubtasks,
+  type ListTreeRow
+} from '@shared/planning/list'
 import { timelineBarSpan } from '@shared/planning/timeline'
 import { describeCondition, EMPTY_TASK_FILTER, normalizeTaskFilter } from '@shared/task-filter'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
@@ -17,7 +25,7 @@ import { formatDate } from '@shared/format'
 import type { PrintRoute } from '@shared/print-route'
 import { applyTaskFilters } from '../../hooks/useTaskFilters'
 import { sortRows, type RowComparer } from '../../ui/data-table-sort'
-import { normalizeListSettings } from '../planning/list/list-settings'
+import { normalizeListSettings, withFieldColumns } from '../planning/list/list-settings'
 import { normalizeTimelineSettings } from '../planning/timeline/timeline-settings'
 import { buildTimelineRows } from '../planning/timeline/timeline-rows'
 import './PrintPage.css'
@@ -43,6 +51,8 @@ interface PrintData {
   people: Person[]
   commentCounts: Record<string, number>
   config: SavedViewConfig | null
+  /** The project's custom fields (R2.2), for their columns, groups and filter words. */
+  fields: PlanningFieldDefinition[]
 }
 
 async function unwrap<T>(call: Promise<{ ok: true; value: T } | { ok: false; error: string }>) {
@@ -73,7 +83,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         const projects = await unwrap(api.getProjects())
         const project = projects.find((entry) => entry.id === route.projectId)
         if (!project) throw new Error(t('views:printPage.projectNotFound'))
-        const [items, milestones, goals, people, commentCounts, saved] = await Promise.all([
+        const [items, milestones, goals, people, commentCounts, saved, fields] = await Promise.all([
           unwrap(api.getPlanningWorkItems(project.id)),
           unwrap(api.getPlanningMilestones(project.id)),
           unwrap(api.getPlanningGoals(project.id)),
@@ -81,7 +91,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
           unwrap(api.getPlanningCommentCounts(project.id)),
           route.view === 'overview' || route.config
             ? Promise.resolve(null)
-            : unwrap(api.getDefaultSavedView(project.id, route.view))
+            : unwrap(api.getDefaultSavedView(project.id, route.view)),
+          unwrap(api.getPlanningFields(project.id))
         ])
         setData({
           project,
@@ -90,7 +101,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
           goals,
           people,
           commentCounts,
-          config: route.config ?? saved?.config ?? null
+          config: route.config ?? saved?.config ?? null,
+          fields
         })
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
@@ -125,7 +137,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
       describeCondition(condition, {
         person: (id) => personName(id) || undefined,
         milestone: (id) => milestoneName(id) || undefined,
-        goal: (id) => data.goals.find((goal) => goal.id === id)?.title
+        goal: (id) => data.goals.find((goal) => goal.id === id)?.title,
+        customField: (id) => data.fields.find((field) => field.id === id)
       })
     ),
     ...(query ? [t('views:printPage.matching', { query })] : []),
@@ -197,7 +210,7 @@ function PrintList({
   personName: (id: string | null) => string
   milestoneName: (id: string | null) => string
 }) {
-  const settings = normalizeListSettings(data.config?.options ?? {})
+  const settings = withFieldColumns(normalizeListSettings(data.config?.options ?? {}), data.fields)
   const columns = settings.columns.filter((column) => column.visible).map((column) => column.id)
   const sorting = listComparers({
     status: (item) => item.status,
@@ -205,8 +218,11 @@ function PrintList({
     milestoneName,
     commentCount: (id) => data.commentCounts[id] ?? 0
   })
+  const fieldSorting = Object.fromEntries(
+    data.fields.map((field) => [fieldColumnId(field.id), fieldComparer(field)])
+  )
   const comparers = Object.fromEntries(
-    Object.entries(sorting).map(([id, { compare, isEmpty }]) => [
+    Object.entries({ ...sorting, ...fieldSorting }).map(([id, { compare, isEmpty }]) => [
       id,
       {
         compare: (a: PlanningWorkItem, b: PlanningWorkItem) => compare(a, b),
@@ -218,13 +234,15 @@ function PrintList({
   const groups = groupTasks(items, settings.groupBy, {
     projectedStatus: (item) => item.status,
     milestones: data.milestones,
-    people: data.people
+    people: data.people,
+    fields: data.fields
   })
   const context = {
     personName: (id: string) => personName(id) || null,
     milestoneName: (id: string) => milestoneName(id) || null,
     commentCount: (id: string) => data.commentCounts[id] ?? 0,
-    estimateUnit: data.project.estimateUnit ?? 'points'
+    estimateUnit: data.project.estimateUnit ?? 'points',
+    fields: data.fields
   }
   const grouped = settings.groupBy !== 'none'
   return (
@@ -233,7 +251,7 @@ function PrintList({
         <tr>
           {columns.map((column) => (
             <th key={column} scope="col">
-              {TASK_CSV_LABELS[column]}
+              {taskCsvHeader(column, context)}
             </th>
           ))}
         </tr>

@@ -1,12 +1,21 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import type {
   EstimateUnit,
+  PlanningFieldDefinition,
+  PlanningFieldValue,
   PlanningPriority,
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
 import { formatIsoDate } from '@shared/dates'
-import { listComparers, type ListTreeRow } from '@shared/planning/list'
+import {
+  fieldColumnId,
+  fieldComparer,
+  listComparers,
+  type FieldColumnId,
+  type ListTreeRow
+} from '@shared/planning/list'
+import { fieldValueText } from '@shared/planning/custom-fields'
 import {
   ESTIMATE_UNIT_SHORT,
   TASK_PRIORITIES,
@@ -38,7 +47,8 @@ import { CalendarX2, ChevronDown, ChevronRight, Icon } from '../../../ui/icons'
 import { AssigneeField, PersonAvatar } from '../AssigneeField'
 import { TaskLabelsField } from '../TaskLabelsField'
 import { cardDue } from '../card-due'
-import type { ListColumnId } from './list-settings'
+import { CustomFieldInput } from '../CustomFieldInput'
+import type { ListColumnId, ListColumnKey } from './list-settings'
 import { t } from '@shared/i18n'
 
 /** The most an estimate may be. */
@@ -47,7 +57,8 @@ const MAX_ESTIMATE = 1000
 /** The cell being edited: its task and column. */
 export interface ListEditing {
   rowId: string
-  columnId: ListColumnId
+  /** A built-in column or a custom field's (R2.2). */
+  columnId: ListColumnKey
 }
 
 /** What every cell reads: the workspace, people and the editing state. */
@@ -266,6 +277,137 @@ function EstimateEditor({
       </form>
     </Popover>
   )
+}
+
+/** A custom field's value edited in a pop-up (R2.2): Save or Enter saves it, Clear empties it. */
+function FieldValueEditor({
+  anchor,
+  field,
+  label,
+  initial,
+  onSave,
+  onClose
+}: {
+  anchor: RefObject<HTMLSpanElement | null>
+  field: PlanningFieldDefinition
+  label: string
+  initial: PlanningFieldValue | undefined
+  onSave: (value: PlanningFieldValue | null) => void
+  onClose: () => void
+}) {
+  const [draft, setDraft] = useState<PlanningFieldValue | null>(initial ?? null)
+  return (
+    <Popover open onClose={onClose} anchorRef={anchor} label={label} className="list-editor">
+      <form
+        className="list-editor__form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSave(draft)
+        }}
+      >
+        <CustomFieldInput
+          field={field}
+          autoFocus
+          value={draft ?? undefined}
+          onChange={(value) => setDraft(value)}
+        />
+        <div className="list-editor__actions">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => onSave(null)}
+            disabled={initial === undefined}
+          >
+            {t('views:listCells.clear')}
+          </Button>
+          <Button size="sm" variant="primary" type="submit">
+            {t('views:listCells.save')}
+          </Button>
+        </div>
+      </form>
+    </Popover>
+  )
+}
+
+/**
+ * A column per custom field (R2.2): the value as text (a choice with its
+ * colour), sorted by the field's type, and edited in place like any other
+ * cell. Saved through `updateWorkItemInline`, as the drawer saves.
+ */
+export function fieldListColumns(
+  context: ListCellContext,
+  fields: readonly PlanningFieldDefinition[]
+): Record<FieldColumnId, DataTableColumn<ListTreeRow>> {
+  const { ws, editing, setEditing, refocus } = context
+  const close = (row: ListTreeRow) => {
+    setEditing(null)
+    refocus(row.item.id)
+  }
+  return Object.fromEntries(
+    fields.map((field) => {
+      const id = fieldColumnId(field.id)
+      const sorting = fieldComparer(field)
+      const display = (row: ListTreeRow) => {
+        const value = row.item.fieldValues?.[field.id]
+        if (value === undefined) return null
+        if (field.type === 'choice' || field.type === 'choices') {
+          const ids = Array.isArray(value) ? value : [String(value)]
+          const options = field.options.filter((option) => ids.includes(option.id))
+          return (
+            <span className="list-cell__labels" title={fieldValueText(field, value)}>
+              {options.slice(0, 2).map((option) => (
+                <Chip key={option.id} color={option.color}>
+                  {option.name}
+                </Chip>
+              ))}
+              {options.length > 2 && <span className="list-cell__more">+{options.length - 2}</span>}
+            </span>
+          )
+        }
+        const text = fieldValueText(field, value)
+        return field.type === 'number' ? (
+          <span className="tabular-nums">{text}</span>
+        ) : field.type === 'date' ? (
+          formatIsoDate(text, { dateStyle: 'medium' })
+        ) : (
+          <span className="list-cell__text" title={text}>
+            {text}
+          </span>
+        )
+      }
+      const column: DataTableColumn<ListTreeRow> = {
+        id,
+        header: field.name,
+        width: field.type === 'text' || field.type === 'choices' ? 200 : 140,
+        align: field.type === 'number' ? 'end' : undefined,
+        compare: (a, b) => sorting.compare(a.item, b.item),
+        isEmpty: (row) => sorting.isEmpty!(row.item),
+        cell: (row) => (
+          <EditableCell
+            editing={editing?.rowId === row.item.id && editing.columnId === id}
+            display={display(row)}
+            editor={(anchor) => (
+              <FieldValueEditor
+                anchor={anchor}
+                field={field}
+                label={t('views:listCells.fieldOfTask', {
+                  fieldName: field.name,
+                  itemTitle: row.item.title
+                })}
+                initial={row.item.fieldValues?.[field.id]}
+                onClose={() => close(row)}
+                onSave={(value) => {
+                  close(row)
+                  void ws.updateWorkItemInline(row.item, { fieldValues: { [field.id]: value } })
+                }}
+              />
+            )}
+          />
+        )
+      }
+      return [id, column]
+    })
+  ) as Record<FieldColumnId, DataTableColumn<ListTreeRow>>
 }
 
 /**

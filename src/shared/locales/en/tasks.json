@@ -1363,6 +1363,9 @@
     "saveField": "Save field",
     "createField": "Add field",
     "aField": "A field",
-    "none": "None"
+    "none": "None",
+    "groupYes": "{{fieldName}}: yes",
+    "groupNo": "{{fieldName}}: no",
+    "groupNone": "No {{fieldName}}"
   }
 }
