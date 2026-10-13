@@ -55,10 +55,9 @@ export function httpServerPorts(config: Pick<NexusConfig, 'harness' | 'automatio
 } {
   return {
     harness: config.harness.enabled ? config.harness.port : null,
-    // The automation API sits under Settings › Agents: it needs agents on as
-    // well as its own switch.
-    automation:
-      config.harness.enabled && config.automationApi.enabled ? config.automationApi.port : null
+    // The automation API has its own switch in Settings › Connections, apart
+    // from agents (D38).
+    automation: config.automationApi.enabled ? config.automationApi.port : null
   }
 }
 

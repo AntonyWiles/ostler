@@ -190,19 +190,17 @@ describe('config migrations', () => {
     })
 
     it('keeps the switches an existing config stored', () => {
-      fs.writeFileSync(
-        configPath,
-        JSON.stringify({
-          configVersion: 3,
-          harness: { enabled: false, port: 9100 },
-          automationApi: { enabled: true, port: 9101 }
-        })
-      )
+      const raw: Record<string, unknown> = {
+        harness: { enabled: false, port: 9100 },
+        automationApi: { enabled: true, port: 9101 }
+      }
 
-      const store = new ConfigStore(configPath)
+      CONFIG_MIGRATIONS.find((migration) => migration.version === 4)!.up(raw, {
+        newInstall: false
+      })
 
-      expect(store.get().harness).toMatchObject({ enabled: false, port: 9100 })
-      expect(store.get().automationApi).toEqual({ enabled: true, port: 9101 })
+      expect(raw.harness).toEqual({ enabled: false, port: 9100 })
+      expect(raw.automationApi).toEqual({ enabled: true, port: 9101 })
     })
   })
 
@@ -617,10 +615,57 @@ describe('config migrations', () => {
     it('upgrades a version 13 config on load, and saves a change', () => {
       fs.writeFileSync(configPath, JSON.stringify({ configVersion: 13, projects: [], ui: {} }))
       const store = new ConfigStore(configPath)
-      expect(store.get().configVersion).toBe(14)
+      expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
       expect(store.get().ui.language).toBe('system')
       store.update({ ui: { language: 'en' } })
       expect(new ConfigStore(configPath).get().ui.language).toBe('en')
+    })
+  })
+
+  describe('automation API switch (version 15)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 15)!
+    const migrate = (harness: unknown, automationApi: unknown) => {
+      const raw: Record<string, unknown> = { harness, automationApi }
+      migration().up(raw, { newInstall: false })
+      return raw.automationApi
+    }
+
+    // The API listened only while both switches were on; it keeps listening
+    // exactly then, now on its own switch (D38).
+    it.each([
+      [true, true, true],
+      [true, false, false],
+      [false, true, false],
+      [false, false, false]
+    ])('agents %s and automation API %s: listens %s', (agents, api, listens) => {
+      expect(migrate({ enabled: agents }, { enabled: api, port: 9101 })).toEqual({
+        enabled: listens,
+        port: 9101
+      })
+    })
+
+    it('turns the API off when a section is missing', () => {
+      expect(migrate(undefined, { enabled: true })).toEqual({ enabled: false })
+      expect(migrate({ enabled: true }, undefined)).toEqual({ enabled: false })
+    })
+
+    it('starts a new install with the automation API off', () => {
+      expect(new ConfigStore(configPath).get().automationApi.enabled).toBe(false)
+    })
+
+    it('upgrades a version 14 config with agents off and the API on to the API off', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 14,
+          projects: [],
+          harness: { enabled: false, port: 9100 },
+          automationApi: { enabled: true, port: 9101 }
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.get().automationApi).toEqual({ enabled: false, port: 9101 })
+      expect(onDisk().automationApi).toEqual({ enabled: false, port: 9101 })
     })
   })
 })

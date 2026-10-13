@@ -300,6 +300,21 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (typeof ui.language !== 'string' || ui.language === '') ui.language = 'system'
       config.ui = ui
     }
+  },
+  {
+    // The automation API gets its own switch, independent of AI agents (R4.3,
+    // D38). It listened only while both switches were on, so it stays on
+    // exactly where it listened: on with agents off becomes off.
+    version: 15,
+    name: 'automation-api-switch',
+    up: (config) => {
+      const harness = isRecord(config.harness) ? config.harness : {}
+      const automation: Record<string, unknown> = isRecord(config.automationApi)
+        ? config.automationApi
+        : {}
+      automation.enabled = harness.enabled === true && automation.enabled === true
+      config.automationApi = automation
+    }
   }
 ]
 

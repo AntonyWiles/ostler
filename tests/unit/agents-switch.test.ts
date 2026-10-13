@@ -57,8 +57,12 @@ describe('assertAgentsCanTurnOff', () => {
 })
 
 describe('httpServerPorts', () => {
-  it('listens on neither port when agents are off', () => {
-    expect(httpServerPorts(config(false, true))).toEqual({ harness: null, automation: null })
+  it('listens on neither port when both switches are off', () => {
+    expect(httpServerPorts(config(false, false))).toEqual({ harness: null, automation: null })
+  })
+
+  it('listens on the automation port with agents off: it has its own switch (D38)', () => {
+    expect(httpServerPorts(config(false, true))).toEqual({ harness: null, automation: 9002 })
   })
 
   it('listens on the harness port only while the automation API is off', () => {
@@ -84,18 +88,27 @@ describe('syncHttpServers', () => {
     expect(s.automation.start).not.toHaveBeenCalled()
   })
 
-  it('stops both servers when agents are turned off', () => {
+  it('stops only the agent API when agents are turned off (D38)', () => {
     const s = servers()
     syncHttpServers(config(true, true), config(false, true), s)
     expect(s.harness.stop).toHaveBeenCalled()
-    expect(s.automation.stop).toHaveBeenCalled()
+    expect(s.automation.stop).not.toHaveBeenCalled()
   })
 
-  it('starts both again when agents are turned back on, without a restart', () => {
+  it('starts the agent API again when agents are turned back on, without a restart', () => {
     const s = servers()
     syncHttpServers(config(false, true), config(true, true), s)
     expect(s.harness.start).toHaveBeenCalledWith(9001)
+    expect(s.automation.start).not.toHaveBeenCalled()
+  })
+
+  it('starts and stops the automation API on its own switch', () => {
+    const s = servers()
+    syncHttpServers(config(false, false), config(false, true), s)
     expect(s.automation.start).toHaveBeenCalledWith(9002)
+    syncHttpServers(config(false, true), config(false, false), s)
+    expect(s.automation.stop).toHaveBeenCalled()
+    expect(s.harness.start).not.toHaveBeenCalled()
   })
 
   it('leaves a server alone when its port and switch did not change', () => {
