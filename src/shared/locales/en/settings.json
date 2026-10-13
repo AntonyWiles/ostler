@@ -127,7 +127,7 @@
     "eachProjectToken": "Each project has its own token, and a token reaches only its project.",
     "project": "Project",
     "connectAssistant": "Connect an AI assistant",
-    "assistantCan": "An AI assistant or coding tool that speaks the Model Context Protocol (MCP) can read this project's plan, add and change tasks, record decisions and file notes, with this token's rights. It cannot reach AI agents' work.",
+    "assistantCan": "An AI assistant or coding tool that speaks the Model Context Protocol (MCP) can read this project's plan, add and change tasks and milestones, and file notes in the Library, with this token's rights. It cannot reach AI agents' work.",
     "assistantPrivacy": "An assistant may send what it reads from {{brand}} to its own AI provider. Connect only an assistant you trust with this project.",
     "createTokenFirst": "Create an automation token to connect an assistant.",
     "address": "Address (HTTP)",
