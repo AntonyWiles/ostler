@@ -181,6 +181,11 @@ export interface PlanningWorkItem {
    * task in one query per project; change them with the GitHub link calls.
    */
   githubLinks?: GithubLink[]
+  /**
+   * The iteration it is in (R6.1, D44), or null. A task is in at most one.
+   * Optional only for records built outside the database (tests, drafts).
+   */
+  iterationId?: string | null
 }
 
 /**
@@ -208,6 +213,70 @@ export interface CreatePlanningGoalInput {
 }
 
 export type UpdatePlanningGoalInput = Partial<Pick<PlanningGoal, 'title' | 'outcome' | 'status'>>
+
+export type PlanningIterationStatus = 'planned' | 'active' | 'finished'
+
+/** What happens to an iteration's unfinished tasks when it is finished. */
+export type PlanningIterationCarryOver = 'next' | 'none'
+
+/** What a finished iteration keeps: what was done and what was carried over. */
+export interface PlanningIterationSummary {
+  doneCount: number
+  /** The done tasks' estimates added up; tasks without one count 0. */
+  doneEstimate: number
+  carriedCount: number
+  carriedEstimate: number
+  carryOver: PlanningIterationCarryOver
+  /** The iteration the unfinished tasks went to, when `carryOver` is `next`. */
+  carriedToIterationId: string | null
+}
+
+/**
+ * A sprint or cycle (R6.1, D44): a fixed period of a project's work. Dates
+ * are local days, the end included. A project's iterations never overlap,
+ * and at most one is active.
+ */
+export interface PlanningIteration {
+  id: string
+  projectId: string
+  name: string
+  /** `YYYY-MM-DD`. */
+  startDate: string
+  /** `YYYY-MM-DD`, included; never before `startDate`. */
+  endDate: string
+  /** An optional sentence: what this iteration is for. */
+  goal: string
+  status: PlanningIterationStatus
+  /** Set once it is finished. */
+  summary: PlanningIterationSummary | null
+  finishedAt: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CreatePlanningIterationInput {
+  name: string
+  startDate: string
+  endDate: string
+  goal?: string
+}
+
+export type UpdatePlanningIterationInput = Partial<
+  Pick<PlanningIteration, 'name' | 'startDate' | 'endDate' | 'goal'>
+>
+
+/** What finishing an iteration did. */
+export interface PlanningIterationFinish {
+  iteration: PlanningIteration
+  /** The unfinished tasks that were moved (to the next iteration, or out of any). */
+  movedTaskIds: string[]
+}
+
+/** A deleted iteration and the tasks that were in it, so Undo can put both back. */
+export interface PlanningIterationDeletion {
+  iteration: PlanningIteration
+  taskIds: string[]
+}
 
 export interface CreatePlanningMilestoneInput {
   name: string
@@ -247,6 +316,8 @@ export interface CreatePlanningWorkItemInput {
   subtaskPhaseName?: string
   /** Custom field values by field id (R2.2). */
   fieldValues?: PlanningFieldValuesInput
+  /** The iteration it goes in (R6.1), or null. */
+  iterationId?: string | null
 }
 
 /** The fields a task in a batch can refuse about, so a plan grid can mark that cell. */
@@ -291,6 +362,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'autoQueue'
     | 'subtaskPhaseNumber'
     | 'subtaskPhaseName'
+    | 'iterationId'
   >
 > & {
   /** Custom field values by field id (R2.2): only the fields named change; `null` clears one. */

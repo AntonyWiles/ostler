@@ -34,6 +34,7 @@ export type PlanningChangeField =
   | 'dueDate'
   | 'estimate'
   | 'milestone'
+  | 'iteration'
   | 'labels'
   | 'dependencies'
   | 'checklist'

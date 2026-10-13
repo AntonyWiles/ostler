@@ -294,7 +294,8 @@
     "agent": "An agent",
     "automationApi": "Automation API",
     "deletedMilestone": "a deleted milestone",
-    "deletedTask": "a deleted task"
+    "deletedTask": "a deleted task",
+    "deletedIteration": "a deleted iteration"
   },
   "taskReviewService": {
     "taskReviewAlreadyRunning": "A task review is already running for this task",
@@ -550,5 +551,22 @@
     "failed": "GitHub couldn't answer (error {{status}}). Try again later.",
     "milestoneNotFound": "The repository has no milestone called {{milestone}}.",
     "tokenInvalid": "Paste the whole token, without spaces."
+  },
+  "planningIterations": {
+    "notFound": "Iteration not found.",
+    "otherProject": "That iteration belongs to another project.",
+    "nameRequired": "An iteration needs a name.",
+    "nameTooLong": "An iteration's name can be at most {{max}} characters.",
+    "goalInvalid": "An iteration's goal must be text.",
+    "goalTooLong": "An iteration's goal can be at most {{max}} characters.",
+    "datesRequired": "An iteration needs a start date and an end date, written YYYY-MM-DD.",
+    "endBeforeStart": "An iteration can't end before it starts.",
+    "overlaps": "Those dates overlap \"{{name}}\". Iterations in a project can't share a day.",
+    "finished": "That iteration is finished.",
+    "anotherActive": "\"{{name}}\" is already active. Finish it before starting another.",
+    "notActive": "Only the active iteration can be finished.",
+    "carryOverInvalid": "Say where unfinished tasks go: \"next\" or \"none\".",
+    "noNext": "There's no planned iteration after this one. Create one, or move unfinished tasks out of any iteration.",
+    "alreadyRestored": "That iteration is already back."
   }
 }
