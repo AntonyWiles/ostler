@@ -539,6 +539,13 @@ export class ImportService {
       }
       return values
     }
+    // A plan lists a parent and what a task waits on before it (R4.2).
+    const created = new Map<number, string>()
+    const createdId = (line: number) => {
+      const id = created.get(line)
+      if (!id) throw new Error(`The import plan names line ${line} before creating it`)
+      return id
+    }
     for (const task of plan.tasks) {
       const item = planning.createWorkItem(
         projectId,
@@ -554,12 +561,15 @@ export class ImportService {
           assigneeId: task.assigneeName ? people.resolve(task.assigneeName) : null,
           estimate: task.estimate,
           milestoneId: task.milestoneName ? milestoneId(task.milestoneName) : null,
-          fieldValues: fieldValuesOf(task.fieldTexts)
+          fieldValues: fieldValuesOf(task.fieldTexts),
+          parentWorkItemId: task.parentLine !== undefined ? createdId(task.parentLine) : null,
+          dependencyIds: (task.waitsOnLines ?? []).map(createdId)
         },
         actor,
         'imported',
         batch.id
       )
+      created.set(task.line, item.id)
       for (const entry of task.checklist) {
         if (entry.checked) planning.setChecklistItemChecked(item.id, entry.text, true, actor)
       }

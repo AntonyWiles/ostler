@@ -46,12 +46,30 @@ export type CsvField =
   | 'estimate'
   | 'milestone'
   | 'checklist'
+  /** The other tool's id for the row, which parents and dependencies name (R4.2). */
+  | 'key'
+  /** The parent task: a key or a title in the same file; the row becomes its subtask. */
+  | 'parent'
+  /** Tasks this one waits on, by key or title (Waits on). */
+  | 'waitsOn'
+  /** Tasks that wait on this one, by key or title. */
+  | 'blocks'
+  /** A filled cell (a completion date, say) makes the task Done. */
+  | 'done'
 
 /** Column mapping: each field to a header's index, or null for none. */
 export type CsvColumnMap = Record<CsvField, number | null>
 
+/** The other tools whose CSV exports Nexus recognises (R4.2). */
+export type CsvPresetId = 'asana' | 'jira' | 'linear' | 'planner' | 'todoist'
+
 /** What the person chose; anything left out is detected or guessed. */
 export interface CsvImportOptions {
+  /**
+   * The other tool the file came from (R4.2), or 'none' to map every column
+   * by hand. Detected from the header when left out.
+   */
+  preset?: CsvPresetId | 'none'
   encoding?: CsvEncoding
   delimiter?: CsvDelimiter
   columns?: Partial<CsvColumnMap>
@@ -118,6 +136,13 @@ export interface ImportPreviewTotals {
 }
 
 export interface CsvImportPreview extends ImportPreviewTotals {
+  /** The preset in use (R4.2), or null for the plain mapping. */
+  preset: CsvPresetId | null
+  /** The preset the header matches, whatever was chosen. */
+  detectedPreset: CsvPresetId | null
+  /** Tasks the import makes subtasks, and Waits on links it makes. */
+  subtaskCount: number
+  dependencyCount: number
   encoding: CsvEncoding
   delimiter: CsvDelimiter
   dateFormat: CsvDateFormat
