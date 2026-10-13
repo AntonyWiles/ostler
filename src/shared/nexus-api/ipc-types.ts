@@ -197,6 +197,8 @@ import type {
   ProjectRemovalInventory,
   ProjectRemovalPurge,
   ProjectTokenKind,
+  McpClientForm,
+  McpConnection,
   RendererProject,
   RendererProjectUpdate,
   WatcherStatus,
@@ -485,6 +487,8 @@ export const IPC_CHANNELS = {
   COPY_AUTOMATION_TASK_PROMPT: 'nexus:copy-automation-task-prompt',
   COPY_PROJECT_CONNECTION: 'nexus:copy-project-connection',
   REVEAL_PROJECT_TOKEN: 'nexus:reveal-project-token',
+  DESCRIBE_MCP_CONNECTION: 'nexus:describe-mcp-connection',
+  COPY_MCP_CLIENT_CONFIG: 'nexus:copy-mcp-client-config',
   DESCRIBE_PROJECT_SETUP: 'nexus:describe-project-setup',
 
   // Diagnostics
@@ -774,6 +778,10 @@ export interface NexusAPI {
   copyProjectConnection(projectId: string, kind: ProjectTokenKind): Promise<Result<string>>
   /** One token, on demand, for an explicit Reveal action. */
   revealProjectToken(projectId: string, kind: ProjectTokenKind): Promise<Result<string>>
+  /** How to connect an AI assistant over MCP (D39), with the token masked. */
+  describeMcpConnection(projectId: string): Promise<Result<McpConnection>>
+  /** Copies an MCP client configuration; returns it masked. */
+  copyMcpClientConfig(projectId: string, form: McpClientForm): Promise<Result<string>>
   /** What a new workspace's setup would run for this project's folder (Automatic mode); read-only. */
   describeProjectSetup(projectId: string): Promise<Result<ResolvedSetup>>
   forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>

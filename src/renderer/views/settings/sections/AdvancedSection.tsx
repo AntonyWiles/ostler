@@ -64,19 +64,6 @@ export function AdvancedSection() {
             hint={t('settings:advancedSection.changingRestartsAgentApi')}
             onCommit={(port) => void saveConfig({ harness: { port } })}
           />
-          <CommittedNumberField
-            label={t('settings:advancedSection.automationApiPort')}
-            min={1024}
-            max={65535}
-            value={config.automationApi.port}
-            disabled={!config.automationApi.enabled}
-            hint={
-              config.automationApi.enabled
-                ? undefined
-                : t('settings:advancedSection.turnAutomationApiSettings')
-            }
-            onCommit={(port) => void saveConfig({ automationApi: { port } })}
-          />
         </SettingsGroup>
       )}
 

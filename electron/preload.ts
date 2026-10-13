@@ -570,6 +570,10 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.COPY_PROJECT_CONNECTION, projectId, kind),
   revealProjectToken: (projectId, kind) =>
     ipcRenderer.invoke(IPC_CHANNELS.REVEAL_PROJECT_TOKEN, projectId, kind),
+  describeMcpConnection: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DESCRIBE_MCP_CONNECTION, projectId),
+  copyMcpClientConfig: (projectId, form) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_MCP_CLIENT_CONFIG, projectId, form),
   describeProjectSetup: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DESCRIBE_PROJECT_SETUP, projectId),
   logRendererError: (report) => ipcRenderer.invoke(IPC_CHANNELS.LOG_RENDERER_ERROR, report),

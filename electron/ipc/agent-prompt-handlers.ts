@@ -1,11 +1,22 @@
 import { clipboard } from 'electron'
-import { IPC_CHANNELS, type ProjectTokenKind, type WatchedProject } from '@shared/nexus-api'
+import {
+  IPC_CHANNELS,
+  type McpClientForm,
+  type McpConnection,
+  type ProjectTokenKind,
+  type WatchedProject
+} from '@shared/nexus-api'
 import {
   buildAutomationConnectionText,
   buildAutomationTaskPrompt,
   buildHarnessConnectionText,
   buildHarnessSessionPrompt,
-  maskSecrets
+  buildMcpHttpClientConfig,
+  buildMcpStdioClientConfig,
+  buildMcpUrl,
+  formatMcpStdioCommand,
+  maskSecrets,
+  type McpStdioLaunch
 } from '@shared/agent-prompts'
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from '../services/harness-service'
@@ -25,6 +36,8 @@ export interface AgentPromptHandlerDependencies {
   configStore: ConfigStore
   harnessService: HarnessService
   getProject(projectId: string): WatchedProject
+  /** How an MCP client starts this executable as the project's stdio launcher (D39). */
+  mcpStdioLaunch(projectId: string): McpStdioLaunch
 }
 
 const isTokenKind = (kind: unknown): kind is ProjectTokenKind =>
@@ -38,7 +51,8 @@ const isTokenKind = (kind: unknown): kind is ProjectTokenKind =>
 export function registerAgentPromptHandlers({
   configStore,
   harnessService,
-  getProject
+  getProject,
+  mcpStdioLaunch
 }: AgentPromptHandlerDependencies): void {
   const automationToken = (project: WatchedProject): string => {
     if (!project.automationToken)
@@ -100,6 +114,41 @@ export function registerAgentPromptHandlers({
       const token = automationToken(project)
       const text = buildAutomationConnectionText(config.automationApi.port, project.id, token)
       return copyPromptWithSecrets(text, [token])
+    }
+  )
+
+  // Connect an AI assistant (D39): the HTTP form carries the token, the stdio
+  // form never does, since the launcher reads it from the data folder.
+  const mcpTexts = (projectId: string) => {
+    const project = getProject(projectId)
+    const token = automationToken(project)
+    const port = configStore.get().automationApi.port
+    const launch = mcpStdioLaunch(project.id)
+    return {
+      token,
+      url: buildMcpUrl(port, project.id),
+      command: formatMcpStdioCommand(launch),
+      http: buildMcpHttpClientConfig(port, project, token),
+      stdio: buildMcpStdioClientConfig(project, launch)
+    }
+  }
+
+  handleIpc(IPC_CHANNELS.DESCRIBE_MCP_CONNECTION, (_event, projectId: string): McpConnection => {
+    const texts = mcpTexts(projectId)
+    return {
+      url: texts.url,
+      command: texts.command,
+      httpConfig: maskSecrets(texts.http, [texts.token]),
+      stdioConfig: texts.stdio
+    }
+  })
+
+  handleIpc(
+    IPC_CHANNELS.COPY_MCP_CLIENT_CONFIG,
+    (_event, projectId: string, form: McpClientForm) => {
+      if (form !== 'http' && form !== 'stdio') throw new Error('Unknown connection form')
+      const texts = mcpTexts(projectId)
+      return copyPromptWithSecrets(form === 'http' ? texts.http : texts.stdio, [texts.token])
     }
   )
 

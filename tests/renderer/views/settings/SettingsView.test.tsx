@@ -131,6 +131,7 @@ describe('SettingsView', () => {
       'Notifications',
       'AI',
       'Agents',
+      'Connections',
       'Data',
       'Advanced',
       'About'
@@ -220,11 +221,12 @@ describe('SettingsView', () => {
         }
       })
     )
-    expect(await screen.findByRole('heading', { name: 'Automation API' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Built-in agent' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Built-in agent' })).toBeInTheDocument()
+    // The automation API has its own section now (D38).
+    expect(screen.queryByRole('heading', { name: 'Automation API' })).not.toBeInTheDocument()
   })
 
-  it('Agents lists a project without a folder and offers only its automation token', async () => {
+  it('Agents lists a project without a folder and says agents need one', async () => {
     config = merge(config, { harness: { enabled: true }, automationApi: { enabled: true } })
     nexus.projects = [garden]
     const getHarnessState = vi.fn()
@@ -232,13 +234,65 @@ describe('SettingsView', () => {
     renderSettings('agents')
     await heading('Agents')
     expect(screen.getByRole('combobox', { name: 'Project' })).toHaveDisplayValue('Garden')
-    expect(screen.getByRole('button', { name: 'Create automation token' })).toBeInTheDocument()
     expect(screen.getByText(/Link a folder to a project/)).toBeInTheDocument()
+    // The automation API and its tokens are in Settings › Connections (D38).
+    expect(screen.queryByRole('button', { name: 'Create automation token' })).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'Turn on the automation API' })).toBeNull()
     expect(
       screen.queryByRole('heading', { name: 'Connect an agent yourself' })
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Health/ })).not.toBeInTheDocument()
     expect(getHarnessState).not.toHaveBeenCalled()
+  })
+
+  it('Connections turns the automation API on with agents off, and shows its port', async () => {
+    nexus.projects = [garden]
+    renderSettings('connections')
+    await heading('Connections')
+    expect(screen.getByText(/nothing listens/)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: 'Turn on the automation API' }))
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({ automationApi: { enabled: true } })
+    )
+    expect(config.harness.enabled).toBe(false)
+    expect(await screen.findByRole('spinbutton', { name: 'Port' })).toHaveValue(
+      config.automationApi.port
+    )
+    expect(screen.getByRole('button', { name: 'Create automation token' })).toBeInTheDocument()
+    expect(
+      screen.getByText(/Create an automation token to connect an assistant/)
+    ).toBeInTheDocument()
+  })
+
+  it('Connections shows how to connect an AI assistant, masked, and copies through main', async () => {
+    config = merge(config, { automationApi: { enabled: true } })
+    nexus.projects = [{ ...garden, hasAutomationToken: true }]
+    const copyMcpClientConfig = vi.fn(async () => ({ ok: true as const, value: 'masked' }))
+    install({
+      describeMcpConnection: async () => ({
+        ok: true,
+        value: {
+          url: 'http://127.0.0.1:8935/automation/p1/mcp',
+          command: 'C:\\Nexus\\Nexus.exe --mcp-stdio --project p1',
+          httpConfig: '{ "Authorization": "Bearer ••••abcd" }',
+          stdioConfig: '{ "command": "C:\\\\Nexus\\\\Nexus.exe" }'
+        }
+      }),
+      copyMcpClientConfig
+    })
+    renderSettings('connections')
+    await heading('Connections')
+    expect(await screen.findByText('http://127.0.0.1:8935/automation/p1/mcp')).toBeInTheDocument()
+    expect(screen.getByText(/--mcp-stdio --project p1/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Client settings for HTTP' })).toHaveValue(
+      '{ "Authorization": "Bearer ••••abcd" }'
+    )
+    expect(screen.getByText(/may send what it reads/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy HTTP settings' }))
+    await waitFor(() => expect(copyMcpClientConfig).toHaveBeenCalledWith('p1', 'http'))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy stdio settings' }))
+    await waitFor(() => expect(copyMcpClientConfig).toHaveBeenCalledWith('p1', 'stdio'))
   })
 
   it('Agents shows the refusal and stays on while agent work is in flight', async () => {

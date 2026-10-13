@@ -4,6 +4,11 @@ import {
   buildAutomationTaskPrompt,
   buildHarnessConnectionText,
   buildHarnessSessionPrompt,
+  buildMcpHttpClientConfig,
+  buildMcpStdioClientConfig,
+  buildMcpUrl,
+  formatMcpStdioCommand,
+  mcpServerName,
   maskSecret,
   maskSecrets
 } from '../../src/shared/agent-prompts'
@@ -47,5 +52,51 @@ describe('agent prompts', () => {
     expect(prompt).toContain('Call GET http://127.0.0.1:8935/automation/p1/help first')
     expect(prompt).toContain('Bearer automation-secret')
     expect(prompt.endsWith('Add a goal')).toBe(true)
+  })
+
+  describe('MCP client settings (D39)', () => {
+    const project = { id: 'p1', name: 'House move: Spring' }
+    const launch = {
+      command: 'C:\\Program Files\\Nexus\\Nexus.exe',
+      args: ['--mcp-stdio', '--project', 'p1']
+    }
+
+    it('gives the HTTP form the endpoint and the token, under the project’s name', () => {
+      expect(buildMcpUrl(8935, 'p1')).toBe('http://127.0.0.1:8935/automation/p1/mcp')
+      expect(JSON.parse(buildMcpHttpClientConfig(8935, project, 'secret-token'))).toEqual({
+        mcpServers: {
+          'nexus-house-move-spring': {
+            type: 'http',
+            url: 'http://127.0.0.1:8935/automation/p1/mcp',
+            headers: { Authorization: 'Bearer secret-token' }
+          }
+        }
+      })
+      expect(() => buildMcpHttpClientConfig(0, project, 'secret-token')).toThrow()
+    })
+
+    it('gives the stdio form the command and no token', () => {
+      const text = buildMcpStdioClientConfig(project, launch)
+      expect(JSON.parse(text)).toEqual({
+        mcpServers: { 'nexus-house-move-spring': launch }
+      })
+      expect(text).not.toMatch(/token|Bearer/i)
+      expect(
+        JSON.parse(
+          buildMcpStdioClientConfig(project, { ...launch, env: { NEXUS_USER_DATA: 'D:\\n' } })
+        ).mcpServers['nexus-house-move-spring'].env
+      ).toEqual({ NEXUS_USER_DATA: 'D:\\n' })
+    })
+
+    it('names a server by its project, or its id when the name has no letters', () => {
+      expect(mcpServerName('Café plans', 'p1')).toBe('nexus-cafe-plans')
+      expect(mcpServerName('!!!', 'p1')).toBe('nexus-p1')
+    })
+
+    it('quotes the parts of the command that need it', () => {
+      expect(formatMcpStdioCommand(launch)).toBe(
+        '"C:\\Program Files\\Nexus\\Nexus.exe" --mcp-stdio --project p1'
+      )
+    })
   })
 })

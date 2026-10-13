@@ -1,3 +1,4 @@
+import { BRAND } from './brand'
 import { buildAutomationBaseUrl, buildHarnessBaseUrl } from './harness-url'
 
 /**
@@ -77,6 +78,73 @@ export function buildAutomationConnectionText(
     '',
     'First call GET /help (with the Authorization header) to see the available routes and how to use them.'
   ].join('\n')
+}
+
+/** A project's MCP endpoint (D39): the automation API's base URL and /mcp. */
+export function buildMcpUrl(port: number, projectId: string): string {
+  return `${buildAutomationBaseUrl(port, projectId)}/mcp`
+}
+
+/** How an MCP client starts the stdio launcher: the executable, its arguments and environment. */
+export interface McpStdioLaunch {
+  command: string
+  args: string[]
+  env?: Record<string, string>
+}
+
+/** The launch as one command line, for reading and for a terminal. */
+export function formatMcpStdioCommand(launch: McpStdioLaunch): string {
+  const quote = (part: string) => (/[\s"]/.test(part) ? `"${part.replace(/"/g, '\\"')}"` : part)
+  return [launch.command, ...launch.args].map(quote).join(' ')
+}
+
+/** The name a client lists the project's server under, e.g. `nexus-house-move`. */
+export function mcpServerName(projectName: string, projectId: string): string {
+  const slug = projectName
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+  return `${BRAND.name.toLowerCase()}-${slug || projectId}`
+}
+
+/**
+ * Client configuration for the HTTP form, in the `mcpServers` shape most MCP
+ * clients read. It carries the automation token, so main builds and copies it.
+ */
+export function buildMcpHttpClientConfig(
+  port: number,
+  project: { id: string; name: string },
+  automationToken: string
+): string {
+  const server = {
+    type: 'http',
+    url: buildMcpUrl(port, project.id),
+    headers: { Authorization: `Bearer ${automationToken}` }
+  }
+  return JSON.stringify(
+    { mcpServers: { [mcpServerName(project.name, project.id)]: server } },
+    null,
+    2
+  )
+}
+
+/** Client configuration for the stdio form. No token: the launcher reads it itself. */
+export function buildMcpStdioClientConfig(
+  project: { id: string; name: string },
+  launch: McpStdioLaunch
+): string {
+  const server = {
+    command: launch.command,
+    args: launch.args,
+    ...(launch.env ? { env: launch.env } : {})
+  }
+  return JSON.stringify(
+    { mcpServers: { [mcpServerName(project.name, project.id)]: server } },
+    null,
+    2
+  )
 }
 
 const AUTOMATION_TASK_PROMPT = `You are being connected to Nexus, a project-management dashboard. It exposes a small local HTTP API ("the automation API") so you can read the current plan for a project and create or update goals, milestones, work items, and blockers on the human's behalf.

@@ -444,6 +444,7 @@ export const SETTINGS_SECTIONS = [
   section('notifications', 40),
   section('ai', 50),
   section('agents', 60),
+  section('connections', 65),
   section('data', 70),
   section('advanced', 80),
   section('about', 90)

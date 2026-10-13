@@ -4,7 +4,6 @@ import type {
   AIProvider,
   HarnessProjectState,
   HarnessReport,
-  ProjectTokenKind,
   RendererConfig,
   RendererProject
 } from '@shared/nexus-api'
@@ -26,6 +25,7 @@ import {
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 import { AgentSetupDialog } from '../AgentSetupDialog'
 import { AiSetupDialog } from '../AiSetupDialog'
+import { TokenControls } from '../TokenControls'
 import { EffortField } from '../EffortField'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from '../agent-model-options'
 import { t } from '@shared/i18n'
@@ -246,25 +246,10 @@ function CommittedTextField({
 function AgentDetails() {
   const { config, saveConfig } = useSettings()
   const harness = config.harness
-  const automation = config.automationApi
 
   return (
     <>
       <BuiltInAgentGroup />
-      <SettingsGroup
-        title={t('agents:agentsSection.automationApi')}
-        description={t('agents:agentsSection.letsAssistantTrustPlan')}
-      >
-        <Switch
-          label={t('agents:agentsSection.turnAutomationApi')}
-          checked={automation.enabled}
-          onChange={(event) =>
-            void saveConfig({ automationApi: { enabled: event.target.checked } })
-          }
-        />
-        <p className="nexus-settings-hint">{t('agents:agentsSection.portsBothApisUse')}</p>
-      </SettingsGroup>
-
       <SettingsGroup title={t('agents:agentsSection.monitoring')}>
         <CommittedNumberField
           label={t('agents:agentsSection.checkAgentStateEvery')}
@@ -328,29 +313,22 @@ function ProjectAgentSettings() {
         options={projects.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
         onChange={(event) => setProjectId(event.target.value)}
       />
-      <ProjectAgentTools
-        key={project.id}
-        project={project}
-        harnessPort={config.harness.port}
-        automationPort={config.automationApi.enabled ? config.automationApi.port : null}
-      />
+      <ProjectAgentTools key={project.id} project={project} harnessPort={config.harness.port} />
     </SettingsGroup>
   )
 }
 
 function ProjectAgentTools({
   project: initial,
-  harnessPort,
-  automationPort
+  harnessPort
 }: {
   project: RendererProject
   harnessPort: number
-  automationPort: number | null
 }) {
   const { refreshProjects } = useNexus()
   const { markSaved } = useSettings()
   const confirm = useConfirm()
-  const { toast, toastUndo } = useToast()
+  const { toast } = useToast()
   const [project, setProject] = useState(initial)
   const [state, setState] = useState<HarnessProjectState | null>(null)
   const [report, setReport] = useState<HarnessReport | null>(null)
@@ -450,82 +428,6 @@ function ProjectAgentTools({
               http://127.0.0.1:{harnessPort}/harness/{id}
             </code>
           </details>
-        </section>
-      )}
-
-      {automationPort !== null && (
-        <section className="nexus-settings-subsection" aria-labelledby={`automation-${id}`}>
-          <h4 id={`automation-${id}`}>{t('agents:agentsSection.automationToken')}</h4>
-          {project.hasAutomationToken ? (
-            <div className="nexus-settings-inline-actions">
-              <TokenControls
-                projectId={id}
-                kind="automation"
-                label={t('agents:agentsSection.automationToken')}
-                copyDisabled={busy || !isHarnessPort(automationPort)}
-                copyTitle={t('agents:agentsSection.copiesAddressProjectId')}
-                setError={setError}
-              />
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={async () => {
-                  const ok = await confirm({
-                    title: t('agents:agentsSection.createNewAutomationToken'),
-                    body: t('agents:agentsSection.currentTokenStopsWorking'),
-                    confirmLabel: t('agents:agentsSection.createNewToken'),
-                    tone: 'danger'
-                  })
-                  if (!ok) return
-                  const result = await window.nexusAPI.generateAutomationToken(id)
-                  if (result.ok) replaceProject(result.value)
-                  else setError(result.error)
-                }}
-              >
-                {t('agents:agentsSection.newToken')}
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                disabled={busy}
-                onClick={async () => {
-                  const ok = await confirm({
-                    title: t('agents:agentsSection.revokeAutomationToken'),
-                    body: t('agents:agentsSection.stopsWorkingOnceAutomation'),
-                    confirmLabel: t('agents:agentsSection.revokeToken'),
-                    tone: 'danger'
-                  })
-                  if (!ok) return
-                  const result = await window.nexusAPI.revokeAutomationToken(id)
-                  if (result.ok) replaceProject(result.value)
-                  else setError(result.error)
-                }}
-              >
-                {t('agents:agentsSection.revoke')}
-              </Button>
-            </div>
-          ) : (
-            <div>
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={async () => {
-                  // Creating is undone by revoking, so it needs no question first.
-                  const result = await window.nexusAPI.generateAutomationToken(id)
-                  if (!result.ok) return setError(result.error)
-                  replaceProject(result.value)
-                  toastUndo(t('agents:agentsSection.createdAutomationToken'), async () => {
-                    const undone = await window.nexusAPI.revokeAutomationToken(id)
-                    if (undone.ok) replaceProject(undone.value)
-                    else setError(undone.error)
-                  })
-                }}
-              >
-                {t('agents:agentsSection.createAutomationToken')}
-              </Button>
-            </div>
-          )}
         </section>
       )}
 
@@ -721,69 +623,5 @@ function ProjectAgentTools({
         </>
       )}
     </div>
-  )
-}
-
-/**
- * A project token, hidden by default. The renderer never holds it until the
- * person presses Show; Copy has main build the connection text and copy it.
- */
-function TokenControls({
-  projectId,
-  kind,
-  label,
-  copyDisabled,
-  copyTitle,
-  setError
-}: {
-  projectId: string
-  kind: ProjectTokenKind
-  label: string
-  copyDisabled: boolean
-  copyTitle?: string
-  setError: (error: string | null) => void
-}) {
-  const [revealed, setRevealed] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-
-  return (
-    <>
-      <code className="nexus-settings-token" aria-label={label}>
-        {revealed ?? '••••••••••••'}
-      </code>
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-label={
-          revealed
-            ? t('agents:agentsSection.hide', { lowerCase: label.toLowerCase() })
-            : t('agents:agentsSection.show', { lowerCase: label.toLowerCase() })
-        }
-        onClick={async () => {
-          if (revealed) return setRevealed(null)
-          const result = await window.nexusAPI.revealProjectToken(projectId, kind)
-          if (result.ok) setRevealed(result.value)
-          else setError(result.error)
-        }}
-      >
-        {revealed ? t('agents:agentsSection.hide2') : t('agents:agentsSection.show2')}
-      </Button>
-      <Button
-        size="sm"
-        disabled={copyDisabled}
-        title={copyTitle}
-        aria-label={t('agents:agentsSection.copyConnectionDetails', {
-          lowerCase: label.toLowerCase()
-        })}
-        onClick={async () => {
-          const result = await window.nexusAPI.copyProjectConnection(projectId, kind)
-          if (!result.ok) return setError(result.error)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 2000)
-        }}
-      >
-        {copied ? t('agents:agentsSection.copied') : t('agents:agentsSection.copy')}
-      </Button>
-    </>
   )
 }

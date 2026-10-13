@@ -56,6 +56,7 @@ import type { AgentSetupSetting } from '@shared/workspace-setup'
 import { ProjectRuntimeController } from '../services/project-runtime-controller'
 import { registerSystemHandlers } from '../ipc/system-handlers'
 import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
+import { mcpStdioLaunch } from './mcp-stdio'
 import { registerDiagnosticsHandlers } from '../ipc/diagnostics-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
 import { registerUpdateHandlers } from '../ipc/update-handlers'
@@ -699,7 +700,12 @@ function registerHandlers(): void {
   })
 
   registerSystemHandlers({ configStore, database })
-  registerAgentPromptHandlers({ configStore, harnessService, getProject })
+  registerAgentPromptHandlers({
+    configStore,
+    harnessService,
+    getProject,
+    mcpStdioLaunch: (projectId) => mcpStdioLaunch(projectId, dataDir)
+  })
   registerDiagnosticsHandlers({ configStore })
   registerBackupHandlers({ backupService })
   registerUpdateHandlers(updateService)

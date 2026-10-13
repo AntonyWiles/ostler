@@ -110,7 +110,11 @@
     },
     "agents": {
       "label": "Agents",
-      "keywords": "harness, automation API, connected agents, tokens"
+      "keywords": "harness, connected agents, agent tokens"
+    },
+    "connections": {
+      "label": "Connections",
+      "keywords": "automation API, MCP, AI assistant, Claude, ChatGPT, token, connect"
     },
     "data": {
       "label": "Data",

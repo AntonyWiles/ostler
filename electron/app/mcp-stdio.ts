@@ -1,6 +1,29 @@
 import { app } from 'electron'
 import { createReadStream } from 'fs'
-import { readBridgeTarget, runStdioBridge } from '../services/mcp/stdio-bridge'
+import type { McpStdioLaunch } from '@shared/agent-prompts'
+import { MCP_STDIO_FLAG, readBridgeTarget, runStdioBridge } from '../services/mcp/stdio-bridge'
+import { USER_DATA_ARGUMENT } from './data-dir'
+
+/**
+ * How an MCP client starts this executable as a project's launcher. It must
+ * find the same data folder: a development build passes it as an argument
+ * (with the app's folder Electron needs), and a data folder chosen with
+ * NEXUS_USER_DATA goes into the client's environment for it.
+ */
+export function mcpStdioLaunch(projectId: string, dataDir: string): McpStdioLaunch {
+  const args = [MCP_STDIO_FLAG, '--project', projectId]
+  if (!app.isPackaged) {
+    return {
+      command: process.execPath,
+      args: [app.getAppPath(), ...args, `${USER_DATA_ARGUMENT}${dataDir}`]
+    }
+  }
+  return {
+    command: process.execPath,
+    args,
+    ...(process.env.NEXUS_USER_DATA ? { env: { NEXUS_USER_DATA: dataDir } } : {})
+  }
+}
 
 /**
  * The stdio launcher's process (D39): main.ts calls this instead of starting

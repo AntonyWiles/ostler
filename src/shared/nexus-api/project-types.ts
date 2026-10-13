@@ -63,6 +63,22 @@ export type RendererProjectUpdate = Partial<
 /** Which of a project's two tokens a reveal or copy call means. */
 export type ProjectTokenKind = 'harness' | 'automation'
 
+/** The two ways an AI assistant connects over MCP (D39). */
+export type McpClientForm = 'http' | 'stdio'
+
+/**
+ * How to connect an AI assistant to a project over MCP, for Settings ›
+ * Connections. The HTTP configuration carries the token, so it is masked;
+ * Copy has main build the full text.
+ */
+export interface McpConnection {
+  url: string
+  /** The stdio launcher as one command line. */
+  command: string
+  httpConfig: string
+  stdioConfig: string
+}
+
 export type HarnessCommitRuleKind =
   'forbid-path' | 'require-path' | 'forbid-content' | 'require-content'
 
