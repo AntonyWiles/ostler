@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningFieldDefinition, PlanningWorkItem } from '@shared/nexus-api'
 import type { FilterNames, TaskFilterCondition } from '@shared/task-filter'
 import type { TaskView } from '../../hooks/useTaskFilters'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -38,7 +38,10 @@ export function TaskFilterFields({
   children
 }: {
   filters: TaskFilterFieldsValue
-  ws: Pick<PlanningWorkspace, 'milestones' | 'goals'>
+  ws: Pick<PlanningWorkspace, 'milestones' | 'goals'> & {
+    /** The project's custom fields (R2.2), offered in Add filter. */
+    fields?: readonly PlanningFieldDefinition[]
+  }
   /** The view's tasks, so archived people who still have work are offered. */
   workItems: readonly PlanningWorkItem[]
   children?: ReactNode
@@ -62,7 +65,8 @@ export function TaskFilterFields({
   const names: FilterNames = {
     person: (id) => people.all.find((person) => person.id === id)?.name,
     milestone: (id) => ws.milestones.find((milestone) => milestone.id === id)?.name,
-    goal: (id) => ws.goals.find((goal) => goal.id === id)?.title
+    goal: (id) => ws.goals.find((goal) => goal.id === id)?.title,
+    customField: (id) => ws.fields?.find((field) => field.id === id)
   }
   return (
     <>
@@ -99,6 +103,7 @@ export function TaskFilterFields({
         onChange={filters.setFilter}
         choices={choices}
         names={names}
+        customFields={ws.fields}
       />
       {children}
     </>

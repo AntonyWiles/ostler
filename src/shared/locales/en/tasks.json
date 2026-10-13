@@ -1234,7 +1234,15 @@
     "deletedGoal": "a deleted goal",
     "or": "{{words}} or {{words2}}",
     "or2": "{{join}} or {{words}}",
-    "unknownFilter": "Unknown filter"
+    "unknownFilter": "Unknown filter",
+    "isEmptyOp": "empty or set",
+    "between": "between",
+    "isOneOf": "is one of",
+    "deletedField": "A deleted field",
+    "deletedOption": "a deleted option",
+    "andRange": "{{low}} and {{high}}",
+    "isSetWords": "{{field}} is set",
+    "isEmptyWords": "{{field}} is empty"
   },
   "workItemStatus": {
     "activeQueuedAgentWork": "Active or queued agent work cannot be deleted; cancel it first",
