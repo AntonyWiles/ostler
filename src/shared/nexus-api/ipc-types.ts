@@ -94,6 +94,12 @@ import type {
   UpdatePersonInput
 } from './people-types'
 import type {
+  CreatePlanningFieldInput,
+  PlanningFieldDefinition,
+  PlanningFieldDeletion,
+  UpdatePlanningFieldInput
+} from './field-types'
+import type {
   InboxList,
   InboxSnooze,
   MyWork,
@@ -346,6 +352,12 @@ export const IPC_CHANNELS = {
   RENAME_PLANNING_LABEL: 'nexus:rename-planning-label',
   DELETE_PLANNING_LABEL: 'nexus:delete-planning-label',
   RESTORE_PLANNING_LABEL: 'nexus:restore-planning-label',
+  GET_PLANNING_FIELDS: 'nexus:get-planning-fields',
+  CREATE_PLANNING_FIELD: 'nexus:create-planning-field',
+  UPDATE_PLANNING_FIELD: 'nexus:update-planning-field',
+  REORDER_PLANNING_FIELDS: 'nexus:reorder-planning-fields',
+  DELETE_PLANNING_FIELD: 'nexus:delete-planning-field',
+  RESTORE_PLANNING_FIELD: 'nexus:restore-planning-field',
   GET_PLANNING_ACTIVITY: 'nexus:get-planning-activity',
   GET_PLANNING_PROJECT_ACTIVITY: 'nexus:get-planning-project-activity',
   GET_PLANNING_COMMENT_COUNTS: 'nexus:get-planning-comment-counts',
@@ -996,6 +1008,28 @@ export interface NexusAPI {
     projectId: string,
     deletion: PlanningLabelDeletion
   ): Promise<Result<PlanningLabel[]>>
+  /** The project's custom fields, in order (R2.2). */
+  getPlanningFields(projectId: string): Promise<Result<PlanningFieldDefinition[]>>
+  createPlanningField(
+    projectId: string,
+    input: CreatePlanningFieldInput
+  ): Promise<Result<PlanningFieldDefinition>>
+  /** Renames a field or replaces its options; the type never changes. */
+  updatePlanningField(
+    projectId: string,
+    fieldId: string,
+    input: UpdatePlanningFieldInput
+  ): Promise<Result<PlanningFieldDefinition>>
+  reorderPlanningFields(
+    projectId: string,
+    fieldIds: string[]
+  ): Promise<Result<PlanningFieldDefinition[]>>
+  /** Deletes a field and its values; the result is what `restorePlanningField` puts back. */
+  deletePlanningField(projectId: string, fieldId: string): Promise<Result<PlanningFieldDeletion>>
+  restorePlanningField(
+    projectId: string,
+    deletion: PlanningFieldDeletion
+  ): Promise<Result<PlanningFieldDefinition>>
   /** A task's comments, changes, status moves and agent runs, newest first (P5.2). */
   getPlanningActivity(
     projectId: string,

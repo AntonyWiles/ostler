@@ -463,5 +463,31 @@
     "tooLong": "This message is {{length}} characters long. A message to an agent can be at most {{max}}.",
     "notRunning": "This run is no longer running, so the message was not sent.",
     "tooMany": "That is {{limit}} messages to this run in the last {{minutes}} minutes. Wait a little before sending another."
+  },
+  "customFields": {
+    "needsText": "{{name}} takes text",
+    "textTooLong": "{{name}} can be at most {{max}} characters",
+    "needsNumber": "{{name}} takes a number",
+    "needsDate": "{{name}} takes a date written YYYY-MM-DD",
+    "needsBoolean": "{{name}} takes true or false",
+    "needsOption": "{{name}} takes one of its options",
+    "needsOptions": "{{name}} takes a list of its options",
+    "unknownOption": "{{name}} has no such option",
+    "nameRequired": "A field needs a name",
+    "nameTooLong": "A field name can be at most {{max}} characters",
+    "nameTaken": "This project already has a field called \"{{name}}\"",
+    "unknownType": "A field's type is one of: {{types}}",
+    "tooManyFields": "A project can have at most {{max}} fields",
+    "tooManyOptions": "A field can have at most {{max}} options",
+    "optionNameRequired": "Every option needs a name",
+    "optionNameTooLong": "An option name can be at most {{max}} characters",
+    "optionNameTaken": "{{name}} already has an option called \"{{option}}\"",
+    "optionColorInvalid": "An option's colour is written #rrggbb",
+    "optionsOnlyForChoice": "Only Choice and Choices fields have options",
+    "typeCannotChange": "A field's type can't change. Make a new field instead.",
+    "fieldNotFound": "Field not found",
+    "fieldNotInProject": "That field belongs to another project",
+    "reorderNeedsEveryField": "Reordering needs every field of the project, each once",
+    "valuesMustBeObject": "Field values are an object of field id to value"
   }
 }

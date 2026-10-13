@@ -1311,5 +1311,16 @@
     "showTasks_one": "Show the task",
     "showTasks_other": "Show the {{count}} tasks",
     "hideTasks": "Hide the tasks"
+  },
+  "customFields": {
+    "type": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date",
+      "choice": "Choice",
+      "choices": "Choices",
+      "checkbox": "Checkbox"
+    },
+    "yes": "Yes"
   }
 }

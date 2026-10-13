@@ -39,7 +39,11 @@ import type {
   PlanningComment,
   PlanningRecurrence,
   PlanningRecurrenceInput,
-  PlanningReminder
+  PlanningReminder,
+  CreatePlanningFieldInput,
+  PlanningFieldDefinition,
+  PlanningFieldDeletion,
+  UpdatePlanningFieldInput
 } from '@shared/nexus-api'
 import { DEFAULT_CONFIG, MAX_ESTIMATE, RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
 import {
@@ -72,6 +76,7 @@ import { SavedViewsService } from './saved-views-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
+import { PlanningFields } from './planning-fields'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -238,6 +243,8 @@ export class PlanningService {
   private readonly activity: PlanningActivity
   /** The manual order (D31): every task's place among the project's tasks. */
   private readonly order: PlanningOrder
+  /** Custom fields (R2.2): definitions and values. */
+  private readonly fields: PlanningFields
   readonly reminders: PlanningReminders
   /** Content search (P5.7), kept at each write point below. */
   readonly search: SearchService
@@ -265,6 +272,7 @@ export class PlanningService {
     this.people = new PeopleRepository(this.db)
     this.activity = new PlanningActivity(this.db, this.people)
     this.order = new PlanningOrder(this.db)
+    this.fields = new PlanningFields(this.db)
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)
@@ -746,6 +754,8 @@ export class PlanningService {
       .all(projectId) as WorkItemRow[]
     const dependencies = this.dependenciesForProject(projectId)
     const checks = this.checksForProject(projectId)
+    // One query for the whole project's custom field values, never one per task.
+    const fieldValues = this.fields.valuesForProject(projectId)
     const recurring = new Set(
       (
         this.db
@@ -753,14 +763,15 @@ export class PlanningService {
           .all(projectId) as { work_item_id: string }[]
       ).map((row) => row.work_item_id)
     )
-    return rows.map((row) =>
-      this.toWorkItem(
+    return rows.map((row) => ({
+      ...this.toWorkItem(
         row,
         dependencies.get(row.id) ?? [],
         checks.get(row.id) ?? [],
         recurring.has(row.id)
-      )
-    )
+      ),
+      fieldValues: fieldValues.get(row.id) ?? {}
+    }))
   }
 
   getWorkItem(workItemId: string): PlanningWorkItem {
@@ -872,8 +883,12 @@ export class PlanningService {
       deletedAt: null,
       recurring: false,
       importBatchId,
-      orderKey: ''
+      orderKey: '',
+      fieldValues: {}
     }
+    const fieldValues = this.fields.validate(projectId, input.fieldValues)
+    for (const [fieldId, value] of fieldValues)
+      if (value !== null) item.fieldValues![fieldId] = value
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     onField('dependencyIds', () =>
       this.validateDependencies(item.id, projectId, item.dependencyIds, {
@@ -930,6 +945,7 @@ export class PlanningService {
           item.orderKey
         )
       this.replaceDependencies(item.id, item.dependencyIds)
+      this.fields.write(projectId, item.id, fieldValues)
       this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
       this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
       this.reminders.syncTask(item, item.createdAt)
@@ -1106,6 +1122,14 @@ export class PlanningService {
       autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
       updatedAt: Date.now()
     }
+    const fieldValues = this.fields.validate(current.projectId, updates.fieldValues)
+    if (fieldValues.size > 0) {
+      const merged = { ...(current.fieldValues ?? {}) }
+      for (const [fieldId, value] of fieldValues)
+        if (value === null) delete merged[fieldId]
+        else merged[fieldId] = value
+      item.fieldValues = merged
+    }
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     // Ticks belong to texts: a tick whose text left the list goes with it.
     item.checkedCriteria = item.acceptanceCriteria.filter((text) =>
@@ -1139,6 +1163,7 @@ export class PlanningService {
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
+      this.fields.write(item.projectId, item.id, fieldValues)
       if (updates.acceptanceCriteria !== undefined)
         this.deleteChecksNotIn(item.id, item.acceptanceCriteria)
       this.activity.recordUpdate(current, item, who, item.updatedAt)
@@ -1757,6 +1782,74 @@ export class PlanningService {
     return checks
   }
 
+  // ─── Custom fields (R2.2, D32) ───────────────────────────────────────────
+
+  /** The project's custom fields, in their order. */
+  listFields(projectId: string): PlanningFieldDefinition[] {
+    this.requireProject(projectId)
+    return this.fields.list(projectId)
+  }
+
+  getField(projectId: string, fieldId: string): PlanningFieldDefinition {
+    this.requireProject(projectId)
+    return this.fields.getForProject(projectId, fieldId)
+  }
+
+  createField(projectId: string, input: CreatePlanningFieldInput): PlanningFieldDefinition {
+    this.requireProject(projectId)
+    const field = this.fields.create(projectId, input)
+    this.changed(projectId)
+    return field
+  }
+
+  /** Renames a field or changes its options; a removed option comes off every task. */
+  updateField(
+    projectId: string,
+    fieldId: string,
+    input: UpdatePlanningFieldInput
+  ): PlanningFieldDefinition {
+    this.requireProject(projectId)
+    this.fields.getForProject(projectId, fieldId)
+    const field = this.fields.update(fieldId, input ?? {})
+    this.changed(projectId)
+    return field
+  }
+
+  reorderFields(projectId: string, fieldIds: string[]): PlanningFieldDefinition[] {
+    this.requireProject(projectId)
+    const fields = this.fields.reorder(projectId, fieldIds)
+    this.changed(projectId)
+    return fields
+  }
+
+  /** Deletes a field with its values; the result is what `restoreField` puts back. */
+  deleteField(projectId: string, fieldId: string): PlanningFieldDeletion {
+    this.requireProject(projectId)
+    const field = this.fields.getForProject(projectId, fieldId)
+    const deletion = this.db.transaction(() => {
+      const taken = this.fields.delete(field.id)
+      if (field.type === 'text')
+        for (const { workItemId } of taken.values) this.search.indexEntity('task', workItemId)
+      return taken
+    })()
+    this.changed(projectId)
+    return deletion
+  }
+
+  /** Undoes `deleteField`: the field and every value it had, on tasks that still exist. */
+  restoreField(projectId: string, deletion: PlanningFieldDeletion): PlanningFieldDefinition {
+    this.requireProject(projectId)
+    const field = this.db.transaction(() => {
+      const restored = this.fields.restore(projectId, deletion)
+      if (restored.type === 'text')
+        for (const { workItemId } of deletion.values ?? [])
+          if (typeof workItemId === 'string') this.search.indexEntity('task', workItemId)
+      return restored
+    })()
+    this.changed(projectId)
+    return field
+  }
+
   /**
    * Every label used on the project's live and archived tasks, with its
    * colour: the stored one, or a stable default from the palette. Sorted by
@@ -2036,6 +2129,7 @@ export class PlanningService {
         acceptanceCriteria: done.acceptanceCriteria,
         assigneeId: done.assigneeId,
         estimate: done.estimate,
+        fieldValues: done.fieldValues,
         milestoneId: milestone && milestone.status !== 'complete' ? done.milestoneId : null,
         targetDate: dueDate,
         startDate: done.startDate ? shiftIsoDate(done.startDate, shift) : null,
@@ -2174,12 +2268,15 @@ export class PlanningService {
     const recurring = Boolean(
       this.db.prepare('SELECT 1 FROM planning_recurrences WHERE work_item_id = ?').get(id)
     )
-    return this.toWorkItem(
-      row,
-      dependencies.map((dependency) => dependency.depends_on_id),
-      checks.map((check) => check.criterion_text),
-      recurring
-    )
+    return {
+      ...this.toWorkItem(
+        row,
+        dependencies.map((dependency) => dependency.depends_on_id),
+        checks.map((check) => check.criterion_text),
+        recurring
+      ),
+      fieldValues: this.fields.valuesForWorkItem(row.project_id, id)
+    }
   }
 
   private requireGoalForProject(id: string, projectId: string): void {

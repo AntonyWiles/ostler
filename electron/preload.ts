@@ -349,6 +349,17 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_LABEL, projectId, name),
   restorePlanningLabel: (projectId, deletion) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_LABEL, projectId, deletion),
+  getPlanningFields: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_FIELDS, projectId),
+  createPlanningField: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_FIELD, projectId, input),
+  updatePlanningField: (projectId, fieldId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_FIELD, projectId, fieldId, input),
+  reorderPlanningFields: (projectId, fieldIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REORDER_PLANNING_FIELDS, projectId, fieldIds),
+  deletePlanningField: (projectId, fieldId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_FIELD, projectId, fieldId),
+  restorePlanningField: (projectId, deletion) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_FIELD, projectId, deletion),
   getPlanningActivity: (projectId, workItemId, query) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_ACTIVITY, projectId, workItemId, query),
   getPlanningProjectActivity: (projectId, query) =>
