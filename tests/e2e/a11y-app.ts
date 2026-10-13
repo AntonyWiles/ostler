@@ -130,7 +130,9 @@ export async function createSampleProject(
     const projectId = created.value.project.id
     const items = await api.getPlanningWorkItems(projectId)
     if (!items.ok || items.value.length === 0) throw new Error('The sample project has no tasks')
-    return { projectId, taskId: items.value[0].id }
+    // The template's last task, which has a label, a milestone and a dependency for the
+    // drawer's snapshot. Tasks list in the template's own order (manual order, D31).
+    return { projectId, taskId: items.value[items.value.length - 1].id }
   }, SAMPLE_TEMPLATE_ID)
 }
 
