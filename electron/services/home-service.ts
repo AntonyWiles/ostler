@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import type {
   AssignedTask,
   AssignedTasksQuery,
+  WorkloadTasksQuery,
   HomeDay,
   HomeTask,
   MyWork,
@@ -12,7 +13,7 @@ import type {
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
 import { matchesFilter, type FilterableTask, type TaskFilter } from '@shared/task-filter'
-import { queryAssignedTasks } from './assigned-tasks'
+import { queryAssignedTasks, queryWorkloadTasks } from './assigned-tasks'
 
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
@@ -184,6 +185,12 @@ export class HomeService {
   getAssignedTasks(query: AssignedTasksQuery): AssignedTask[] {
     if (!isIsoDate(query.today)) throw new Error('today must use YYYY-MM-DD')
     return queryAssignedTasks(this.deps.db, this.enabledProjects(), query, this.deps.getMeId())
+  }
+
+  /** Workload (R3.2): every unfinished task that can count up to `through`, in one query. */
+  getWorkloadTasks(query: WorkloadTasksQuery): AssignedTask[] {
+    if (!isIsoDate(query.through)) throw new Error('through must use YYYY-MM-DD')
+    return queryWorkloadTasks(this.deps.db, this.enabledProjects(), query)
   }
 
   /** Blocked tasks, and, while agents are on, agent questions and reviews waiting. */

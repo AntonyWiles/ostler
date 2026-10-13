@@ -15,6 +15,7 @@ import {
   helpPath,
   searchPath,
   timesheetPath,
+  workloadPath,
   settingsPath
 } from '../navigation/paths'
 import { shortcut } from '../navigation/shortcuts'
@@ -82,6 +83,7 @@ export function Sidebar({
     if (id === 'settings') return settingsPath()
     if (id === 'search') return searchPath()
     if (id === 'timesheet') return timesheetPath()
+    if (id === 'workload') return workloadPath()
     if (id === 'help') return helpPath()
     return agentsDestination(projects, currentProjectId, activity.byProject)
   }

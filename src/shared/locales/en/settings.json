@@ -231,7 +231,14 @@
     "leaveEmptyUseNames": "Leave empty to use the name's.",
     "cancel": "Cancel",
     "save": "Save",
-    "archived2": "Archived {{personName}}"
+    "archived2": "Archived {{personName}}",
+    "seeWorkload": "See everyone's workload.",
+    "weeklyCapacity": "Weekly capacity",
+    "weeklyCapacityHint": "Hours a week this person plans to work, for Workload. Leave empty for none.",
+    "hoursUnit": "h",
+    "workingDays": "Working days",
+    "chooseWorkingDay": "Choose at least one working day.",
+    "hoursAWeek": "{{hours}} h a week"
   },
   "projectsSection": {
     "projects": "Your projects",

@@ -55,7 +55,9 @@ export interface MyWorkGroup {
 export function groupMyWork(
   tasks: readonly AssignedTask[],
   groupBy: MyWorkGroupBy,
-  today: Date = new Date()
+  today: Date = new Date(),
+  /** A status's word: the chosen project's column name (R2.4), or the standard one. */
+  statusLabel: (status: AssignedTask['status']) => string = (status) => taskStatusLabel(status)
 ): MyWorkGroup[] {
   if (groupBy === 'none')
     return [{ key: 'all', label: t('views:myWork.allTasks'), tasks: [...tasks] }]
@@ -84,7 +86,7 @@ export function groupMyWork(
     case 'due':
       return DUE_BUCKETS.flatMap((bucket) => group(bucket.id, bucket.label))
     case 'status':
-      return TASK_STATUSES.flatMap((status) => group(status, taskStatusLabel(status)))
+      return TASK_STATUSES.flatMap((status) => group(status, statusLabel(status)))
     case 'priority':
       return [...TASK_PRIORITIES]
         .reverse()

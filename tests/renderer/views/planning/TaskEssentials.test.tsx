@@ -25,6 +25,8 @@ function person(id: string, name: string, overrides: Partial<Person> = {}): Pers
     color: '#3b82f6',
     isMe: false,
     archivedAt: null,
+    weeklyCapacityHours: null,
+    workingDays: [1, 2, 3, 4, 5],
     createdAt: 1,
     updatedAt: 1,
     ...overrides

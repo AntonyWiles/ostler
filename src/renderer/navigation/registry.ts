@@ -16,6 +16,7 @@ import {
   Scale,
   Search,
   Timer,
+  UsersRound,
   Settings,
   SquareKanban,
   Trash2,
@@ -181,6 +182,23 @@ export const GLOBAL_VIEWS = [
       return keywordList('navigation:globalViews.timesheet.keywords')
     },
     isAvailable: always
+  },
+  {
+    // Workload (R3.2, D35): no sidebar row. Reached from the command
+    // palette, Settings › People and My work's header.
+    id: 'workload',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.workload.label')
+    },
+    icon: UsersRound,
+    order: 42,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:globalViews.workload.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(() => import('../views/workload/WorkloadView'), 'WorkloadView')
   },
   {
     // A sidebar entry that opens a project's Agents view; it has no page of

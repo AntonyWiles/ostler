@@ -1563,6 +1563,34 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     expect(await call('PATCH', `/people/${id}`, {})).toMatchObject({ status: 400 })
   })
 
+  it('reads and sets weekly capacity and working days through /people (R3.2)', async () => {
+    const created = await call<{ id: string; weeklyCapacityHours: null; workingDays: number[] }>(
+      'POST',
+      '/people',
+      { name: 'Ada', weeklyCapacityHours: 32, workingDays: [4, 1, 2, 3] }
+    )
+    expect(created.value).toMatchObject({ weeklyCapacityHours: 32, workingDays: [1, 2, 3, 4] })
+    const plain = await call<{ weeklyCapacityHours: null; workingDays: number[] }>(
+      'POST',
+      '/people',
+      { name: 'Bo' }
+    )
+    expect(plain.value).toMatchObject({ weeklyCapacityHours: null, workingDays: [1, 2, 3, 4, 5] })
+
+    const id = created.value.id
+    const cleared = await call('PATCH', `/people/${id}`, { weeklyCapacityHours: null })
+    expect(cleared.value).toMatchObject({ weeklyCapacityHours: null, workingDays: [1, 2, 3, 4] })
+    const listed = await call<Array<{ id: string; workingDays: number[] }>>('GET', '/people')
+    expect(listed.value.find((person) => person.id === id)?.workingDays).toEqual([1, 2, 3, 4])
+
+    expect(await call('PATCH', `/people/${id}`, { weeklyCapacityHours: 169 })).toMatchObject({
+      status: 400
+    })
+    expect(await call('PATCH', `/people/${id}`, { workingDays: [] })).toMatchObject({
+      status: 400
+    })
+  })
+
   it('creates, reads and updates assignee, start date and estimate, with the same refusals as the app', async () => {
     const person = await call<{ id: string }>('POST', '/people', { name: 'Ada' })
     const created = await call<{ id: string; assigneeId: string; estimate: number }>(

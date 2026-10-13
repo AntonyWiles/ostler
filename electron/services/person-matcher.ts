@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import { paletteColorFor } from '@shared/project-colors'
+import { DEFAULT_WORKING_DAYS } from '@shared/nexus-api'
 import { PeopleRepository } from './database/people-repository'
 
 /**
@@ -37,6 +38,8 @@ export class PersonMatcher {
       initials,
       color: color ?? paletteColorFor(id),
       isMe: false,
+      weeklyCapacityHours: null,
+      workingDays: [...DEFAULT_WORKING_DAYS],
       at: Date.now()
     })
     this.known.push({ id, name })

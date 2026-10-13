@@ -404,6 +404,7 @@ const api: NexusAPI = {
   setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
   getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
   getAssignedTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_TASKS, query),
+  getWorkloadTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_WORKLOAD_TASKS, query),
   getNeedsYou: () => ipcRenderer.invoke(IPC_CHANNELS.GET_NEEDS_YOU),
   getGettingStarted: () => ipcRenderer.invoke(IPC_CHANNELS.GET_GETTING_STARTED),
   recordGettingStarted: (activity) =>

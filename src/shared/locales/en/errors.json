@@ -265,7 +265,9 @@
     "personNeedsName": "A person needs a name",
     "nameCanMostCharacters": "A name can be at most {{MAX_NAME}} characters",
     "initialsCanMostLetters": "Initials can be at most {{MAX_INITIALS}} letters",
-    "colourMustLookLike": "A colour must look like #3b82f6"
+    "colourMustLookLike": "A colour must look like #3b82f6",
+    "capacityBetween": "Weekly capacity must be a number of hours from 0 to {{max}}",
+    "workingDaysNeeded": "Choose at least one working day, from Monday (1) to Sunday (7)"
   },
   "savedViewsService": {
     "defaultViewKeepsName": "The default view keeps its name",

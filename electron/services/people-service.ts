@@ -1,6 +1,12 @@
 import Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { CreatePersonInput, Person, UpdatePersonInput } from '@shared/nexus-api'
+import {
+  DEFAULT_WORKING_DAYS,
+  MAX_WEEKLY_CAPACITY_HOURS,
+  type CreatePersonInput,
+  type Person,
+  type UpdatePersonInput
+} from '@shared/nexus-api'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { PeopleRepository } from './database/people-repository'
 import { t } from '@shared/i18n'
@@ -52,6 +58,12 @@ export class PeopleService {
       initials: this.initials(input?.initials),
       color: input?.color === undefined ? paletteColorFor(id) : this.color(input.color),
       isMe: false,
+      weeklyCapacityHours:
+        input?.weeklyCapacityHours === undefined ? null : this.capacity(input.weeklyCapacityHours),
+      workingDays:
+        input?.workingDays === undefined
+          ? [...DEFAULT_WORKING_DAYS]
+          : this.workingDays(input.workingDays),
       at: now
     })
     return this.require(id)
@@ -66,6 +78,14 @@ export class PeopleService {
           ? this.repository.storedInitials(id)
           : this.initials(updates.initials),
       color: updates?.color === undefined ? current.color : this.color(updates.color),
+      weeklyCapacityHours:
+        updates?.weeklyCapacityHours === undefined
+          ? current.weeklyCapacityHours
+          : this.capacity(updates.weeklyCapacityHours),
+      workingDays:
+        updates?.workingDays === undefined
+          ? current.workingDays
+          : this.workingDays(updates.workingDays),
       at: Date.now()
     })
     return this.require(id)
@@ -135,6 +155,32 @@ export class PeopleService {
       throw new Error(t('errors:peopleService.initialsCanMostLetters', { MAX_INITIALS }))
     }
     return trimmed
+  }
+
+  /** Hours a week, 0 to 168, or null for none. */
+  private capacity(value: unknown): number | null {
+    if (value === null) return null
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > MAX_WEEKLY_CAPACITY_HOURS
+    ) {
+      throw new Error(t('errors:peopleService.capacityBetween', { max: MAX_WEEKLY_CAPACITY_HOURS }))
+    }
+    return Math.round(value * 100) / 100
+  }
+
+  /** ISO weekdays, at least one; returned sorted without repeats. */
+  private workingDays(value: unknown): number[] {
+    if (
+      !Array.isArray(value) ||
+      value.length === 0 ||
+      !value.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)
+    ) {
+      throw new Error(t('errors:peopleService.workingDaysNeeded'))
+    }
+    return [...new Set(value as number[])].sort((a, b) => a - b)
   }
 
   private color(value: unknown): string {

@@ -114,6 +114,7 @@ export {
   Play,
   Square,
   Timer,
+  UsersRound,
   Plug,
   Plus,
   RefreshCw,

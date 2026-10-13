@@ -33,6 +33,8 @@ const InboxView = lazyNamed(() => import('./views/inbox/InboxView'), 'InboxView'
 const MyWorkView = GLOBAL_VIEWS.find((view) => view.id === 'my-work')!.element!
 const SearchView = lazyNamed(() => import('./views/search/SearchView'), 'SearchView')
 const TimesheetView = lazyNamed(() => import('./views/timesheet/TimesheetView'), 'TimesheetView')
+// Workload's code is the registry's too (R3.2).
+const WorkloadView = GLOBAL_VIEWS.find((view) => view.id === 'workload')!.element!
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
 
 /** A page that loads on first use, with a spinner while it does. */
@@ -108,6 +110,14 @@ export function App() {
                                     element={
                                       <Page>
                                         <TimesheetView />
+                                      </Page>
+                                    }
+                                  />
+                                  <Route
+                                    path="workload"
+                                    element={
+                                      <Page>
+                                        <WorkloadView />
                                       </Page>
                                     }
                                   />

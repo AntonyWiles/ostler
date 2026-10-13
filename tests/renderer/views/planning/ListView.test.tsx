@@ -24,6 +24,8 @@ const PEOPLE: Person[] = [
     color: '#3b82f6',
     isMe: true,
     archivedAt: null,
+    weeklyCapacityHours: null,
+    workingDays: [1, 2, 3, 4, 5],
     createdAt: 1,
     updatedAt: 1
   },
@@ -34,6 +36,8 @@ const PEOPLE: Person[] = [
     color: '#ec4899',
     isMe: false,
     archivedAt: null,
+    weeklyCapacityHours: null,
+    workingDays: [1, 2, 3, 4, 5],
     createdAt: 1,
     updatedAt: 1
   }

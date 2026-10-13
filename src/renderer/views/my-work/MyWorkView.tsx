@@ -25,20 +25,16 @@ import {
   type MyWorkGroupBy
 } from '@shared/planning/my-work'
 import { effectiveFilter, type TaskFilter, type TaskFilterField } from '@shared/task-filter'
-import {
-  ESTIMATE_UNIT_SHORT,
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  taskPriorityLabel,
-  taskStatusLabel
-} from '@shared/task-labels'
+import { ESTIMATE_UNIT_SHORT, TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
+import { visibleStatuses } from '@shared/board-columns'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { t } from '@shared/i18n'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
+import { useAllProjectColumns, useStatusLabelFor } from '../../context/ColumnsContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useRenderedMark } from '../../lib/perf-marks'
-import { homePath, myWorkPath, taskPath } from '../../navigation/paths'
+import { homePath, myWorkPath, taskPath, timesheetPath, workloadPath } from '../../navigation/paths'
 import {
   Button,
   Checkbox,
@@ -141,6 +137,8 @@ export function MyWorkView() {
   const { projects } = useNexus()
   const navigate = useNavigate()
   const { toast } = useToast()
+  const columnSettings = useAllProjectColumns().byProject
+  const statusLabel = useStatusLabelFor()
   const [params] = useSearchParams()
   const [settings, setSettings] = useState<MyWorkSettings>(readMyWorkSettings)
   const [query, setQuery] = useState('')
@@ -319,17 +317,19 @@ export function MyWorkView() {
       cell: (task) => (
         <EditableCell
           editing={isEditing(task, 'status')}
-          display={<StatusBadge status={task.status} />}
+          display={<StatusBadge status={task.status} projectId={task.projectId} />}
           editor={menu(
             task,
             t('views:myWork.statusOf', { title: task.title }),
-            TASK_STATUSES.map((status: PlanningWorkItemStatus) => ({
-              label: taskStatusLabel(status),
-              icon: STATUS_ICONS[status],
-              onSelect: () => {
-                if (status !== task.status) void save(task, { status })
-              }
-            }))
+            visibleStatuses(columnSettings[task.projectId], task.status).map(
+              (status: PlanningWorkItemStatus) => ({
+                label: statusLabel(status, task.projectId),
+                icon: STATUS_ICONS[status],
+                onSelect: () => {
+                  if (status !== task.status) void save(task, { status })
+                }
+              })
+            )
           )}
         />
       )
@@ -465,7 +465,9 @@ export function MyWorkView() {
   })
   const comparers = MY_WORK_COMPARERS as Record<string, RowComparer<AssignedTask> | undefined>
 
-  const groups = groupMyWork(tasks ?? [], settings.groupBy)
+  const groups = groupMyWork(tasks ?? [], settings.groupBy, new Date(), (status) =>
+    statusLabel(status, projectId)
+  )
   const grouped = settings.groupBy !== 'none'
   const entries: DataTableEntry<AssignedTask>[] = groups.flatMap((group) => {
     const shut = collapsed.has(group.key)
@@ -686,6 +688,12 @@ export function MyWorkView() {
             {t('views:myWork.subtitle')}{' '}
             <Link className="my-work__home-link" to={homePath()}>
               {t('views:myWork.todayOnHome')}
+            </Link>{' '}
+            <Link className="my-work__home-link" to={timesheetPath()}>
+              {t('views:myWork.timesheetLink')}
+            </Link>{' '}
+            <Link className="my-work__home-link" to={workloadPath()}>
+              {t('views:myWork.workloadLink')}
             </Link>
           </>
         }

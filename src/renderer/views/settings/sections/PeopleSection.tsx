@@ -1,10 +1,19 @@
 import { useState } from 'react'
-import type { Person } from '@shared/nexus-api'
+import { Link } from 'react-router-dom'
+import {
+  DEFAULT_WORKING_DAYS,
+  MAX_WEEKLY_CAPACITY_HOURS,
+  type Person,
+  type UpdatePersonInput
+} from '@shared/nexus-api'
+import { formatIsoDate, shiftIsoDate } from '@shared/dates'
+import { formatList, formatNumber } from '@shared/format'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { usePeople } from '../../../context/PeopleContext'
 import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
 import { PersonAvatar } from '../../planning/AssigneeField'
-import { Badge, Button, Checkbox, TextField, useToast } from '../../../ui'
+import { Badge, Button, Checkbox, NumberField, TextField, useToast } from '../../../ui'
+import { workloadPath } from '../../../navigation/paths'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { t } from '@shared/i18n'
 
@@ -13,6 +22,8 @@ import { t } from '@shared/i18n'
  * you. People are records, not accounts (D5), shared by every project.
  * Archiving is reversible, so it happens at once and offers undo; an
  * archived person keeps their tasks but is no longer offered in pickers.
+ * Each person may have a weekly capacity and working days (R3.2, D36), which
+ * Workload compares planned work with; the group links to it (D35).
  */
 export function PeopleSection() {
   const { markSaved, setError } = useSettings()
@@ -52,7 +63,14 @@ export function PeopleSection() {
     <>
       <SettingsGroup
         title={t('settings:peopleSection.peopleAssignWork')}
-        description={t('settings:peopleSection.peopleAssignTasksThey')}
+        description={
+          <>
+            {t('settings:peopleSection.peopleAssignTasksThey')}{' '}
+            <Link className="nexus-settings-people-link" to={workloadPath()}>
+              {t('settings:peopleSection.seeWorkload')}
+            </Link>
+          </>
+        }
       >
         <ul className="nexus-settings-people" aria-label={t('settings:peopleSection.people')}>
           {listed.map((person) =>
@@ -76,6 +94,7 @@ export function PeopleSection() {
                   {person.archivedAt !== null && (
                     <Badge>{t('settings:peopleSection.archived')}</Badge>
                   )}
+                  <span className="nexus-settings-person-capacity">{capacityText(person)}</span>
                 </span>
                 <div className="nexus-settings-person-actions">
                   {!person.isMe && person.archivedAt === null && (
@@ -158,17 +177,30 @@ function PersonEditor({
 }: {
   person: Person
   onCancel: () => void
-  onSave: (updates: { name: string; initials: string; color: string }) => Promise<void>
+  onSave: (updates: UpdatePersonInput) => Promise<void>
 }) {
   const [name, setName] = useState(person.name)
   const [initials, setInitials] = useState(person.initials)
   const [color, setColor] = useState(person.color)
+  const [capacity, setCapacity] = useState<number | null>(person.weeklyCapacityHours)
+  const [days, setDays] = useState<number[]>(person.workingDays)
+  const toggleDay = (day: number, on: boolean) =>
+    setDays((current) =>
+      on ? [...current, day].sort((a, b) => a - b) : current.filter((entry) => entry !== day)
+    )
   return (
     <form
       className="nexus-settings-person-editor"
       onSubmit={(event) => {
         event.preventDefault()
-        if (name.trim()) void onSave({ name: name.trim(), initials: initials.trim(), color })
+        if (name.trim() && days.length > 0)
+          void onSave({
+            name: name.trim(),
+            initials: initials.trim(),
+            color,
+            weeklyCapacityHours: capacity,
+            workingDays: days
+          })
       }}
     >
       <div className="nexus-settings-person-fields">
@@ -193,14 +225,72 @@ function PersonEditor({
         onChange={setColor}
         name={`person-colour-${person.id}`}
       />
+      <div className="nexus-settings-person-capacity-fields">
+        <NumberField
+          label={t('settings:peopleSection.weeklyCapacity')}
+          hint={t('settings:peopleSection.weeklyCapacityHint')}
+          unit={t('settings:peopleSection.hoursUnit')}
+          min={0}
+          max={MAX_WEEKLY_CAPACITY_HOURS}
+          step={0.5}
+          value={capacity}
+          onChange={setCapacity}
+        />
+        <fieldset className="nexus-settings-person-days">
+          <legend>{t('settings:peopleSection.workingDays')}</legend>
+          {ISO_WEEKDAYS.map((day) => (
+            <Checkbox
+              key={day}
+              label={weekdayName(day, 'short')}
+              aria-label={weekdayName(day, 'long')}
+              checked={days.includes(day)}
+              onChange={(event) => toggleDay(day, event.target.checked)}
+            />
+          ))}
+          {days.length === 0 && (
+            <p className="nexus-settings-person-days-error" role="alert">
+              {t('settings:peopleSection.chooseWorkingDay')}
+            </p>
+          )}
+        </fieldset>
+      </div>
       <div className="nexus-settings-person-actions">
         <Button size="sm" variant="secondary" onClick={onCancel}>
           {t('settings:peopleSection.cancel')}
         </Button>
-        <Button size="sm" variant="primary" type="submit" disabled={!name.trim()}>
+        <Button
+          size="sm"
+          variant="primary"
+          type="submit"
+          disabled={!name.trim() || days.length === 0}
+        >
           {t('settings:peopleSection.save')}
         </Button>
       </div>
     </form>
   )
+}
+
+const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7]
+/** A Monday, to name weekdays in the active locale. */
+const A_MONDAY = '2024-01-01'
+
+function weekdayName(day: number, width: 'short' | 'long'): string {
+  return formatIsoDate(shiftIsoDate(A_MONDAY, day - 1), { weekday: width })
+}
+
+/** "40 h a week · Mon, Tue, Wed and Thu", or just the days when they differ from the default. */
+function capacityText(person: Person): string {
+  const parts: string[] = []
+  if (person.weeklyCapacityHours !== null)
+    parts.push(
+      t('settings:peopleSection.hoursAWeek', {
+        hours: formatNumber(person.weeklyCapacityHours, { maximumFractionDigits: 2 })
+      })
+    )
+  const standard =
+    person.workingDays.length === DEFAULT_WORKING_DAYS.length &&
+    person.workingDays.every((day, index) => day === DEFAULT_WORKING_DAYS[index])
+  if (!standard) parts.push(formatList(person.workingDays.map((day) => weekdayName(day, 'short'))))
+  return parts.join(' · ')
 }
