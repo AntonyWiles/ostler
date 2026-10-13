@@ -605,6 +605,29 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('adds capacity and working days to a version 13 database, keeping its people (R3.2)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 13))
+    const old = new Database(dbPath)
+    old
+      .prepare(
+        "INSERT INTO people (id, name, initials, color, is_me, created_at, updated_at) VALUES ('a', 'Ada', '', '#123456', 1, 1, 1)"
+      )
+      .run()
+    old.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(13)
+    const db = new Database(dbPath)
+    try {
+      expect(
+        db.prepare('SELECT name, weekly_capacity_hours, working_days FROM people').all()
+      ).toEqual([{ name: 'Ada', weekly_capacity_hours: null, working_days: 31 }])
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

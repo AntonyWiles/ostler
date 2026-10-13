@@ -51,6 +51,29 @@ describe('P5.1 task essentials', () => {
       expect(people.list().map((person) => person.name)).toEqual(['Ada Byron'])
     })
 
+    it('keeps a weekly capacity from 0 to 168 hours and at least one working day (R3.2)', () => {
+      const ada = people.create({ name: 'Ada' })
+      expect(ada).toMatchObject({ weeklyCapacityHours: null, workingDays: [1, 2, 3, 4, 5] })
+      expect(people.update(ada.id, { weeklyCapacityHours: 0 }).weeklyCapacityHours).toBe(0)
+      expect(people.update(ada.id, { weeklyCapacityHours: 168 }).weeklyCapacityHours).toBe(168)
+      expect(people.update(ada.id, { workingDays: [7, 1, 1] }).workingDays).toEqual([1, 7])
+      // Other edits leave both alone.
+      expect(people.update(ada.id, { name: 'Ada K' })).toMatchObject({
+        weeklyCapacityHours: 168,
+        workingDays: [1, 7]
+      })
+      expect(people.update(ada.id, { weeklyCapacityHours: null }).weeklyCapacityHours).toBeNull()
+
+      for (const bad of [-1, 168.5, Number.NaN, '40'])
+        expect(() => people.update(ada.id, { weeklyCapacityHours: bad as number })).toThrow(
+          'from 0 to 168'
+        )
+      for (const bad of [[], [0], [8], [1.5], 'mon'])
+        expect(() => people.update(ada.id, { workingDays: bad as number[] })).toThrow(
+          'at least one working day'
+        )
+    })
+
     it('keeps at most one Me, and ensureMe creates one only when nobody is Me', () => {
       const me = people.ensureMe('jordan')
       expect(me).toMatchObject({ name: 'jordan', isMe: true })

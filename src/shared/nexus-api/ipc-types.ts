@@ -114,6 +114,7 @@ import type {
   MyWork,
   AssignedTask,
   AssignedTasksQuery,
+  WorkloadTasksQuery,
   NavigateRequest,
   NeedsYouEntry,
   PlanningRecurrence,
@@ -399,6 +400,7 @@ export const IPC_CHANNELS = {
   SET_ME: 'nexus:set-me',
   GET_MY_WORK: 'nexus:get-my-work',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
+  GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
   GET_NEEDS_YOU: 'nexus:get-needs-you',
   GET_GETTING_STARTED: 'nexus:get-getting-started',
   RECORD_GETTING_STARTED: 'nexus:record-getting-started',
@@ -1115,6 +1117,8 @@ export interface NexusAPI {
   getMyWork(today: string): Promise<Result<MyWork>>
   /** My work (R3.1): every live task assigned to a person, across the enabled projects. */
   getAssignedTasks(query: AssignedTasksQuery): Promise<Result<AssignedTask[]>>
+  /** Workload (R3.2): every unfinished task that can count in the weeks shown, in one call. */
+  getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
   /** Blocked tasks, and while agents are on, their questions and reviews. */
   getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
   /** Home's getting-started checklist (P8.1), worked out from real state in main. */

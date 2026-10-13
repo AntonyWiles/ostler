@@ -9,7 +9,7 @@ vi.mock('electron', () => ({ Notification: class {}, BrowserWindow: class {} }))
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { PeopleService } = await import('../../electron/services/people-service')
 const { HomeService } = await import('../../electron/services/home-service')
-const { assignedTasksQuery } = await import('../../electron/ipc/home-handlers')
+const { assignedTasksQuery, workloadTasksQuery } = await import('../../electron/ipc/home-handlers')
 const { createMigratedDatabase } = await import('../helpers/database')
 
 const human = { kind: 'human' as const }
@@ -158,5 +158,35 @@ describe('My work: the assigned tasks query (R3.1)', () => {
         getProject
       )
     ).toMatchObject({ personId: meId, projectId: 'p1', hideDone: true })
+  })
+
+  it('Workload lists everyone’s unfinished tasks up to a day, in the chosen projects (R3.2)', () => {
+    add('p1', 'Mine overdue', { targetDate: '2026-09-01' })
+    add('p1', 'Bob later', { assigneeId: bobId, startDate: '2026-11-30', targetDate: '2026-12-01' })
+    add('p1', 'Bob soon', { assigneeId: bobId, startDate: '2026-11-02', targetDate: '2026-12-01' })
+    add('p2', 'Nobody undated', { assigneeId: null })
+    planning.updateWorkItem(add('p2', 'Done').id, { status: 'done' }, human)
+    add('p3', 'Disabled project')
+
+    const workload = (projectIds?: string[]) =>
+      home()
+        .getWorkloadTasks({ through: '2026-11-22', projectIds })
+        .map((task) => task.title)
+        .sort()
+    expect(workload()).toEqual(['Bob soon', 'Mine overdue', 'Nobody undated'])
+    expect(workload(['p2'])).toEqual(['Nobody undated'])
+    expect(() => home().getWorkloadTasks({ through: 'soon' })).toThrow('YYYY-MM-DD')
+    const getProject = (id: string) => {
+      const found = projects.find((entry) => entry.id === id && entry.enabled)
+      if (!found) throw new Error('Project not found')
+      return found
+    }
+    expect(() => workloadTasksQuery({ through: TODAY, projectIds: ['p3'] }, getProject)).toThrow(
+      'Project not found'
+    )
+    expect(workloadTasksQuery({ through: TODAY }, getProject)).toEqual({
+      projectIds: null,
+      through: TODAY
+    })
   })
 })

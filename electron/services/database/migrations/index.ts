@@ -17,6 +17,7 @@ import { manualOrder } from './0010-manual-order'
 import { customFields } from './0011-custom-fields'
 import { timeEntries } from './0012-time-entries'
 import { boardColumns } from './0013-board-columns'
+import { peopleCapacity } from './0014-people-capacity'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -35,7 +36,8 @@ export const MIGRATIONS: readonly Migration[] = [
   manualOrder,
   customFields,
   timeEntries,
-  boardColumns
+  boardColumns,
+  peopleCapacity
 ]
 
 /** The schema version this build writes. */

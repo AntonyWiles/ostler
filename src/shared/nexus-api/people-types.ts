@@ -15,6 +15,13 @@ export interface Person {
   isMe: boolean
   /** Set while archived: their assignments stay, but pickers hide them. */
   archivedAt: number | null
+  /**
+   * Hours a week this person plans to work (D36), 0 to 168, or null when not
+   * set. A planning number, not a promise about anyone.
+   */
+  weeklyCapacityHours: number | null
+  /** Working days as ISO weekdays, 1 Monday to 7 Sunday, ascending; Monday to Friday by default. */
+  workingDays: number[]
   createdAt: number
   updatedAt: number
 }
@@ -25,6 +32,10 @@ export interface CreatePersonInput {
   initials?: string
   /** Leave out for a stable palette colour. */
   color?: string
+  /** Leave out or null for no capacity. */
+  weeklyCapacityHours?: number | null
+  /** Leave out for Monday to Friday. */
+  workingDays?: number[]
 }
 
 export interface UpdatePersonInput {
@@ -32,7 +43,15 @@ export interface UpdatePersonInput {
   /** An empty string goes back to initials derived from the name. */
   initials?: string
   color?: string
+  /** null clears it. */
+  weeklyCapacityHours?: number | null
+  workingDays?: number[]
 }
+
+/** The most hours a week can hold. */
+export const MAX_WEEKLY_CAPACITY_HOURS = 168
+/** Monday to Friday, as ISO weekdays. */
+export const DEFAULT_WORKING_DAYS: readonly number[] = [1, 2, 3, 4, 5]
 
 /** How a project counts estimates (D22). */
 export type EstimateUnit = 'points' | 'hours'

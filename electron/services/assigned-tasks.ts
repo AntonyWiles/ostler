@@ -4,7 +4,8 @@ import type {
   AssignedTasksQuery,
   PlanningPriority,
   PlanningWorkItemStatus,
-  WatchedProject
+  WatchedProject,
+  WorkloadTasksQuery
 } from '@shared/nexus-api'
 import {
   effectiveFilter,
@@ -139,27 +140,69 @@ export function queryAssignedTasks(
       if (!matchesFilter(candidate, remaining, context)) continue
       if (!matchesFilter(candidate, search, context)) continue
     }
-    const project = byId.get(row.project_id)!
-    result.push({
-      id: row.id,
-      projectId: row.project_id,
-      projectName: project.name,
-      projectColor: project.color,
-      estimateUnit: project.estimateUnit ?? 'points',
-      title: row.title,
-      status: row.status,
-      priority: row.priority,
-      targetDate: row.target_date,
-      startDate: row.start_date,
-      assigneeId: row.assignee_id,
-      milestoneId: row.milestone_id,
-      milestoneName: row.milestone_name,
-      estimate: row.estimate,
-      labels,
-      linked: row.linked_harness_task_id !== null,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at
-    })
+    result.push(toAssignedTask(row, labels, byId.get(row.project_id)!))
   }
   return result
+}
+
+function toAssignedTask(
+  row: AssignedTaskRow,
+  labels: string[],
+  project: WatchedProject
+): AssignedTask {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    projectName: project.name,
+    projectColor: project.color,
+    estimateUnit: project.estimateUnit ?? 'points',
+    title: row.title,
+    status: row.status,
+    priority: row.priority,
+    targetDate: row.target_date,
+    startDate: row.start_date,
+    assigneeId: row.assignee_id,
+    milestoneId: row.milestone_id,
+    milestoneName: row.milestone_name,
+    estimate: row.estimate,
+    labels,
+    linked: row.linked_harness_task_id !== null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  }
+}
+
+/**
+ * Workload's one query (R3.2, D36): every live, unfinished task in the
+ * enabled `projects` (or the chosen ones), for everyone and nobody, that can
+ * count in a week up to `through`: undated tasks, and dated ones that start
+ * (or are due, with no start) by then. Overdue work is in, since it counts
+ * in the current week.
+ */
+export function queryWorkloadTasks(
+  db: Database.Database,
+  projects: readonly WatchedProject[],
+  query: WorkloadTasksQuery
+): AssignedTask[] {
+  const scope = query.projectIds
+    ? projects.filter((project) => query.projectIds!.includes(project.id))
+    : projects
+  if (scope.length === 0) return []
+  const byId = new Map(scope.map((project) => [project.id, project]))
+  const rows = db
+    .prepare(
+      `SELECT w.id, w.project_id, w.title, w.description, w.status, w.priority, w.labels,
+              w.acceptance_criteria, w.target_date, w.start_date, w.assignee_id, w.milestone_id,
+              m.name AS milestone_name, w.estimate, w.linked_harness_task_id, w.created_at,
+              w.updated_at
+       FROM planning_work_items w
+       LEFT JOIN planning_milestones m ON m.id = w.milestone_id
+       WHERE w.project_id IN (${scope.map(() => '?').join(', ')})
+         AND w.archived_at IS NULL AND w.deleted_at IS NULL AND w.status <> 'done'
+         AND (COALESCE(w.start_date, w.target_date) IS NULL
+              OR COALESCE(w.start_date, w.target_date) <= ?)
+       ORDER BY w.target_date IS NULL, w.target_date, w.title`
+    )
+    .all(...scope.map((project) => project.id), query.through) as AssignedTaskRow[]
+  return rows.map((row) => toAssignedTask(row, jsonList(row.labels), byId.get(row.project_id)!))
 }

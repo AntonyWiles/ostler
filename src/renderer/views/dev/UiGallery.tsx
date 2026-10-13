@@ -761,6 +761,8 @@ const GALLERY_PEOPLE = [
     color: '#8b5cf6',
     isMe: true,
     archivedAt: null,
+    weeklyCapacityHours: null,
+    workingDays: [1, 2, 3, 4, 5],
     createdAt: 0,
     updatedAt: 0
   },
@@ -771,6 +773,8 @@ const GALLERY_PEOPLE = [
     color: '#10b981',
     isMe: false,
     archivedAt: null,
+    weeklyCapacityHours: null,
+    workingDays: [1, 2, 3, 4, 5],
     createdAt: 0,
     updatedAt: 0
   }

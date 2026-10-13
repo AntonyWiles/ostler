@@ -1,6 +1,7 @@
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AssignedTasksQuery,
+  WorkloadTasksQuery,
   InboxSnooze,
   PlanningRecurrenceInput,
   WatchedProject
@@ -65,6 +66,26 @@ export function assignedTasksQuery(
   }
 }
 
+/** Workload's query from the renderer: enabled projects when named, and a last day. */
+export function workloadTasksQuery(
+  raw: unknown,
+  getProject: (projectId: string) => WatchedProject
+): WorkloadTasksQuery {
+  if (!raw || typeof raw !== 'object') throw new Error('Send which weeks Workload shows')
+  const input = raw as Record<string, unknown>
+  if (typeof input.through !== 'string') throw new Error('through must use YYYY-MM-DD')
+  let projectIds: string[] | null = null
+  if (input.projectIds !== undefined && input.projectIds !== null) {
+    if (!Array.isArray(input.projectIds) || input.projectIds.length > 500)
+      throw new Error('Choose projects')
+    projectIds = input.projectIds.map((id) => {
+      if (typeof id !== 'string') throw new Error('Choose projects')
+      return getProject(id).id
+    })
+  }
+  return { projectIds, through: input.through }
+}
+
 /**
  * Home, the Inbox, and a task's repeat and reminders (P5.6). Home and the
  * Inbox are personal and cross-project; a task's calls resolve its project
@@ -98,6 +119,9 @@ export function registerHomeHandlers({
   )
   handleIpc(IPC_CHANNELS.GET_ASSIGNED_TASKS, async (_event, raw: unknown) =>
     homeService.getAssignedTasks(assignedTasksQuery(raw, getProject))
+  )
+  handleIpc(IPC_CHANNELS.GET_WORKLOAD_TASKS, async (_event, raw: unknown) =>
+    homeService.getWorkloadTasks(workloadTasksQuery(raw, getProject))
   )
   handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
   handleIpc(IPC_CHANNELS.GET_GETTING_STARTED, async () => gettingStartedService.read())

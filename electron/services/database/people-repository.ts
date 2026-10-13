@@ -9,6 +9,8 @@ interface PersonRow {
   color: string
   is_me: number
   archived_at: number | null
+  weekly_capacity_hours: number | null
+  working_days: number
   created_at: number
   updated_at: number
 }
@@ -56,12 +58,15 @@ export class PeopleRepository {
     initials: string
     color: string
     isMe: boolean
+    weeklyCapacityHours: number | null
+    workingDays: number[]
     at: number
   }): void {
     this.db
       .prepare(
-        `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`
+        `INSERT INTO people (id, name, initials, color, is_me, archived_at, weekly_capacity_hours,
+           working_days, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`
       )
       .run(
         person.id,
@@ -69,15 +74,38 @@ export class PeopleRepository {
         person.initials,
         person.color,
         person.isMe ? 1 : 0,
+        person.weeklyCapacityHours,
+        workingDaysMask(person.workingDays),
         person.at,
         person.at
       )
   }
 
-  update(id: string, fields: { name: string; initials: string; color: string; at: number }): void {
+  update(
+    id: string,
+    fields: {
+      name: string
+      initials: string
+      color: string
+      weeklyCapacityHours: number | null
+      workingDays: number[]
+      at: number
+    }
+  ): void {
     this.db
-      .prepare('UPDATE people SET name = ?, initials = ?, color = ?, updated_at = ? WHERE id = ?')
-      .run(fields.name, fields.initials, fields.color, fields.at, id)
+      .prepare(
+        `UPDATE people SET name = ?, initials = ?, color = ?, weekly_capacity_hours = ?,
+           working_days = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(
+        fields.name,
+        fields.initials,
+        fields.color,
+        fields.weeklyCapacityHours,
+        workingDaysMask(fields.workingDays),
+        fields.at,
+        id
+      )
   }
 
   setArchivedAt(id: string, archivedAt: number | null, at: number): void {
@@ -114,7 +142,18 @@ function toPerson(row: PersonRow): Person {
     color: row.color,
     isMe: row.is_me === 1,
     archivedAt: row.archived_at,
+    weeklyCapacityHours: row.weekly_capacity_hours,
+    workingDays: workingDaysFromMask(row.working_days),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
+}
+
+/** Stored as a bit mask: Monday is bit 0, Sunday bit 6. */
+function workingDaysMask(days: number[]): number {
+  return days.reduce((mask, day) => mask | (1 << (day - 1)), 0)
+}
+
+function workingDaysFromMask(mask: number): number[] {
+  return [1, 2, 3, 4, 5, 6, 7].filter((day) => (mask & (1 << (day - 1))) !== 0)
 }

@@ -14,6 +14,7 @@ import type {
   WorkItemAttachment,
   WorkItemSource,
   CreatePersonInput,
+  UpdatePersonInput,
   CreatePlanningMilestoneInput,
   PlanningLabelDeletion,
   TimeEntry,
@@ -1000,15 +1001,17 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/people',
     description:
-      'List the people work can be assigned to. People are shared by every project; isMe marks the person Nexus treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true.',
-    response: '{ ok: true, value: Array<{ id, name, initials, color, isMe, archivedAt }> }'
+      'List the people work can be assigned to. People are shared by every project; isMe marks the person Nexus treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true. weeklyCapacityHours is the hours a week the person plans to work (null when not set) and workingDays their working days as ISO weekdays (1 Monday to 7 Sunday); the Workload view compares planned work with them.',
+    response:
+      '{ ok: true, value: Array<{ id, name, initials, color, isMe, archivedAt, weeklyCapacityHours: number | null, workingDays: number[] }> }'
   },
   {
     method: 'POST',
     path: '/people',
     description:
       'Add a person. Initials follow the name and the colour comes from the project palette unless you set them.',
-    request: 'JSON body: { name: string, initials?: string (up to 3 letters), color?: "#rrggbb" }.',
+    request:
+      'JSON body: { name: string, initials?: string (up to 3 letters), color?: "#rrggbb", weeklyCapacityHours?: number (0 to 168) | null, workingDays?: number[] (ISO weekdays 1 to 7, at least one; Monday to Friday when left out) }.',
     response: '{ ok: true, value: Person }',
     exampleBody: { name: 'Alex Chen' }
   },
@@ -1016,8 +1019,9 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'PATCH',
     path: '/people/:personId',
     description:
-      'Rename or recolour a person, archive or unarchive them (archived: true or false), or make them you (isMe: true; whoever was you before no longer is). initials: "" goes back to initials from the name.',
-    request: 'JSON body: { name?, initials?, color?, archived?: boolean, isMe?: true }.',
+      'Rename or recolour a person, archive or unarchive them (archived: true or false), or make them you (isMe: true; whoever was you before no longer is), or set their weekly capacity and working days. initials: "" goes back to initials from the name; weeklyCapacityHours: null clears the capacity.',
+    request:
+      'JSON body: { name?, initials?, color?, weeklyCapacityHours?: number (0 to 168) | null, workingDays?: number[] (ISO weekdays 1 to 7, at least one), archived?: boolean, isMe?: true }.',
     response: '{ ok: true, value: Person }',
     exampleBody: { archived: true }
   },
@@ -2587,20 +2591,19 @@ export class AutomationHttpServer {
     if (req.method === 'POST' && !id) {
       value = people.create(body as unknown as CreatePersonInput)
     } else if (req.method === 'PATCH' && id) {
-      const { name, initials, color, archived, isMe } = body
-      if ([name, initials, color, archived, isMe].every((field) => field === undefined))
-        throw new Refusal('Send at least one of: name, initials, color, archived, isMe')
+      const { name, initials, color, weeklyCapacityHours, workingDays, archived, isMe } = body
+      const edits = { name, initials, color, weeklyCapacityHours, workingDays }
+      if ([...Object.values(edits), archived, isMe].every((field) => field === undefined))
+        throw new Refusal(
+          'Send at least one of: name, initials, color, weeklyCapacityHours, workingDays, archived, isMe'
+        )
       if (archived !== undefined && typeof archived !== 'boolean')
         throw new Refusal('archived must be true or false')
       if (isMe !== undefined && isMe !== true)
         throw new Refusal('isMe can only be true: make someone else you to change it')
       people.get(id)
-      if (name !== undefined || initials !== undefined || color !== undefined)
-        value = people.update(id, {
-          name: name as string | undefined,
-          initials: initials as string | undefined,
-          color: color as string | undefined
-        })
+      if (Object.values(edits).some((field) => field !== undefined))
+        value = people.update(id, edits as UpdatePersonInput)
       if (archived === true) value = people.archive(id)
       if (archived === false) value = people.unarchive(id)
       if (isMe === true) value = people.setMe(id)

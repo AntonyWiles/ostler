@@ -81,6 +81,14 @@ export interface AssignedTasksQuery {
   today: string
 }
 
+/** What Workload asks for (`getWorkloadTasks`, R3.2). */
+export interface WorkloadTasksQuery {
+  /** Only these projects; null or absent for every enabled project. */
+  projectIds?: string[] | null
+  /** The last day shown, `YYYY-MM-DD`: tasks starting later are left out. */
+  through: string
+}
+
 export type NeedsYouKind = 'blocked' | 'question' | 'review'
 
 /** Something waiting for the person (`getNeedsYou`). */
