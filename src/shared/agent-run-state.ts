@@ -121,3 +121,18 @@ export function agentRunStateLabel(state: AgentRunState, queuePosition?: number)
       : t('agents:runState.queuedAt', { number: queuePosition + 1 })
   return t(`agents:runState.${state}`)
 }
+
+/**
+ * Whether a run waiting in review offers "Run again with…" (D42): it failed or
+ * was abandoned, so its task went back to the queue while its work waits here.
+ * A rejected run gets the same choice inside Reject.
+ */
+export function runCanRunAgain(session: HarnessSession, task: HarnessTask | undefined): boolean {
+  return (
+    session.status === 'done' &&
+    Boolean(session.workspace) &&
+    task?.status === 'pending' &&
+    !task.claimedBy &&
+    !task.reservedBy
+  )
+}

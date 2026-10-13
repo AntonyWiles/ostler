@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { HarnessSession, HarnessSessionDiff } from '@shared/nexus-api'
+import type { HarnessSession, HarnessSessionDiff, HarnessTask } from '@shared/nexus-api'
+import { runCanRunAgain, sessionOwnsTask } from '@shared/agent-run-state'
 import { DiffStat } from '../../../components/DiffPatch'
 import { Button, useConfirm } from '../../../ui'
 import { RejectWorkForm } from '../../planning/RejectWorkForm'
@@ -17,6 +18,7 @@ export function NeedsYouSection({
   projectId,
   questions,
   reviewSessions,
+  tasks = [],
   busy,
   runHarnessAction,
   openSessionReview
@@ -25,6 +27,8 @@ export function NeedsYouSection({
   /** The inline question panel, or null when no agent is asking. */
   questions: ReactNode
   reviewSessions: HarnessSession[]
+  /** The project's queued tasks, to find each run's task. */
+  tasks?: HarnessTask[]
   busy: boolean
   runHarnessAction: RunAction
   openSessionReview: (sessionId: string) => void
@@ -51,6 +55,7 @@ export function NeedsYouSection({
               key={session.id}
               projectId={projectId}
               session={session}
+              task={tasks.find((task) => sessionOwnsTask(session, task))}
               busy={busy}
               runHarnessAction={runHarnessAction}
               openSessionReview={openSessionReview}
@@ -65,12 +70,14 @@ export function NeedsYouSection({
 function ReviewRow({
   projectId,
   session,
+  task,
   busy,
   runHarnessAction,
   openSessionReview
 }: {
   projectId: string
   session: HarnessSession
+  task: HarnessTask | undefined
   busy: boolean
   runHarnessAction: RunAction
   openSessionReview: (sessionId: string) => void
@@ -78,7 +85,7 @@ function ReviewRow({
   const confirm = useConfirm()
   const [diff, setDiff] = useState<HarnessSessionDiff | null>(null)
   const [diffError, setDiffError] = useState(false)
-  const [rejecting, setRejecting] = useState(false)
+  const [rejecting, setRejecting] = useState<'reject' | 'runAgain' | null>(null)
 
   useEffect(() => {
     if (!session.workspace) return
@@ -152,13 +159,25 @@ function ReviewRow({
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                aria-expanded={rejecting}
-                onClick={() => setRejecting((open) => !open)}
+                aria-expanded={rejecting === 'reject'}
+                onClick={() => setRejecting((open) => (open === 'reject' ? null : 'reject'))}
               >
-                {rejecting
+                {rejecting === 'reject'
                   ? t('agents:needsYouSection.cancelRejection')
                   : t('agents:needsYouSection.reject')}
               </Button>
+              {runCanRunAgain(session, task) && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  aria-expanded={rejecting === 'runAgain'}
+                  title={t('agents:runModel.runAgainWithHint')}
+                  onClick={() => setRejecting((open) => (open === 'runAgain' ? null : 'runAgain'))}
+                >
+                  {t('agents:runModel.runAgainWith')}
+                </Button>
+              )}
               <Button size="sm" variant="danger" disabled={busy} onClick={() => void discard()}>
                 {t('agents:needsYouSection.discardChanges')}
               </Button>
@@ -187,17 +206,22 @@ function ReviewRow({
       </div>
       {rejecting && (
         <RejectWorkForm
+          key={rejecting}
+          projectId={projectId}
           busy={busy}
-          onReject={(reason, disposition) =>
+          runAgain={rejecting === 'runAgain'}
+          initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
+          onReject={(reason, disposition, runAgainWith) =>
             void runHarnessAction(() =>
               window.nexusAPI.rejectHarnessSessionWorkspace(
                 projectId,
                 session.id,
                 reason,
-                disposition
+                disposition,
+                runAgainWith
               )
             ).then((rejected) => {
-              if (rejected) setRejecting(false)
+              if (rejected) setRejecting(null)
             })
           }
         />

@@ -27,6 +27,7 @@ import type { ViewOutput } from '../../navigation/view-props'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { ProjectHeader } from './ProjectHeader'
+import { RunModelDialog } from '../planning/RunModelDialog'
 import { lazyNamed, useLatch } from '../../lib/lazy-named'
 import './ProjectWorkspace.css'
 import { t } from '@shared/i18n'
@@ -531,6 +532,34 @@ function Workspace({
             )
           })()}
       </Suspense>
+      {ws.runModelTarget && (
+        <RunModelDialog
+          projectId={projectId}
+          mode={ws.runModelTarget.kind}
+          taskTitle={
+            ws.runModelTarget.kind === 'queue'
+              ? ws.runModelTarget.item.title
+              : ws.runModelTarget.task.title
+          }
+          initial={
+            ws.runModelTarget.kind === 'change'
+              ? {
+                  model: ws.runModelTarget.task.model ?? '',
+                  effort: ws.runModelTarget.task.effort ?? ''
+                }
+              : { model: '', effort: '' }
+          }
+          busy={ws.busy}
+          onClose={() => ws.setRunModelTarget(null)}
+          onSubmit={(choice) => {
+            const target = ws.runModelTarget
+            if (!target) return
+            ws.setRunModelTarget(null)
+            if (target.kind === 'queue') void ws.queueWorkItem(target.item, choice)
+            else void ws.setTaskRunModel(target.task, choice)
+          }}
+        />
+      )}
       {actions.dialogs}
     </div>
   )

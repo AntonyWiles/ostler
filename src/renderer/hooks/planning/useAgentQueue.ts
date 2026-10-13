@@ -11,9 +11,11 @@ import {
   runnableHarnessTasks as runnableTasksIn,
   waitingHarnessTasks as waitingTasksIn
 } from '@shared/planning/queue'
+import type { AgentRunChoice } from '@shared/agent-model'
 import type {
   HarnessSession,
   HarnessSessionDiff,
+  HarnessTask,
   HarnessTaskRejection,
   PlanningWorkItem,
   Result
@@ -59,6 +61,13 @@ export function useAgentQueue(
    * boolean ticked the confirmation on all of them at once.
    */
   const [handoffCopiedId, setHandoffCopiedId] = useState<string | null>(null)
+  /**
+   * The task whose run model is being chosen (D42): a work item about to be
+   * queued, or a task waiting in the queue. ProjectWorkspace shows the dialog.
+   */
+  const [runModelTarget, setRunModelTarget] = useState<
+    { kind: 'queue'; item: PlanningWorkItem } | { kind: 'change'; task: HarnessTask } | null
+  >(null)
 
   const refreshHarnessState = async (forProjectId = projectId) => {
     const harnessResult = await window.nexusAPI.getHarnessState(forProjectId)
@@ -118,14 +127,18 @@ export function useAgentQueue(
     )
   }
 
-  const queueWorkItem = async (item: PlanningWorkItem) => {
+  const queueWorkItem = async (item: PlanningWorkItem, runChoice?: AgentRunChoice) => {
     // This button is already an explicit human queue action. Using a native
     // confirm dialog made it appear unresponsive when that popup failed to
     // surface on Windows.
     await runBusy(
       t('tasks:useAgentQueue.couldntQueueTaskTry'),
       async () => {
-        const result = await window.nexusAPI.queuePlanningWorkItem(item.projectId, item.id)
+        const result = await window.nexusAPI.queuePlanningWorkItem(
+          item.projectId,
+          item.id,
+          runChoice
+        )
         assertResult(result)
         setWorkItems((current) =>
           current.map((candidate) =>
@@ -137,6 +150,16 @@ export function useAgentQueue(
       { subject: item.id }
     )
   }
+
+  /** Changes the model and effort for a queued task's run; main refuses once it has started. */
+  const setTaskRunModel = async (task: HarnessTask, choice: AgentRunChoice) =>
+    Boolean(
+      await runBusy(t('agents:runModel.couldntChangeModel'), async () => {
+        assertResult(await window.nexusAPI.setHarnessTaskRunModel(projectId, task.id, choice))
+        await refreshHarnessState()
+        return true
+      })
+    )
 
   /**
    * Queues a whole selection in one call. The main process orders the work
@@ -264,10 +287,17 @@ export function useAgentQueue(
    */
   const rejectSelectedSession = (
     reason: string,
-    disposition: HarnessTaskRejection['disposition']
+    disposition: HarnessTaskRejection['disposition'],
+    runAgainWith?: AgentRunChoice
   ) =>
     decideSelectedSession(t('tasks:useAgentQueue.couldntRejectAgentsChanges'), (sessionId) =>
-      window.nexusAPI.rejectHarnessSessionWorkspace(projectId, sessionId, reason, disposition)
+      window.nexusAPI.rejectHarnessSessionWorkspace(
+        projectId,
+        sessionId,
+        reason,
+        disposition,
+        runAgainWith
+      )
     )
 
   const discardSelectedSession = () =>
@@ -347,6 +377,9 @@ export function useAgentQueue(
     queueWaitOf,
     queueWorkItem,
     queueWorkItems,
+    setTaskRunModel,
+    runModelTarget,
+    setRunModelTarget,
     canStartAgent,
     startWorkItemAgent,
     pendingQuestions,

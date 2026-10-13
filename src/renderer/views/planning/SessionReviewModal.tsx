@@ -639,10 +639,18 @@ export function SessionReviewModal({
 
           {rejectOpen && (
             <RejectWorkForm
+              projectId={id}
               busy={harnessBusy}
-              onReject={(reason, disposition) =>
+              initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
+              onReject={(reason, disposition, runAgainWith) =>
                 void runAndClose(() =>
-                  window.nexusAPI.rejectHarnessSessionWorkspace(id, s.id, reason, disposition)
+                  window.nexusAPI.rejectHarnessSessionWorkspace(
+                    id,
+                    s.id,
+                    reason,
+                    disposition,
+                    runAgainWith
+                  )
                 )
               }
             />

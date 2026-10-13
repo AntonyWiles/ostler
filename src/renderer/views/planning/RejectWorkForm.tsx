@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import type { HarnessTaskRejection } from '@shared/nexus-api'
+import type { AgentRunChoice } from '@shared/agent-model'
 import { Button, Radio, RadioGroup, TextArea } from '../../ui'
+import { useAgentModelSettings } from '../../hooks/planning/useAgentModelSettings'
+import { RunModelPicker } from './RunModelPicker'
 import './RejectWorkForm.css'
 import { t } from '@shared/i18n'
 
@@ -15,16 +18,33 @@ const DISPOSITIONS: HarnessTaskRejection['disposition'][] = ['retry', 'rework', 
  * queue with no record of what was wrong -- so the next agent repeated it. This
  * asks for the two things only a human can supply: why, and what should happen
  * to the task now. Nexus routes it accordingly and never decides that itself.
+ *
+ * Sending it back to the queue also chooses the next run's model (D42): opened
+ * as "Run again with…" (`runAgain`), that is the only way the form offers.
  */
 export function RejectWorkForm({
+  projectId,
   busy,
+  runAgain = false,
+  initialChoice = { model: '', effort: '' },
   onReject
 }: {
+  projectId: string
   busy: boolean
-  onReject: (reason: string, disposition: HarnessTaskRejection['disposition']) => void
+  /** Opened from "Run again with…": back in the queue, with a model to choose. */
+  runAgain?: boolean
+  /** The model the task had for its last run. */
+  initialChoice?: AgentRunChoice
+  onReject: (
+    reason: string,
+    disposition: HarnessTaskRejection['disposition'],
+    runAgainWith?: AgentRunChoice
+  ) => void
 }) {
   const [reason, setReason] = useState('')
   const [disposition, setDisposition] = useState<HarnessTaskRejection['disposition']>('retry')
+  const [choice, setChoice] = useState<AgentRunChoice>(initialChoice)
+  const settings = useAgentModelSettings(projectId)
 
   const missing = reason.trim().length === 0
   return (
@@ -37,18 +57,28 @@ export function RejectWorkForm({
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />
-      <RadioGroup legend={t('agents:rejectWorkForm.thenWhatHappensTask')}>
-        {DISPOSITIONS.map((value) => (
-          <Radio
-            key={value}
-            name="reject-disposition"
-            label={t(`agents:rejectWorkForm.disposition.${value}.label`)}
-            hint={t(`agents:rejectWorkForm.disposition.${value}.hint`)}
-            checked={disposition === value}
-            onChange={() => setDisposition(value)}
-          />
-        ))}
-      </RadioGroup>
+      {!runAgain && (
+        <RadioGroup legend={t('agents:rejectWorkForm.thenWhatHappensTask')}>
+          {DISPOSITIONS.map((value) => (
+            <Radio
+              key={value}
+              name="reject-disposition"
+              label={t(`agents:rejectWorkForm.disposition.${value}.label`)}
+              hint={t(`agents:rejectWorkForm.disposition.${value}.hint`)}
+              checked={disposition === value}
+              onChange={() => setDisposition(value)}
+            />
+          ))}
+        </RadioGroup>
+      )}
+      {disposition === 'retry' && settings && (
+        <RunModelPicker
+          settings={settings}
+          label={t('agents:runModel.runAgainModel')}
+          value={choice}
+          onChange={setChoice}
+        />
+      )}
       <div className="reject-work-form__actions">
         <Button
           size="sm"
@@ -56,9 +86,13 @@ export function RejectWorkForm({
           disabled={busy || missing}
           disabledReason={missing ? t('agents:rejectWorkForm.reasonRequiredWholePoint') : undefined}
           title={t('agents:rejectWorkForm.discardsChangesRecordsReason')}
-          onClick={() => onReject(reason, disposition)}
+          onClick={() =>
+            onReject(reason, disposition, disposition === 'retry' && settings ? choice : undefined)
+          }
         >
-          {t('agents:rejectWorkForm.rejectDiscardChanges')}
+          {runAgain
+            ? t('agents:runModel.runAgain')
+            : t('agents:rejectWorkForm.rejectDiscardChanges')}
         </Button>
       </div>
     </div>

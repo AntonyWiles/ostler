@@ -46,6 +46,14 @@ export function taskMenuItems(
           : t('tasks:taskMenu.waitsQueueStartsOwn'),
         onSelect: () => void ws.queueWorkItem(item)
       })
+      // The run's own model (D42); plain Queue uses the project's default.
+      agentItems.push({
+        label: t('agents:runModel.queueWithModel'),
+        icon: Bot,
+        disabled: ws.busy,
+        hint: t('agents:runModel.queueWithModelHint'),
+        onSelect: () => ws.setRunModelTarget({ kind: 'queue', item })
+      })
     }
     const position = ws.queuePositionOf(item)
     if (position === 0) {

@@ -223,6 +223,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
         projectId={projectId}
         questions={ws.pendingQuestions.length > 0 ? <AgentQuestionsPanel ws={ws} /> : null}
         reviewSessions={reviewSessions}
+        tasks={harnessState?.taskQueue}
         busy={busy}
         runHarnessAction={runHarnessAction}
         openSessionReview={setReviewSessionId}
@@ -262,6 +263,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
           persistHarnessQueueOrder={persistQueueOrder}
           openSessionReview={setReviewSessionId}
           openSessionTranscript={ws.setTranscriptSessionId}
+          chooseRunModel={(task) => ws.setRunModelTarget({ kind: 'change', task })}
         />
       ) : (
         <p className="agents-muted">{t('agents:agentsTab.agentQueueIsntAvailable')}</p>

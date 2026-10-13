@@ -2,7 +2,9 @@ import { useState } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Checkbox, Dialog, TextField, useConfirm } from '../../ui'
-import { sessionRunState } from '@shared/agent-run-state'
+import { runCanRunAgain, sessionRunState } from '@shared/agent-run-state'
+import { useAgentModelSettings } from '../../hooks/planning/useAgentModelSettings'
+import { runModelLine } from './RunModelPicker'
 import { AgentRunBadge } from './AgentRunBadge'
 import { Copy } from '../../ui/icons'
 import { AgentReportModal } from './AgentReportModal'
@@ -27,7 +29,8 @@ export function TaskAgentRunSection({
 }) {
   const confirm = useConfirm()
   const [reportOpen, setReportOpen] = useState(false)
-  const [rejectOpen, setRejectOpen] = useState(false)
+  const [rejectOpen, setRejectOpen] = useState<'reject' | 'runAgain' | null>(null)
+  const modelSettings = useAgentModelSettings(ws.projectId)
   const [commitMessage, setCommitMessage] = useState<string | null>(null)
   const session = ws.selectedHarnessSession
   const task = ws.selectedHarnessTask
@@ -93,6 +96,27 @@ export function TaskAgentRunSection({
             <p className="task-drawer__muted">{t('agents:taskAgentRunSection.messageAgentHint')}</p>
           </div>
           <SendGuidanceButton projectId={ws.projectId} session={session} runTitle={item.title} />
+        </div>
+      )}
+
+      {task && runModelLine(task, session, modelSettings) && (
+        <div className="task-drawer__panel task-drawer__panel--row">
+          <div>
+            <strong>{runModelLine(task, session, modelSettings)}</strong>
+            {waitingForAgent && (
+              <p className="task-drawer__muted">{t('agents:runModel.chooseModelHint')}</p>
+            )}
+          </div>
+          {waitingForAgent && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={ws.busy}
+              onClick={() => ws.setRunModelTarget({ kind: 'change', task })}
+            >
+              {t('agents:runModel.change')}
+            </Button>
+          )}
         </div>
       )}
 
@@ -185,11 +209,23 @@ export function TaskAgentRunSection({
                 variant="ghost"
                 disabled={ws.busy}
                 title={t('agents:taskAgentRunSection.sendWorkBackReason')}
-                onClick={() => setRejectOpen((open) => !open)}
+                onClick={() => setRejectOpen((open) => (open === 'reject' ? null : 'reject'))}
               >
-                {rejectOpen
+                {rejectOpen === 'reject'
                   ? t('agents:taskAgentRunSection.cancelRejection')
                   : t('agents:taskAgentRunSection.reject')}
+              </Button>
+            )}
+            {runCanRunAgain(session, task ?? undefined) && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={ws.busy}
+                title={t('agents:runModel.runAgainWithHint')}
+                aria-expanded={rejectOpen === 'runAgain'}
+                onClick={() => setRejectOpen((open) => (open === 'runAgain' ? null : 'runAgain'))}
+              >
+                {t('agents:runModel.runAgainWith')}
               </Button>
             )}
             <Button
@@ -254,10 +290,14 @@ export function TaskAgentRunSection({
           </div>
           {rejectOpen && (
             <RejectWorkForm
+              key={rejectOpen}
+              projectId={ws.projectId}
               busy={ws.busy}
-              onReject={(reason, disposition) => {
-                setRejectOpen(false)
-                void ws.rejectSelectedSession(reason, disposition)
+              runAgain={rejectOpen === 'runAgain'}
+              initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
+              onReject={(reason, disposition, runAgainWith) => {
+                setRejectOpen(null)
+                void ws.rejectSelectedSession(reason, disposition, runAgainWith)
               }}
             />
           )}
