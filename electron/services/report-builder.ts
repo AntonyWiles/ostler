@@ -25,6 +25,7 @@ import { formatIsoDate, isoDaysBetween, parseIsoDate, shiftIsoDate, toIsoDate } 
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { throughputWeekStart } from '@shared/planning/stats'
 import { lastEntryInto, metricsForItem, percentile } from './planning-metrics'
+import { entrySeconds } from '@shared/time/timesheet'
 
 /*
  * The project dashboard's numbers (P6.2), from the same per-task metrics the
@@ -72,6 +73,8 @@ export interface ReportInput {
   people: ReadonlyArray<{ id: string; name: string }>
   estimateUnit: EstimateUnit
   now: number
+  /** The project's time entries (R2.3), for the time logged in range. */
+  timeEntries?: ReadonlyArray<{ startedAt: number; durationSeconds: number | null }>
 }
 
 /** `YYYY-MM-DD` in local time, as every date in Nexus is. */
@@ -248,6 +251,10 @@ export function buildProjectReport(input: ReportInput): ProjectReport {
   const dayIndexOf = new Map(items.map((item, index) => [item.id, index]))
 
   const keyNumbers = buildKeyNumbers(open, finishedInRange, metrics, today)
+  if (input.timeEntries && input.timeEntries.length > 0)
+    keyNumbers.timeLoggedSeconds = input.timeEntries
+      .filter((entry) => entry.startedAt >= windowStart && entry.startedAt <= now)
+      .reduce((sum, entry) => sum + entrySeconds(entry, now), 0)
   const cumulativeFlow = buildCumulativeFlow(items, byDay, dates, window, firstCreated)
   const burnUp = buildBurnUps(input, window, items, byDay, dayIndexOf, dates, input.estimateUnit)
   const throughput = buildThroughput(items, metrics, window, windowStart, firstCreated, now)

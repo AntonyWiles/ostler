@@ -11,8 +11,11 @@ import {
   PanelRightOpen,
   Play,
   Sparkles,
+  Square,
+  Timer,
   Trash2
 } from '../../ui/icons'
+import type { TimerApi } from '../../time/TimerProvider'
 import { t } from '@shared/i18n'
 
 /**
@@ -24,7 +27,8 @@ import { t } from '@shared/i18n'
 export function taskMenuItems(
   item: PlanningWorkItem,
   ws: PlanningWorkspace,
-  features: { agents: boolean; ai: boolean }
+  features: { agents: boolean; ai: boolean },
+  timer?: TimerApi
 ): MenuEntry[] {
   const deletionBlocker = ws.deletionBlocker(item)
   const current = ws.projectedStatus(item)
@@ -80,6 +84,25 @@ export function taskMenuItems(
       icon: PanelRightOpen,
       onSelect: () => ws.openWorkItem(item)
     },
+    // The timer (R2.3): one across Nexus, so starting here stops any other.
+    ...(timer && !item.archivedAt && !item.deletedAt
+      ? [
+          timer.running?.workItemId === item.id
+            ? {
+                label: t('tasks:time.stopTimer'),
+                icon: Square,
+                onSelect: () => void timer.stop()
+              }
+            : {
+                label: t('tasks:time.startTimer'),
+                icon: Timer,
+                hint: timer.running
+                  ? t('tasks:time.stopsTimerOn', { task: timer.running.workItemTitle })
+                  : undefined,
+                onSelect: () => void timer.start(item.projectId, item.id)
+              }
+        ]
+      : []),
     ...(features.ai
       ? [
           {

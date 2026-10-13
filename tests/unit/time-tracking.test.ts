@@ -163,7 +163,8 @@ describe('time entries CSV', () => {
       { projectName: () => 'Shop', personName: () => 'Ann', now: 0 }
     )
     expect(text).toBe(
-      '﻿Date,Project,Task,Person,Duration (hours),Note\r\n' +
+      String.fromCharCode(0xfeff) +
+        'Date,Project,Task,Person,Duration (hours),Note\r\n' +
         '2026-10-12,Shop,Task,Ann,1.5,"a, b"\r\n' +
         '2026-10-13,Shop,Task,Ann,0.25,b\r\n'
     )

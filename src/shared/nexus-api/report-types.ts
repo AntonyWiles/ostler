@@ -32,6 +32,12 @@ export interface ReportKeyNumbers {
   cycleTimeSampleSize: number
   leadTimeMedianMs: number | null
   leadTimeSampleSize: number
+  /**
+   * Seconds of time logged on entries that started in the range (R2.3), a
+   * running timer counted up to now. Left out when the project has no time
+   * entries at all.
+   */
+  timeLoggedSeconds?: number
 }
 
 export interface BurnUpPoint {

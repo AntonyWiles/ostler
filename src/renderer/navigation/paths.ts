@@ -35,6 +35,11 @@ export function searchPath(query?: string, params?: Params): string {
   return withQuery('/search', { q: query, ...params })
 }
 
+/** The Timesheet (R2.3, D35), at the week starting on `week` (`YYYY-MM-DD`), or this week. */
+export function timesheetPath(week?: string): string {
+  return withQuery('/timesheet', { week })
+}
+
 /**
  * A project's workspace. Without a view it opens the project's last view
  * (or Overview). `params` carry a view's own hand-offs, such as the Library's
@@ -64,6 +69,7 @@ export type AppLocation =
   | { kind: 'home' }
   | { kind: 'inbox' }
   | { kind: 'search' }
+  | { kind: 'timesheet' }
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
   | { kind: 'task'; projectId: string; taskId: string }
   | { kind: 'settings'; section: SettingsSectionId | null }
@@ -75,6 +81,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'home') return { kind: 'home' }
   if (parts.length === 1 && parts[0] === 'inbox') return { kind: 'inbox' }
   if (parts.length === 1 && parts[0] === 'search') return { kind: 'search' }
+  if (parts.length === 1 && parts[0] === 'timesheet') return { kind: 'timesheet' }
   if (parts[0] === 'help' && parts.length <= 2) return { kind: 'help', page: parts[1] ?? null }
   if (parts[0] === 'settings' && parts.length <= 2) {
     const section = parts[1] ?? null

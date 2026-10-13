@@ -111,6 +111,8 @@ export {
   Pause,
   Pencil,
   Play,
+  Square,
+  Timer,
   Plug,
   Plus,
   RefreshCw,

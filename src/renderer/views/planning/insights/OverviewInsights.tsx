@@ -15,6 +15,7 @@ import {
 import { useProjectReport } from './useProjectReport'
 import { unitWord } from './report-format'
 import './Insights.css'
+import { formatHours } from '@shared/time/duration'
 import { t } from '@shared/i18n'
 
 /**
@@ -166,7 +167,16 @@ function KeyNumbers({ report }: { report: ProjectReport }) {
         numbers.leadTimeSampleSize === 0
           ? t('views:overviewInsights.nothingFinishedRange')
           : t('views:overviewInsights.addedDone')
-    }
+    },
+    // Time logged in the range (R2.3), once the project has any time entries.
+    ...(numbers.timeLoggedSeconds === undefined
+      ? []
+      : [
+          {
+            label: t('views:overviewInsights.timeLogged'),
+            value: formatHours(numbers.timeLoggedSeconds)
+          }
+        ])
   ]
   return (
     // The group's role sits on a wrapper: on the <dl> itself it would strip

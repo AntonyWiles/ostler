@@ -1,0 +1,163 @@
+/* The Timesheet (R2.3). Tokens only. */
+
+.nexus-timesheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-bg);
+}
+
+.nexus-timesheet__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-400);
+  min-width: 0;
+  padding: 0 var(--space-600) var(--space-500);
+}
+
+.nexus-timesheet__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-300);
+}
+
+.nexus-timesheet__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(calc(var(--space-1200) * 4), 1fr);
+  gap: var(--space-600);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .nexus-timesheet__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.nexus-timesheet__days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-400);
+  min-width: 0;
+}
+
+.nexus-timesheet__day-title,
+.nexus-timesheet__totals-title {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-300);
+  margin: 0 0 var(--space-100);
+  padding-bottom: var(--space-100);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.nexus-timesheet__day-total,
+.nexus-timesheet__length,
+.nexus-timesheet__when {
+  font-variant-numeric: tabular-nums;
+}
+
+.nexus-timesheet__none {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.nexus-timesheet__entries,
+.nexus-timesheet__total-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nexus-timesheet__entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-300);
+  width: 100%;
+  padding: var(--space-150) var(--space-200);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.nexus-timesheet__entry:hover {
+  background: var(--color-surface-hover);
+}
+
+.nexus-timesheet__entry:focus-visible,
+.nexus-timesheet__link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.nexus-timesheet__when,
+.nexus-timesheet__project,
+.nexus-timesheet__note {
+  color: var(--color-text-secondary);
+}
+
+.nexus-timesheet__task {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nexus-timesheet__task,
+.nexus-timesheet__project,
+.nexus-timesheet__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-timesheet__project {
+  font-size: var(--text-caption);
+}
+
+.nexus-timesheet__length {
+  font-weight: var(--weight-medium);
+}
+
+.nexus-timesheet__totals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.nexus-timesheet__total-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-300);
+  padding: var(--space-100) 0;
+}
+
+.nexus-timesheet__total-list li > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-timesheet__link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.nexus-timesheet__link:hover {
+  text-decoration: underline;
+}

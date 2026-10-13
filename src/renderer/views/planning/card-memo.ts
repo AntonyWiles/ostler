@@ -24,6 +24,7 @@ export const CARD_WORKSPACE_INPUTS = [
   'changedSourceWorkItemIds',
   'attachmentCounts',
   'commentCounts',
+  'timeTotals',
   'labelColor',
   'workspaceSlotsFull',
   'projectedStatus',

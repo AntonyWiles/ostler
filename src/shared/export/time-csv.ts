@@ -11,6 +11,8 @@ import { csvRecord } from './task-csv'
  * Timesheet's Export CSV and `GET /time-entries?format=csv`.
  */
 
+const UTF8_BOM = String.fromCharCode(0xfeff)
+
 export const TIME_CSV_HEADERS = ['Date', 'Project', 'Task', 'Person', 'Duration (hours)', 'Note']
 
 export interface TimeCsvContext {
@@ -32,5 +34,5 @@ export function timeEntriesToCsv(entries: readonly TimeEntry[], context: TimeCsv
         entry.note
       ])
     )
-  return `﻿${[csvRecord(TIME_CSV_HEADERS), ...records].join('\r\n')}\r\n`
+  return `${UTF8_BOM}${[csvRecord(TIME_CSV_HEADERS), ...records].join('\r\n')}\r\n`
 }
