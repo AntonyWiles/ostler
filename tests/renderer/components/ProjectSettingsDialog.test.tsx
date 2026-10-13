@@ -105,6 +105,7 @@ describe('ProjectSettingsDialog › Agents › Conventions', () => {
           aiOverrideEnabled: false,
           defaultProvider: '',
           defaultModel: '',
+          defaultEffort: '',
           autoQueueReadyWork: false,
           autoAcceptNoChangeSessions: false,
           autoArchiveDoneAfterDays: 0

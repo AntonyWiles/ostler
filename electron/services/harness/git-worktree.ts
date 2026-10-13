@@ -33,6 +33,7 @@ import {
 import { settleSessionTasks } from './sessions'
 import { stopWorkspaceProcesses } from './workspace-processes'
 import { t } from '@shared/i18n'
+import type { AgentRunChoice } from '@shared/agent-model'
 import { Refusal } from '@shared/refusal'
 import { BRAND } from '@shared/brand'
 import { withErrorDetails } from '@shared/error-details'
@@ -1607,7 +1608,9 @@ export async function rejectSessionWorkspace(
   project: WatchedProject,
   sessionId: string,
   reason: string,
-  disposition: HarnessTaskRejection['disposition']
+  disposition: HarnessTaskRejection['disposition'],
+  /** "Run again with…" (D42): the next run's model and effort, already validated. Retry only. */
+  runAgainWith?: AgentRunChoice
 ): Promise<HarnessSession> {
   const trimmedReason = reason.trim()
   if (!trimmedReason) throw new Refusal(t('errors:gitWorktree.reasonRequiredRejectAgents'))
@@ -1650,6 +1653,12 @@ export async function rejectSessionWorkspace(
     // "Retry" is a decision to run it again, including a task Nexus held
     // because its agent reported a blocker: left held, it never would.
     task.hold = disposition === 'hold'
+    if (disposition === 'retry' && runAgainWith) {
+      if (runAgainWith.model) task.model = runAgainWith.model
+      else delete task.model
+      if (runAgainWith.effort) task.effort = runAgainWith.effort
+      else delete task.effort
+    }
     if (disposition === 'rework') {
       // Back to planning: the queue entry goes away and the work item returns
       // to Ready, where a human can revise it before queuing it again.

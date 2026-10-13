@@ -101,7 +101,14 @@ describe('The Agents view as a control room', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Reject and discard changes' }))
     await waitFor(() =>
-      expect(rejectHarnessSessionWorkspace).toHaveBeenCalledWith('p1', 'r1', 'Wrong file', 'retry')
+      // No next-run model: the agent settings were not read (getConfig is not mocked).
+      expect(rejectHarnessSessionWorkspace).toHaveBeenCalledWith(
+        'p1',
+        'r1',
+        'Wrong file',
+        'retry',
+        undefined
+      )
     )
   })
 

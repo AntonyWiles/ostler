@@ -741,5 +741,39 @@
     "close": "Close",
     "sentDelivered": "Guidance delivered",
     "sentWaiting": "Guidance sent. The agent gets it when it next reads its session."
+  },
+  "runModel": {
+    "model": "Model for this run",
+    "externalChooseOwn": "For the built-in agent. A connected agent chooses its own model.",
+    "default": {
+      "run": "Default ({{model}})",
+      "project": "Project default ({{model}})",
+      "settings": "Same as Settings ({{model}})"
+    },
+    "modelWithEffort": "{{model}}, {{effort}} effort",
+    "chosenByAgent": "Model: chosen by the agent",
+    "ranWith": "Model: {{model}}",
+    "willRunWith": {
+      "run": "Model: {{model}} (this run)",
+      "project": "Model: {{model}} (project default)",
+      "settings": "Model: {{model}} (Settings)"
+    },
+    "queueTitle": "Queue “{{taskTitle}}” for an agent",
+    "changeTitle": "Model for “{{taskTitle}}”",
+    "dialogDescription": "The built-in agent runs this task with the model you choose. It can change while the task waits in the queue, not once the run starts.",
+    "cancel": "Cancel",
+    "queue": "Queue",
+    "save": "Save",
+    "loading": "Reading the agent settings…",
+    "chooseModel": "Choose model for this run…",
+    "chooseModelHint": "Which model and effort the built-in agent uses for this task",
+    "change": "Change…",
+    "queueWithModel": "Queue for agent with model…",
+    "queueWithModelHint": "Choose the built-in agent's model and effort for this run",
+    "couldntChangeModel": "Couldn't change the model for this run. Try again.",
+    "runAgainWith": "Run again with…",
+    "runAgainWithHint": "Discard this run's changes and queue the task again, with another model if you like",
+    "runAgainModel": "Run again with",
+    "runAgain": "Run again"
   }
 }

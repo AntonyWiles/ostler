@@ -1,5 +1,6 @@
 import type { LibraryAttachedBy, LibraryItemKind } from './library-types'
 import type { PlanningPriority } from './planning-types'
+import type { AIEffortLevel, AIEffortSetting } from './ai-types'
 
 // ─── Harness Types ──────────────────────────────────────────────────────────
 
@@ -280,6 +281,10 @@ export interface HarnessEmbeddedRuntime {
   stall?: { since: string; reason: string }
   /** How many times the stall watchdog aborted a stuck call in this session. */
   stallAborts?: number
+  /** The model this run used, fixed when it started (D42). */
+  model?: string
+  /** The effort this run used; absent is the provider's default. */
+  effort?: AIEffortLevel
   /** Best-effort token usage reported by provider/opencode. */
   usage?: {
     inputTokens?: number
@@ -431,6 +436,8 @@ export interface ProjectAutoDispatchConfig {
   aiOverrideEnabled: boolean
   defaultProvider: string
   defaultModel: string
+  /** The effort for `defaultModel` ('' is the provider's default); used only with the override (D42). */
+  defaultEffort: AIEffortSetting
   /**
    * Queue Ready work automatically instead of waiting for someone to press
    * Queue on each card. Work whose dependencies are still open joins the queue
@@ -550,6 +557,14 @@ export interface HarnessTask {
   waitingOnDependencies?: number
   /** Set when the completing agent submitted a completion report. Never present for a still-pending or claimed task. */
   report?: HarnessTaskReport | null
+  /**
+   * The model chosen for this run of the task, for the built-in agent only
+   * (D42). '' or absent uses the project's default, then Settings'. Can change
+   * while the task waits in the queue; fixed once a run takes it.
+   */
+  model?: string
+  /** The effort chosen for this run ('' or absent: the default's effort, see `resolveAgentModel`). */
+  effort?: AIEffortSetting
 }
 
 export interface HarnessSessionCompletionResult {
@@ -674,6 +689,8 @@ export type HarnessEventType =
   | 'task_queued'
   /** An agent filed its completion report for a task (P5.2). */
   | 'task_report_submitted'
+  /** A person chose the model and effort for a queued task's run (R5.2). */
+  | 'task_model_changed'
 
 /** What the guided agent setup checks before agents go on (P7.2). */
 export interface AgentRequirements {

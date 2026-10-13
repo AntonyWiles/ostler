@@ -1,3 +1,4 @@
+import type { AgentRunChoice } from '../agent-model'
 import type { ResolvedSetup } from '../workspace-setup'
 import type {
   AIConnectionDraft,
@@ -313,6 +314,7 @@ export const IPC_CHANNELS = {
   HARNESS_LIST_RECENT_RUNS: 'nexus:harness-list-recent-runs',
   UPDATE_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:update-project-auto-dispatch-config',
   HARNESS_SET_TASK_HOLD: 'nexus:harness-set-task-hold',
+  HARNESS_SET_TASK_RUN_MODEL: 'nexus:harness-set-task-run-model',
   HARNESS_GET_SESSION_TRANSCRIPT: 'nexus:harness-get-session-transcript',
 
   // AI Chat
@@ -731,7 +733,9 @@ export interface NexusAPI {
     projectId: string,
     title: string,
     details: string,
-    priority?: PlanningPriority
+    priority?: PlanningPriority,
+    /** The model and effort for this run (D42); left out, the project's default. */
+    runChoice?: AgentRunChoice
   ): Promise<Result<HarnessTask>>
   updateHarnessTask(
     projectId: string,
@@ -886,6 +890,15 @@ export interface NexusAPI {
   ): Promise<Result<ProjectAutoDispatchConfig>>
   setHarnessTaskHold(projectId: string, taskId: string, hold: boolean): Promise<Result<HarnessTask>>
   /**
+   * The model and effort for a queued task's run (D42); '' is the default.
+   * Refused once a run has taken the task, and checked as Settings checks it.
+   */
+  setHarnessTaskRunModel(
+    projectId: string,
+    taskId: string,
+    choice: AgentRunChoice
+  ): Promise<Result<HarnessTask>>
+  /**
    * Reject an agent's finished work: discards its workspace, records the reason
    * on the task, and routes the task by `disposition` — 'retry' (back in the
    * queue carrying the reason), 'rework' (queue entry cancelled, work item
@@ -896,7 +909,9 @@ export interface NexusAPI {
     projectId: string,
     sessionId: string,
     reason: string,
-    disposition: HarnessTaskRejection['disposition']
+    disposition: HarnessTaskRejection['disposition'],
+    /** "Run again with…": the next run's model and effort, with disposition 'retry' only. */
+    runAgainWith?: AgentRunChoice
   ): Promise<Result<HarnessSession>>
   getHarnessSessionTranscript(
     projectId: string,
@@ -1195,7 +1210,9 @@ export interface NexusAPI {
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,
-    workItemId: string
+    workItemId: string,
+    /** The model and effort for this run (D42); left out, the project's default. */
+    runChoice?: AgentRunChoice
   ): Promise<Result<PlanningHarnessHandoff>>
   /**
    * Queues a whole selection in dependency order, skipping what is not yet

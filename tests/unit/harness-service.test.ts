@@ -1168,6 +1168,26 @@ describe('harness-service.ts session workspaces', () => {
     expect(retried?.details).toContain('[Rejected attempt 1] Run npm install first')
   })
 
+  it('runs a failed run again with another model, carrying the reason (D42)', async () => {
+    const task = service.addTask(project, 'Upgrade the light rig', 'Do it')
+    service.setTaskRunModel(project, task.id, { model: 'claude-haiku-5-5', effort: '' })
+    const session = await service.startEmbeddedSessionForTask(project, task.id)
+    service.failSession(project, session.id, 'Stopped before it finished')
+
+    await service.rejectSessionWorkspace(project, session.id, 'Too hard for Haiku', 'retry', {
+      model: 'claude-opus-5-5',
+      effort: 'high'
+    })
+
+    const retried = service.getState(project).taskQueue.find((item) => item.id === task.id)
+    expect(retried).toMatchObject({
+      status: 'pending',
+      model: 'claude-opus-5-5',
+      effort: 'high'
+    })
+    expect(retried?.details).toContain('[Rejected attempt 1] Too hard for Haiku')
+  })
+
   it('reuses the same worktree path for a new session after the old one is discarded', async () => {
     const first = await service.startSession(project, 'Agent one', 'First task')
     const firstPath = first.workspace!.worktreePath

@@ -1,8 +1,8 @@
-import type { AIProvider } from '@shared/nexus-api'
-import { t } from '@shared/i18n'
+import type { AIProvider } from './nexus-api'
+import { t } from './i18n'
 
 /**
- * Built-in model lists, offered in the setup dialog when a cloud provider
+ * Built-in model lists, offered in the setup dialog and for an agent run (R5.2), when a cloud provider
  * cannot list its own models (P7.1 lists them with LIST_AI_MODELS first).
  */
 

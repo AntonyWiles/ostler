@@ -8,6 +8,7 @@ import type {
   WorkItemAttachment
 } from '@shared/nexus-api'
 import { doneWhenSection } from '@shared/agent-plan-briefing'
+import type { AgentRunChoice } from '@shared/agent-model'
 import { requireProjectFolder } from '@shared/project-folder'
 import { assertDestinationProjectOutput } from './ai-project-boundary'
 import type { HarnessService } from './harness-service'
@@ -27,6 +28,8 @@ export function queueWorkItemForHarness(
     allowUnmetDependencies?: boolean
     /** The work item's agent-visible attachments, listed in the task text. */
     attachments?: WorkItemAttachment[]
+    /** The model and effort for this run (D42), already validated; left out, the default. */
+    runChoice?: AgentRunChoice
   } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   const sourceItem = planning.getWorkItem(workItemId)
@@ -64,6 +67,9 @@ export function queueWorkItemForHarness(
         workItem.id,
         workItem.autoQueue
       )
+  if (options.runChoice) {
+    return { workItem, task: harness.setTaskRunModel(project, task.id, options.runChoice) }
+  }
   return { workItem, task }
 }
 
@@ -77,7 +83,13 @@ export function queueNewTask(
   planning: PlanningService,
   harness: HarnessService,
   project: WatchedProject,
-  input: { title: string; details?: string; priority?: PlanningPriority },
+  input: {
+    title: string
+    details?: string
+    priority?: PlanningPriority
+    /** The model and effort for this run (D42), already validated. */
+    runChoice?: AgentRunChoice
+  },
   actor: PlanningActor
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   // Checked before the work item is created, so a refusal leaves nothing behind.
@@ -93,7 +105,9 @@ export function queueNewTask(
     actor,
     'human'
   )
-  return queueWorkItemForHarness(planning, harness, project, item.id)
+  return queueWorkItemForHarness(planning, harness, project, item.id, {
+    runChoice: input.runChoice
+  })
 }
 
 /**

@@ -5,6 +5,8 @@ import {
   type EstimateUnit,
   type ProjectAiSettings,
   type ProjectAutoDispatchConfig,
+  type AIProvider,
+  type RendererConfig,
   type RendererProject
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
@@ -38,6 +40,8 @@ import {
   AGENT_DEFAULT_MODELS as DEFAULT_MODELS,
   AGENT_PROVIDER_OPTIONS as PROVIDER_OPTIONS
 } from '../views/settings/agent-model-options'
+import { EffortField } from '../views/settings/EffortField'
+import { agentEffortConnection, resolveAgentModel } from '@shared/agent-model'
 import './ProjectSettingsDialog.css'
 import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
@@ -397,6 +401,14 @@ function AgentGroup({
     JSON.stringify(value.harnessCommitRules ?? [], null, 2)
   const [rules, setRules] = useState(rulesText(project))
   const [rulesError, setRulesError] = useState<string | null>(null)
+  // Settings, for the model a project on "Same as Settings" uses and for
+  // checking the project's own effort with its provider as Settings does.
+  const [agentConfig, setAgentConfig] = useState<RendererConfig | null>(null)
+  useEffect(() => {
+    void window.nexusAPI.getConfig().then((result) => {
+      if (result.ok) setAgentConfig(result.value)
+    })
+  }, [])
 
   if (!hasFolder) {
     return (
@@ -473,11 +485,24 @@ function AgentGroup({
           disabled={off}
           onChange={(event) => saveAutoRun({ autoAcceptNoChangeSessions: event.target.checked })}
         />
-        <Switch
-          label={t('projects:projectSettingsDialog.useDifferentAiModel')}
+        {/* The project's default for the built-in agent (D42): a run that
+            chose no model of its own uses this, else Settings › Agents. */}
+        <Select
+          label={t('projects:projectSettingsDialog.agentModel')}
           hint={t('projects:projectSettingsDialog.agentsNormallyUseModel')}
-          checked={autoRun.aiOverrideEnabled}
-          onChange={(event) => saveAutoRun({ aiOverrideEnabled: event.target.checked })}
+          value={autoRun.aiOverrideEnabled ? 'own' : 'same'}
+          options={[
+            {
+              value: 'same',
+              label: agentConfig
+                ? t('projects:projectSettingsDialog.sameAsSettingsModel', {
+                    model: resolveAgentModel(agentConfig).model
+                  })
+                : t('projects:projectSettingsDialog.sameAsSettings')
+            },
+            { value: 'own', label: t('projects:projectSettingsDialog.ownModel') }
+          ]}
+          onChange={(event) => saveAutoRun({ aiOverrideEnabled: event.target.value === 'own' })}
         />
         {autoRun.aiOverrideEnabled && (
           <div className="nexus-project-settings-pair">
@@ -495,9 +520,30 @@ function AgentGroup({
             />
             <ModelField
               value={autoRun.defaultModel}
-              onCommit={(defaultModel) => saveAutoRun({ defaultModel })}
+              onCommit={(defaultModel) => saveAutoRun({ defaultModel, defaultEffort: '' })}
             />
           </div>
+        )}
+        {autoRun.aiOverrideEnabled && autoRun.defaultModel && agentConfig && (
+          <EffortField
+            model={autoRun.defaultModel}
+            cacheKey={`${autoRun.defaultProvider || 'openai'} ${
+              agentEffortConnection(
+                agentConfig,
+                (autoRun.defaultProvider || 'openai') as AIProvider,
+                autoRun.defaultModel
+              ).baseUrl ?? ''
+            }`}
+            draft={agentEffortConnection(
+              agentConfig,
+              (autoRun.defaultProvider || 'openai') as AIProvider,
+              autoRun.defaultModel
+            )}
+            effort={autoRun.defaultEffort}
+            onChange={(defaultEffort) => {
+              if (defaultEffort !== autoRun.defaultEffort) saveAutoRun({ defaultEffort })
+            }}
+          />
         )}
       </Group>
 

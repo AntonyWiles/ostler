@@ -5,6 +5,8 @@ import type {
   PlanningPriority,
   WatchedProject
 } from '@shared/nexus-api'
+import type { AgentRunChoice } from '@shared/agent-model'
+import { t } from '@shared/i18n'
 import type { HarnessContext } from './context'
 import {
   requireTaskPriority,
@@ -100,6 +102,41 @@ export function setTaskAutoContinue(
     updated = task
   })
   if (!updated) throw new Error('Harness task update failed')
+  return { ...updated }
+}
+
+/**
+ * Sets the model and effort for this task's next run (D42), already validated
+ * (`validateAgentRunChoice`). Only while the task waits in the queue: once an
+ * agent has been given it, the run's model is fixed. '' clears a choice back
+ * to the default.
+ */
+export function setTaskRunModel(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  choice: AgentRunChoice
+): HarnessTask {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    const task = state.tasks.find((candidate) => candidate.id === taskId)
+    if (!task) throw new Error('Harness task not found')
+    if (task.status !== 'pending' || task.reservedBy || task.claimedBy) {
+      throw new Error(t('errors:agentRunModel.runStarted'))
+    }
+    if (choice.model) task.model = choice.model
+    else delete task.model
+    if (choice.effort) task.effort = choice.effort
+    else delete task.effort
+    updated = task
+  })
+  if (!updated) throw new Error('Harness task update failed')
+  ctx.recordEvent(
+    project,
+    'task_model_changed',
+    { id: 'human', title: 'human' },
+    `set task ${taskId} model to ${choice.model || 'default'}${choice.effort ? ` (${choice.effort})` : ''}`
+  )
   return { ...updated }
 }
 

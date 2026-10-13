@@ -45,6 +45,9 @@ import {
   Repeat
 } from '../../ui/icons'
 import { AgentRunBadge } from './AgentRunBadge'
+import { RunModelPicker, runModelLine } from './RunModelPicker'
+import { useAgentModelSettings } from '../../hooks/planning/useAgentModelSettings'
+import type { AgentRunChoice } from '@shared/agent-model'
 import './AgentsView.css'
 import { t } from '@shared/i18n'
 
@@ -100,6 +103,8 @@ interface ExecutionQueueSectionProps {
   persistHarnessQueueOrder: (orderedTaskIds: string[]) => Promise<boolean>
   openSessionReview?: (sessionId: string) => void
   openSessionTranscript?: (sessionId: string) => void
+  /** Opens the choice of model for a queued task's run (D42). */
+  chooseRunModel?: (task: HarnessTask) => void
 }
 
 export function ExecutionQueueSection({
@@ -124,12 +129,15 @@ export function ExecutionQueueSection({
   runHarnessAction,
   persistHarnessQueueOrder,
   openSessionReview,
-  openSessionTranscript
+  openSessionTranscript,
+  chooseRunModel
 }: ExecutionQueueSectionProps) {
   const confirm = useConfirm()
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDetails, setTaskDetails] = useState('')
   const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
+  const [taskRunChoice, setTaskRunChoice] = useState<AgentRunChoice>({ model: '', effort: '' })
+  const modelSettings = useAgentModelSettings(id)
   const executionFilter = useSearchFilter({ stage: 'all', priority: 'all', completed: 'hidden' })
   const harnessTaskQuery = executionFilter.query
   const setHarnessTaskQuery = executionFilter.setQuery
@@ -421,6 +429,10 @@ export function ExecutionQueueSection({
             const last = queuePosition === runnableHarnessTasks.length - 1
             const running =
               (task.status === 'pending' && !!task.reservedBy) || task.status === 'claimed'
+            const modelLine =
+              stage === 'cancelled' || stage === 'accepted'
+                ? null
+                : runModelLine(task, session, modelSettings)
 
             const menuEntries: MenuEntry[] = []
             if (first) {
@@ -431,6 +443,14 @@ export function ExecutionQueueSection({
                   : t('agents:executionQueueSection.runsTaskBuiltAgent'),
                 disabled: harnessBusy || workspaceSlotsFull,
                 onSelect: () => void startEmbeddedSession(task.id)
+              })
+            }
+            if (queued && chooseRunModel) {
+              menuEntries.push({
+                label: t('agents:runModel.chooseModel'),
+                hint: t('agents:runModel.chooseModelHint'),
+                disabled: harnessBusy,
+                onSelect: () => chooseRunModel(task)
               })
             }
             if (linkedWork && queued) {
@@ -591,6 +611,7 @@ export function ExecutionQueueSection({
                             : t('agents:executionQueueSection.runByAgent')}
                         </span>
                       )}
+                    {modelLine && <span>{modelLine}</span>}
                     {queued && queuePosition > 0 && (
                       <span>
                         {t('agents:executionQueueSection.tasksAhead', { count: queuePosition })}
@@ -776,17 +797,31 @@ export function ExecutionQueueSection({
             onChange={(event) => setTaskPriority(event.target.value as PlanningPriority)}
             options={PRIORITY_OPTIONS}
           />
+          {modelSettings && (
+            <RunModelPicker
+              settings={modelSettings}
+              value={taskRunChoice}
+              onChange={setTaskRunChoice}
+            />
+          )}
           <Button
             variant="primary"
             disabled={harnessBusy || !taskTitle.trim()}
             onClick={async () => {
               const ok = await runHarnessAction(() =>
-                window.nexusAPI.addHarnessTask(id, taskTitle, taskDetails, taskPriority)
+                window.nexusAPI.addHarnessTask(
+                  id,
+                  taskTitle,
+                  taskDetails,
+                  taskPriority,
+                  taskRunChoice.model || taskRunChoice.effort ? taskRunChoice : undefined
+                )
               )
               if (ok) {
                 setTaskTitle('')
                 setTaskDetails('')
                 setTaskPriority('medium')
+                setTaskRunChoice({ model: '', effort: '' })
               }
             }}
           >

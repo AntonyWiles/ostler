@@ -315,6 +315,22 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       automation.enabled = harness.enabled === true && automation.enabled === true
       config.automationApi = automation
     }
+  },
+  {
+    // A project's own effort for the built-in agent (R5.2, D42). A project
+    // that chose its own model ran it with the provider's default effort,
+    // so every such project starts there.
+    version: 16,
+    name: 'project-agent-effort',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project) || !isRecord(project.autoDispatch)) continue
+        if (!isAIEffortLevel(project.autoDispatch.defaultEffort)) {
+          project.autoDispatch.defaultEffort = ''
+        }
+      }
+    }
   }
 ]
 
@@ -871,6 +887,9 @@ export class ConfigStore {
       aiOverrideEnabled: project.autoDispatch?.aiOverrideEnabled ?? false,
       defaultProvider: project.autoDispatch?.defaultProvider ?? '',
       defaultModel: project.autoDispatch?.defaultModel ?? '',
+      defaultEffort: isAIEffortLevel(project.autoDispatch?.defaultEffort)
+        ? project.autoDispatch.defaultEffort
+        : '',
       autoQueueReadyWork: project.autoDispatch?.autoQueueReadyWork ?? false,
       autoAcceptNoChangeSessions: project.autoDispatch?.autoAcceptNoChangeSessions ?? false,
       autoArchiveDoneAfterDays: project.autoDispatch?.autoArchiveDoneAfterDays ?? 0
@@ -905,6 +924,12 @@ export class ConfigStore {
         updates.defaultModel !== undefined
           ? String(updates.defaultModel).trim()
           : current.defaultModel,
+      defaultEffort:
+        updates.defaultEffort !== undefined
+          ? isAIEffortLevel(updates.defaultEffort)
+            ? updates.defaultEffort
+            : ''
+          : current.defaultEffort,
       autoQueueReadyWork:
         updates.autoQueueReadyWork !== undefined
           ? Boolean(updates.autoQueueReadyWork)

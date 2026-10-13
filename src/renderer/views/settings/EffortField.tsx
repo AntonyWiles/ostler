@@ -9,7 +9,7 @@ import { AI_EFFORT_LEVELS } from '@shared/nexus-api'
 import { Button, Select } from '../../ui'
 import { t } from '@shared/i18n'
 
-function effortLabel(level: AIEffortLevel): string {
+export function effortLabel(level: AIEffortLevel): string {
   switch (level) {
     case 'minimal':
       return t('ai:aiSection.effortLevel_minimal')

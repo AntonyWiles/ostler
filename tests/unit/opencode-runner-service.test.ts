@@ -183,6 +183,7 @@ describe('opencode-runner-service.ts', () => {
       aiOverrideEnabled: false,
       defaultProvider: 'anthropic',
       defaultModel: 'claude-project',
+      defaultEffort: '',
       autoQueueReadyWork: false,
       autoAcceptNoChangeSessions: false,
       autoArchiveDoneAfterDays: 0
@@ -193,14 +194,14 @@ describe('opencode-runner-service.ts', () => {
       modelID: 'gpt-global'
     })
 
-    project.autoDispatch.aiOverrideEnabled = true
+    project.autoDispatch!.aiOverrideEnabled = true
     expect(resolveOpenCodeTarget(config, project)).toMatchObject({
       providerID: 'anthropic',
       modelID: 'claude-project'
     })
   })
 
-  it("takes the agent's own effort with its own model, Nexus AI's otherwise, none on an override", () => {
+  it("takes the agent's own effort with its own model, Nexus AI's otherwise, the project's on an override", () => {
     config.ai = { ...config.ai, provider: 'openai', model: 'gpt-global', effort: 'low' }
     config.harness = { ...config.harness, agentProvider: '', agentModel: '', agentEffort: 'max' }
     expect(resolveOpenCodeTarget(config, project).effort).toBe('low')
@@ -218,12 +219,15 @@ describe('opencode-runner-service.ts', () => {
       aiOverrideEnabled: true,
       defaultProvider: 'openai',
       defaultModel: 'gpt-project',
+      defaultEffort: '',
       autoQueueReadyWork: false,
       autoAcceptNoChangeSessions: false,
       autoArchiveDoneAfterDays: 0
     }
     config.harness = { ...config.harness, agentEffort: 'high' }
     expect(resolveOpenCodeTarget(config, project).effort).toBeUndefined()
+    project.autoDispatch.defaultEffort = 'medium'
+    expect(resolveOpenCodeTarget(config, project).effort).toBe('medium')
   })
 
   it("writes the effort as each AI SDK package's own model option in opencode.json", () => {
@@ -501,6 +505,86 @@ describe('opencode-runner-service.ts', () => {
           init?.method === 'POST' && String(input).endsWith('/session/oc-session-1/message')
       )
     expect(String(messageRequest?.[1]?.body)).not.toContain('House rules')
+    await runner.stop(session.id)
+  })
+
+  it("runs with the run's own model and effort (D42), written into the slot like the global one", async () => {
+    config = {
+      ...config,
+      ai: { ...config.ai, provider: 'anthropic', model: 'claude-sonnet-5-5', effort: '' }
+    }
+    const task = harnessService.addTask(project, 'Fix the bug', 'Do the thing')
+    // Chosen when queued, then changed while it waits: the change is what runs.
+    harnessService.setTaskRunModel(project, task.id, { model: 'claude-opus-5-5', effort: '' })
+    harnessService.setTaskRunModel(project, task.id, {
+      model: 'claude-haiku-5-5',
+      effort: 'low'
+    })
+    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    // Once a run has the task, its model is fixed.
+    expect(() =>
+      harnessService.setTaskRunModel(project, task.id, { model: 'claude-opus-5-5', effort: '' })
+    ).toThrow(/already started/)
+
+    const fetchImpl = fakeFetch([1, 1, 1, 1])
+    const runner = new OpenCodeRunnerService(
+      harnessService,
+      () => config,
+      path.join(tempDir, 'data'),
+      {
+        launch: vi.fn().mockResolvedValue({ pid: 4243 }),
+        fetchImpl,
+        resolveBinary: () => 'C:\\fake\\opencode.exe',
+        killProcess: vi.fn().mockResolvedValue(undefined),
+        choosePort: async () => 42013,
+        pollIntervalMs: 100000,
+        idleStablePolls: 10,
+        maxPolls: 50,
+        healthCheckTimeoutMs: 1000
+      }
+    )
+    harnessService.touchSessionConnection(project, session.id)
+    const claimedTask = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === task.id)!
+    await runner.start(project, session, claimedTask)
+
+    const slotPath = session.workspace!.worktreePath
+    const configDir = path.join(
+      path.dirname(path.dirname(slotPath)),
+      'runtime',
+      path.basename(slotPath),
+      'opencode-home',
+      'config',
+      'opencode'
+    )
+    const slotConfig = JSON.parse(
+      fs.readFileSync(path.join(configDir, 'opencode.json'), 'utf8')
+    ) as Record<string, unknown>
+    // The same block the global model's effort writes, and no new top-level key.
+    expect(slotConfig.provider).toEqual({
+      anthropic: { models: { 'claude-haiku-5-5': { options: { effort: 'low' } } } }
+    })
+    expect(Object.keys(slotConfig).sort()).toEqual([
+      'instructions',
+      'permission',
+      'plugin',
+      'provider'
+    ])
+    const messageRequest = vi
+      .mocked(fetchImpl)
+      .mock.calls.find(
+        ([input, init]) =>
+          init?.method === 'POST' && String(input).endsWith('/session/oc-session-1/message')
+      )
+    expect(JSON.parse(String(messageRequest?.[1]?.body))).toMatchObject({
+      providerID: 'anthropic',
+      modelID: 'claude-haiku-5-5'
+    })
+    const running = harnessService
+      .getState(project)
+      .activeSessions.find((candidate) => candidate.id === session.id)
+    expect(running?.embeddedRuntime).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' })
     await runner.stop(session.id)
   })
 

@@ -100,6 +100,7 @@ import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-
 import { t } from '@shared/i18n'
 import { agentRunStateLabel, sessionRunState } from '@shared/agent-run-state'
 import { sendToWindow } from '../services/send-to-window'
+import type { AgentRunChoice } from '@shared/agent-model'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -896,7 +897,7 @@ function notifyHarnessState(project: WatchedProject): void {
 function queueWorkItemForHarness(
   project: WatchedProject,
   workItemId: string,
-  options: { allowUnmetDependencies?: boolean } = {}
+  options: { allowUnmetDependencies?: boolean; runChoice?: AgentRunChoice } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   return queueWorkItemForHarnessService(planningService, harnessService, project, workItemId, {
     ...options,
@@ -1475,6 +1476,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   automationHttpServer.mcpVersion = app.getVersion()
   automationHttpServer.agentsOn = () => configStore.get().harness.enabled
+  automationHttpServer.getConfig = () => configStore.get()
 
   projectRuntimeController = new ProjectRuntimeController({
     getConfig: () => configStore.get(),

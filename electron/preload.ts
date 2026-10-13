@@ -110,8 +110,15 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_EMBEDDED_SESSION, projectId, taskId),
   updateHarnessSession: (projectId, sessionId, note, done) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_SESSION, projectId, sessionId, note, done),
-  addHarnessTask: (projectId, title, details, priority) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ADD_TASK, projectId, title, details, priority),
+  addHarnessTask: (projectId, title, details, priority, runChoice) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.HARNESS_ADD_TASK,
+      projectId,
+      title,
+      details,
+      priority,
+      runChoice
+    ),
   updateHarnessTask: (projectId, taskId, action, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_TASK, projectId, taskId, action, sessionId),
   setHarnessFilePresence: (projectId, relativePath, sessionId, type) =>
@@ -211,13 +218,14 @@ const api: NexusAPI = {
     ),
   discardHarnessSessionWorkspace: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, projectId, sessionId),
-  rejectHarnessSessionWorkspace: (projectId, sessionId, reason, disposition) =>
+  rejectHarnessSessionWorkspace: (projectId, sessionId, reason, disposition, runAgainWith) =>
     ipcRenderer.invoke(
       IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
       projectId,
       sessionId,
       reason,
-      disposition
+      disposition,
+      runAgainWith
     ),
   prepareHarnessMergeReview: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, projectId, sessionId),
@@ -232,6 +240,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT_AUTO_DISPATCH_CONFIG, projectId, updates),
   setHarnessTaskHold: (projectId, taskId, hold) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_HOLD, projectId, taskId, hold),
+  setHarnessTaskRunModel: (projectId, taskId, choice) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_RUN_MODEL, projectId, taskId, choice),
   getHarnessSessionTranscript: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_TRANSCRIPT, projectId, sessionId),
 
@@ -454,8 +464,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_DEFAULT_SAVED_VIEW, projectId, viewType),
   setDefaultSavedView: (projectId, viewType, config) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_DEFAULT_SAVED_VIEW, projectId, viewType, config),
-  queuePlanningWorkItem: (projectId, workItemId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId),
+  queuePlanningWorkItem: (projectId, workItemId, runChoice) =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId, runChoice),
   queuePlanningWorkItems: (projectId, workItemIds) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS, projectId, workItemIds),
   copyPlanningAgentHandoff: (projectId, workItemId) =>

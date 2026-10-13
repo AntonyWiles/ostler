@@ -668,4 +668,73 @@ describe('config migrations', () => {
       expect(onDisk().automationApi).toEqual({ enabled: false, port: 9101 })
     })
   })
+
+  describe('project agent effort (version 16)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 16)!
+    const migrate = (projects: unknown) => {
+      const raw: Record<string, unknown> = { projects }
+      migration().up(raw, { newInstall: false })
+      return raw.projects
+    }
+
+    // A project on its own model ran it with the provider default effort, and
+    // keeps doing so; a valid level already there is kept.
+    it('gives every project with agent settings the provider default effort', () => {
+      expect(
+        migrate([
+          { id: 'a', autoDispatch: { aiOverrideEnabled: true, defaultModel: 'gpt-5' } },
+          { id: 'b', autoDispatch: { defaultEffort: 'high' } },
+          { id: 'c', autoDispatch: { defaultEffort: 'turbo' } },
+          { id: 'd' }
+        ])
+      ).toEqual([
+        {
+          id: 'a',
+          autoDispatch: { aiOverrideEnabled: true, defaultModel: 'gpt-5', defaultEffort: '' }
+        },
+        { id: 'b', autoDispatch: { defaultEffort: 'high' } },
+        { id: 'c', autoDispatch: { defaultEffort: '' } },
+        { id: 'd' }
+      ])
+    })
+
+    it('leaves a config without projects alone', () => {
+      expect(migrate(undefined)).toBeUndefined()
+    })
+
+    it('upgrades a version 15 config on load', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 15,
+          projects: [
+            {
+              id: 'p1',
+              name: 'Garden',
+              path: null,
+              autoDispatch: {
+                projectId: 'p1',
+                enabled: false,
+                maxConcurrentEmbeddedSessions: 0,
+                aiOverrideEnabled: true,
+                defaultProvider: 'anthropic',
+                defaultModel: 'claude-haiku-5-5'
+              }
+            }
+          ]
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
+      expect(store.getProjectAutoDispatchConfig('p1')).toMatchObject({
+        defaultModel: 'claude-haiku-5-5',
+        defaultEffort: ''
+      })
+      expect(onDisk().projects[0].autoDispatch.defaultEffort).toBe('')
+      store.updateProjectAutoDispatchConfig('p1', { defaultEffort: 'low' })
+      expect(new ConfigStore(configPath).getProjectAutoDispatchConfig('p1').defaultEffort).toBe(
+        'low'
+      )
+    })
+  })
 })

@@ -42,6 +42,7 @@ import type {
 import type { HarnessService } from './harness-service'
 import { GuidanceRefusal } from './harness/guidance'
 import { t } from '@shared/i18n'
+import { resolveAgentModel, type AgentRunChoice } from '@shared/agent-model'
 import { isSandboxSupported } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
 import {
@@ -140,32 +141,21 @@ export function embeddedFailureNote(error: unknown): string {
 
 export function resolveOpenCodeTarget(
   config: NexusConfig,
-  project: WatchedProject
+  project: WatchedProject,
+  run?: Partial<AgentRunChoice> | null
 ): {
   providerID: string
   modelID: string
   provider: NexusConfig['ai']['provider']
-  /** The agent's effort: its own when it has its own model, else Nexus AI's; none for a project override. */
+  /** The run's effort, in D42's order (`resolveAgentModel`); none is the provider's default. */
   effort?: AIEffortLevel
 } {
-  // A project's own override wins; then the built-in agent's choice in
-  // Settings › Agents; then Nexus AI's ("Same as Nexus AI").
-  const override = project.autoDispatch
-  const agent = config.harness
-  const provider =
-    override?.aiOverrideEnabled && override.defaultProvider
-      ? (override.defaultProvider as NexusConfig['ai']['provider'])
-      : agent.agentProvider
-        ? (agent.agentProvider as NexusConfig['ai']['provider'])
-        : config.ai.provider
-  const model =
-    override?.aiOverrideEnabled && override.defaultModel
-      ? override.defaultModel
-      : agent.agentModel || config.ai.model
-  // A project override's model was never checked for effort, so it gets none.
-  const effort = override?.aiOverrideEnabled
-    ? undefined
-    : (agent.agentModel ? agent.agentEffort : config.ai.effort) || undefined
+  // The run's own choice, then the project's default, then Settings › Agents
+  // (whose "Same as Nexus AI" uses Nexus AI's) -- D42, one rule for every run.
+  const resolved = resolveAgentModel(config, project.autoDispatch, run)
+  const provider = resolved.provider
+  const model = resolved.model
+  const effort = resolved.effort || undefined
 
   switch (provider) {
     case 'openai':
@@ -564,6 +554,8 @@ type SessionOutcomeSubject = Pick<
 
 interface RunningEmbeddedSession {
   project: WatchedProject
+  /** The provider and model this run started with; every later turn uses the same. */
+  target: { providerID: string; modelID: string; effort?: AIEffortLevel }
   sessionId: string
   taskId: string | null
   pid: number
@@ -1570,7 +1562,9 @@ export class OpenCodeRunnerService {
     )
 
     const config = this.getConfig()
-    const target = resolveOpenCodeTarget(config, project)
+    // The run's model is fixed here, at start (D42): a change to the task,
+    // the project or Settings afterwards never reaches this run.
+    const target = resolveOpenCodeTarget(config, project, task)
 
     // Inject Nexus Plugin and Question Tool into the slot
     try {
@@ -1769,7 +1763,9 @@ export class OpenCodeRunnerService {
         kind: 'opencode',
         version: OPENCODE_VERSION,
         processPort: port,
-        openCodeSessionId
+        openCodeSessionId,
+        model: target.modelID,
+        ...(target.effort ? { effort: target.effort } : {})
       })
 
       const config = this.getConfig()
@@ -1778,6 +1774,7 @@ export class OpenCodeRunnerService {
 
       const running: RunningEmbeddedSession = {
         project,
+        target,
         sessionId: session.id,
         taskId: task.id,
         pid,
@@ -1924,6 +1921,8 @@ ${serverLog}`,
         version: OPENCODE_VERSION,
         processPort: running.port,
         openCodeSessionId: running.openCodeSessionId,
+        model: running.target.modelID,
+        ...(running.target.effort ? { effort: running.target.effort } : {}),
         toolCallCount: running.toolCallCount,
         turnCount: running.turnCount,
         modelResponded: running.modelResponded,
@@ -2646,7 +2645,7 @@ ${serverLog}`,
     return {
       baseUrl: `http://127.0.0.1:${running.port}`,
       authHeader: `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`,
-      target: resolveOpenCodeTarget(this.getConfig(), running.project)
+      target: running.target
     }
   }
 

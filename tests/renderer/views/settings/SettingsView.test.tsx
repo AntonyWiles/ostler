@@ -11,7 +11,7 @@ import type {
 import { SettingsView } from '@renderer/views/SettingsView'
 import { FeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { getModelOptions } from '@renderer/views/settings/model-options'
+import { getModelOptions } from '@shared/model-options'
 import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
 
 const nexus = vi.hoisted(() => ({ projects: [] as RendererProject[] }))

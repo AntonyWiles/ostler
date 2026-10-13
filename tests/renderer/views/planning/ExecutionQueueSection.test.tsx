@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest'
 import { ExecutionQueueSection } from '@renderer/views/planning/ExecutionQueueSection'
 import type { HarnessProjectState, HarnessSession, HarnessTask } from '@shared/nexus-api'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { RENDERER_DEFAULT_CONFIG, installNexusApi } from '../../fixtures/nexus-api'
 import { ConfirmProvider } from '@renderer/ui'
 
 function task(id: string, title: string, status: HarnessTask['status']): HarnessTask {
@@ -276,5 +276,89 @@ describe('ExecutionQueueSection row actions', () => {
     fireEvent.click(earlier)
     expect(nudgeHarnessTask).toHaveBeenCalledWith('t2', -1)
     expect(within(order).getByRole('button', { name: 'Move Second run later' })).toBeDisabled()
+  })
+})
+
+describe('ExecutionQueueSection run models (D42)', () => {
+  function renderWithSettings(tasks: HarnessTask[], sessions: HarnessSession[] = []) {
+    installNexusApi({
+      getConfig: async () => ({
+        ok: true,
+        value: {
+          ...RENDERER_DEFAULT_CONFIG,
+          ai: { ...RENDERER_DEFAULT_CONFIG.ai, provider: 'anthropic', model: 'claude-sonnet-5-5' }
+        }
+      }),
+      getProjectAutoDispatchConfig: async () => ({
+        ok: true,
+        value: {
+          projectId: 'p1',
+          enabled: false,
+          maxConcurrentEmbeddedSessions: 0,
+          aiOverrideEnabled: true,
+          defaultProvider: 'anthropic',
+          defaultModel: 'claude-opus-5-5',
+          defaultEffort: '',
+          autoQueueReadyWork: false,
+          autoAcceptNoChangeSessions: false,
+          autoArchiveDoneAfterDays: 0
+        }
+      })
+    })
+    const chooseRunModel = vi.fn()
+    render(
+      <ConfirmProvider>
+        <ExecutionQueueSection
+          id="p1"
+          harnessState={harnessState(tasks, sessions)}
+          reviewSessions={[]}
+          runnableHarnessTasks={tasks.filter((t) => t.status === 'pending' && !t.reservedBy)}
+          workspaceSlotsFull={false}
+          planningWorkItems={[]}
+          planningMilestones={[]}
+          harnessBusy={false}
+          openPlanningTask={vi.fn()}
+          copyPlanningTaskHandoff={vi.fn()}
+          startSandboxedSession={vi.fn()}
+          startEmbeddedSession={vi.fn()}
+          nudgeHarnessTask={vi.fn()}
+          toggleHarnessTaskAutoContinue={vi.fn()}
+          changeHarnessTaskPriority={vi.fn()}
+          cancelHarnessTask={vi.fn()}
+          resumeSessionPrompt={vi.fn()}
+          runHarnessAction={vi.fn()}
+          persistHarnessQueueOrder={vi.fn()}
+          chooseRunModel={chooseRunModel}
+        />
+      </ConfirmProvider>
+    )
+    return chooseRunModel
+  }
+
+  it("names a queued task's model: its own, else the project default", async () => {
+    renderWithSettings([
+      { ...task('t1', 'Rename a file', 'pending'), model: 'claude-haiku-5-5', effort: 'low' },
+      task('t2', 'Build the feature', 'pending')
+    ])
+    expect(await screen.findByText('Model: claude-haiku-5-5, Low effort (this run)')).toBeTruthy()
+    expect(screen.getByText('Model: claude-opus-5-5 (project default)')).toBeTruthy()
+  })
+
+  it('says an external agent chooses its own model, and names what an embedded run used', async () => {
+    const external = { ...session('s1', 'Connected agent'), provenance: 'external' as const }
+    const embedded = {
+      ...session('s2', 'Built-in agent'),
+      taskId: 't2',
+      embeddedRuntime: { kind: 'opencode', model: 'claude-haiku-5-5' }
+    } as unknown as HarnessSession
+    renderWithSettings(
+      [
+        { ...task('t1', 'External work', 'claimed'), claimedBy: 's1' },
+        { ...task('t2', 'Embedded work', 'claimed'), claimedBy: 's2' }
+      ],
+      [{ ...external, taskId: 't1' } as HarnessSession, embedded]
+    )
+    expect(await screen.findByText('Model: chosen by the agent')).toBeTruthy()
+    expect(screen.getByText('Model: claude-haiku-5-5')).toBeTruthy()
   })
 })
