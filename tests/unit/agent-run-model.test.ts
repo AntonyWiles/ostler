@@ -13,7 +13,8 @@ const config: NexusConfig = {
 }
 const project = { id: 'project-1', name: 'Garden' } as WatchedProject
 // What the provider says the model takes, as the Settings Effort field asks it.
-const effortSupport = vi.fn<EffortSupportCheck>(async () => ({
+const effortSupport = vi.fn<EffortSupportCheck>(async (draft) => ({
+  model: draft.model ?? '',
   levels: ['low', 'high'],
   source: 'listing'
 }))

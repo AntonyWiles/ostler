@@ -19,7 +19,7 @@ import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
 // Settings does. Here the provider says: low and high, never anything else.
 vi.mock('../../electron/services/ai-access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../electron/services/ai-access')>()),
-  aiModelEffortSupport: async () => ({ levels: ['low', 'high'], source: 'listing' })
+  aiModelEffortSupport: async () => ({ model: '', levels: ['low', 'high'], source: 'listing' })
 }))
 
 const PORT = 18935
