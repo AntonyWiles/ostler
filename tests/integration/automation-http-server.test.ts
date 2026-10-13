@@ -1970,6 +1970,90 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       error: 'Saved view not found'
     })
   })
+
+  it('lists, creates, updates, deletes and restores time entries (R2.3)', async () => {
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    for (const [method, route] of [
+      ['GET', '/time-entries'],
+      ['GET', '/time-entries/:entryId'],
+      ['POST', '/time-entries'],
+      ['PATCH', '/time-entries/:entryId'],
+      ['DELETE', '/time-entries/:entryId'],
+      ['POST', '/time-entries/restore'],
+      ['GET', '/timer'],
+      ['POST', '/timer/start'],
+      ['POST', '/timer/stop']
+    ])
+      expect(help.value.routes.some((r) => r.method === method && r.path === route)).toBe(true)
+
+    type Entry = { id: string; durationSeconds: number | null; note: string; startedAt: number }
+    const task = await call<{ id: string }>('POST', '/work-items', { title: 'Timed' })
+    const created = await call<Entry>('POST', '/time-entries', {
+      workItemId: task.value.id,
+      startedAt: '2026-10-12T09:30',
+      duration: '1h 30m',
+      note: 'Call'
+    })
+    expect(created.status).toBe(200)
+    expect(created.value).toMatchObject({ durationSeconds: 5400, note: 'Call', source: 'manual' })
+    expect(created.value.startedAt).toBe(new Date(2026, 9, 12, 9, 30).getTime())
+
+    expect(
+      await call('POST', '/time-entries', {
+        workItemId: task.value.id,
+        startedAt: Date.now(),
+        duration: 'later'
+      })
+    ).toMatchObject({ status: 400, error: expect.stringContaining('1h 30m') })
+
+    const patched = await call<Entry>('PATCH', `/time-entries/${created.value.id}`, {
+      durationSeconds: 600
+    })
+    expect(patched.value.durationSeconds).toBe(600)
+    expect(
+      (await call<Entry[]>('GET', '/time-entries?from=2026-10-12&to=2026-10-12')).value
+    ).toHaveLength(1)
+    expect((await call<Entry[]>('GET', '/time-entries?from=2026-10-13')).value).toHaveLength(0)
+    expect((await call<Entry>('GET', `/time-entries/${created.value.id}`)).value.id).toBe(
+      created.value.id
+    )
+
+    const csv = await fetch(
+      `http://127.0.0.1:${ESSENTIALS_PORT}/automation/${project.id}/time-entries?format=csv`,
+      { headers: { Authorization: `Bearer ${project.automationToken}` } }
+    )
+    expect(csv.headers.get('content-type')).toContain('text/csv')
+    expect(await csv.text()).toContain('2026-10-12,Essentials,Timed,')
+
+    const deleted = await call<Entry>('DELETE', `/time-entries/${created.value.id}`)
+    expect((await call<Entry[]>('GET', '/time-entries')).value).toHaveLength(0)
+    await call('POST', '/time-entries/restore', deleted.value)
+    expect((await call<Entry[]>('GET', '/time-entries')).value).toHaveLength(1)
+  })
+
+  it('starts and stops the one timer (R2.3)', async () => {
+    type Entry = { id: string; workItemId: string; durationSeconds: number | null }
+    const a = await call<{ id: string }>('POST', '/work-items', { title: 'A' })
+    const b = await call<{ id: string }>('POST', '/work-items', { title: 'B' })
+    const first = await call<{ started: Entry; stopped: Entry | null }>('POST', '/timer/start', {
+      workItemId: a.value.id
+    })
+    expect(first.value.stopped).toBeNull()
+    expect((await call<{ running: Entry | null }>('GET', '/timer')).value.running?.workItemId).toBe(
+      a.value.id
+    )
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    const second = await call<{ started: Entry; stopped: Entry | null }>('POST', '/timer/start', {
+      workItemId: b.value.id
+    })
+    expect(second.value.stopped?.workItemId).toBe(a.value.id)
+    const stopped = await call<Entry | null>('POST', '/timer/stop')
+    expect(stopped.value?.workItemId).toBe(b.value.id)
+    expect((await call<{ running: Entry | null }>('GET', '/timer')).value.running).toBeNull()
+    expect(await call('POST', '/timer/start', { workItemId: 'nope' })).toMatchObject({
+      status: 400
+    })
+  })
 })
 
 describe('automation-http-server.ts comment and activity routes (P5.2)', () => {

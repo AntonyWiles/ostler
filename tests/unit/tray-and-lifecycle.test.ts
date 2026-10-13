@@ -8,6 +8,18 @@ const labels = (items: ReturnType<typeof buildTrayMenu>) =>
   items.map((item) => ('label' in item ? item.label : '—'))
 
 describe('buildTrayMenu', () => {
+  it('offers Stop timer, naming the task, first while a timer runs (R2.3)', () => {
+    const items = buildTrayMenu({
+      unread: 0,
+      aiOn: false,
+      remindersPausedUntil: null,
+      time,
+      timerTask: 'Write the brief'
+    })
+    expect(items[0]).toEqual({ label: 'Stop timer: Write the brief', action: 'stop-timer' })
+    expect(labels(items)[1]).toBe('—')
+  })
+
   it('holds Open, Quick add, Inbox with its count, Pause reminders, Stop all AI and Quit', () => {
     expect(
       labels(buildTrayMenu({ unread: 3, aiOn: true, remindersPausedUntil: null, time }))
