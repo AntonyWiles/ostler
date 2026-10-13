@@ -202,7 +202,9 @@
     "parentLoop": "Making it a subtask of “{{ref}}” would go round in a loop, so it comes in as a task of its own",
     "parentTooDeep": "Subtasks nest at most three levels, so it comes in as a task of its own, not under “{{ref}}”",
     "waitsOnNotSibling": "A subtask waits only on tasks under the same parent, so the link with “{{title}}” is left out",
-    "waitsOnLoop": "Waiting on “{{title}}” would go round in a loop, so that link is left out"
+    "waitsOnLoop": "Waiting on “{{title}}” would go round in a loop, so that link is left out",
+    "iteration": "Iteration",
+    "noSuchIteration": "The project has no iteration named “{{name}}”, so this task is left out of any iteration."
   },
   "trelloImport": {
     "notTrelloBoardExport": "This is not a Trello board export: it has no lists and cards",
@@ -261,7 +263,8 @@
     "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice",
     "timeStartInvalid": "{{path}}.startedAt must be a date and time",
     "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week",
-    "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address"
+    "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address",
+    "mustCount": "{{path}} must be a whole number of 0 or more"
   },
   "calendarFile": {
     "project": "Project: {{name}}",

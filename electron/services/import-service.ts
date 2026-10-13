@@ -367,6 +367,7 @@ export class ImportService {
     return {
       milestones: this.deps.planning.listMilestones(projectId).map((milestone) => milestone.name),
       people,
+      iterations: this.deps.planning.iterations.list(projectId).map((iteration) => iteration.name),
       fields: this.deps.planning.listFields(projectId),
       columns: this.deps.planning.columns.get(projectId)
     }
@@ -610,6 +611,12 @@ export class ImportService {
         milestones.set(key, planning.createMilestone(projectId, { name }).id)
       return milestones.get(key)!
     }
+    // Iterations (R6.1) by name, any case; a name the project has none of is left out.
+    const iterations = new Map(
+      planning.iterations
+        .list(projectId)
+        .map((iteration) => [iteration.name.toLowerCase(), iteration.id])
+    )
     // Custom fields (R2.2): the new ones first, so their options exist for the values.
     const fields = new Map(planning.listFields(projectId).map((field) => [field.id, field]))
     for (const field of plan.newFields ?? []) {
@@ -662,6 +669,9 @@ export class ImportService {
           assigneeId: task.assigneeName ? people.resolve(task.assigneeName) : null,
           estimate: task.estimate,
           milestoneId: task.milestoneName ? milestoneId(task.milestoneName) : null,
+          iterationId: task.iterationName
+            ? (iterations.get(task.iterationName.toLowerCase()) ?? null)
+            : null,
           fieldValues: fieldValuesOf(task.fieldTexts),
           parentWorkItemId: task.parentLine !== undefined ? createdId(task.parentLine) : null,
           dependencyIds: (task.waitsOnLines ?? []).map(createdId)

@@ -34,6 +34,7 @@ import {
   type PackageLibraryItem,
   type PackageField,
   type PackageFieldValue,
+  type PackageIteration,
   type PackageTask,
   type PackageTimeEntry,
   type PackageGithubLink,
@@ -253,6 +254,28 @@ export class ProjectPackageService {
       milestoneIds.set(milestone.ref, created.id)
     }
 
+    // Iterations (R6.1). One that overlaps an iteration the project has already
+    // is left out, and its tasks join none.
+    const iterationIds = new Map<string, string>()
+    for (const iteration of pkg.iterations ?? []) {
+      const startDate = day(iteration.startDate)
+      const endDate = day(iteration.endDate)
+      if (!startDate || !endDate) continue
+      try {
+        const created = planning.iterations.importIteration(projectId, {
+          name: iteration.name,
+          startDate,
+          endDate,
+          goal: iteration.goal,
+          status: iteration.status,
+          summary: iteration.summary ? { ...iteration.summary, carriedToIterationId: null } : null
+        })
+        iterationIds.set(iteration.ref, created.id)
+      } catch {
+        // Overlap or a second active one: the project's own iterations win.
+      }
+    }
+
     // Custom fields (R2.2): a field named like one the project has already is reused.
     const fieldIds = new Map<string, PlanningFieldDefinition>()
     const optionIds = new Map<string, string>()
@@ -319,6 +342,7 @@ export class ProjectPackageService {
           estimate: task.estimate,
           milestoneId: task.milestoneRef ? milestoneIds.get(task.milestoneRef)! : null,
           parentWorkItemId: task.parentRef ? taskIds.get(task.parentRef)! : null,
+          iterationId: task.iterationRef ? (iterationIds.get(task.iterationRef) ?? null) : null,
           fieldValues: fieldValuesOf(task)
         },
         actor,
@@ -550,6 +574,37 @@ export class ProjectPackageService {
           })
       : []
 
+    // Iterations (R6.1): a template keeps the unfinished ones, as planned.
+    const iterationRefs = new Map<string, string>()
+    const iterations: PackageIteration[] = include.milestones
+      ? planning.iterations
+          .list(projectId)
+          .filter((iteration) => !template || iteration.status !== 'finished')
+          .map((iteration, index) => {
+            const ref = `i${index + 1}`
+            iterationRefs.set(iteration.id, ref)
+            const summary = iteration.summary
+            return {
+              ref,
+              name: iteration.name,
+              startDate: day(iteration.startDate)!,
+              endDate: day(iteration.endDate)!,
+              goal: iteration.goal,
+              status: template ? 'planned' : iteration.status,
+              summary:
+                !template && summary
+                  ? {
+                      doneCount: summary.doneCount,
+                      doneEstimate: summary.doneEstimate,
+                      carriedCount: summary.carriedCount,
+                      carriedEstimate: summary.carriedEstimate,
+                      carryOver: summary.carryOver
+                    }
+                  : null
+            }
+          })
+      : []
+
     const items = include.tasks
       ? // In the manual order (D31), which the file keeps.
         planning.listWorkItems(projectId)
@@ -607,7 +662,9 @@ export class ProjectPackageService {
         day
       })
       const fieldValues = packageValues(item)
-      return fieldValues ? { ...task, fieldValues } : task
+      const iterationRef = item.iterationId ? iterationRefs.get(item.iterationId) : undefined
+      const withIteration = iterationRef ? { ...task, iterationRef } : task
+      return fieldValues ? { ...withIteration, fieldValues } : withIteration
     })
 
     const comments = include.comments
@@ -746,6 +803,7 @@ export class ProjectPackageService {
       ...(packageFields.length > 0 ? { fields: packageFields } : {}),
       goals,
       milestones,
+      ...(iterations.length > 0 ? { iterations } : {}),
       tasks,
       decisions,
       comments,
