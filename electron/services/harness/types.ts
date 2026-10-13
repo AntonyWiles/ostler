@@ -2,6 +2,7 @@ import * as path from 'path'
 import { requireProjectFolder } from '@shared/project-folder'
 import { randomBytes } from 'crypto'
 import type {
+  AgentRunRecordOutcome,
   AIEffortSetting,
   HarnessFilePresence,
   HarnessGuidance,
@@ -20,6 +21,8 @@ export interface StoredSession extends Omit<HarnessSession, 'blocked'> {
   status: 'active' | 'done' | 'blocked'
   overview: string
   assignedTaskId: string | null
+  /** How the run ended, set by the path that ended it (R5.3); the run history reads it. */
+  endedAs?: AgentRunRecordOutcome
 }
 
 export function generateSessionToken(): string {

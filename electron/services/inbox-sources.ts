@@ -1,10 +1,11 @@
 import type Database from 'better-sqlite3'
-import type { InboxItem, WatchedProject } from '@shared/nexus-api'
+import type { AgentUsageStatus, InboxItem, WatchedProject } from '@shared/nexus-api'
 import { shiftIsoDate, toIsoDate } from '@shared/dates'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
 import { t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
+import { agentLimitMessage, limitPeriods, reachedLimit } from '@shared/agent-run-history'
 
 /**
  * The Inbox's sources in this package (P5.6). Each reads only enabled
@@ -139,6 +140,45 @@ export function agentSources(
         createdAt: review.at
       }))
     )
+  }
+}
+
+/**
+ * A project whose built-in agent reached a token limit (R5.3, D43): which
+ * limit, and when it resets. One item per period, so the next day's or
+ * month's limit is a new item; it leaves the Inbox when the period resets.
+ */
+export function agentLimitSource(
+  getProjects: () => WatchedProject[],
+  agentsOn: () => boolean,
+  usage: (project: WatchedProject) => AgentUsageStatus | null,
+  now: () => number = Date.now
+): InboxSource {
+  return () => {
+    if (!agentsOn()) return []
+    return getProjects()
+      .filter(
+        (project) =>
+          project.enabled &&
+          (project.agentLimits?.tokensPerDay != null || project.agentLimits?.tokensPerMonth != null)
+      )
+      .flatMap((project): InboxItem[] => {
+        const status = usage(project)
+        const reached = status ? reachedLimit(status) : null
+        if (!reached) return []
+        const periods = limitPeriods(now())
+        return [
+          {
+            key: `agentlimit:${project.id}:${reached.period}:${reached.resetsAt}`,
+            kind: 'agentLimit',
+            title: t('desktop:inboxSources.agentLimitReached', { projectName: project.name }),
+            body: agentLimitMessage(reached),
+            projectId: project.id,
+            taskId: null,
+            createdAt: reached.period === 'day' ? periods.dayStart : periods.monthStart
+          }
+        ]
+      })
   }
 }
 

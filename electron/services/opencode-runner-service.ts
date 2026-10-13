@@ -28,6 +28,7 @@ import {
   rmSync
 } from 'fs'
 import type {
+  AgentRunRecordOutcome,
   AIEffortLevel,
   HarnessGuidance,
   HarnessQuestion,
@@ -41,6 +42,7 @@ import type {
 } from '@shared/nexus-api'
 import type { HarnessService } from './harness-service'
 import { GuidanceRefusal } from './harness/guidance'
+import { agentLimitMessage } from '@shared/agent-run-history'
 import { t } from '@shared/i18n'
 import { resolveAgentModel, type AgentRunChoice } from '@shared/agent-model'
 import { isSandboxSupported } from './sandbox-service'
@@ -623,6 +625,19 @@ interface RunningEmbeddedSession {
     outputTokens?: number
     totalTokens?: number
   }
+  /**
+   * Tokens per assistant message, as opencode reports them. A message's
+   * tokens grow as it streams, so each message keeps its latest count and the
+   * run's usage is their sum across every turn (R5.3).
+   */
+  messageUsage: Map<string, { input: number; output: number }>
+  /**
+   * Set once the run crosses a token limit (D43): the note it ends with. The
+   * run is stopped at its next turn boundary through the ordinary end path.
+   */
+  limitStop: string | null
+  /** When Nexus asked opencode to end the turn for the limit. */
+  limitAbortAt: number | null
   completionReport?: {
     summary: string
     filesChanged: string[]
@@ -680,6 +695,31 @@ function buildTaskPrompt(
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+/**
+ * An assistant message's tokens from an opencode event, or null. opencode
+ * reports `info.tokens` (input, output, reasoning, cache) on each message;
+ * reasoning is billed as output.
+ */
+export function assistantMessageTokens(
+  properties: Record<string, unknown> | undefined
+): { id: string; input: number; output: number } | null {
+  const info = properties?.info as
+    | {
+        id?: unknown
+        role?: unknown
+        tokens?: { input?: unknown; output?: unknown; reasoning?: unknown }
+      }
+    | undefined
+  if (!info || info.role !== 'assistant' || typeof info.id !== 'string' || !info.tokens) return null
+  const number = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
+  return {
+    id: info.id,
+    input: number(info.tokens.input),
+    output: number(info.tokens.output) + number(info.tokens.reasoning)
+  }
 }
 
 /**
@@ -1193,6 +1233,8 @@ export class OpenCodeRunnerService {
 
     if (url.pathname === '/tool-result') {
       running.toolInFlight = null
+      // A run past its token limit ends here, between calls, never inside one.
+      if (running.limitStop && running.limitAbortAt === null) void this.abortTurnForLimit(running)
       const tool = String(body.tool ?? 'unknown')
       const title = typeof body.title === 'string' ? body.title.trim() : ''
       const output = typeof body.output === 'string' ? body.output.trim() : ''
@@ -1406,16 +1448,33 @@ export class OpenCodeRunnerService {
       if (event.type === 'message.part.updated') running.providerError = null
     }
 
-    // Extract best-effort token usage if provided by opencode/provider
-    const usageObj = (event.properties?.usage || event.properties?.tokenUsage) as
-      { inputTokens?: number; outputTokens?: number; totalTokens?: number } | undefined
-    if (usageObj && typeof usageObj === 'object') {
-      running.usage = {
-        inputTokens: usageObj.inputTokens ?? running.usage?.inputTokens,
-        outputTokens: usageObj.outputTokens ?? running.usage?.outputTokens,
-        totalTokens: usageObj.totalTokens ?? running.usage?.totalTokens
+    // Token usage. opencode puts each assistant message's tokens on the
+    // message itself; the run's usage is the sum over its messages (R5.3).
+    const messageTokens = assistantMessageTokens(event.properties)
+    if (messageTokens) {
+      running.messageUsage.set(messageTokens.id, messageTokens)
+      let input = 0
+      let output = 0
+      for (const counted of running.messageUsage.values()) {
+        input += counted.input
+        output += counted.output
       }
+      running.usage = { inputTokens: input, outputTokens: output, totalTokens: input + output }
       this.syncSessionRuntimeStats(running)
+      this.checkTokenLimit(running)
+    } else {
+      // Best-effort usage some providers put on the event instead.
+      const usageObj = (event.properties?.usage || event.properties?.tokenUsage) as
+        { inputTokens?: number; outputTokens?: number; totalTokens?: number } | undefined
+      if (usageObj && typeof usageObj === 'object') {
+        running.usage = {
+          inputTokens: usageObj.inputTokens ?? running.usage?.inputTokens,
+          outputTokens: usageObj.outputTokens ?? running.usage?.outputTokens,
+          totalTokens: usageObj.totalTokens ?? running.usage?.totalTokens
+        }
+        this.syncSessionRuntimeStats(running)
+        this.checkTokenLimit(running)
+      }
     }
 
     if (event.type === 'session.status') {
@@ -1803,6 +1862,9 @@ export class OpenCodeRunnerService {
         abortRequestedAt: null,
         abortedForStall: false,
         stallNote: null,
+        messageUsage: new Map(),
+        limitStop: null,
+        limitAbortAt: null,
         maxToolCallsPerMinute,
         initialMessagePending: true,
         deferredFinishReason: null
@@ -1883,9 +1945,10 @@ ${serverLog}`,
       if (maybeRunning) {
         maybeRunning.deferredFinishReason = null
         maybeRunning.initialMessagePending = false
-        if (maybeRunning.abortedForStall) {
-          // Nexus's own stall abort, surfacing as the send failing. The process
-          // and the session are fine; put the agent back to work.
+        if (maybeRunning.abortedForStall || maybeRunning.limitStop) {
+          // Nexus's own abort (a stall, or a token limit), surfacing as the
+          // send failing. The process and the session are fine: finish()
+          // puts the agent back to work, or ends a run past its limit.
           await this.finish(maybeRunning, 'stalled, and Nexus aborted the stuck call')
           return
         }
@@ -2007,6 +2070,15 @@ ${serverLog}`,
     }
     const now = Date.now()
 
+    if (running.limitAbortAt !== null && running.limitStop) {
+      // Asked to end the turn for the limit and still nothing: end the run
+      // through the ordinary end path, which keeps its work.
+      if (now - running.limitAbortAt >= this.deps.toolStallGraceMs) {
+        await this.endSession(running, running.limitStop, 'limit')
+      }
+      return
+    }
+
     if (running.abortRequestedAt !== null) {
       // markProgress() clears this, so still being set means not one sign of
       // life since the abort. opencode itself is wedged; nothing more will
@@ -2059,6 +2131,50 @@ ${serverLog}`,
       timestamp: new Date().toISOString()
     })
     this.syncSessionRuntimeStats(running)
+    await this.requestTurnAbort(running)
+  }
+
+  /**
+   * Stops a run once it crosses a token limit (D43). Never mid-call: with a
+   * tool call in flight it waits for the result (see /tool-result), then ends
+   * the turn the way the stall watchdog does, and finish() ends the run
+   * through endSession, which sweeps its work onto its branch for review.
+   */
+  private checkTokenLimit(running: RunningEmbeddedSession): void {
+    if (running.stopped || running.limitStop) return
+    const project =
+      this.getConfig().projects.find((candidate) => candidate.id === running.project.id) ??
+      running.project
+    let reached: ReturnType<HarnessService['reachedAgentLimit']>
+    try {
+      reached = this.harnessService.reachedAgentLimit(project)
+    } catch (error) {
+      this.log(`${running.sessionId}: could not read the token limits: ${String(error)}`)
+      return
+    }
+    if (!reached) return
+    running.limitStop = `Stopped by Nexus: ${agentLimitMessage(reached)}`
+    this.log(`${running.sessionId}: token limit reached; stopping at the next turn boundary`)
+    this.recordTranscript(running.sessionId, {
+      role: 'system',
+      content: `[Nexus] ${agentLimitMessage(reached)} The run stops at its next turn boundary and its work is kept for review.`,
+      timestamp: new Date().toISOString()
+    })
+    if (!running.toolInFlight) void this.abortTurnForLimit(running)
+  }
+
+  /**
+   * Ends the run's current turn for its limit. The turn ending surfaces as an
+   * idle or a failed send, and finish() then ends the run.
+   */
+  private async abortTurnForLimit(running: RunningEmbeddedSession): Promise<void> {
+    if (running.stopped || running.limitAbortAt !== null) return
+    running.limitAbortAt = Date.now()
+    await this.requestTurnAbort(running)
+  }
+
+  /** Asks opencode to end the session's current turn. */
+  private async requestTurnAbort(running: RunningEmbeddedSession): Promise<void> {
     const baseUrl = `http://127.0.0.1:${running.port}`
     const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
     try {
@@ -2135,7 +2251,7 @@ ${serverLog}`,
       // Hitting the tool-call cap is not evidence the task was done: a session
       // that burned its budget without committing anything must not settle its
       // task complete.
-      this.recordSessionOutcome(running, note, outcome, completionReport)
+      this.recordSessionOutcome(running, note, outcome, completionReport, 'stopped')
     } catch (error) {
       this.log(`${running.sessionId}: failed to record rate-limit stop: ${String(error)}`)
     } finally {
@@ -2166,7 +2282,7 @@ ${serverLog}`,
   private async endSession(
     running: RunningEmbeddedSession,
     note: string,
-    stopReason: 'manual' | 'stalled' | 'timeout' | 'error'
+    stopReason: 'manual' | 'stalled' | 'timeout' | 'error' | 'limit'
   ): Promise<void> {
     if (running.stopped) return
     running.stopped = true
@@ -2185,7 +2301,13 @@ ${serverLog}`,
       // Stopping an agent is not the same as it finishing: a session stopped
       // with nothing reported and nothing committed returns its task to the
       // queue rather than completing it.
-      this.recordSessionOutcome(running, fullNote, outcome, completionReport)
+      this.recordSessionOutcome(
+        running,
+        fullNote,
+        outcome,
+        completionReport,
+        stopReason === 'manual' || stopReason === 'limit' ? 'stopped' : 'failed'
+      )
     } catch (error) {
       this.log(`${running.sessionId}: failed to record stop: ${String(error)}`)
     }
@@ -2275,7 +2397,7 @@ ${serverLog}`,
         const completionReport = await this.buildCompletionReport(subject, outcome)
         const note = `Stopped: Nexus Dashboard closed unexpectedly while this session was running.${rescueNote ? ` ${rescueNote}.` : ''}`
         this.log(`${session.id}: ${note}`)
-        this.recordSessionOutcome(subject, note, outcome, completionReport)
+        this.recordSessionOutcome(subject, note, outcome, completionReport, 'stopped')
       } catch (error) {
         this.log(`${session.id}: could not recover interrupted session: ${String(error)}`)
       }
@@ -2670,10 +2792,17 @@ ${serverLog}`,
     running: SessionOutcomeSubject,
     note: string,
     outcome: 'reported' | 'unreported' | 'abandoned' | 'blocked' | 'no-response',
-    completionReport: HarnessTaskReport
+    completionReport: HarnessTaskReport,
+    /** How the run ended for the run history (R5.3); left out, the outcome says. */
+    endedAs?: AgentRunRecordOutcome
   ): void {
     if (outcome === 'abandoned' || outcome === 'blocked' || outcome === 'no-response') {
-      this.harnessService.failSession(running.project, running.sessionId, note)
+      this.harnessService.failSession(
+        running.project,
+        running.sessionId,
+        note,
+        endedAs ?? (outcome === 'abandoned' ? 'abandoned' : 'failed')
+      )
       if (running.taskId && !running.endedExternally) {
         try {
           this.harnessService.setTaskHold(running.project, running.taskId, true)
@@ -2689,7 +2818,8 @@ ${serverLog}`,
         running.sessionId,
         note,
         true,
-        completionReport
+        completionReport,
+        endedAs
       )
     }
     this.harnessService.refreshReport(running.project)
@@ -2719,6 +2849,13 @@ ${serverLog}`,
       // message. Let sendContinuationNudge() (or deliverGuidance()) resolve
       // this once it settles.
       running.deferredFinishReason = reason
+      return
+    }
+
+    if (running.limitStop) {
+      // The run crossed a token limit and its turn has ended: no nudge, the
+      // ordinary end path, its work kept for review (D43).
+      await this.endSession(running, running.limitStop, 'limit')
       return
     }
 

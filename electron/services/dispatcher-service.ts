@@ -125,6 +125,13 @@ export class DispatcherService {
       return []
     }
 
+    // A token limit reached (D43): no more built-in runs start on their own
+    // until it resets. A wait, not a launch failure, so nothing backs off; the
+    // Inbox says which limit and when it resets.
+    if (this.harnessService.reachedAgentLimit(project)) {
+      return []
+    }
+
     const eligibleTasks = this.getEligibleTasks(
       project,
       state,
