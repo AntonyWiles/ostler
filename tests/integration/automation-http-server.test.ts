@@ -1766,6 +1766,53 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     ])
   })
 
+  it('reads and changes the column settings, with the same refusals as the app (R2.4)', async () => {
+    const help = await call<{
+      routes: Array<{ method: string; path: string; description: string }>
+    }>('GET', '/help')
+    for (const method of ['GET', 'PATCH'])
+      expect(help.value.routes.some((r) => r.method === method && r.path === '/columns')).toBe(true)
+    expect(help.value.routes.find((r) => r.path === '/columns')?.description).toContain(
+      'for display only'
+    )
+
+    expect((await call('GET', '/columns')).value).toEqual({ names: {}, hidden: [] })
+    const renamed = await call('PATCH', '/columns', {
+      names: { backlog: 'To do', active: 'Doing' },
+      hidden: ['review']
+    })
+    expect(renamed.status).toBe(200)
+    expect(renamed.value).toEqual({
+      names: { backlog: 'To do', active: 'Doing' },
+      hidden: ['review']
+    })
+
+    // Status values stay the ids.
+    const task = await call<{ id: string; status: string }>('POST', '/work-items', {
+      title: 'Paint',
+      status: 'blocked'
+    })
+    expect(task.value.status).toBe('blocked')
+
+    const busy = await call('PATCH', '/columns', { hidden: ['review', 'blocked'] })
+    expect(busy.status).toBe(400)
+    expect(busy.error).toContain('1 task is in it')
+    const always = await call('PATCH', '/columns', { hidden: ['done'] })
+    expect(always.status).toBe(400)
+
+    // A blank name restores the standard word.
+    expect((await call('PATCH', '/columns', { names: { backlog: '' } })).value).toEqual({
+      names: { active: 'Doing' },
+      hidden: ['review']
+    })
+
+    // With a folder, agents keep Ready and In review (the API runs only while they are on).
+    project.path = root
+    const agents = await call('PATCH', '/columns', { hidden: ['review', 'ready'] })
+    expect(agents.status).toBe(400)
+    expect(agents.error).toContain('agents are on')
+  })
+
   it('manages custom fields, writes values on work items and filters by them (R2.2)', async () => {
     const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
     for (const [method, route] of [

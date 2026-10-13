@@ -305,7 +305,8 @@ export class ImportService {
     return {
       milestones: this.deps.planning.listMilestones(projectId).map((milestone) => milestone.name),
       people,
-      fields: this.deps.planning.listFields(projectId)
+      fields: this.deps.planning.listFields(projectId),
+      columns: this.deps.planning.columns.get(projectId)
     }
   }
 

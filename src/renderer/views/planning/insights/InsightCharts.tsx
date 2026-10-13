@@ -1,5 +1,6 @@
 import type { MilestoneBurnUp, ProjectReport } from '@shared/nexus-api'
-import { TASK_STATUS_LABELS } from '@shared/task-labels'
+import { isStatusHidden } from '@shared/board-columns'
+import { useStatusWords } from '../../../context/ColumnsContext'
 import {
   BarChart,
   ChartFrame,
@@ -142,20 +143,27 @@ type FlowRow = { date: string } & ProjectReport['cumulativeFlow']['points'][numb
 
 export function CumulativeFlowChart({ report }: { report: ProjectReport }) {
   const { points, summary } = report.cumulativeFlow
+  // The project's words, and its shown columns: a hidden one still shows
+  // while it held tasks in the period (R2.4).
+  const words = useStatusWords()
+  const flow = FLOW_ORDER.filter(
+    ({ status }) =>
+      !isStatusHidden(status, words.columns) || points.some((point) => point.counts[status] > 0)
+  )
   return (
     <ChartFrame
       title={t('views:insightCharts.cumulativeFlow')}
       summary={summary}
       empty={points.length === 0 ? t('views:insightCharts.addTasksSeeHow') : undefined}
-      legend={[...FLOW_ORDER].reverse().map(({ status, color }) => ({
-        label: TASK_STATUS_LABELS[status],
+      legend={[...flow].reverse().map(({ status, color }) => ({
+        label: words.label(status),
         color
       }))}
       table={{
         columns: [
           column<FlowRow>('date', t('views:insightCharts.day'), (row) => row.date, { width: 120 }),
-          ...FLOW_ORDER.map(({ status }) =>
-            column<FlowRow>(status, TASK_STATUS_LABELS[status], (row) => row[status], {
+          ...flow.map(({ status }) =>
+            column<FlowRow>(status, words.label(status), (row) => row[status], {
               numeric: true,
               width: 100
             })
@@ -171,9 +179,9 @@ export function CumulativeFlowChart({ report }: { report: ProjectReport }) {
       <StackedAreaChart
         categories={points.map((point) => point.date)}
         formatCategory={shortDate}
-        series={FLOW_ORDER.map(({ status, color }) => ({
+        series={flow.map(({ status, color }) => ({
           id: status,
-          label: TASK_STATUS_LABELS[status],
+          label: words.label(status),
           color,
           values: points.map((point) => point.counts[status])
         }))}

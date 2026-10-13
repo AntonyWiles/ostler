@@ -1,5 +1,6 @@
 import type {
   EstimateUnit,
+  PlanningColumnSettings,
   PlanningFieldDefinition,
   PlanningWorkItem,
   PlanningWorkItemStatus
@@ -78,6 +79,8 @@ export interface TaskCsvContext {
   fields?: readonly PlanningFieldDefinition[]
   /** Seconds logged on each task (R2.3), for the Time logged column. */
   timeLogged?: (taskId: string) => number
+  /** The project's column names (R2.4): the Status column writes them. */
+  columns?: PlanningColumnSettings | null
 }
 
 const UTF8_BOM = '\ufeff'
@@ -110,7 +113,7 @@ export function taskCellText(
     case 'description':
       return task.description
     case 'status':
-      return taskStatusLabel(context.projectedStatus?.(task) ?? task.status)
+      return taskStatusLabel(context.projectedStatus?.(task) ?? task.status, context.columns)
     case 'priority':
       return taskPriorityLabel(task.priority)
     case 'assignee':

@@ -8,7 +8,6 @@ import {
   todayIsoDate
 } from '@shared/dates'
 import { dropTaskOnDate, shiftTaskDates, taskCalendarRange } from '@shared/planning/calendar'
-import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { shortcut, useShortcuts } from '../../../navigation/shortcuts'
@@ -228,7 +227,7 @@ export function CalendarView({
           })
     const name = [
       item.title,
-      taskStatusLabel(status),
+      ws.statusWords.label(status),
       range,
       overdue ? t('views:calendarView.overdue') : null,
       person ? t('views:calendarView.assigned', { personName: person.name }) : null

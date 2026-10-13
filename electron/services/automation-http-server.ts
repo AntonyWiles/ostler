@@ -3,6 +3,7 @@ import { appendFileSync, createReadStream, mkdirSync, rmSync, statSync } from 'f
 import { pipeline } from 'stream/promises'
 import { join } from 'path'
 import type {
+  UpdatePlanningColumnSettingsInput,
   CreateLibraryItemInput,
   CreatePlanningGoalInput,
   LibraryAiAccess,
@@ -77,6 +78,7 @@ import {
 } from './loopback-http'
 import { isMergeConflictRefusal } from '@shared/merge-conflict'
 import { Refusal } from '@shared/refusal'
+import { agentColumnsLocked } from '@shared/board-columns'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
@@ -721,6 +723,24 @@ const HELP_ROUTES: HelpRoute[] = [
     description: 'Undo a field delete: the field comes back with every value it had.',
     request: 'JSON body: the value DELETE /fields/:fieldId returned.',
     response: '{ ok: true, value: PlanningFieldDefinition }'
+  },
+  {
+    method: 'GET',
+    path: '/columns',
+    description:
+      "The project's Board columns: names (a display name by status id; a status not listed shows its standard word) and hidden (statuses the app hides: only ready, blocked and review). Names are for display only: every status value in this API, in task prompts and in the harness stays the status id (backlog, ready, active, blocked, review, done).",
+    response:
+      '{ ok: true, value: { names: { [status]: string }, hidden: Array<"ready" | "blocked" | "review"> } }'
+  },
+  {
+    method: 'PATCH',
+    path: '/columns',
+    description:
+      'Rename or hide columns. names sets display names by status id (up to 40 characters; "" or null restores the standard word); only the statuses you send change. hidden is the whole new list of hidden statuses: only ready, blocked and review can hide. Refused (HTTP 400) while a column to hide holds live tasks (the message says how many), and, while agents are on and the project has a folder, for ready and review.',
+    request:
+      'JSON body: { names?: { [status]: string | null }, hidden?: Array<"ready" | "blocked" | "review"> }',
+    response: '{ ok: true, value: { names, hidden } }',
+    exampleBody: { names: { backlog: 'To do', active: 'Doing' }, hidden: ['blocked'] }
   },
   {
     method: 'GET',
@@ -1743,6 +1763,8 @@ export class AutomationHttpServer {
           value: items.filter((item) => matchesFilter(item, filter, context))
         })
       }
+      if (req.method === 'GET' && resource === 'columns' && !id)
+        return respondJson(res, 200, { ok: true, value: this.planning.columns.get(project.id) })
       if (req.method === 'GET' && resource === 'fields' && !id)
         return respondJson(res, 200, { ok: true, value: this.planning.listFields(project.id) })
       if (req.method === 'GET' && resource === 'labels' && !id)
@@ -1895,6 +1917,14 @@ export class AutomationHttpServer {
         if (typeof body.text !== 'string') throw new Refusal('text is required')
         if (typeof body.checked !== 'boolean') throw new Refusal('checked must be true or false')
         value = this.planning.setChecklistItemChecked(id, body.text, body.checked, AUTOMATION_ACTOR)
+      } else if (req.method === 'PATCH' && resource === 'columns' && !id) {
+        // This API runs only while agents are on (httpServerPorts), so a
+        // project with a folder keeps Ready and In review (D34).
+        value = this.planning.columns.update(
+          project.id,
+          body as UpdatePlanningColumnSettingsInput,
+          { agentsLocked: agentColumnsLocked(true, projectFolder(project) !== null) }
+        )
       } else if (req.method === 'POST' && resource === 'fields' && !id) {
         value = this.planning.createField(project.id, body as unknown as CreatePlanningFieldInput)
       } else if (req.method === 'POST' && resource === 'fields' && id === 'reorder' && !action) {

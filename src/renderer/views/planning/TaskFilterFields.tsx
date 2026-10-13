@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import type { PlanningFieldDefinition, PlanningWorkItem } from '@shared/nexus-api'
 import type { FilterNames, TaskFilterCondition } from '@shared/task-filter'
+import { useProjectColumns } from '../../context/ColumnsContext'
 import type { TaskView } from '../../hooks/useTaskFilters'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, FilterBuilder, SearchField, type FilterChoices } from '../../ui'
@@ -62,11 +63,14 @@ export function TaskFilterFields({
     [people, workItems, ws.milestones, ws.goals]
   )
   const mine = filters.filter.conditions.some(isMine)
+  // This project's column words, and only the columns it shows (R2.4).
+  const columns = useProjectColumns()
   const names: FilterNames = {
     person: (id) => people.all.find((person) => person.id === id)?.name,
     milestone: (id) => ws.milestones.find((milestone) => milestone.id === id)?.name,
     goal: (id) => ws.goals.find((goal) => goal.id === id)?.title,
-    customField: (id) => ws.fields?.find((field) => field.id === id)
+    customField: (id) => ws.fields?.find((field) => field.id === id),
+    columns
   }
   return (
     <>

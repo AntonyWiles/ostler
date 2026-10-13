@@ -170,5 +170,8 @@
   ],
   "decisions": [],
   "comments": [],
+  "columns": {
+    "hidden": ["ready", "review"]
+  },
   "library": []
 }

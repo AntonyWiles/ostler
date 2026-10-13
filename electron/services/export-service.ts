@@ -69,7 +69,8 @@ export function buildTasksCsv(
     commentCount: (id) => comments[id] ?? 0,
     estimateUnit: project.estimateUnit ?? 'points',
     fields,
-    timeLogged: (id) => totals[id] ?? 0
+    timeLogged: (id) => totals[id] ?? 0,
+    columns: planning.columns.get(project.id)
   })
   return { text, taskCount: tasks.length }
 }
@@ -121,6 +122,7 @@ export function buildProjectCalendarFile(
     tasks: planning.listWorkItems(project.id),
     milestones: planning.listMilestones(project.id),
     personName: (id) => people.get(id) ?? null,
+    columns: planning.columns.get(project.id),
     options: { includeFinished: options?.includeFinished === true },
     now
   })
@@ -147,6 +149,7 @@ export function buildProjectShareReport(
     milestones: planning.listMilestones(project.id),
     decisions: resolved.decisions ? planning.listDecisions(project.id) : [],
     personName: (id) => people.get(id) ?? null,
+    columns: planning.columns.get(project.id),
     options: resolved,
     now,
     renderMarkdown: renderShareMarkdown

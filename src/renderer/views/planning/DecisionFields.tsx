@@ -1,5 +1,5 @@
 import type { PlanningWorkItem } from '@shared/nexus-api'
-import { taskStatusLabel } from '@shared/task-labels'
+import { useStatusWords } from '../../context/ColumnsContext'
 import { Checkbox, DateField, TextArea, TextField } from '../../ui'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
@@ -30,6 +30,7 @@ export function DecisionFields({
   workItems: PlanningWorkItem[]
   disabled?: boolean
 }) {
+  const statusWords = useStatusWords()
   return (
     <>
       <TextField
@@ -89,7 +90,7 @@ export function DecisionFields({
               <li key={item.id}>
                 <Checkbox
                   label={item.title}
-                  hint={taskStatusLabel(item.status)}
+                  hint={statusWords.label(item.status)}
                   checked={value.linkedWorkItemIds.includes(item.id)}
                   disabled={disabled}
                   onChange={(event) =>

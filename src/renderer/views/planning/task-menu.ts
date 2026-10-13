@@ -1,5 +1,5 @@
 import type { PlanningWorkItem } from '@shared/nexus-api'
-import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { MenuEntry, MenuItem } from '../../ui'
 import { STATUS_ICONS } from '../../ui'
 import {
@@ -115,12 +115,12 @@ export function taskMenuItems(
     {
       type: 'group',
       label: t('tasks:taskMenu.move'),
-      items: COLUMNS.map((column) => ({
-        label: column.label,
-        icon: STATUS_ICONS[column.status],
-        disabled: ws.busy || linked || current === column.status,
+      items: ws.statusWords.visible(current).map((status) => ({
+        label: ws.statusWords.label(status),
+        icon: STATUS_ICONS[status],
+        disabled: ws.busy || linked || current === status,
         hint: linked ? t('tasks:taskMenu.queuedAgentDragBlocked') : undefined,
-        onSelect: () => void ws.moveWorkItem(item, column.status)
+        onSelect: () => void ws.moveWorkItem(item, status)
       }))
     },
     {

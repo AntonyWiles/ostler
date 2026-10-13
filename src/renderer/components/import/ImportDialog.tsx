@@ -25,12 +25,8 @@ import {
   type PlanningFieldType
 } from '@shared/nexus-api'
 import { fieldTypeLabel } from '@shared/planning/custom-fields'
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  taskPriorityLabel,
-  taskStatusLabel
-} from '@shared/task-labels'
+import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
+import { useStatusWords, type StatusWords } from '../../context/ColumnsContext'
 import { useNexus } from '../../context/NexusContext'
 import {
   Button,
@@ -114,12 +110,10 @@ const DATE_FORMATS: { value: CsvDateFormat; label: string }[] = [
     }
   }
 ]
-const STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
-  value: status,
-  get label() {
-    return taskStatusLabel(status)
-  }
-}))
+/** The statuses a value can map to, in the destination project's words (R2.4). */
+function statusOptions(words: StatusWords, mapped: PlanningWorkItemStatus) {
+  return words.visible(mapped).map((status) => ({ value: status, label: words.label(status) }))
+}
 const PRIORITY_OPTIONS = [...TASK_PRIORITIES].reverse().map((priority) => ({
   value: priority,
   get label() {
@@ -345,6 +339,7 @@ export function ImportDialog({
 
         {step === 'map' && file?.kind === 'csv' && (
           <CsvMapping
+            projectId={projectId}
             preview={csvPreview}
             options={csvOptions}
             onChange={(patch) => setCsvOptions((current) => ({ ...current, ...patch }))}
@@ -352,6 +347,7 @@ export function ImportDialog({
         )}
         {step === 'map' && file?.kind === 'trello' && (
           <TrelloMapping
+            projectId={projectId}
             preview={trelloPreview}
             options={trelloOptions}
             onChange={(patch) => setTrelloOptions((current) => ({ ...current, ...patch }))}
@@ -478,14 +474,17 @@ function fieldTargetFrom(value: string, header: string): CsvFieldTarget | null {
 }
 
 function CsvMapping({
+  projectId,
   preview,
   options,
   onChange
 }: {
+  projectId: string | null
   preview: CsvImportPreview | null
   options: CsvImportOptions
   onChange: (patch: Partial<CsvImportOptions>) => void
 }) {
+  const words = useStatusWords(projectId ?? '')
   if (!preview) return <Spinner label={t('data:importDialog.readingFile')} />
   const columnOptions = [
     { value: '', label: t('data:importDialog.notImported') },
@@ -652,7 +651,7 @@ function CsvMapping({
                 })}
                 size="sm"
                 value={entry.mapped}
-                options={STATUS_OPTIONS}
+                options={statusOptions(words, entry.mapped)}
                 onChange={(event) =>
                   setStatus(entry.value, event.target.value as PlanningWorkItemStatus)
                 }
@@ -681,14 +680,17 @@ function CsvMapping({
 }
 
 function TrelloMapping({
+  projectId,
   preview,
   options,
   onChange
 }: {
+  projectId: string | null
   preview: TrelloImportPreview | null
   options: TrelloImportOptions
   onChange: (patch: Partial<TrelloImportOptions>) => void
 }) {
+  const words = useStatusWords(projectId ?? '')
   if (!preview) return <Spinner label={t('data:importDialog.readingBoard')} />
   return (
     <>
@@ -720,7 +722,7 @@ function TrelloMapping({
               }
               size="sm"
               value={list.mapped}
-              options={STATUS_OPTIONS}
+              options={statusOptions(words, list.mapped)}
               onChange={(event) =>
                 onChange({
                   listMap: {

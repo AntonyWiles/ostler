@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
-import { COLUMNS, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, DateField, Popover, Select, TextField, Toolbar, useToast } from '../../ui'
 import { Bot, CalendarDays, Tag, Trash2, X } from '../../ui/icons'
 import { useFeatures } from '../../navigation/features'
@@ -86,7 +86,9 @@ export function TaskBulkBar({
         onChange={(event) => void moveTo(event.target.value as PlanningWorkItemStatus)}
         options={[
           { value: '', label: t('tasks:taskBulkBar.move'), disabled: true },
-          ...COLUMNS.map((column) => ({ value: column.status, label: column.label }))
+          ...ws.statusWords
+            .visible()
+            .map((status) => ({ value: status, label: ws.statusWords.label(status) }))
         ]}
       />
       <Select

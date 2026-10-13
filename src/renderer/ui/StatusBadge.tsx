@@ -1,5 +1,6 @@
 import type { PlanningWorkItemStatus } from '@shared/nexus-api'
 import { taskStatusLabel } from '@shared/task-labels'
+import { useProjectColumns } from '../context/ColumnsContext'
 import {
   Ban,
   Circle,
@@ -27,12 +28,14 @@ export interface StatusBadgeProps {
   status: PlanningWorkItemStatus
   /** Icon only; the word moves to the accessible name. */
   iconOnly?: boolean
+  /** The task's project, for its column names (R2.4); defaults to the surrounding project. */
+  projectId?: string | null
   className?: string
 }
 
-/** A task's status: its icon and its glossary word, both from one source. */
-export function StatusBadge({ status, iconOnly = false, className }: StatusBadgeProps) {
-  const label = taskStatusLabel(status)
+/** A task's status: its icon and its project's word for it, both from one source. */
+export function StatusBadge({ status, iconOnly = false, className, projectId }: StatusBadgeProps) {
+  const label = taskStatusLabel(status, useProjectColumns(projectId))
   return (
     <span
       className={cx('ui-status-badge', `ui-status-badge--${status}`, className)}

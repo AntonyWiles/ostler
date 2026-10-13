@@ -129,6 +129,9 @@
   ],
   "decisions": [],
   "comments": [],
+  "columns": {
+    "hidden": ["ready", "blocked"]
+  },
   "library": [
     {
       "kind": "guide",

@@ -29,6 +29,8 @@ import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
+import { ProjectColumnsManager } from './ProjectColumnsManager'
+import { agentColumnsLocked } from '@shared/board-columns'
 import { renameProject } from './ProjectActions'
 import { projectNameHint } from './project-name-hint'
 import { useNexus } from '../context/NexusContext'
@@ -314,6 +316,18 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
           description={t('projects:projectSettingsDialog.fieldsDescription')}
         >
           <ProjectFieldsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
+        </Group>
+
+        <Group
+          title={t('projects:boardColumns.title')}
+          description={t('projects:boardColumns.description')}
+        >
+          <ProjectColumnsManager
+            projectId={current.id}
+            agentsLocked={agentColumnsLocked(features.agents, folder !== null)}
+            onError={setError}
+            onSaved={labelsSaved}
+          />
         </Group>
 
         {autoRun && (

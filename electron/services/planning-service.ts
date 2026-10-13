@@ -78,6 +78,7 @@ import { Refusal } from '@shared/refusal'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'
+import { PlanningColumns } from './planning-columns'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -249,6 +250,8 @@ export class PlanningService {
   readonly reminders: PlanningReminders
   /** Time tracking (R2.3): entries and the one timer, for every surface. */
   readonly time: TimeTracking
+  /** A project's column names and hidden columns (R2.4), for every surface. */
+  readonly columns: PlanningColumns
   /** Content search (P5.7), kept at each write point below. */
   readonly search: SearchService
   /** Saved views (P5.7), on the same connection. */
@@ -273,7 +276,12 @@ export class PlanningService {
     this.db.pragma('foreign_keys = ON')
     this.workflows = new PlanningWorkflowService(this)
     this.people = new PeopleRepository(this.db)
-    this.activity = new PlanningActivity(this.db, this.people)
+    this.columns = new PlanningColumns(this.db, getProjectIds, (projectId) =>
+      this.changed(projectId)
+    )
+    this.activity = new PlanningActivity(this.db, this.people, (projectId) =>
+      this.columns.read(projectId)
+    )
     this.order = new PlanningOrder(this.db)
     this.fields = new PlanningFields(this.db)
     this.time = new TimeTracking(this.db, {

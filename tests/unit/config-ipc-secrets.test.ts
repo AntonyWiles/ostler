@@ -32,6 +32,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
   let harnessServer: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }
   let automationServer: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }
   let harnessState: { taskQueue: unknown[]; activeSessions: unknown[]; reviewSessions: unknown[] }
+  let showAgentColumns: ReturnType<typeof vi.fn<(projectId: string) => string[]>>
 
   const invoke = async (channel: string, ...args: unknown[]) =>
     (await handlers.get(channel)!({}, ...args)) as Result<RendererConfig>
@@ -44,6 +45,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
     harnessServer = { start: vi.fn(), stop: vi.fn() }
     automationServer = { start: vi.fn(), stop: vi.fn() }
     harnessState = { taskQueue: [], activeSessions: [], reviewSessions: [] }
+    showAgentColumns = vi.fn((_projectId: string) => ['ready', 'review'])
     registerProjectHandlers({
       configStore: store,
       database: unused,
@@ -55,6 +57,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
       projectRemovalService: unused,
       projectScaffoldService: unused,
       projectPackageService: unused,
+      showAgentColumns,
       runtimeController: { reconfigure: vi.fn(), start: vi.fn(), stop: vi.fn() } as never,
       getMainWindow: () => null,
       getProject: () => {
@@ -79,6 +82,19 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
     expect(result.ok).toBe(true)
     expect(harnessServer.stop).toHaveBeenCalled()
     expect(automationServer.stop).toHaveBeenCalled()
+  })
+
+  it('turning agents on shows Ready and In review in projects with a folder (R2.4)', async () => {
+    const folder = fs.mkdtempSync(path.join(tempDir, 'site-'))
+    const site = store.registerProject({ name: 'Site', folder })
+    store.registerProject({ name: 'Garden', folder: null })
+
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { harness: { enabled: true } })
+
+    expect(showAgentColumns.mock.calls).toEqual([[site.id]])
+    // Already on: nothing more to show.
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { harness: { enabled: true } })
+    expect(showAgentColumns).toHaveBeenCalledTimes(1)
   })
 
   it('refuses to turn agents off while agent work is queued, and lists it', async () => {

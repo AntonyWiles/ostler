@@ -157,6 +157,8 @@ import type {
   PlanningPriority,
   PlanningReadinessReport,
   PlanningWipLimits,
+  PlanningColumnSettings,
+  UpdatePlanningColumnSettingsInput,
   PlanningWorkItem,
   PlanningWorkItemMetrics,
   PlanningWorkItemStatus,
@@ -418,6 +420,8 @@ export const IPC_CHANNELS = {
   DELETE_PLANNING_DECISION: 'nexus:delete-planning-decision',
   GET_PLANNING_WIP_LIMITS: 'nexus:get-planning-wip-limits',
   SET_PLANNING_WIP_LIMIT: 'nexus:set-planning-wip-limit',
+  GET_PLANNING_COLUMN_SETTINGS: 'nexus:get-planning-column-settings',
+  UPDATE_PLANNING_COLUMN_SETTINGS: 'nexus:update-planning-column-settings',
   SEARCH: 'nexus:search',
   LIST_SAVED_VIEWS: 'nexus:list-saved-views',
   CREATE_SAVED_VIEW: 'nexus:create-saved-view',
@@ -1153,6 +1157,13 @@ export interface NexusAPI {
     status: PlanningWorkItemStatus,
     limit: number | null
   ): Promise<Result<PlanningWipLimits>>
+  /** Every project's column names and hidden columns (R2.4), by project id; a project with standard columns is left out. */
+  getPlanningColumnSettings(): Promise<Result<Record<string, PlanningColumnSettings>>>
+  /** Renames or hides a project's columns, with D34's refusals. */
+  updatePlanningColumnSettings(
+    projectId: string,
+    change: UpdatePlanningColumnSettingsInput
+  ): Promise<Result<PlanningColumnSettings>>
   /** Content search across tasks, comments, decisions, milestones, goals and the Library (P5.7). */
   search(query: string, options?: SearchOptions): Promise<Result<SearchResult[]>>
   /** A project's saved views, defaults included; with no project, every project's named views. */

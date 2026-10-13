@@ -1,9 +1,10 @@
 import type { Result } from './nexus-api/common-types'
-import type {
-  PlanningGoalStatus,
-  PlanningMilestoneStatus,
-  PlanningPriority,
-  PlanningWorkItemStatus
+import {
+  MAX_COLUMN_NAME_LENGTH,
+  type PlanningGoalStatus,
+  type PlanningMilestoneStatus,
+  type PlanningPriority,
+  type PlanningWorkItemStatus
 } from './nexus-api/planning-types'
 import type { EstimateUnit } from './nexus-api/people-types'
 import type { LibraryAiAccess } from './nexus-api/library-types'
@@ -210,7 +211,15 @@ export interface ProjectPackage {
   comments: PackageComment[]
   /** Time entries (R2.3); left out when the project has none, and always from templates. */
   timeEntries?: PackageTimeEntry[]
+  /** The Board's column names and hidden columns (R2.4); left out when standard. */
+  columns?: PackageColumns
   library: PackageLibraryItem[]
+}
+
+/** A project's columns in the file (R2.4, D34): names by status id, and hidden statuses. */
+export interface PackageColumns {
+  names: Partial<Record<PlanningWorkItemStatus, string>>
+  hidden: PlanningWorkItemStatus[]
 }
 
 /** What the template picker shows: counts and the first few tasks. */
@@ -529,6 +538,27 @@ function parseTask(value: unknown, path: string): PackageTask {
   }
 }
 
+const HIDEABLE_COLUMNS: PlanningWorkItemStatus[] = ['ready', 'blocked', 'review']
+
+/** Column names (up to 40 characters) and the hideable statuses (R2.4). */
+function parseColumns(value: unknown): PackageColumns {
+  const input = record(value, 'columns')
+  fields(input, 'columns', [], ['names', 'hidden'])
+  const names: PackageColumns['names'] = {}
+  if (input.names !== undefined && input.names !== null) {
+    const given = record(input.names, 'columns.names')
+    fields(given, 'columns.names', [], TASK_STATUSES)
+    for (const status of TASK_STATUSES) {
+      const name = text(given[status], `columns.names.${status}`, MAX_COLUMN_NAME_LENGTH).trim()
+      if (name) names[status] = name
+    }
+  }
+  const hidden = list(input.hidden, 'columns.hidden', HIDEABLE_COLUMNS.length).map((item, i) =>
+    oneOf(item, HIDEABLE_COLUMNS, `columns.hidden[${i}]`, 'ready')
+  )
+  return { names, hidden: TASK_STATUSES.filter((status) => hidden.includes(status)) }
+}
+
 function parseField(value: unknown, path: string): PackageField {
   const input = record(value, path)
   fields(input, path, ['ref', 'name', 'type'], ['options'])
@@ -811,6 +841,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'decisions',
       'comments',
       'timeEntries',
+      'columns',
       'library'
     ]
   )
@@ -887,6 +918,8 @@ function parsePackage(json: unknown): ProjectPackage {
   const library = list(root.library, 'library', 500).map((item, i) =>
     parseLibraryItem(item, `library[${i}]`)
   )
+  const columns =
+    root.columns === undefined || root.columns === null ? null : parseColumns(root.columns)
 
   const labelNames = new Set<string>()
   labels.forEach((label, index) => {
@@ -956,6 +989,7 @@ function parsePackage(json: unknown): ProjectPackage {
     decisions,
     comments,
     ...(timeEntries.length > 0 ? { timeEntries } : {}),
+    ...(columns ? { columns } : {}),
     library
   }
 }

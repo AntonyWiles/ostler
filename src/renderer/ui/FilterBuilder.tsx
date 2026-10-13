@@ -20,7 +20,8 @@ import {
   type TaskFilterField,
   type TaskFilterOp
 } from '@shared/task-filter'
-import { TASK_PRIORITIES, TASK_STATUSES } from '@shared/task-labels'
+import { TASK_PRIORITIES } from '@shared/task-labels'
+import { visibleStatuses } from '@shared/board-columns'
 import { Button } from './Button'
 import { Checkbox } from './Checkbox'
 import { DateField } from './DateField'
@@ -326,9 +327,10 @@ function ConditionEditor({
   const listChoices = (): FilterChoice[] => {
     switch (operator.kind) {
       case 'statuses':
-        return TASK_STATUSES.map((status) => ({
+        // A project's hidden columns are not offered (R2.4).
+        return visibleStatuses(names.columns).map((status) => ({
           value: status,
-          label: describeValue(condition, status)
+          label: describeValue(condition, status, names)
         }))
       case 'priorities':
         return [...TASK_PRIORITIES].reverse().map((priority) => ({

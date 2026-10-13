@@ -1,5 +1,6 @@
 import type {
   PlanningChangeField,
+  PlanningColumnSettings,
   PlanningComment,
   PlanningPriority,
   PlanningVerificationStatus,
@@ -41,6 +42,8 @@ export interface ActivitySummaryContext {
   personName(personId: string): string
   milestoneName(milestoneId: string): string
   workItemTitle(workItemId: string): string
+  /** The project's column settings (R2.4), for its status words; standard when absent. */
+  columns?: PlanningColumnSettings | null
 }
 
 const VERIFICATION_LABELS: Record<PlanningVerificationStatus, string> = {
@@ -321,8 +324,8 @@ export function summarizeActivity(record: ActivityRecord, context: ActivitySumma
         ? t('tasks:activitySummary.createdTask', { who })
         : t('tasks:activitySummary.movedTask2', {
             who,
-            taskStatusLabel: taskStatusLabel(record.from),
-            taskStatusLabel2: taskStatusLabel(record.to)
+            taskStatusLabel: taskStatusLabel(record.from, context.columns),
+            taskStatusLabel2: taskStatusLabel(record.to, context.columns)
           })
     case 'change':
       return changeSummary(record, context)

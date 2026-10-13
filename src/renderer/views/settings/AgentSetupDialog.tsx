@@ -14,6 +14,7 @@ import {
   Switch,
   TextField
 } from '../../ui'
+import { useAgentColumnsNotice } from '../../components/agent-columns-notice'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from './agent-model-options'
 import './AgentSetupDialog.css'
 import { t } from '@shared/i18n'
@@ -57,6 +58,7 @@ export function AgentSetupDialog({
   onSetUpAi
 }: AgentSetupDialogProps) {
   const harness = config.harness
+  const agentColumns = useAgentColumnsNotice()
   const [step, setStep] = useState<Step>(1)
   const [checks, setChecks] = useState<AgentRequirements | null>(null)
   const [checkError, setCheckError] = useState<string | null>(null)
@@ -95,6 +97,7 @@ export function AgentSetupDialog({
   const finish = async () => {
     if (!concurrencyReady || !modelReady) return
     setSaving(true)
+    const hiding = await agentColumns.hiding()
     await saveConfig({
       harness: {
         enabled: true,
@@ -104,6 +107,7 @@ export function AgentSetupDialog({
         autoRunQueued: autoRun
       }
     })
+    await agentColumns.tellShown(hiding)
     setSaving(false)
     onClose()
   }

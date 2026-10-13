@@ -101,6 +101,8 @@ export interface ProjectPackageServiceDependencies {
   appVersion: string
   /** The stored original of a Library item with a file (a full export copies it). */
   libraryFilePath?(projectId: string, itemId: string): string
+  /** "Use AI agents" is on: a new project with a folder keeps Ready and In review (D34). */
+  agentsOn?(): boolean
 }
 
 /**
@@ -155,7 +157,8 @@ export class ProjectPackageService {
           actor,
           today,
           options.importBatch,
-          !options.templateName
+          !options.templateName,
+          (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null
         )
     )
   }
@@ -200,7 +203,9 @@ export class ProjectPackageService {
     today: string,
     importBatch?: CreateFromPackageOptions['importBatch'],
     /** Time entries come with an exported project, never with a template (R2.3). */
-    withTimeEntries = true
+    withTimeEntries = true,
+    /** Agents are on and the new project has a folder: Ready and In review stay (D34). */
+    agentsLocked = false
   ): string[] {
     const planning = this.deps.planning
     const day = (value: PackageDate | null) => resolvePackageDate(value, today)
@@ -382,6 +387,9 @@ export class ProjectPackageService {
         }))
       )
     }
+
+    // The Board's columns (R2.4), after the tasks: a column a task landed in stays shown.
+    if (pkg.columns) planning.columns.adopt(projectId, pkg.columns, { agentsLocked })
 
     // Documents and images are files beside the package: the importer adds them afterwards.
     const libraryRepository = new LibraryRepository(planning.database)
@@ -690,6 +698,10 @@ export class ProjectPackageService {
           })
       : []
 
+    // The Board's column names and hidden columns (R2.4), when not the standard ones.
+    const columns = planning.columns.get(projectId)
+    const hasColumns = Object.keys(columns.names).length > 0 || columns.hidden.length > 0
+
     const pkg: ProjectPackage = {
       format: PROJECT_PACKAGE_FORMAT,
       version: 1,
@@ -710,6 +722,7 @@ export class ProjectPackageService {
       decisions,
       comments,
       ...(timeEntries.length > 0 ? { timeEntries } : {}),
+      ...(hasColumns ? { columns } : {}),
       library
     }
     return { pkg, files }

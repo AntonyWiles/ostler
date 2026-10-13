@@ -1,4 +1,4 @@
-import type { PlanningMilestone, PlanningWorkItem } from '../nexus-api'
+import type { PlanningColumnSettings, PlanningMilestone, PlanningWorkItem } from '../nexus-api'
 import { BRAND } from '../brand'
 import { deepLinkFor } from '../deep-link'
 import { isIsoDate, shiftIsoDate } from '../dates'
@@ -30,6 +30,8 @@ export interface CalendarFileInput {
   milestones: readonly PlanningMilestone[]
   personName: (personId: string) => string | null
   options?: CalendarFileOptions
+  /** The project's column names (R2.4), for each task's status line. */
+  columns?: PlanningColumnSettings | null
   /** For `DTSTAMP`. */
   now: number
 }
@@ -146,7 +148,7 @@ export function buildCalendarFile(input: CalendarFileInput): { text: string; eve
     const url = deepLinkFor({ kind: 'task', projectId: input.project.id, taskId: task.id }, scheme)
     const description = [
       projectLine,
-      t('data:calendarFile.status', { status: taskStatusLabel(task.status) }),
+      t('data:calendarFile.status', { status: taskStatusLabel(task.status, input.columns) }),
       assignee
         ? t('data:calendarFile.assignee', { name: assignee })
         : t('data:calendarFile.unassigned'),

@@ -10,7 +10,6 @@ import {
   type DependencyConflict,
   type TimelineEdit
 } from '@shared/planning/timeline'
-import { taskStatusLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
@@ -338,7 +337,7 @@ export function TimelineView({
             total
           })
         : null
-    return [item.title, taskStatusLabel(status), when, progress, ...conflictWords(item)]
+    return [item.title, ws.statusWords.label(status), when, progress, ...conflictWords(item)]
       .filter(Boolean)
       .join(', ')
   }

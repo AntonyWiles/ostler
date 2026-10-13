@@ -13,7 +13,7 @@
 
 .board__columns {
   display: grid;
-  grid-template-columns: repeat(6, minmax(var(--board-column-min), 1fr));
+  grid-template-columns: repeat(var(--board-column-count, 6), minmax(var(--board-column-min), 1fr));
   gap: var(--space-300);
   align-items: start;
   overflow-x: auto;
@@ -154,7 +154,7 @@
 
 .board-lane__grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(var(--board-column-min), 1fr));
+  grid-template-columns: repeat(var(--board-column-count, 6), minmax(var(--board-column-min), 1fr));
   gap: var(--space-300);
 }
 

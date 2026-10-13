@@ -57,3 +57,20 @@
   font-size: var(--text-body-sm);
   color: var(--color-success);
 }
+
+.nexus-project-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.nexus-project-columns__row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(10rem, 1fr);
+  align-items: end;
+  gap: var(--space-300);
+}
+
+.nexus-project-columns__row > :last-child {
+  padding-bottom: var(--space-200);
+}

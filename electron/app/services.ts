@@ -90,7 +90,7 @@ import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { setAiActivityListener } from '../services/ai-provider'
-import { syncHttpServers } from '../services/agents-switch'
+import { showAgentColumnsWhereNeeded, syncHttpServers } from '../services/agents-switch'
 import { performance } from 'node:perf_hooks'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { handleIpc } from '../ipc/handle-ipc'
@@ -583,6 +583,7 @@ function registerHandlers(): void {
     projectRemovalService,
     projectScaffoldService,
     projectPackageService,
+    showAgentColumns: (projectId) => planningService.columns.showAgentColumns(projectId),
     runtimeController: projectRuntimeController,
     getMainWindow: () => mainWindow,
     getProject,
@@ -1033,6 +1034,18 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     sendToRenderer(IPC_CHANNELS.ON_TIME_CHANGE, { projectId })
     desktopHooks?.timerChanged()
   })
+  // A config written by an older build, or edited by hand, may hide what agents use.
+  showAgentColumnsWhereNeeded(configStore.get(), (projectId) =>
+    planningService.columns.showAgentColumns(projectId)
+  )
+  // A project's column names or hidden columns changed anywhere (R2.4).
+  planningService.columns.setChangedListener((projectId) => {
+    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      projectId,
+      field: 'columns',
+      data: null
+    })
+  })
   agentEvents = new AgentEventStream()
   // A blocker reported or resolved anywhere reaches the Overview at once, and
   // the agent event stream.
@@ -1254,7 +1267,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     projectNames: () => configStore.getProjects().map((project) => project.name),
     dataDir,
     appVersion: app.getVersion(),
-    libraryFilePath: (projectId, itemId) => libraryService.originalFilePath(projectId, itemId)
+    libraryFilePath: (projectId, itemId) => libraryService.originalFilePath(projectId, itemId),
+    agentsOn: () => configStore.get().harness.enabled
   })
   importService = new ImportService({
     planning: planningService,

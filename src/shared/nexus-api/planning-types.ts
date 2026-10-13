@@ -300,6 +300,27 @@ export interface UpdatePlanningVerificationInput {
 /** Optional per-project, per-column WIP limits for the Kanban board. Advisory only — never enforced as a hard gate. */
 export type PlanningWipLimits = Partial<Record<PlanningWorkItemStatus, number>>
 
+/**
+ * A project's Board columns (R2.4, D34): display names and hidden columns.
+ * The six statuses never change; these are words and visibility only.
+ * Read a label through `taskStatusLabel(status, columns)`.
+ */
+export interface PlanningColumnSettings {
+  /** A display name by status; a status not listed shows its standard word. */
+  names: Partial<Record<PlanningWorkItemStatus, string>>
+  /** Hidden statuses, in Board order: only ready, blocked and review. */
+  hidden: PlanningWorkItemStatus[]
+}
+
+/** The change a person or the API asks for: a blank name restores the standard word. */
+export interface UpdatePlanningColumnSettingsInput {
+  names?: Partial<Record<PlanningWorkItemStatus, string | null>>
+  hidden?: PlanningWorkItemStatus[]
+}
+
+/** The longest column name. */
+export const MAX_COLUMN_NAME_LENGTH = 40
+
 export type PlanningDecisionOrigin = 'human' | 'ai-approved'
 
 export interface PlanningDecision {

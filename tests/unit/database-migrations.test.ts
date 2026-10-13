@@ -25,6 +25,7 @@ const EXPECTED_TABLES = [
   'people',
   'planning_blockers',
   'planning_checklist_checks',
+  'planning_column_settings',
   'planning_comments',
   'planning_decisions',
   'planning_dependencies',
@@ -572,6 +573,33 @@ describe('migrateNexusDatabase', () => {
       insert.run('e4', 90)
       db.prepare("DELETE FROM planning_work_items WHERE id = 't1'").run()
       expect(db.prepare('SELECT COUNT(*) AS n FROM planning_time_entries').get()).toEqual({ n: 0 })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds column settings to a version 12 database (R2.4)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 12))
+
+    const result = await migrate()
+
+    expect(result.from).toBe(12)
+    const db = new Database(dbPath)
+    try {
+      const insert = db.prepare(
+        "INSERT INTO planning_column_settings (project_id, status, name, hidden, updated_at) VALUES ('p1', ?, ?, ?, 1)"
+      )
+      insert.run('active', 'Doing', 0)
+      insert.run('review', '', 1)
+      expect(() => insert.run('active', 'Again', 0)).toThrow()
+      expect(
+        db
+          .prepare('SELECT status, name, hidden FROM planning_column_settings ORDER BY status')
+          .all()
+      ).toEqual([
+        { status: 'active', name: 'Doing', hidden: 0 },
+        { status: 'review', name: '', hidden: 1 }
+      ])
     } finally {
       db.close()
     }

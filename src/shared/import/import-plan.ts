@@ -1,4 +1,5 @@
 import type {
+  PlanningColumnSettings,
   PlanningFieldType,
   ImportPreviewRow,
   ImportPreviewTotals,
@@ -7,6 +8,7 @@ import type {
   PlanningWorkItemStatus
 } from '../nexus-api'
 import { PROJECT_COLORS } from '../project-colors'
+import { statusFromColumnWord } from '../board-columns'
 
 /**
  * What every importer (CSV, Trello) produces and the one writer
@@ -97,6 +99,8 @@ export interface ImportKnownRecords {
   people: string[]
   /** The project's custom fields (R2.2). */
   fields?: PlanningFieldDefinition[]
+  /** The project's column names (R2.4): a value naming one maps to its status. */
+  columns?: PlanningColumnSettings
 }
 
 /**
@@ -153,6 +157,14 @@ export function guessStatus(value: string): PlanningWorkItemStatus {
   for (const [status, names] of STATUS_WORDS)
     if (names.some((name) => name.length > 3 && text.includes(name))) return status
   return 'backlog'
+}
+
+/** The project's own column names first (R2.4), then `guessStatus`. */
+export function guessProjectStatus(
+  value: string,
+  columns?: Pick<PlanningColumnSettings, 'names'> | null
+): PlanningWorkItemStatus {
+  return (columns ? statusFromColumnWord(value, columns) : null) ?? guessStatus(value)
 }
 
 /** A priority for a value as other tools write it ("Highest", "Minor"); medium when unsure. */
