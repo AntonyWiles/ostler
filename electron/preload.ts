@@ -56,6 +56,19 @@ const api: NexusAPI = {
   checkUndoImport: (batchId) => ipcRenderer.invoke(IPC_CHANNELS.CHECK_UNDO_IMPORT, batchId),
   undoImport: (batchId, includeChanged) =>
     ipcRenderer.invoke(IPC_CHANNELS.UNDO_IMPORT, batchId, includeChanged),
+  loadGithubIssues: (query) => ipcRenderer.invoke(IPC_CHANNELS.LOAD_GITHUB_ISSUES, query),
+  previewGithubImport: (fileId, projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_GITHUB_IMPORT, fileId, projectId),
+  refreshGithubLinks: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REFRESH_GITHUB_LINKS, projectId, workItemId),
+  addGithubLink: (projectId, workItemId, reference) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_GITHUB_LINK, projectId, workItemId, reference),
+  removeGithubLink: (projectId, linkId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_GITHUB_LINK, projectId, linkId),
+  restoreGithubLink: (projectId, link) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_GITHUB_LINK, projectId, link),
+  suggestGithubRepository: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SUGGEST_GITHUB_REPOSITORY, projectId),
   restoreImport: (batchId, taskIds) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_IMPORT, batchId, taskIds),
   exportProject: (projectId, options) =>
@@ -577,6 +590,8 @@ const api: NexusAPI = {
   getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CONFIG),
   updateConfig: (updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CONFIG, updates),
   clearAiApiKey: () => ipcRenderer.invoke(IPC_CHANNELS.CLEAR_AI_API_KEY),
+  setGithubToken: (token) => ipcRenderer.invoke(IPC_CHANNELS.SET_GITHUB_TOKEN, token),
+  clearGithubToken: () => ipcRenderer.invoke(IPC_CHANNELS.CLEAR_GITHUB_TOKEN),
   copyHarnessSessionPrompt: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.COPY_HARNESS_SESSION_PROMPT, projectId, sessionId),
   copyAutomationTaskPrompt: (projectId, task) =>

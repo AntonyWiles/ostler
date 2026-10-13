@@ -51,6 +51,8 @@ import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
 import type { ImportService } from './import-service'
+import type { GithubLinkService } from './github/github-link-service'
+import type { GithubLink } from '@shared/nexus-api'
 import {
   buildProjectCalendarFile,
   buildProjectShareReport,
@@ -797,6 +799,35 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/work-items/:workItemId/github-links',
+    description:
+      'A task\'s GitHub issues and pull requests (R4.4), as cached: nothing is fetched. A link is { id, projectId, workItemId, owner, repo, number, kind: "issue" | "pull", url, title, state: "open" | "closed" | "merged" | "draft" | null, fetchedAt (epoch ms or null), createdAt }. title and state are what GitHub said at fetchedAt; null before the first fetch. A task in GET /work-items carries the same list as githubLinks when it has any.',
+    response: '{ ok: true, value: GithubLink[] }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/github-links',
+    description:
+      "Link a task to a GitHub issue or pull request, then fetch its title and state from api.github.com (read only: nothing is written to GitHub). reference is a github.com issue or pull request URL, owner/repo#123, or #123 when the project has a GitHub repository (Project settings). github.com only; other hosts are refused. A task links an issue once, and at most 20. The link stays when the fetch fails; problem says why (not found, GitHub's rate limit, a token without access). Nexus's saved GitHub token is used when there is one, and is never returned.",
+    request: 'JSON body: { reference: string }',
+    response: '{ ok: true, value: { link: GithubLink, problem: string | null } }',
+    exampleBody: { reference: 'https://github.com/octo-org/octo-repo/issues/12' }
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/github-links/refresh',
+    description:
+      "Fetch the task's links again from api.github.com, as Refresh in the app does, and keep their title, state and the time. problems names, by link id, any link that could not be fetched (it keeps its cached title and state). Reaching GitHub's rate limit stops the rest, which get the same message.",
+    response: '{ ok: true, value: { links: GithubLink[], problems: { [linkId]: string } } }'
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId/github-links/:linkId',
+    description: 'Remove a link from a task. Nothing changes on GitHub.',
+    response: '{ ok: true, value: GithubLink }'
+  },
+  {
+    method: 'GET',
     path: '/time-entries',
     description:
       'List the project\'s time entries, in start order. An entry is { id, projectId, workItemId, workItemTitle, personId, startedAt (epoch ms), durationSeconds (null while its timer runs), note, source: "timer" | "manual", createdAt, updatedAt }. An entry belongs to the local day it started on. ?from=YYYY-MM-DD&to=YYYY-MM-DD keeps entries that started on those local days (inclusive); ?workItemId= keeps one task\'s; ?personId= keeps one person\'s ("nobody" for entries without one). ?format=csv returns the Timesheet\'s CSV instead (Content-Type text/csv): Date, Project, Task, Person, Duration (hours) as a plain number, Note.',
@@ -1024,6 +1055,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
       fileName: 'tasks.csv',
       mapping: { columns: { title: 'Title' }, statuses: { 'In progress': 'active' } }
     }
+  },
+  {
+    method: 'POST',
+    path: '/import/github',
+    description:
+      "Import a GitHub repository's issues as tasks, as the app's Import tasks › From GitHub issues does: one transaction, every task with origin \"imported\", one undoable import batch (DELETE /import/:batchId), and each task linked to its issue. Issues are read from api.github.com (read only), oldest first, at most 1,000; pull requests are never imported. repository is owner/repo or a github.com URL, and defaults to the project's GitHub repository. state is open (the default) or all; labels keeps issues with every label named; milestone is a milestone's title or number. An issue a task in the project already links (outside the recycle bin) is skipped, so importing again adds only new issues. The title becomes the task's title, the body its description (Markdown), labels become labels, the milestone a milestone (created when missing), the first assignee is matched to a person by name, any case, or added; a closed issue becomes a Done task. ?dryRun=1 returns the preview (counts, issueCount, alreadyLinkedCount, truncated, the first 50 rows) and writes nothing. Nexus's saved GitHub token is used when there is one, and is never returned.",
+    request:
+      'JSON body: { repository?: string, state?: "open" | "all", labels?: string[], milestone?: string }',
+    response:
+      '{ ok: true, value: ImportResult { batch, projectId, projectName, skipped, warnings } } or, with ?dryRun=1, { ok: true, value: GithubImportPreview }',
+    exampleBody: { repository: 'octo-org/octo-repo', state: 'open', labels: ['bug'] }
   },
   {
     method: 'POST',
@@ -1363,6 +1405,12 @@ export class AutomationHttpServer {
    * the app checks it; main sets it. Unset, choosing a model is refused.
    */
   getConfig: (() => NexusConfig) | null = null
+  /**
+   * GitHub links on tasks (R4.4, D40), the app's own service; main sets it.
+   * Requests go to GitHub only when a caller asks for them here, with the
+   * token saved in Nexus, which is never returned.
+   */
+  github: GithubLinkService | null = null
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
@@ -1997,6 +2045,9 @@ export class AutomationHttpServer {
       if (resource === 'time-entries' || resource === 'timer') {
         return this.handleTime(req, res, project, parts, body)
       }
+      if (resource === 'work-items' && action === 'github-links') {
+        return await this.handleGithubLinks(req, res, project, parts, body)
+      }
       if (req.method === 'GET' && resource === 'work-items') {
         const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
         const scope = params.get('scope')
@@ -2523,6 +2574,41 @@ export class AutomationHttpServer {
   }
 
   /**
+   * GitHub links on a task (R4.4, D40), through the app's own service: read
+   * the cached links, add one (which fetches it), fetch them again, remove
+   * one. Only these calls reach GitHub, and only api.github.com.
+   */
+  private async handleGithubLinks(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): Promise<void> {
+    if (!this.github) return respondJson(res, 503, { ok: false, error: 'GitHub is unavailable' })
+    const [, , , workItemId, , linkId, extra] = parts
+    if (extra) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const route = `/${parts.slice(2).join('/')}`
+    if (req.method === 'GET' && !linkId)
+      return respondJson(res, 200, { ok: true, value: this.github.list(project.id, workItemId) })
+    let value: unknown
+    if (req.method === 'POST' && !linkId) {
+      value = await this.github.add(project.id, workItemId, body.reference)
+      this.recordMutation(project, route, 'automation-api add GitHub link')
+    } else if (req.method === 'POST' && linkId === 'refresh') {
+      value = await this.github.refresh(project.id, workItemId)
+    } else if (req.method === 'DELETE' && linkId) {
+      const link: GithubLink | undefined = this.github
+        .list(project.id, workItemId)
+        .find((entry) => entry.id === linkId)
+      if (!link) return respondJson(res, 404, { ok: false, error: 'Link not found' })
+      value = this.github.remove(project.id, link.id)
+      this.recordMutation(project, route, 'automation-api remove GitHub link')
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
    * Time tracking (R2.3): a project's time entries and the one timer, through
    * `planning.time`, the same rules the app uses. The timer is shared by
    * every project, so `GET /timer` may name another project's task.
@@ -2803,6 +2889,28 @@ export class AutomationHttpServer {
       )
       if (!dryRun) {
         this.recordMutation(project, '/import/csv', 'automation-api import csv')
+        this.imports.changed(project)
+      }
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method === 'POST' && id === 'github' && parts.length === 4) {
+      const dryRun = query.get('dryRun') === '1' || query.get('dryRun') === 'true'
+      const value = await imports.importGithubIssues(
+        project.id,
+        {
+          repository:
+            typeof body.repository === 'string' && body.repository.trim()
+              ? body.repository
+              : (project.githubRepository ?? ''),
+          state: body.state === 'all' ? 'all' : 'open',
+          labels: Array.isArray(body.labels) ? (body.labels as string[]) : [],
+          milestone: typeof body.milestone === 'string' ? body.milestone : ''
+        },
+        dryRun,
+        AUTOMATION_ACTOR
+      )
+      if (!dryRun) {
+        this.recordMutation(project, '/import/github', 'automation-api import GitHub issues')
         this.imports.changed(project)
       }
       return respondJson(res, 200, { ok: true, value })

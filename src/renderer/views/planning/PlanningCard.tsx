@@ -41,6 +41,7 @@ import {
 import { useTimer } from '../../time/TimerProvider'
 import { timeAgainstEstimate } from '@shared/time/estimate'
 import { cardPropsEqual } from './card-memo'
+import { CardGithubLinks } from '../../github/CardGithubLinks'
 import { fieldValueText, hasFieldValue } from '@shared/planning/custom-fields'
 import './PlanningCard.css'
 import { t } from '@shared/i18n'
@@ -406,6 +407,9 @@ export function PlanningCard({
               <Icon icon={Paperclip} label={t('tasks:planningCard.attachments')} />
               {attachedCount}
             </span>
+          )}
+          {item.githubLinks && item.githubLinks.length > 0 && (
+            <CardGithubLinks links={item.githubLinks} />
           )}
           {sourceChanged && (
             <span

@@ -18,10 +18,12 @@ import type {
  */
 export function toRendererConfig(config: NexusConfig): RendererConfig {
   const { apiKey, ...ai } = config.ai
+  const { github, ...rest } = config
   return {
-    ...config,
+    ...rest,
     projects: config.projects.map(toRendererProject),
-    ai: { ...ai, hasApiKey: apiKey.length > 0, apiKeyHint: apiKey ? apiKey.slice(-4) : '' }
+    ai: { ...ai, hasApiKey: apiKey.length > 0, apiKeyHint: apiKey ? apiKey.slice(-4) : '' },
+    github: { hasToken: Boolean(github?.token) }
   }
 }
 
@@ -40,14 +42,17 @@ export function toRendererSession(session: HarnessSession): RendererHarnessSessi
 }
 
 /**
- * What main applies from a renderer `updateConfig`. Projects change only
+ * What main applies from a renderer `updateConfig`. Never the GitHub token.
+ * Projects change only
  * through their own calls, and an AI key arrives only when the human typed
  * one: a missing or empty `ai.apiKey` keeps the saved key (`clearAiApiKey`
  * removes it), since the renderer no longer has the key to send back.
  */
 export function fromRendererConfigUpdate(updates: RendererConfigUpdate): NexusConfigUpdate {
-  const { projects, ai, ...rest } = updates as NexusConfigUpdate
+  // The GitHub token changes only through setGithubToken and clearGithubToken (R4.4).
+  const { projects, ai, github, ...rest } = updates as NexusConfigUpdate & { github?: unknown }
   void projects
+  void github
   if (!ai) return rest
   const { apiKey, ...otherAi } = ai
   const keepKey = typeof apiKey !== 'string' || apiKey.trim() === ''

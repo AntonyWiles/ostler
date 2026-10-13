@@ -68,6 +68,17 @@ export interface ImportTaskDraft {
   parentLine?: number
   /** The drafts (by `line`) this one waits on (R4.2); they come earlier in the plan. */
   waitsOnLines?: number[]
+  /** The GitHub issue the task links (R4.4), with its title and state as just fetched. */
+  githubIssue?: ImportGithubIssue
+}
+
+/** An imported issue, linked to its task when the import writes. */
+export interface ImportGithubIssue {
+  owner: string
+  repo: string
+  number: number
+  title: string
+  state: 'open' | 'closed'
 }
 
 /** A custom field a plan fills: an existing one (`id`) or one it creates (`new:<name>`). */

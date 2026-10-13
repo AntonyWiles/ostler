@@ -24,6 +24,7 @@ vi.mock('electron', () => ({
 
 const { ConfigStore } = await import('../../electron/config-store')
 const { registerProjectHandlers } = await import('../../electron/ipc/project-handlers')
+const { registerGithubHandlers } = await import('../../electron/ipc/github-handlers')
 const { IPC_CHANNELS } = await import('../../src/shared/nexus-api')
 
 describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
@@ -64,6 +65,15 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
         throw new Error('not used')
       },
       validateProjectRelativePath: (_project, relativePath) => relativePath
+    })
+    registerGithubHandlers({
+      configStore: store,
+      githubLinks: unused,
+      importService: unused,
+      gitReader: unused,
+      getProject: () => {
+        throw new Error('not used')
+      }
     })
   })
 
@@ -135,6 +145,38 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
     const cleared = await invoke(IPC_CHANNELS.CLEAR_AI_API_KEY)
     expect(store.get().ai.apiKey).toBe('')
     expect(cleared.ok && cleared.value.ai).toMatchObject({ hasApiKey: false, apiKeyHint: '' })
+  })
+
+  it('keeps the GitHub token encrypted in main, never sent to the renderer (R4.4)', async () => {
+    const token = 'github_pat_11ABCDEFG0123456789_secret'
+    let result = await invoke(IPC_CHANNELS.GET_CONFIG)
+    expect(result.ok && result.value.github).toEqual({ hasToken: false })
+
+    result = await invoke(IPC_CHANNELS.SET_GITHUB_TOKEN, `  ${token} `)
+    expect(result.ok && result.value.github).toEqual({ hasToken: true })
+    expect(JSON.stringify(result)).not.toContain(token)
+    expect(store.get().github.token).toBe(token)
+    // On disk, only safeStorage's encryption of it.
+    const onDisk = fs.readFileSync(path.join(tempDir, 'config.json'), 'utf-8')
+    expect(onDisk).not.toContain(token)
+    expect(new ConfigStore(path.join(tempDir, 'config.json')).get().github.token).toBe(token)
+
+    result = await invoke(IPC_CHANNELS.GET_CONFIG)
+    expect(JSON.stringify(result)).not.toContain(token)
+    expect(result.ok && result.value.github).toEqual({ hasToken: true })
+
+    // The renderer cannot set or wipe it through UPDATE_CONFIG.
+    await invoke(IPC_CHANNELS.UPDATE_CONFIG, { github: { token: 'other' }, ui: { theme: 'light' } })
+    expect(store.get().github.token).toBe(token)
+    expect(store.get().ui.theme).toBe('light')
+
+    const refused = await invoke(IPC_CHANNELS.SET_GITHUB_TOKEN, 'has spaces in it')
+    expect(refused.ok).toBe(false)
+    expect(store.get().github.token).toBe(token)
+
+    const cleared = await invoke(IPC_CHANNELS.CLEAR_GITHUB_TOKEN)
+    expect(cleared.ok && cleared.value.github).toEqual({ hasToken: false })
+    expect(store.get().github.token).toBe('')
   })
 
   it('ignores projects sent through UPDATE_CONFIG, so tokens cannot be wiped', async () => {

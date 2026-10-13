@@ -33,6 +33,7 @@ const EXPECTED_TABLES = [
   'planning_field_changes',
   'planning_field_values',
   'planning_fields',
+  'planning_github_links',
   'planning_goals',
   'planning_labels',
   'planning_milestones',
@@ -652,6 +653,42 @@ describe('migrateNexusDatabase', () => {
       expect(
         db.prepare('SELECT session_id, usage_reported, commits FROM agent_runs').all()
       ).toEqual([{ session_id: 's1', usage_reported: 0, commits: null }])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds GitHub links to a version 15 database, one link per issue per task (R4.4)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 15))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(15)
+    const db = new Database(dbPath)
+    try {
+      db.pragma('foreign_keys = ON')
+      expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([{ title: 'Kept' }])
+      const insert = db.prepare(
+        "INSERT INTO planning_github_links (id, project_id, work_item_id, owner, repo, number, kind, created_at) VALUES (?, 'p1', 't1', ?, 'site', ?, 'issue', 1)"
+      )
+      insert.run('l1', 'acme', 12)
+      // The same issue again, whatever the case of the repository, is refused.
+      expect(() => insert.run('l2', 'ACME', 12)).toThrow()
+      insert.run('l3', 'acme', 13)
+      expect(
+        db
+          .prepare("SELECT title, state, fetched_at FROM planning_github_links WHERE id = 'l1'")
+          .get()
+      ).toEqual({ title: '', state: null, fetched_at: null })
+      db.prepare("DELETE FROM planning_work_items WHERE id = 't1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_github_links').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

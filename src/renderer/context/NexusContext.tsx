@@ -129,3 +129,9 @@ export function useProjectEstimateUnit(projectId: string): EstimateUnit {
   const context = useContext(NexusContext)
   return context?.getProjectById(projectId)?.estimateUnit ?? 'points'
 }
+
+/** The project's GitHub repository (`owner/repo`), or '' (R4.4). Tolerates no provider, like the estimate unit. */
+export function useProjectGithubRepository(projectId: string): string {
+  const context = useContext(NexusContext)
+  return context?.getProjectById(projectId)?.githubRepository ?? ''
+}

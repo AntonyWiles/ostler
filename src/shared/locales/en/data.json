@@ -100,7 +100,33 @@
     "customFieldsHint": "Columns no task field uses can fill a custom field: one the project has, or a new one named after the column.",
     "newField": "New field: {{type}}",
     "newFieldSuggested": "New field: {{type}} (suggested)",
-    "newFieldsCreated": "These fields will be created: {{names}}."
+    "newFieldsCreated": "These fields will be created: {{names}}.",
+    "fromGithubIssues": "From GitHub issues…",
+    "githubIssues": "GitHub issues",
+    "githubIssuesNext": "choose the repository next",
+    "readIssues": "Read issues",
+    "issue": "Issue",
+    "issueLabel": "Issue #{{line}}: {{title}}",
+    "issueLabel_problems": "Issue #{{line}}: {{title}}, {{problems}}",
+    "issueCount_one": "{{count}} issue",
+    "issueCount_other": "{{count}} issues",
+    "githubRead_one": "GitHub has {{count}} matching issue in {{repository}}.",
+    "githubRead_other": "GitHub has {{count}} matching issues in {{repository}}.",
+    "githubAlreadyLinked_one": "{{count}} is already linked to a task here, so it is skipped.",
+    "githubAlreadyLinked_other": "{{count}} are already linked to tasks here, so they are skipped.",
+    "githubTruncated": "Only the first 1,000 are read: narrow it with labels or a milestone.",
+    "githubLinked": "Each task links its issue, so importing again adds only new ones.",
+    "githubIntro": "Bring in a repository's issues as tasks. The title becomes the task's title, the description stays Markdown, labels become labels and assignees are matched to people by name. Pull requests are never imported.",
+    "githubRepository": "Repository",
+    "githubRepositoryPlaceholder": "owner/name or its github.com address",
+    "githubWhich": "Issues",
+    "githubOpen": "Open",
+    "githubAll": "Open and closed",
+    "githubLabels": "Labels (optional)",
+    "githubLabelsHint": "Only issues with every label, separated by commas.",
+    "githubMilestone": "Milestone (optional)",
+    "githubMilestoneHint": "Its name or number.",
+    "githubPrivacy": "Read issues asks GitHub for this repository's issues, with your GitHub token if one is saved (Settings › Connections). Nothing is written to GitHub."
   },
   "useImportDialog": {
     "rowsErrorsSkipped_one": "{{count}} row with errors skipped.",
@@ -234,7 +260,8 @@
     "fieldValueWrong": "{{path}}: {{describe}} is not a value this field takes",
     "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice",
     "timeStartInvalid": "{{path}}.startedAt must be a date and time",
-    "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week"
+    "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week",
+    "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address"
   },
   "calendarFile": {
     "project": "Project: {{name}}",
@@ -301,5 +328,14 @@
       "consequences": "Consequences"
     },
     "footer": "Made with {{appName}}."
+  },
+  "githubImport": {
+    "untitledIssue": "Issue {{number}}",
+    "titleCut": "Title cut to {{count}} characters",
+    "bodyCut": "Description cut to {{count}} characters",
+    "labelsCut": "Only the first {{count}} labels are kept",
+    "oneAssignee": "A task has one assignee: {{person}}",
+    "open": "Open",
+    "closed": "Closed"
   }
 }

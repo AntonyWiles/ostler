@@ -34,6 +34,7 @@ import { encryptApiKey, decryptApiKey } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
 import { parseAgentSetup } from '@shared/workspace-setup'
+import { normalizeGithubRepositorySetting } from '@shared/github/github-reference'
 import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeNotificationSettings } from '@shared/reminder-settings'
@@ -348,6 +349,22 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         project.agentLimits = normalizeAgentLimits(project.agentLimits)
       }
     }
+  },
+  {
+    // GitHub links (R4.4, D40): no token, and no project has a repository,
+    // so nothing is fetched from GitHub until the person sets it up.
+    version: 18,
+    name: 'github',
+    up: (config) => {
+      const github: Record<string, unknown> = isRecord(config.github) ? config.github : {}
+      if (typeof github.token !== 'string') github.token = ''
+      config.github = github
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        if (typeof project.githubRepository !== 'string') project.githubRepository = ''
+      }
+    }
   }
 ]
 
@@ -438,6 +455,16 @@ export class ConfigStore {
         } catch (error) {
           console.error('Stored API key could not be decrypted; continuing without it:', error)
           parsed.ai.apiKey = ''
+        }
+      }
+
+      // The same rule for the GitHub token (R4.4): only the token is lost.
+      if (parsed.github?.token) {
+        try {
+          parsed.github.token = decryptApiKey(parsed.github.token)
+        } catch (error) {
+          console.error('Stored GitHub token could not be decrypted; continuing without it:', error)
+          parsed.github.token = ''
         }
       }
 
@@ -552,6 +579,9 @@ export class ConfigStore {
       // Encrypt API keys before saving
       if (configToSave.ai?.apiKey) {
         configToSave.ai.apiKey = encryptApiKey(configToSave.ai.apiKey)
+      }
+      if (configToSave.github?.token) {
+        configToSave.github.token = encryptApiKey(configToSave.github.token)
       }
 
       const tempPath = `${this.configPath}.${randomBytes(6).toString('hex')}.tmp`
@@ -685,7 +715,8 @@ export class ConfigStore {
       aiAccess: true,
       aiProfile: 'auto',
       agentConventions: '',
-      agentLimits: { tokensPerDay: null, tokensPerMonth: null }
+      agentLimits: { tokensPerDay: null, tokensPerMonth: null },
+      githubRepository: ''
     }
 
     this.config.projects.push(newProject)
@@ -886,6 +917,12 @@ export class ConfigStore {
     }
     if (updates.agentLimits !== undefined) {
       updates = { ...updates, agentLimits: normalizeAgentLimits(updates.agentLimits) }
+    }
+    if (updates.githubRepository !== undefined) {
+      updates = {
+        ...updates,
+        githubRepository: normalizeGithubRepositorySetting(updates.githubRepository)
+      }
     }
     Object.assign(project, updates)
     this.save()

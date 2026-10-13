@@ -525,5 +525,30 @@
   "runHistory": {
     "exportTitle": "Export run history",
     "exportFileName": "{{project}} agent runs"
+  },
+  "github": {
+    "repositoryInvalid": "Enter a GitHub repository as owner/name, or its github.com address.",
+    "referenceInvalid": "Enter a github.com issue or pull request address, owner/name#123, or #123.",
+    "numberNeedsRepository": "To link #123, set this project's GitHub repository in Project settings first, or paste the issue's address.",
+    "onlyGithubCom": "Only issues and pull requests on github.com can be linked.",
+    "linkNotFound": "That GitHub link isn't on this task any more.",
+    "taskNotFound": "That task isn't in this project.",
+    "taskInBin": "Restore the task from the recycle bin first.",
+    "alreadyLinked": "This task already links that issue or pull request.",
+    "tooManyLinks": "A task can link at most {{count}} issues and pull requests.",
+    "couldNotReach": "Couldn't reach GitHub. Check the internet connection and try again.",
+    "unexpectedAnswer": "GitHub sent an answer {{brand}} couldn't read. Try again later.",
+    "rateLimited": "GitHub's limit on requests is reached for now. Try again later.",
+    "rateLimitedAt": "GitHub's limit on requests is reached for now. Try again after {{time}}.",
+    "rateLimitedNoToken": "GitHub's limit for requests without a token is reached. Try again later, or add a GitHub token in Settings › Connections.",
+    "rateLimitedNoTokenAt": "GitHub's limit for requests without a token is reached. Try again after {{time}}, or add a GitHub token in Settings › Connections.",
+    "tokenRefused": "GitHub refused the saved token. It may have expired: add a new one in Settings › Connections.",
+    "tokenLacksAccess": "The saved GitHub token doesn't give access to this. Give it read access to the repository's issues and pull requests.",
+    "forbidden": "GitHub refused the request. If the repository is private, add a GitHub token in Settings › Connections.",
+    "notFound": "GitHub can't find this, or the saved token doesn't give access to it.",
+    "notFoundNoToken": "GitHub can't find this. If the repository is private, add a GitHub token in Settings › Connections.",
+    "failed": "GitHub couldn't answer (error {{status}}). Try again later.",
+    "milestoneNotFound": "The repository has no milestone called {{milestone}}.",
+    "tokenInvalid": "Paste the whole token, without spaces."
   }
 }

@@ -5,7 +5,7 @@ import type { SavedViewConfig } from './search-types'
 // ─── Import and export (P6.1) ───────────────────────────────────────────────
 
 /** Where an import came from; `import_batches.source`. */
-export type ImportSource = 'csv' | 'trello' | 'package'
+export type ImportSource = 'csv' | 'trello' | 'package' | 'github'
 
 /** A file the person picked, read by main and kept there until it is imported. */
 export interface ImportFileInfo {
@@ -195,6 +195,8 @@ export type ImportRequest =
   | { kind: 'csv'; options: CsvImportOptions }
   | { kind: 'trello'; options: TrelloImportOptions }
   | { kind: 'package' }
+  /** Issues read with `loadGithubIssues` (R4.4): into an existing project. */
+  | { kind: 'github' }
 
 /** An `import_batches` row: one import, undoable in one step. */
 export interface ImportBatch {

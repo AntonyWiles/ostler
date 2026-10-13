@@ -6,13 +6,14 @@ import { Button, InlineAlert, Select, Switch, TextArea, useConfirm, useToast } f
 import { Copy } from '../../../ui/icons'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 import { TokenControls } from '../TokenControls'
+import { GithubTokenGroup } from '../../../github/GithubTokenGroup'
 import { t } from '@shared/i18n'
 
 /**
  * Settings › Connections (D38): the automation API's own switch, apart from
  * AI agents, and for each project its token and how to connect an AI
  * assistant over MCP (D39). Text that carries a token is built and copied in
- * main; the renderer shows it masked.
+ * main; the renderer shows it masked. Below them, the optional GitHub token (R4.4).
  */
 export function ConnectionsSection() {
   const { config, saveConfig } = useSettings()
@@ -48,6 +49,7 @@ export function ConnectionsSection() {
         )}
       </SettingsGroup>
       {automation.enabled && <ProjectConnections port={automation.port} />}
+      <GithubTokenGroup />
     </>
   )
 }

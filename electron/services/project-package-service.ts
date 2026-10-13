@@ -19,6 +19,8 @@ import type {
   PlanningFieldValuesInput
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
+import { MAX_GITHUB_LINKS_PER_TASK } from '@shared/nexus-api'
+import { parseGithubReference } from '@shared/github/github-reference'
 import { todayIsoDate } from '@shared/dates'
 import {
   PACKAGE_TEXT_KINDS,
@@ -34,6 +36,7 @@ import {
   type PackageFieldValue,
   type PackageTask,
   type PackageTimeEntry,
+  type PackageGithubLink,
   type ProjectPackage
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
@@ -388,6 +391,23 @@ export class ProjectPackageService {
       )
     }
 
+    // GitHub links (R4.4) come with an exported project, never with a template,
+    // and without a cache: titles and states are fetched when someone opens the task.
+    if (withTimeEntries && pkg.githubLinks && pkg.githubLinks.length > 0) {
+      const seen = new Set<string>()
+      for (const link of pkg.githubLinks) {
+        const reference = parseGithubReference(link.url, null)
+        const workItemId = taskIds.get(link.taskRef)!
+        const key =
+          `${workItemId} ${reference.owner}/${reference.repo}#${reference.number}`.toLowerCase()
+        if (seen.has(key)) continue
+        seen.add(key)
+        if (planning.githubLinks.listForWorkItem(workItemId).length >= MAX_GITHUB_LINKS_PER_TASK)
+          continue
+        planning.githubLinks.add(projectId, workItemId, reference)
+      }
+    }
+
     // The Board's columns (R2.4), after the tasks: a column a task landed in stays shown.
     if (pkg.columns) planning.columns.adopt(projectId, pkg.columns, { agentsLocked })
 
@@ -618,6 +638,14 @@ export class ProjectPackageService {
             source: entry.source
           }))
 
+    // GitHub links (R4.4), without their cached title and state; a template carries none.
+    const githubLinks: PackageGithubLink[] = template
+      ? []
+      : planning.githubLinks
+          .listForProject(projectId)
+          .filter((link) => taskRefs.has(link.workItemId))
+          .map((link) => ({ taskRef: taskRefs.get(link.workItemId)!, url: link.url }))
+
     const peopleRepository = new PeopleRepository(db)
     const people = [...personRefs.entries()].flatMap(([id, ref]) => {
       const person = peopleRepository.get(id)
@@ -722,6 +750,7 @@ export class ProjectPackageService {
       decisions,
       comments,
       ...(timeEntries.length > 0 ? { timeEntries } : {}),
+      ...(githubLinks.length > 0 ? { githubLinks } : {}),
       ...(hasColumns ? { columns } : {}),
       library
     }

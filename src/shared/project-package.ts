@@ -25,6 +25,7 @@ import {
 import { isIsoDate, isoDaysBetween, shiftIsoDate } from './dates'
 import { normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
+import { githubLinkUrl, parseGithubReference } from './github/github-reference'
 
 /**
  * The project package: one
@@ -146,6 +147,16 @@ export interface PackageTimeEntry {
   source: TimeEntrySource
 }
 
+/**
+ * A task's GitHub issue or pull request (R4.4): its github.com URL, without
+ * the cached title and state, which are fetched again when someone opens the
+ * task. Exports carry them; templates never do.
+ */
+export interface PackageGithubLink {
+  taskRef: string
+  url: string
+}
+
 export interface PackageDecision {
   title: string
   context: string
@@ -211,6 +222,8 @@ export interface ProjectPackage {
   comments: PackageComment[]
   /** Time entries (R2.3); left out when the project has none, and always from templates. */
   timeEntries?: PackageTimeEntry[]
+  /** GitHub links (R4.4); left out when the project has none, and always from templates. */
+  githubLinks?: PackageGithubLink[]
   /** The Board's column names and hidden columns (R2.4); left out when standard. */
   columns?: PackageColumns
   library: PackageLibraryItem[]
@@ -684,6 +697,25 @@ function parseTimeEntry(value: unknown, path: string): PackageTimeEntry {
   }
 }
 
+function parseGithubLink(value: unknown, path: string): PackageGithubLink {
+  const input = record(value, path)
+  fields(input, path, ['taskRef', 'url'], [])
+  const url = text(input.url, `${path}.url`, 500, true)
+  return {
+    taskRef: ref(input.taskRef, `${path}.taskRef`),
+    url: githubLinkUrl(githubUrl(url, path))
+  }
+}
+
+/** A github.com issue or pull request URL; anything else refuses the package. */
+function githubUrl(url: string, path: string): ReturnType<typeof parseGithubReference> {
+  try {
+    return parseGithubReference(url, null)
+  } catch {
+    return fail(t('data:projectPackage.githubLinkInvalid', { path }))
+  }
+}
+
 function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
   const input = record(value, path)
   fields(input, path, ['kind', 'title'], ['summary', 'body', 'url', 'aiAccess', 'tags', 'file'])
@@ -841,6 +873,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'decisions',
       'comments',
       'timeEntries',
+      'githubLinks',
       'columns',
       'library'
     ]
@@ -915,6 +948,9 @@ function parsePackage(json: unknown): ProjectPackage {
   const timeEntries = list(root.timeEntries, 'timeEntries', 100000).map((item, i) =>
     parseTimeEntry(item, `timeEntries[${i}]`)
   )
+  const githubLinks = list(root.githubLinks, 'githubLinks', 100000).map((item, i) =>
+    parseGithubLink(item, `githubLinks[${i}]`)
+  )
   const library = list(root.library, 'library', 500).map((item, i) =>
     parseLibraryItem(item, `library[${i}]`)
   )
@@ -969,6 +1005,9 @@ function parsePackage(json: unknown): ProjectPackage {
     resolves(entry.taskRef, taskRefs, `timeEntries[${i}].taskRef`, 'task')
     resolves(entry.personRef, personRefs, `timeEntries[${i}].personRef`, 'person')
   })
+  githubLinks.forEach((link, i) => {
+    resolves(link.taskRef, taskRefs, `githubLinks[${i}].taskRef`, 'task')
+  })
 
   return {
     format: PROJECT_PACKAGE_FORMAT,
@@ -989,6 +1028,7 @@ function parsePackage(json: unknown): ProjectPackage {
     decisions,
     comments,
     ...(timeEntries.length > 0 ? { timeEntries } : {}),
+    ...(githubLinks.length > 0 ? { githubLinks } : {}),
     ...(columns ? { columns } : {}),
     library
   }

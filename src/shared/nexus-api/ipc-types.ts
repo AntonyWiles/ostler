@@ -45,6 +45,13 @@ import type {
   TrelloImportOptions,
   TrelloImportPreview
 } from './import-types'
+import type {
+  GithubImportPreview,
+  GithubIssueQuery,
+  GithubLink,
+  GithubLinkAdded,
+  GithubLinksRefresh
+} from './github-types'
 import type { ProjectPackage } from '../project-package'
 import type { InitialAppearance } from './appearance-types'
 import type { LocaleInfo } from './locale-types'
@@ -234,6 +241,16 @@ export const IPC_CHANNELS = {
   CHECK_UNDO_IMPORT: 'nexus:check-undo-import',
   UNDO_IMPORT: 'nexus:undo-import',
   RESTORE_IMPORT: 'nexus:restore-import',
+  // GitHub (R4.4, D40)
+  LOAD_GITHUB_ISSUES: 'nexus:load-github-issues',
+  PREVIEW_GITHUB_IMPORT: 'nexus:preview-github-import',
+  REFRESH_GITHUB_LINKS: 'nexus:refresh-github-links',
+  ADD_GITHUB_LINK: 'nexus:add-github-link',
+  REMOVE_GITHUB_LINK: 'nexus:remove-github-link',
+  RESTORE_GITHUB_LINK: 'nexus:restore-github-link',
+  SUGGEST_GITHUB_REPOSITORY: 'nexus:suggest-github-repository',
+  SET_GITHUB_TOKEN: 'nexus:set-github-token',
+  CLEAR_GITHUB_TOKEN: 'nexus:clear-github-token',
   EXPORT_PROJECT: 'nexus:export-project',
   EXPORT_TASKS_CSV: 'nexus:export-tasks-csv',
   EXPORT_CALENDAR_FILE: 'nexus:export-calendar-file',
@@ -653,6 +670,27 @@ export interface NexusAPI {
   undoImport(batchId: string, includeChanged: boolean): Promise<Result<ImportUndoResult>>
   /** Undoes Undo import: those tasks come back from the recycle bin. */
   restoreImport(batchId: string, taskIds: string[]): Promise<Result<ImportBatch>>
+  // --- GitHub (R4.4, D40): read only, and only on the person's action ---
+  /** Import tasks › From GitHub issues: reads the issues and holds them like a picked file. */
+  loadGithubIssues(query: GithubIssueQuery): Promise<Result<ImportFileInfo>>
+  /** The dry run: issues a task in the project already links are skipped. Writes nothing. */
+  previewGithubImport(
+    fileId: string,
+    projectId: string | null
+  ): Promise<Result<GithubImportPreview>>
+  /** Fetches a task's links again (the drawer opened, or Refresh). */
+  refreshGithubLinks(projectId: string, workItemId: string): Promise<Result<GithubLinksRefresh>>
+  /** Links a task to a github.com URL, `owner/repo#12` or `#12`, and fetches it. */
+  addGithubLink(
+    projectId: string,
+    workItemId: string,
+    reference: string
+  ): Promise<Result<GithubLinkAdded>>
+  /** Removes a link; the result is what `restoreGithubLink` puts back. */
+  removeGithubLink(projectId: string, linkId: string): Promise<Result<GithubLink>>
+  restoreGithubLink(projectId: string, link: GithubLink): Promise<Result<GithubLink>>
+  /** `owner/repo` when the linked folder's origin remote is on GitHub (read-only Git), else null. */
+  suggestGithubRepository(projectId: string): Promise<Result<string | null>>
   /** Exports to a `<project>.nexus-project` file (a zip, D29) the person names; its path, or null. */
   exportProject(projectId: string, options: ProjectExportOptions): Promise<Result<string | null>>
   /** Tasks as CSV (UTF-8 with a BOM) to a file the person names; its path, or null. */
@@ -1382,6 +1420,9 @@ export interface NexusAPI {
   /** A missing or empty `ai.apiKey` keeps the saved key. */
   updateConfig(updates: RendererConfigUpdate): Promise<Result<RendererConfig>>
   clearAiApiKey(): Promise<Result<RendererConfig>>
+  /** Saves a GitHub token, encrypted in main; the renderer never gets it back (R4.4). */
+  setGithubToken(token: string): Promise<Result<RendererConfig>>
+  clearGithubToken(): Promise<Result<RendererConfig>>
 
   // --- Diagnostics ---
   /** Forwards a renderer error to main.log (rate-limited and size-capped in main). */

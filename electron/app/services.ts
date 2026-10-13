@@ -1,4 +1,4 @@
-import { app, powerMonitor, type BrowserWindow } from 'electron'
+import { app, net, powerMonitor, type BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
 import { existsSync } from 'fs'
 import { userInfo } from 'os'
@@ -88,6 +88,10 @@ import {
 } from '../services/inbox-sources'
 import { ImportService } from '../services/import-service'
 import { registerImportHandlers } from '../ipc/import-handlers'
+import { GithubClient } from '../services/github/github-client'
+import { GithubLinkService } from '../services/github/github-link-service'
+import { registerGithubHandlers } from '../ipc/github-handlers'
+import { BRAND } from '@shared/brand'
 import { ReminderService } from '../services/reminder-service'
 import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
@@ -128,6 +132,7 @@ let backupService!: BackupService
 let projectScaffoldService!: ProjectScaffoldService
 let projectPackageService!: ProjectPackageService
 let importService!: ImportService
+let githubLinkService!: GithubLinkService
 let harnessHttpServer!: HarnessHttpServer
 let openCodeRunnerService!: OpenCodeRunnerService
 let dispatcherService!: DispatcherService
@@ -677,6 +682,13 @@ function registerHandlers(): void {
 
   registerSearchHandlers({ planningService, getProject })
   registerReportHandlers({ reportService, getProject })
+  registerGithubHandlers({
+    configStore,
+    githubLinks: githubLinkService,
+    importService,
+    gitReader,
+    getProject
+  })
   registerImportHandlers({
     importService,
     projectPackageService,
@@ -1296,7 +1308,26 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     libraryFilePath: (projectId, itemId) => libraryService.originalFilePath(projectId, itemId),
     agentsOn: () => configStore.get().harness.enabled
   })
+  // GitHub (R4.4, D40): read only, and only on the person's action. Electron's
+  // net.fetch, so system proxy settings apply as they do to update checks.
+  const githubClient = new GithubClient({
+    fetch: (url, init) => net.fetch(url, init),
+    token: () => configStore.get().github.token,
+    userAgent: BRAND.fullName
+  })
+  githubLinkService = new GithubLinkService({
+    planning: planningService,
+    client: githubClient,
+    getProject,
+    changed: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'planning',
+        data: null
+      })
+  })
   importService = new ImportService({
+    github: githubClient,
     planning: planningService,
     packages: projectPackageService,
     getProjects: () => configStore.getProjects(),
@@ -1496,6 +1527,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   automationHttpServer.mcpVersion = app.getVersion()
   automationHttpServer.agentsOn = () => configStore.get().harness.enabled
   automationHttpServer.getConfig = () => configStore.get()
+  automationHttpServer.github = githubLinkService
 
   projectRuntimeController = new ProjectRuntimeController({
     getConfig: () => configStore.get(),
