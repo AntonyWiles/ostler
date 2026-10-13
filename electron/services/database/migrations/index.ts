@@ -13,6 +13,7 @@ import { searchAndSavedViews } from './0006-search-and-saved-views'
 import { dropBoardPresets } from './0007-drop-board-presets'
 import { importBatches } from './0008-import-batches'
 import { performanceIndexes } from './0009-performance-indexes'
+import { manualOrder } from './0010-manual-order'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -27,7 +28,8 @@ export const MIGRATIONS: readonly Migration[] = [
   searchAndSavedViews,
   dropBoardPresets,
   importBatches,
-  performanceIndexes
+  performanceIndexes,
+  manualOrder
 ]
 
 /** The schema version this build writes. */

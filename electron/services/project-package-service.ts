@@ -270,6 +270,12 @@ export class ProjectPackageService {
       }
     }
 
+    // Made parents and dependencies first; shown in the order the file lists them.
+    planning.keepListedOrder(
+      projectId,
+      pkg.tasks.map((task) => taskIds.get(task.ref)!)
+    )
+
     for (const label of pkg.labels) planning.setLabelColor(projectId, label.name, label.color)
 
     for (const decision of pkg.decisions) {
@@ -432,13 +438,8 @@ export class ProjectPackageService {
       : []
 
     const items = include.tasks
-      ? planning
-          .listWorkItems(projectId)
-          .sort(
-            byOrder(
-              idsInOrder('planning_work_items', 'AND archived_at IS NULL AND deleted_at IS NULL')
-            )
-          )
+      ? // In the manual order (D31), which the file keeps.
+        planning.listWorkItems(projectId)
       : []
     const taskRefs = new Map(items.map((item, index) => [item.id, `t${index + 1}`]))
     const personRefs = new Map<string, string>()

@@ -130,8 +130,18 @@
   color: var(--color-text);
 }
 
-.ui-data-table__header.is-dragging {
+.ui-data-table__header.is-dragging,
+.ui-data-table__row.is-dragging {
   opacity: 0.5;
+}
+
+/* Where a dragged row will land: a line above or below the row under the pointer. */
+.ui-data-table__row.is-drop-before {
+  box-shadow: inset 0 var(--space-050) 0 var(--color-accent);
+}
+
+.ui-data-table__row.is-drop-after {
+  box-shadow: inset 0 calc(-1 * var(--space-050)) 0 var(--color-accent);
 }
 
 .ui-data-table__header-text {

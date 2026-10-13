@@ -338,6 +338,19 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
+/* Reordering subtasks by dragging (D31): the dragged row, and where it will land. */
+.task-subtasks__row.is-dragging {
+  opacity: 0.5;
+}
+
+.task-subtasks__row.is-drop-before {
+  box-shadow: inset 0 var(--space-050) 0 var(--color-accent);
+}
+
+.task-subtasks__row.is-drop-after {
+  box-shadow: inset 0 calc(-1 * var(--space-050)) 0 var(--color-accent);
+}
+
 .task-dependencies__open,
 .task-subtasks__open,
 .task-library-list__open {

@@ -316,6 +316,68 @@ describe('ListView', () => {
   })
 })
 
+describe('ListView manual order (D31)', () => {
+  withElementSize(1200, 800)
+  beforeEach(() => localStorage.clear())
+  afterEach(() => __resetDismissableStackForTests())
+
+  const ITEMS = [
+    makeWorkItem('c', { title: 'Third', status: 'ready', orderKey: 'c' }),
+    makeWorkItem('a', { title: 'First', status: 'ready', orderKey: 'a' }),
+    makeWorkItem('b', { title: 'Second', status: 'backlog', orderKey: 'b' })
+  ]
+  const moveApi = () => {
+    const move = vi.fn(async (id: string) => ({
+      ok: true as const,
+      value: ITEMS.find((item) => item.id === id)!
+    }))
+    return { move, api: { movePlanningWorkItem: move } as Partial<NexusAPI> }
+  }
+  const dataTransfer = (id: string) => ({ getData: () => id, setData: vi.fn(), dropEffect: '' })
+
+  it('shows rows in the manual order, the Board own', async () => {
+    renderView(ITEMS)
+    await screen.findByRole('grid', { name: 'Tasks' })
+    expect(layout().filter((line) => !line.startsWith('+'))).toEqual(['First', 'Second', 'Third'])
+  })
+
+  it('moves the focused row with Alt and Up or Down', async () => {
+    const { move, api } = moveApi()
+    renderView(ITEMS, api)
+    await screen.findByRole('grid', { name: 'Tasks' })
+    press(cellIn('First', 'Title'), 'ArrowDown', { altKey: true })
+    await waitFor(() => expect(move).toHaveBeenCalledWith('a', { afterId: 'b' }))
+    press(cellIn('Third', 'Title'), 'ArrowUp', { altKey: true })
+    await waitFor(() => expect(move).toHaveBeenLastCalledWith('c', { beforeId: 'b' }))
+  })
+
+  it('takes a dragged row, and into another status group when grouped by status', async () => {
+    const { move, api } = moveApi()
+    storeSettings({ groupBy: 'status' })
+    renderView(ITEMS, api)
+    await screen.findByRole('grid', { name: 'Tasks' })
+    const dragged = rowOf('Third')
+    expect(dragged).toHaveAttribute('draggable', 'true')
+    fireEvent.dragStart(dragged, { dataTransfer: dataTransfer('c') })
+    fireEvent.dragOver(rowOf('Second'), { dataTransfer: dataTransfer('c') })
+    fireEvent.drop(rowOf('Second'), { dataTransfer: dataTransfer('c') })
+    await waitFor(() => expect(move).toHaveBeenCalledWith('c', { afterId: 'b', status: 'backlog' }))
+  })
+
+  it('offers neither while sorted by a column, and Manual order brings them back', async () => {
+    const { move, api } = moveApi()
+    storeSettings({ sort: [{ columnId: 'title', direction: 'asc' }] })
+    renderView(ITEMS, api)
+    await screen.findByRole('grid', { name: 'Tasks' })
+    expect(rowOf('First')).not.toHaveAttribute('draggable', 'true')
+    press(cellIn('First', 'Title'), 'ArrowDown', { altKey: true })
+    expect(move).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'View options' }))
+    fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'manual' } })
+    await waitFor(() => expect(rowOf('First')).toHaveAttribute('draggable', 'true'))
+  })
+})
+
 describe('the shared bulk bar', () => {
   withElementSize(1200, 800)
   beforeEach(() => localStorage.clear())

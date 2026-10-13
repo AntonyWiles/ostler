@@ -7,8 +7,17 @@ import { MemoPlanningCard } from './PlanningCard'
 import { BoardColumnItems } from './BoardColumnItems'
 import { BoardFilterBar } from './BoardToolbar'
 import { TaskBulkBar } from './TaskBulkBar'
-import { useBoardKeyboardNav } from '../../hooks/useBoardKeyboardNav'
-import { Badge, Button, Dialog, EmptyState, IconButton, NumberField, StatusBadge } from '../../ui'
+import { useBoardKeyboardNav, type BoardPlaceMove } from '../../hooks/useBoardKeyboardNav'
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  IconButton,
+  NumberField,
+  StatusBadge,
+  useAnnounce
+} from '../../ui'
 import { ChevronDown, ChevronRight, ListChecks, Plus, SquareKanban } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import './BoardView.css'
@@ -89,6 +98,43 @@ function ColumnCount({
   )
 }
 
+/**
+ * Under Manual, where a card dragged over `column` at height `clientY` would
+ * land: before the first card whose middle is below the pointer, else after
+ * the last card. Only rendered cards are measured, which with a virtualised
+ * column are the ones near the pointer, so the answer is the same.
+ */
+export function pointerIndex(
+  column: HTMLElement,
+  clientY: number,
+  items: PlanningWorkItem[]
+): number {
+  const cards = column.querySelectorAll<HTMLElement>('.task-card[data-work-item-id]')
+  let after: string | undefined
+  for (const card of cards) {
+    const box = card.getBoundingClientRect()
+    if (clientY < box.top + box.height / 2) {
+      const index = items.findIndex((item) => item.id === card.dataset.workItemId)
+      if (index >= 0) return index
+    }
+    after = card.dataset.workItemId
+  }
+  if (after === undefined) return items.length
+  const last = items.findIndex((item) => item.id === after)
+  return last < 0 ? items.length : last + 1
+}
+
+/** "Moved above Pay invoice, 3 of 8": what a keyboard move says. */
+function placeAnnouncement(move: BoardPlaceMove): string {
+  const values = { position: move.position, count: move.count }
+  if (move.kind === 'column')
+    return t('tasks:boardView.movedToColumn', { ...values, column: taskStatusLabel(move.status) })
+  return t(move.kind === 'above' ? 'tasks:boardView.movedAbove' : 'tasks:boardView.movedBelow', {
+    ...values,
+    title: move.neighbour?.title ?? ''
+  })
+}
+
 interface Swimlane {
   id: string
   title: string
@@ -134,6 +180,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     return counts
   }, [ws.workItems])
 
+  const announce = useAnnounce()
   const dragged = ws.draggingWorkItemId ? ws.workItemsById.get(ws.draggingWorkItemId) : undefined
   const people = usePeople()
 
@@ -208,7 +255,25 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     columns: boardColumns,
     enabled: ws.boardGroupBy === 'none',
     onOpen: (item) => ws.openWorkItem(item),
-    onMove: (item, status) => void ws.moveWorkItem(item, status)
+    onMove: (item, status) => void ws.moveWorkItem(item, status),
+    onPlace:
+      ws.boardSortBy === 'manual'
+        ? (item, move) => {
+            if (!move) {
+              announce(t('tasks:boardView.cannotMoveFurther'))
+              return
+            }
+            // A queued card changes column through the harness, as with Shift and an arrow.
+            if (item.linkedHarnessTaskId && move.kind === 'column')
+              void ws.moveWorkItem(item, move.status)
+            else
+              void ws.placeWorkItem(
+                item,
+                item.linkedHarnessTaskId ? { ...move.placement, status: undefined } : move.placement
+              )
+            announce(placeAnnouncement(move))
+          }
+        : undefined
   })
 
   // Me first, then everyone else with work here, then unassigned work.
@@ -259,13 +324,25 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     const laneId = lane?.id ?? null
     const isDropTarget = ws.dragOverStatus === status && ws.dragOverLaneId === laneId
     const insertAt =
-      isDropTarget && dragged ? dropIndex(items, dragged, ws.boardSortBy, ws.boardSortDir) : null
+      isDropTarget && dragged
+        ? dropIndex(
+            items,
+            dragged,
+            ws.boardSortBy,
+            ws.boardSortDir,
+            ws.dragOverIndex ?? items.length
+          )
+        : null
     const allSelected = items.length > 0 && items.every((item) => selectedSet.has(item.id))
     const onDragOver = (event: DragEvent<HTMLElement>) => {
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
       if (ws.dragOverStatus !== status) ws.setDragOverStatus(status)
       if (ws.dragOverLaneId !== laneId) ws.setDragOverLaneId(laneId)
+      if (ws.boardSortBy === 'manual') {
+        const index = pointerIndex(event.currentTarget, event.clientY, items)
+        if (ws.dragOverIndex !== index) ws.setDragOverIndex(index)
+      }
     }
     const Heading = lane ? 'h4' : 'h2'
     return (
@@ -288,7 +365,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           ws.dropWorkItem(
             status,
             lane && ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined,
-            dataId || undefined
+            dataId || undefined,
+            items
           )
         }}
       >
@@ -367,6 +445,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       ) : (
         <BoardFilterBar ws={ws} end={toolbarEnd} />
       )}
+
+      {/* Under another sort a card cannot be placed by hand: say how to get that back. */}
+      <p className="board__sort-hint" role="status">
+        {dragged && ws.boardSortBy !== 'manual'
+          ? t('tasks:boardView.sortedHint', {
+              sort: t(`tasks:boardView.sortName.${ws.boardSortBy}`)
+            })
+          : ''}
+      </p>
 
       {!ws.loading && ws.workItems.length === 0 && (
         <EmptyState

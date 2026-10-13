@@ -1,4 +1,10 @@
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '../nexus-api'
+import type {
+  PlanningPriority,
+  PlanningWorkItem,
+  PlanningWorkItemPlacement,
+  PlanningWorkItemStatus
+} from '../nexus-api'
+import { orderKeyBetween } from './order-key'
 
 export type BoardSortBy = 'manual' | 'priority' | 'targetDate' | 'title' | 'created'
 export type BoardSortDir = 'asc' | 'desc'
@@ -10,7 +16,20 @@ const PRIORITY_SORT_ORDER: Record<PlanningPriority, number> = {
   low: 3
 }
 
-/** Board order. `manual` keeps the order the items arrived in; undated items sort last either way. */
+/**
+ * Tasks in the project's manual order (D31): by their stored order key, byte
+ * by byte as the database sorts them. Stable, so records without a key keep
+ * the order they came in.
+ */
+export function inManualOrder<T extends Pick<PlanningWorkItem, 'orderKey'>>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const left = a.orderKey ?? ''
+    const right = b.orderKey ?? ''
+    return left < right ? -1 : left > right ? 1 : 0
+  })
+}
+
+/** Board order. `manual` keeps the order the items arrived in (the stored order); undated items sort last either way. */
 export function sortWorkItems(
   items: PlanningWorkItem[],
   sortBy: BoardSortBy,
@@ -39,20 +58,104 @@ export function sortWorkItems(
 }
 
 /**
- * Where a dragged card lands among a column's cards, for the drop line: the
- * Board shows work in this sort, and a move makes the card the most recently
- * updated, which is how `manual` (the database's order) and every tie break.
- * Null when the card is already in this column.
+ * Where the drop line goes while a card is dragged over a column (an index
+ * into `columnItems`: the line is drawn before that card, or after the last
+ * one), or null when a drop there would not move it.
+ *
+ * - Manual order: exactly where the pointer is (`pointerIndex`), between two
+ *   cards. A drop just above or below the card itself is no move.
+ * - Any other sort: the card goes where that sort puts it, so a drag within
+ *   its own column is not offered.
  */
 export function dropIndex(
   columnItems: PlanningWorkItem[],
   dragged: PlanningWorkItem,
   sortBy: BoardSortBy,
-  sortDir: BoardSortDir
+  sortDir: BoardSortDir,
+  pointerIndex: number = 0
 ): number | null {
-  if (columnItems.some((item) => item.id === dragged.id)) return null
-  if (sortBy === 'manual') return 0
+  const own = columnItems.findIndex((item) => item.id === dragged.id)
+  if (sortBy === 'manual') {
+    const at = Math.max(0, Math.min(pointerIndex, columnItems.length))
+    if (own >= 0 && (at === own || at === own + 1)) return null
+    return at
+  }
+  if (own >= 0) return null
   return sortWorkItems([dragged, ...columnItems], sortBy, sortDir).indexOf(dragged)
+}
+
+/**
+ * The move a drop at `insertAt` (from `dropIndex`) makes: before the card
+ * the line is above, else after the column's last card, else to the end of
+ * an empty column. Every placement names `status`, so a drop into another
+ * column also changes the task's status.
+ */
+export function dropPlacement(
+  columnItems: PlanningWorkItem[],
+  dragged: PlanningWorkItem,
+  insertAt: number,
+  status: PlanningWorkItemStatus
+): PlanningWorkItemPlacement {
+  const own = columnItems.findIndex((item) => item.id === dragged.id)
+  const rest = columnItems.filter((item) => item.id !== dragged.id)
+  const at = own >= 0 && own < insertAt ? insertAt - 1 : insertAt
+  if (at < rest.length) return { beforeId: rest[at].id, status }
+  if (rest.length > 0) return { afterId: rest[rest.length - 1].id, status }
+  return { position: 'end', status }
+}
+
+/**
+ * Alt and an arrow key on a focused task in a list in manual order: one
+ * place up (`-1`) or down (`1`). Null at either end.
+ */
+export function stepPlacement(
+  items: PlanningWorkItem[],
+  item: PlanningWorkItem,
+  step: -1 | 1
+): PlanningWorkItemPlacement | null {
+  const index = items.findIndex((candidate) => candidate.id === item.id)
+  const neighbour = index < 0 ? undefined : items[index + step]
+  if (!neighbour) return null
+  return step < 0 ? { beforeId: neighbour.id } : { afterId: neighbour.id }
+}
+
+/**
+ * Alt and Left or Right on a focused card: into the next column at the same
+ * height (`row`), or at its end when that column is shorter.
+ */
+export function columnPlacement(
+  targetItems: PlanningWorkItem[],
+  row: number,
+  status: PlanningWorkItemStatus
+): PlanningWorkItemPlacement {
+  if (row < targetItems.length) return { beforeId: targetItems[row].id, status }
+  return { position: 'end', status }
+}
+
+/**
+ * The key the main process will give a moved task, worked out from the
+ * project's tasks in manual order, so the move shows before the answer comes
+ * back. Undefined when it cannot tell (an empty column, records without keys).
+ */
+export function predictOrderKey(
+  items: PlanningWorkItem[],
+  itemId: string,
+  placement: PlanningWorkItemPlacement
+): string | undefined {
+  const anchorId = placement.beforeId ?? placement.afterId
+  if (!anchorId) return undefined
+  const rest = items.filter((item) => item.id !== itemId)
+  const index = rest.findIndex((item) => item.id === anchorId)
+  if (index < 0) return undefined
+  const [low, high] =
+    placement.beforeId !== undefined
+      ? [rest[index - 1], rest[index]]
+      : [rest[index], rest[index + 1]]
+  try {
+    return orderKeyBetween(low?.orderKey || null, high?.orderKey || null)
+  } catch {
+    return undefined
+  }
 }
 
 export interface BoardFilter {

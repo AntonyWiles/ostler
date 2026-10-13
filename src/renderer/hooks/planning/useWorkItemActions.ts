@@ -7,6 +7,7 @@ import type {
   Result,
   PlanningPriority,
   PlanningWorkItem,
+  PlanningWorkItemPlacement,
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
@@ -20,6 +21,7 @@ import { useToast } from '../../ui'
 import { formatIsoDate } from '@shared/dates'
 import { formatList } from '@shared/format'
 import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/timeline'
+import { predictOrderKey } from '@shared/planning/board'
 import { t } from '@shared/i18n'
 
 type BulkUpdate = {
@@ -73,16 +75,6 @@ export function useWorkItemActions(
     setWorkItems((current) =>
       current.map((candidate) => (candidate.id === updated.id ? updated : candidate))
     )
-  /**
-   * A status move updates the item, and the database lists the most recently
-   * updated first: putting it at the front keeps the Board in the order the
-   * next load shows, which is where the drop line said it would land.
-   */
-  const replaceAtFront = (updated: PlanningWorkItem) =>
-    setWorkItems((current) => [
-      updated,
-      ...current.filter((candidate) => candidate.id !== updated.id)
-    ])
   const patchItem = (itemId: string, patch: Partial<PlanningWorkItem>) =>
     setWorkItems((current) =>
       current.map((candidate) => (candidate.id === itemId ? { ...candidate, ...patch } : candidate))
@@ -231,10 +223,34 @@ export function useWorkItemActions(
         patchItem(item.id, { status })
         const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
         assertResult(result)
-        replaceAtFront(result.value)
+        replaceItem(result.value)
         noticeRepeat(result.value)
       },
       { subject: item.id, onFailure: () => patchItem(item.id, { status: previous }) }
+    )
+  }
+
+  /**
+   * Moves a task in the manual order (D31), and to `placement.status` when
+   * given: a drop between two cards or rows, or Alt and an arrow key. Shown
+   * at once, rolled back if the main process refuses it.
+   */
+  const placeWorkItem = async (item: PlanningWorkItem, placement: PlanningWorkItemPlacement) => {
+    const previous = { status: item.status, orderKey: item.orderKey }
+    const orderKey = predictOrderKey(workItems, item.id, placement)
+    const patch: Partial<PlanningWorkItem> = {}
+    if (orderKey !== undefined) patch.orderKey = orderKey
+    if (placement.status !== undefined) patch.status = placement.status
+    await runBusy(
+      t('tasks:useWorkItemActions.couldntMoveTaskTry'),
+      async () => {
+        patchItem(item.id, patch)
+        const result = await window.nexusAPI.movePlanningWorkItem(item.id, placement)
+        assertResult(result)
+        replaceItem(result.value)
+        noticeRepeat(result.value)
+      },
+      { subject: item.id, onFailure: () => patchItem(item.id, previous) }
     )
   }
 
@@ -557,6 +573,7 @@ export function useWorkItemActions(
   return {
     createPlanningRecord,
     moveWorkItem,
+    placeWorkItem,
     bulkUpdateWorkItems,
     updateWorkItemInline,
     rescheduleWorkItem,

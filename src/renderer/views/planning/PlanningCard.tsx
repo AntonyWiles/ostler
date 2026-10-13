@@ -137,7 +137,8 @@ export function PlanningCard({
     if (!focused || !card) return
     card.scrollIntoView({ block: 'nearest' })
     if (shouldFollowCursor(document.activeElement)) card.focus({ preventScroll: true })
-  }, [focused])
+    // Again after Alt and an arrow key moved it (D31): moving a node loses its focus.
+  }, [focused, item.orderKey])
 
   const contextual = features.agents ? contextualAction() : null
 

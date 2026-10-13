@@ -91,7 +91,7 @@ describe('Board column virtualisation (P9.1)', () => {
     await renderBoard(readyItems(VIRTUALIZE_ABOVE + 50), { dropWorkItem })
     const dataTransfer = { getData: () => 'r149', setData: vi.fn(), dropEffect: '' }
     fireEvent.drop(document.querySelector('.nexus-planning-column--active')!, { dataTransfer })
-    expect(dropWorkItem).toHaveBeenCalledWith('active', undefined, 'r149')
+    expect(dropWorkItem).toHaveBeenCalledWith('active', undefined, 'r149', expect.any(Array))
   })
 
   it('always renders the pinned cards (the dragged one, the cursor) with the visible range', () => {

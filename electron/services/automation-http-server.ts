@@ -27,6 +27,7 @@ import type {
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
   HarnessGuidance,
+  PlanningWorkItemPlacement,
   HarnessQuestion,
   HarnessSession,
   SessionTranscriptEntry,
@@ -475,7 +476,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board. ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
+      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
     request:
       '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
     response: '{ ok: true, value: PlanningWorkItem[] }'
@@ -607,6 +608,16 @@ const HELP_ROUTES: HelpRoute[] = [
     description:
       'Move a work item to the recycle bin (restorable for 30 days, then purged). Refused while linked agent work is queued, running, or awaiting review (cancel, stop, merge, reject or discard it first). Add ?permanent=true to delete an item that is already in the bin for good. Same rules as the desktop app.',
     response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/move',
+    description:
+      "Move a work item in the project's manual order, the order the Board and List show under Manual order and a task's subtasks are listed in: before or after another work item of the project, or to the start or end of a status. Only this item's place changes, and its updatedAt stays. With status, it also moves to that status, exactly as PATCH status would. GET /work-items lists items in this order. This is not the agent queue's order, which is separate.",
+    request:
+      'JSON body: exactly one of { beforeId: string }, { afterId: string } or { position: "start" | "end" }, plus optional status (backlog, ready, active, blocked, review, done). position without status means the start or end of its current status.',
+    response: '{ ok: true, value: PlanningWorkItem }',
+    exampleBody: { beforeId: '<work-item-id>', status: 'ready' }
   },
   {
     method: 'POST',
@@ -1711,6 +1722,23 @@ export class AutomationHttpServer {
               ? this.planning.unarchiveWorkItem(id, AUTOMATION_ACTOR)
               : this.planning.restoreWorkItem(id, AUTOMATION_ACTOR)
         }
+      } else if (
+        req.method === 'POST' &&
+        resource === 'work-items' &&
+        id &&
+        action === 'move' &&
+        parts.length === 5
+      ) {
+        if (this.planning.getWorkItem(id).projectId !== project.id)
+          throw new Refusal('Planning work item belongs to another project')
+        const placement: PlanningWorkItemPlacement = {}
+        for (const field of ['beforeId', 'afterId', 'position', 'status'] as const) {
+          const given = body[field]
+          if (given === undefined || given === null) continue
+          if (typeof given !== 'string') throw new Refusal(`${field} must be a string`)
+          ;(placement as Record<string, string>)[field] = given
+        }
+        value = this.planning.moveWorkItemInOrder(id, placement, AUTOMATION_ACTOR)
       } else if (
         req.method === 'POST' &&
         resource === 'work-items' &&

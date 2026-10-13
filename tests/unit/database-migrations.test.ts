@@ -455,6 +455,53 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('keys every task in the order the Board showed it, most recently updated first (R2.1)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 9))
+    const before = new Database(dbPath)
+    const insert = before.prepare(
+      "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES (?, ?, ?, 'ready', 'medium', 'human', 1, ?)"
+    )
+    insert.run('old', 'p1', 'Old', 10)
+    insert.run('newest', 'p1', 'Newest', 30)
+    insert.run('middle', 'p1', 'Middle', 20)
+    insert.run('other', 'p2', 'Other project', 5)
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(9)
+    const db = new Database(dbPath)
+    try {
+      const order = (projectId: string) =>
+        (
+          db
+            .prepare(
+              'SELECT id, order_key FROM planning_work_items WHERE project_id = ? ORDER BY order_key'
+            )
+            .all(projectId) as { id: string; order_key: string }[]
+        ).map((row) => row.id)
+      expect(order('p1')).toEqual(['newest', 'middle', 'old'])
+      expect(order('p2')).toEqual(['other'])
+      const keys = db.prepare('SELECT order_key FROM planning_work_items').all() as {
+        order_key: string
+      }[]
+      expect(keys.every((row) => /^[0-9A-Za-z]*[1-9A-Za-z]$/.test(row.order_key))).toBe(true)
+      const plan = (
+        db
+          .prepare(
+            'EXPLAIN QUERY PLAN SELECT * FROM planning_work_items WHERE project_id = ? ORDER BY order_key'
+          )
+          .all('p1') as Array<{ detail: string }>
+      )
+        .map((row) => row.detail)
+        .join(' / ')
+      expect(plan).toContain('idx_planning_work_items_project_order')
+      expect(plan).not.toContain('TEMP B-TREE')
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

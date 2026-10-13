@@ -131,6 +131,17 @@
   border-radius: var(--radius-full);
 }
 
+/* Under a sort other than Manual, while a card is dragged: how to place cards by hand. */
+.board__sort-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.board__sort-hint:not(:empty) {
+  padding: 0 var(--space-100) var(--space-100);
+}
+
 /* Swimlanes */
 
 .board__lanes {

@@ -149,6 +149,7 @@ import type {
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
+  PlanningWorkItemPlacement,
   PlanningWorkItemScope
 } from './planning-types'
 import type {
@@ -333,6 +334,7 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_WORK_ITEM_BATCH: 'nexus:create-planning-work-item-batch',
   CHECK_PLANNING_WORK_ITEM_BATCH: 'nexus:check-planning-work-item-batch',
   UPDATE_PLANNING_WORK_ITEM: 'nexus:update-planning-work-item',
+  MOVE_PLANNING_WORK_ITEM: 'nexus:move-planning-work-item',
   DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
   ARCHIVE_PLANNING_WORK_ITEM: 'nexus:archive-planning-work-item',
   UNARCHIVE_PLANNING_WORK_ITEM: 'nexus:unarchive-planning-work-item',
@@ -957,6 +959,14 @@ export interface NexusAPI {
   updatePlanningWorkItem(
     workItemId: string,
     updates: UpdatePlanningWorkItemInput
+  ): Promise<Result<PlanningWorkItem>>
+  /**
+   * Moves a task in the manual order (D31): before or after another task, or
+   * to the start or end of a status, and to `placement.status` when given.
+   */
+  movePlanningWorkItem(
+    workItemId: string,
+    placement: PlanningWorkItemPlacement
   ): Promise<Result<PlanningWorkItem>>
   /** Moves the item to the recycle bin; it is purged for good after 30 days. */
   deletePlanningWorkItem(workItemId: string): Promise<Result<void>>

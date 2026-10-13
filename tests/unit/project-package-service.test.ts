@@ -285,6 +285,27 @@ describe('exportProjectAsPackage', () => {
     ])
   })
 
+  it('keeps the manual order through export and import, and a template keeps its own (D31)', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const titles = (projectId: string) =>
+      planning.listWorkItems(projectId).map((item) => item.title)
+    // The file's order, not the order parents and dependencies were made in.
+    expect(titles(project.id)).toEqual(PARTY.tasks.map((task) => task.title))
+    const items = planning.listWorkItems(project.id)
+    const plants = items.find((item) => item.title === 'Water the plants')!
+    planning.moveWorkItemInOrder(plants.id, { beforeId: items[0].id }, { kind: 'human' })
+    const moved = titles(project.id)
+    expect(moved[0]).toBe('Water the plants')
+
+    const exported = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(exported.tasks.map((task) => task.title)).toEqual(moved)
+    const { project: copy } = await service.createProjectFromPackage(exported, {}, TODAY)
+    expect(titles(copy.id)).toEqual(moved)
+  })
+
   it('makes a template: relative dates, no completed state, no comments', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
     const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!

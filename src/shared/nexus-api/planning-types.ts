@@ -161,6 +161,26 @@ export interface PlanningWorkItem {
   recurring?: boolean
   /** The import it came in with (P6.1), or null; "Undo import" uses it. */
   importBatchId?: string | null
+  /**
+   * Its place in the project's manual order (D31): tasks sort by this key,
+   * byte by byte. Internal and read-only: move a task with
+   * `movePlanningWorkItem`, never by sending a key. Optional only for records
+   * built outside the database (tests, drafts).
+   */
+  orderKey?: string
+}
+
+/**
+ * Where to move a task in the manual order: exactly one of `beforeId`,
+ * `afterId` (another task of the same project) or `position` (the start or
+ * end of `status`, or of its own status). With `status`, the task also moves
+ * to that status.
+ */
+export interface PlanningWorkItemPlacement {
+  beforeId?: string
+  afterId?: string
+  position?: 'start' | 'end'
+  status?: PlanningWorkItemStatus
 }
 
 /** Which slice of a project's work items to list. `live` is everything on the Board. */

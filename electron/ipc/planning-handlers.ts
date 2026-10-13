@@ -2,6 +2,7 @@ import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
+import { Refusal } from '@shared/refusal'
 import { clipForModel, perRecordBudget } from '@shared/ai-evidence'
 import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
 import type {
@@ -25,6 +26,7 @@ import type {
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
+  PlanningWorkItemPlacement,
   WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
@@ -240,6 +242,23 @@ export function registerPlanningHandlers({
         } catch {
           // Project may not have active harness monitoring; dispatch still
           // gets picked up on the next poll tick.
+        }
+      }
+      return workItem
+    }
+  )
+  // A drop on the Board or List, or Alt and an arrow key: one row written (D31).
+  handleIpc(
+    IPC_CHANNELS.MOVE_PLANNING_WORK_ITEM,
+    async (_event, workItemId: string, placement: PlanningWorkItemPlacement) => {
+      if (typeof workItemId !== 'string' || !placement || typeof placement !== 'object')
+        throw new Refusal('A task and where it goes are required')
+      const workItem = planningService.moveWorkItemInOrder(workItemId, placement, human())
+      if (placement.status === 'done') {
+        try {
+          notifyHarnessState(getProject(workItem.projectId))
+        } catch {
+          // As for an update: dispatch picks it up on the next poll tick.
         }
       }
       return workItem

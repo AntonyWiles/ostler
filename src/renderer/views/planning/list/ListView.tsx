@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { CreatePlanningWorkItemInput, PlanningWorkItem } from '@shared/nexus-api'
+import type {
+  CreatePlanningWorkItemInput,
+  PlanningWorkItem,
+  PlanningWorkItemPlacement
+} from '@shared/nexus-api'
+import { stepPlacement } from '@shared/planning/board'
 import {
   groupTasks,
   LIST_GROUP_BY,
@@ -26,6 +31,7 @@ import {
   sortRows,
   TextField,
   Toolbar,
+  useAnnounce,
   type DataTableEntry,
   type RowComparer,
   type SortKey
@@ -192,13 +198,18 @@ function ColumnPicker({
   )
 }
 
-/** Group by, Hide done and the keys, under "View options" as on the Board. */
+/** Order, group by, Hide done and the keys, under "View options" as on the Board. */
 function ListViewOptions({
+  manual,
+  onManual,
   groupBy,
   onGroupBy,
   hideDone,
   onHideDone
 }: {
+  /** No column sort: the project's manual order (D31), the Board's own. */
+  manual: boolean
+  onManual: () => void
   groupBy: ListGroupBy
   onGroupBy: (value: ListGroupBy) => void
   hideDone: boolean
@@ -227,6 +238,19 @@ function ListViewOptions({
         placement="bottom-end"
         className="task-view-options"
       >
+        <Select
+          label={t('views:listView.order')}
+          size="sm"
+          value={manual ? 'manual' : 'columns'}
+          onChange={(event) => {
+            if (event.target.value === 'manual') onManual()
+          }}
+          options={[
+            { value: 'manual', label: t('views:listView.manualOrder') },
+            ...(manual ? [] : [{ value: 'columns', label: t('views:listView.sortedByColumns') }])
+          ]}
+        />
+        {!manual && <p className="task-view-options__hint">{t('views:listView.sortedHint')}</p>}
         <Select
           label={t('views:listView.group')}
           size="sm"
@@ -271,6 +295,7 @@ export function ListView({
   onViewOutput?: (output: ViewOutput | null) => void
 }) {
   const people = usePeople()
+  const announce = useAnnounce()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
   const filters = useTaskView(ws.projectId, 'list', LIST_VIEW_SPEC)
   const settings = filters.options
@@ -338,6 +363,9 @@ export function ListView({
   })
   const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
   const grouped = settings.groupBy !== 'none'
+  // Rows are placed by hand only where the order shown is the manual one.
+  const manual = settings.sort.length === 0
+  const reorderable = manual && (settings.groupBy === 'none' || settings.groupBy === 'status')
 
   // Every row in the order shown, whatever is collapsed: what an export or a printout holds.
   const output: ViewOutput = {
@@ -428,7 +456,62 @@ export function ListView({
     update({ columns: rest })
   }
 
+  /**
+   * Alt and Up or Down: the task one place up or down among the rows beside
+   * it (its siblings in its group), in Manual order only (D31).
+   */
+  const stepRow = (item: PlanningWorkItem, step: -1 | 1) => {
+    const group = groups.find((candidate) => candidate.items.some((i) => i.id === item.id))
+    const siblings = (group?.items ?? []).filter(
+      (candidate) => candidate.parentWorkItemId === item.parentWorkItemId
+    )
+    const placement = stepPlacement(siblings, item, step)
+    if (!placement) {
+      announce(t('tasks:boardView.cannotMoveFurther'))
+      return
+    }
+    const index = siblings.findIndex((candidate) => candidate.id === item.id)
+    const neighbour = siblings[index + step]
+    void ws.placeWorkItem(item, placement)
+    setFocusRowId(item.id)
+    announce(
+      t(step < 0 ? 'tasks:boardView.movedAbove' : 'tasks:boardView.movedBelow', {
+        title: neighbour.title,
+        position: index + step + 1,
+        count: siblings.length
+      })
+    )
+  }
+
+  /** A row dropped on another, in Manual order: above or below it, and into its status group. */
+  const dropRow = (rowId: string, targetId: string, side: 'before' | 'after') => {
+    const item = ws.workItemsById.get(rowId)
+    const target = ws.workItemsById.get(targetId)
+    if (!item || !target) return
+    const placement: PlanningWorkItemPlacement =
+      side === 'before' ? { beforeId: target.id } : { afterId: target.id }
+    const status = ws.projectedStatus(target)
+    const changesStatus = settings.groupBy === 'status' && status !== ws.projectedStatus(item)
+    // Queued work changes status through the harness, as on the Board.
+    if (changesStatus && item.linkedHarnessTaskId) {
+      void ws.moveWorkItem(item, status)
+      return
+    }
+    void ws.placeWorkItem(item, changesStatus ? { ...placement, status } : placement)
+  }
+
   const onCellKeyDown = (event: KeyboardEvent<HTMLElement>, row: Row, columnId: string) => {
+    if (
+      reorderable &&
+      event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+    ) {
+      stepRow(row.item, event.key === 'ArrowUp' ? -1 : 1)
+      return true
+    }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey
     const id = columnId as ListColumnId
     if (plain && !event.shiftKey && event.key.toLowerCase() === 'e') {
@@ -470,6 +553,8 @@ export function ListView({
             </span>
             <ColumnPicker settings={settings} onChange={(columns) => update({ columns })} />
             <ListViewOptions
+              manual={manual}
+              onManual={() => update({ sort: [] })}
               groupBy={settings.groupBy}
               onGroupBy={(groupBy) => update({ groupBy })}
               hideDone={filters.hideDone}
@@ -557,6 +642,9 @@ export function ListView({
         activeRowId={ws.selectedWorkItemId}
         focusRowId={focusRowId}
         onFocusRowDone={() => setFocusRowId(null)}
+        rowDrag={
+          reorderable ? { canDrag: () => !ws.busy && editing === null, onDrop: dropRow } : undefined
+        }
       />
     )
   }

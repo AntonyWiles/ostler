@@ -321,6 +321,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.CHECK_PLANNING_WORK_ITEM_BATCH, projectId, rows),
   updatePlanningWorkItem: (workItemId, updates) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM, workItemId, updates),
+  movePlanningWorkItem: (workItemId, placement) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MOVE_PLANNING_WORK_ITEM, workItemId, placement),
   deletePlanningWorkItem: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, workItemId),
   archivePlanningWorkItem: (workItemId) =>

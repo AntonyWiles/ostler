@@ -1,6 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  PlanningWorkItem,
+  PlanningWorkItemPlacement,
+  PlanningWorkItemStatus
+} from '@shared/nexus-api'
 import {
+  dropIndex,
+  dropPlacement,
   groupByProjectedStatus,
   sortWorkItems,
   type BoardSortBy,
@@ -36,11 +42,15 @@ export function useBoardInteraction(
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
   const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
+  /** Under Manual: where in the column under the pointer the card would land. */
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const [collapsedLaneIds, setCollapsedLaneIds] = useState<string[]>([])
   const [pendingMilestoneMove, setPendingMilestoneMove] = useState<{
     item: PlanningWorkItem
     targetMilestoneId: string | null
     targetStatus: PlanningWorkItemStatus
+    /** Where in the column it was dropped, under Manual. */
+    placement?: PlanningWorkItemPlacement
   } | null>(null)
   // The same view state, filters and rule as every task view (`useTaskView`).
   const boardView = useTaskView(projectId, 'board', BOARD_VIEW_SPEC)
@@ -104,40 +114,63 @@ export function useBoardInteraction(
     [filteredWorkItems, projectedStatus]
   )
 
+  /**
+   * A card dropped on a column (`columnItems`: that column's cards as shown,
+   * in a lane or not). Under Manual it lands exactly where the drop line
+   * was (D31); under another sort only its status changes, so a drop in its
+   * own column does nothing.
+   */
   const dropWorkItem = (
     status: PlanningWorkItemStatus,
     targetMilestoneId?: string | null,
-    draggedId?: string
+    draggedId?: string,
+    columnItems?: PlanningWorkItem[]
   ) => {
     const itemId = draggedId || draggingWorkItemId
     const item = workItems.find((candidate) => candidate.id === itemId)
+    const pointerIndex = dragOverIndex
     setDraggingWorkItemId(null)
     setDragOverStatus(null)
     setDragOverLaneId(null)
+    setDragOverIndex(null)
     if (!item) return
-    // A linked item's move is a harness action, not a milestone edit.
+    const manual = boardSortBy === 'manual' && columnItems !== undefined
+    const insertAt = manual
+      ? dropIndex(columnItems, item, 'manual', boardSortDir, pointerIndex ?? columnItems.length)
+      : null
+    const placement =
+      manual && insertAt !== null ? dropPlacement(columnItems, item, insertAt, status) : undefined
+    const sameColumn = projectedStatus(item) === status
+    // A linked item's move is a harness action, not a milestone edit; only
+    // its place within a column is the Board's to change.
     if (item.linkedHarnessTaskId) {
-      void actions.internal.moveLinkedWorkItem(item, status)
+      if (!sameColumn) void actions.internal.moveLinkedWorkItem(item, status)
+      else if (placement) void actions.placeWorkItem(item, { ...placement, status: undefined })
       return
     }
 
     if (boardGroupBy === 'milestone' && targetMilestoneId !== undefined) {
       const sourceMilestoneId = item.milestoneId ?? null
       if (sourceMilestoneId !== targetMilestoneId) {
-        setPendingMilestoneMove({ item, targetMilestoneId, targetStatus: status })
+        setPendingMilestoneMove({ item, targetMilestoneId, targetStatus: status, placement })
         return
       }
     }
 
+    if (manual) {
+      if (placement) void actions.placeWorkItem(item, placement)
+      return
+    }
     void actions.moveWorkItem(item, status)
   }
 
   const confirmMilestoneMove = async () => {
     if (!pendingMilestoneMove) return
-    const { item, targetMilestoneId, targetStatus } = pendingMilestoneMove
+    const { item, targetMilestoneId, targetStatus, placement } = pendingMilestoneMove
     await actions.internal.moveWorkItemToMilestone(item, targetMilestoneId, targetStatus, () =>
       setPendingMilestoneMove(null)
     )
+    if (placement) await actions.placeWorkItem(item, { ...placement, status: undefined })
   }
 
   const cancelMilestoneMove = () => {
@@ -153,6 +186,8 @@ export function useBoardInteraction(
     setDragOverStatus,
     dragOverLaneId,
     setDragOverLaneId,
+    dragOverIndex,
+    setDragOverIndex,
     dropWorkItem,
     pendingMilestoneMove,
     setPendingMilestoneMove,
