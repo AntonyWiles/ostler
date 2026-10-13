@@ -517,5 +517,13 @@
     "effortNotTaken": "{{model}} does not take the effort \"{{effort}}\".",
     "runStarted": "The model can change only while the task waits in the queue. This run has already started.",
     "runAgainRetryOnly": "A model for the next run can be chosen only when the task is run again."
+  },
+  "agentLimits": {
+    "dayReached": "The built-in agent has used this project’s daily token limit ({{used}} of {{limit}} tokens). It resets at {{time}}.",
+    "monthReached": "The built-in agent has used this project’s monthly token limit ({{used}} of {{limit}} tokens). It resets on {{date}}."
+  },
+  "runHistory": {
+    "exportTitle": "Export run history",
+    "exportFileName": "{{project}} agent runs"
   }
 }

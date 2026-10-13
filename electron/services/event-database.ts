@@ -14,6 +14,7 @@ import { ChatRepository } from './database/chat-repository'
 import { HarnessRepository, type HarnessEventRecord } from './database/harness-repository'
 import { WatchEventRepository } from './database/watch-event-repository'
 import { GitEventRepository } from './database/git-event-repository'
+import { AgentRunRepository } from './database/agent-run-repository'
 
 type HarnessEventRow = HarnessEventRecord
 
@@ -32,6 +33,8 @@ export class EventDatabase {
   private readonly harnessRepository: HarnessRepository
   private readonly watchEventRepository: WatchEventRepository
   private readonly gitEventRepository: GitEventRepository
+  /** The agent run history (R5.3). */
+  readonly agentRuns: AgentRunRepository
 
   /**
    * Opens the event tables in `nexus.db`. The file must already be migrated
@@ -46,6 +49,7 @@ export class EventDatabase {
     this.harnessRepository = new HarnessRepository(this.db)
     this.watchEventRepository = new WatchEventRepository(this.db)
     this.gitEventRepository = new GitEventRepository(this.db)
+    this.agentRuns = new AgentRunRepository(this.db)
   }
 
   insertSessionTranscript(transcript: SessionTranscript): void {

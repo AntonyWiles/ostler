@@ -511,6 +511,19 @@ export interface HarnessTaskReport {
    * - `blocked` - reported blockers and committed nothing. The task is held, not done.
    */
   outcome?: 'reported' | 'unreported' | 'abandoned' | 'blocked' | 'no-response'
+  /**
+   * Token usage the agent reported itself in its completion report (R5.3).
+   * Optional, and never checked: the app labels it as reported by the agent.
+   */
+  usage?: HarnessReportedUsage
+}
+
+/** Usage an agent reports in its completion report (R5.3, D43). */
+export interface HarnessReportedUsage {
+  inputTokens?: number
+  outputTokens?: number
+  /** The model the agent says it used. */
+  model?: string
 }
 
 /** Why a human sent an agent's finished work back, and what they asked for next. */
@@ -717,4 +730,121 @@ export interface RecentAgentRun {
   outcome: AgentRunOutcome
   /** How the run ended, in Nexus's words ("Merged into main", "Rejected: …"). */
   detail: string
+}
+
+/**
+ * How a run in the history ended (R5.3, D43). `in_review` is a run whose work
+ * waits for a person; the review's verdict (accepted, discarded, rejected)
+ * replaces it. The rest say how the run itself ended.
+ */
+export type AgentRunRecordOutcome =
+  | 'in_review'
+  | 'accepted'
+  | 'discarded'
+  | 'rejected'
+  | 'abandoned'
+  | 'unreported'
+  | 'stopped'
+  | 'failed'
+
+/** One agent run, embedded or external, as the history keeps it (R5.3, D43). */
+export interface AgentRunRecord {
+  sessionId: string
+  projectId: string
+  /** The task the run worked, when it had one (the last one, for an auto-continued run). */
+  taskId: string | null
+  title: string
+  /** `embedded` is the built-in agent; `external` a connected one. */
+  provenance: HarnessSessionProvenance
+  /** The model the run used (R5.2); for an external agent, the one it reported, if any. */
+  model: string | null
+  effort: string | null
+  startedAt: number
+  endedAt: number
+  durationMs: number
+  /** Where the run stands now: the review's verdict once there is one. */
+  outcome: AgentRunRecordOutcome
+  /** How the run itself ended, before any review. */
+  endedAs: AgentRunRecordOutcome
+  /** Nexus's note on how it ended. */
+  detail: string
+  /** Stuck calls the stall watchdog caught. */
+  stalls: number
+  /** Continuation nudges the completion gate sent. */
+  nudges: number
+  /** Guidance messages the person sent the run (R5.1). */
+  guidance: number
+  /** Commits on the run's branch; null when Nexus could not read them. */
+  commits: number | null
+  filesChanged: number | null
+  /** Tokens in and out; null when nothing was measured or reported. */
+  inputTokens: number | null
+  outputTokens: number | null
+  /** The tokens come from the agent's own completion report, not from Nexus. */
+  usageReported: boolean
+}
+
+/** A price per million tokens for one model, entered by the person (D43). */
+export interface AgentModelPrice {
+  model: string
+  inputPerMillion: number
+  outputPerMillion: number
+}
+
+/** What the history shows: every filter is optional. */
+export interface AgentRunFilter {
+  outcome?: AgentRunRecordOutcome
+  model?: string
+  /** Local days, `YYYY-MM-DD`, inclusive; a run belongs to the day it started. */
+  from?: string
+  to?: string
+}
+
+/** Totals over a set of runs. */
+export interface AgentRunTotals {
+  runs: number
+  /** Runs no longer waiting for review. */
+  finished: number
+  accepted: number
+  /** Accepted out of finished; null with nothing finished. */
+  successRate: number | null
+  medianDurationMs: number | null
+  inputTokens: number
+  outputTokens: number
+  /** Cost of the runs whose model has a price; null when none has. */
+  cost: number | null
+  /** Some runs with tokens have no price, so `cost` leaves them out. */
+  costIncomplete: boolean
+  /** Some of the tokens were reported by the agents themselves. */
+  includesReportedUsage: boolean
+}
+
+export interface AgentRunHistory {
+  runs: AgentRunRecord[]
+  totals: AgentRunTotals
+  byModel: (AgentRunTotals & { model: string | null })[]
+  /** Every model in the project's history, for the model filter. */
+  models: string[]
+}
+
+/** A project's token limits for the built-in agent (D43); null is no limit. */
+export interface AgentUsageLimits {
+  tokensPerDay: number | null
+  tokensPerMonth: number | null
+}
+
+export interface AgentLimitUsage {
+  period: 'day' | 'month'
+  limit: number | null
+  /** Built-in agent tokens, in and out, of runs started in this period. */
+  used: number
+  /** When the period starts again: local midnight, or the first of next month. */
+  resetsAt: number
+  reached: boolean
+}
+
+export interface AgentUsageStatus {
+  projectId: string
+  day: AgentLimitUsage
+  month: AgentLimitUsage
 }

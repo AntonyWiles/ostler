@@ -1,4 +1,9 @@
 import type {
+  AgentLimitUsage,
+  AgentModelPrice,
+  AgentRunHistory,
+  AgentRunRecordOutcome,
+  AgentUsageStatus,
   WorkspaceSetupRecord,
   HarnessAttachmentFetch,
   HarnessAttachmentGiven,
@@ -41,6 +46,18 @@ import * as guidance from './harness/guidance'
 import type { AgentEventStream } from './agent-events'
 import * as reporting from './harness/reporting'
 import { recentAgentRuns } from './harness/recent-runs'
+import { changedRunRecords, runRecordFor } from './harness/run-records'
+import {
+  agentLimitMessage,
+  agentLimitUsage,
+  buildRunHistory,
+  limitPeriods,
+  normalizeAgentLimits,
+  parseRunFilter,
+  reachedLimit,
+  runHistoryCsv
+} from '@shared/agent-run-history'
+import { Refusal } from '@shared/refusal'
 import type {
   HarnessAutomationOptions,
   HarnessFilePresenceAction,
@@ -78,6 +95,116 @@ export class HarnessService {
       (project) => this.getState(project),
       (project) => this.getReport(project)
     )
+    this.ctx.setRunSink((projectId, before, after) => this.recordRuns(projectId, before, after))
+  }
+
+  private modelPrices: () => AgentModelPrice[] = () => []
+
+  /** Teaches the run history the person's prices (Settings › Agents › Usage). Wired in main. */
+  setModelPrices(prices: () => AgentModelPrice[]): void {
+    this.modelPrices = prices
+  }
+
+  /**
+   * Writes the run history from a state write (R5.3): every run that ended
+   * in it, and every ended run whose record changed. Commits and files come
+   * from Git later, while the run's branch still exists (see
+   * `fillRunWork`), never from a process left running here.
+   */
+  private recordRuns(
+    projectId: string,
+    before: Parameters<typeof changedRunRecords>[1],
+    after: Parameters<typeof changedRunRecords>[2]
+  ): void {
+    const repository = this.ctx.database.agentRuns
+    if (!repository) return
+    const { records } = changedRunRecords(projectId, before, after)
+    for (const record of records) repository.upsert(record)
+  }
+
+  /**
+   * Reads commits and files from Git for ended runs whose branch is still
+   * there (in review) and whose record lacks them. A review's accept or
+   * discard reads them before it removes the branch.
+   */
+  private async fillRunWork(project: WatchedProject): Promise<void> {
+    const repository = this.ctx.database.agentRuns
+    const stored = this.ctx.loadState(project.id)
+    if (!repository || !stored) return
+    const missing = new Set(
+      repository
+        .list(project.id)
+        .filter((run) => run.commits === null)
+        .map((run) => run.sessionId)
+    )
+    for (const session of reviewSessionsAwaitingDecision(stored)) {
+      if (!missing.has(session.id) || !session.workspace) continue
+      await gitWorktree.recordSessionWork(this.ctx, project.id, session.id, session.workspace)
+    }
+  }
+
+  /** Records every finished run the history does not have yet: runs from before it existed. */
+  backfillRunHistory(project: WatchedProject): number {
+    const repository = this.ctx.database.agentRuns
+    const stored = this.ctx.loadState(project.id)
+    if (!repository || !stored) return 0
+    let added = 0
+    for (const session of stored.sessions) {
+      const record = runRecordFor(project.id, stored, session)
+      if (record && repository.insertMissing(record)) added += 1
+    }
+    return added
+  }
+
+  /** The Agents view's History and `GET /agent-runs`: runs, totals and a breakdown by model. */
+  async getRunHistory(project: WatchedProject, filter: unknown = {}): Promise<AgentRunHistory> {
+    await this.fillRunWork(project)
+    const runs = this.ctx.database.agentRuns?.list(project.id) ?? []
+    return buildRunHistory(runs, parseRunFilter(filter), this.modelPrices())
+  }
+
+  /** The filtered history as CSV, for Export CSV and `GET /agent-runs?format=csv`. */
+  async getRunHistoryCsv(project: WatchedProject, filter: unknown = {}): Promise<string> {
+    return runHistoryCsv((await this.getRunHistory(project, filter)).runs, this.modelPrices())
+  }
+
+  /**
+   * How much of each token limit the built-in agent has used (D43): the
+   * built-in runs that started this day and this month, finished and running.
+   */
+  getAgentUsage(project: WatchedProject, now = Date.now()): AgentUsageStatus {
+    const since = limitPeriods(now).monthStart
+    const runs = new Map<
+      string,
+      { startedAt: number; inputTokens: number | null; outputTokens: number | null }
+    >()
+    for (const record of this.ctx.database.agentRuns?.listEmbeddedSince(project.id, since) ?? []) {
+      runs.set(record.sessionId, record)
+    }
+    for (const session of this.ctx.loadState(project.id)?.sessions ?? []) {
+      if (session.status === 'done' || session.provenance !== 'embedded') continue
+      runs.set(session.id, {
+        startedAt: Date.parse(session.startedAt),
+        inputTokens: session.embeddedRuntime?.usage?.inputTokens ?? null,
+        outputTokens: session.embeddedRuntime?.usage?.outputTokens ?? null
+      })
+    }
+    return {
+      projectId: project.id,
+      ...agentLimitUsage([...runs.values()], normalizeAgentLimits(project.agentLimits), now)
+    }
+  }
+
+  /** The limit the built-in agent has reached in this project, if any. */
+  reachedAgentLimit(project: WatchedProject, now = Date.now()): AgentLimitUsage | null {
+    return reachedLimit(this.getAgentUsage(project, now))
+  }
+
+  /** Refuses to start a built-in run once a limit is reached (D43), in plain words. */
+  assertWithinAgentLimits(project: WatchedProject, now = Date.now()): void {
+    const reached = this.reachedAgentLimit(project, now)
+    if (!reached) return
+    throw new Refusal(agentLimitMessage(reached))
   }
 
   /**
@@ -163,6 +290,11 @@ export class HarnessService {
     onStateChange: (projectId: string, state: HarnessProjectState) => void,
     automation: Partial<HarnessAutomationOptions> = {}
   ): void {
+    try {
+      this.backfillRunHistory(project)
+    } catch (error) {
+      console.error(`[HarnessService] Run history backfill failed for ${project.id}:`, error)
+    }
     reporting.startMonitoring(this.ctx, project, pollIntervalMs, onStateChange, automation)
   }
 
@@ -266,6 +398,8 @@ export class HarnessService {
     project: WatchedProject,
     taskId: string
   ): Promise<HarnessSession> {
+    // Every built-in start comes through here: the app, auto-dispatch and the API.
+    this.assertWithinAgentLimits(project)
     return sessions.startEmbeddedSessionForTask(this.ctx, project, taskId)
   }
 
@@ -531,13 +665,19 @@ export class HarnessService {
     sessionId: string,
     note: string,
     done: boolean,
-    report: HarnessTaskReport | null = null
+    report: HarnessTaskReport | null = null,
+    endedAs?: AgentRunRecordOutcome
   ): HarnessSession {
-    return sessions.updateSession(this.ctx, project, sessionId, note, done, report)
+    return sessions.updateSession(this.ctx, project, sessionId, note, done, report, endedAs)
   }
 
-  failSession(project: WatchedProject, sessionId: string, note: string): HarnessSession {
-    return sessions.failSession(this.ctx, project, sessionId, note)
+  failSession(
+    project: WatchedProject,
+    sessionId: string,
+    note: string,
+    endedAs?: AgentRunRecordOutcome
+  ): HarnessSession {
+    return sessions.failSession(this.ctx, project, sessionId, note, endedAs)
   }
 
   completeSessionWithAutoContinuation(

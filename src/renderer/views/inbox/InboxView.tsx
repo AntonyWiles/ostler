@@ -27,6 +27,7 @@ import {
   Download,
   Eye,
   FileInput,
+  Gauge,
   Icon,
   Inbox,
   Mail,
@@ -39,6 +40,12 @@ import { joinSentences, t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  agentLimit: {
+    get label() {
+      return t('views:inboxView.agentLimit')
+    },
+    icon: Gauge
+  },
   reminder: {
     get label() {
       return t('views:inboxView.reminder')
@@ -110,7 +117,10 @@ export function InboxView() {
       )
     if (item.kind === 'update') navigate(settingsPath('about'))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
-    else if (item.projectId && (item.kind === 'question' || item.kind === 'review'))
+    else if (
+      item.projectId &&
+      (item.kind === 'question' || item.kind === 'review' || item.kind === 'agentLimit')
+    )
       navigate(projectPath(item.projectId, 'agents'))
     else if (item.projectId) navigate(projectPath(item.projectId))
     else navigate(inboxPath())

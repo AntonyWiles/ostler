@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
+  type AgentUsageLimits,
   MAX_PROJECT_CONVENTIONS_LENGTH,
   normalizeHarnessCommitRules,
   type EstimateUnit,
@@ -45,6 +46,7 @@ import { agentEffortConnection, resolveAgentModel } from '@shared/agent-model'
 import './ProjectSettingsDialog.css'
 import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
+import { normalizeAgentLimits } from '@shared/agent-run-history'
 
 const COMMIT_RULES_EXAMPLE = `[{"id":"no-env","kind":"forbid-path","pathPattern":"*.env","errorMessage":"Do not commit environment files."}]`
 
@@ -550,6 +552,7 @@ function AgentGroup({
       <ConventionsGroup project={project} onSaved={onSaved} setError={setError} />
 
       <WorkspaceSetupGroup project={project} onSaved={onSaved} setError={setError} />
+      <LimitsGroup project={project} onSaved={onSaved} setError={setError} />
 
       <Group
         title={t('projects:projectSettingsDialog.commitRules')}
@@ -753,5 +756,73 @@ function ConventionsGroup({
         onBlur={() => void save()}
       />
     </Group>
+  )
+}
+
+/**
+ * Token limits for the built-in agent (R5.3, D43): optional, per day and per
+ * month. At a limit no new built-in run starts and a running one stops at its
+ * next turn boundary with its work kept for review. Set here only; the
+ * automation API can read them but not change them.
+ */
+function LimitsGroup({
+  project,
+  onSaved,
+  setError
+}: {
+  project: RendererProject
+  onSaved: (project: RendererProject) => void
+  setError: (error: string | null) => void
+}) {
+  const saved = normalizeAgentLimits(project.agentLimits)
+  const save = async (key: keyof AgentUsageLimits, value: number | null) => {
+    const next = normalizeAgentLimits({ ...saved, [key]: value })
+    if (next[key] === saved[key]) return
+    const result = await window.nexusAPI.updateProject(project.id, { agentLimits: next })
+    if (!result.ok) return setError(result.error)
+    onSaved(result.value)
+  }
+  return (
+    <Group
+      title={t('projects:projectSettingsDialog.tokenLimits')}
+      description={t('projects:projectSettingsDialog.tokenLimitsDescription')}
+    >
+      <LimitField
+        label={t('projects:projectSettingsDialog.tokensPerDay')}
+        value={saved.tokensPerDay}
+        onCommit={(value) => void save('tokensPerDay', value)}
+      />
+      <LimitField
+        label={t('projects:projectSettingsDialog.tokensPerMonth')}
+        value={saved.tokensPerMonth}
+        onCommit={(value) => void save('tokensPerMonth', value)}
+      />
+    </Group>
+  )
+}
+
+/** A limit saved when the field loses focus; empty is no limit. */
+function LimitField({
+  label,
+  value,
+  onCommit
+}: {
+  label: string
+  value: number | null
+  onCommit: (value: number | null) => void
+}) {
+  const [draft, setDraft] = useState<number | null>(value)
+  useEffect(() => setDraft(value), [value])
+  return (
+    <NumberField
+      label={label}
+      unit={t('projects:projectSettingsDialog.tokens')}
+      min={0}
+      step={1000}
+      value={draft}
+      hint={t('projects:projectSettingsDialog.emptyNoLimit')}
+      onChange={setDraft}
+      onBlur={() => onCommit(draft && draft > 0 ? Math.floor(draft) : null)}
+    />
   )
 }

@@ -27,6 +27,7 @@ import { AgentSetupDialog } from '../AgentSetupDialog'
 import { AiSetupDialog } from '../AiSetupDialog'
 import { TokenControls } from '../TokenControls'
 import { EffortField } from '../EffortField'
+import { UsagePricesGroup } from '../UsagePricesGroup'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from '../agent-model-options'
 import { t } from '@shared/i18n'
 import { formatRelativeTime } from '@shared/format'
@@ -250,6 +251,7 @@ function AgentDetails() {
   return (
     <>
       <BuiltInAgentGroup />
+      <UsagePricesGroup />
       <SettingsGroup title={t('agents:agentsSection.monitoring')}>
         <CommittedNumberField
           label={t('agents:agentsSection.checkAgentStateEvery')}

@@ -1,4 +1,5 @@
 import * as fs from 'fs'
+import { normalizeAgentLimits, normalizeModelPrices } from '@shared/agent-run-history'
 import * as path from 'path'
 import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
@@ -331,6 +332,22 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         }
       }
     }
+  },
+  {
+    // Run history, usage and limits (R5.3, D43): no prices and no limits, so
+    // nobody's costs or agents change until they set them.
+    version: 17,
+    name: 'agent-prices-and-limits',
+    up: (config) => {
+      const harness: Record<string, unknown> = isRecord(config.harness) ? config.harness : {}
+      harness.modelPrices = normalizeModelPrices(harness.modelPrices)
+      config.harness = harness
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        project.agentLimits = normalizeAgentLimits(project.agentLimits)
+      }
+    }
   }
 ]
 
@@ -357,7 +374,8 @@ function normalizeAgentSettings(harness: NexusConfig['harness']): NexusConfig['h
     agentModel: typeof harness.agentModel === 'string' ? harness.agentModel.trim() : '',
     agentEffort: isAIEffortLevel(harness.agentEffort) ? harness.agentEffort : '',
     maxConcurrentAgents: Number.isFinite(concurrency) ? Math.min(4, Math.max(1, concurrency)) : 1,
-    autoRunQueued: harness.autoRunQueued === true
+    autoRunQueued: harness.autoRunQueued === true,
+    modelPrices: normalizeModelPrices(harness.modelPrices)
   }
 }
 
@@ -666,7 +684,8 @@ export class ConfigStore {
       estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points',
       aiAccess: true,
       aiProfile: 'auto',
-      agentConventions: ''
+      agentConventions: '',
+      agentLimits: { tokensPerDay: null, tokensPerMonth: null }
     }
 
     this.config.projects.push(newProject)
@@ -864,6 +883,9 @@ export class ConfigStore {
         ...updates,
         harnessCommitRules: normalizeHarnessCommitRules(updates.harnessCommitRules)
       }
+    }
+    if (updates.agentLimits !== undefined) {
+      updates = { ...updates, agentLimits: normalizeAgentLimits(updates.agentLimits) }
     }
     Object.assign(project, updates)
     this.save()

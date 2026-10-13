@@ -1019,6 +1019,82 @@ describe('automation-http-server.ts task queue routes', () => {
     return (await response.json()) as T
   }
 
+  describe('run history and token limits (R5.3)', () => {
+    function record(sessionId: string, overrides: Record<string, unknown> = {}) {
+      const startedAt = Date.now() - 60_000
+      database.agentRuns!.upsert({
+        sessionId,
+        projectId: project.id,
+        taskId: null,
+        title: `Run ${sessionId}`,
+        provenance: 'embedded',
+        model: 'gpt-5',
+        effort: null,
+        startedAt,
+        endedAt: startedAt + 30_000,
+        outcome: 'accepted',
+        endedAs: 'in_review',
+        detail: '',
+        stalls: 0,
+        nudges: 0,
+        guidance: 0,
+        commits: 1,
+        filesChanged: 2,
+        inputTokens: 1000,
+        outputTokens: 500,
+        usageReported: false,
+        ...overrides
+      })
+    }
+
+    it('reads the run history as JSON, filtered, and as CSV', async () => {
+      record('a')
+      record('b', { outcome: 'failed', endedAs: 'failed', model: 'claude-sonnet-5-5' })
+
+      const all = await json<{
+        ok: boolean
+        value: { runs: { sessionId: string }[]; totals: { runs: number; successRate: number } }
+      }>(await call('GET', `/automation/${project.id}/agent-runs`))
+      expect(all.ok).toBe(true)
+      expect(all.value.runs.map((run) => run.sessionId).sort()).toEqual(['a', 'b'])
+      expect(all.value.totals).toMatchObject({ runs: 2, successRate: 0.5 })
+
+      const failed = await json<{ value: { runs: { sessionId: string }[] } }>(
+        await call('GET', `/automation/${project.id}/agent-runs?outcome=failed`)
+      )
+      expect(failed.value.runs.map((run) => run.sessionId)).toEqual(['b'])
+
+      const csv = await call('GET', `/automation/${project.id}/agent-runs?format=csv`)
+      expect(csv.status).toBe(200)
+      expect(csv.headers.get('content-type')).toContain('text/csv')
+      const text = await csv.text()
+      expect(text).toContain('Run a')
+      expect(text).toContain('Run b')
+    })
+
+    it('reads token usage against the limits, and never changes the limits', async () => {
+      project.agentLimits = { tokensPerDay: 1000, tokensPerMonth: null }
+      record('a')
+
+      const usage = await json<{
+        value: {
+          limits: { tokensPerDay: number | null }
+          day: { used: number; reached: boolean }
+        }
+      }>(await call('GET', `/automation/${project.id}/agent-usage`))
+      expect(usage.value.limits).toEqual({ tokensPerDay: 1000, tokensPerMonth: null })
+      expect(usage.value.day).toMatchObject({ used: 1500, reached: true })
+
+      for (const method of ['PATCH', 'PUT', 'POST', 'DELETE']) {
+        const refused = await call(method, `/automation/${project.id}/agent-usage`, {
+          limits: { tokensPerDay: null }
+        })
+        expect(refused.status).toBe(405)
+      }
+      expect(project.agentLimits).toEqual({ tokensPerDay: 1000, tokensPerMonth: null })
+    })
+  })
+
   it('reports merged agent work missing from the checkout and exports it as a branch only', async () => {
     const human = simpleGit(project.path!)
     await human.init()

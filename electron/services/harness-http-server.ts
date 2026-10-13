@@ -854,7 +854,7 @@ const HELP_ROUTES: HelpRoute[] = [
       done: 'boolean',
       completedTaskId: 'string (required for auto-continuation)',
       report:
-        '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences) } — required alongside done: true'
+        '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences), usage?: { inputTokens?: number, outputTokens?: number, model?: string } } — required alongside done: true; usage is optional'
     },
     description:
       'Report progress. Completion is checked against your workspace branch: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
@@ -901,10 +901,10 @@ const HELP_ROUTES: HelpRoute[] = [
     body: {
       sessionId: 'string',
       report:
-        '{ filesChanged: string[], summary: string } — send it, and send it with an empty filesChanged if the task genuinely needed no code change'
+        '{ filesChanged: string[], summary: string, usage?: { inputTokens?: number, outputTokens?: number, model?: string } } — send it, and send it with an empty filesChanged if the task genuinely needed no code change'
     },
     description:
-      'Complete the task and its owning session together. Refused while your workspace branch shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. A Git workspace then remains in human review for merge or discard; inspect nextAssignment if auto-continue is enabled.'
+      'Complete the task and its owning session together. Refused while your workspace branch shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. A Git workspace then remains in human review for merge or discard; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Nexus does not check them.'
   },
   {
     method: 'GET',
@@ -1079,7 +1079,40 @@ function parseTaskReport(value: unknown): import('@shared/nexus-api').HarnessTas
   // because ..." -- and left the agent no way to say so at all. A summary is
   // what makes a report a report.
   if (!summary) return null
-  return { filesChanged, summary, submittedAt: new Date().toISOString() }
+  const usage = parseReportedUsage(candidate.usage)
+  return {
+    filesChanged,
+    summary,
+    submittedAt: new Date().toISOString(),
+    ...(usage ? { usage } : {})
+  }
+}
+
+const MAX_REPORTED_TOKENS = 1_000_000_000_000
+
+/**
+ * The optional token usage an agent reports with its completion (R5.3, D43).
+ * Self-reported and never checked: the app labels it as reported by the
+ * agent. Anything that is not a number of tokens is left out.
+ */
+function parseReportedUsage(
+  value: unknown
+): import('@shared/nexus-api').HarnessReportedUsage | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const candidate = value as Record<string, unknown>
+  const tokens = (raw: unknown): number | undefined =>
+    typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= MAX_REPORTED_TOKENS
+      ? Math.round(raw)
+      : undefined
+  const inputTokens = tokens(candidate.inputTokens)
+  const outputTokens = tokens(candidate.outputTokens)
+  const model = str(candidate.model).trim().slice(0, 200)
+  if (inputTokens === undefined && outputTokens === undefined) return null
+  return {
+    ...(inputTokens !== undefined ? { inputTokens } : {}),
+    ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(model ? { model } : {})
+  }
 }
 
 function optionalTaskPriority(value: unknown): PlanningPriority {

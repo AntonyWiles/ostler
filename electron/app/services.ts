@@ -77,11 +77,13 @@ import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
 import { GettingStartedService } from '../services/getting-started-service'
 import { isAiConfigured } from '@shared/ai-configured'
+import { normalizeModelPrices } from '@shared/agent-run-history'
 import { InboxService } from '../services/inbox-service'
 import {
   agentSources,
   blockerSource,
   importSource,
+  agentLimitSource,
   reminderSource
 } from '../services/inbox-sources'
 import { ImportService } from '../services/import-service'
@@ -291,7 +293,8 @@ function notifyHomeChanged(): void {
 const INBOX_NOTIFICATION_TYPES: Partial<Record<InboxItemKind, NotificationType>> = {
   question: 'agent_question',
   review: 'review_waiting',
-  blocker: 'blocker'
+  blocker: 'blocker',
+  agentLimit: 'info'
 }
 
 /** New questions, reviews and blockers as desktop notifications. Reminders notify as they fire. */
@@ -1112,6 +1115,20 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     'imports',
     importSource(planningService.database, () => configStore.getProjects())
   )
+  inboxService.registerSource(
+    'agentLimits',
+    agentLimitSource(
+      () => configStore.getProjects(),
+      () => configStore.get().harness.enabled,
+      (project) => {
+        try {
+          return harnessService.getAgentUsage(project)
+        } catch {
+          return null
+        }
+      }
+    )
+  )
   updateService = new UpdateService({
     offReason: updatesOffReason(
       process.env,
@@ -1193,6 +1210,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  // The run history's costs use the person's prices (R5.3, D43).
+  harnessService.setModelPrices(() => normalizeModelPrices(configStore.get().harness.modelPrices))
   harnessService.setAgentEventStream(agentEvents)
   reportService = new ReportService({
     planning: planningService,

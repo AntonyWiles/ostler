@@ -114,7 +114,8 @@
     "runState": "{{state}} · {{projectName}}",
     "from": "From {{file_name}}",
     "imported_one": "Imported {{count}} task into {{project}}",
-    "imported_other": "Imported {{count}} tasks into {{project}}"
+    "imported_other": "Imported {{count}} tasks into {{project}}",
+    "agentLimitReached": "{{projectName}}: token limit reached"
   },
   "reminderService": {
     "openInboxSeeThem": "Open the Inbox to see them.",

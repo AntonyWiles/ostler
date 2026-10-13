@@ -101,7 +101,15 @@ export interface NeedsYouEntry {
   taskId: string | null
 }
 
-export type InboxItemKind = 'reminder' | 'question' | 'review' | 'blocker' | 'import' | 'update'
+export type InboxItemKind =
+  | 'reminder'
+  | 'question'
+  | 'review'
+  | 'blocker'
+  | 'import'
+  | 'update'
+  /** A project's built-in agent reached a token limit (R5.3). */
+  | 'agentLimit'
 
 /**
  * One thing that happened and wants attention. Every source returns this

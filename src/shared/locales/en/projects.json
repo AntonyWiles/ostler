@@ -150,7 +150,13 @@
     "keepConventionsUnderCharacters": "Keep conventions under {{localeString}} characters.",
     "conventionsExample": "- Run npm test before committing\n- Use tabs, not spaces",
     "fields": "Fields",
-    "fieldsDescription": "Fields of this project's own, such as a client or a room, on every task. Text, Number, Date, Choice, Choices or Checkbox."
+    "fieldsDescription": "Fields of this project's own, such as a client or a room, on every task. Text, Number, Date, Choice, Choices or Checkbox.",
+    "tokenLimits": "Token limits",
+    "tokenLimitsDescription": "Optional limits for the built-in agent, counted in tokens in and out. At a limit, no new run starts and a running one stops at its next turn, with its work kept for review. Limits reset at midnight and on the first of the month.",
+    "tokensPerDay": "Tokens per day",
+    "tokensPerMonth": "Tokens per month",
+    "tokens": "tokens",
+    "emptyNoLimit": "Leave empty for no limit."
   },
   "projectActions": {
     "rename": "Rename {{projectName}}",

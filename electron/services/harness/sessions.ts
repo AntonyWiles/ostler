@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import type {
+  AgentRunRecordOutcome,
   HarnessEmbeddedRuntime,
   HarnessAttachmentFetch,
   HarnessAttachmentGiven,
@@ -423,7 +424,9 @@ export function updateSession(
   sessionId: string,
   note: string,
   done: boolean,
-  report: HarnessTaskReport | null = null
+  report: HarnessTaskReport | null = null,
+  /** How the run ended, for the run history (R5.3); worked out from the report when left out. */
+  endedAs?: AgentRunRecordOutcome
 ): HarnessSession {
   if (done) abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
@@ -435,6 +438,7 @@ export function updateSession(
     updated.status = done ? 'done' : 'active'
     updated.lastUpdate = new Date().toISOString()
     if (done) {
+      updated.endedAs = endedAs ?? completedRunEndedAs(updated, report)
       completedTaskIds.push(...settleSessionTasks(state, sessionId, 'complete', report))
       reportedTaskIds.push(...reportedTasks(state, completedTaskIds, report))
     }
@@ -456,6 +460,20 @@ export function updateSession(
     if (reportedTaskIds.includes(taskId)) recordReportSubmitted(ctx, project, updated, taskId)
   }
   return toSession(updated)
+}
+
+/**
+ * How a run that ended with its task settled ended: what its report says,
+ * else waiting for review when it has a workspace to review. A session with
+ * no workspace has nothing to review, so its completed task is its verdict.
+ */
+export function completedRunEndedAs(
+  session: Pick<StoredSession, 'workspace'>,
+  report: HarnessTaskReport | null
+): AgentRunRecordOutcome {
+  if (report?.outcome === 'unreported') return 'unreported'
+  if (report?.outcome === 'abandoned') return 'abandoned'
+  return session.workspace ? 'in_review' : 'accepted'
 }
 
 export function completeSessionWithAutoContinuation(
@@ -508,8 +526,10 @@ export function completeSessionWithAutoContinuation(
       updated.statusNote = `Auto-continued to: ${nextTask.title}`
       updated.assignedTaskId = null
       updated.taskId = nextTask.id
+      delete updated.endedAs
     } else {
       updated.status = 'done'
+      updated.endedAs = completedRunEndedAs(updated, report)
     }
   })
   if (!updated) throw new Error('Session completion failed')
@@ -587,7 +607,9 @@ export function failSession(
   ctx: HarnessContext,
   project: WatchedProject,
   sessionId: string,
-  note: string
+  note: string,
+  /** How the run ended, for the run history (R5.3). */
+  endedAs: AgentRunRecordOutcome = 'failed'
 ): HarnessSession {
   abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
@@ -595,6 +617,7 @@ export function failSession(
     updated = requireSession(state, sessionId)
     updated.statusNote = note.trim()
     updated.status = 'done'
+    updated.endedAs = endedAs
     updated.lastUpdate = new Date().toISOString()
     settleSessionTasks(state, sessionId, 'release')
   })
@@ -615,6 +638,7 @@ export function forceEndSession(
     updated = requireSession(state, sessionId)
     updated.status = 'done'
     updated.statusNote = 'Force-ended by user'
+    updated.endedAs = 'stopped'
     updated.lastUpdate = new Date().toISOString()
     settleSessionTasks(state, sessionId, 'release')
   })

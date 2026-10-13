@@ -1,6 +1,7 @@
 import type { AIEffortSetting, AIProvider, AIVisionSetting } from './ai-types'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '../nexus-ai-prompts'
 import type { RendererProject, WatchedProject } from './project-types'
+import type { AgentModelPrice } from './harness-types'
 import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-types'
 import type { LanguageSetting } from './locale-types'
@@ -135,6 +136,12 @@ export interface NexusConfig {
     maxConcurrentAgents: number
     /** Whether queued tasks start by themselves in a project that has not chosen for itself. */
     autoRunQueued: boolean
+    /**
+     * Prices per million input and output tokens, per model, entered by the
+     * person (R5.3, D43). Without a price the run history shows no cost.
+     * Config migration 17 writes []; read it through `normalizeModelPrices`.
+     */
+    modelPrices: AgentModelPrice[]
   }
   automationApi: { enabled: boolean; port: number }
   /** Windows integration: title bar, background mode, sign-in and the Quick add key (P8.2). */
@@ -297,7 +304,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     agentModel: '',
     agentEffort: '',
     maxConcurrentAgents: 1,
-    autoRunQueued: false
+    autoRunQueued: false,
+    // Config migration 17 writes this into every config (R5.3).
+    modelPrices: []
   },
   automationApi: { enabled: false, port: 8935 },
   backups: { ...DEFAULT_BACKUP_SETTINGS },

@@ -737,4 +737,54 @@ describe('config migrations', () => {
       )
     })
   })
+
+  describe('agent prices and limits (version 17)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 17)!
+
+    // Nobody's costs or agents change until they set prices and limits.
+    it('writes no prices and no limits, keeping valid ones', () => {
+      const raw: Record<string, unknown> = {
+        harness: {
+          enabled: true,
+          modelPrices: [
+            { model: 'gpt-5', inputPerMillion: 1.25, outputPerMillion: 10 },
+            { model: '', inputPerMillion: 1, outputPerMillion: 1 }
+          ]
+        },
+        projects: [
+          { id: 'a' },
+          { id: 'b', agentLimits: { tokensPerDay: 500000, tokensPerMonth: -3 } }
+        ]
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.harness).toEqual({
+        enabled: true,
+        modelPrices: [{ model: 'gpt-5', inputPerMillion: 1.25, outputPerMillion: 10 }]
+      })
+      expect(raw.projects).toEqual([
+        { id: 'a', agentLimits: { tokensPerDay: null, tokensPerMonth: null } },
+        { id: 'b', agentLimits: { tokensPerDay: 500000, tokensPerMonth: null } }
+      ])
+    })
+
+    it('upgrades a version 16 config on load', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 16,
+          harness: { enabled: true },
+          projects: [{ id: 'p1', name: 'Garden', path: null }]
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.get().configVersion).toBe(LATEST_CONFIG_VERSION)
+      expect(store.get().harness.modelPrices).toEqual([])
+      expect(onDisk().projects[0].agentLimits).toEqual({ tokensPerDay: null, tokensPerMonth: null })
+      store.updateProject('p1', { agentLimits: { tokensPerDay: 1000.7, tokensPerMonth: 0 } })
+      expect(new ConfigStore(configPath).getProjects()[0].agentLimits).toEqual({
+        tokensPerDay: 1000,
+        tokensPerMonth: null
+      })
+    })
+  })
 })

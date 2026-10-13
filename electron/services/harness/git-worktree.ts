@@ -1462,6 +1462,8 @@ export async function mergeSessionWorkspace(
   // complete. Refusing instead used to deadlock the queue: merge was
   // impossible and discard releases the task back to pending, so anything
   // depending on it could never be approved.
+  // The run history reads the branch's commits before the merge takes them (R5.3).
+  await recordSessionWork(ctx, project.id, sessionId, { branchName, baseBranch })
   const aheadCount = Number(
     (await git.raw(['rev-list', '--count', `${baseBranch}..${branchName}`])).trim()
   )
@@ -1564,6 +1566,8 @@ export async function discardSessionWorkspace(
   const { branchName, worktreePath, slotId } = session.workspace
 
   const git = simpleGit(await ensureControlRepository(ctx, project))
+  // The run history reads the branch's commits before it goes (R5.3).
+  await recordSessionWork(ctx, project.id, sessionId, session.workspace)
   await discardMergeReview(ctx, project, sessionId)
   await removeWorktreeAndBranch(git, worktreePath, branchName)
   ctx.releaseWorkspaceSlot(project, slotId)
@@ -1827,4 +1831,48 @@ export async function releaseProjectWorktrees(
     // Pruning is a tidy-up over the removals above, not a correctness step.
   }
   return retainedBranches
+}
+
+/**
+ * Commits on a run's branch and the files they change, read from the private
+ * control repository for the run history (R5.3). Read-only.
+ */
+export async function sessionWorkCounts(
+  ctx: HarnessContext,
+  projectId: string,
+  workspace: { branchName: string; baseBranch: string }
+): Promise<{ commits: number; filesChanged: number }> {
+  const git = simpleGit(ctx.controlDir(projectId))
+  const range = `${workspace.baseBranch}..${workspace.branchName}`
+  const commits = Number((await git.raw(['rev-list', '--count', range])).trim())
+  const names = await git.raw([
+    'diff',
+    '--name-only',
+    `${workspace.baseBranch}...${workspace.branchName}`
+  ])
+  return {
+    commits: Number.isFinite(commits) ? commits : 0,
+    filesChanged: names.split('\n').filter((line) => line.trim().length > 0).length
+  }
+}
+
+/**
+ * Writes a run's commits and files into the run history while its branch
+ * still exists. Best effort: the history keeps the report's file count when
+ * Git cannot be read.
+ */
+export async function recordSessionWork(
+  ctx: HarnessContext,
+  projectId: string,
+  sessionId: string,
+  workspace: { branchName: string; baseBranch: string }
+): Promise<void> {
+  const repository = ctx.database.agentRuns
+  if (!repository) return
+  try {
+    const { commits, filesChanged } = await sessionWorkCounts(ctx, projectId, workspace)
+    repository.setWork(sessionId, commits, filesChanged)
+  } catch {
+    // The branch is already gone, or Git could not be read.
+  }
 }

@@ -481,9 +481,22 @@ export class HarnessContextImpl implements HarnessContext {
     this.eventSink = sink
   }
 
+  private runSink:
+    | ((projectId: string, before: StoredHarnessState | null, after: StoredHarnessState) => void)
+    | null = null
+
+  /** Wired by HarnessService: the run history reads each state write (R5.3). */
+  setRunSink(
+    sink:
+      | ((projectId: string, before: StoredHarnessState | null, after: StoredHarnessState) => void)
+      | null
+  ): void {
+    this.runSink = sink
+  }
+
   /** The state as it was before a write, for the events the write makes. */
   private stateBeforeWrite(projectId: string): StoredHarnessState | null {
-    if (!this.eventSink) return null
+    if (!this.eventSink && !this.runSink) return null
     try {
       return this.loadState(projectId)
     } catch {
@@ -494,6 +507,14 @@ export class HarnessContextImpl implements HarnessContext {
   saveState(projectId: string, state: StoredHarnessState): void {
     const before = this.stateBeforeWrite(projectId)
     this.writeState(projectId, state)
+    if (this.runSink) {
+      try {
+        this.runSink(projectId, before, state)
+      } catch (error) {
+        // The history is a record of the work, never a reason to fail it.
+        console.error(`[HarnessService] Run history failed for project ${projectId}:`, error)
+      }
+    }
     if (!this.eventSink) return
     try {
       const events = harnessStateEvents(before, state)
