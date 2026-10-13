@@ -191,6 +191,49 @@ describe('ListView', () => {
     expect(updatePlanningWorkItem).toHaveBeenCalledTimes(1)
   })
 
+  it('shows a custom field as a column and edits it in place (R2.2)', async () => {
+    const size = {
+      id: 'f1',
+      projectId: 'p1',
+      name: 'Size',
+      type: 'choice' as const,
+      options: [
+        { id: 'o1', name: 'Small', color: '#22c55e' },
+        { id: 'o2', name: 'Large', color: '#ef4444' }
+      ],
+      position: 0,
+      createdAt: 0
+    }
+    const updatePlanningWorkItem = vi.fn(async (id: string, patch: object) => ({
+      ok: true as const,
+      value: makeWorkItem(id, { title: 'Write brief', ...patch } as Partial<PlanningWorkItem>)
+    }))
+    renderView(
+      [
+        makeWorkItem('a', {
+          title: 'Write brief',
+          fieldValues: { f1: 'o1' }
+        } as Partial<PlanningWorkItem>)
+      ],
+      { getPlanningFields: async () => ({ ok: true, value: [size] }), updatePlanningWorkItem }
+    )
+    await screen.findByRole('grid', { name: 'Tasks' })
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Size' }))
+    await waitFor(() => expect(cellIn('Write brief', 'Size')).toHaveTextContent('Small'))
+
+    const cell = cellIn('Write brief', 'Size')
+    cell.focus()
+    press(cell, 'Enter')
+    const editor = await screen.findByRole('combobox', { name: 'Size' })
+    fireEvent.change(editor, { target: { value: 'o2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', { fieldValues: { f1: 'o2' } })
+    )
+    await waitFor(() => expect(cellIn('Write brief', 'Size')).toHaveTextContent('Large'))
+  })
+
   it('edits the title with E, saving on Enter and keeping it on Esc', async () => {
     const updatePlanningWorkItem = vi.fn(async (id: string, patch: object) => ({
       ok: true as const,
