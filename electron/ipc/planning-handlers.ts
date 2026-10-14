@@ -1050,7 +1050,17 @@ export function registerPlanningHandlers({
               (question) => question.status === 'pending'
             ).length,
             workspaceCapacity: harness.workspaceCapacity
-          }
+          },
+          // An existing folder's history is the project before any planning
+          // exists in Nexus: without it a newly added project reads as empty.
+          projectNotes: project.notes || '',
+          recentCommits: database
+            .getGitEvents(projectId, 40)
+            .map((commit) => ({
+              hash: commit.abbreviatedHash,
+              date: commit.date,
+              message: commit.message
+            }))
         },
         libraryItemIds(selectedItemIds)
       )

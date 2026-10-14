@@ -20,7 +20,8 @@ export const PROMPT_VERSIONS = {
   goalBreakdown: 2,
   nextTasks: 2,
   workItemImprovement: 2,
-  projectBrief: 1,
+  // 2: Nexus is never the subject, so a new project's brief is not rejected.
+  projectBrief: 2,
   // 2: one point once, dates as given, a closing question when all work is done, actions.
   milestoneAdvisory: 2,
   decisionDraft: 1,
@@ -288,6 +289,8 @@ export function buildProjectBriefUserPrompt(projectName: string, evidence: unkno
   return [
     `Prepare a concise project coordinator brief for ${projectName}.`,
     'Use only the supplied Nexus evidence. Separate facts from assumptions. Do not claim to inspect files or execute work.',
+    'Nexus is merely the reporting tool and is never the subject of the brief: never name it, and never propose changes to it or to how the project is tracked in it. When the evidence is thin, as for a newly added project, describe the project from what the evidence does show and make next actions about the project itself.',
+    'recentCommits, repositoryFiles and projectNotes show what the project is and what has been done, even when no goals, milestones or tasks exist yet. Base the brief on them first. Empty planning records only mean the work has not been planned yet: they are not a risk, and the brief must not be about them.',
     'Return JSON only with this exact shape:',
     '{"health":"on-track|at-risk|blocked","headline":"string","summary":"string","nextActions":[{"title":"string","rationale":"string","evidence":["string"]}],"risks":["string"],"assumptions":["string"],"warnings":["string"]}',
     'Return at most three next actions and five risks.',

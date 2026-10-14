@@ -542,7 +542,10 @@ export class AIPlanningService {
   ): Promise<AIProjectBrief> {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
-    const prompt = buildProjectBriefUserPrompt(projectName, evidence)
+    const prompt = buildProjectBriefUserPrompt(projectName, {
+      ...evidence,
+      ...(await this.repositoryFiles(projectId))
+    })
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
       projectId,
