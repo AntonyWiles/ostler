@@ -296,7 +296,7 @@ describe('custom field columns (R2.2)', () => {
 
   it('keeps a long value in a new Choice field as the option its name was shortened to', () => {
     const long = 'x'.repeat(100)
-    const { preview, plan } = analyzeCsv(
+    const { plan } = analyzeCsv(
       {
         text: ['Title,Kind', `A,${long}`, 'B,Short'].join(String.fromCharCode(10)),
         encoding: 'utf-8'
