@@ -265,12 +265,12 @@ describe('SettingsView', () => {
     ).toBeInTheDocument()
   })
 
-  it('Connections says when Windows cannot encrypt the project tokens', async () => {
-    config = { ...merge(config, { automationApi: { enabled: true } }), tokensEncrypted: false }
+  it('Connections shows no warning about token encryption', async () => {
+    config = merge(config, { automationApi: { enabled: true } })
     nexus.projects = [garden]
     renderSettings('connections')
     await heading('Connections')
-    expect(screen.getByText(/cannot encrypt secrets/)).toBeInTheDocument()
+    expect(screen.queryByText(/cannot encrypt/i)).not.toBeInTheDocument()
   })
 
   it('Connections shows how to connect an AI assistant, masked, and copies through main', async () => {

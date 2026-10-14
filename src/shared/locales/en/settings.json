@@ -116,7 +116,6 @@
     "loading": "Loading…"
   },
   "connectionsSection": {
-    "tokensNotEncrypted": "Windows cannot encrypt secrets on this PC, so project tokens are kept unencrypted in {{brand}}'s data folder. They still work after a restart, and are encrypted again once Windows can.",
     "automationApi": "Automation API",
     "letsAssistantPlan": "Lets an assistant you trust plan for you: it can read and change tasks, milestones and Library items through {{brand}}'s automation API, with a token you create for each project. It works whether AI agents are on or off.",
     "turnOn": "Turn on the automation API",

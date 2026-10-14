@@ -185,11 +185,6 @@ export interface RendererConfig extends Omit<NexusConfig, 'projects' | 'ai' | 'g
   ai: Omit<NexusConfig['ai'], 'apiKey'> & { hasApiKey: boolean; apiKeyHint: string }
   /** Whether a GitHub token is saved; never the token (R4.4). */
   github: { hasToken: boolean }
-  /**
-   * Whether Windows can encrypt secrets here. When it cannot, project tokens
-   * are kept in config.json as they are, and Settings › Connections says so.
-   */
-  tokensEncrypted: boolean
 }
 
 /**

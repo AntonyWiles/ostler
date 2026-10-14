@@ -1,6 +1,6 @@
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type { GithubIssueQuery, GithubLink, WatchedProject } from '@shared/nexus-api'
-import { rendererConfig } from '../renderer-config'
+import { toRendererConfig } from '@shared/renderer-config'
 import { formatGithubRepository, parseGithubRepository } from '@shared/github/github-reference'
 import { projectFolder } from '@shared/project-folder'
 import { Refusal } from '@shared/refusal'
@@ -66,9 +66,9 @@ export function registerGithubHandlers(deps: GithubHandlerDependencies): void {
     const value = typeof token === 'string' ? token.trim() : ''
     if (!value || value.length > MAX_TOKEN_LENGTH || /\s/.test(value))
       throw new Refusal(t('errors:github.tokenInvalid'))
-    return rendererConfig(configStore.update({ github: { token: value } }))
+    return toRendererConfig(configStore.update({ github: { token: value } }))
   })
   handleIpc(IPC_CHANNELS.CLEAR_GITHUB_TOKEN, () =>
-    rendererConfig(configStore.update({ github: { token: '' } }))
+    toRendererConfig(configStore.update({ github: { token: '' } }))
   )
 }
