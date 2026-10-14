@@ -337,8 +337,12 @@ export function useTaskView<O extends object>(
       })
     },
     setAsDefault: async () => {
+      // The default view's one rule: no search text, and the last write noted
+      // so a later change back to an earlier state is still written.
+      const config = toConfig(working, false)
+      lastWritten.current = JSON.stringify(config)
       const saved = unwrapResult(
-        await window.nexusAPI.setDefaultSavedView(projectId, viewType, toConfig(working, true))
+        await window.nexusAPI.setDefaultSavedView(projectId, viewType, config)
       )
       setState((previous) => ({ ...previous, defaultConfig: saved.config }))
     }
