@@ -95,6 +95,8 @@ export interface UndoStep {
   before: unknown
   after: unknown
   at: number
+  /** What rules did because of this change (R6.2): its undo undoes that too. */
+  ruleRunId?: string
 }
 
 const cleanList = (entries: string[]) => entries.map((entry) => entry.trim()).filter(Boolean)
@@ -218,7 +220,10 @@ export function withUndoStep(steps: UndoStep[], step: UndoStep): UndoStep[] {
     isTextSittingField(sitting) &&
     continuesSitting(last.at, step.at)
   ) {
-    return [...steps.slice(0, -1), { ...last, after: step.after, at: step.at }]
+    return [
+      ...steps.slice(0, -1),
+      { ...last, after: step.after, at: step.at, ruleRunId: last.ruleRunId ?? step.ruleRunId }
+    ]
   }
   return [...steps, step].slice(-UNDO_LIMIT)
 }
@@ -310,10 +315,14 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     value: unknown,
     before: unknown,
     itemId: string,
-    record: boolean
+    record: boolean,
+    undoRuleRun?: string
   ) => {
     try {
-      const result = await window.nexusAPI.updatePlanningWorkItem(itemId, patchFor(field, value))
+      const result = await window.nexusAPI.updatePlanningWorkItem(itemId, {
+        ...patchFor(field, value),
+        ...(undoRuleRun ? { undoRuleRun } : {})
+      })
       if (!result.ok) {
         remember(field, { itemId, value, before, record, message: result.error })
         return
@@ -323,7 +332,13 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
       latest.current.replaceRecord(result.value)
       latest.current.onRepeat(result.value)
       if (record && itemId === openId.current) {
-        undo.current = withUndoStep(undo.current, { field, before, after: value, at: Date.now() })
+        undo.current = withUndoStep(undo.current, {
+          field,
+          before,
+          after: value,
+          at: Date.now(),
+          ...(result.value.ruleRun ? { ruleRunId: result.value.ruleRun.id } : {})
+        })
       }
     } catch (error) {
       remember(field, {
@@ -349,14 +364,17 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     value: unknown,
     before: unknown,
     itemId: string,
-    record: boolean
+    record: boolean,
+    undoRuleRun?: string
   ) => {
     const normalized = normalizeSavedValue(field, value)
     requested.current.set(field, normalized)
     inFlight.current.set(field, (inFlight.current.get(field) ?? 0) + 1)
     jobs.current += 1
     syncStatus()
-    queue.current = queue.current.then(() => save(field, normalized, before, itemId, record))
+    queue.current = queue.current.then(() =>
+      save(field, normalized, before, itemId, record, undoRuleRun)
+    )
   }
 
   const dropTyped = (field: DrawerField) => {
@@ -431,7 +449,7 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     undo.current = undo.current.slice(0, -1)
     dropTyped(step.field)
     latest.current.showValue(step.field, step.before)
-    enqueue(step.field, step.before, step.before, itemId, false)
+    enqueue(step.field, step.before, step.before, itemId, false, step.ruleRunId)
     return true
   }
 

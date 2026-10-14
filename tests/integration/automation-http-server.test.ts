@@ -217,6 +217,67 @@ describe('automation-http-server.ts planning routes', () => {
     expect((await json<{ value: unknown[] }>(workItems)).value).toHaveLength(1)
   })
 
+  it('manages rules, and a change made through the API sets them off (R6.2)', async () => {
+    const base = `/automation/${project.id}`
+    const created = await call('POST', `${base}/rules`, {
+      name: 'Escalate',
+      trigger: { kind: 'statusChanged', to: 'blocked' },
+      conditions: [{ kind: 'label', op: 'is', label: 'urgent' }],
+      actions: [{ kind: 'setPriority', priority: 'critical' }]
+    })
+    expect(created.status).toBe(200)
+    const rule = (await json<{ value: { id: string; enabled: boolean } }>(created)).value
+    expect(rule.enabled).toBe(true)
+    // Only the actions D45 lists exist.
+    expect(
+      (
+        await call('POST', `${base}/rules`, {
+          name: 'Bad',
+          trigger: { kind: 'taskCreated' },
+          actions: [{ kind: 'queueForAgents' }]
+        })
+      ).status
+    ).toBe(400)
+
+    const task = (
+      await json<{ value: { id: string } }>(
+        await call('POST', `${base}/work-items`, { title: 'Urgent', labels: ['urgent'] })
+      )
+    ).value
+    const preview = await call('POST', `${base}/rules/preview`, {
+      workItemId: task.id,
+      conditions: [{ kind: 'label', op: 'is', label: 'urgent' }],
+      actions: [{ kind: 'setPriority', priority: 'critical' }]
+    })
+    expect((await json<{ value: { matches: boolean } }>(preview)).value.matches).toBe(true)
+
+    const blocked = await call('PATCH', `${base}/work-items/${task.id}`, { status: 'blocked' })
+    const moved = (
+      await json<{ value: { priority: string; ruleRun: { id: string; ruleNames: string[] } } }>(
+        blocked
+      )
+    ).value
+    expect(moved.priority).toBe('critical')
+    expect(moved.ruleRun.ruleNames).toEqual(['Escalate'])
+    const undone = await call('PATCH', `${base}/work-items/${task.id}`, {
+      status: 'backlog',
+      undoRuleRun: moved.ruleRun.id
+    })
+    expect((await json<{ value: { priority: string } }>(undone)).value.priority).toBe('medium')
+
+    const off = await call('PATCH', `${base}/rules/${rule.id}`, { enabled: false })
+    expect((await json<{ value: { enabled: boolean } }>(off)).value.enabled).toBe(false)
+    const listed = await json<{ value: unknown[] }>(await call('GET', `${base}/rules`))
+    expect(listed.value).toHaveLength(1)
+    const deleted = await call('DELETE', `${base}/rules/${rule.id}`)
+    const deletion = (await json<{ value: unknown }>(deleted)).value
+    expect((await json<{ value: unknown[] }>(await call('GET', `${base}/rules`))).value).toEqual([])
+    expect((await call('POST', `${base}/rules/restore`, deletion as object)).status).toBe(200)
+    expect(
+      (await json<{ value: unknown[] }>(await call('GET', `${base}/rules`))).value
+    ).toHaveLength(1)
+  })
+
   it('plans, starts, finishes and deletes iterations, with the app rules (R6.1)', async () => {
     const base = `/automation/${project.id}`
     const create = (name: string, startDate: string, endDate: string) =>

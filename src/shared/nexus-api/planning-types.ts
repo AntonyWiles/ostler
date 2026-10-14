@@ -3,6 +3,7 @@ import type { GithubLink } from './github-types'
 import type { HarnessTask } from './harness-types'
 import type { AIDraftSource } from './library-types'
 import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-types'
+import type { PlanningRuleRunSummary } from './rule-types'
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
 
@@ -159,6 +160,11 @@ export interface PlanningWorkItem {
    */
   repeatedAs?: string
   repeatError?: string
+  /**
+   * Only on the item a write returns, when rules (R6.2) acted because of that
+   * write: the run, which the write's undo passes back as `undoRuleRun`.
+   */
+  ruleRun?: PlanningRuleRunSummary
   /** It has a repeat rule (P5.6); read for filters (P5.7), set with `setRecurrence`. */
   recurring?: boolean
   /** The import it came in with (P6.1), or null; "Undo import" uses it. */
@@ -367,6 +373,12 @@ export type UpdatePlanningWorkItemInput = Partial<
 > & {
   /** Custom field values by field id (R2.2): only the fields named change; `null` clears one. */
   fieldValues?: PlanningFieldValuesInput
+  /**
+   * This update undoes an earlier one (R6.2): the `ruleRun.id` that update
+   * returned. What those rules did is undone first, in the same transaction,
+   * and the undo itself sets off no rules.
+   */
+  undoRuleRun?: string
 }
 
 /** The narrow, four-column write path used by ACCEPT_TASK_STATUS_REVIEW. Nothing else is touched. */

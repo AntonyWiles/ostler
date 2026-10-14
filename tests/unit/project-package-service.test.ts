@@ -746,3 +746,74 @@ describe('Iterations in the project file (R6.1)', () => {
     ).toBe(false)
   })
 })
+
+describe('Rules in the project file (R6.2)', () => {
+  async function partyWithRules() {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const milestone = planning.listMilestones(project.id)[0]
+    const person = planning.listWorkItems(project.id).find((item) => item.assigneeId)!.assigneeId!
+    planning.rules.create(project.id, {
+      name: 'Hand over',
+      enabled: false,
+      trigger: { kind: 'statusChanged', to: 'review' },
+      conditions: [{ kind: 'milestone', op: 'is', milestoneId: milestone.id }],
+      actions: [
+        { kind: 'setAssignee', personId: person },
+        { kind: 'addComment', text: 'Over to you.' }
+      ]
+    })
+    return { project, milestone, person }
+  }
+
+  it('carries rules through export and import, with refs for ids', async () => {
+    const { project, milestone } = await partyWithRules()
+    const first = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(first).ok).toBe(true)
+    expect(first.rules).toHaveLength(1)
+    expect(JSON.stringify(first.rules)).not.toContain(milestone.id)
+    const { project: copy } = await service.createProjectFromPackage(first, {}, TODAY)
+    const [rule] = planning.rules.list(copy.id)
+    const copiedMilestone = planning.listMilestones(copy.id)[0]
+    const copiedPerson = planning.listWorkItems(copy.id).find((item) => item.assigneeId)!.assigneeId
+    expect(rule).toMatchObject({
+      name: 'Hand over',
+      enabled: false,
+      trigger: { kind: 'statusChanged', to: 'review' },
+      conditions: [{ kind: 'milestone', op: 'is', milestoneId: copiedMilestone.id }],
+      actions: [
+        { kind: 'setAssignee', personId: copiedPerson },
+        { kind: 'addComment', text: 'Over to you.' }
+      ]
+    })
+  })
+
+  it('a template carries none', async () => {
+    const { project } = await partyWithRules()
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Ruled party' })
+    expect(service.getTemplatePackage(saved.id).rules).toBeUndefined()
+  })
+
+  it('leaves out a rule naming something the file does not carry', async () => {
+    const { project } = await partyWithRules()
+    const pkg = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    const rule = {
+      ...pkg.rules![0],
+      conditions: [{ kind: 'milestone', op: 'is', milestoneId: 'm99' }]
+    }
+    const { project: copy } = await service.createProjectFromPackage(
+      { ...pkg, rules: [rule] } as ProjectPackage,
+      {},
+      TODAY
+    )
+    expect(planning.rules.list(copy.id)).toEqual([])
+  })
+
+  it('refuses a rule that is not one', () => {
+    expect(validateProjectPackage({ ...PARTY, rules: [{ name: 'Empty', actions: [] }] }).ok).toBe(
+      false
+    )
+  })
+})

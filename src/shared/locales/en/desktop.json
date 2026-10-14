@@ -115,7 +115,9 @@
     "from": "From {{file_name}}",
     "imported_one": "Imported {{count}} task into {{project}}",
     "imported_other": "Imported {{count}} tasks into {{project}}",
-    "agentLimitReached": "{{projectName}}: token limit reached"
+    "agentLimitReached": "{{projectName}}: token limit reached",
+    "ruleNotice": "Rule “{{name}}” · {{projectName}}",
+    "ruleNoticeMessage": "{{message}} · Rule “{{name}}” · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Open the Inbox to see them.",

@@ -19,6 +19,9 @@ import type {
   UpdatePersonInput,
   CreatePlanningMilestoneInput,
   CreatePlanningIterationInput,
+  CreatePlanningRuleInput,
+  PlanningRuleDeletion,
+  UpdatePlanningRuleInput,
   PlanningIterationCarryOver,
   UpdatePlanningIterationInput,
   PlanningLabelDeletion,
@@ -595,6 +598,67 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/rules',
+    description:
+      'List the project’s rules (D45), oldest first, the order they run in: "when this happens, if these hold, then do that". Each has a name, enabled (its on and off switch), one trigger, conditions (every one must hold) and actions, with lastRunAt and runCount. Triggers: { kind: "taskCreated" }, { kind: "statusChanged", to: status, from?: status }, { kind: "assigneeChanged" }, { kind: "subtasksDone" } (acts on the parent once its last subtask is done), { kind: "checklistComplete" }, { kind: "dueDateReached" } (checked hourly while Nexus runs, once per task per due date, for due dates on or after the day the rule was made). Conditions, each with op "is" or "isNot": { kind: "label", label }, { kind: "priority", priority }, { kind: "assignee", personId | null }, { kind: "milestone", milestoneId | null }, { kind: "status", status }, { kind: "field", fieldId, value } (a custom field: an option id, text, a number or true/false). Actions: setStatus, setPriority, setAssignee (personId or null), setMilestone (milestoneId or null), addLabel, removeLabel (label), addChecklistItems (items: up to 10), addComment (text), notifyMe (message, may be empty: an Inbox item and a desktop notification on this PC) and archive (only a Done task). There are no others: a rule never queues work for agents, starts or stops runs, deletes, touches the Library, calls Nexus AI or sends anything off the PC. A task with agent work keeps the status its run gives it. Rules run on every change from the app and from this API (POST and PATCH /work-items, /move, /checklist), in the same transaction; a change a rule makes sets off no rules; imports, project files and templates set off none. A rule that fails refuses the whole change with a message naming it.',
+    response: '{ ok: true, value: PlanningRule[] }'
+  },
+  {
+    method: 'POST',
+    path: '/rules',
+    description: 'Create a rule. A project has at most 50.',
+    request:
+      'JSON body: { name: string (up to 80 characters), enabled?: boolean (default true), trigger, conditions?: Condition[] (up to 10), actions: Action[] (1 to 10) }, shaped as GET /rules says.',
+    response: '{ ok: true, value: PlanningRule }',
+    exampleBody: {
+      name: 'Escalate urgent bugs',
+      trigger: { kind: 'statusChanged', to: 'blocked' },
+      conditions: [{ kind: 'label', op: 'is', label: 'urgent' }],
+      actions: [
+        { kind: 'setPriority', priority: 'critical' },
+        { kind: 'notifyMe', message: 'An urgent task is blocked' }
+      ]
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/rules/:ruleId',
+    description:
+      'Change a rule: rename it, switch it on or off (enabled), or replace its trigger, conditions or actions.',
+    request: 'JSON body with any of { name, enabled, trigger, conditions, actions }.',
+    response: '{ ok: true, value: PlanningRule }',
+    exampleBody: { enabled: false }
+  },
+  {
+    method: 'DELETE',
+    path: '/rules/:ruleId',
+    description:
+      'Delete a rule. What it already did stays. The answer is what POST /rules/restore takes to put it back, as the app’s Undo does.',
+    response: '{ ok: true, value: { rule: PlanningRule } }'
+  },
+  {
+    method: 'POST',
+    path: '/rules/restore',
+    description: 'Put back a rule DELETE /rules/:ruleId removed.',
+    request: 'JSON body: the value DELETE /rules/:ruleId returned, { rule: PlanningRule }.',
+    response: '{ ok: true, value: PlanningRule }'
+  },
+  {
+    method: 'POST',
+    path: '/rules/preview',
+    description:
+      'Try a rule on a task without changing anything, as the app’s "Try it on a task…" does: whether each condition holds for the task now, whether all do, and what each action would do (outcome "change", "none" when the task is already that way, "agentWork" when its agent run keeps the status, "notDone" when archive meets a task that is not Done). The trigger is not checked.',
+    request: 'JSON body: { workItemId: string, conditions?: Condition[], actions: Action[] }',
+    response:
+      '{ ok: true, value: { conditions: boolean[], matches: boolean, effects: { action, outcome }[] } }',
+    exampleBody: {
+      workItemId: '<work item id>',
+      conditions: [{ kind: 'label', op: 'is', label: 'urgent' }],
+      actions: [{ kind: 'setPriority', priority: 'critical' }]
+    }
+  },
+  {
+    method: 'GET',
     path: '/work-items',
     description:
       'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring is true|false. Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
@@ -718,7 +782,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/work-items/:workItemId',
     description:
-      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, assignee, estimate, autoQueue, or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
+      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, assignee, estimate, autoQueue, or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. The project’s rules (GET /rules) run on this change as on one made in the app; when they did something, the returned item has ruleRun { id, ruleNames }, and a later PATCH that puts the old values back can send undoRuleRun: <that id> to undo what the rules did too (the undo itself sets off no rules). Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
     request: 'JSON body with any fields accepted by POST /work-items.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: { status: 'done', acceptanceCriteria: ['Checklist is reviewed by the crew'] }
@@ -2090,6 +2154,8 @@ export class AutomationHttpServer {
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
         return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
+      if (req.method === 'GET' && resource === 'rules' && !id)
+        return respondJson(res, 200, { ok: true, value: this.planning.rules.list(project.id) })
       if (req.method === 'GET' && resource === 'iterations' && !id)
         return respondJson(res, 200, {
           ok: true,
@@ -2291,6 +2357,29 @@ export class AutomationHttpServer {
           body as UpdatePlanningColumnSettingsInput,
           { agentsLocked: agentColumnsLocked(true, projectFolder(project) !== null) }
         )
+      } else if (resource === 'rules' && parts.length <= 4) {
+        // Rules (R6.2): the same engine and checks as the app, through planning.rules.
+        const rules = this.planning.rules
+        if (req.method === 'POST' && !id)
+          value = rules.create(project.id, body as unknown as CreatePlanningRuleInput)
+        else if (req.method === 'POST' && id === 'restore') {
+          const deletion = body as unknown as PlanningRuleDeletion
+          if (deletion?.rule?.projectId !== project.id) throw new Refusal('Rule not found')
+          value = rules.restore(deletion)
+        } else if (req.method === 'POST' && id === 'preview') {
+          if (typeof body.workItemId !== 'string') throw new Refusal('workItemId is required')
+          value = rules.preview(
+            project.id,
+            body as unknown as Pick<CreatePlanningRuleInput, 'conditions' | 'actions'>,
+            body.workItemId
+          )
+        } else if (req.method === 'PATCH' && id) {
+          rules.requireInProject(id, project.id)
+          value = rules.update(id, body as UpdatePlanningRuleInput)
+        } else if (req.method === 'DELETE' && id) {
+          rules.requireInProject(id, project.id)
+          value = rules.delete(id)
+        } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (resource === 'iterations' && parts.length <= 5) {
         // Iterations (R6.1): the same rules as the app, through planning.iterations.
         const iterations = this.planning.iterations

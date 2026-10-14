@@ -206,6 +206,8 @@ export type NotificationType =
   | 'agent_question'
   | 'review_waiting'
   | 'blocker'
+  /** A rule's "Notify me" (R6.2): asked for by the person who made the rule. */
+  | 'rule'
 
 export interface NexusNotification {
   id: string

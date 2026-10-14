@@ -56,6 +56,7 @@ interface CommentRow {
   created_at: number
   updated_at: number
   deleted_at: number | null
+  rule_name?: string | null
 }
 
 interface StatusRow {
@@ -66,6 +67,7 @@ interface StatusRow {
   at: number
   actor_kind: ActorKind | null
   actor_person_id: string | null
+  rule_name?: string | null
 }
 
 interface ChangeRow {
@@ -96,10 +98,17 @@ interface Candidate {
   actorKind: ActorKind | 'unknown'
   personId: string | null
   agentName?: string
+  /** The rule that made it (R6.2). */
+  ruleName?: string
   record: ActivityRecord
 }
 
-const COMMENT_AUTHOR_KINDS: readonly CommentAuthorKind[] = ['human', 'nexus-ai', 'automation']
+const COMMENT_AUTHOR_KINDS: readonly CommentAuthorKind[] = [
+  'human',
+  'nexus-ai',
+  'automation',
+  'rule'
+]
 
 /** The harness events the feed tells (P5.2); every other event type is noise here. */
 const HARNESS_EVENT_TYPES = [
@@ -209,6 +218,9 @@ export class PlanningActivity {
       ...(typeof actor.draftId === 'string' && actor.draftId ? { draftId: actor.draftId } : {}),
       ...(typeof actor.template === 'string' && actor.template
         ? { template: actor.template.slice(0, 80) }
+        : {}),
+      ...(actor.kind === 'rule' && typeof actor.ruleName === 'string'
+        ? { ruleName: actor.ruleName.slice(0, 80) }
         : {})
     }
   }
@@ -256,7 +268,9 @@ export class PlanningActivity {
           ? JSON.stringify({ draftId: actor.draftId })
           : actor.template && field === 'created'
             ? JSON.stringify({ template: actor.template })
-            : null,
+            : actor.ruleName
+              ? JSON.stringify({ rule: actor.ruleName })
+              : null,
         at
       )
   }
@@ -339,10 +353,10 @@ export class PlanningActivity {
     this.db
       .prepare(
         `INSERT INTO planning_status_history
-           (work_item_id, from_status, to_status, at, actor_kind, actor_person_id)
-         VALUES (?, ?, ?, ?, ?, ?)`
+           (work_item_id, from_status, to_status, at, actor_kind, actor_person_id, rule_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(workItemId, from, to, at, actor.kind, actor.personId ?? null)
+      .run(workItemId, from, to, at, actor.kind, actor.personId ?? null, actor.ruleName ?? null)
   }
 
   // ─── Comments ─────────────────────────────────────────────────────────────
@@ -380,13 +394,14 @@ export class PlanningActivity {
       body: this.commentBody(body),
       createdAt: now,
       updatedAt: now,
-      deletedAt: null
+      deletedAt: null,
+      ...(actor.ruleName ? { ruleName: actor.ruleName } : {})
     }
     this.db
       .prepare(
         `INSERT INTO planning_comments
-           (id, project_id, work_item_id, author_person_id, author_kind, body, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+           (id, project_id, work_item_id, author_person_id, author_kind, body, created_at, updated_at, deleted_at, rule_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
       )
       .run(
         comment.id,
@@ -396,7 +411,8 @@ export class PlanningActivity {
         comment.authorKind,
         comment.body,
         comment.createdAt,
-        comment.updatedAt
+        comment.updatedAt,
+        comment.ruleName ?? null
       )
     return comment
   }
@@ -470,7 +486,8 @@ export class PlanningActivity {
       body: row.body,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-      deletedAt: row.deleted_at
+      deletedAt: row.deleted_at,
+      ...(row.rule_name ? { ruleName: row.rule_name } : {})
     }
   }
 
@@ -569,6 +586,7 @@ export class PlanningActivity {
           workItemId: row.work_item_id,
           actorKind: row.author_kind,
           personId: row.author_person_id,
+          ...(row.rule_name ? { ruleName: row.rule_name } : {}),
           record: { kind: 'comment', comment: this.toComment(row) }
         }
       ],
@@ -609,6 +627,7 @@ export class PlanningActivity {
           workItemId: row.work_item_id,
           actorKind: row.actor_kind ?? 'unknown',
           personId: row.actor_person_id,
+          ...(row.rule_name ? { ruleName: row.rule_name } : {}),
           record: { kind: 'status', from: row.from_status, to: row.to_status }
         }
       ],
@@ -632,22 +651,30 @@ export class PlanningActivity {
     return this.collect(
       (beforeAt, offset, count) =>
         statement.all(workItemId ?? projectId, beforeAt, count, offset) as ChangeRow[],
-      (row) => [
-        {
-          key: `f:${String(row.id).padStart(12, '0')}`,
-          at: row.at,
-          workItemId: row.work_item_id,
-          actorKind: row.actor_kind,
-          personId: row.actor_person_id,
-          record: {
-            kind: 'change',
-            field: row.field,
-            from: parseJson(row.from_value),
-            to: parseJson(row.to_value),
-            metadata: parseJson(row.metadata) as { draftId?: string; template?: string } | null
+      (row) => {
+        const metadata = parseJson(row.metadata) as {
+          draftId?: string
+          template?: string
+          rule?: string
+        } | null
+        return [
+          {
+            key: `f:${String(row.id).padStart(12, '0')}`,
+            at: row.at,
+            workItemId: row.work_item_id,
+            actorKind: row.actor_kind,
+            personId: row.actor_person_id,
+            ...(typeof metadata?.rule === 'string' ? { ruleName: metadata.rule } : {}),
+            record: {
+              kind: 'change',
+              field: row.field,
+              from: parseJson(row.from_value),
+              to: parseJson(row.to_value),
+              metadata
+            }
           }
-        }
-      ],
+        ]
+      },
       cursor,
       limit
     )
@@ -777,6 +804,7 @@ export class PlanningActivity {
       case 'automation':
         return t('errors:planningActivity.automationApi')
       case 'system':
+      case 'rule':
         return BRAND.name
       default:
         return 'Someone'
@@ -792,10 +820,13 @@ export class PlanningActivity {
     const actor: ActivityActor = {
       kind: candidate.actorKind,
       personId: candidate.personId,
-      name: this.actorName(candidate.actorKind, candidate.personId, candidate.agentName)
+      name: candidate.ruleName
+        ? t('errors:planningActivity.rule', { name: candidate.ruleName })
+        : this.actorName(candidate.actorKind, candidate.personId, candidate.agentName),
+      ...(candidate.ruleName ? { ruleName: candidate.ruleName } : {})
     }
-    const summary = summarizeActivity(candidate.record, {
-      actorName: actor.name,
+    const said = summarizeActivity(candidate.record, {
+      actorName: candidate.ruleName ? BRAND.name : actor.name,
       personName: (id) => this.people.get(id)?.name ?? 'someone',
       milestoneName: (id) =>
         (
@@ -811,6 +842,10 @@ export class PlanningActivity {
         titles.get(id) ?? this.titles([id]).get(id) ?? t('errors:planningActivity.deletedTask'),
       columns: this.columnsFor(projectId)
     })
+    // What a rule did reads "… by rule “Escalate”" (R6.2).
+    const summary = candidate.ruleName
+      ? t('errors:planningActivity.byRule', { summary: said, name: candidate.ruleName })
+      : said
     const record = candidate.record
     return {
       id: candidate.key,

@@ -21,6 +21,7 @@ import { peopleCapacity } from './0014-people-capacity'
 import { agentRuns } from './0015-agent-runs'
 import { githubLinks } from './0016-github-links'
 import { iterations } from './0017-iterations'
+import { rules } from './0018-rules'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -43,7 +44,8 @@ export const MIGRATIONS: readonly Migration[] = [
   peopleCapacity,
   agentRuns,
   githubLinks,
-  iterations
+  iterations,
+  rules
 ]
 
 /** The schema version this build writes. */

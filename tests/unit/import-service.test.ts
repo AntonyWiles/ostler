@@ -238,6 +238,31 @@ describe('CSV import', () => {
     expect(() => imports.previewCsv(file.fileId)).toThrow(/no longer open/)
   })
 
+  it('sets off no rules, whatever the project’s rules say (R6.2, D45)', async () => {
+    planning.rules.create(project.id, {
+      name: 'Every new task',
+      trigger: { kind: 'taskCreated' },
+      actions: [
+        { kind: 'addLabel', label: 'ruled' },
+        { kind: 'notifyMe', message: '' }
+      ]
+    })
+    const file = imports.readFile(writeFile('tasks.csv', CSV))
+    await imports.runImport(
+      file.fileId,
+      { kind: 'csv', options: {} },
+      { kind: 'project', projectId: project.id }
+    )
+    const items = planning.listWorkItems(project.id)
+    expect(items).toHaveLength(3)
+    expect(items.some((item) => item.labels.includes('ruled'))).toBe(false)
+    expect(planning.rules.list(project.id)[0].runCount).toBe(0)
+    // A task typed in afterwards does set it off.
+    expect(
+      planning.createWorkItem(project.id, { title: 'Typed' }, planning.humanActor()).labels
+    ).toEqual(['ruled'])
+  })
+
   it('rolls back completely when a write fails part-way', async () => {
     const before = rowCounts()
     const file = imports.readFile(writeFile('tasks.csv', CSV))

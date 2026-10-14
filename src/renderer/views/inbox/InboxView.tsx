@@ -33,6 +33,7 @@ import {
   Mail,
   MailOpen,
   Undo2,
+  Zap,
   type LucideIcon
 } from '../../ui/icons'
 import './InboxView.css'
@@ -40,6 +41,12 @@ import { joinSentences, t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  rule: {
+    get label() {
+      return t('views:inboxView.rule')
+    },
+    icon: Zap
+  },
   agentLimit: {
     get label() {
       return t('views:inboxView.agentLimit')

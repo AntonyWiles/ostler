@@ -39,6 +39,10 @@ const EXPECTED_TABLES = [
   'planning_labels',
   'planning_milestones',
   'planning_recurrences',
+  'planning_rule_due_runs',
+  'planning_rule_notices',
+  'planning_rule_runs',
+  'planning_rules',
   'planning_status_history',
   'planning_time_entries',
   'planning_wip_limits',
@@ -719,6 +723,45 @@ describe('migrateNexusDatabase', () => {
       expect(
         db.prepare("SELECT goal, status, summary FROM planning_iterations WHERE id = 'i1'").get()
       ).toEqual({ goal: '', status: 'planned', summary: null })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds rules to a version 17 database, keeping its history (R6.2)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 17))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before
+      .prepare(
+        "INSERT INTO planning_status_history (work_item_id, from_status, to_status, at, actor_kind) VALUES ('t1', NULL, 'ready', 1, 'human')"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(17)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT to_status, rule_name FROM planning_status_history').all()).toEqual([
+        { to_status: 'ready', rule_name: null }
+      ])
+      db.prepare(
+        "INSERT INTO planning_rules (id, project_id, name, trigger, actions, created_at, updated_at) VALUES ('r1', 'p1', 'Rule', '{\"kind\":\"taskCreated\"}', '[]', 1, 1)"
+      ).run()
+      expect(
+        db.prepare('SELECT enabled, conditions, run_count, last_run_at FROM planning_rules').get()
+      ).toEqual({ enabled: 1, conditions: '[]', run_count: 0, last_run_at: null })
+      db.prepare(
+        "INSERT INTO planning_rule_notices (id, project_id, work_item_id, rule_name, created_at) VALUES ('n1', 'p1', 't1', 'Rule', 1)"
+      ).run()
+      db.prepare("DELETE FROM planning_work_items WHERE id = 't1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_rule_notices').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

@@ -125,6 +125,28 @@ describe('task drawer saves as you go (D30)', () => {
     })
   })
 
+  it('undoes what rules did because of a change, with the change (R6.2)', async () => {
+    const { hook, updatePlanningWorkItem } = await workspaceWith(async (id, patch, saved) => ({
+      ok: true,
+      value: {
+        ...saved,
+        id,
+        ...patch,
+        ...(patch.undoRuleRun ? {} : { ruleRun: { id: 'run-1', ruleNames: ['Escalate'] } })
+      } as PlanningWorkItem
+    }))
+    act(() => hook.result.current.setEditPriority('high'))
+    await waitFor(() => expect(hook.result.current.saveStatus).toBe('saved'))
+    act(() => {
+      expect(hook.result.current.undoLastSave()).toBe(true)
+    })
+    await waitFor(() => expect(updatePlanningWorkItem).toHaveBeenCalledTimes(2))
+    expect(updatePlanningWorkItem).toHaveBeenLastCalledWith('a', {
+      priority: 'medium',
+      undoRuleRun: 'run-1'
+    })
+  })
+
   it('undoes a sitting of typing as one step', async () => {
     const { hook, updatePlanningWorkItem } = await workspaceWith()
     act(() => hook.result.current.setEditDescription('First'))

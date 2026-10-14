@@ -26,6 +26,13 @@ import {
 import { isIsoDate, isoDaysBetween, shiftIsoDate } from './dates'
 import { normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
+import { parseRuleDefinition } from './planning/rules'
+import {
+  MAX_RULES_PER_PROJECT,
+  type PlanningRuleAction,
+  type PlanningRuleCondition,
+  type PlanningRuleTrigger
+} from './nexus-api/rule-types'
 import { githubLinkUrl, parseGithubReference } from './github/github-reference'
 
 /**
@@ -108,6 +115,18 @@ export interface PackageIteration {
   goal: string
   status: PlanningIterationStatus
   summary: PackageIterationSummary | null
+}
+
+/**
+ * A rule (R6.2, D45). Where the app keeps ids, the file keeps refs: a
+ * person's, milestone's or field's ref, and a choice field's option refs.
+ */
+export interface PackageRule {
+  name: string
+  enabled: boolean
+  trigger: PlanningRuleTrigger
+  conditions: PlanningRuleCondition[]
+  actions: PlanningRuleAction[]
 }
 
 export interface PackageIterationSummary {
@@ -244,6 +263,8 @@ export interface ProjectPackage {
   milestones: PackageMilestone[]
   /** Iterations (R6.1); left out when the project has none. */
   iterations?: PackageIteration[]
+  /** Rules (R6.2); left out when the project has none, and always from templates. */
+  rules?: PackageRule[]
   tasks: PackageTask[]
   decisions: PackageDecision[]
   comments: PackageComment[]
@@ -588,6 +609,19 @@ function count(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1_000_000)
     fail(t('data:projectPackage.mustCount', { path }))
   return value
+}
+
+function parseRule(value: unknown, path: string): PackageRule {
+  try {
+    return parseRuleDefinition(value)
+  } catch (error) {
+    return fail(
+      t('data:projectPackage.ruleInvalid', {
+        path,
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    )
+  }
 }
 
 function parseIteration(value: unknown, path: string): PackageIteration {
@@ -945,6 +979,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'goals',
       'milestones',
       'iterations',
+      'rules',
       'tasks',
       'decisions',
       'comments',
@@ -1008,6 +1043,9 @@ function parsePackage(json: unknown): ProjectPackage {
   )
   const iterations = list(root.iterations, 'iterations', 500).map((item, i) =>
     parseIteration(item, `iterations[${i}]`)
+  )
+  const rules = list(root.rules, 'rules', MAX_RULES_PER_PROJECT).map((item, i) =>
+    parseRule(item, `rules[${i}]`)
   )
   const taskList = list(root.tasks, 'tasks', Infinity)
   if (taskList.length > MAX_PACKAGE_TASKS)
@@ -1106,6 +1144,7 @@ function parsePackage(json: unknown): ProjectPackage {
     goals,
     milestones,
     ...(iterations.length > 0 ? { iterations } : {}),
+    ...(rules.length > 0 ? { rules } : {}),
     tasks,
     decisions,
     comments,

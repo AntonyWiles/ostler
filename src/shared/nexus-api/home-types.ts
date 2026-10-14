@@ -110,6 +110,8 @@ export type InboxItemKind =
   | 'update'
   /** A project's built-in agent reached a token limit (R5.3). */
   | 'agentLimit'
+  /** A rule's "Notify me" (R6.2). */
+  | 'rule'
 
 /**
  * One thing that happened and wants attention. Every source returns this

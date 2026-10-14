@@ -134,7 +134,8 @@ export {
   Trash2,
   TriangleAlert,
   Undo2,
-  X
+  X,
+  Zap
 } from 'lucide-react'
 export type { LucideIcon } from 'lucide-react'
 
