@@ -84,7 +84,9 @@ import {
   blockerSource,
   importSource,
   agentLimitSource,
-  reminderSource
+  reminderSource,
+  ruleNoticeSource,
+  ruleNoticeText
 } from '../services/inbox-sources'
 import { ImportService } from '../services/import-service'
 import { registerImportHandlers } from '../ipc/import-handlers'
@@ -1127,6 +1129,22 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     'imports',
     importSource(planningService.database, () => configStore.getProjects())
   )
+  // A rule's "Notify me" (R6.2): an Inbox item, and a desktop notification once written.
+  inboxService.registerSource(
+    'rules',
+    ruleNoticeSource(planningService.database, () => configStore.getProjects())
+  )
+  planningService.rules.setNoticeListener((notice) => {
+    const project = configStore.getProjects().find((entry) => entry.id === notice.projectId)
+    notificationService?.notify(
+      'rule',
+      notice.taskTitle,
+      ruleNoticeText(notice.message, notice.ruleName, project?.name ?? ''),
+      notice.projectId,
+      { kind: 'task', projectId: notice.projectId, taskId: notice.workItemId }
+    )
+    notifyHomeChanged()
+  })
   inboxService.registerSource(
     'agentLimits',
     agentLimitSource(
@@ -1173,6 +1191,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       }
     },
     replanDueReminders: () => planningService.replanDueReminders(),
+    runDueRules: () => {
+      const projectIds = configStore
+        .getProjects()
+        .filter((project) => project.enabled)
+        .map((project) => project.id)
+      if (planningService.rules.runDueDates(projectIds) > 0) notifyHomeChanged()
+    },
     notify: (type, title, body, projectId, target) =>
       notificationService?.notify(type, title, body, projectId, target),
     onDelivered: () => notifyHomeChanged()

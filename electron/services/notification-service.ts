@@ -15,7 +15,8 @@ const UNLIMITED: readonly NotificationType[] = [
   'reminder',
   'agent_question',
   'review_waiting',
-  'blocker'
+  'blocker',
+  'rule'
 ]
 
 /** What a notification click opens, and the icon it shows (P8.2). */
@@ -124,6 +125,7 @@ export class NotificationService {
       case 'blocker':
         return settings.onBlocker
       case 'info':
+      case 'rule':
         return true
       default:
         return false

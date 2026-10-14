@@ -581,8 +581,22 @@ export class ImportService {
     return this.result(batchId, created.project.name, 0, warnings)
   }
 
-  /** Writes the batch and its tasks; returns the people it created. Call inside a transaction. */
+  /**
+   * Writes the batch and its tasks; returns the people it created. Call inside
+   * a transaction. An import sets off no rules (D45).
+   */
   private writePlan(
+    projectId: string,
+    plan: ImportPlan,
+    batch: { id: string; source: ImportSource; fileName: string },
+    actor: PlanningActor
+  ): string[] {
+    return this.deps.planning.withoutRules(() =>
+      this.writePlanRecords(projectId, plan, batch, actor)
+    )
+  }
+
+  private writePlanRecords(
     projectId: string,
     plan: ImportPlan,
     batch: { id: string; source: ImportSource; fileName: string },

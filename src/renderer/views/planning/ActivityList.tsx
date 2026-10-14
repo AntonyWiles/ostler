@@ -18,6 +18,7 @@ import {
   Sparkles,
   Trash2,
   User,
+  Zap,
   type LucideIcon
 } from '../../ui/icons'
 import { PersonAvatar } from './AssigneeField'
@@ -29,7 +30,8 @@ const ACTOR_ICONS: Partial<Record<ActivityEntry['actor']['kind'], LucideIcon>> =
   agent: Bot,
   'nexus-ai': Sparkles,
   automation: Plug,
-  system: Settings
+  system: Settings,
+  rule: Zap
 }
 
 /** Who did it: the person's avatar, or an icon for an agent, Nexus AI, automation or Nexus itself. */

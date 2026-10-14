@@ -1,13 +1,14 @@
 // ─── Comments and activity (P5.2) ───────────────────────────────────────────
 
 /** Who made a change. `unknown` is only ever read back: status rows from before P5.2. */
-export type ActorKind = 'human' | 'agent' | 'nexus-ai' | 'automation' | 'system'
+export type ActorKind = 'human' | 'agent' | 'nexus-ai' | 'automation' | 'system' | 'rule'
 export const ACTOR_KINDS: readonly ActorKind[] = [
   'human',
   'agent',
   'nexus-ai',
   'automation',
-  'system'
+  'system',
+  'rule'
 ]
 
 /**
@@ -21,6 +22,8 @@ export interface PlanningActor {
   draftId?: string
   /** The template a record was created from (P5.8); stored in the change's metadata. */
   template?: string
+  /** For `rule`: the rule's name (R6.2), shown as "by rule <name>". */
+  ruleName?: string
 }
 
 /** The fields `planning_field_changes.field` records. Status lives in its own history. */
@@ -48,7 +51,7 @@ export type PlanningChangeField =
   | 'repeated'
 
 /** Who wrote a comment. Nothing writes `agent` yet: agents cannot comment (P5.2). */
-export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation'
+export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation' | 'rule'
 
 export interface PlanningComment {
   id: string
@@ -61,6 +64,8 @@ export interface PlanningComment {
   createdAt: number
   updatedAt: number
   deletedAt: number | null
+  /** The rule that added it (R6.2), or absent. */
+  ruleName?: string | null
 }
 
 /** The longest comment, in characters. */
@@ -75,6 +80,8 @@ export interface ActivityActor {
   personId: string | null
   /** "Alex", "Built-in agent", "Automation API"… */
   name: string
+  /** For a change a rule made (R6.2): the rule's name. */
+  ruleName?: string
 }
 
 /** One line in a task's or project's history, whatever it came from. */

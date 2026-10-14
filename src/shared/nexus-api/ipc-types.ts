@@ -1,3 +1,10 @@
+import type {
+  CreatePlanningRuleInput,
+  PlanningRule,
+  PlanningRuleDeletion,
+  PlanningRulePreview,
+  UpdatePlanningRuleInput
+} from './rule-types'
 import type { AgentRunChoice } from '../agent-model'
 import type { ResolvedSetup } from '../workspace-setup'
 import type {
@@ -381,6 +388,12 @@ export const IPC_CHANNELS = {
   FINISH_PLANNING_ITERATION: 'nexus:finish-planning-iteration',
   DELETE_PLANNING_ITERATION: 'nexus:delete-planning-iteration',
   RESTORE_PLANNING_ITERATION: 'nexus:restore-planning-iteration',
+  GET_PLANNING_RULES: 'nexus:get-planning-rules',
+  CREATE_PLANNING_RULE: 'nexus:create-planning-rule',
+  UPDATE_PLANNING_RULE: 'nexus:update-planning-rule',
+  DELETE_PLANNING_RULE: 'nexus:delete-planning-rule',
+  RESTORE_PLANNING_RULE: 'nexus:restore-planning-rule',
+  PREVIEW_PLANNING_RULE: 'nexus:preview-planning-rule',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_LATEST_STATUS_CHANGES: 'nexus:get-planning-latest-status-changes',
@@ -1065,6 +1078,26 @@ export interface NexusAPI {
   /** Deletes it; its tasks keep everything but the iteration. Pass the result to restore. */
   deletePlanningIteration(iterationId: string): Promise<Result<PlanningIterationDeletion>>
   restorePlanningIteration(deletion: PlanningIterationDeletion): Promise<Result<PlanningIteration>>
+  /** A project's rules (R6.2, D45), oldest first: the order they run in. */
+  getPlanningRules(projectId: string): Promise<Result<PlanningRule[]>>
+  createPlanningRule(
+    projectId: string,
+    input: CreatePlanningRuleInput
+  ): Promise<Result<PlanningRule>>
+  /** Any of name, enabled (the on and off switch), trigger, conditions and actions. */
+  updatePlanningRule(
+    ruleId: string,
+    updates: UpdatePlanningRuleInput
+  ): Promise<Result<PlanningRule>>
+  /** Deletes a rule; what it already did stays. Pass the result to restore. */
+  deletePlanningRule(ruleId: string): Promise<Result<PlanningRuleDeletion>>
+  restorePlanningRule(deletion: PlanningRuleDeletion): Promise<Result<PlanningRule>>
+  /** "Try it on a task…": what these conditions and actions would do to one task, doing nothing. */
+  previewPlanningRule(
+    projectId: string,
+    rule: Pick<CreatePlanningRuleInput, 'conditions' | 'actions'>,
+    workItemId: string
+  ): Promise<Result<PlanningRulePreview>>
   /** Live items by default; pass 'archived' or 'deleted' for the archive and recycle bin. */
   getPlanningWorkItems(
     projectId: string,

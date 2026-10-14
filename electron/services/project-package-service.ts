@@ -154,15 +154,18 @@ export class ProjectPackageService {
         folder: options.folder ?? null
       },
       source.project.estimateUnit,
+      // A project file, a template or the sample project sets off no rules (D45).
       (projectId) =>
-        this.writeRecords(
-          projectId,
-          source,
-          actor,
-          today,
-          options.importBatch,
-          !options.templateName,
-          (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null
+        this.deps.planning.withoutRules(() =>
+          this.writeRecords(
+            projectId,
+            source,
+            actor,
+            today,
+            options.importBatch,
+            !options.templateName,
+            (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null
+          )
         )
     )
   }

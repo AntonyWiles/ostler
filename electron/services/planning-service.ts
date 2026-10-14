@@ -82,6 +82,8 @@ import { TimeTracking } from './time-tracking'
 import { PlanningGithubLinks } from './planning-github-links'
 import { PlanningColumns } from './planning-columns'
 import { PlanningIterations } from './planning-iterations'
+import { PlanningRules } from './planning-rules'
+import type { RuleChange } from '@shared/planning/rules'
 import { currentIteration } from '@shared/planning/iterations'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
@@ -261,6 +263,10 @@ export class PlanningService {
   readonly columns: PlanningColumns
   /** Iterations (R6.1, D44): sprints and cycles, for every surface. */
   readonly iterations: PlanningIterations
+  /** Rules (R6.2, D45): applied in the transaction of the change that sets them off. */
+  readonly rules: PlanningRules
+  /** Above zero while rules are off: imports, project files, templates and undo. */
+  private rulesPaused = 0
   /** Content search (P5.7), kept at each write point below. */
   readonly search: SearchService
   /** Saved views (P5.7), on the same connection. */
@@ -308,6 +314,24 @@ export class PlanningService {
       recordMove: (task, from, to, actor, at) =>
         this.activity.recordChange(task, 'iteration', from, to, actor, at),
       reindexTask: (taskId) => this.search.indexEntity('task', taskId)
+    })
+    this.rules = new PlanningRules(this.db, {
+      requireProject: (projectId) => this.requireProject(projectId),
+      changed: (projectId) => this.changed(projectId),
+      getWorkItem: (workItemId) => this.requireWorkItem(workItemId),
+      updateWorkItem: (workItemId, patch, actor) => this.updateWorkItem(workItemId, patch, actor),
+      addComment: (workItemId, body, actor) => this.addComment(workItemId, body, actor),
+      deleteComment: (commentId, actor) => void this.deleteComment(commentId, actor),
+      archiveWorkItem: (workItemId, actor) => void this.archiveWorkItem(workItemId, actor),
+      unarchiveWorkItem: (workItemId, actor) => void this.unarchiveWorkItem(workItemId, actor),
+      withoutRules: (operation) => this.withoutRules(operation),
+      personExists: (personId) => this.people.get(personId) !== null,
+      milestoneInProject: (milestoneId, projectId) =>
+        this.db
+          .prepare('SELECT 1 FROM planning_milestones WHERE id = ? AND project_id = ?')
+          .get(milestoneId, projectId) !== undefined,
+      fieldInProject: (fieldId, projectId) =>
+        this.fields.list(projectId).some((field) => field.id === fieldId)
     })
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)
@@ -363,6 +387,39 @@ export class PlanningService {
   humanActor(): PlanningActor {
     const me = this.people.getMe()
     return me ? { kind: 'human', personId: me.id } : { kind: 'human' }
+  }
+
+  /**
+   * Runs `operation` with rules off (D45): imports, project files and
+   * templates (with the sample project) write tasks without setting off
+   * rules, and neither does an undo.
+   */
+  withoutRules<T>(operation: () => T): T {
+    this.rulesPaused += 1
+    try {
+      return operation()
+    } finally {
+      this.rulesPaused -= 1
+    }
+  }
+
+  /** Whether a write by `actor` may set off rules: never a rule's own write (no chains). */
+  private rulesOn(actor: PlanningActor): boolean {
+    return this.rulesPaused === 0 && actor.kind !== 'rule'
+  }
+
+  /** The parent's "all its subtasks are done", when `item` was its last open one. */
+  private subtasksDoneChange(item: PlanningWorkItem): RuleChange[] {
+    if (!item.parentWorkItemId || item.status !== 'done') return []
+    const open = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM planning_work_items
+         WHERE parent_work_item_id = ? AND deleted_at IS NULL AND status != 'done'`
+      )
+      .get(item.parentWorkItemId) as { n: number }
+    if (open.n > 0) return []
+    const parent = this.requireWorkItem(item.parentWorkItemId)
+    return parent.deletedAt ? [] : [{ task: parent, subtasksDone: true }]
   }
 
   /** Lets the main process say which agent runs each harness event belongs to. */
@@ -993,10 +1050,17 @@ export class PlanningService {
       this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
       this.reminders.syncTask(item, item.createdAt)
       this.search.indexEntity('task', item.id)
+      // Rules (D45): not for imports or templates, which say where they come from.
+      if (this.rulesOn(who) && importBatchId === null && !who.template)
+        return this.rules.afterChange([
+          { task: item, created: true, statusFrom: null },
+          ...this.subtasksDoneChange(item)
+        ])
+      return null
     })
-    insert()
+    const ruleRun = insert()
     this.changed(projectId)
-    return item
+    return ruleRun ? { ...this.requireWorkItem(id), ruleRun } : item
   }
 
   /**
@@ -1091,6 +1155,15 @@ export class PlanningService {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
+    if (updates?.undoRuleRun !== undefined) {
+      // An undo (R6.2): what the rules did goes first, then the person's own
+      // change goes back, in one transaction, and the undo sets off nothing.
+      const { undoRuleRun, ...rest } = updates
+      return this.db.transaction(() => {
+        this.rules.undo(undoRuleRun, current.projectId, who)
+        return this.withoutRules(() => this.updateWorkItem(workItemId, rest, actor))
+      })()
+    }
     const milestoneId =
       updates.milestoneId === undefined ? current.milestoneId : updates.milestoneId
     if (milestoneId) this.requireMilestoneForProject(milestoneId, current.projectId)
@@ -1237,17 +1310,40 @@ export class PlanningService {
           }`
         }
       }
+      // Rules (D45), last, in this transaction: a rule that fails undoes all of it.
+      if (!this.rulesOn(who)) return null
+      const changes: RuleChange[] = []
+      const statusChanged = item.status !== current.status
+      const assigneeChanged = item.assigneeId !== current.assigneeId
+      const checklistCompleted = checklistComplete(item) && !checklistComplete(current)
+      if (statusChanged || assigneeChanged || checklistCompleted)
+        changes.push({
+          task: item,
+          ...(statusChanged ? { statusFrom: current.status } : {}),
+          assigneeChanged,
+          checklistCompleted
+        })
+      if (statusChanged) changes.push(...this.subtasksDoneChange(item))
+      return this.rules.afterChange(changes)
     })
-    update()
+    const ruleRun = update()
+    const result: PlanningWorkItem = ruleRun
+      ? {
+          ...this.requireWorkItem(item.id),
+          ...(item.repeatedAs ? { repeatedAs: item.repeatedAs } : {}),
+          ...(item.repeatError ? { repeatError: item.repeatError } : {}),
+          ruleRun
+        }
+      : item
     this.changed(item.projectId)
     if (this.workItemChangedListener) {
       try {
-        this.workItemChangedListener(item)
+        this.workItemChangedListener(result)
       } catch {
         // The edit itself has landed; a listener failing must not undo it.
       }
     }
-    return item
+    return result
   }
 
   /**
@@ -1778,7 +1874,7 @@ export class PlanningService {
     }
     if (current.checkedCriteria.includes(criterionText) === checked) return current
     const now = Date.now()
-    this.db.transaction(() => {
+    const ruleRun = this.db.transaction(() => {
       if (checked) {
         this.db
           .prepare(
@@ -1801,8 +1897,14 @@ export class PlanningService {
         who,
         now
       )
+      // The last tick completes the checklist: rules (D45), in this transaction.
+      const after = this.requireWorkItem(workItemId)
+      if (!checked || !this.rulesOn(who) || !checklistComplete(after)) return null
+      return this.rules.afterChange([{ task: after, checklistCompleted: true }])
     })()
-    return this.requireWorkItem(workItemId)
+    if (ruleRun) this.changed(current.projectId)
+    const item = this.requireWorkItem(workItemId)
+    return ruleRun ? { ...item, ruleRun } : item
   }
 
   private deleteChecksNotIn(workItemId: string, criteria: string[]): void {
@@ -2740,4 +2842,12 @@ export class PlanningService {
 /** A task's GitHub links as a work item carries them: only when it has some. */
 function withGithubLinks(links: GithubLink[]): { githubLinks?: GithubLink[] } {
   return links.length > 0 ? { githubLinks: links } : {}
+}
+
+/** Every checklist item ticked, and there is at least one: what "checklist complete" means. */
+function checklistComplete(item: PlanningWorkItem): boolean {
+  return (
+    item.acceptanceCriteria.length > 0 &&
+    item.acceptanceCriteria.every((text) => item.checkedCriteria.includes(text))
+  )
 }

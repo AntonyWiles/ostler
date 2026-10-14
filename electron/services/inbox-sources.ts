@@ -228,3 +228,48 @@ export function importSource(
     }))
   }
 }
+
+/** "Rule “Escalate” · Website", with the rule's message first when it has one. */
+export function ruleNoticeText(message: string, ruleName: string, projectName: string): string {
+  return message
+    ? t('desktop:inboxSources.ruleNoticeMessage', { message, name: ruleName, projectName })
+    : t('desktop:inboxSources.ruleNotice', { name: ruleName, projectName })
+}
+
+/** A rule's "Notify me" (R6.2): one item per notice, about its task, until archived. */
+export function ruleNoticeSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[]
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    const rows = db
+      .prepare(
+        `SELECT notice.id, notice.project_id, notice.work_item_id, notice.rule_name, notice.message,
+                notice.created_at, item.title
+         FROM planning_rule_notices notice
+         JOIN planning_work_items item ON item.id = notice.work_item_id
+         WHERE item.deleted_at IS NULL AND notice.project_id IN (${placeholders(projects)})`
+      )
+      .all(...projects.map((project) => project.id)) as {
+      id: string
+      project_id: string
+      work_item_id: string
+      rule_name: string
+      message: string
+      created_at: number
+      title: string
+    }[]
+    return rows.map((row): InboxItem => ({
+      key: `rule:${row.id}`,
+      kind: 'rule',
+      title: row.title,
+      body: ruleNoticeText(row.message, row.rule_name, names.get(row.project_id) ?? ''),
+      projectId: row.project_id,
+      taskId: row.work_item_id,
+      createdAt: row.created_at
+    }))
+  }
+}

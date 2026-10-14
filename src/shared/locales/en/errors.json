@@ -295,7 +295,9 @@
     "automationApi": "Automation API",
     "deletedMilestone": "a deleted milestone",
     "deletedTask": "a deleted task",
-    "deletedIteration": "a deleted iteration"
+    "deletedIteration": "a deleted iteration",
+    "rule": "Rule “{{name}}”",
+    "byRule": "{{summary}} by rule “{{name}}”"
   },
   "taskReviewService": {
     "taskReviewAlreadyRunning": "A task review is already running for this task",
@@ -568,5 +570,33 @@
     "carryOverInvalid": "Say where unfinished tasks go: \"next\" or \"none\".",
     "noNext": "There's no planned iteration after this one. Create one, or move unfinished tasks out of any iteration.",
     "alreadyRestored": "That iteration is already back."
+  },
+  "planningRules": {
+    "notFound": "Rule not found.",
+    "runNotFound": "There is nothing of those rules left to undo.",
+    "taskOtherProject": "That task belongs to another project.",
+    "tooMany": "A project can have at most {{max}} rules. Delete one first.",
+    "ruleInvalid": "A rule needs a name, a trigger and at least one action.",
+    "nameRequired": "A rule needs a name of at most {{max}} characters.",
+    "enabledInvalid": "enabled must be true or false.",
+    "triggerInvalid": "Choose what sets the rule off: a task is created, its status changes, its assignee changes, all its subtasks are done, its checklist is complete, or its due date is reached.",
+    "statusInvalid": "That is not a status.",
+    "statusFromSame": "A status change goes from one status to a different one.",
+    "priorityInvalid": "That is not a priority.",
+    "personInvalid": "That person is not in Nexus.",
+    "milestoneInvalid": "That milestone is not in this project.",
+    "fieldInvalid": "That custom field is not in this project.",
+    "fieldValueInvalid": "Give the custom field a value to compare with.",
+    "labelRequired": "Name the label, in at most {{max}} characters.",
+    "conditionInvalid": "A condition looks at a label, the priority, the assignee, the milestone, the status or a custom field.",
+    "tooManyConditions": "A rule can have at most {{max}} conditions.",
+    "actionsRequired": "A rule needs at least one action.",
+    "tooManyActions": "A rule can have at most {{max}} actions.",
+    "actionInvalid": "A rule can set the status, priority, assignee or milestone, add or remove a label, add checklist items, add a comment, notify you, or archive a finished task. Nothing else.",
+    "checklistItemsRequired": "Write each checklist item, in at most {{max}} characters.",
+    "checklistItemsCount": "Add from 1 to {{max}} checklist items.",
+    "commentRequired": "Write the comment, in at most {{max}} characters.",
+    "messageTooLong": "A notification message can be at most {{max}} characters.",
+    "ruleFailed": "The rule “{{name}}” couldn’t run, so nothing was changed: {{reason}}"
   }
 }

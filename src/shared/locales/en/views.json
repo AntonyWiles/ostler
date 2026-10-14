@@ -83,7 +83,8 @@
     "couldntChange": "Couldn't change it",
     "unreadSentence": "Unread",
     "itemName": "{{kind}}: {{title}}",
-    "agentLimit": "Token limit"
+    "agentLimit": "Token limit",
+    "rule": "Rule"
   },
   "calendarView": {
     "today": "Today",

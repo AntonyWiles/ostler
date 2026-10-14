@@ -13,6 +13,8 @@ export interface ReminderServiceDependencies {
   getTask(workItemId: string): { title: string; targetDate: string | null } | null
   /** Plans every open task's due reminders again (`PlanningService.replanDueReminders`). */
   replanDueReminders(): void
+  /** Runs the rules whose trigger is a due date being reached (R6.2), on this schedule. */
+  runDueRules?(): void
   notify(
     type: NotificationType,
     title: string,
@@ -58,6 +60,7 @@ export class ReminderService {
 
   start(): void {
     this.zone = this.timeZone()
+    this.runDueRules()
     this.deliverMissed()
     this.plan()
     this.hourly = setInterval(() => this.check(), REMINDER_CHECK_MS)
@@ -114,8 +117,18 @@ export class ReminderService {
       this.zone = zone
       this.deps.replanDueReminders()
     }
+    this.runDueRules()
     this.fire()
     this.plan()
+  }
+
+  /** Due-date rules (R6.2) run at start and with every hourly check; a failure waits for the next. */
+  private runDueRules(): void {
+    try {
+      this.deps.runDueRules?.()
+    } catch (error) {
+      console.error('Due-date rules failed:', error)
+    }
   }
 
   /** The system clock or zone may have moved (resume from sleep, a zone change). */
