@@ -13,7 +13,6 @@ import type { AIPlanningService } from '../services/ai-planning-service'
 import type { TaskSplitJobService } from '../services/task-split-job-service'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
-import { assertDestinationProjectOutput } from '../services/ai-project-boundary'
 import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
 import { t } from '@shared/i18n'
 
@@ -81,10 +80,6 @@ export function registerPlanningWorkflowHandlers({
       const includedPhases = approval.phases.filter((phase) => phase.included)
       if (includedPhases.length === 0)
         throw new Error(t('errors:planningWorkflowHandlers.approveLeastOnePhase'))
-      assertDestinationProjectOutput({
-        summary: approval.summary,
-        phases: includedPhases
-      })
       // Persist the approval: the split re-reads the stored draft, so without this
       // the human's edits and unchecked phases were silently ignored and the plan
       // was split from the AI's original, unapproved phase list.
@@ -146,9 +141,6 @@ export function registerPlanningWorkflowHandlers({
       const projectId = project.id
       const draft = aiPlanningService.getTaskSplitDraft(projectId, taskSplitDraftId)
       if (draft.goalId !== goalId) throw new Error('AI task split draft belongs to another goal')
-      assertDestinationProjectOutput({
-        nodes: approval.nodes.filter((node) => node.included)
-      })
       const includedCodes = new Set(
         approval.nodes.filter((node) => node.included).map((node) => node.code)
       )

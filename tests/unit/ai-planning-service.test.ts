@@ -76,7 +76,6 @@ function withProject(config: NexusConfig): NexusConfig {
       addedAt: 0,
       lastActivity: null,
       harnessToken: 'token',
-      aiAccess: true,
       aiProfile: 'auto'
     }
   ]
@@ -100,7 +99,8 @@ function response(value: string): AsyncGenerator<string> {
 
 function createService(
   config: () => NexusConfig = configured,
-  profile: 'software' | 'general' = 'software'
+  profile: 'software' | 'general' = 'software',
+  folder: string | null = null
 ): AIPlanningService {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-'))
   directories.push(directory)
@@ -108,7 +108,7 @@ function createService(
     directory,
     config,
     () => null,
-    async () => null,
+    () => (folder ? { root: folder, ignorePatterns: [] } : null),
     async () => profile
   )
 }
@@ -164,7 +164,7 @@ describe('AIPlanningService', () => {
 
     expect(draft).toMatchObject({
       schemaVersion: 1,
-      promptVersion: 2,
+      promptVersion: 3,
       projectId: 'project-one',
       provider: 'openai',
       model: 'test-model',
@@ -255,7 +255,7 @@ describe('AIPlanningService', () => {
 
     expect(draft).toMatchObject({
       schemaVersion: 1,
-      promptVersion: 2,
+      promptVersion: 3,
       projectId: 'project-one',
       goalId: goal.id,
       provider: 'openai',
@@ -478,16 +478,28 @@ describe('AIPlanningService', () => {
     )
   })
 
-  it('refuses a project kept out of AI before contacting a provider', async () => {
-    const service = createService(() => {
-      const config = configured()
-      config.projects[0].aiAccess = false
-      return config
-    })
-    await expect(service.breakDownGoal('project-one', 'Project One', goal, [])).rejects.toThrow(
-      "can't read this project"
+  it('reads the project folder: the file list, and the files a goal names', async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-folder-'))
+    directories.push(folder)
+    fs.mkdirSync(path.join(folder, 'marketing', 'roles'), { recursive: true })
+    fs.writeFileSync(path.join(folder, 'README.md'), 'A shop for kites.')
+    fs.writeFileSync(path.join(folder, 'marketing', 'roles', 'writer.md'), 'Writes the blog.')
+    chat.mockReturnValue(
+      response(JSON.stringify({ summary: 'Plan', assumptions: [], warnings: [], suggestions: [] }))
     )
-    expect(chat).not.toHaveBeenCalled()
+    const service = createService(configured, 'software', folder)
+    await service
+      .breakDownGoal(
+        'project-one',
+        'Project One',
+        { ...goal, outcome: 'Make tasks from marketing/roles/' },
+        []
+      )
+      .catch(() => undefined)
+    const prompt = JSON.stringify(chat.mock.calls[0][0])
+    expect(prompt).toContain('README.md')
+    expect(prompt).toContain('Writes the blog.')
+    expect(prompt).not.toContain('A shop for kites.')
   })
 
   it('writes tasks for a person when the project is not software', async () => {
@@ -515,7 +527,7 @@ describe('AIPlanningService', () => {
     const prompt = chat.mock.calls[0][0][1].content as string
     expect(prompt).toContain('The person doing this task sees the task text and its attachments')
     expect(prompt).not.toMatch(/coding agent|repositor/i)
-    expect(draft.promptVersion).toBe(2)
+    expect(draft.promptVersion).toBe(3)
   })
 
   it('keeps plan and split to software projects', async () => {

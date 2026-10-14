@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NexusConfig, Result, WatchedProject } from '../../src/shared/nexus-api'
 
 /**
- * "Nexus AI can read this project" (P7.1) is enforced in one gate,
- * `requireAi`. This test registers the real AI IPC handlers over the real AI
- * services and calls every channel that reaches a model with a project kept
- * out of AI: each must refuse, and no provider may be created. The channel
- * lists are exhaustive: a new AI channel fails the first test until it is
- * listed here, so it cannot slip past the gate.
+ * Every Nexus AI request passes one gate, `requireAi` (P7.1). This test
+ * registers the real AI IPC handlers over the real AI services and calls every
+ * channel that reaches a model while Nexus AI is not set up: each must refuse,
+ * and no provider may be created. The channel lists are exhaustive: a new AI
+ * channel fails the first test until it is listed here, so it cannot slip past
+ * the gate.
  */
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
@@ -30,12 +30,12 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
   ...(await importActual<typeof import('../../electron/services/ai-provider')>()),
   createProvider: (...args: unknown[]) => {
     providerCreated(...args)
-    throw new Error('A provider was created for a project kept out of AI')
+    throw new Error('A provider was created while AI was not set up')
   }
 }))
 
 const { IPC_CHANNELS, DEFAULT_CONFIG } = await import('../../src/shared/nexus-api')
-const { aiProjectRefused } = await import('../../src/shared/ai-profile')
+const { aiNotSetUp } = await import('../../electron/services/ai-access')
 const { registerAiHandlers } = await import('../../electron/ipc/ai-handlers')
 const { registerPlanningHandlers } = await import('../../electron/ipc/planning-handlers')
 const { registerPlanningWorkflowHandlers } =
@@ -46,7 +46,7 @@ const { TaskSplitJobService } = await import('../../electron/services/task-split
 const { ProjectAiSettingsService } = await import('../../electron/services/project-ai-settings')
 
 type ChannelKey = keyof typeof IPC_CHANNELS
-const P = 'project-off'
+const P = 'project-1'
 const GOAL = '10000000-0000-4000-8000-000000000001'
 const ITEM = '20000000-0000-4000-8000-000000000001'
 const MILESTONE = '30000000-0000-4000-8000-000000000001'
@@ -54,7 +54,6 @@ const MILESTONE = '30000000-0000-4000-8000-000000000001'
 /** Every channel that sends anything to a model, with arguments for project `P`. */
 const GATED: Partial<Record<ChannelKey, unknown[]>> = {
   SEND_MESSAGE: ['conversation-1', 'hello', P],
-  CREATE_CONVERSATION: ['Notes', P],
   BREAK_DOWN_PLANNING_GOAL: [P, GOAL],
   IMPROVE_PLANNING_WORK_ITEM: [P, ITEM],
   REVIEW_AI_MILESTONE: [P, MILESTONE],
@@ -76,7 +75,7 @@ const NOT_GATED: Partial<Record<ChannelKey, string>> = {
   GET_AI_MODEL_EFFORT_SUPPORT:
     'asks the provider which effort levels a model takes; reads no project',
   FIND_LOCAL_AI: 'asks a local address which models it has; reads no project',
-  GET_AI_PRIVACY: 'describes what is sent; no model call',
+  CREATE_CONVERSATION: 'stores an empty conversation; no model call',
   OPEN_AI_PROVIDER_PAGE: "opens a provider's web page",
   GET_PROJECT_AI_SETTINGS: 'reads the setting itself',
   UPDATE_PROJECT_AI_SETTINGS: 'changes the setting itself',
@@ -118,7 +117,7 @@ const AI_CHANNEL_NAME =
 
 const project: WatchedProject = {
   id: P,
-  name: 'Kept out',
+  name: 'Project',
   path: null,
   color: '#3b82f6',
   enabled: true,
@@ -128,14 +127,14 @@ const project: WatchedProject = {
   addedAt: 0,
   lastActivity: null,
   harnessToken: 'token',
-  aiAccess: false,
   aiProfile: 'auto'
 }
 
 function configured(): NexusConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.ai.provider = 'openai'
-  config.ai.apiKey = 'key'
+  // No key: Nexus AI is not set up.
+  config.ai.apiKey = ''
   config.ai.model = 'test-model'
   config.projects = [structuredClone(project)]
   return config
@@ -148,7 +147,7 @@ function stub(values: Record<string, unknown>): never {
   }) as never
 }
 
-describe('the per-project AI gate', () => {
+describe('the AI gate', () => {
   let dataDir: string
   let config: NexusConfig
 
@@ -227,7 +226,6 @@ describe('the per-project AI gate', () => {
         throw new Error('not used')
       },
       notifyHarnessState: () => undefined,
-      readCommitsNotInCheckout: async () => null,
       projectAiSettings,
       stopAllAi: async () => ({ halted: true })
     })
@@ -270,26 +268,19 @@ describe('the per-project AI gate', () => {
     }
   })
 
-  it.each(Object.entries(GATED))('%s refuses a project kept out of AI', async (key, args) => {
+  it.each(Object.entries(GATED))('%s refuses while AI is not set up', async (key, args) => {
     const handler = handlers.get(IPC_CHANNELS[key as ChannelKey])!
     const result = (await handler({}, ...(args as unknown[]))) as Result<unknown>
-    expect(result).toEqual({ ok: false, error: aiProjectRefused() })
+    expect(result).toEqual({ ok: false, error: aiNotSetUp() })
     expect(providerCreated).not.toHaveBeenCalled()
   })
 
-  it('lets the same calls through once the project is readable again', async () => {
-    config.projects[0].aiAccess = true
+  it('lets the same calls through once AI is set up', async () => {
+    config.ai.apiKey = 'key'
     const handler = handlers.get(IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL)!
     const result = (await handler({}, P, GOAL)) as Result<unknown>
     expect(result.ok).toBe(false)
     expect(providerCreated).toHaveBeenCalledTimes(1)
-  })
-
-  it('leaves a project kept out of AI out of a chat about every project', async () => {
-    const { aiReadableProjects } = await import('../../electron/services/ai-access')
-    const readable = { ...structuredClone(project), id: 'readable', aiAccess: true }
-    config.projects.push(readable)
-    expect(aiReadableProjects(config).map((entry) => entry.id)).toEqual(['readable'])
   })
 
   it('gives the automation API no route that reaches a model', () => {

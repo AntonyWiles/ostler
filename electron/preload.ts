@@ -286,7 +286,6 @@ const api: NexusAPI = {
   findLocalAI: (presetId) => ipcRenderer.invoke(IPC_CHANNELS.FIND_LOCAL_AI, presetId),
   openAIProviderPage: (presetId) =>
     ipcRenderer.invoke(IPC_CHANNELS.OPEN_AI_PROVIDER_PAGE, presetId),
-  getAIPrivacy: () => ipcRenderer.invoke(IPC_CHANNELS.GET_AI_PRIVACY),
   getProjectAISettings: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_AI_SETTINGS, projectId),
   updateProjectAISettings: (projectId, updates) =>

@@ -25,21 +25,19 @@ const project: RendererProject = {
   addedAt: 0,
   lastActivity: null,
   hasAutomationToken: false,
-  aiAccess: true,
   aiProfile: 'auto'
 }
 
 function renderDialog(ai: boolean) {
   let settings: ProjectAiSettings = {
     projectId: 'p1',
-    access: true,
     profileSetting: 'auto',
     profile: 'general'
   }
   const updateProjectAISettings = vi.fn(
     async (
       _id: string,
-      updates: { access?: boolean; profileSetting?: 'auto' | 'software' | 'general' }
+      updates: { profileSetting?: 'auto' | 'software' | 'general' }
     ) => {
       settings = { ...settings, ...updates }
       return { ok: true as const, value: settings }
@@ -69,21 +67,17 @@ function renderDialog(ai: boolean) {
 }
 
 describe('ProjectSettingsDialog › Nexus AI', () => {
-  it('turns "Nexus AI can read this project" off and chooses the kind of project', async () => {
+  it('chooses the kind of project', async () => {
     const update = renderDialog(true)
-    const access = await screen.findByRole('switch', { name: 'Nexus AI can read this project' })
-    expect(access).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Auto (general)' })).toBeChecked()
+    expect(await screen.findByRole('radio', { name: 'Auto (general)' })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: 'Software' }))
     await waitFor(() => expect(update).toHaveBeenCalledWith('p1', { profileSetting: 'software' }))
-    fireEvent.click(access)
-    await waitFor(() => expect(update).toHaveBeenCalledWith('p1', { access: false }))
   })
 
   it('shows no AI settings while Nexus AI is not set up', async () => {
     renderDialog(false)
     expect(await screen.findByRole('dialog', { name: 'Garden settings' })).toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'Nexus AI can read this project' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Software' })).toBeNull()
   })
 })
 

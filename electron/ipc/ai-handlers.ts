@@ -17,11 +17,11 @@ import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
 import type { TaskReviewService } from '../services/task-review-service'
 import type { ProjectAiSettingsService } from '../services/project-ai-settings'
-import { assertProjectAiAccess, normalizeConnectionDraft } from '../services/ai-access'
+import { normalizeConnectionDraft } from '../services/ai-access'
 import { findLocalAiProvider } from '../services/ai-local-detect'
-import { buildAiPrivacyStatement } from '../services/ai-privacy'
 import { aiPreset } from '@shared/ai-presets'
 import { openExternalUrl } from '../app/security'
+import { projectFolderRef } from '../services/project-files'
 import { t } from '@shared/i18n'
 export interface AiHandlerDependencies {
   dataDir: string
@@ -42,9 +42,7 @@ export interface AiHandlerDependencies {
     task: HarnessTask
   }
   notifyHarnessState(project: WatchedProject): void
-  /** Read-only count of merged agent commits the project's checkout lacks. */
-  readCommitsNotInCheckout(projectId: string): Promise<number | null>
-  /** "Nexus AI can read this project" and the project's AI profile. */
+  /** The project's AI profile. */
   projectAiSettings: ProjectAiSettingsService
   /** The emergency stop, shared with the tray's Stop all AI (P8.2). */
   stopAllAi(): Promise<AIHaltState>
@@ -61,7 +59,6 @@ export function registerAiHandlers({
   getProject,
   queueWorkItemForHarness,
   notifyHarnessState,
-  readCommitsNotInCheckout,
   projectAiSettings,
   stopAllAi
 }: AiHandlerDependencies): void {
@@ -83,7 +80,14 @@ export function registerAiHandlers({
             .map((item) => ({ title: item.title, status: item.status }))
         }),
         () => libraryService,
-        readCommitsNotInCheckout,
+        // Only a registered project's own folder, read only (`project-files.ts`).
+        (projectId) => {
+          try {
+            return projectFolderRef(getProject(projectId))
+          } catch {
+            return null
+          }
+        },
         (projectId) => projectAiSettings.profile(projectId)
       )
     }
@@ -122,8 +126,6 @@ export function registerAiHandlers({
     async (_event, title?: string, projectId: string | null = null) => {
       if (projectId) {
         getProject(projectId)
-        // A project kept out of AI gets no chat to begin with.
-        assertProjectAiAccess(configStore.get(), projectId)
       }
       const aiService = await getAiService()
       const conv = await aiService.createConversation(title, projectId)
@@ -168,7 +170,6 @@ export function registerAiHandlers({
     await openExternalUrl(preset.docsUrl)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.GET_AI_PRIVACY, async () => buildAiPrivacyStatement(configStore.get()))
   handleIpc(IPC_CHANNELS.GET_PROJECT_AI_SETTINGS, async (_event, projectId: string) => {
     getProject(projectId)
     return projectAiSettings.get(projectId)

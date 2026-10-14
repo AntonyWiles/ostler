@@ -59,8 +59,12 @@ import {
 } from './library-ai-parts'
 import { requireAi } from './ai-access'
 import { unusableAnswer } from './ai-errors'
-import { assertDestinationProjectOutput } from './ai-project-boundary'
-import type { RepositoryOutline } from './repository-outline'
+import {
+  buildProjectFileEvidence,
+  projectFileBudgetChars,
+  type ProjectFileEvidence,
+  type ProjectFolderRef
+} from './project-files'
 import { t } from '@shared/i18n'
 
 function extractJsonObject(response: string): string {
@@ -182,10 +186,8 @@ export class AIPlanningService {
     dataDir: string,
     private readonly getConfig: () => NexusConfig,
     private readonly getLibrary: () => LibraryAiReader | null = () => null,
-    /** Files at the project's HEAD; the caller resolves the id to a registered watched project. */
-    private readonly getRepositoryOutline: (
-      projectId: string
-    ) => Promise<RepositoryOutline | null> = async () => null,
+    /** The project's folder; the caller resolves the id to a registered watched project. */
+    private readonly getProjectFolder: (projectId: string) => ProjectFolderRef | null = () => null,
     /** `projectAiProfile` for the project: whether its tasks are written for agents or people. */
     private readonly getProjectProfile: (projectId: string) => Promise<AiProfile> = async () =>
       'software'
@@ -253,16 +255,19 @@ export class AIPlanningService {
     }
   }
 
-  /** The repository outline as evidence, or nothing when it cannot be read. */
-  private async repositoryFiles(
-    projectId: string
-  ): Promise<{ repositoryFiles?: RepositoryOutline }> {
-    try {
-      const outline = await this.getRepositoryOutline(projectId)
-      return outline ? { repositoryFiles: outline } : {}
-    } catch {
-      return {}
-    }
+  /**
+   * The project folder as evidence (`project-files.ts`): the file list, plus
+   * the overview documents and the files `namedIn` texts mention when asked.
+   * Nothing when the project has no folder or it cannot be read.
+   */
+  private async projectFiles(
+    projectId: string,
+    options: { overview?: boolean; namedIn?: string[] } = {}
+  ): Promise<ProjectFileEvidence> {
+    return buildProjectFileEvidence(this.getProjectFolder(projectId), {
+      budgetChars: projectFileBudgetChars(this.getConfig().ai.contextTokens),
+      ...options
+    })
   }
 
   /**
@@ -334,7 +339,6 @@ export class AIPlanningService {
       warnings: warning ? [warning, ...warnings] : warnings,
       sources
     }
-    assertDestinationProjectOutput({ title: proposal.title, outcome: proposal.outcome })
     return proposal
   }
 
@@ -354,7 +358,8 @@ export class AIPlanningService {
         title: item.title,
         status: item.status,
         priority: item.priority
-      }))
+      })),
+      ...(await this.projectFiles(projectId, { namedIn: [goal.title, goal.outcome] }))
     }
     const prompt = buildGoalBreakdownUserPrompt(evidence, await this.getProjectProfile(projectId))
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
@@ -370,7 +375,6 @@ export class AIPlanningService {
       selectedItemIds
     )
     const draft = this.parse(projectId, goal.id, config.ai.provider, model, response)
-    assertDestinationProjectOutput(draft.suggestions)
     for (const suggestion of draft.suggestions) {
       suggestion.attachments = this.keepAttachments(projectId, contextIds, suggestion.attachments)
     }
@@ -399,7 +403,13 @@ export class AIPlanningService {
     const { provider, model } = requireAi(config, projectId)
     const prompt = buildNextTasksUserPrompt(
       projectName,
-      evidence,
+      {
+        ...evidence,
+        ...(await this.projectFiles(projectId, {
+          overview: true,
+          namedIn: [JSON.stringify(evidence.goals ?? ''), JSON.stringify(evidence.milestones ?? '')]
+        }))
+      },
       await this.getProjectProfile(projectId)
     )
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
@@ -418,7 +428,6 @@ export class AIPlanningService {
       response,
       evidenceSummary
     )
-    assertDestinationProjectOutput(draft.suggestions)
     for (const suggestion of draft.suggestions) {
       suggestion.attachments = this.keepAttachments(projectId, contextIds, suggestion.attachments)
     }
@@ -544,7 +553,7 @@ export class AIPlanningService {
     const { provider, model } = requireAi(config, projectId)
     const prompt = buildProjectBriefUserPrompt(projectName, {
       ...evidence,
-      ...(await this.repositoryFiles(projectId))
+      ...(await this.projectFiles(projectId, { overview: true }))
     })
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
@@ -601,12 +610,6 @@ export class AIPlanningService {
       warnings: [...(warning ? [warning] : []), ...this.stringList(parsed.warnings, 10)],
       sources
     }
-    assertDestinationProjectOutput({
-      headline: brief.headline,
-      summary: brief.summary,
-      nextActions: brief.nextActions,
-      risks: brief.risks
-    })
     this.storage.writeProjectBrief(brief)
     return brief
   }
@@ -762,7 +765,10 @@ export class AIPlanningService {
         otherWorkTitles: existingItems
           .filter((candidate) => candidate.id !== item.id)
           .slice(0, 50)
-          .map((candidate) => candidate.title)
+          .map((candidate) => candidate.title),
+        ...(await this.projectFiles(projectId, {
+          namedIn: [item.title, item.description, ...(item.acceptanceCriteria ?? [])]
+        }))
       },
       profile
     )
@@ -816,7 +822,6 @@ export class AIPlanningService {
     if (!draft.title || !draft.description) {
       throw unusableAnswer(t('errors:aiPlanningService.taskImprovementHadNo'))
     }
-    assertDestinationProjectOutput(draft)
     this.storage.writeWorkItemImprovement(draft)
     return draft
   }
@@ -859,14 +864,6 @@ export class AIPlanningService {
       response,
       new Set(shownWorkItemIds)
     )
-    assertDestinationProjectOutput({
-      title: draft.title,
-      context: draft.context,
-      decision: draft.decision,
-      alternativesConsidered: draft.alternativesConsidered,
-      consequences: draft.consequences,
-      rationale: draft.rationale
-    })
     this.storage.writeDecisionDraft(draft)
     return draft
   }
@@ -898,7 +895,7 @@ export class AIPlanningService {
         status: item.status,
         priority: item.priority
       })),
-      ...(await this.repositoryFiles(projectId))
+      ...(await this.projectFiles(projectId, { overview: true }))
     }
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
@@ -916,7 +913,6 @@ export class AIPlanningService {
       model,
       response
     )
-    assertDestinationProjectOutput({ summary: draft.summary, phases: draft.phases })
     draft.sources = sources
     if (warning) draft.warnings = [warning, ...draft.warnings]
     this.storage.writeMasterPlanDraft(draft)
@@ -973,7 +969,10 @@ export class AIPlanningService {
       nonNegotiableRules: approvedRules,
       phases: [phase],
       alreadyPlanned,
-      ...(await this.repositoryFiles(projectId))
+      ...(await this.projectFiles(projectId, {
+        overview: true,
+        namedIn: [approvedSummary, phase.name, phase.objective, ...approvedRules]
+      }))
     }
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
@@ -994,7 +993,6 @@ export class AIPlanningService {
       [response]
     )
     const result = parsed.phases[0]
-    assertDestinationProjectOutput({ phases: [{ code: result.code, name: result.name }] })
     const keepNodeAttachments = (node: AIPlanTaskNode): void => {
       node.attachments = this.keepAttachments(projectId, contextIds, node.attachments)
       node.subtasks.forEach(keepNodeAttachments)
@@ -1028,9 +1026,6 @@ export class AIPlanningService {
       // The split is planned from the same sources as its master plan.
       sources: this.storage.readMasterPlanDraft(projectId, masterPlanDraftId)?.sources ?? []
     }
-    assertDestinationProjectOutput({
-      phases: draft.phases.map((phase) => ({ code: phase.code, name: phase.name }))
-    })
     this.storage.writeTaskSplitDraft(draft)
     return draft
   }

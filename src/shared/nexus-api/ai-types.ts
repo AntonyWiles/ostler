@@ -136,24 +136,9 @@ export type LocalAiDetection =
   | { status: 'not-found'; baseUrl: string; message: string; downloadUrl: string }
   | { status: 'wrong-service'; baseUrl: string; message: string }
 
-/** Settings › AI "What Nexus AI sends", built in main from `ai-privacy.ts`. */
-export interface AIPrivacyStatement {
-  canSend: { id: string; label: string; detail: string }[]
-  neverSent: string[]
-  destination: {
-    configured: boolean
-    providerName: string
-    url: string
-    /** True when the address is on this computer: nothing leaves it. */
-    local: boolean
-  }
-}
-
 /** A project's Nexus AI settings, and what they come to. */
 export interface ProjectAiSettings {
   projectId: string
-  /** "Nexus AI can read this project". */
-  access: boolean
   /** The project setting: Auto, Software or General. */
   profileSetting: 'auto' | 'software' | 'general'
   /** What Auto (or the override) comes to now: `projectAiProfile`. */

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { AIPrivacyStatement, RendererConfig } from '@shared/nexus-api'
+import { useState } from 'react'
+import type { RendererConfig } from '@shared/nexus-api'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
 import { presetForSettings } from '@shared/ai-presets'
 import { useFeatures } from '../../../navigation/features'
@@ -10,7 +10,7 @@ import { EffortField } from '../EffortField'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 import { t } from '@shared/i18n'
 
-/** Settings › AI: the provider status first, then what is sent, then the options. */
+/** Settings › AI: the provider status first, then the options. */
 export function AiSection() {
   const { config, saveConfig, setConfig } = useSettings()
   const features = useFeatures()
@@ -36,7 +36,6 @@ export function AiSection() {
             </Button>
           </div>
         </SettingsGroup>
-        <PrivacyGroup config={config} />
         {dialog}
       </>
     )
@@ -45,7 +44,6 @@ export function AiSection() {
   return (
     <>
       <ConnectionGroup config={config} onChange={() => setSettingUp(true)} />
-      <PrivacyGroup config={config} />
       <OptionsGroup config={config} />
       {dialog}
     </>
@@ -136,69 +134,6 @@ function ConnectionGroup({ config, onChange }: { config: RendererConfig; onChang
           {test.text}
         </InlineAlert>
       )}
-    </SettingsGroup>
-  )
-}
-
-/** "What Nexus AI sends": main's statement (`ai-privacy.ts`), as it stands for these settings. */
-function PrivacyGroup({ config }: { config: RendererConfig }) {
-  const [statement, setStatement] = useState<AIPrivacyStatement | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    void window.nexusAPI.getAIPrivacy().then((result) => {
-      if (!cancelled && result.ok) setStatement(result.value)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [config.ai.provider, config.ai.baseUrl, config.ai.model, config.ai.hasApiKey])
-
-  if (!statement) return null
-  const { destination } = statement
-  return (
-    <SettingsGroup
-      title={t('ai:aiSection.whatSends')}
-      description={t('ai:aiSection.sendsSomethingOnlyWhen')}
-    >
-      <div className="nexus-settings-row">
-        <h4 className="nexus-settings-label">{t('ai:aiSection.whereGoes')}</h4>
-        <p className="nexus-settings-text">
-          {!destination.configured
-            ? t('ai:aiSection.nowhereYetIsntSet')
-            : destination.local
-              ? t('ai:aiSection.pcEverythingStaysComputer', {
-                  providerName: destination.providerName,
-                  url: destination.url
-                })
-              : t('ai:aiSection.overInternetProvidersOwn', {
-                  providerName: destination.providerName,
-                  url: destination.url
-                })}
-        </p>
-      </div>
-      <div className="nexus-settings-row">
-        <h4 className="nexus-settings-label">{t('ai:aiSection.whatCanSent')}</h4>
-        <ul className="nexus-settings-bullets">
-          {statement.canSend.map((entry) => (
-            <li key={entry.id}>
-              <span className="nexus-settings-text">{entry.label}.</span>{' '}
-              <span className="nexus-settings-hint">{entry.detail}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="nexus-settings-row">
-        <h4 className="nexus-settings-label">{t('ai:aiSection.whatNeverSent')}</h4>
-        <ul className="nexus-settings-bullets">
-          {statement.neverSent.map((line) => (
-            <li key={line} className="nexus-settings-text">
-              {line}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className="nexus-settings-hint">{t('ai:aiSection.keepOneProjectOut')}</p>
     </SettingsGroup>
   )
 }

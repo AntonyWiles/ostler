@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
 import { listProviderModels } from '../../electron/services/ai-provider'
 import { requireAi, testAiConnection } from '../../electron/services/ai-access'
-import { buildAiPrivacyStatement } from '../../electron/services/ai-privacy'
 
 function ollama(): NexusConfig {
   const config = structuredClone(DEFAULT_CONFIG)
@@ -66,14 +65,5 @@ describe('a keyless local provider', () => {
     config.ai.apiKey = 'secret'
     await testAiConnection(config)
     expect(headersOf(fetchMock.mock.calls[0] as unknown[]).Authorization).toBe('Bearer secret')
-  })
-
-  it('says on the privacy page that everything stays on this PC', () => {
-    expect(buildAiPrivacyStatement(ollama()).destination).toEqual({
-      configured: true,
-      providerName: 'Ollama',
-      url: 'http://localhost:11434/v1',
-      local: true
-    })
   })
 })

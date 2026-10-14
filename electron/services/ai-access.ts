@@ -1,6 +1,5 @@
 import { isAiConfigured } from '@shared/ai-configured'
 import { aiPreset } from '@shared/ai-presets'
-import { aiProjectRefused, projectAiAccess } from '@shared/ai-profile'
 import type {
   AIConnectionDraft,
   AIConnectionTest,
@@ -26,12 +25,10 @@ import { Refusal } from '@shared/refusal'
 /**
  * The one gate every Nexus AI request passes through (P7.1). Chat, every
  * planning draft, summaries and reviews get their provider here and nowhere
- * else, so three rules hold everywhere at once:
+ * else, so two rules hold everywhere at once:
  *
  * - Nexus AI must be set up (`isAiConfigured`: a model, and a key or a keyless
- *   local provider).
- * - A project kept out of AI ("Nexus AI can read this project" off) is refused
- *   with `aiProjectRefused()`, before anything is read or sent.
+ *   local provider). Setting it up is the switch: it then reads every project.
  * - Failures come back as plain advice (`ai-errors.ts`).
  *
  * Built-in coding agents are not Nexus AI and do not come through here.
@@ -48,17 +45,9 @@ export interface AiConnection {
   model: string
 }
 
-/** The project, refused when Nexus AI may not read it. */
-export function assertProjectAiAccess(config: NexusConfig, projectId: string): WatchedProject {
-  const project = config.projects.find((candidate) => candidate.id === projectId)
-  if (!project) throw new Refusal('Project not found')
-  if (!projectAiAccess(project)) throw new Refusal(aiProjectRefused())
-  return project
-}
-
-/** The projects a cross-project chat may describe: enabled, and readable by Nexus AI. */
+/** The projects a cross-project chat describes: the enabled ones. */
 export function aiReadableProjects(config: NexusConfig): WatchedProject[] {
-  return config.projects.filter((project) => project.enabled && projectAiAccess(project))
+  return config.projects.filter((project) => project.enabled)
 }
 
 /**
@@ -70,7 +59,9 @@ export function requireAi(
   projectId: string | null,
   options: { sessionId?: string } = {}
 ): AiConnection {
-  if (projectId !== null) assertProjectAiAccess(config, projectId)
+  if (projectId !== null && !config.projects.some((project) => project.id === projectId)) {
+    throw new Refusal('Project not found')
+  }
   const apiKey = getRuntimeApiKey(config)
   const { provider, baseUrl, model, effort } = config.ai
   if (!isAiConfigured({ provider, baseUrl, model, hasApiKey: apiKey.length > 0 })) {

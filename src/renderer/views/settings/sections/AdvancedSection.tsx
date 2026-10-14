@@ -51,6 +51,24 @@ export function AdvancedSection() {
         />
       </SettingsGroup>
 
+      {features.ai && (
+        <SettingsGroup
+          title={t('settings:advancedSection.nexusAi')}
+          description={t('settings:advancedSection.contextSizeDescription')}
+        >
+          <CommittedNumberField
+            label={t('settings:advancedSection.aiContextSize')}
+            unit={t('settings:advancedSection.tokens')}
+            min={8_000}
+            max={2_000_000}
+            step={1_000}
+            value={config.ai.contextTokens}
+            hint={t('settings:advancedSection.contextSizeHint')}
+            onCommit={(contextTokens) => void saveConfig({ ai: { contextTokens } })}
+          />
+        </SettingsGroup>
+      )}
+
       {features.agents && (
         <SettingsGroup
           title={t('settings:advancedSection.ports')}

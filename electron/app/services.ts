@@ -98,6 +98,7 @@ import { ReminderService } from '../services/reminder-service'
 import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
+import { projectFolderRef } from '../services/project-files'
 import { setAiActivityListener } from '../services/ai-provider'
 import { showAgentColumnsWhereNeeded, syncHttpServers } from '../services/agents-switch'
 import { performance } from 'node:perf_hooks'
@@ -626,8 +627,6 @@ function registerHandlers(): void {
     getProject,
     queueWorkItemForHarness,
     notifyHarnessState,
-    readCommitsNotInCheckout: (projectId) =>
-      harnessService.unexportedControlCommits(getProject(projectId)),
     projectAiSettings: projectAiSettingsService,
     stopAllAi
   })
@@ -1224,11 +1223,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     dataDir,
     () => configStore.get(),
     () => libraryService ?? null,
-    // Only a registered watched project's path is ever read (rule 4), read-only (rule 1).
-    async (projectId) => {
-      const project = configStore.getProjects().find((entry) => entry.id === projectId)
-      return project ? gitReader.getRepositoryOutline(projectFolder(project)) : null
-    },
+    // Only a registered watched project's folder is ever read (rule 4), read-only (rule 1).
+    (projectId) =>
+      projectFolderRef(configStore.getProjects().find((entry) => entry.id === projectId)),
     (projectId) => projectAiSettingsService.profile(projectId)
   )
   // After PlanningService: the library's link tables reference planning_work_items.

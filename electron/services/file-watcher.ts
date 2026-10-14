@@ -21,7 +21,7 @@ function matchesGlob(value: string, pattern: string): boolean {
   return new RegExp(`^${escaped}$`, 'i').test(value)
 }
 
-function matchesIgnorePattern(relativePath: string, pattern: string): boolean {
+export function matchesIgnorePattern(relativePath: string, pattern: string): boolean {
   const normalizedPattern = pattern.trim().replace(/\\/g, '/').replace(/^\.\//, '')
   if (!normalizedPattern) return false
 

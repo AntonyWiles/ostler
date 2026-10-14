@@ -54,10 +54,6 @@ import {
   deleteWorkItem,
   deleteWorkItemForever
 } from '../services/planning-deletion'
-import {
-  assertDestinationProjectOutput,
-  containsNexusSelfManagement
-} from '../services/ai-project-boundary'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import { t } from '@shared/i18n'
 import type { AgentRunChoice } from '@shared/agent-model'
@@ -556,13 +552,6 @@ export function registerPlanningHandlers({
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)
       if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
-      if (item.origin === 'ai-approved') {
-        assertDestinationProjectOutput({
-          title: item.title,
-          description: item.description,
-          acceptanceCriteria: item.acceptanceCriteria
-        })
-      }
       if (!item.linkedHarnessTaskId)
         throw new Error(t('errors:planningHandlers.queueTaskAgentBefore'))
       const task = harnessService
@@ -625,7 +614,6 @@ export function registerPlanningHandlers({
       if (!Array.isArray(suggestions) || suggestions.length === 0) {
         throw new Error(t('errors:planningHandlers.selectLeastOneAi'))
       }
-      assertDestinationProjectOutput(suggestions)
       const draft = aiPlanningService.getDraft(projectId, goalId)
       const indices = suggestions.map((suggestion) => suggestion.suggestionIndex)
       if (
@@ -824,13 +812,6 @@ export function registerPlanningHandlers({
       if (draft.projectId !== project.id) {
         throw new Error('AI decision draft belongs to another project')
       }
-      assertDestinationProjectOutput({
-        title: approval.title,
-        context: approval.context,
-        decision: approval.decision,
-        alternativesConsidered: approval.alternativesConsidered,
-        consequences: approval.consequences
-      })
       return planningService.createDecision(project.id, approval, 'ai-approved')
     }
   )
@@ -846,15 +827,6 @@ export function registerPlanningHandlers({
       const milestones = planningService.listMilestones(projectId).slice(0, 25)
       const workItems = planningService
         .listWorkItems(projectId)
-        .filter(
-          (item) =>
-            item.origin !== 'ai-approved' ||
-            !containsNexusSelfManagement({
-              title: item.title,
-              description: item.description,
-              acceptanceCriteria: item.acceptanceCriteria
-            })
-        )
         .slice(0, 100)
       const watchEvents = database.getRecentEvents({ projectId, since, limit: 50 })
       const gitCommits = database
@@ -961,7 +933,6 @@ export function registerPlanningHandlers({
       if (!Array.isArray(suggestions) || suggestions.length === 0) {
         throw new Error(t('errors:planningHandlers.selectLeastOneAi2'))
       }
-      assertDestinationProjectOutput(suggestions)
       const draft = aiPlanningService.getNextTasksDraft(projectId, draftId)
       const indices = suggestions.map((suggestion) => suggestion.suggestionIndex)
       if (

@@ -66,47 +66,38 @@ describe('ProjectFeaturesProvider', () => {
   function ProjectProbe() {
     const features = useFeatures()
     return (
-      <p>{`ai=${features.ai} keptOut=${features.aiKeptOut} profile=${features.aiProfile} plan=${canPlanAndSplit(features)}`}</p>
+      <p>{`ai=${features.ai} profile=${features.aiProfile} plan=${canPlanAndSplit(features)}`}</p>
     )
   }
 
-  function renderProject(aiAccess: boolean, profile: 'software' | 'general', agents = true) {
+  function renderProject(profile: 'software' | 'general', agents = true) {
     installNexusApi({
       getProjectAISettings: async () => ({
         ok: true,
-        value: { projectId: 'p1', access: aiAccess, profileSetting: 'auto', profile }
+        value: { projectId: 'p1', profileSetting: 'auto', profile }
       })
     })
     render(
       <StaticFeaturesProvider value={{ agents, ai: true }}>
-        <ProjectFeaturesProvider project={{ id: 'p1', path: null, aiAccess, aiProfile: 'auto' }}>
+        <ProjectFeaturesProvider project={{ id: 'p1', path: null, aiProfile: 'auto' }}>
           <ProjectProbe />
         </ProjectFeaturesProvider>
       </StaticFeaturesProvider>
     )
   }
 
-  it('turns AI off inside a project kept out of it, so its AI controls hide', async () => {
-    renderProject(false, 'general')
-    expect(
-      await screen.findByText('ai=false keptOut=true profile=general plan=false')
-    ).toBeInTheDocument()
-  })
-
   it('offers Plan and split only for a software project with agents on', async () => {
-    renderProject(true, 'software')
-    expect(
-      await screen.findByText('ai=true keptOut=false profile=software plan=true')
-    ).toBeInTheDocument()
+    renderProject('software')
+    expect(await screen.findByText('ai=true profile=software plan=true')).toBeInTheDocument()
   })
 
   it('keeps Plan and split away from general projects', async () => {
-    renderProject(true, 'general')
+    renderProject('general')
     expect(await screen.findByText(/profile=general plan=false/)).toBeInTheDocument()
   })
 
   it('keeps Plan and split away while agents are off', async () => {
-    renderProject(true, 'software', false)
+    renderProject('software', false)
     expect(await screen.findByText(/profile=software plan=false/)).toBeInTheDocument()
   })
 })

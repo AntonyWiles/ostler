@@ -1,10 +1,9 @@
 import { projectFolder } from './project-folder'
-import { t } from './i18n'
 
 /**
- * Per-project Nexus AI settings (P7.1): whether Nexus AI may read the project
- * at all, and whether its planning prompts write tasks for coding agents
- * (software) or for people (general).
+ * Per-project Nexus AI settings (P7.1): whether its planning prompts write
+ * tasks for coding agents (software) or for people (general). Setting Nexus AI
+ * up is the only switch: it reads every project.
  */
 
 export const AI_PROFILE_SETTINGS = ['auto', 'software', 'general'] as const
@@ -14,14 +13,7 @@ export type AiProfile = 'software' | 'general'
 
 interface ProjectAiFields {
   path: string | null
-  /** "Nexus AI can read this project". Config migration 8 writes true; absent means true. */
-  aiAccess?: boolean
   aiProfile?: AiProfileSetting
-}
-
-/** Whether Nexus AI may read this project. The one test every AI gate uses. */
-export function projectAiAccess(project: Pick<ProjectAiFields, 'aiAccess'>): boolean {
-  return project.aiAccess !== false
 }
 
 /**
@@ -34,9 +26,4 @@ export function projectAiProfile(
 ): AiProfile {
   if (project.aiProfile === 'software' || project.aiProfile === 'general') return project.aiProfile
   return projectFolder(project) !== null && gitState?.isGitRepo === true ? 'software' : 'general'
-}
-
-/** What Nexus AI says when a project is kept out of AI, in the interface language. */
-export function aiProjectRefused(): string {
-  return t('errors:aiProjectRefused')
 }

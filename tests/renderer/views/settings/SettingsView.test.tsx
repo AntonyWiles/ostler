@@ -35,7 +35,6 @@ const garden: RendererProject = {
   addedAt: 0,
   lastActivity: null,
   hasAutomationToken: false,
-  aiAccess: true,
   aiProfile: 'auto'
 }
 
@@ -74,19 +73,6 @@ function install(overrides: Parameters<typeof installNexusApi>[0] = {}) {
     checkAgentRequirements: async () => ({
       ok: true,
       value: { gitVersion: 'git version 2.47.0', aiConfigured: false, runtimePresent: true }
-    }),
-    getAIPrivacy: async () => ({
-      ok: true,
-      value: {
-        canSend: [{ id: 'tasks', label: "The project's tasks", detail: 'Titles.' }],
-        neverSent: ['Library items set to Human only.'],
-        destination: {
-          configured: config.ai.hasApiKey,
-          providerName: 'OpenAI',
-          url: 'https://api.openai.com/v1',
-          local: false
-        }
-      }
     }),
     ...overrides
   })
@@ -178,7 +164,7 @@ describe('SettingsView', () => {
     expect(await screen.findByRole('dialog', { name: 'Set up Nexus AI' })).toBeInTheDocument()
   })
 
-  it('AI shows the provider, model and Change… once it is set up, and what is sent', async () => {
+  it('AI shows the provider, model and Change… once it is set up', async () => {
     config = merge(config, { ai: {} })
     config.ai = { ...config.ai, hasApiKey: true, apiKeyHint: '1234', model: 'gpt-4o' }
     renderSettings('ai')
@@ -187,9 +173,7 @@ describe('SettingsView', () => {
     expect(screen.getByText('gpt-4o')).toBeInTheDocument()
     expect(screen.getByText('Saved, ending 1234')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Change…' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'What Nexus AI sends' })).toBeInTheDocument()
-    expect(screen.getByText(/over the internet/)).toBeInTheDocument()
-    expect(screen.getByText('Library items set to Human only.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'What Nexus AI sends' })).toBeNull()
   })
 
   it('Agents shows only the switch and its explanation while agents are off', async () => {

@@ -1418,19 +1418,19 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/ai-settings',
     mcp: { excluded: 'Nexus AI settings are not planning.' },
     description:
-      'Read whether Nexus AI can read this project (access) and how its planning prompts write tasks: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository). While access is false every Nexus AI request about the project is refused.',
-    response: '{ ok: true, value: { projectId, access, profileSetting, profile } }'
+      "Read how Nexus AI's planning prompts write tasks for this project: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository).",
+    response: '{ ok: true, value: { projectId, profileSetting, profile } }'
   },
   {
     method: 'PATCH',
     path: '/ai-settings',
     mcp: { excluded: 'Nexus AI settings are not planning.' },
     description:
-      'Change either setting, as the project settings dialog does. Turning access off keeps the project out of Nexus AI entirely: chat, planning drafts, summaries and reviews refuse it.',
+      'Change the setting, as the project settings dialog does.',
     request:
-      'JSON body with any of { access: boolean, profileSetting: "auto" | "software" | "general" }.',
-    response: '{ ok: true, value: { projectId, access, profileSetting, profile } }',
-    exampleBody: { access: false }
+      'JSON body { profileSetting: "auto" | "software" | "general" }.',
+    response: '{ ok: true, value: { projectId, profileSetting, profile } }',
+    exampleBody: { profileSetting: 'general' }
   },
   {
     method: 'GET',
@@ -1814,11 +1814,8 @@ export class AutomationHttpServer {
           return respondJson(res, 200, { ok: true, value: await this.projectAi.get(project.id) })
         }
         if (req.method === 'PATCH') {
-          if (body.access === undefined && body.profileSetting === undefined) {
-            throw new Refusal('Send access, profileSetting or both')
-          }
+          if (body.profileSetting === undefined) throw new Refusal('Send profileSetting')
           const value = await this.projectAi.update(project.id, {
-            access: body.access,
             profileSetting: body.profileSetting
           })
           this.recordMutation(project, '/ai-settings', 'automation-api ai settings update')

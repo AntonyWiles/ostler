@@ -141,6 +141,11 @@
     "copied": "Copied"
   },
   "advancedSection": {
+    "nexusAi": "{{brand}} AI",
+    "contextSizeDescription": "{{brand}} AI reads your project's files when it answers. It sends up to about 60% of the model's context as files and leaves the rest for your conversation.",
+    "aiContextSize": "AI context size",
+    "tokens": "tokens",
+    "contextSizeHint": "How much your model can read at once. Check your provider's model page; 100,000 suits most.",
     "git": "Git",
     "projectsWhoseFolderGit": "For projects whose folder is a Git repository, {{brand}} reads new commits. It never commits or changes your branches.",
     "readGitHistory": "Read Git history",
@@ -319,28 +324,6 @@
     "diagnosticsCouldNotCopied": "Diagnostics could not be copied.",
     "diagnosticsCopied": "Diagnostics copied",
     "copyDiagnostics": "Copy diagnostics"
-  },
-  "aiPrivacy": {
-    "projectsTasks": "The project's tasks",
-    "titlesDescriptionsChecklistsStatus": "Titles, descriptions, checklists, status, priority, labels and dates of the tasks a request is about, and the titles of other tasks so the AI does not repeat them.",
-    "goals": "Goals",
-    "theirTitlesOutcomesStatus": "Their titles, outcomes and status.",
-    "theirNamesOutcomesTarget": "Their names, outcomes, target dates, success criteria and status.",
-    "libraryItemsSetAlways": "Library items set to Always, and items you select",
-    "theirTextImagesWhen": "Their text, and images when the model can read them (Settings › AI › \"Model can read images\"). Items set to \"When selected\" go only when you pick them for a request.",
-    "recentActivity": "Recent activity",
-    "recentCommitMessagesAuthors": "Recent commit messages and authors, the names of changed files, and what agents did on tasks (their reports and transcripts), when the project has them.",
-    "chatMessages": "Your chat messages",
-    "whatTypeChatEarlier": "What you type in a chat, with the earlier messages of that conversation.",
-    "softwareProjectsFileList": "For software projects, the file list of the linked folder",
-    "fileNamesOnlyNever": "File names only, never their contents, and only when planning with \"Plan and split\".",
-    "milestones": "Milestones",
-    "neverSent": {
-      "humanOnly": "Library items set to Human only.",
-      "keys": "API keys and tokens, including agent tokens.",
-      "fileContents": "The contents of files in your project folder.",
-      "projectsOff": "Anything from a project with \"{{aiName}} can read this project\" turned off."
-    }
   },
   "githubToken": {
     "title": "GitHub",

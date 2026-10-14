@@ -43,7 +43,6 @@ describe('project AI settings: IPC and /ai-settings', () => {
       lastActivity: null,
       harnessToken: 'harness-token',
       automationToken: 'automation-token',
-      aiAccess: true,
       aiProfile: 'auto'
     }
     const getProject = (id: string) => {
@@ -70,7 +69,6 @@ describe('project AI settings: IPC and /ai-settings', () => {
         throw new Error('not used')
       },
       notifyHarnessState: () => undefined,
-      readCommitsNotInCheckout: async () => null,
       projectAiSettings: settings,
       stopAllAi: async () => ({ halted: true })
     })
@@ -124,34 +122,28 @@ describe('project AI settings: IPC and /ai-settings', () => {
     )) as Result<ProjectAiSettings>
     expect(ipc).toEqual({
       ok: true,
-      value: { projectId: project.id, access: true, profileSetting: 'auto', profile: 'general' }
+      value: { projectId: project.id, profileSetting: 'auto', profile: 'general' }
     })
     expect((await http('GET')).body).toEqual(ipc)
 
-    const changed = await http('PATCH', { access: false, profileSetting: 'software' })
+    const changed = await http('PATCH', { profileSetting: 'software' })
     expect(changed.status).toBe(200)
     expect(changed.body).toEqual({
       ok: true,
-      value: {
-        projectId: project.id,
-        access: false,
-        profileSetting: 'software',
-        profile: 'software'
-      }
+      value: { projectId: project.id, profileSetting: 'software', profile: 'software' }
     })
-    expect(project).toMatchObject({ aiAccess: false, aiProfile: 'software' })
+    expect(project).toMatchObject({ aiProfile: 'software' })
 
     const back = (await handlers.get(IPC_CHANNELS.UPDATE_PROJECT_AI_SETTINGS)!({}, project.id, {
-      access: true
+      profileSetting: 'auto'
     })) as Result<ProjectAiSettings>
-    expect(back.ok && back.value.access).toBe(true)
+    expect(back.ok && back.value.profileSetting).toBe('auto')
   })
 
   it('refuses a bad value and an empty change', async () => {
     expect((await http('PATCH', { profileSetting: 'robots' })).body.ok).toBe(false)
-    expect((await http('PATCH', { access: 'yes' })).body.ok).toBe(false)
     expect((await http('PATCH', {})).body.ok).toBe(false)
-    expect(project).toMatchObject({ aiAccess: true, aiProfile: 'auto' })
+    expect(project).toMatchObject({ aiProfile: 'auto' })
   })
 
   it('lists both routes in /help', async () => {

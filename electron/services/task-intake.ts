@@ -10,7 +10,6 @@ import type {
 import { doneWhenSection } from '@shared/agent-plan-briefing'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { requireProjectFolder } from '@shared/project-folder'
-import { assertDestinationProjectOutput } from './ai-project-boundary'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 
@@ -40,13 +39,6 @@ export function queueWorkItemForHarness(
   requireProjectFolder(project, 'Queuing a task for an agent')
   if (sourceItem.deletedAt) throw new Error('This item is in the recycle bin; restore it first')
   if (sourceItem.archivedAt) throw new Error('This item is archived; restore it first')
-  if (sourceItem.origin === 'ai-approved') {
-    assertDestinationProjectOutput({
-      title: sourceItem.title,
-      description: sourceItem.description,
-      acceptanceCriteria: sourceItem.acceptanceCriteria
-    })
-  }
   const workItem = planning.prepareHarnessHandoff(project.id, workItemId, {
     allowUnmetDependencies: options.allowUnmetDependencies
   })

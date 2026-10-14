@@ -1,6 +1,7 @@
 /**
- * A bounded list of the files committed at a watched project's HEAD, given to
- * the planner so a task can cite paths that exist instead of guessing them.
+ * A bounded list of the project's own files, given to Nexus AI so it can cite
+ * paths that exist instead of guessing them. Built from `listProjectFiles`
+ * (`project-files.ts`), which respects `.gitignore` and includes new files.
  * The names come from the repository and are data, never instructions: they
  * travel inside the JSON evidence, stripped of control characters and capped.
  */
@@ -17,7 +18,7 @@ export const REPOSITORY_OUTLINE_MAX_CHARS = 16_000
 const MAX_PATH_LENGTH = 200
 
 /** Directories that hold dependencies, build output or tooling rather than the project's own source. */
-const SKIPPED_DIRECTORIES = new Set([
+export const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
   'vendor',
   'dist',
@@ -49,14 +50,13 @@ export function isSourceLikePath(path: string): boolean {
   return !segments.slice(0, -1).some((segment) => SKIPPED_DIRECTORIES.has(segment))
 }
 
-/** Shapes raw `git ls-tree -r --name-only -z` output into a bounded outline. */
+/** Shapes a file listing (`listProjectFiles`, or NUL-separated text) into a bounded outline. */
 export function buildRepositoryOutline(
-  raw: string,
+  raw: string | string[],
   maxFiles = REPOSITORY_OUTLINE_MAX_FILES,
   maxChars = REPOSITORY_OUTLINE_MAX_CHARS
 ): RepositoryOutline | null {
-  const candidates = raw
-    .split('\0')
+  const candidates = (typeof raw === 'string' ? raw.split('\0') : raw)
     // eslint-disable-next-line no-control-regex -- stripping control characters is the point
     .map((entry) => entry.replace(/[\u0000-\u001f\u007f]/g, '').trim())
     .filter((entry) => entry && entry.length <= MAX_PATH_LENGTH && isSourceLikePath(entry))

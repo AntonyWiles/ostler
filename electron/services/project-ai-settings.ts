@@ -1,9 +1,4 @@
-import {
-  AI_PROFILE_SETTINGS,
-  projectAiAccess,
-  projectAiProfile,
-  type AiProfile
-} from '@shared/ai-profile'
+import { AI_PROFILE_SETTINGS, projectAiProfile, type AiProfile } from '@shared/ai-profile'
 import type { ProjectAiSettings, WatchedProject } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 
@@ -41,7 +36,6 @@ export class ProjectAiSettingsService {
     const project = this.deps.getProject(projectId)
     return {
       projectId: project.id,
-      access: projectAiAccess(project),
       profileSetting: project.aiProfile ?? 'auto',
       profile: await this.profile(projectId)
     }
@@ -49,13 +43,9 @@ export class ProjectAiSettingsService {
 
   async update(
     projectId: string,
-    updates: { access?: unknown; profileSetting?: unknown }
+    updates: { profileSetting?: unknown }
   ): Promise<ProjectAiSettings> {
     const changes: Partial<WatchedProject> = {}
-    if (updates.access !== undefined) {
-      if (typeof updates.access !== 'boolean') throw new Error('access must be true or false')
-      changes.aiAccess = updates.access
-    }
     if (updates.profileSetting !== undefined) {
       if (!AI_PROFILE_SETTINGS.includes(updates.profileSetting as never)) {
         throw new Error('profileSetting must be auto, software or general')

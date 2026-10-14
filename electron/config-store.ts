@@ -393,6 +393,22 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         }
       }
     }
+  },
+  {
+    // Nexus AI reads the project folder (simplify pass §4): every enabled
+    // project is readable, so the per-project switch goes, and the files it
+    // reads fit in a 100,000-token context unless the person changes it.
+    version: 20,
+    name: 'ai-reads-project-files',
+    up: (config) => {
+      const ai: Record<string, unknown> = isRecord(config.ai) ? config.ai : {}
+      if (typeof ai.contextTokens !== 'number') ai.contextTokens = 100_000
+      config.ai = ai
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project)) delete project.aiAccess
+      }
+    }
   }
 ]
 
@@ -762,7 +778,6 @@ export class ConfigStore {
       harnessToken: randomBytes(24).toString('hex'),
       harnessCommitRules: [],
       estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points',
-      aiAccess: true,
       aiProfile: 'auto',
       agentConventions: '',
       agentLimits: { tokensPerDay: null, tokensPerMonth: null },
@@ -935,9 +950,6 @@ export class ConfigStore {
       !ESTIMATE_UNITS.includes(updates.estimateUnit as EstimateUnit)
     ) {
       throw new Error('Estimates count in points or hours')
-    }
-    if (updates.aiAccess !== undefined && typeof updates.aiAccess !== 'boolean') {
-      throw new Error('Whether AI can read this project is on or off')
     }
     if (
       updates.aiProfile !== undefined &&

@@ -24,6 +24,12 @@ import type {
 } from './nexus-api/planning-types'
 
 export const PROPOSAL_FENCE_TAG = 'nexus-proposal'
+/**
+ * The notes chat asks Nexus for project files in a block with this tag
+ * (`project-files.ts`). Main reads them and continues the reply; the block is
+ * hidden like a proposal, and never becomes anything else.
+ */
+export const READ_FENCE_TAG = 'nexus-read'
 export const MAX_PROPOSALS_PER_MESSAGE = 5
 
 const PRIORITIES: readonly PlanningPriority[] = ['low', 'medium', 'high', 'critical']
@@ -48,15 +54,21 @@ export type ChatProposal =
     }
 
 const COMPLETE_BLOCK = new RegExp('```' + PROPOSAL_FENCE_TAG + '[^\\S\\n]*\\n([\\s\\S]*?)```', 'g')
+const HIDDEN_TAGS = `(?:${PROPOSAL_FENCE_TAG}|${READ_FENCE_TAG})`
+const HIDDEN_BLOCK = new RegExp('```' + HIDDEN_TAGS + '[^\\S\\n]*\\n[\\s\\S]*?```', 'g')
 // A block still being streamed: opened, never closed.
-const UNTERMINATED_BLOCK = new RegExp('```' + PROPOSAL_FENCE_TAG + '[\\s\\S]*$')
+const UNTERMINATED_BLOCK = new RegExp('```' + HIDDEN_TAGS + '[\\s\\S]*$')
 // "```nexus-prop" at the very end of a stream, before the tag is fully written.
 const PARTIAL_OPENER = new RegExp(
   '```(?:' +
-    Array.from({ length: PROPOSAL_FENCE_TAG.length - 1 }, (_, index) =>
-      PROPOSAL_FENCE_TAG.slice(0, index + 1)
-    )
-      .reverse()
+    [
+      ...new Set(
+        [PROPOSAL_FENCE_TAG, READ_FENCE_TAG].flatMap((tag) =>
+          Array.from({ length: tag.length - 1 }, (_, index) => tag.slice(0, index + 1))
+        )
+      )
+    ]
+      .sort((a, b) => b.length - a.length)
       .join('|') +
     ')$'
 )
@@ -140,13 +152,13 @@ export function extractProposals(content: string): ChatProposal[] {
 }
 
 /**
- * The reply with every proposal block removed, including one still streaming.
+ * The reply with every proposal and file-request block removed, including one still streaming.
  * This is what gets displayed as text and what gets saved as a status note, so
  * machine-readable JSON never lands in either.
  */
 export function stripProposalBlocks(content: string): string {
   return content
-    .replace(COMPLETE_BLOCK, '')
+    .replace(HIDDEN_BLOCK, '')
     .replace(UNTERMINATED_BLOCK, '')
     .replace(PARTIAL_OPENER, '')
     .replace(/\n{3,}/g, '\n\n')

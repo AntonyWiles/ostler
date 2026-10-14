@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import type { GitProjectState } from '@shared/nexus-api'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath, settingsPath } from '../../navigation/paths'
-import { useFeatures } from '../../navigation/features'
 import { OverviewStats } from '../planning/OverviewStats'
 import { OverviewWork } from '../planning/OverviewWork'
 import { MilestonesGlance } from '../planning/MilestonesGlance'
@@ -61,7 +60,6 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   }
   const gitState = useGitState(project.id, features.hasFolder)
   // Set up, but this project is kept out of AI: no "Set up AI" tip either.
-  const { aiKeptOut } = useFeatures()
 
   // Until the project's tasks first arrive, its numbers would read "0 Open".
   // A load that failed says so above the view instead.
@@ -90,7 +88,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
             : t('navigation:overviewTab.linkFolderBrowseFiles2')}
         </InlineAlert>
       )}
-      {!features.ai && !aiKeptOut && !aiTipDismissed && (
+      {!features.ai && !aiTipDismissed && (
         <InlineAlert
           tone="info"
           title={t('navigation:overviewTab.canHelpPlan')}

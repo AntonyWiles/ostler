@@ -51,6 +51,12 @@ export interface NexusConfig {
      * descriptions if the provider refuses; 'off' always sends descriptions.
      */
     vision: AIVisionSetting
+    /**
+     * The context the model has, in tokens (Settings › Advanced › "AI context
+     * size"). Nexus sends up to about 60% of it as project files
+     * (`project-files.ts`). Config migration 20 writes 100,000.
+     */
+    contextTokens: number
     /** Scheduled, read-only improvement reviews sourced only from Nexus user data. */
     improvementReviewEnabled: boolean
     improvementReviewIntervalMs: number
@@ -234,6 +240,8 @@ export const DEFAULT_CONFIG: NexusConfig = {
     temperature: 0.7,
     effort: '',
     vision: 'auto',
+    // Config migration 20 writes this into every config (simplify pass).
+    contextTokens: 100_000,
     // Off by default: this is the only scheduler that sends anything to an
     // AI provider without the user asking for it, so it is opt-in.
     improvementReviewEnabled: false,

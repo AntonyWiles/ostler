@@ -16,7 +16,6 @@
     "eitherOff": "{{key}} is either on or off",
     "useCtrlAltShift": "Use Ctrl or Alt (and Shift if you like) with a letter, a number or a function key, such as Ctrl+Alt+N."
   },
-  "aiProjectRefused": "{{aiName}} can't read this project. Turn on \"{{aiName}} can read this project\" in its settings to use AI here.",
   "folderRequired": "{{purpose}} needs a linked folder. Link one in the project's settings.",
   "folderRequired_comment": "{{purpose}} names what was tried, such as “Starting an agent session”.",
   "agentPromptHandlers": {

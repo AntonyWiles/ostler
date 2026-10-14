@@ -75,7 +75,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
   const [aiSettings, setAiSettings] = useState<ProjectAiSettings | null>(null)
   // AI is set up. Inside a project kept out of AI, features.ai is off there,
   // and this is where it is turned back on.
-  const aiSetUp = features.ai || features.aiKeptOut === true
+  const aiSetUp = features.ai
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const folder = projectFolder(current)
@@ -161,7 +161,6 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
   }, [])
 
   const saveAiSettings = async (updates: {
-    access?: boolean
     profileSetting?: ProjectAiSettings['profileSetting']
   }) => {
     const result = await window.nexusAPI.updateProjectAISettings(current.id, updates)
@@ -169,7 +168,6 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
     setAiSettings(result.value)
     done({
       ...current,
-      aiAccess: result.value.access,
       aiProfile: result.value.profileSetting
     })
   }
@@ -289,29 +287,21 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
 
         {aiSetUp && aiSettings && (
           <Group title={BRAND.aiName}>
-            <Switch
-              label={t('projects:projectSettingsDialog.canReadProject')}
-              hint={t('projects:projectSettingsDialog.whenOffNeverReads')}
-              checked={aiSettings.access}
-              onChange={(event) => void saveAiSettings({ access: event.target.checked })}
-            />
             <SegmentedControl
               label={t('projects:projectSettingsDialog.kindProject')}
               value={aiSettings.profileSetting}
               onChange={(profileSetting) => void saveAiSettings({ profileSetting })}
-              options={(
-                [
-                  {
-                    value: 'auto',
-                    label:
-                      aiSettings.profile === 'software'
-                        ? t('projects:projectSettingsDialog.autoSoftware')
-                        : t('projects:projectSettingsDialog.autoGeneral')
-                  },
-                  { value: 'software', label: t('projects:projectSettingsDialog.software') },
-                  { value: 'general', label: t('projects:projectSettingsDialog.general') }
-                ] as const
-              ).map((option) => ({ ...option, disabled: !aiSettings.access }))}
+              options={[
+                {
+                  value: 'auto',
+                  label:
+                    aiSettings.profile === 'software'
+                      ? t('projects:projectSettingsDialog.autoSoftware')
+                      : t('projects:projectSettingsDialog.autoGeneral')
+                },
+                { value: 'software', label: t('projects:projectSettingsDialog.software') },
+                { value: 'general', label: t('projects:projectSettingsDialog.general') }
+              ]}
             />
             <p className="nexus-project-settings-muted">
               {t('projects:projectSettingsDialog.autoSoftwareWhenLinked')}

@@ -10,7 +10,6 @@ import type {
 } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 import { isNexusSessionBranch } from './harness/types'
-import { buildRepositoryOutline, type RepositoryOutline } from './repository-outline'
 
 interface ProjectState {
   git: SimpleGit
@@ -430,23 +429,6 @@ export class GitReaderService {
       if (!(await git.checkIsRepo())) return null
       const origin = (await git.getRemotes(true)).find((remote) => remote.name === 'origin')
       return origin?.refs.fetch || origin?.refs.push || null
-    } catch {
-      return null
-    }
-  }
-
-  /**
-   * The source-like files committed at HEAD, bounded, for planning evidence.
-   * Read-only (`git ls-tree`): the working tree, index and refs are untouched.
-   * Returns null when the path is not a repository or has no commits.
-   */
-  public async getRepositoryOutline(projectPath: string | null): Promise<RepositoryOutline | null> {
-    const git = this.createGit(projectPath)
-    if (!git) return null
-    try {
-      if (!(await git.checkIsRepo())) return null
-      const raw = await git.raw(['ls-tree', '-r', '--name-only', '-z', 'HEAD'])
-      return buildRepositoryOutline(raw)
     } catch {
       return null
     }

@@ -392,12 +392,28 @@ describe('config migrations', () => {
         })
       )
       const store = new ConfigStore(configPath)
-      expect(store.getProjects()[0]).toMatchObject({ aiAccess: true, aiProfile: 'auto' })
-      expect(onDisk().projects[0]).toMatchObject({ aiAccess: true, aiProfile: 'auto' })
-      expect(store.updateProject('p1', { aiAccess: false }).aiAccess).toBe(false)
+      expect(store.getProjects()[0]).toMatchObject({ aiProfile: 'auto' })
+      expect(onDisk().projects[0]).toMatchObject({ aiProfile: 'auto' })
       expect(() =>
         store.updateProject('p1', { aiProfile: 'robots' as unknown as 'general' })
       ).toThrow('Auto, Software or General')
+    })
+  })
+
+  describe('Nexus AI reads project files (version 20)', () => {
+    const files = CONFIG_MIGRATIONS.find((migration) => migration.version === 20)!
+
+    it('drops the per-project switch and sets a 100,000-token context', () => {
+      const raw: Record<string, unknown> = {
+        ai: { contextTokens: 32_000 },
+        projects: [{ id: 'a', aiAccess: false, aiProfile: 'general' }]
+      }
+      files.up(raw, { newInstall: false })
+      expect(raw.ai).toEqual({ contextTokens: 32_000 })
+      expect(raw.projects).toEqual([{ id: 'a', aiProfile: 'general' }])
+      const fresh: Record<string, unknown> = {}
+      files.up(fresh, { newInstall: false })
+      expect(fresh.ai).toEqual({ contextTokens: 100_000 })
     })
   })
 

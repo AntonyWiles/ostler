@@ -27,8 +27,6 @@ export interface WatchedProject {
   autoDispatch?: ProjectAutoDispatchConfig
   /** How this project's task estimates count (D22). Config migration 6 sets `'points'`. */
   estimateUnit?: EstimateUnit
-  /** "Nexus AI can read this project" (P7.1). Config migration 8 writes true; read it through `projectAiAccess`. */
-  aiAccess?: boolean
   /** Whether Nexus AI plans for coding agents or for people. Config migration 8 writes 'auto'; read it through `projectAiProfile`. */
   aiProfile?: 'auto' | 'software' | 'general'
   /** Owner-written markdown every coding agent on this project receives (D25). Config migration 9 writes ''; read it through `resolveProjectConventions`. */

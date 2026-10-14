@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { RendererConfig, RendererProject } from '@shared/nexus-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
-import { projectAiAccess } from '@shared/ai-profile'
 import type { ViewContext } from './registry'
 
 /**
@@ -13,14 +12,8 @@ import type { ViewContext } from './registry'
 export interface Features {
   /** "Use AI agents": `config.harness.enabled` (D10), not a second flag. */
   agents: boolean
-  /**
-   * A model plus a key, or a keyless local provider (`isAiConfigured`). Inside
-   * a project (`ProjectFeaturesProvider`) also false while "Nexus AI can read
-   * this project" is off, so every AI control there hides by the one switch.
-   */
+  /** A model plus a key, or a keyless local provider (`isAiConfigured`). */
   ai: boolean
-  /** Inside a project: AI is set up, but this project is kept out of it. */
-  aiKeptOut?: boolean
   /**
    * Inside a project: whether its AI plans for coding agents ('software') or
    * people ('general'), `projectAiProfile` as main works it out. Unknown
@@ -77,20 +70,16 @@ export function StaticFeaturesProvider({
   )
 }
 
-/**
- * The switches inside one project: AI goes off while the project is kept out
- * of it, and the project's AI profile is known. Wraps a project's workspace.
- */
+/** The switches inside one project, where the project's AI profile is known. Wraps a project's workspace. */
 export function ProjectFeaturesProvider({
   project,
   children
 }: {
-  project: Pick<RendererProject, 'id' | 'path' | 'aiAccess' | 'aiProfile'>
+  project: Pick<RendererProject, 'id' | 'path' | 'aiProfile'>
   children: ReactNode
 }) {
   const features = useFeatures()
   const [aiProfile, setAiProfile] = useState<'software' | 'general' | undefined>(undefined)
-  const access = projectAiAccess(project)
 
   useEffect(() => {
     let cancelled = false
@@ -105,11 +94,9 @@ export function ProjectFeaturesProvider({
   const value = useMemo<Features>(
     () => ({
       ...features,
-      ai: features.ai && access,
-      aiKeptOut: features.ai && !access,
       aiProfile
     }),
-    [features, access, aiProfile]
+    [features, aiProfile]
   )
   return <FeaturesContext.Provider value={value}>{children}</FeaturesContext.Provider>
 }
