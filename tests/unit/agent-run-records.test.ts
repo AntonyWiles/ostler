@@ -47,7 +47,8 @@ function fakeFetch(): { fetchImpl: typeof fetch; aborts: () => number } {
   return { fetchImpl, aborts: () => aborts }
 }
 
-describe('the run history (R5.3, D43)', () => {
+// Each test drives real Git repositories, which can take longer than the default under a full run.
+describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
   let tempDir: string
   let projectDir: string
   let database: EventDatabase
