@@ -274,6 +274,8 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
   latest.current = options
 
   const openId = useRef<string | null>(null)
+  /** Counts drawer sessions: a task closed and opened again is a new one. */
+  const session = useRef(0)
   /** The last value sent (or confirmed) per field: what a new change is compared with. */
   const requested = useRef(new Map<DrawerField, unknown>())
   const typed = useRef(new Map<DrawerField, Typed>())
@@ -316,6 +318,7 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     before: unknown,
     itemId: string,
     record: boolean,
+    ownSession: number,
     undoRuleRun?: string
   ) => {
     try {
@@ -331,7 +334,7 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
       completed.current = true
       latest.current.replaceRecord(result.value)
       latest.current.onRepeat(result.value)
-      if (record && itemId === openId.current) {
+      if (record && itemId === openId.current && ownSession === session.current) {
         undo.current = withUndoStep(undo.current, {
           field,
           before,
@@ -372,8 +375,9 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     inFlight.current.set(field, (inFlight.current.get(field) ?? 0) + 1)
     jobs.current += 1
     syncStatus()
+    const ownSession = session.current
     queue.current = queue.current.then(() =>
-      save(field, normalized, before, itemId, record, undoRuleRun)
+      save(field, normalized, before, itemId, record, ownSession, undoRuleRun)
     )
   }
 
@@ -479,6 +483,7 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
   }
 
   const resetSession = () => {
+    session.current += 1
     requested.current.clear()
     undo.current = []
     failed.current.clear()

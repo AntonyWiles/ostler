@@ -125,6 +125,27 @@ describe('task drawer saves as you go (D30)', () => {
     })
   })
 
+  it('keeps a save from a closed drawer out of the undo steps of the task opened again', async () => {
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const { hook, item, updatePlanningWorkItem } = await workspaceWith(async (id, patch, saved) => {
+      await held
+      return { ok: true, value: { ...saved, id, ...patch } as PlanningWorkItem }
+    })
+    act(() => hook.result.current.setEditPriority('high'))
+    await waitFor(() => expect(updatePlanningWorkItem).toHaveBeenCalledTimes(1))
+    act(() => hook.result.current.closeWorkItem())
+    act(() => hook.result.current.openWorkItem(item))
+    await act(async () => {
+      release()
+      await held
+    })
+    await waitFor(() => expect(hook.result.current.saveStatus).not.toBe('saving'))
+    act(() => {
+      expect(hook.result.current.undoLastSave()).toBe(false)
+    })
+  })
+
   it('undoes what rules did because of a change, with the change (R6.2)', async () => {
     const { hook, updatePlanningWorkItem } = await workspaceWith(async (id, patch, saved) => ({
       ok: true,
