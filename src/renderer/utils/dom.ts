@@ -12,3 +12,8 @@ export function isTypingTarget(target: EventTarget | null): boolean {
     target instanceof HTMLSelectElement
   )
 }
+
+/** Whether a dialog (or the palette, which is one) is open: single-key shortcuts wait for it. */
+export function dialogOpen(): boolean {
+  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { isTypingTarget } from '../utils/dom'
+import { dialogOpen, isTypingTarget } from '../utils/dom'
 
 import { t } from '@shared/i18n'
 import {
@@ -83,11 +83,6 @@ function matchesChord(event: KeyboardEvent, chord: Chord): boolean {
   // insists on it either way, unless the chord names Shift itself (Alt+Shift+→).
   if ((chord.shift || /^[a-z]$/.test(chord.key)) && event.shiftKey !== chord.shift) return false
   return event.key.toLowerCase() === chord.key
-}
-
-/** Whether a dialog (or the palette, which is one) is open. */
-function dialogOpen(): boolean {
-  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
 }
 
 /**

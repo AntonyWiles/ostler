@@ -4,6 +4,7 @@ import { Icon, Search } from './icons'
 import { Kbd } from './Kbd'
 import { TextField, type TextFieldProps } from './TextField'
 import { assignRef } from './assign-ref'
+import { dialogOpen } from '../utils/dom'
 import './SearchField.css'
 
 export interface SearchFieldProps extends Omit<TextFieldProps, 'type' | 'prefix' | 'clearable'> {
@@ -40,7 +41,7 @@ export function SearchField({
     if (!slashShortcut) return
     const onSlash = (event: globalThis.KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
-      if (typingElsewhere(event.target)) return
+      if (typingElsewhere(event.target) || dialogOpen()) return
       event.preventDefault()
       inputRef.current?.focus()
     }

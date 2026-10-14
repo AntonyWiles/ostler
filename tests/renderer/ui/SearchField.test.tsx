@@ -48,6 +48,21 @@ describe('SearchField', () => {
     expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true)
   })
 
+  it('leaves "/" alone while a dialog is open, as every single-key shortcut does', () => {
+    render(
+      <>
+        <Controlled initial="" slashShortcut />
+        <div role="dialog" aria-label="Task">
+          <button type="button">In the dialog</button>
+        </div>
+      </>
+    )
+    const inDialog = screen.getByRole('button', { name: 'In the dialog' })
+    inDialog.focus()
+    expect(fireEvent.keyDown(inDialog, { key: '/' })).toBe(true)
+    expect(inDialog).toHaveFocus()
+  })
+
   it('focuses on "/" when the shortcut is on, but not while typing elsewhere', () => {
     render(<Controlled initial="" slashShortcut />)
     const input = screen.getByRole('searchbox', { name: 'Search tasks' })
