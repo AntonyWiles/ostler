@@ -21,6 +21,30 @@
       "color": "#14b8a6"
     }
   ],
+  "fields": [
+    {
+      "ref": "f1",
+      "name": "Size",
+      "type": "choice",
+      "options": [
+        {
+          "ref": "small",
+          "name": "Small",
+          "color": "#22c55e"
+        },
+        {
+          "ref": "medium",
+          "name": "Medium",
+          "color": "#f59e0b"
+        },
+        {
+          "ref": "large",
+          "name": "Large",
+          "color": "#ef4444"
+        }
+      ]
+    }
+  ],
   "goals": [
     {
       "ref": "g1",
@@ -50,7 +74,7 @@
       "ref": "t1",
       "title": "Open me to see a task's details",
       "milestoneRef": "m1",
-      "description": "Click a task card to open its details. Here you can change its status, priority, due date, labels and checklist, and leave comments.",
+      "description": "Click a task card to open its details. Here you can change its status, priority, due date, labels and checklist, and leave comments. Everything you change saves as you go, and Ctrl+Z undoes it.",
       "priority": "high",
       "labels": ["tour"]
     },
@@ -58,12 +82,12 @@
       "ref": "t2",
       "title": "Drag me to In progress",
       "milestoneRef": "m1",
-      "description": "On the Board, drag this card to the In progress column. Moving a card changes the task's status.",
+      "description": "On the Board, drag this card to the In progress column: moving a card changes the task's status. The Board is in Manual order, so a card you drop between two others stays exactly there, even after a restart. With a card focused, Alt+Up and Alt+Down move it too.",
       "priority": "medium",
       "labels": ["tour"]
     },
     {
-      "ref": "t3",
+      "ref": "t4",
       "title": "Tick this checklist",
       "milestoneRef": "m1",
       "description": "A checklist breaks a task into small steps.",
@@ -85,7 +109,7 @@
       ]
     },
     {
-      "ref": "t4",
+      "ref": "t5",
       "title": "Give me a due date, then open the Calendar",
       "milestoneRef": "m1",
       "description": "Set a due date in the task's details, then switch to the Calendar view to see it on that day.",
@@ -93,15 +117,7 @@
       "labels": ["tour"]
     },
     {
-      "ref": "t5",
-      "title": "Try the List view (Ctrl+3)",
-      "milestoneRef": "m1",
-      "description": "Press Ctrl+3 for the List view: every task in a table you can sort and group.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t6",
+      "ref": "t7",
       "title": "Press Ctrl+K to find anything",
       "milestoneRef": "m1",
       "description": "Ctrl+K opens the command palette. Type a task's name, a view, or an action.",
@@ -109,7 +125,7 @@
       "labels": ["tour"]
     },
     {
-      "ref": "t7",
+      "ref": "t8",
       "title": "Write a note in the Library",
       "milestoneRef": "m1",
       "description": "The Library keeps briefs, notes and files next to your work. Open it and add a note.",
@@ -117,7 +133,39 @@
       "labels": ["tour"]
     },
     {
-      "ref": "t8",
+      "ref": "t9",
+      "title": "Give me a Size, then show it on cards",
+      "milestoneRef": "m1",
+      "description": "This project has a custom field, Size. Open this task and choose a size in its Fields section. Then, on the Board, open View options and tick Size under Fields on cards. Add fields of your own in Project settings, from the project's More menu.",
+      "priority": "medium",
+      "labels": ["tour"]
+    },
+    {
+      "ref": "t10",
+      "title": "Start a timer on me",
+      "milestoneRef": "m1",
+      "description": "Open this task and choose Start timer in its Time section. The status bar shows the running time: click its square button to stop. The time you log shows against the task, and week by week in the Timesheet.",
+      "priority": "medium",
+      "labels": ["tour"]
+    },
+    {
+      "ref": "t11",
+      "title": "Assign me to yourself, then open My work",
+      "milestoneRef": "m1",
+      "description": "Open this task and choose Assign to me (or pick yourself as its Assignee). Then press G then M for My work: every open task assigned to you, in every project, in one list.",
+      "priority": "medium",
+      "labels": ["tour"]
+    },
+    {
+      "ref": "t12",
+      "title": "Plan several tasks at once",
+      "milestoneRef": "m1",
+      "description": "Open the project's More menu (the … button in its header) and choose Plan several tasks. Type a title on each row, press Enter in the last cell for a new row, then choose Create.",
+      "priority": "medium",
+      "labels": ["tour"]
+    },
+    {
+      "ref": "t13",
       "title": "Water the plants",
       "description": "An example of a recurring task: mark it Done and the next one appears, a week later.",
       "priority": "medium",
@@ -134,31 +182,40 @@
       }
     },
     {
-      "ref": "t9",
+      "ref": "t14",
       "title": "Pick a theme for the party",
       "milestoneRef": "m2",
       "description": "The tasks in this milestone wait for each other: each one depends on the one before.",
       "priority": "medium",
       "labels": ["example"],
-      "dueDate": "+4d"
+      "dueDate": "+4d",
+      "fieldValues": {
+        "f1": "small"
+      }
     },
     {
-      "ref": "t10",
+      "ref": "t15",
       "title": "Send the invitations",
       "milestoneRef": "m2",
       "priority": "medium",
       "labels": ["example"],
       "dueDate": "+7d",
-      "dependsOnRefs": ["t9"]
+      "dependsOnRefs": ["t14"],
+      "fieldValues": {
+        "f1": "medium"
+      }
     },
     {
-      "ref": "t11",
+      "ref": "t16",
       "title": "Buy the food",
       "milestoneRef": "m2",
       "priority": "medium",
       "labels": ["example"],
       "dueDate": "+10d",
-      "dependsOnRefs": ["t10"]
+      "dependsOnRefs": ["t15"],
+      "fieldValues": {
+        "f1": "large"
+      }
     }
   ],
   "decisions": [
@@ -177,7 +234,7 @@
       "kind": "note",
       "title": "Read me",
       "summary": "What this sample project is for",
-      "body": "This project is here to try things out. Change anything you like, and remove it when you are done: Remove is in the project's More menu."
+      "body": "This project is here to try things out. Change anything you like, and remove it when you are done: Remove is in the project's More menu. When you want more, the sidebar's Help menu opens the user guide, which covers Workload, iterations, rules, GitHub links, a calendar file and a shareable report, importing from other tools, and the optional Nexus AI and coding agents."
     }
   ]
 }

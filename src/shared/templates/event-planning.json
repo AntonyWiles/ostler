@@ -25,6 +25,20 @@
       "color": "#f59e0b"
     }
   ],
+  "fields": [
+    {
+      "ref": "cost",
+      "name": "Cost",
+      "type": "number",
+      "options": []
+    },
+    {
+      "ref": "supplier",
+      "name": "Supplier",
+      "type": "text",
+      "options": []
+    }
+  ],
   "goals": [],
   "milestones": [
     {

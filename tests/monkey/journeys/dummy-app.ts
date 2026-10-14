@@ -623,13 +623,6 @@ const plan: Phase = {
         await hand.expectGone(dialog.heading('New milestone'))
       })
     }
-    friction(
-      context,
-      'hard',
-      'S4',
-      'A new milestone cannot be given success criteria when it is created',
-      'The New milestone dialog has a name, outcome, goal and due date. Success criteria, which the milestone review checks, have to be added afterwards.'
-    )
 
     for (const task of TASKS) {
       await attempt(context, `Create task ${task.key}`, async () => {
@@ -654,13 +647,6 @@ const plan: Phase = {
         await hand.expectGone(dialog.heading('New task'))
       })
     }
-    friction(
-      context,
-      'hard',
-      'S3',
-      'New task cannot set dependencies, assignee or dates',
-      'Planning twelve tasks with a dependency chain means creating each one, then opening each again in its drawer to add what it waits on. A planner wants dependencies, due date and assignee in the New task dialog, or a bulk "plan" grid.'
-    )
 
     const items = await workItems(session, projectId)
     for (const task of TASKS) {
@@ -686,7 +672,8 @@ const plan: Phase = {
           await hand.wait('the suggestions open', 300)
           await hand.press('Enter')
         }
-        await hand.click(drawer.button('Save changes'))
+        // The drawer saves as you go (R1.5): closing it is all that is left.
+        await hand.click(drawer.button('Close', true))
         await hand.expectGone(drawer.heading(task.title), 8000)
       })
     }
@@ -728,10 +715,10 @@ const aiPlan: Phase = {
       await openTab(session, 'Milestones')
       await hand.click(ui.button('Break down with AI…'), { slowOk: true })
       const review = ui.dialog(/^Break down/)
-      await hand.expect(review.checkbox('Add suggestion 1'), 90_000)
+      await hand.expect(review.checkbox('Include Suggestion 1'), 90_000)
       // Keep the first two; the rest repeat tasks the plan already has.
       for (const index of [3, 4, 5, 6, 7, 8]) {
-        const box = review.checkbox(`Add suggestion ${index}`)
+        const box = review.checkbox(`Include Suggestion ${index}`)
         if (await hand.sees(box, 500)) await hand.click(box)
       }
       await hand.click(review.button(/^Add \d+ tasks?$/, false), { slowOk: true })
@@ -743,8 +730,10 @@ const aiPlan: Phase = {
       await hand.click(ui.region('Board').button('Suggest tasks…'), { slowOk: true })
       const review = ui.dialog('Review the suggested tasks')
       await hand.expect(review.heading('Review the suggested tasks'), 90_000)
-      for (let index = 0; index < 3; index += 1) {
-        await hand.click(review.role('button', 'Reject', true, 0))
+      // One review for every AI draft (R1.3): untick what not to add.
+      for (const index of [3, 4, 5]) {
+        const box = review.checkbox(`Include Suggestion ${index}`)
+        if (await hand.sees(box, 500)) await hand.click(box)
       }
       await hand.click(review.button(/^Add \d+ tasks?$/, false), { slowOk: true })
       await hand.expectGone(review.heading('Review the suggested tasks'), 15_000)
@@ -878,7 +867,8 @@ const organise: Phase = {
         'Looked at three icon packs; the tomato one is MIT licensed.'
       )
       await hand.press('Control+Enter')
-      await hand.click(drawer.button('Save changes'))
+      // The drawer saves as you go (R1.5): closing it is all that is left.
+      await hand.click(drawer.button('Close', true))
       await hand.expectGone(drawer.heading(human[0].title), 8000)
       const item = (await workItems(session, projectId)).find(
         (entry) => entry.title === human[0].title
