@@ -1806,7 +1806,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     expect(log.latest?.message).toContain('uncommitted work swept from embedded session')
 
     const finished = storedSession(session.id)
-    expect(finished?.statusNote).toContain('swept into a Nexus rescue commit')
+    expect(finished?.statusNote).toContain("saved with the task's work")
     // Committed work with no report is "unreported", not "abandoned": there is
     // something real to review, it just has no account attached to it.
     expect(finished?.embeddedRuntime?.stopReason).toBe('unreported')

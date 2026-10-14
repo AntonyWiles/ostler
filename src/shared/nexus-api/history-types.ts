@@ -21,6 +21,8 @@ export interface ProjectHistoryEntry {
   files: string[]
   /** The folder's first entry, which cannot be undone. */
   first: boolean
+  /** An undo still in force took this entry out: Undo the undo puts it back. */
+  undone: boolean
 }
 
 export interface ProjectHistoryFilter {

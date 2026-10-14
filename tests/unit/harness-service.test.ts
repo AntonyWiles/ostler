@@ -336,10 +336,17 @@ describe('harness-service.ts copies, Apply and History', { timeout: 30_000 }, ()
     expect(undo.undone).toBe(true)
     expect(read(path.join(projectDir, 'src', 'app.ts'))).toBe('original\n')
     expect(read(path.join(projectDir, 'src', 'other.ts'))).toBe('other agent edit\n')
+    expect(undo.entry!.title).toBe('Undo of "Change app"')
+    history = await service.getProjectHistory(project)
+    expect(history.entries.find((entry) => entry.id === firstEntry.id)?.undone).toBe(true)
 
     const redo = await service.undoHistoryEntries(project, [undo.entry!.id])
     expect(redo.undone).toBe(true)
     expect(read(path.join(projectDir, 'src', 'app.ts'))).toBe('agent edit\n')
+    expect(redo.entry!.title).toBe('Put back "Change app"')
+    history = await service.getProjectHistory(project)
+    expect(history.entries.find((entry) => entry.id === firstEntry.id)?.undone).toBe(false)
+    expect(history.entries.find((entry) => entry.id === undo.entry!.id)?.undone).toBe(true)
 
     history = await service.getProjectHistory(project, { kind: 'undo' })
     expect(history.entries.length).toBeGreaterThanOrEqual(2)
@@ -399,6 +406,23 @@ describe('harness-service.ts copies, Apply and History', { timeout: 30_000 }, ()
 
     await service.applyTaskWork(project, session.id)
     expect(read(path.join(projectDir, 'src', 'app.ts'))).toBe('kept edit\n')
+  })
+
+  it('brings work back after the queue made the task a fresh copy', async () => {
+    const session = await runTask('Second thoughts', 'src/app.ts', 'kept edit\n')
+    await service.discardTaskWork(project, session.id)
+    // The task is back in the queue, and the queue makes it a copy on the same version.
+    await service.prepareCopies(project, 5)
+    const fresh = service.getState(project).taskQueue.find((item) => item.id === session.taskId)!
+    expect(fresh.copy).toMatchObject({ state: 'ready', hasWork: false })
+    expect(fresh.copy!.branchName).toBe(session.workspace!.branchName)
+
+    await service.bringBackTaskWork(project, session.id)
+
+    const state = service.getState(project)
+    const back = state.reviewSessions.find((item) => item.id === session.id)!
+    expect(read(path.join(back.workspace!.worktreePath, 'src', 'app.ts'))).toBe('kept edit\n')
+    expect(state.taskQueue.find((item) => item.id === session.taskId)?.copy).toBeUndefined()
   })
 
   it('stops a running agent, keeps its work and puts the task back in the queue', async () => {

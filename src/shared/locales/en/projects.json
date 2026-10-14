@@ -559,6 +559,7 @@
     "firstEntry": "The project as {{brand}} first saw it",
     "yourEditsTitle": "Your edits, {{when}}",
     "undoTitle": "Undo of {{titles}}",
+    "putBackTitle": "Put back {{titles}}",
     "restoredTitle": "Restored to \"{{title}}\"",
     "agentLeftovers": "Unsaved work from \"{{title}}\"",
     "broughtUpToDate": "Brought up to date with the project folder"
@@ -583,6 +584,7 @@
     "undo": "Undo",
     "undoTask": "Undo this task",
     "undoTheUndo": "Undo the undo",
+    "undoneNote": "Undone",
     "restoreHere": "Restore to this point",
     "undone": "Undid \"{{title}}\"",
     "undoneBoth": "Undid them",

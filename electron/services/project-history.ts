@@ -364,7 +364,8 @@ function parseLog(output: string): ProjectHistoryEntry[] {
         .map((value) => value.trim())
         .filter(Boolean),
       files: fileLines.map((line) => line.trim()).filter(Boolean),
-      first: (parents ?? '').trim().length === 0
+      first: (parents ?? '').trim().length === 0,
+      undone: false
     })
   }
   return entries
@@ -389,7 +390,7 @@ export async function listHistory(
     'HEAD'
   ])
   const search = filter.search?.trim().toLowerCase() ?? ''
-  return parseLog(output)
+  return markUndone(parseLog(output))
     .filter((entry) => !filter.kind || entry.kind === filter.kind)
     .filter(
       (entry) =>
@@ -398,6 +399,20 @@ export async function listHistory(
         entry.files.some((file) => file.toLowerCase().includes(search))
     )
     .slice(0, limit)
+}
+
+/**
+ * Marks the entries an undo still in force took out, newest first: an undo
+ * that was itself undone no longer counts, so its entries are back.
+ */
+function markUndone(entries: ProjectHistoryEntry[]): ProjectHistoryEntry[] {
+  const undone = new Set<string>()
+  for (const entry of entries) {
+    if (entry.kind === 'undo' && !undone.has(entry.id)) {
+      for (const id of entry.undoes) undone.add(id)
+    }
+  }
+  return entries.map((entry) => ({ ...entry, undone: undone.has(entry.id) }))
 }
 
 async function readEntry(git: SimpleGit, id: string): Promise<ProjectHistoryEntry> {
@@ -426,9 +441,21 @@ async function laterEntriesTouching(
   return parseLog(output)
 }
 
-function undoTitle(entries: ProjectHistoryEntry[]): string {
-  const titles = entries.map((entry) => `"${entry.title}"`)
-  return t('projects:history.undoTitle', { titles: titles.join(', ') })
+/** "Undo of …", or "Put back …" when what is undone is itself an undo. */
+async function undoTitle(git: SimpleGit, entries: ProjectHistoryEntry[]): Promise<string> {
+  const quoted = (list: ProjectHistoryEntry[]) =>
+    list.map((entry) => `"${entry.title}"`).join(', ')
+  if (entries.every((entry) => entry.kind === 'undo')) {
+    try {
+      const putBack = await Promise.all(
+        entries.flatMap((entry) => entry.undoes).map((id) => readEntry(git, id))
+      )
+      if (putBack.length > 0) return t('projects:history.putBackTitle', { titles: quoted(putBack) })
+    } catch {
+      // An entry no longer in the history: say what was undone instead.
+    }
+  }
+  return t('projects:history.undoTitle', { titles: quoted(entries) })
 }
 
 /**
@@ -462,7 +489,7 @@ export async function undoEntries(
     working = await commitTree(git, merged.tree, working, 'scratch', [])
   }
   const tree = (await git.raw(['rev-parse', `${working}^{tree}`])).trim()
-  const commit = await commitTree(git, tree, head, undoTitle(ordered), [
+  const commit = await commitTree(git, tree, head, await undoTitle(git, ordered), [
     `${ENTRY_TRAILER}: undo`,
     ...ordered.map((entry) => `${UNDOES_TRAILER}: ${entry.id}`)
   ])

@@ -7,7 +7,7 @@
     "turnAgents": "Turn on agents",
     "agentsAiCodingAssistants": "Agents are AI coding assistants that work through a software project's tasks for you. You queue a task, an agent writes the code in its own copy, and you review what it did. They work only on tasks you give them.",
     "eachAgentWorksOwn": "Each agent works on its own copy of the project, so your folder stays as it is until you apply the work.",
-    "nothingReachesFolderUntil": "Nothing reaches your folder until you review the changes and press Accept changes.",
+    "nothingReachesFolderUntil": "Nothing reaches your folder until you review the work and press Apply, and anything you apply can be undone from History.",
     "stopAllAiStatus": "Stop all AI in the status bar stops every agent at once.",
     "checking": "Checking",
     "couldntCheck": "Couldn't check",

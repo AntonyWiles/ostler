@@ -100,6 +100,7 @@ import { LibraryService } from '../services/library-service'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { projectFolderRef } from '../services/project-files'
+import { folderVersionNow } from '../services/harness/task-copies'
 import { setAiActivityListener } from '../services/ai-provider'
 import { showAgentColumnsWhereNeeded, syncHttpServers } from '../services/agents-switch'
 import { performance } from 'node:perf_hooks'
@@ -195,6 +196,27 @@ const deferredStartup = createDeferredStartup({
   onReleased: () => performance.mark(PERF_MARKS.deferredStartup)
 })
 
+/**
+ * Version watch (simplify pass §4): how often Nexus reads each folder's version
+ * while agents are on. One small file read per project, so a switch shows on a
+ * running task, and in Apply, within seconds.
+ */
+const VERSION_WATCH_MS = 3_000
+let versionWatch: ReturnType<typeof setInterval> | null = null
+const lastFolderVersion = new Map<string, string | null>()
+
+function checkFolderVersions(): void {
+  if (!configStore.get().harness.enabled) return
+  for (const project of configStore.get().projects) {
+    const folder = projectFolder(project)
+    if (folder === null) continue
+    const version = folderVersionNow(folder)
+    const seen = lastFolderVersion.get(project.id)
+    lastFolderVersion.set(project.id, version)
+    if (seen !== undefined && seen !== version) notifyHarnessState(project)
+  }
+}
+
 /** How often Nexus notes that it is still running with a timer (R2.3, D33). */
 const TIMER_HEARTBEAT_MS = 60_000
 let timerHeartbeat: ReturnType<typeof setInterval> | null = null
@@ -205,6 +227,8 @@ function startServices(): void {
   // The last moment Nexus was seen running with a timer: "the time Nexus closed" next start.
   timerHeartbeat = setInterval(() => planningService.time.heartbeat(), TIMER_HEARTBEAT_MS)
   timerHeartbeat.unref?.()
+  versionWatch = setInterval(checkFolderVersions, VERSION_WATCH_MS)
+  versionWatch.unref?.()
 
   syncHttpServers(null, config, { harness: harnessHttpServer, automation: automationHttpServer })
 
@@ -565,6 +589,8 @@ async function stopServices(): Promise<void> {
   deferredStartup.cancel()
   if (timerHeartbeat) clearInterval(timerHeartbeat)
   timerHeartbeat = null
+  if (versionWatch) clearInterval(versionWatch)
+  versionWatch = null
   try {
     planningService.time.heartbeat()
   } catch (error) {

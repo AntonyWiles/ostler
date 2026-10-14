@@ -230,6 +230,7 @@ export function HistoryTab({ project, ws }: ProjectViewProps) {
                     {formatDateTime(new Date(entry.at))}
                     {' · '}
                     {t('projects:historyTab.files', { count: entry.files.length })}
+                    {entry.undone && ` · ${t('projects:historyTab.undoneNote')}`}
                   </span>
                   {entry.files.length > 0 && (
                     <details className="history-tab__files">
@@ -245,7 +246,7 @@ export function HistoryTab({ project, ws }: ProjectViewProps) {
                   )}
                 </div>
                 <div className="history-tab__actions">
-                  {!entry.first && (
+                  {!entry.first && !entry.undone && (
                     <Button size="sm" disabled={busy} onClick={() => void undo(entry)}>
                       {entry.kind === 'undo'
                         ? t('projects:historyTab.undoTheUndo')

@@ -465,7 +465,12 @@ export async function bringBackTaskWork(
   const ref = session.discardedRef
   if (!ref || !session.workspace) throw new Refusal(t('errors:history.nothingToBringBack'))
   const task = state.tasks.find((candidate) => candidate.id === session.taskId)
-  if (task && (task.status === 'claimed' || (task.status === 'complete' && task.claimedBy !== sessionId))) {
+  if (
+    task &&
+    (task.status === 'claimed' ||
+      (task.status === 'complete' && task.claimedBy !== sessionId) ||
+      task.copy?.hasWork)
+  ) {
     throw new Refusal(t('errors:history.taskHasNewerWork', { title: task.title }))
   }
   const git = repositoryGit(project)
@@ -475,17 +480,12 @@ export async function bringBackTaskWork(
     worktreePath: copyPathFor(ctx, project.id, slugOf(session.workspace)),
     closed: false
   }
+  // The queue prepared a fresh copy for the task after the discard, on the
+  // same version and folder: it holds no work, so it makes way first.
+  if (task?.copy) await removeCopy(git, task.copy)
   await git.raw(['worktree', 'prune'])
   await git.raw(['worktree', 'add', workspace.worktreePath, '-B', workspace.branchName, ref])
   await git.raw(['update-ref', '-d', ref])
-  // The queue may have prepared a fresh copy for the task meanwhile.
-  if (task?.copy) {
-    try {
-      await removeCopy(git, task.copy, { keepBranch: task.copy.branchName === workspace.branchName })
-    } catch {
-      // A leftover unused copy is tidied later.
-    }
-  }
 
   let updated: StoredSession | undefined
   ctx.mutate(project, (next) => {

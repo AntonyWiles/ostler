@@ -536,7 +536,19 @@ export class HarnessService {
 
   /** Bring back (§3.3): recreates a discarded task's copy and puts it up for review again. */
   async bringBackTaskWork(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
-    return taskReview.bringBackTaskWork(this.ctx, project, sessionId)
+    // In line with copy preparation, so the task's queue copy is never half made.
+    const previous = this.copyQueues.get(project.id) ?? Promise.resolve()
+    const run = previous
+      .catch(() => undefined)
+      .then(() => taskReview.bringBackTaskWork(this.ctx, project, sessionId))
+    this.copyQueues.set(
+      project.id,
+      run.then(
+        () => undefined,
+        () => undefined
+      )
+    )
+    return run
   }
 
   /** The History view (§3.5): entries, the folder's version, and work that can be brought back. */

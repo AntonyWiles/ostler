@@ -2479,7 +2479,7 @@ ${serverLog}`,
           content: `[Nexus] The agent stopped without committing. Nexus committed ${result.files.length} leftover file(s) to the session branch so the work is reviewable: ${result.files.slice(0, 20).join(', ')}`,
           timestamp: new Date().toISOString()
         })
-        return `${result.files.length} uncommitted file(s) were swept into a Nexus rescue commit`
+        return `${result.files.length} unsaved file(s) were saved with the task's work`
       }
       if (result.error) {
         this.log(`${running.sessionId}: could not sweep uncommitted work: ${result.error}`)
@@ -2488,7 +2488,7 @@ ${serverLog}`,
           content: `[Nexus] The agent left ${result.files.length} file(s) uncommitted and Nexus could not commit them (the project commit policy rejected it): ${result.error}`,
           timestamp: new Date().toISOString()
         })
-        return `${result.files.length} file(s) are still uncommitted -- the commit policy rejected the rescue commit`
+        return `${result.files.length} file(s) are still unsaved in the task's copy -- the project's commit checks refused them`
       }
       return null
     } catch (error) {
@@ -2886,7 +2886,7 @@ ${serverLog}`,
             ? ` The agent reported it was blocked and changed nothing, so the task is held until the blocker is resolved: ${running.completionReport?.blockers ?? ''}`
             : outcome === 'abandoned'
               ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
-              : ' The agent committed work but never submitted its required completion report -- review the branch before accepting.'
+              : ' The agent saved work but never submitted its required completion report -- review its work before applying it.'
 
     const note = [
       `Embedded opencode session ${reason}.`,

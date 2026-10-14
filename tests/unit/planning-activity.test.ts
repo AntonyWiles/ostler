@@ -401,7 +401,7 @@ describe('P5.2 comments and activity', () => {
 
       const all = planning.listActivity(PROJECT, item.id, { limit: 100 })
       expect(all.entries.map((entry) => entry.summary)).toEqual([
-        'Built-in agent’s changes were accepted',
+        'Built-in agent’s work was applied',
         'Built-in agent submitted its report',
         'Built-in agent asked a question',
         'Someone moved the task from Backlog to Ready',
