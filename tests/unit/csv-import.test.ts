@@ -294,6 +294,22 @@ describe('custom field columns (R2.2)', () => {
     expect(suggestFieldType(['a long note', 'another one'])).toBe('text')
   })
 
+  it('keeps a long value in a new Choice field as the option its name was shortened to', () => {
+    const long = 'x'.repeat(100)
+    const { preview, plan } = analyzeCsv(
+      {
+        text: ['Title,Kind', `A,${long}`, 'B,Short'].join(String.fromCharCode(10)),
+        encoding: 'utf-8'
+      },
+      { fieldColumns: { '1': { create: { name: 'Kind', type: 'choice' } } } },
+      known,
+      'en-GB'
+    )
+    const ref = Object.keys(plan.tasks[1].fieldTexts ?? {})[0]
+    expect(ref).toBeDefined()
+    expect(plan.tasks[0].fieldTexts?.[ref]).toBeDefined()
+  })
+
   it('leaves columns no field takes out, and does not create past the limit of 20', () => {
     const fields = Array.from({ length: 20 }, (_, index) => ({
       id: `f${index}`,

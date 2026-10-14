@@ -4,7 +4,7 @@ import type {
   PlanningFieldValue,
   PlanningFieldValues
 } from '../nexus-api'
-import { MAX_FIELD_TEXT_LENGTH } from '../nexus-api'
+import { MAX_FIELD_OPTION_LENGTH, MAX_FIELD_TEXT_LENGTH } from '../nexus-api'
 import { isIsoDate } from '../dates'
 import { Refusal } from '../refusal'
 import { t } from '../i18n'
@@ -158,8 +158,17 @@ export function parseFieldValueText(
   }
 }
 
+/**
+ * The option name a piece of text stands for: trimmed and cut to the longest
+ * an option name can be. A new field's options are named this way, and text
+ * is matched to an option this way, so a long value finds its option.
+ */
+export function fieldOptionName(text: string): string {
+  return text.trim().slice(0, MAX_FIELD_OPTION_LENGTH).trim()
+}
+
 function optionIdByName(field: PlanningFieldDefinition, name: string): string | undefined {
-  const wanted = name.toLowerCase()
+  const wanted = fieldOptionName(name).toLowerCase()
   return field.options.find((option) => option.name.toLowerCase() === wanted)?.id
 }
 

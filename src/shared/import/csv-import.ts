@@ -19,12 +19,11 @@ import type {
 } from '../nexus-api'
 import {
   MAX_FIELD_NAME_LENGTH,
-  MAX_FIELD_OPTION_LENGTH,
   MAX_FIELD_OPTIONS,
   MAX_PROJECT_FIELDS,
   PLANNING_FIELD_TYPES
 } from '../nexus-api'
-import { hasOptions, parseFieldValueText } from '../planning/custom-fields'
+import { fieldOptionName, hasOptions, parseFieldValueText } from '../planning/custom-fields'
 import { isIsoDate } from '../dates'
 import {
   cleanImportedText,
@@ -842,8 +841,8 @@ function optionNamesOf(values: string[], type: PlanningFieldType): string[] {
   for (const value of values) {
     const parts = type === 'choices' ? splitList(value, /[;,]/) : [value.trim()].filter(Boolean)
     for (const part of parts) {
-      const name = part.slice(0, MAX_FIELD_OPTION_LENGTH)
-      if (!seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name)
+      const name = fieldOptionName(part)
+      if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name)
     }
   }
   return [...seen.values()].slice(0, MAX_FIELD_OPTIONS)
