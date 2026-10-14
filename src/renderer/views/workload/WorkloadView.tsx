@@ -6,7 +6,7 @@ import type {
   TimeEntry,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
-import { formatIsoDate, isIsoDate, shiftIsoDate, todayIsoDate } from '@shared/dates'
+import { formatIsoDate, isIsoDate, shiftIsoDate } from '@shared/dates'
 import { formatNumber } from '@shared/format'
 import { dayRange } from '@shared/time/timesheet'
 import {
@@ -24,6 +24,7 @@ import { t } from '@shared/i18n'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
+import { useToday } from '../../hooks/useToday'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { settingsPath, taskPath, workloadPath } from '../../navigation/paths'
 import {
@@ -80,7 +81,7 @@ export function WorkloadView() {
   const { projects } = useNexus()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
-  const today = todayIsoDate()
+  const today = useToday()
   const currentWeek = workloadWeekStart(today)
   const weekParam = params.get('week')
   const first = weekParam && isIsoDate(weekParam) ? workloadWeekStart(weekParam) : currentWeek

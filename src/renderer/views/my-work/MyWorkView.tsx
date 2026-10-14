@@ -14,7 +14,6 @@ import type {
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
-import { todayIsoDate } from '@shared/dates'
 import {
   MY_WORK_COLUMN_IDS,
   MY_WORK_COMPARERS,
@@ -33,6 +32,7 @@ import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useAllProjectColumns, useStatusLabelFor } from '../../context/ColumnsContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
+import { useToday } from '../../hooks/useToday'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { homePath, myWorkPath, taskPath, timesheetPath, workloadPath } from '../../navigation/paths'
@@ -179,6 +179,7 @@ export function MyWorkView() {
           (condition) => !PROJECT_FIELDS.includes(condition.field)
         )
       }
+  const today = useToday()
   const words = useSettled(query.trim(), SEARCH_DELAY_MS)
   const asked = {
     personId: personId ?? '',
@@ -186,7 +187,7 @@ export function MyWorkView() {
     hideDone: settings.hideDone,
     query: words,
     filter: effectiveFilter(filter),
-    today: todayIsoDate()
+    today
   }
   const askedKey = JSON.stringify(asked)
   const work = useHomeFeed<AssignedTask[]>(

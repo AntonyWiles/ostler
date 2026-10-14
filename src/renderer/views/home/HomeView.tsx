@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { HomeTask, NeedsYouEntry, PlanningWorkItemStatus } from '@shared/nexus-api'
-import { daysFromToday, formatIsoDate, formatIsoDateShort, todayIsoDate } from '@shared/dates'
+import { daysFromToday, formatIsoDate, formatIsoDateShort } from '@shared/dates'
 import { taskStatusLabel } from '@shared/task-labels'
 import { visibleStatuses } from '@shared/board-columns'
 import { useAllProjectColumns } from '../../context/ColumnsContext'
@@ -10,6 +10,7 @@ import { usePeople } from '../../context/PeopleContext'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
+import { useToday } from '../../hooks/useToday'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import { myWorkPath, projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
@@ -48,7 +49,7 @@ export function HomeView() {
   const openSampleProject = useOpenSampleProject()
   const [creatingProject, setCreatingProject] = useState(false)
   const people = usePeople()
-  const today = todayIsoDate()
+  const today = useToday()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   const name = people.me?.name.split(/\s+/)[0]
