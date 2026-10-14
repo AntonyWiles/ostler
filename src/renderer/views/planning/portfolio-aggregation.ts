@@ -5,6 +5,7 @@ import type {
   PlanningReadinessReport,
   PlanningWorkItem
 } from '@shared/nexus-api'
+import { todayIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
 
@@ -64,7 +65,7 @@ export function derivePortfolioRisks(input: PortfolioProjectInput): PortfolioRis
   }
   // The milestone health rule: one whose linked work is all done is waiting to
   // be closed, not late, so it is not counted as overdue here either.
-  const today = new Date(now).toISOString().slice(0, 10)
+  const today = todayIsoDate(new Date(now))
   const overdue = input.milestones.filter((milestone) => {
     if (!milestoneOverdue(milestone, today)) return false
     const linked = input.workItems.filter((item) => item.milestoneId === milestone.id)

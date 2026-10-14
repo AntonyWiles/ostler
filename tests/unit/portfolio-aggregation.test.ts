@@ -118,6 +118,37 @@ describe('portfolio aggregation', () => {
     ])
   })
 
+  it('judges a milestone overdue by the local date, as the Milestones view does', () => {
+    const zone = process.env.TZ
+    process.env.TZ = 'Pacific/Tongatapu'
+    try {
+      // 20:00 UTC on 25 Aug is already 26 Aug in Tonga, so a milestone due on
+      // the 25th is overdue there.
+      const risks = derivePortfolioRisks(
+        base({
+          now: Date.parse('2026-08-25T20:00:00Z'),
+          milestones: [
+            {
+              id: 'm1',
+              projectId: 'p1',
+              goalId: null,
+              name: 'Release',
+              outcome: '',
+              targetDate: '2026-08-25',
+              successCriteria: [],
+              status: 'active',
+              createdAt: 1,
+              updatedAt: 1
+            }
+          ]
+        })
+      )
+      expect(risks.map((risk) => risk.code)).toContain('overdue-milestones')
+    } finally {
+      process.env.TZ = zone
+    }
+  })
+
   it('sums active sessions and workspace capacity without mutating project data', () => {
     const summary = aggregatePortfolio([
       base({

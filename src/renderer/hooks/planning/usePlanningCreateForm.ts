@@ -4,10 +4,11 @@ import type {
   PlanningPriority,
   PlanningWorkItemStatus
 } from '@shared/nexus-api'
+import { todayIsoDate } from '@shared/dates'
 
 export type CreateMode = 'goal' | 'milestone' | 'work-item' | 'decision' | null
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => todayIsoDate()
 
 /**
  * The create dialog's state: which kind of record it is creating, every
