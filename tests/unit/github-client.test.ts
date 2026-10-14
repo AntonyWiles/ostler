@@ -158,6 +158,21 @@ describe('GithubClient against recorded responses (R4.4)', () => {
     })
   })
 
+  it('reads a milestone named with digits by its name, and a number that names none as its number', async () => {
+    const { client: github, requests } = client({
+      '/repos/acme/site/milestones': { status: 200, body: [{ number: 7, title: '2025' }] },
+      '/repos/acme/site/issues': { status: 200, body: [] }
+    })
+    const query = { owner: 'acme', repo: 'site', state: 'open' as const, labels: [] }
+    await github.listIssues({ ...query, milestone: '2025' })
+    await github.listIssues({ ...query, milestone: '4' })
+    const milestones = requests
+      .map((request) => new URL(request.url))
+      .filter((url) => url.pathname.endsWith('/issues'))
+      .map((url) => url.searchParams.get('milestone'))
+    expect(milestones).toEqual(['7', '4'])
+  })
+
   it('refuses a milestone the repository does not have', async () => {
     const { client: github } = client({ '/repos/acme/site/milestones': { status: 200, body: [] } })
     await expect(

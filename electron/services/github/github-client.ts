@@ -117,10 +117,9 @@ export class GithubClient {
     return { issues, truncated: true }
   }
 
-  /** A milestone's number from its title (or the number itself). */
+  /** A milestone's number from its title, or the number itself when no title matches. */
   private async milestoneNumber(base: string, milestone: string): Promise<string> {
     const text = milestone.trim()
-    if (/^[1-9][0-9]{0,9}$/.test(text)) return text
     const params = new URLSearchParams({ state: 'all', per_page: String(PER_PAGE) })
     const list = await this.get(`${base}/milestones?${params.toString()}`)
     const found = Array.isArray(list)
@@ -131,9 +130,9 @@ export class GithubClient {
             entry.title.toLowerCase() === text.toLowerCase()
         )
       : undefined
-    if (!isRecord(found) || typeof found.number !== 'number')
-      throw new GithubError(t('errors:github.milestoneNotFound', { milestone: text }), 404)
-    return String(found.number)
+    if (isRecord(found) && typeof found.number === 'number') return String(found.number)
+    if (/^[1-9][0-9]{0,9}$/.test(text)) return text
+    throw new GithubError(t('errors:github.milestoneNotFound', { milestone: text }), 404)
   }
 
   private async get(path: string): Promise<unknown> {
