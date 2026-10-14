@@ -29,6 +29,7 @@ import { MAIN_CONTENT_ID, useRouteFocus } from './route-focus'
 import { SkipLink } from './SkipLink'
 import { useUpdateToast } from './useUpdateToast'
 import { useAppCommandChannel, useAppCommands } from './app-commands'
+import { useFlushOnQuitChannel } from './flush-on-quit'
 import './AppShell.css'
 
 /** Below this window width the sidebar collapses to icons by itself. */
@@ -182,6 +183,7 @@ function Shell() {
   const { setAppearance } = useAppearance()
   const importer = useImportDialog({ onImported: () => void refreshProjects() })
   useAppCommandChannel()
+  useFlushOnQuitChannel()
   useAppCommands({
     'new-project': () => setCreatingProject(true),
     // Outside a project, the import that can make a new project.

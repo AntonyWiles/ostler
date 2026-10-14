@@ -17,7 +17,8 @@ import { installSqlProfiler, writeSqlProfile } from './app/sql-profiler'
 import { DesktopIntegration } from './app/desktop/desktop'
 import { createQuitController } from './app/desktop/lifecycle'
 import { appIconPath } from './app/desktop/icons'
-import { registerDesktopHandlers } from './ipc/desktop-handlers'
+import { registerDesktopHandlers, registerEditFlushHandler } from './ipc/desktop-handlers'
+import { createEditFlusher } from './app/desktop/edit-flush'
 import {
   DatabaseTooNewError,
   MigrationBackupError,
@@ -70,8 +71,10 @@ let desktop: DesktopIntegration | null = null
  * Closing the window quits, or hides it to the tray with background mode on;
  * the services stop only on a real quit (P8.2).
  */
+const editFlusher = createEditFlusher()
 const quitController = createQuitController({
   backgroundMode: () => services?.configStore.get().desktop.backgroundMode ?? false,
+  flushEdits: () => editFlusher.flush(mainWindow),
   stopServices: async () => {
     desktop?.dispose()
     await (services?.stop() ?? Promise.resolve())
@@ -241,6 +244,7 @@ async function startApp(): Promise<void> {
   })
   const integration = desktop
   registerDesktopHandlers(integration)
+  registerEditFlushHandler(editFlusher)
   services.setDesktopHooks({
     inboxChanged: () => integration.inboxChanged(),
     projectsChanged: () => integration.projectsChanged(),

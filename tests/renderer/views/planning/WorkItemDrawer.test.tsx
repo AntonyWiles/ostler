@@ -18,6 +18,7 @@ import {
 import { installNexusApi } from '../../fixtures/nexus-api'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
+import { flushPendingEdits } from '@renderer/shell/flush-on-quit'
 
 let base: PlanningWorkspace
 
@@ -250,6 +251,35 @@ describe('Task drawer saves as you go', () => {
     // Nothing is left to send: the pause passes without another save.
     await wait(TYPING_PAUSE_MS + 50)
     expect(update).toHaveBeenCalledTimes(2)
+  })
+
+  it('quitting saves typing still waiting for its pause, and waits for it (R1.5)', async () => {
+    const task = makeWorkItem('a', { title: 'Task A' })
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const harness = await renderLiveDrawer(task, {
+      updatePlanningWorkItem: async (_id, patch) => {
+        await gate
+        return { ok: true, value: { ...task, ...patch } as PlanningWorkItem }
+      }
+    })
+
+    fireEvent.focus(description())
+    fireEvent.change(description(), { target: { value: 'Typed just before quitting' } })
+    expect(harness.update).not.toHaveBeenCalled()
+    let flushed = false
+    const flushing = act(() => flushPendingEdits().then(() => (flushed = true)))
+    await waitFor(() =>
+      expect(harness.update).toHaveBeenCalledWith('a', {
+        description: 'Typed just before quitting'
+      })
+    )
+    await wait(20)
+    expect(flushed).toBe(false)
+    release()
+    await flushing
+    expect(flushed).toBe(true)
+    expect(harness.update).toHaveBeenCalledTimes(1)
   })
 
   it('closing waits for a save that is in flight', async () => {

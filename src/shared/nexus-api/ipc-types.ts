@@ -618,11 +618,13 @@ export const IPC_CHANNELS = {
   ON_APP_COMMAND: 'nexus:on-app-command',
   ON_UPDATE_STATE: 'nexus:on-update-state',
   ON_TIME_CHANGE: 'nexus:on-time-change',
+  ON_FLUSH_EDITS: 'nexus:on-flush-edits',
 
   // Windows integration (P8.2)
   SET_MENU_CONTEXT: 'nexus:set-menu-context',
   POPUP_APP_MENU: 'nexus:popup-app-menu',
   GET_WINDOW_CHROME: 'nexus:get-window-chrome',
+  EDITS_FLUSHED: 'nexus:edits-flushed',
 
   // Performance (P9.1)
   APP_FIRST_SCREEN: 'nexus:app-first-screen'
@@ -1522,6 +1524,8 @@ export interface NexusAPI {
   popupAppMenu(position: { x: number; y: number }): Promise<Result<void>>
   /** Whether this window draws its own title bar (the setting applies when the window opens). */
   getWindowChrome(): Promise<Result<{ customTitleBar: boolean }>>
+  /** The window has saved the edits main asked for with `onFlushEdits` (R1.5). */
+  editsFlushed(requestId: number): Promise<Result<void>>
 
   // --- Performance (P9.1) ---
   /** The first screen (Home or a project view) has rendered: start-up work that waited may run. */
@@ -1661,6 +1665,11 @@ export interface NexusAPI {
   onUpdateState(callback: (state: UpdateState) => void): () => void
   /** A time entry or the timer changed, from any surface (R2.3). */
   onTimeChange(callback: (change: { projectId: string }) => void): () => void
+  /**
+   * Nexus is quitting: save edits still waiting for their pause, then answer
+   * with `editsFlushed(requestId)` (R1.5, D30).
+   */
+  onFlushEdits(callback: (requestId: number) => void): () => void
 
   // --- Values ---
   /**
