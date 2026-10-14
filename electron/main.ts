@@ -26,7 +26,7 @@ import {
 import { applyPendingRestore, backupsDirectory } from './services/backup-service'
 import { t } from '@shared/i18n'
 import { mcpStdioRequest } from './services/mcp/stdio-bridge'
-import { runMcpStdioLauncher } from './app/mcp-stdio'
+import { runMcpStdioLauncher, shareSecureStorageKey } from './app/mcp-stdio'
 
 performance.mark(PERF_MARKS.mainStart)
 installSqlProfiler()
@@ -56,10 +56,10 @@ const dataDir = resolveDataDir(process.env, app.getPath('appData'), process.argv
 if (!mcpStdio) fs.mkdirSync(dataDir, { recursive: true })
 // Chromium writes its own state into userData, safeStorage's key among it:
 // the launcher keeps that out of the data folder the running Nexus owns.
-app.setPath(
-  'userData',
-  mcpStdio ? join(app.getPath('temp'), `${BRAND.dataFolderName}-mcp`) : dataDir
-)
+// It gets a copy of the data folder's key file, so it opens the encrypted token.
+const launcherUserData = join(app.getPath('temp'), `${BRAND.dataFolderName}-mcp`)
+if (mcpStdio) shareSecureStorageKey(dataDir, launcherUserData)
+app.setPath('userData', mcpStdio ? launcherUserData : dataDir)
 const isPrimaryInstance = mcpStdio === null && app.requestSingleInstanceLock()
 
 let services: AppServices | null = null

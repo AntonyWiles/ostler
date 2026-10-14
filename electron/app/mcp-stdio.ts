@@ -1,8 +1,10 @@
 import { app } from 'electron'
-import { createReadStream } from 'fs'
+import { copyFileSync, createReadStream, mkdirSync } from 'fs'
+import { join } from 'path'
 import type { McpStdioLaunch } from '@shared/agent-prompts'
 import { MCP_STDIO_FLAG, readBridgeTarget, runStdioBridge } from '../services/mcp/stdio-bridge'
 import { USER_DATA_ARGUMENT } from './data-dir'
+import { decryptApiKey } from '../safe-storage'
 
 /**
  * How an MCP client starts this executable as a project's launcher. It must
@@ -26,6 +28,28 @@ export function mcpStdioLaunch(projectId: string, dataDir: string): McpStdioLaun
 }
 
 /**
+ * The file in which Chromium keeps the key safeStorage encrypts with (itself
+ * protected by Windows for the signed-in user).
+ */
+const LOCAL_STATE = 'Local State'
+
+/**
+ * Gives the launcher's own userData folder (kept apart from the data folder
+ * the running Nexus owns) a copy of the data folder's key file, so safeStorage
+ * opens the tokens Nexus encrypted there. Called before the app is ready,
+ * which is when Chromium reads it. A data folder without one has no
+ * encrypted token to open.
+ */
+export function shareSecureStorageKey(dataDir: string, launcherUserData: string): void {
+  try {
+    mkdirSync(launcherUserData, { recursive: true })
+    copyFileSync(join(dataDir, LOCAL_STATE), join(launcherUserData, LOCAL_STATE))
+  } catch {
+    // Nothing to share yet: the token check says what is missing.
+  }
+}
+
+/**
  * The stdio launcher's process (D39): main.ts calls this instead of starting
  * Nexus when the arguments carry `--mcp-stdio`. It takes no single-instance
  * lock, opens no window, starts no service and never touches the database;
@@ -45,17 +69,23 @@ export function runMcpStdioLauncher(
     return
   }
   const exit = (code: number) => process.stdout.write('', () => app.exit(code))
-  runStdioBridge({
-    // Electron's process.stdin ends at once in the main process; the pipe a
-    // client starts it with is still descriptor 0, so read that.
-    input: createReadStream('', { fd: 0 }),
-    output: process.stdout,
-    target: () => readBridgeTarget(dataDir, request.projectId)
-  }).then(
-    () => exit(0),
-    (error: unknown) => {
-      console.error('MCP launcher failed:', error)
-      exit(1)
-    }
-  )
+  // safeStorage opens the stored token only once the app is ready.
+  app
+    .whenReady()
+    .then(() =>
+      runStdioBridge({
+        // Electron's process.stdin ends at once in the main process; the pipe a
+        // client starts it with is still descriptor 0, so read that.
+        input: createReadStream('', { fd: 0 }),
+        output: process.stdout,
+        target: () => readBridgeTarget(dataDir, request.projectId, decryptApiKey)
+      })
+    )
+    .then(
+      () => exit(0),
+      (error: unknown) => {
+        console.error('MCP launcher failed:', error)
+        exit(1)
+      }
+    )
 }

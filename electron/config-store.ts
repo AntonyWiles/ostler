@@ -30,7 +30,12 @@ import {
   type DensitySetting,
   type AccentSetting
 } from '@shared/nexus-api'
-import { encryptApiKey, decryptApiKey } from './safe-storage'
+import {
+  encryptApiKey,
+  decryptApiKey,
+  isEncryptedSecret,
+  isEncryptionAvailable
+} from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
 import { parseAgentSetup } from '@shared/workspace-setup'
@@ -92,6 +97,9 @@ function deepMerge<T = unknown>(target: unknown, source: unknown): T {
  * keep existing users' behaviour, add a migration that writes their current
  * effective value, rather than changing `DEFAULT_CONFIG` alone.
  */
+/** A project's secrets in config.json: encrypted on disk, plain in memory. */
+const PROJECT_TOKEN_FIELDS = ['harnessToken', 'automationToken'] as const
+
 export interface ConfigMigration {
   version: number
   name: string
@@ -365,6 +373,26 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (typeof project.githubRepository !== 'string') project.githubRepository = ''
       }
     }
+  },
+  {
+    // Harness and automation tokens are encrypted at rest, like AI keys. A
+    // token already encrypted is left alone. Without secure storage a plain
+    // token stays as it is, and loading then drops it as it does an AI key
+    // it cannot open.
+    version: 19,
+    name: 'encrypt-project-tokens',
+    up: (config) => {
+      if (!Array.isArray(config.projects) || !isEncryptionAvailable()) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        for (const field of PROJECT_TOKEN_FIELDS) {
+          const value = project[field]
+          if (typeof value === 'string' && value !== '' && !isEncryptedSecret(value)) {
+            project[field] = encryptApiKey(value)
+          }
+        }
+      }
+    }
   }
 ]
 
@@ -465,6 +493,25 @@ export class ConfigStore {
         } catch (error) {
           console.error('Stored GitHub token could not be decrypted; continuing without it:', error)
           parsed.github.token = ''
+        }
+      }
+
+      // The same rule for each project's harness and automation tokens: a token
+      // that cannot be opened is dropped, and a new harness token is made below.
+      if (Array.isArray(parsed.projects)) {
+        for (const project of parsed.projects) {
+          if (!isRecord(project)) continue
+          for (const field of PROJECT_TOKEN_FIELDS) {
+            const value = project[field]
+            if (typeof value !== 'string' || value === '') continue
+            try {
+              project[field] = decryptApiKey(value)
+            } catch (error) {
+              console.error(`Stored ${field} could not be decrypted; continuing without it:`, error)
+              delete project[field]
+              needsSave = true
+            }
+          }
         }
       }
 
@@ -582,6 +629,18 @@ export class ConfigStore {
       }
       if (configToSave.github?.token) {
         configToSave.github.token = encryptApiKey(configToSave.github.token)
+      }
+      // Project tokens too. Without secure storage they are never written in
+      // plain text: they last until Nexus closes, and the harness token is
+      // made afresh on the next start.
+      const canEncrypt = isEncryptionAvailable()
+      for (const project of configToSave.projects ?? []) {
+        for (const field of PROJECT_TOKEN_FIELDS) {
+          const value = project[field]
+          if (!value) continue
+          if (canEncrypt) project[field] = encryptApiKey(value)
+          else delete project[field]
+        }
       }
 
       const tempPath = `${this.configPath}.${randomBytes(6).toString('hex')}.tmp`

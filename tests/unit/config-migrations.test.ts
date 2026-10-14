@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // key survives a config upgrade byte for byte and still decrypts.
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
+  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
   encryptApiKey: (key: string) =>
     key ? `nexus-secure:v1:${Buffer.from(key).toString('base64')}` : key,
   decryptApiKey: (value: string) => {
@@ -821,6 +822,64 @@ describe('config migrations', () => {
       ).toThrow()
       store.updateProject('p1', { githubRepository: '' })
       expect(store.getProjects()[0].githubRepository).toBe('')
+    })
+  })
+
+  describe('encrypted project tokens (version 19)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 19)!
+    const sealed = (token: string) => `nexus-secure:v1:${Buffer.from(token).toString('base64')}`
+
+    it('encrypts plain tokens, once', () => {
+      const raw: Record<string, unknown> = {
+        projects: [
+          { id: 'a', harnessToken: 'harness-a', automationToken: 'automation-a' },
+          { id: 'b', harnessToken: sealed('harness-b') },
+          'junk'
+        ]
+      }
+      migration().up(raw, { newInstall: false })
+      const once = JSON.parse(JSON.stringify(raw))
+      expect(raw.projects).toEqual([
+        { id: 'a', harnessToken: sealed('harness-a'), automationToken: sealed('automation-a') },
+        { id: 'b', harnessToken: sealed('harness-b') },
+        'junk'
+      ])
+      migration().up(raw, { newInstall: false })
+      expect(raw).toEqual(once)
+    })
+
+    it('upgrades a version 18 config on load, and every token keeps working', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 18,
+          projects: [
+            {
+              id: 'p1',
+              name: 'Site',
+              path: null,
+              harnessToken: 'harness-1',
+              automationToken: 'automation-1'
+            }
+          ]
+        })
+      )
+      const store = new ConfigStore(configPath)
+      expect(store.getProjects()[0]).toMatchObject({
+        harnessToken: 'harness-1',
+        automationToken: 'automation-1'
+      })
+      const text = fs.readFileSync(configPath, 'utf-8')
+      expect(text).not.toContain('harness-1')
+      expect(text).not.toContain('automation-1')
+      expect(onDisk().projects[0]).toMatchObject({
+        harnessToken: sealed('harness-1'),
+        automationToken: sealed('automation-1')
+      })
+      expect(new ConfigStore(configPath).getProjects()[0]).toMatchObject({
+        harnessToken: 'harness-1',
+        automationToken: 'automation-1'
+      })
     })
   })
 })
