@@ -485,6 +485,19 @@ describe('PlanningService rules', () => {
     expect(service.listMilestones('p1')).toHaveLength(0)
   })
 
+  it('refuses to restore a deleted rule whose milestone is gone', () => {
+    const milestone = service.createMilestone('p1', { name: 'Gone' })
+    const planIt = rule({
+      name: 'Plan it',
+      trigger: { kind: 'statusChanged', to: 'ready' },
+      actions: [{ kind: 'setMilestone', milestoneId: milestone.id }]
+    })
+    const deletion = service.rules.delete(planIt.id)
+    service.deleteMilestone(milestone.id)
+    expect(() => service.rules.restore(deletion)).toThrow()
+    expect(service.rules.list('p1')).toHaveLength(0)
+  })
+
   it('undoing a person’s change undoes what the rules did because of it', () => {
     rule({
       name: 'Escalate',

@@ -204,6 +204,7 @@ export class PlanningRules {
     if (count >= MAX_RULES_PER_PROJECT)
       throw new Refusal(t('errors:planningRules.tooMany', { max: MAX_RULES_PER_PROJECT }))
     const definition = parseRuleDefinition(saved)
+    this.checkReferences(saved.projectId, definition.conditions, definition.actions)
     const rule: PlanningRule = {
       ...definition,
       id: saved.id,
