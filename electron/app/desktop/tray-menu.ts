@@ -71,8 +71,12 @@ export function buildTrayMenu(state: TrayMenuState): TrayMenuItem[] {
   ]
 }
 
-/** A task title short enough for a menu item. */
+/**
+ * A task title short enough for a menu item, with each "&" doubled: Windows
+ * reads a single "&" in a menu label as the next letter's access key and hides it.
+ */
 function shortTitle(title: string): string {
   const clean = title.replace(/\s+/g, ' ').trim()
-  return clean.length > 40 ? `${clean.slice(0, 39)}…` : clean
+  const short = clean.length > 40 ? `${clean.slice(0, 39)}…` : clean
+  return short.replace(/&/g, '&&')
 }

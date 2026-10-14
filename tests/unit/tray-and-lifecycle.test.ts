@@ -20,6 +20,17 @@ describe('buildTrayMenu', () => {
     expect(labels(items)[1]).toBe('—')
   })
 
+  it('doubles "&" in the task title, so Windows shows it rather than an access key', () => {
+    const items = buildTrayMenu({
+      unread: 0,
+      aiOn: false,
+      remindersPausedUntil: null,
+      time,
+      timerTask: 'Q&A with R&D'
+    })
+    expect(labels(items)[0]).toBe('Stop timer: Q&&A with R&&D')
+  })
+
   it('holds Open, Quick add, Inbox with its count, Pause reminders, Stop all AI and Quit', () => {
     expect(
       labels(buildTrayMenu({ unread: 3, aiOn: true, remindersPausedUntil: null, time }))
