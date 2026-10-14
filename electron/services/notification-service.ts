@@ -19,6 +19,9 @@ const UNLIMITED: readonly NotificationType[] = [
   'rule'
 ]
 
+/** How many unclicked notifications are held so their clicks still arrive. */
+const CLICKABLE_HELD = 50
+
 /** What a notification click opens, and the icon it shows (P8.2). */
 export interface NotificationShell {
   /** Opens the target through the deep-link route: focuses the window and navigates. */
@@ -30,6 +33,14 @@ export interface NotificationShell {
 export class NotificationService {
   private lastNotificationTime: Map<NotificationType, number> = new Map()
   private shell: NotificationShell | null = null
+  /**
+   * Notifications that can still be clicked. On Windows a notification
+   * Electron has garbage collected no longer fires `click` (see
+   * `Notification.handleActivation` in Electron's docs), and one that timed
+   * out can still be clicked in the notification centre, so the latest are
+   * held until clicked.
+   */
+  private readonly clickable = new Set<Notification>()
 
   constructor(
     private getConfig: () => NexusConfig,
@@ -70,7 +81,14 @@ export class NotificationService {
         body,
         ...(this.shell?.icon ? { icon: this.shell.icon } : {})
       })
+      this.clickable.add(notification)
+      if (this.clickable.size > CLICKABLE_HELD) {
+        this.clickable.delete(this.clickable.values().next().value as Notification)
+      }
+      const release = () => this.clickable.delete(notification)
+      notification.on('failed', release)
       notification.on('click', () => {
+        release()
         if (this.shell) {
           this.shell.open(opens)
           return

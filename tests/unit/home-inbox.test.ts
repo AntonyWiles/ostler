@@ -8,8 +8,11 @@ const shown: { title: string; body: string }[] = []
 vi.mock('electron', () => ({
   Notification: class {
     static isSupported = () => true
+    readonly handlers = new Map<string, () => void>()
     constructor(private readonly options: { title: string; body: string }) {}
-    on() {}
+    on(event: string, handler: () => void) {
+      this.handlers.set(event, handler)
+    }
     show() {
       shown.push(this.options)
     }
@@ -282,5 +285,22 @@ describe('the notification gate', () => {
     service.notify('reminder', 'Due today · Website', 'One', 'p1')
     service.notify('reminder', 'Due today · Website', 'Two', 'p1')
     expect(shown.map((entry) => entry.body)).toEqual(['One', 'Two'])
+  })
+
+  it('holds each notification until it is clicked, so Windows cannot collect it and lose the click', () => {
+    const service = new NotificationService(() => config({}), {
+      isDestroyed: () => false,
+      webContents: { isDestroyed: () => false, send: () => {} }
+    } as never)
+    const opened: unknown[] = []
+    service.setShell({ open: (target) => opened.push(target) })
+    service.notify('reminder', 'Due today · Website', 'One', 'p1')
+    const held = (service as unknown as { clickable: Set<{ handlers: Map<string, () => void> }> })
+      .clickable
+    expect(held.size).toBe(1)
+    const [notification] = held
+    notification.handlers.get('click')?.()
+    expect(opened).toEqual([{ kind: 'project', projectId: 'p1', view: 'overview' }])
+    expect(held.size).toBe(0)
   })
 })
