@@ -541,8 +541,8 @@ export function MyWorkView() {
         ? t('views:myWork.archivedPerson', { name: entry.name })
         : entry.name
   }))
-  const isFiltered =
-    settings.filter.conditions.length > 0 || query.trim() !== '' || projectId !== null
+  // The conditions the list was asked for: not the ones dropped with "All projects".
+  const isFiltered = asked.filter.conditions.length > 0 || query.trim() !== '' || projectId !== null
 
   const toolbar = (
     <Toolbar

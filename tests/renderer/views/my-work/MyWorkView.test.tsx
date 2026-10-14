@@ -277,6 +277,29 @@ describe('MyWorkView (R3.1)', () => {
     expect(within(picker).queryByRole('option', { name: 'Olga (archived)' })).toBeNull()
   })
 
+  it('says nothing is assigned, not "no match", when only project filters remain under All projects', async () => {
+    localStorage.setItem(
+      MY_WORK_SETTINGS_KEY,
+      JSON.stringify({
+        projectId: null,
+        filter: {
+          match: 'all',
+          conditions: [{ field: 'labels', op: 'hasAny', value: ['web'] }]
+        }
+      })
+    )
+    const asked: AssignedTasksQuery[] = []
+    renderView({
+      getAssignedTasks: async (query) => {
+        asked.push(query)
+        return { ok: true, value: [] }
+      }
+    })
+    expect(await screen.findByText('Nothing assigned')).toBeInTheDocument()
+    expect(screen.queryByText('No tasks match')).toBeNull()
+    expect(asked[0].filter.conditions).toEqual([])
+  })
+
   it('offers milestone and label filters only once one project is chosen', async () => {
     renderView({
       getAssignedTasks: async () => ({ ok: true, value: [task('Write copy')] }),
