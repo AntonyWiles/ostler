@@ -1837,6 +1837,13 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       error: 'Person not found'
     })
     expect(await call('PATCH', `/people/${id}`, {})).toMatchObject({ status: 400 })
+    // A refused part keeps the whole edit out: Me cannot be archived, so the rename is not saved.
+    expect(await call('PATCH', `/people/${id}`, { name: 'Renamed', archived: true })).toMatchObject(
+      { status: 400 }
+    )
+    expect((await call<{ name: string }>('GET', '/people')).value).toMatchObject([
+      { name: 'Alex Kim' }
+    ])
   })
 
   it('reads and sets weekly capacity and working days through /people (R3.2)', async () => {

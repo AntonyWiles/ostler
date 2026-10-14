@@ -3126,12 +3126,8 @@ export class AutomationHttpServer {
         throw new Refusal('archived must be true or false')
       if (isMe !== undefined && isMe !== true)
         throw new Refusal('isMe can only be true: make someone else you to change it')
-      people.get(id)
-      if (Object.values(edits).some((field) => field !== undefined))
-        value = people.update(id, edits as UpdatePersonInput)
-      if (archived === true) value = people.archive(id)
-      if (archived === false) value = people.unarchive(id)
-      if (isMe === true) value = people.setMe(id)
+      const edited = Object.values(edits).some((field) => field !== undefined)
+      value = people.change(id, edited ? (edits as UpdatePersonInput) : null, { archived, isMe })
     } else {
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     }

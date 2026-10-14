@@ -114,6 +114,25 @@ export class PeopleService {
   }
 
   /**
+   * Edits, archives or unarchives, and makes Me in one step, all or nothing:
+   * a refused part leaves the person as they were.
+   */
+  change(
+    id: string,
+    edits: UpdatePersonInput | null,
+    options: { archived?: boolean; isMe?: boolean }
+  ): Person {
+    return this.db.transaction(() => {
+      let person = this.require(id)
+      if (edits) person = this.update(id, edits)
+      if (options.archived === true) person = this.archive(id)
+      if (options.archived === false) person = this.unarchive(id)
+      if (options.isMe === true) person = this.setMe(id)
+      return person
+    })()
+  }
+
+  /**
    * At start-up: makes sure someone is Me, named after the Windows user when
    * nobody is yet. P8.1 asks for a name on first run instead.
    */
