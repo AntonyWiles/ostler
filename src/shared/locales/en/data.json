@@ -264,7 +264,8 @@
     "timeStartInvalid": "{{path}}.startedAt must be a date and time",
     "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week",
     "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address",
-    "mustCount": "{{path}} must be a whole number of 0 or more"
+    "mustCount": "{{path}} must be a whole number of 0 or more",
+    "ruleInvalid": "{{path}}: {{reason}}"
   },
   "calendarFile": {
     "project": "Project: {{name}}",

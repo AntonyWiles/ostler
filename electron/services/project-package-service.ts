@@ -35,6 +35,7 @@ import {
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
+  type PackageRule,
   type PackageTask,
   type PackageTimeEntry,
   type PackageGithubLink,
@@ -51,6 +52,7 @@ import { insertLibraryTextItem } from './library-service'
 import { deleteProjectRows } from './project-removal-service'
 import { writeProjectArchive } from './project-archive'
 import { t } from '@shared/i18n'
+import { swapRuleRefs } from '@shared/planning/rule-refs'
 
 /** A saved template's id: the name of its file in `<dataDir>/templates/`. */
 const SAVED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -438,6 +440,39 @@ export class ProjectPackageService {
     // The Board's columns (R2.4), after the tasks: a column a task landed in stays shown.
     if (pkg.columns) planning.columns.adopt(projectId, pkg.columns, { agentsLocked })
 
+    // Rules (R6.2) come with an exported project, never with a template. One
+    // naming a person, milestone or field the file doesn't carry is left out.
+    if (withTimeEntries && pkg.rules && pkg.rules.length > 0) {
+      for (const rule of pkg.rules) {
+        const swapped = swapRuleRefs(rule, {
+          person: (ref) => personIds.get(ref),
+          milestone: (ref) => milestoneIds.get(ref),
+          field: (ref, value) => {
+            const field = fieldIds.get(ref)
+            if (!field) return undefined
+            const option = (optionRef: string) => optionIds.get(`${ref}/${optionRef}`)
+            if (field.type === 'choice') {
+              const id = option(String(value))
+              return id ? { fieldId: field.id, value: id } : undefined
+            }
+            if (field.type === 'choices' && Array.isArray(value)) {
+              const ids = value.map((entry) => option(String(entry)))
+              return ids.every((id) => id !== undefined)
+                ? { fieldId: field.id, value: ids as string[] }
+                : undefined
+            }
+            return { fieldId: field.id, value }
+          }
+        })
+        if (!swapped) continue
+        try {
+          planning.rules.create(projectId, { ...rule, ...swapped })
+        } catch {
+          // A rule the project can't take (its limit, say) is left out like a missing ref.
+        }
+      }
+    }
+
     // Documents and images are files beside the package: the importer adds them afterwards.
     const libraryRepository = new LibraryRepository(planning.database)
     for (const item of pkg.library.filter((entry) => PACKAGE_TEXT_KINDS.includes(entry.kind))) {
@@ -706,6 +741,36 @@ export class ProjectPackageService {
           .filter((link) => taskRefs.has(link.workItemId))
           .map((link) => ({ taskRef: taskRefs.get(link.workItemId)!, url: link.url }))
 
+    // Rules (R6.2); a template carries none. One naming something the file
+    // leaves out (people, milestones) is left out too.
+    const rules: PackageRule[] = template
+      ? []
+      : planning.rules.list(projectId).flatMap((rule) => {
+          const swapped = swapRuleRefs(rule, {
+            person: (id) => personRef(id) ?? undefined,
+            milestone: (id) => milestoneRefs.get(id),
+            field: (fieldId, value) => {
+              const ref = fieldRefs.get(fieldId)
+              const field = fieldDefs.get(fieldId)
+              if (!ref || !field) return undefined
+              if (field.type === 'choice') {
+                const optionRef = optionRefs.get(String(value))
+                return optionRef ? { fieldId: ref, value: optionRef } : undefined
+              }
+              if (field.type === 'choices' && Array.isArray(value)) {
+                const refs = value.map((id) => optionRefs.get(String(id)))
+                return refs.every((entry) => entry !== undefined)
+                  ? { fieldId: ref, value: refs as string[] }
+                  : undefined
+              }
+              return { fieldId: ref, value }
+            }
+          })
+          return swapped
+            ? [{ name: rule.name, enabled: rule.enabled, trigger: rule.trigger, ...swapped }]
+            : []
+        })
+
     const peopleRepository = new PeopleRepository(db)
     const people = [...personRefs.entries()].flatMap(([id, ref]) => {
       const person = peopleRepository.get(id)
@@ -807,6 +872,7 @@ export class ProjectPackageService {
       goals,
       milestones,
       ...(iterations.length > 0 ? { iterations } : {}),
+      ...(rules.length > 0 ? { rules } : {}),
       tasks,
       decisions,
       comments,
