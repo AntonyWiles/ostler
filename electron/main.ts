@@ -17,7 +17,8 @@ import { installSqlProfiler, writeSqlProfile } from './app/sql-profiler'
 import { DesktopIntegration } from './app/desktop/desktop'
 import { createQuitController } from './app/desktop/lifecycle'
 import { appIconPath } from './app/desktop/icons'
-import { registerDesktopHandlers } from './ipc/desktop-handlers'
+import { registerDesktopHandlers, registerEditFlushHandler } from './ipc/desktop-handlers'
+import { createEditFlusher } from './app/desktop/edit-flush'
 import {
   DatabaseTooNewError,
   MigrationBackupError,
@@ -26,7 +27,7 @@ import {
 import { applyPendingRestore, backupsDirectory } from './services/backup-service'
 import { t } from '@shared/i18n'
 import { mcpStdioRequest } from './services/mcp/stdio-bridge'
-import { runMcpStdioLauncher } from './app/mcp-stdio'
+import { runMcpStdioLauncher, shareSecureStorageKey } from './app/mcp-stdio'
 
 performance.mark(PERF_MARKS.mainStart)
 installSqlProfiler()
@@ -56,10 +57,10 @@ const dataDir = resolveDataDir(process.env, app.getPath('appData'), process.argv
 if (!mcpStdio) fs.mkdirSync(dataDir, { recursive: true })
 // Chromium writes its own state into userData, safeStorage's key among it:
 // the launcher keeps that out of the data folder the running Nexus owns.
-app.setPath(
-  'userData',
-  mcpStdio ? join(app.getPath('temp'), `${BRAND.dataFolderName}-mcp`) : dataDir
-)
+// It gets a copy of the data folder's key file, so it opens the encrypted token.
+const launcherUserData = join(app.getPath('temp'), `${BRAND.dataFolderName}-mcp`)
+if (mcpStdio) shareSecureStorageKey(dataDir, launcherUserData)
+app.setPath('userData', mcpStdio ? launcherUserData : dataDir)
 const isPrimaryInstance = mcpStdio === null && app.requestSingleInstanceLock()
 
 let services: AppServices | null = null
@@ -70,8 +71,10 @@ let desktop: DesktopIntegration | null = null
  * Closing the window quits, or hides it to the tray with background mode on;
  * the services stop only on a real quit (P8.2).
  */
+const editFlusher = createEditFlusher()
 const quitController = createQuitController({
   backgroundMode: () => services?.configStore.get().desktop.backgroundMode ?? false,
+  flushEdits: () => editFlusher.flush(mainWindow),
   stopServices: async () => {
     desktop?.dispose()
     await (services?.stop() ?? Promise.resolve())
@@ -241,6 +244,7 @@ async function startApp(): Promise<void> {
   })
   const integration = desktop
   registerDesktopHandlers(integration)
+  registerEditFlushHandler(editFlusher)
   services.setDesktopHooks({
     inboxChanged: () => integration.inboxChanged(),
     projectsChanged: () => integration.projectsChanged(),

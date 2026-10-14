@@ -1,5 +1,6 @@
 import { IPC_CHANNELS, normalizeMenuContext } from '@shared/nexus-api'
 import type { DesktopIntegration } from '../app/desktop/desktop'
+import type { EditFlusher } from '../app/desktop/edit-flush'
 import { handleIpc } from './handle-ipc'
 
 /**
@@ -21,4 +22,11 @@ export function registerDesktopHandlers(desktop: DesktopIntegration): void {
   handleIpc(IPC_CHANNELS.GET_WINDOW_CHROME, () => ({
     customTitleBar: desktop.usesCustomTitleBar
   }))
+}
+
+/** The window's answer when it has saved its edits on quit (R1.5). */
+export function registerEditFlushHandler(flusher: EditFlusher): void {
+  handleIpc(IPC_CHANNELS.EDITS_FLUSHED, (_event, requestId: unknown) => {
+    flusher.acknowledge(requestId)
+  })
 }

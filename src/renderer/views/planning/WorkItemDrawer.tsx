@@ -41,6 +41,7 @@ import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
 import './WorkItemDrawer.css'
+import { useFlushOnQuit } from '../../shell/flush-on-quit'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
 
@@ -87,6 +88,12 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
     answer: (choice: FailedSaveChoice) => void
   } | null>(null)
   const asking = useRef(false)
+
+  // Quitting Nexus saves typing still waiting for its pause (R1.5).
+  useFlushOnQuit(async () => {
+    ws.flushEdits()
+    await ws.waitForSaves()
+  })
 
   /**
    * Leaves the drawer once its edits are saved: typing still in progress saves

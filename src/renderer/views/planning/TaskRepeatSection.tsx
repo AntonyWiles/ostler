@@ -261,9 +261,8 @@ function RepeatDialog({
 }) {
   const anchor = item.targetDate && isIsoDate(item.targetDate) ? item.targetDate : todayIsoDate()
   const anchorDay = Number(anchor.slice(8, 10))
-  const [preset, setPreset] = useState<Preset>(
-    presetOf(current?.rule) === 'none' ? 'weekly' : presetOf(current?.rule)
-  )
+  // A task that does not repeat opens on "Does not repeat"; one that does, on its own rule.
+  const [preset, setPreset] = useState<Preset>(presetOf(current?.rule))
   const [weekdays, setWeekdays] = useState<number[]>(current?.rule.weekdays ?? [isoWeekday(anchor)])
   const [monthDay, setMonthDay] = useState<number | null>(current?.rule.monthDay ?? anchorDay)
   const [interval, setEvery] = useState<number | null>(current?.rule.interval ?? 2)

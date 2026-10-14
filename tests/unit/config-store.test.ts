@@ -216,6 +216,45 @@ describe('config-store.ts', () => {
     expect(fs.readFileSync(configFilePath, 'utf8')).not.toContain(rawKey)
   })
 
+  it('never writes a project token in plain text when secure storage is unavailable', () => {
+    if (isEncryptionAvailable()) return
+    const store = new ConfigStore(configFilePath)
+    const project = store.registerProject({ folder: null, name: 'Project' })
+    const { harnessToken, automationToken } = store.generateAutomationToken(project.id)
+    expect(harnessToken).toBeTruthy()
+    expect(automationToken).toBeTruthy()
+    const text = fs.readFileSync(configFilePath, 'utf8')
+    expect(text).not.toContain(harnessToken)
+    expect(text).not.toContain(automationToken!)
+
+    // They last until Nexus closes; the next start makes a new harness token.
+    const reloaded = new ConfigStore(configFilePath).getProjects()[0]
+    expect(reloaded.harnessToken).toBeTruthy()
+    expect(reloaded.harnessToken).not.toBe(harnessToken)
+    expect(reloaded.automationToken).toBeUndefined()
+  })
+
+  it('drops a stored project token it cannot decrypt, as it does an API key', () => {
+    if (isEncryptionAvailable()) return
+    fs.writeFileSync(
+      configFilePath,
+      JSON.stringify({
+        projects: [
+          {
+            id: 'p1',
+            name: 'Project',
+            path: null,
+            harnessToken: 'nexus-secure:v1:AAAA',
+            automationToken: 'nexus-secure:v1:BBBB'
+          }
+        ]
+      })
+    )
+    const project = new ConfigStore(configFilePath).getProjects()[0]
+    expect(project.harnessToken).toMatch(/^[0-9a-f]{48}$/)
+    expect(project.automationToken).toBeUndefined()
+  })
+
   it('tells its listener about every change to the project list or a project', () => {
     const store = new ConfigStore(configFilePath)
     const changed: string[] = []

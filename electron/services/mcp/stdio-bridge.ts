@@ -10,7 +10,9 @@ import { BRAND } from '@shared/brand'
  * each message to the running Nexus's endpoint, so the token never goes into
  * the client's configuration. It opens no window, takes no lock, starts no
  * service and never opens the database: it reads `config.json` and nothing
- * else. Nothing here imports Electron, so the tests run it as it is.
+ * else. The token is stored encrypted, so the caller passes the one function
+ * that opens it (`decryptApiKey` in the launcher). Nothing here imports
+ * Electron, so the tests run it as it is.
  */
 
 export const MCP_STDIO_FLAG = '--mcp-stdio'
@@ -39,9 +41,13 @@ export type BridgeTarget = { url: string; token: string } | { error: string }
 /**
  * Reads the port and the project's token from `<dataDir>/config.json` as it
  * is now, so turning the API on, or a new token, works without restarting
- * the client.
+ * the client. `openSecret` decrypts the stored token, and throws when it cannot.
  */
-export function readBridgeTarget(dataDir: string, projectId: string): BridgeTarget {
+export function readBridgeTarget(
+  dataDir: string,
+  projectId: string,
+  openSecret: (stored: string) => string
+): BridgeTarget {
   let config: {
     automationApi?: { enabled?: unknown; port?: unknown }
     projects?: Array<{ id?: unknown; automationToken?: unknown }>
@@ -62,9 +68,17 @@ export function readBridgeTarget(dataDir: string, projectId: string): BridgeTarg
     return {
       error: `The project has no automation token. Create one in ${BRAND.name}: Settings › Connections.`
     }
+  let token: string
+  try {
+    token = openSecret(project.automationToken)
+  } catch {
+    return {
+      error: `The project's automation token could not be decrypted on this computer. Create a new one in ${BRAND.name}: Settings � Connections.`
+    }
+  }
   return {
     url: `http://127.0.0.1:${api.port}/automation/${encodeURIComponent(projectId)}/mcp`,
-    token: project.automationToken
+    token
   }
 }
 

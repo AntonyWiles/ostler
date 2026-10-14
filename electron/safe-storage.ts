@@ -15,7 +15,14 @@ export function isEncryptionAvailable(): boolean {
 const ENCRYPTED_PREFIX = 'nexus-secure:v1:'
 const MAX_ENCRYPTION_LAYERS = 32
 
-/** Encrypts an API key. Plaintext persistence is intentionally unsupported. */
+/** Whether a stored value is already a Nexus encrypted credential (not plain text). */
+export function isEncryptedSecret(value: string): boolean {
+  return value.startsWith(ENCRYPTED_PREFIX)
+}
+
+/**
+ * Encrypts a secret for config.json: an API key, the GitHub token, or a
+ * project's harness or automation token. Plaintext persistence is intentionally unsupported. */
 export function encryptApiKey(key: string): string {
   if (!key) return key
   if (!isEncryptionAvailable()) {
@@ -24,7 +31,7 @@ export function encryptApiKey(key: string): string {
   return `${ENCRYPTED_PREFIX}${safeStorage.encryptString(key).toString('base64')}`
 }
 
-/** Decrypts an API key; plaintext and unavailable secure storage are errors. */
+/** Decrypts a secret written by `encryptApiKey`; plaintext and unavailable secure storage are errors. */
 export function decryptApiKey(encrypted: string): string {
   if (!encrypted) return encrypted
   if (!isEncryptionAvailable()) {

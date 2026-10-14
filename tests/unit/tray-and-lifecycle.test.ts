@@ -68,8 +68,14 @@ function fakeApp(backgroundMode: boolean) {
       exited = true
     }
   }
+  /** Whether the window was still open each time main asked it to save its edits. */
+  const flushes: boolean[] = []
   const controller = createQuitController({
     backgroundMode: () => backgroundMode,
+    flushEdits: async () => {
+      flushes.push(windowOpen)
+      order.push('edits saved')
+    },
     stopServices: async () => {
       for (const step of STOP_ORDER) order.push(step)
     },
@@ -90,6 +96,7 @@ function fakeApp(backgroundMode: boolean) {
   return {
     app,
     order,
+    flushes,
     closeWindow,
     get exited() {
       return exited
@@ -114,7 +121,9 @@ describe('background mode', () => {
     const fake = fakeApp(false)
     expect(fake.closeWindow()).toBe(false)
     await vi.waitFor(() => expect(fake.exited).toBe(true))
-    expect(fake.order).toEqual(STOP_ORDER)
+    expect(fake.order).toEqual(['edits saved', ...STOP_ORDER])
+    // The window was still open to save the last second of typing (R1.5).
+    expect(fake.flushes).toEqual([true])
   })
 
   it('stops the services once, in the existing order, on Quit from the tray', async () => {
@@ -123,12 +132,13 @@ describe('background mode', () => {
     fake.app.quit() // the tray's Quit
     fake.app.quit() // a second click while stopping changes nothing
     await vi.waitFor(() => expect(fake.exited).toBe(true))
-    expect(fake.order).toEqual(['hidden', ...STOP_ORDER])
+    expect(fake.order).toEqual(['hidden', 'edits saved', ...STOP_ORDER])
   })
 
   it('lets the window close during a real quit even with background mode on', () => {
     const controller = createQuitController({
       backgroundMode: () => true,
+      flushEdits: async () => {},
       stopServices: () => new Promise(() => {}),
       quit: () => {}
     })
@@ -139,9 +149,25 @@ describe('background mode', () => {
     expect(controller.quitting).toBe(true)
   })
 
+  it('stops the services even when saving the edits fails', async () => {
+    const stopped = vi.fn(async () => {})
+    const controller = createQuitController({
+      backgroundMode: () => false,
+      flushEdits: async () => {
+        throw new Error('window gone')
+      },
+      stopServices: stopped,
+      quit: () => {}
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    controller.onBeforeQuit({ preventDefault: () => {} })
+    await vi.waitFor(() => expect(stopped).toHaveBeenCalledOnce())
+  })
+
   it('lets restart-to-update close the window with background mode on', () => {
     const controller = createQuitController({
       backgroundMode: () => true,
+      flushEdits: async () => {},
       stopServices: async () => {},
       quit: () => {}
     })

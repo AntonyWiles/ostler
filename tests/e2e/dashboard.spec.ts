@@ -1795,6 +1795,35 @@ const viewsProject: WatchedProject = {
   harnessToken: 'harness-token'
 }
 
+test('closing the window saves typing still waiting for its pause (R1.5)', async () => {
+  test.setTimeout(60_000)
+  await launchApp(viewsProject)
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const created = await api.createPlanningWorkItem('views-project', { title: 'Book the venue' })
+    if (!created.ok) throw new Error(created.error)
+  })
+  await window.getByRole('link', { name: 'Website relaunch' }).first().click()
+  await window.getByRole('tab', { name: 'Board' }).click()
+  await window.locator('.task-card', { hasText: 'Book the venue' }).click()
+  const drawer = window.locator('.task-drawer')
+  await drawer.getByRole('textbox', { name: 'Description' }).fill('Typed a moment before closing')
+
+  // Close the window at once, well inside the pause, as the close button does.
+  const exited = new Promise((resolve) => app.process().once('exit', resolve))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+  await exited
+
+  await startElectron()
+  const saved = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const items = await api.getPlanningWorkItems('views-project')
+    if (!items.ok) throw new Error(items.error)
+    return items.value.find((item) => item.title === 'Book the venue')?.description
+  })
+  expect(saved).toBe('Typed a moment before closing')
+})
+
 test('builds a filter, saves it as a view, and reopens it after a restart', async () => {
   test.setTimeout(60_000)
   await launchApp(viewsProject)

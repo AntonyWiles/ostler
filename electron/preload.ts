@@ -642,6 +642,7 @@ const api: NexusAPI = {
   setMenuContext: (context) => ipcRenderer.invoke(IPC_CHANNELS.SET_MENU_CONTEXT, context),
   popupAppMenu: (position) => ipcRenderer.invoke(IPC_CHANNELS.POPUP_APP_MENU, position),
   getWindowChrome: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_CHROME),
+  editsFlushed: (requestId) => ipcRenderer.invoke(IPC_CHANNELS.EDITS_FLUSHED, requestId),
   reportFirstScreen: () => ipcRenderer.invoke(IPC_CHANNELS.APP_FIRST_SCREEN),
 
   // --- System ---
@@ -745,6 +746,7 @@ const api: NexusAPI = {
   onLocaleChanged: (callback) => subscribe<LocaleInfo>(IPC_CHANNELS.ON_LOCALE_CHANGED, callback),
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
   onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
+  onFlushEdits: (callback) => subscribe<number>(IPC_CHANNELS.ON_FLUSH_EDITS, callback),
   onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
   onTimeChange: (callback) =>
     subscribe<{ projectId: string }>(IPC_CHANNELS.ON_TIME_CHANGE, callback),

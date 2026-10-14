@@ -3,7 +3,20 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// A reversible stand-in for safeStorage, so the launcher's tests read a token
+// stored encrypted exactly as ConfigStore writes it.
+vi.mock('../../electron/safe-storage', () => ({
+  isEncryptionAvailable: () => true,
+  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  encryptApiKey: (key: string) =>
+    key ? `nexus-secure:v1:${Buffer.from(key).toString('base64')}` : key,
+  decryptApiKey: (value: string) => {
+    if (!value.startsWith('nexus-secure:v1:')) throw new Error('not encrypted')
+    return Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
+  }
+}))
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { WatchedProject } from '../../src/shared/nexus-api'
@@ -15,6 +28,8 @@ import {
   runStdioBridge
 } from '../../electron/services/mcp/stdio-bridge'
 import { createMigratedDatabase } from '../helpers/database'
+import { ConfigStore } from '../../electron/config-store'
+import { decryptApiKey, encryptApiKey } from '../../electron/safe-storage'
 
 const PORT = 18971
 const human = { kind: 'human' as const }
@@ -261,8 +276,9 @@ describe('MCP over the automation API (D39)', () => {
         JSON.stringify({
           automationApi,
           projects: [
-            { id: project.id, automationToken: project.automationToken },
-            { id: 'no-token' }
+            { id: project.id, automationToken: encryptApiKey(project.automationToken!) },
+            { id: 'no-token' },
+            { id: 'plain-token', automationToken: 'not-encrypted' }
           ]
         })
       )
@@ -277,7 +293,7 @@ describe('MCP over the automation API (D39)', () => {
       const done = runStdioBridge({
         input,
         output,
-        target: () => readBridgeTarget(root, projectId)
+        target: () => readBridgeTarget(root, projectId, decryptApiKey)
       })
       for (const message of messages) input.write(`${JSON.stringify(message)}\n`)
       input.end()
@@ -338,6 +354,28 @@ describe('MCP over the automation API (D39)', () => {
       expect((await bridge('missing', [INITIALIZE]))[0].error?.message).toMatch(/no project/)
       fs.rmSync(path.join(root, 'config.json'))
       expect((await bridge(project.id, [INITIALIZE]))[0].error?.message).toMatch(/Start Nexus/)
+    })
+
+    it('reads the encrypted token ConfigStore writes, and never a plain one', async () => {
+      // The running Nexus checks tokens from ConfigStore's projects, decrypted
+      // in memory; the launcher reads the same token encrypted on disk.
+      const store = new ConfigStore(path.join(root, 'config.json'))
+      store.update({ automationApi: { ...store.get().automationApi, enabled: true, port: PORT } })
+      store.registerProject({ id: project.id, folder: null, name: 'Saved' })
+      project = store.generateAutomationToken(project.id)
+      const token = project.automationToken!
+      expect(fs.readFileSync(path.join(root, 'config.json'), 'utf8')).not.toContain(token)
+      expect(readBridgeTarget(root, project.id, decryptApiKey)).toEqual({
+        url: `http://127.0.0.1:${PORT}/automation/${project.id}/mcp`,
+        token
+      })
+      const [answer] = await bridge(project.id, [INITIALIZE])
+      expect(answer.result?.serverInfo?.name).toBeTruthy()
+
+      writeConfig({ enabled: true, port: PORT })
+      expect((await bridge('plain-token', [INITIALIZE]))[0].error?.message).toMatch(
+        /could not be decrypted/
+      )
     })
 
     it('passes on a refusal from Nexus, such as a token that changed', async () => {
