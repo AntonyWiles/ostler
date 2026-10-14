@@ -32,11 +32,10 @@ import {
 } from '@shared/nexus-api'
 import {
   encryptApiKey,
-  decryptApiKey,
   isEncryptedSecret,
   isEncryptionAvailable,
-  openProjectToken,
-  sealProjectToken
+  openSecret,
+  sealSecret
 } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
@@ -379,7 +378,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
   {
     // Harness and automation tokens are encrypted at rest, like AI keys. A
     // token already encrypted is left alone. Without secure storage a plain
-    // token stays as it is and keeps working (openProjectToken).
+    // token stays as it is and keeps working (openSecret).
     version: 19,
     name: 'encrypt-project-tokens',
     up: (config) => {
@@ -475,40 +474,38 @@ export class ConfigStore {
     try {
       let needsSave = this.migrate(parsed as Record<string, unknown>)
 
-      // A key that cannot be decrypted (secure storage unavailable on this
-      // machine, or a key encrypted by a different OS user) costs the user
-      // their API key, not their project list. Drop only the key.
-      if (parsed.ai?.apiKey) {
+      // Every stored secret (the AI key, the GitHub token, each project's
+      // harness and automation tokens) is opened by one rule: encrypted ones
+      // are decrypted, plain ones kept (saved while Windows could not encrypt)
+      // and saved again so they are encrypted now that it can. One that
+      // cannot be opened (secure storage unavailable, or encrypted by a
+      // different OS user) costs only that secret, not the project list.
+      const openStored = (value: string, what: string): string | undefined => {
         try {
-          parsed.ai.apiKey = decryptApiKey(parsed.ai.apiKey)
+          const opened = openSecret(value)
+          if (!isEncryptedSecret(value) && isEncryptionAvailable()) needsSave = true
+          return opened
         } catch (error) {
-          console.error('Stored API key could not be decrypted; continuing without it:', error)
-          parsed.ai.apiKey = ''
+          console.error(`Stored ${what} could not be decrypted; continuing without it:`, error)
+          return undefined
         }
       }
-
-      // The same rule for the GitHub token (R4.4): only the token is lost.
+      if (parsed.ai?.apiKey) parsed.ai.apiKey = openStored(parsed.ai.apiKey, 'API key') ?? ''
+      // The same rule for the GitHub token (R4.4).
       if (parsed.github?.token) {
-        try {
-          parsed.github.token = decryptApiKey(parsed.github.token)
-        } catch (error) {
-          console.error('Stored GitHub token could not be decrypted; continuing without it:', error)
-          parsed.github.token = ''
-        }
+        parsed.github.token = openStored(parsed.github.token, 'GitHub token') ?? ''
       }
-
-      // The same rule for each project's harness and automation tokens: a token
-      // that cannot be opened is dropped, and a new harness token is made below.
+      // And for project tokens: a harness token that cannot be opened is
+      // replaced with a new one below.
       if (Array.isArray(parsed.projects)) {
         for (const project of parsed.projects) {
           if (!isRecord(project)) continue
           for (const field of PROJECT_TOKEN_FIELDS) {
             const value = project[field]
             if (typeof value !== 'string' || value === '') continue
-            try {
-              project[field] = openProjectToken(value)
-            } catch (error) {
-              console.error(`Stored ${field} could not be decrypted; continuing without it:`, error)
+            const opened = openStored(value, field)
+            if (opened !== undefined) project[field] = opened
+            else {
               delete project[field]
               needsSave = true
             }
@@ -624,19 +621,16 @@ export class ConfigStore {
     try {
       const configToSave = deepMerge<NexusConfig>({}, config)
 
-      // Encrypt API keys before saving
-      if (configToSave.ai?.apiKey) {
-        configToSave.ai.apiKey = encryptApiKey(configToSave.ai.apiKey)
-      }
+      // Encrypt every secret before saving; when Windows cannot, it is kept as
+      // it is (sealSecret) so it keeps working after a restart.
+      if (configToSave.ai?.apiKey) configToSave.ai.apiKey = sealSecret(configToSave.ai.apiKey)
       if (configToSave.github?.token) {
-        configToSave.github.token = encryptApiKey(configToSave.github.token)
+        configToSave.github.token = sealSecret(configToSave.github.token)
       }
-      // Project tokens too, kept as they are when secure storage is unavailable
-      // (sealProjectToken), so they keep working after a restart.
       for (const project of configToSave.projects ?? []) {
         for (const field of PROJECT_TOKEN_FIELDS) {
           const value = project[field]
-          if (value) project[field] = sealProjectToken(value)
+          if (value) project[field] = sealSecret(value)
         }
       }
 

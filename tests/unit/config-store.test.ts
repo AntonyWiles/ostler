@@ -202,18 +202,15 @@ describe('config-store.ts', () => {
     ])
   })
 
-  it('does not mutate or persist an API key when secure storage is unavailable', () => {
+  it('keeps the API key and GitHub token across a restart when secure storage is unavailable', () => {
     if (isEncryptionAvailable()) return
     const store = new ConfigStore(configFilePath)
-    const rawKey = 'sk-test-secret-key-12345'
+    store.update({ ai: { ...store.get().ai, apiKey: 'sk-test-secret-key-12345' } })
+    store.update({ github: { token: 'ghp_test' } })
 
-    expect(() =>
-      store.update({
-        ai: { ...store.get().ai, apiKey: rawKey }
-      })
-    ).toThrow(/Secure credential storage is unavailable/)
-    expect(store.get().ai.apiKey).toBe('')
-    expect(fs.readFileSync(configFilePath, 'utf8')).not.toContain(rawKey)
+    const reloaded = new ConfigStore(configFilePath).get()
+    expect(reloaded.ai.apiKey).toBe('sk-test-secret-key-12345')
+    expect(reloaded.github.token).toBe('ghp_test')
   })
 
   it('keeps project tokens working across a restart when secure storage is unavailable', () => {

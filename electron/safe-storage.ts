@@ -20,9 +20,7 @@ export function isEncryptedSecret(value: string): boolean {
   return value.startsWith(ENCRYPTED_PREFIX)
 }
 
-/**
- * Encrypts a secret for config.json: an API key, the GitHub token, or a
- * project's harness or automation token. Plaintext persistence is intentionally unsupported. */
+/** Encrypts a secret with safeStorage; secure storage must be available. */
 export function encryptApiKey(key: string): string {
   if (!key) return key
   if (!isEncryptionAvailable()) {
@@ -32,18 +30,17 @@ export function encryptApiKey(key: string): string {
 }
 
 /**
- * Seals a project's harness or automation token for config.json. Every project
- * needs its tokens across restarts, so when secure storage is unavailable the
- * token is kept as it is, and Settings › Connections says so. The next save
- * with secure storage back encrypts it.
+ * Seals a secret for config.json: an API key, the GitHub token, or a project's
+ * harness or automation token. When Windows cannot encrypt, it is kept as it
+ * is; ConfigStore encrypts it on the next start where Windows can.
  */
-export function sealProjectToken(token: string): string {
-  if (!token || !isEncryptionAvailable()) return token
-  return encryptApiKey(token)
+export function sealSecret(secret: string): string {
+  if (!secret || !isEncryptionAvailable()) return secret
+  return encryptApiKey(secret)
 }
 
-/** Opens a token written by `sealProjectToken`: encrypted ones are decrypted, plain ones kept. */
-export function openProjectToken(stored: string): string {
+/** Opens a secret written by `sealSecret`: encrypted ones are decrypted, plain ones kept. */
+export function openSecret(stored: string): string {
   return isEncryptedSecret(stored) ? decryptApiKey(stored) : stored
 }
 

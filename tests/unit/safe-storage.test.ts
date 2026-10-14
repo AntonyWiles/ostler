@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { isEncryptionAvailable, encryptApiKey, decryptApiKey } from '../../electron/safe-storage'
+import {
+  isEncryptionAvailable,
+  encryptApiKey,
+  decryptApiKey,
+  openSecret,
+  sealSecret
+} from '../../electron/safe-storage'
 
 describe('safe-storage.ts', () => {
   it('handles empty API keys safely', () => {
@@ -7,12 +13,11 @@ describe('safe-storage.ts', () => {
     expect(decryptApiKey('')).toBe('')
   })
 
-  it('refuses to persist plaintext when safeStorage is unavailable', () => {
-    const available = isEncryptionAvailable()
-    if (!available) {
-      const rawKey = 'sk-test-secret-key-12345'
-      expect(() => encryptApiKey(rawKey)).toThrow(/Secure credential storage is unavailable/)
-      expect(() => decryptApiKey(rawKey)).toThrow(/Secure credential storage is unavailable/)
-    }
+  it('keeps a secret plain when safeStorage is unavailable, and opens it as it is', () => {
+    if (isEncryptionAvailable()) return
+    const rawKey = 'sk-test-secret-key-12345'
+    expect(sealSecret(rawKey)).toBe(rawKey)
+    expect(openSecret(rawKey)).toBe(rawKey)
+    expect(() => openSecret('nexus-secure:v1:AAAA')).toThrow(/Secure credential storage/)
   })
 })

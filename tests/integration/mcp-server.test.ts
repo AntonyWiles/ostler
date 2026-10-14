@@ -16,9 +16,9 @@ vi.mock('../../electron/safe-storage', () => ({
     if (!value.startsWith('nexus-secure:v1:')) throw new Error('not encrypted')
     return Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
   },
-  sealProjectToken: (token: string) =>
+  sealSecret: (token: string) =>
     token ? `nexus-secure:v1:${Buffer.from(token).toString('base64')}` : token,
-  openProjectToken: (value: string) =>
+  openSecret: (value: string) =>
     value.startsWith('nexus-secure:v1:')
       ? Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
       : value
@@ -35,7 +35,7 @@ import {
 } from '../../electron/services/mcp/stdio-bridge'
 import { createMigratedDatabase } from '../helpers/database'
 import { ConfigStore } from '../../electron/config-store'
-import { encryptApiKey, openProjectToken } from '../../electron/safe-storage'
+import { encryptApiKey, openSecret } from '../../electron/safe-storage'
 
 const PORT = 18971
 const human = { kind: 'human' as const }
@@ -299,7 +299,7 @@ describe('MCP over the automation API (D39)', () => {
       const done = runStdioBridge({
         input,
         output,
-        target: () => readBridgeTarget(root, projectId, openProjectToken)
+        target: () => readBridgeTarget(root, projectId, openSecret)
       })
       for (const message of messages) input.write(`${JSON.stringify(message)}\n`)
       input.end()
@@ -371,7 +371,7 @@ describe('MCP over the automation API (D39)', () => {
       project = store.generateAutomationToken(project.id)
       const token = project.automationToken!
       expect(fs.readFileSync(path.join(root, 'config.json'), 'utf8')).not.toContain(token)
-      expect(readBridgeTarget(root, project.id, openProjectToken)).toEqual({
+      expect(readBridgeTarget(root, project.id, openSecret)).toEqual({
         url: `http://127.0.0.1:${PORT}/automation/${project.id}/mcp`,
         token
       })
@@ -380,7 +380,7 @@ describe('MCP over the automation API (D39)', () => {
 
       // Kept unencrypted when Windows could not encrypt it: read as it is.
       writeConfig({ enabled: true, port: PORT })
-      expect(readBridgeTarget(root, 'plain-token', openProjectToken)).toMatchObject({
+      expect(readBridgeTarget(root, 'plain-token', openSecret)).toMatchObject({
         token: 'not-encrypted'
       })
     })
