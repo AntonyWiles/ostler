@@ -312,6 +312,16 @@ describe('GithubLinkService (R4.4)', () => {
     ).toEqual({ n: 0 })
   })
 
+  it('undoes a removal into the link made again since, not a second copy of it', async () => {
+    const task = planning.createWorkItem('p1', { title: 'Fix footer' }, planning.humanActor())
+    const { links } = service({ [ISSUE]: { status: 200, body: RECORDED.openIssue } })
+    const { link } = await links.add('p1', task.id, '#12')
+    const removed = links.remove('p1', link.id)
+    const { link: again } = await links.add('p1', task.id, '#12')
+    expect(links.restore('p1', removed).id).toBe(again.id)
+    expect(planning.getWorkItem(task.id).githubLinks).toHaveLength(1)
+  })
+
   it('refuses a task in the recycle bin and junk references, and asks nothing of GitHub', async () => {
     const task = planning.createWorkItem('p1', { title: 'Fix footer' }, planning.humanActor())
     const { links, requests } = service({})

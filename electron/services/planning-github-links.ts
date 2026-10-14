@@ -125,17 +125,9 @@ export class PlanningGithubLinks {
   ): GithubLink {
     const task = this.task(projectId, workItemId)
     const existing = this.listForWorkItem(task.id)
-    if (
-      existing.some(
-        (link) =>
-          link.number === input.number &&
-          link.owner.toLowerCase() === input.owner.toLowerCase() &&
-          link.repo.toLowerCase() === input.repo.toLowerCase()
-      )
-    )
+    if (sameIssue(existing, input.owner, input.repo, input.number))
       throw new Refusal(t('errors:github.alreadyLinked'))
-    if (existing.length >= MAX_GITHUB_LINKS_PER_TASK)
-      throw new Refusal(t('errors:github.tooManyLinks', { count: MAX_GITHUB_LINKS_PER_TASK }))
+    refuseTooMany(existing)
     const id = uuidv4()
     this.insert({
       id,
@@ -175,6 +167,11 @@ export class PlanningGithubLinks {
       throw new Refusal(t('errors:github.linkNotFound'))
     const taken = this.db.prepare('SELECT 1 FROM planning_github_links WHERE id = ?').get(link.id)
     if (taken) return this.get(projectId, link.id)
+    // The same checks as `add`: the issue may have been linked again since.
+    const existing = this.listForWorkItem(task.id)
+    const same = sameIssue(existing, link.owner, link.repo, number)
+    if (same) return same
+    refuseTooMany(existing)
     this.insert({
       id: link.id,
       project_id: projectId,
@@ -248,4 +245,24 @@ function toLink(row: LinkRow): GithubLink {
     fetchedAt: row.fetched_at,
     createdAt: row.created_at
   }
+}
+
+/** The task's link to this issue or pull request, if it has one. */
+function sameIssue(
+  existing: GithubLink[],
+  owner: string,
+  repo: string,
+  number: number
+): GithubLink | undefined {
+  return existing.find(
+    (link) =>
+      link.number === number &&
+      link.owner.toLowerCase() === owner.toLowerCase() &&
+      link.repo.toLowerCase() === repo.toLowerCase()
+  )
+}
+
+function refuseTooMany(existing: GithubLink[]): void {
+  if (existing.length >= MAX_GITHUB_LINKS_PER_TASK)
+    throw new Refusal(t('errors:github.tooManyLinks', { count: MAX_GITHUB_LINKS_PER_TASK }))
 }
