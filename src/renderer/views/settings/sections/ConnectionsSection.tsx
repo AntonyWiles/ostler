@@ -48,6 +48,11 @@ export function ConnectionsSection() {
           />
         )}
       </SettingsGroup>
+      {automation.enabled && !config.tokensEncrypted && (
+        <InlineAlert tone="warning">
+          {t('settings:connectionsSection.tokensNotEncrypted')}
+        </InlineAlert>
+      )}
       {automation.enabled && <ProjectConnections port={automation.port} />}
       <GithubTokenGroup />
     </>

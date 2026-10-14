@@ -11,7 +11,7 @@ import { BRAND } from '@shared/brand'
  * the client's configuration. It opens no window, takes no lock, starts no
  * service and never opens the database: it reads `config.json` and nothing
  * else. The token is stored encrypted, so the caller passes the one function
- * that opens it (`decryptApiKey` in the launcher). Nothing here imports
+ * that opens it (`openProjectToken` in the launcher). Nothing here imports
  * Electron, so the tests run it as it is.
  */
 

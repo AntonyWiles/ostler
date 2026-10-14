@@ -16,14 +16,18 @@ import type {
  * Built field by field from the source, so a secret added to the config later
  * reaches the renderer only if it is added here on purpose.
  */
-export function toRendererConfig(config: NexusConfig): RendererConfig {
+export function toRendererConfig(
+  config: NexusConfig,
+  { tokensEncrypted = true }: { tokensEncrypted?: boolean } = {}
+): RendererConfig {
   const { apiKey, ...ai } = config.ai
   const { github, ...rest } = config
   return {
     ...rest,
     projects: config.projects.map(toRendererProject),
     ai: { ...ai, hasApiKey: apiKey.length > 0, apiKeyHint: apiKey ? apiKey.slice(-4) : '' },
-    github: { hasToken: Boolean(github?.token) }
+    github: { hasToken: Boolean(github?.token) },
+    tokensEncrypted
   }
 }
 

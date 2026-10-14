@@ -4,7 +4,7 @@ import { join } from 'path'
 import type { McpStdioLaunch } from '@shared/agent-prompts'
 import { MCP_STDIO_FLAG, readBridgeTarget, runStdioBridge } from '../services/mcp/stdio-bridge'
 import { USER_DATA_ARGUMENT } from './data-dir'
-import { decryptApiKey } from '../safe-storage'
+import { openProjectToken } from '../safe-storage'
 
 /**
  * How an MCP client starts this executable as a project's launcher. It must
@@ -78,7 +78,7 @@ export function runMcpStdioLauncher(
         // client starts it with is still descriptor 0, so read that.
         input: createReadStream('', { fd: 0 }),
         output: process.stdout,
-        target: () => readBridgeTarget(dataDir, request.projectId, decryptApiKey)
+        target: () => readBridgeTarget(dataDir, request.projectId, openProjectToken)
       })
     )
     .then(

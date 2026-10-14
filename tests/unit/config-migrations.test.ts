@@ -13,7 +13,13 @@ vi.mock('../../electron/safe-storage', () => ({
   decryptApiKey: (value: string) => {
     if (!value.startsWith('nexus-secure:v1:')) throw new Error('not encrypted')
     return Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
-  }
+  },
+  sealProjectToken: (token: string) =>
+    token ? `nexus-secure:v1:${Buffer.from(token).toString('base64')}` : token,
+  openProjectToken: (value: string) =>
+    value.startsWith('nexus-secure:v1:')
+      ? Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
+      : value
 }))
 
 import { CONFIG_MIGRATIONS, ConfigStore, LATEST_CONFIG_VERSION } from '../../electron/config-store'

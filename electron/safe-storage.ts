@@ -31,6 +31,22 @@ export function encryptApiKey(key: string): string {
   return `${ENCRYPTED_PREFIX}${safeStorage.encryptString(key).toString('base64')}`
 }
 
+/**
+ * Seals a project's harness or automation token for config.json. Every project
+ * needs its tokens across restarts, so when secure storage is unavailable the
+ * token is kept as it is, and Settings › Connections says so. The next save
+ * with secure storage back encrypts it.
+ */
+export function sealProjectToken(token: string): string {
+  if (!token || !isEncryptionAvailable()) return token
+  return encryptApiKey(token)
+}
+
+/** Opens a token written by `sealProjectToken`: encrypted ones are decrypted, plain ones kept. */
+export function openProjectToken(stored: string): string {
+  return isEncryptedSecret(stored) ? decryptApiKey(stored) : stored
+}
+
 /** Decrypts a secret written by `encryptApiKey`; plaintext and unavailable secure storage are errors. */
 export function decryptApiKey(encrypted: string): string {
   if (!encrypted) return encrypted

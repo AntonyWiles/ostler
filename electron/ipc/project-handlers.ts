@@ -37,9 +37,9 @@ import { applyNativeTheme, assertValidAppearanceUpdate } from '../app/appearance
 import {
   fromRendererConfigUpdate,
   fromRendererProjectUpdate,
-  toRendererConfig,
   toRendererProject
 } from '@shared/renderer-config'
+import { rendererConfig } from '../renderer-config'
 import { t } from '@shared/i18n'
 
 export interface ProjectHandlerDependencies {
@@ -334,9 +334,9 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   })
 
   // The renderer never sees the AI key or a project token (renderer-config.ts).
-  handleIpc(IPC_CHANNELS.GET_CONFIG, () => toRendererConfig(configStore.get()))
+  handleIpc(IPC_CHANNELS.GET_CONFIG, () => rendererConfig(configStore.get()))
   handleIpc(IPC_CHANNELS.CLEAR_AI_API_KEY, () =>
-    toRendererConfig(configStore.update({ ai: { apiKey: '' } }))
+    rendererConfig(configStore.update({ ai: { apiKey: '' } }))
   )
   handleIpc(IPC_CHANNELS.UPDATE_CONFIG, (_event, rendererUpdates: RendererConfigUpdate) => {
     const updates = fromRendererConfigUpdate(rendererUpdates)
@@ -355,6 +355,6 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
       harness: harnessHttpServer,
       automation: automationHttpServer
     })
-    return toRendererConfig(config)
+    return rendererConfig(config)
   })
 }

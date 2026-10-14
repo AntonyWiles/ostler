@@ -34,7 +34,9 @@ import {
   encryptApiKey,
   decryptApiKey,
   isEncryptedSecret,
-  isEncryptionAvailable
+  isEncryptionAvailable,
+  openProjectToken,
+  sealProjectToken
 } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
@@ -377,8 +379,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
   {
     // Harness and automation tokens are encrypted at rest, like AI keys. A
     // token already encrypted is left alone. Without secure storage a plain
-    // token stays as it is, and loading then drops it as it does an AI key
-    // it cannot open.
+    // token stays as it is and keeps working (openProjectToken).
     version: 19,
     name: 'encrypt-project-tokens',
     up: (config) => {
@@ -505,7 +506,7 @@ export class ConfigStore {
             const value = project[field]
             if (typeof value !== 'string' || value === '') continue
             try {
-              project[field] = decryptApiKey(value)
+              project[field] = openProjectToken(value)
             } catch (error) {
               console.error(`Stored ${field} could not be decrypted; continuing without it:`, error)
               delete project[field]
@@ -630,16 +631,12 @@ export class ConfigStore {
       if (configToSave.github?.token) {
         configToSave.github.token = encryptApiKey(configToSave.github.token)
       }
-      // Project tokens too. Without secure storage they are never written in
-      // plain text: they last until Nexus closes, and the harness token is
-      // made afresh on the next start.
-      const canEncrypt = isEncryptionAvailable()
+      // Project tokens too, kept as they are when secure storage is unavailable
+      // (sealProjectToken), so they keep working after a restart.
       for (const project of configToSave.projects ?? []) {
         for (const field of PROJECT_TOKEN_FIELDS) {
           const value = project[field]
-          if (!value) continue
-          if (canEncrypt) project[field] = encryptApiKey(value)
-          else delete project[field]
+          if (value) project[field] = sealProjectToken(value)
         }
       }
 
