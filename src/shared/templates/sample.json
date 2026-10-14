@@ -168,7 +168,7 @@
       "ref": "t11",
       "title": "Assign me to yourself, then open My work",
       "milestoneRef": "m1",
-      "description": "Open this task and choose yourself as its Assignee. Then press G then M for My work: every open task assigned to you, in every project, in one list.",
+      "description": "Open this task and choose Assign to me (or pick yourself as its Assignee). Then press G then M for My work: every open task assigned to you, in every project, in one list.",
       "priority": "medium",
       "labels": ["tour"]
     },
