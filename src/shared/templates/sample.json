@@ -82,15 +82,7 @@
       "ref": "t2",
       "title": "Drag me to In progress",
       "milestoneRef": "m1",
-      "description": "On the Board, drag this card to the In progress column. Moving a card changes the task's status.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t3",
-      "title": "Drag me between two other cards",
-      "milestoneRef": "m1",
-      "description": "The Board starts in Manual order: drag this card between two others and it stays exactly there, even after a restart. With a card focused, Alt+Up and Alt+Down move it too.",
+      "description": "On the Board, drag this card to the In progress column: moving a card changes the task's status. The Board is in Manual order, so a card you drop between two others stays exactly there, even after a restart. With a card focused, Alt+Up and Alt+Down move it too.",
       "priority": "medium",
       "labels": ["tour"]
     },
@@ -121,14 +113,6 @@
       "title": "Give me a due date, then open the Calendar",
       "milestoneRef": "m1",
       "description": "Set a due date in the task's details, then switch to the Calendar view to see it on that day.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t6",
-      "title": "Try the List view (Ctrl+3)",
-      "milestoneRef": "m1",
-      "description": "Press Ctrl+3 for the List view: every task in a table you can sort and group.",
       "priority": "medium",
       "labels": ["tour"]
     },

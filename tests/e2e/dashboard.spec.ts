@@ -195,7 +195,10 @@ test("opens the user guide, the shortcut overlay and What's new from Help", asyn
   await expect(
     window.getByRole('heading', { name: 'Getting started', level: 2, exact: true })
   ).toBeVisible()
-  await window.getByRole('link', { name: 'Keyboard shortcuts' }).click()
+  await window
+    .getByLabel('User guide pages')
+    .getByRole('link', { name: 'Keyboard shortcuts' })
+    .click()
   await expect(window.getByRole('heading', { name: 'Keyboard shortcuts', level: 2 })).toBeVisible()
 
   await window.getByRole('heading', { name: 'Keyboard shortcuts', level: 2 }).click()
@@ -1984,9 +1987,9 @@ test('exports the sample project as one file and imports it back under a free na
   // Recent activity tells the sample's tasks as one row that expands to them.
   const recent = window.locator('.recent-activity')
   await expect(
-    recent.getByText(/^Robin added 11 tasks from the “Welcome to Nexus” template$/)
+    recent.getByText(/^Robin added 14 tasks from the “Welcome to Nexus” template$/)
   ).toBeVisible()
-  await recent.getByRole('button', { name: 'Show the 11 tasks' }).click()
+  await recent.getByRole('button', { name: 'Show the 14 tasks' }).click()
   await expect(
     recent.locator('.activity-group__tasks').getByRole('button', { name: 'Water the plants' })
   ).toBeVisible()
@@ -2038,7 +2041,7 @@ test('exports the sample project as one file and imports it back under a free na
       )
       return tasks
     })
-    expect(counts).toEqual([11, 11])
+    expect(counts).toEqual([14, 14])
   } finally {
     fs.rmSync(exportPath, { force: true })
   }
