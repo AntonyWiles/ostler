@@ -329,7 +329,9 @@ export function useWorkItemActions(
    */
   const updateWorkItemInline = async (
     item: PlanningWorkItem,
-    patch: UpdatePlanningWorkItemInput
+    patch: UpdatePlanningWorkItemInput,
+    /** Called with what was saved, rules' work included (R6.2). */
+    onSaved?: (saved: PlanningWorkItem) => void
   ): Promise<boolean> => {
     if (patch.status !== undefined && item.linkedHarnessTaskId) {
       await moveLinkedWorkItem(item, patch.status)
@@ -343,6 +345,7 @@ export function useWorkItemActions(
     if (result.ok) {
       replaceItem(result.value)
       noticeRepeat(result.value)
+      onSaved?.(result.value)
       return true
     }
     patchItem(item.id, previous)
@@ -365,7 +368,10 @@ export function useWorkItemActions(
     patch: TaskDateChange
   ): Promise<boolean> => {
     const previous = previousTaskDateChange(item, patch)
-    const saved = await updateWorkItemInline(item, patch)
+    let ruleRun: string | undefined
+    const saved = await updateWorkItemInline(item, patch, (result) => {
+      ruleRun = result.ruleRun?.id
+    })
     if (!saved) return false
     const day = (date: string) =>
       formatIsoDate(date, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -377,7 +383,13 @@ export function useWorkItemActions(
             day: day(patch.startDate)
           })
         : t('tasks:useWorkItemActions.hasNewDates', { itemTitle: item.title })
-    toastUndo(message, () => updateWorkItemInline({ ...item, ...patch }, previous))
+    // The undo puts back what rules did because of the move, too (R6.2).
+    toastUndo(message, () =>
+      updateWorkItemInline(
+        { ...item, ...patch },
+        ruleRun ? { ...previous, undoRuleRun: ruleRun } : previous
+      )
+    )
     return true
   }
 

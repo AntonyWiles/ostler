@@ -34,6 +34,7 @@ import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectColumnsManager } from './ProjectColumnsManager'
 import { ProjectGithubRepository } from '../github/ProjectGithubRepository'
+import { ProjectRulesManager } from '../rules/ProjectRulesManager'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { renameProject } from './ProjectActions'
 import { projectNameHint } from './project-name-hint'
@@ -342,6 +343,10 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
             onError={setError}
             onSaved={labelsSaved}
           />
+        </Group>
+
+        <Group title={t('projects:rules.title')} description={t('projects:rules.description')}>
+          <ProjectRulesManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
         </Group>
 
         {autoRun && (
