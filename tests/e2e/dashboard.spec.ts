@@ -280,8 +280,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'e2e-planning-token'
+    lastActivity: null
   }
   await launchApp(project, { agents: true })
 
@@ -741,8 +740,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'e2e-test-token'
+    lastActivity: null
   }
   await launchApp(project, { agents: true })
 
@@ -936,8 +934,7 @@ test('keeps the project views within the available width while resizing', async 
     notes: '',
     tags: ['responsive-layout'],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'e2e-responsive-token'
+    lastActivity: null
   }
   await launchApp(project, { agents: true })
   await window
@@ -1026,8 +1023,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'e2e-ai-next-token'
+    lastActivity: null
   }
   await launchApp(project, {
     agents: true,
@@ -1116,8 +1112,7 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'e2e-http-token'
+    lastActivity: null
   }
   await launchApp(project, { agents: true })
 
@@ -1181,8 +1176,7 @@ test('opens a working agent transcript straight from the planning board', async 
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'e2e-watch-token'
+    lastActivity: null
   }
   await launchApp(project, { agents: true })
 
@@ -1307,8 +1301,7 @@ test('opens the path in its hash on the Library', async () => {
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'e2e-hash-link-token'
+    lastActivity: null
   }
   await launchApp(project)
   await expect(window.getByRole('heading', { name: /^Good / })).toBeVisible()
@@ -1441,7 +1434,6 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'harness-token',
     estimateUnit: 'points'
   })
   // A task with a two-item checklist, written the way any surface writes one.
@@ -1519,7 +1511,6 @@ test('comments on a task, changes its priority, and sees both in its activity', 
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'harness-token',
     estimateUnit: 'points'
   })
   await window.evaluate(async () => {
@@ -1575,7 +1566,6 @@ test('groups the List by status, changes a due date in place, and assigns two ta
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'harness-token',
     estimateUnit: 'points'
   })
   const ada = await window.evaluate(async () => {
@@ -1656,7 +1646,6 @@ test('drags a task to the next day on the Calendar and the drawer shows its new 
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'harness-token',
     estimateUnit: 'points'
   })
   // The 10th and 11th of this month: both always on the month's grid.
@@ -1704,7 +1693,6 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'harness-token',
     estimateUnit: 'points'
   })
   const { later } = await window.evaluate(async () => {
@@ -1748,7 +1736,6 @@ test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under 
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: 'harness-token',
     estimateUnit: 'points'
   })
   await expect(window.getByRole('heading', { level: 1 })).toContainText(
@@ -1791,8 +1778,7 @@ const viewsProject: WatchedProject = {
   notes: '',
   tags: [],
   addedAt: Date.now(),
-  lastActivity: null,
-  harnessToken: 'harness-token'
+  lastActivity: null
 }
 
 test('closing the window saves typing still waiting for its pause (R1.5)', async () => {

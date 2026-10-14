@@ -149,7 +149,7 @@ describe('portfolio aggregation', () => {
     }
   })
 
-  it('sums active sessions and workspace capacity without mutating project data', () => {
+  it('sums active sessions without mutating project data', () => {
     const summary = aggregatePortfolio([
       base({
         harness: {
@@ -157,13 +157,9 @@ describe('portfolio aggregation', () => {
           hasHarness: true,
           activeSessions: [{} as never],
           reviewSessions: [],
-          workspaceCapacity: { used: 1, maximum: 2 },
           taskQueue: [],
-          filePresence: [],
           questions: [],
-          watcherRunning: true,
-          snapshots: [],
-          recoveryRecords: []
+          watcherRunning: true
         }
       }),
       base({
@@ -174,19 +170,13 @@ describe('portfolio aggregation', () => {
           hasHarness: true,
           activeSessions: [],
           reviewSessions: [{} as never],
-          workspaceCapacity: { used: 2, maximum: 3 },
           taskQueue: [],
-          filePresence: [],
           questions: [],
-          watcherRunning: true,
-          snapshots: [],
-          recoveryRecords: []
+          watcherRunning: true
         }
       })
     ])
     expect(summary.activeSessions).toBe(1)
-    expect(summary.capacityUsed).toBe(3)
-    expect(summary.capacityMaximum).toBe(5)
     expect(summary.projects[1].reviewSessions).toBe(1)
   })
 })

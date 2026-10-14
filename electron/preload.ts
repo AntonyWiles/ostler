@@ -115,8 +115,6 @@ const api: NexusAPI = {
 
   // --- Harness ---
   getHarnessState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_STATE, projectId),
-  startHarnessSession: (projectId, title, overview) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_SESSION, projectId, title, overview),
   startHarnessTaskSession: (projectId, taskId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_START_TASK_SESSION, projectId, taskId),
   startHarnessEmbeddedSession: (projectId, taskId) =>
@@ -134,33 +132,15 @@ const api: NexusAPI = {
     ),
   updateHarnessTask: (projectId, taskId, action, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_UPDATE_TASK, projectId, taskId, action, sessionId),
-  setHarnessFilePresence: (projectId, relativePath, sessionId, type) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.HARNESS_SET_FILE_PRESENCE,
-      projectId,
-      relativePath,
-      sessionId,
-      type
-    ),
-  createHarnessSnapshot: (projectId, relativePath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CREATE_SNAPSHOT, projectId, relativePath),
-  restoreHarnessSnapshot: (projectId, snapshotId, confirmed) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_RESTORE_SNAPSHOT, projectId, snapshotId, confirmed),
   getHarnessReport: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_REPORT, projectId),
-  exportHarnessReport: (projectId, format) =>
-    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_HARNESS_REPORT, projectId, format),
   answerHarnessQuestion: (projectId, questionId, answer) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ANSWER_QUESTION, projectId, questionId, answer),
   sendHarnessGuidance: (projectId, sessionId, text) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SEND_GUIDANCE, projectId, sessionId, text),
-  regenerateHarnessToken: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, projectId),
   generateAutomationToken: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.AUTOMATION_GENERATE_TOKEN, projectId),
   revokeAutomationToken: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.AUTOMATION_REVOKE_TOKEN, projectId),
-  forceReleaseHarnessTask: (projectId, taskId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK, projectId, taskId),
   cancelHarnessTask: (projectId, taskId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CANCEL_TASK, projectId, taskId),
   reorderHarnessTasks: (projectId, orderedTaskIds) =>
@@ -169,81 +149,35 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_PRIORITY, projectId, taskId, priority),
   setHarnessTaskAutoContinue: (projectId, taskId, enabled) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SET_TASK_AUTO_CONTINUE, projectId, taskId, enabled),
-  forceEndHarnessSession: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, projectId, sessionId),
-  stopEmbeddedHarnessSession: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_STOP_EMBEDDED_SESSION, projectId, sessionId),
-  exportHarnessControlToCheckout: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_EXPORT_CONTROL_TO_CHECKOUT, projectId),
-  mergeHarnessExportIntoCheckout: (projectId, exportBranch, humanBranch) =>
+  stopHarnessSession: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_STOP_SESSION, projectId, sessionId),
+  applyHarnessTaskWork: (projectId, sessionId, onCurrentVersion) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_APPLY_TASK_WORK, projectId, sessionId, onCurrentVersion),
+  discardHarnessTaskWork: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_TASK_WORK, projectId, sessionId),
+  sendBackHarnessTaskWork: (projectId, sessionId, reason, disposition, runAgainWith) =>
     ipcRenderer.invoke(
-      IPC_CHANNELS.HARNESS_MERGE_EXPORT_INTO_CHECKOUT,
-      projectId,
-      exportBranch,
-      humanBranch
-    ),
-  getHarnessSessionDiff: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, projectId, sessionId),
-  getHarnessSessionBranchComparison: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_BRANCH_COMPARISON, projectId, sessionId),
-  getHarnessWorkspaceComparison: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON, projectId),
-  getProjectDriftOverview: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_PROJECT_DRIFT, projectId),
-  checkSessionDriftConflicts: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_CHECK_SESSION_DRIFT_CONFLICTS, projectId, sessionId),
-  importHarnessHumanCheckout: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, projectId),
-  getHumanControlReconciliation: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_HUMAN_RECONCILIATION, projectId),
-  prepareHumanControlReconciliation: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_HUMAN_RECONCILIATION, projectId),
-  readHumanControlConflict: (projectId, relativePath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_READ_HUMAN_CONFLICT, projectId, relativePath),
-  writeHumanControlResolution: (projectId, relativePath, content) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION,
-      projectId,
-      relativePath,
-      content
-    ),
-  acceptHumanControlConflictSide: (projectId, relativePath, side) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE,
-      projectId,
-      relativePath,
-      side
-    ),
-  markHumanControlConflictResolved: (projectId, relativePath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MARK_HUMAN_CONFLICT_RESOLVED, projectId, relativePath),
-  applyHumanControlReconciliation: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_APPLY_HUMAN_RECONCILIATION, projectId),
-  discardHumanControlReconciliation: (projectId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, projectId),
-  mergeHarnessSessionWorkspace: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, projectId, sessionId),
-  commitHarnessSessionWorkspace: (projectId, sessionId, message) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE,
-      projectId,
-      sessionId,
-      message
-    ),
-  discardHarnessSessionWorkspace: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE, projectId, sessionId),
-  rejectHarnessSessionWorkspace: (projectId, sessionId, reason, disposition, runAgainWith) =>
-    ipcRenderer.invoke(
-      IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
+      IPC_CHANNELS.HARNESS_SEND_BACK_TASK_WORK,
       projectId,
       sessionId,
       reason,
       disposition,
       runAgainWith
     ),
-  prepareHarnessMergeReview: (projectId, sessionId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, projectId, sessionId),
-  forceClearHarnessFile: (projectId, relativePath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE, projectId, relativePath),
+  bringBackHarnessTaskWork: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_BRING_BACK_TASK_WORK, projectId, sessionId),
+  getProjectHistory: (projectId, filter) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_HISTORY, projectId, filter),
+  undoHistoryEntries: (projectId, entryIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_HISTORY_ENTRIES, projectId, entryIds),
+  restoreHistoryEntry: (projectId, entryId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_HISTORY_ENTRY, projectId, entryId),
+  getAgentStorage: () => ipcRenderer.invoke(IPC_CHANNELS.GET_AGENT_STORAGE),
+  removeLegacyAgentFiles: () => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_LEGACY_AGENT_FILES),
+  retryLegacyMigration: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RETRY_LEGACY_MIGRATION, projectId),
+  getHarnessSessionDiff: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, projectId, sessionId),
   checkAgentRequirements: () => ipcRenderer.invoke(IPC_CHANNELS.CHECK_AGENT_REQUIREMENTS),
   listRecentAgentRuns: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_LIST_RECENT_RUNS, projectId),

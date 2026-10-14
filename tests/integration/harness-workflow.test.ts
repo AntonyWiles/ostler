@@ -6,6 +6,7 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { initProjectRepository } from '../helpers/harness'
 
 describe('Nexus harness workflow', () => {
   let root: string
@@ -17,6 +18,7 @@ describe('Nexus harness workflow', () => {
     const projectPath = path.join(root, 'project')
     fs.mkdirSync(path.join(projectPath, 'src'), { recursive: true })
     fs.writeFileSync(path.join(projectPath, 'src', 'index.ts'), 'before\n')
+    await initProjectRepository(projectPath)
     project = {
       id: 'workflow-project',
       name: 'Workflow project',
@@ -27,24 +29,22 @@ describe('Nexus harness workflow', () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
-      harnessToken: 'workflow-token'
+      lastActivity: null
     }
     database = new EventDatabase(await createMigratedDatabase(root))
   })
 
   afterEach(() => {
     database.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('records a queued task and a filed report, and links both to the planning work item (P5.2)', async () => {
     const service = new HarnessService(path.join(root, 'nexus-data'), database)
-    const session = await service.startSession(project, 'Linked work', 'Work on it')
     const task = service.addTask(project, 'Linked work', 'Details', 'task-p52', 'medium', 'item-1')
     // Adding the same task again is not a second queueing.
     service.addTask(project, 'Linked work', 'Details', 'task-p52', 'medium', 'item-1')
-    service.updateTask(project, task.id, 'claim', session.id)
+    const session = await service.startSessionForTask(project, task.id)
     service.updateSession(project, session.id, 'Finished', true, {
       filesChanged: ['src/index.ts'],
       summary: 'Did it',
@@ -65,27 +65,20 @@ describe('Nexus harness workflow', () => {
     expect(links.sessions.get(session.id)?.taskIds).toContain('task-p52')
   })
 
-  it('persists the complete coordination and confirmed recovery export workflow', async () => {
+  it('persists the queue and a finished session across a restart', async () => {
     const dataRoot = path.join(root, 'nexus-data')
     const service = new HarnessService(dataRoot, database)
-    const session = await service.startSession(project, 'Implement feature', 'Work on the feature')
     const task = service.addTask(project, 'Implement feature', 'Use the shared control board')
-
-    service.updateTask(project, task.id, 'claim', session.id)
-    service.setFilePresence(project, 'src/index.ts', session.id, 'lock')
-    const snapshot = service.createSnapshot(project, 'src/index.ts')
-    fs.writeFileSync(path.join(project.path!, 'src', 'index.ts'), 'after\n')
-    service.updateTask(project, task.id, 'complete', session.id)
-    service.updateSession(project, session.id, 'Finished', true)
-    service.restoreSnapshot(project, snapshot.id, true)
+    const session = await service.startSessionForTask(project, task.id)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'src', 'index.ts'), 'after\n')
+    await service.completeSessionWithAutoContinuation(project, session.id, 'Finished', task.id)
 
     const reloaded = new HarnessService(dataRoot, database).getState(project)
     expect(reloaded.activeSessions).toHaveLength(0)
     expect(reloaded.taskQueue[0].status).toBe('complete')
-    expect(reloaded.snapshots[0].relativePath).toBe('src/index.ts')
-    expect(reloaded.recoveryRecords[0].confirmedByUser).toBe(true)
-    expect(fs.readFileSync(reloaded.recoveryRecords[0].artifactPath, 'utf8')).toBe('before\n')
-    expect(fs.readFileSync(path.join(project.path!, 'src', 'index.ts'), 'utf8')).toBe('after\n')
-    expect(database.getHarnessEvents(project.id, 20).length).toBeGreaterThanOrEqual(4)
+    expect(reloaded.reviewSessions.map((item) => item.id)).toEqual([session.id])
+    // Nothing reaches the project folder until the person applies it.
+    expect(fs.readFileSync(path.join(project.path!, 'src', 'index.ts'), 'utf8')).toBe('before\n')
+    expect(database.getHarnessEvents(project.id, 20).length).toBeGreaterThanOrEqual(3)
   })
 })

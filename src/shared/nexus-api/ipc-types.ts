@@ -77,32 +77,30 @@ import type {
   WorkItemSource
 } from './library-types'
 import type {
-  HarnessMergeReviewWorkspace,
-  HumanControlConflict,
-  HumanControlReconciliation,
-  HarnessControlExport,
-  HarnessControlExportMerge,
+  HarnessApplyResult,
   HarnessProjectState,
   HarnessGuidance,
   HarnessQuestion,
-  HarnessRecoveryRecord,
   HarnessReport,
   HarnessSession,
   RendererHarnessSession,
   HarnessTaskRejection,
-  HarnessSessionBranchComparison,
   HarnessSessionDiff,
-  HarnessSnapshot,
   HarnessTask,
-  NexusWorkspaceComparison,
   ProjectAutoDispatchConfig,
-  ProjectDriftOverview,
   AgentRequirements,
   RecentAgentRun,
   AgentRunFilter,
   AgentRunHistory,
   AgentUsageStatus
 } from './harness-types'
+import type {
+  AgentStorageUsage,
+  ProjectHistory,
+  ProjectHistoryEntry,
+  ProjectHistoryFilter,
+  ProjectUndoResult
+} from './history-types'
 import type {
   CreatePersonInput,
   Person,
@@ -296,51 +294,32 @@ export const IPC_CHANNELS = {
 
   // Harness
   GET_HARNESS_STATE: 'nexus:get-harness-state',
-  HARNESS_START_SESSION: 'nexus:harness-start-session',
   HARNESS_START_TASK_SESSION: 'nexus:harness-start-task-session',
   HARNESS_START_EMBEDDED_SESSION: 'nexus:harness-start-embedded-session',
   HARNESS_UPDATE_SESSION: 'nexus:harness-update-session',
   HARNESS_ADD_TASK: 'nexus:harness-add-task',
   HARNESS_UPDATE_TASK: 'nexus:harness-update-task',
-  HARNESS_SET_FILE_PRESENCE: 'nexus:harness-set-file-presence',
-  HARNESS_CREATE_SNAPSHOT: 'nexus:harness-create-snapshot',
-  HARNESS_RESTORE_SNAPSHOT: 'nexus:harness-restore-snapshot',
   GET_HARNESS_REPORT: 'nexus:get-harness-report',
-  EXPORT_HARNESS_REPORT: 'nexus:export-harness-report',
   HARNESS_ANSWER_QUESTION: 'nexus:harness-answer-question',
   HARNESS_SEND_GUIDANCE: 'nexus:harness-send-guidance',
-  HARNESS_REGENERATE_TOKEN: 'nexus:harness-regenerate-token',
   AUTOMATION_GENERATE_TOKEN: 'nexus:automation-generate-token',
   AUTOMATION_REVOKE_TOKEN: 'nexus:automation-revoke-token',
-  HARNESS_FORCE_RELEASE_TASK: 'nexus:harness-force-release-task',
   HARNESS_CANCEL_TASK: 'nexus:harness-cancel-task',
   HARNESS_REORDER_TASKS: 'nexus:harness-reorder-tasks',
   HARNESS_SET_TASK_PRIORITY: 'nexus:harness-set-task-priority',
   HARNESS_SET_TASK_AUTO_CONTINUE: 'nexus:harness-set-task-auto-continue',
-  HARNESS_FORCE_END_SESSION: 'nexus:harness-force-end-session',
-  HARNESS_STOP_EMBEDDED_SESSION: 'nexus:harness-stop-embedded-session',
-  HARNESS_EXPORT_CONTROL_TO_CHECKOUT: 'nexus:harness-export-control-to-checkout',
-  HARNESS_MERGE_EXPORT_INTO_CHECKOUT: 'nexus:harness-merge-export-into-checkout',
-  HARNESS_FORCE_CLEAR_FILE: 'nexus:harness-force-clear-file',
   HARNESS_GET_SESSION_DIFF: 'nexus:harness-get-session-diff',
-  HARNESS_GET_SESSION_BRANCH_COMPARISON: 'nexus:harness-get-session-branch-comparison',
-  HARNESS_GET_WORKSPACE_COMPARISON: 'nexus:harness-get-workspace-comparison',
-  HARNESS_GET_PROJECT_DRIFT: 'nexus:harness-get-project-drift',
-  HARNESS_CHECK_SESSION_DRIFT_CONFLICTS: 'nexus:harness-check-session-drift-conflicts',
-  HARNESS_IMPORT_HUMAN_CHECKOUT: 'nexus:harness-import-human-checkout',
-  HARNESS_GET_HUMAN_RECONCILIATION: 'nexus:harness-get-human-reconciliation',
-  HARNESS_PREPARE_HUMAN_RECONCILIATION: 'nexus:harness-prepare-human-reconciliation',
-  HARNESS_READ_HUMAN_CONFLICT: 'nexus:harness-read-human-conflict',
-  HARNESS_WRITE_HUMAN_RESOLUTION: 'nexus:harness-write-human-resolution',
-  HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE: 'nexus:harness-accept-human-conflict-side',
-  HARNESS_MARK_HUMAN_CONFLICT_RESOLVED: 'nexus:harness-mark-human-conflict-resolved',
-  HARNESS_APPLY_HUMAN_RECONCILIATION: 'nexus:harness-apply-human-reconciliation',
-  HARNESS_DISCARD_HUMAN_RECONCILIATION: 'nexus:harness-discard-human-reconciliation',
-  HARNESS_MERGE_SESSION_WORKSPACE: 'nexus:harness-merge-session-workspace',
-  HARNESS_COMMIT_SESSION_WORKSPACE: 'nexus:harness-commit-session-workspace',
-  HARNESS_DISCARD_SESSION_WORKSPACE: 'nexus:harness-discard-session-workspace',
-  HARNESS_REJECT_SESSION_WORKSPACE: 'nexus:harness-reject-session-workspace',
-  HARNESS_PREPARE_MERGE_REVIEW: 'nexus:harness-prepare-merge-review',
+  HARNESS_STOP_SESSION: 'nexus:harness-stop-session',
+  HARNESS_APPLY_TASK_WORK: 'nexus:harness-apply-task-work',
+  HARNESS_DISCARD_TASK_WORK: 'nexus:harness-discard-task-work',
+  HARNESS_SEND_BACK_TASK_WORK: 'nexus:harness-send-back-task-work',
+  HARNESS_BRING_BACK_TASK_WORK: 'nexus:harness-bring-back-task-work',
+  GET_PROJECT_HISTORY: 'nexus:get-project-history',
+  UNDO_HISTORY_ENTRIES: 'nexus:undo-history-entries',
+  RESTORE_HISTORY_ENTRY: 'nexus:restore-history-entry',
+  GET_AGENT_STORAGE: 'nexus:get-agent-storage',
+  REMOVE_LEGACY_AGENT_FILES: 'nexus:remove-legacy-agent-files',
+  RETRY_LEGACY_MIGRATION: 'nexus:retry-legacy-migration',
   GET_PROJECT_AUTO_DISPATCH_CONFIG: 'nexus:get-project-auto-dispatch-config',
   CHECK_AGENT_REQUIREMENTS: 'nexus:check-agent-requirements',
   HARNESS_LIST_RECENT_RUNS: 'nexus:harness-list-recent-runs',
@@ -773,11 +752,6 @@ export interface NexusAPI {
 
   // --- Harness ---
   getHarnessState(projectId: string): Promise<Result<HarnessProjectState>>
-  startHarnessSession(
-    projectId: string,
-    title: string,
-    overview: string
-  ): Promise<Result<RendererHarnessSession>>
   /** Starts a sandboxed session and atomically claims the selected queued task. */
   startHarnessTaskSession(
     projectId: string,
@@ -813,20 +787,7 @@ export interface NexusAPI {
     action: 'claim' | 'release' | 'complete',
     sessionId: string
   ): Promise<Result<HarnessTask>>
-  setHarnessFilePresence(
-    projectId: string,
-    relativePath: string,
-    sessionId: string,
-    type: 'checkout' | 'lock' | 'clear'
-  ): Promise<Result<void>>
-  createHarnessSnapshot(projectId: string, relativePath: string): Promise<Result<HarnessSnapshot>>
-  restoreHarnessSnapshot(
-    projectId: string,
-    snapshotId: string,
-    confirmed: boolean
-  ): Promise<Result<HarnessRecoveryRecord>>
   getHarnessReport(projectId: string): Promise<Result<HarnessReport>>
-  exportHarnessReport(projectId: string, format: 'json' | 'markdown'): Promise<Result<string>>
   answerHarnessQuestion(
     projectId: string,
     questionId: string,
@@ -838,7 +799,6 @@ export interface NexusAPI {
     sessionId: string,
     text: string
   ): Promise<Result<HarnessGuidance>>
-  regenerateHarnessToken(projectId: string): Promise<Result<RendererProject>>
   generateAutomationToken(projectId: string): Promise<Result<RendererProject>>
   revokeAutomationToken(projectId: string): Promise<Result<RendererProject>>
   /**
@@ -858,7 +818,6 @@ export interface NexusAPI {
   copyMcpClientConfig(projectId: string, form: McpClientForm): Promise<Result<string>>
   /** What a new workspace's setup would run for this project's folder (Automatic mode); read-only. */
   describeProjectSetup(projectId: string): Promise<Result<ResolvedSetup>>
-  forceReleaseHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTask>>
   cancelHarnessTask(projectId: string, taskId: string): Promise<Result<HarnessTaskPlanningUpdate>>
   reorderHarnessTasks(projectId: string, orderedTaskIds: string[]): Promise<Result<HarnessTask[]>>
   setHarnessTaskPriority(
@@ -871,84 +830,52 @@ export interface NexusAPI {
     taskId: string,
     enabled: boolean
   ): Promise<Result<HarnessTaskPlanningUpdate>>
-  forceEndHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
-  stopEmbeddedHarnessSession(projectId: string, sessionId: string): Promise<Result<void>>
-  exportHarnessControlToCheckout(projectId: string): Promise<Result<HarnessControlExport>>
-  mergeHarnessExportIntoCheckout(
-    projectId: string,
-    exportBranch: string,
-    humanBranch: string
-  ): Promise<Result<HarnessControlExportMerge>>
-  /** Read-only: what a session's branch would bring in if merged, diffed against the merge-base. */
-  getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
-  /** Human-confirmed: stages and commits all reviewed changes in an isolated session workspace. */
-  commitHarnessSessionWorkspace(
+  /**
+   * Stop: ends a running agent, keeps its work so it can be brought back, and
+   * puts its task back in the queue (simplify pass §3.3).
+   */
+  stopHarnessSession(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  /**
+   * Apply (§3.2): brings the task up to date, saves the person's edits, makes
+   * a restore point, and adds the work to the project folder as one entry per
+   * task. `onCurrentVersion` answers "Apply to the current version" when the
+   * folder switched versions since the task started (§4).
+   */
+  applyHarnessTaskWork(
     projectId: string,
     sessionId: string,
-    message: string
+    onCurrentVersion?: boolean
+  ): Promise<Result<HarnessApplyResult>>
+  /** Discard (§3.3): deletes the copy, keeps its work for Bring back. */
+  discardHarnessTaskWork(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  /** Send back (§3.3): the task returns to its agent with a note, in the same copy. */
+  sendBackHarnessTaskWork(
+    projectId: string,
+    sessionId: string,
+    reason: string,
+    disposition: HarnessTaskRejection['disposition'],
+    /** "Run again with…" (D42): the next run's model and effort. Only with `retry`. */
+    runAgainWith?: AgentRunChoice
   ): Promise<Result<HarnessSession>>
-  /**
-   * Read-only: ahead/behind counts for a finished session's branch against the
-   * project's default branch, plus copyable-only diff/PR command text. Nexus
-   * never executes `fetchCommand`/`diffCommand`/`prCommand` - only the human does.
-   */
-  getHarnessSessionBranchComparison(
+  /** Bring back (§3.3): recreates discarded work's copy and puts it up for review again. */
+  bringBackHarnessTaskWork(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  /** The History view (§3.5). */
+  getProjectHistory(
     projectId: string,
-    sessionId: string
-  ): Promise<Result<HarnessSessionBranchComparison>>
-  getHarnessWorkspaceComparison(projectId: string): Promise<Result<NexusWorkspaceComparison>>
-  /** Read-only: drift of every worktree Nexus manages for this project from its default branch. */
-  getProjectDriftOverview(projectId: string): Promise<Result<ProjectDriftOverview>>
-  /** On-demand, read-only: files that would conflict if a session's branch were merged now. */
-  checkSessionDriftConflicts(
-    projectId: string,
-    sessionId: string
-  ): Promise<Result<{ conflictFiles: string[] }>>
-  /** Human-confirmed: imports committed human work into private Nexus control. */
-  importHarnessHumanCheckout(projectId: string): Promise<Result<NexusWorkspaceComparison>>
-  getHumanControlReconciliation(projectId: string): Promise<Result<HumanControlReconciliation>>
-  prepareHumanControlReconciliation(projectId: string): Promise<Result<HumanControlReconciliation>>
-  readHumanControlConflict(
-    projectId: string,
-    relativePath: string
-  ): Promise<Result<HumanControlConflict>>
-  writeHumanControlResolution(
-    projectId: string,
-    relativePath: string,
-    content: string
-  ): Promise<Result<HumanControlReconciliation>>
-  acceptHumanControlConflictSide(
-    projectId: string,
-    relativePath: string,
-    side: 'human' | 'nexus' | 'both'
-  ): Promise<Result<HumanControlReconciliation>>
-  markHumanControlConflictResolved(
-    projectId: string,
-    relativePath: string
-  ): Promise<Result<HumanControlReconciliation>>
-  applyHumanControlReconciliation(projectId: string): Promise<Result<NexusWorkspaceComparison>>
-  discardHumanControlReconciliation(projectId: string): Promise<Result<void>>
-  /**
-   * Human-confirmed: merges a session's branch into the project's real
-   * working tree (`git merge --no-ff`). Refuses if the project's working
-   * tree is dirty or on the wrong branch; cleanly aborts (never leaves
-   * conflict markers) if the merge itself conflicts.
-   */
-  mergeHarnessSessionWorkspace(
-    projectId: string,
-    sessionId: string
-  ): Promise<Result<HarnessSession>>
-  /** Human-confirmed: discards a session's branch/worktree without merging anything. */
-  discardHarnessSessionWorkspace(
-    projectId: string,
-    sessionId: string
-  ): Promise<Result<HarnessSession>>
-  /** Creates and opens an isolated conflict-resolution worktree; never writes the checked-out project branch. */
-  prepareHarnessMergeReview(
-    projectId: string,
-    sessionId: string
-  ): Promise<Result<HarnessMergeReviewWorkspace>>
-  forceClearHarnessFile(projectId: string, relativePath: string): Promise<Result<void>>
+    filter?: ProjectHistoryFilter
+  ): Promise<Result<ProjectHistory>>
+  /** Undo entries as one new entry; refused with the later entries that changed the same lines. */
+  undoHistoryEntries(projectId: string, entryIds: string[]): Promise<Result<ProjectUndoResult>>
+  /** Sets the project folder back to how it was at an entry, as a new entry. */
+  restoreHistoryEntry(projectId: string, entryId: string): Promise<Result<ProjectHistoryEntry>>
+  /** Space agent copies and kept history use (Settings › Data). */
+  getAgentStorage(): Promise<Result<AgentStorageUsage>>
+  /** Deletes the files kept from the agent setup before the update (Settings › Data). */
+  removeLegacyAgentFiles(): Promise<Result<AgentStorageUsage>>
+  /** Runs the move from the old agent setup again for a project whose move needs attention (§6). */
+  retryLegacyMigration(projectId: string): Promise<Result<void>>
+  /** Read-only: the changes in a task's copy, and whether the folder switched versions. */
+  getHarnessSessionDiff(projectId: string, sessionId: string): Promise<Result<HarnessSessionDiff>>
   getProjectAutoDispatchConfig(projectId: string): Promise<Result<ProjectAutoDispatchConfig>>
   /** The guided agent setup's checks: Git, Nexus AI and the bundled agent runtime (P7.2). */
   checkAgentRequirements(): Promise<Result<AgentRequirements>>
@@ -974,21 +901,6 @@ export interface NexusAPI {
     taskId: string,
     choice: AgentRunChoice
   ): Promise<Result<HarnessTask>>
-  /**
-   * Reject an agent's finished work: discards its workspace, records the reason
-   * on the task, and routes the task by `disposition` — 'retry' (back in the
-   * queue carrying the reason), 'rework' (queue entry cancelled, work item
-   * returns to Ready for a human to revise), or 'hold' (queued but held, which
-   * reads as Blocked on the board).
-   */
-  rejectHarnessSessionWorkspace(
-    projectId: string,
-    sessionId: string,
-    reason: string,
-    disposition: HarnessTaskRejection['disposition'],
-    /** "Run again with…": the next run's model and effort, with disposition 'retry' only. */
-    runAgainWith?: AgentRunChoice
-  ): Promise<Result<HarnessSession>>
   getHarnessSessionTranscript(
     projectId: string,
     sessionId: string

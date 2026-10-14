@@ -47,15 +47,12 @@ export const AGENT_RUN_STATES: AgentRunState[] = [
  *
  * `session.taskId` is the durable answer and must be tried first: when a run
  * fails, the task goes back to pending and `claimedBy` is cleared, but the
- * session stays in review still holding a workspace slot. Matching on
- * `claimedBy` alone made every such session unreachable -- no merge, no
- * discard, and the slot gone until the state file was edited by hand.
- * `claimedBy`/`reservedBy` remain as the fallback for sessions persisted
- * before `taskId` existed.
+ * session stays in review with its copy. `claimedBy` remains the fallback
+ * for sessions persisted before `taskId` existed.
  */
 export function sessionOwnsTask(session: HarnessSession, task: HarnessTask): boolean {
   if (session.taskId) return session.taskId === task.id
-  return task.claimedBy === session.id || task.reservedBy === session.id
+  return task.claimedBy === session.id
 }
 
 type RunHarness = Pick<HarnessProjectState, 'activeSessions' | 'reviewSessions'>
@@ -83,7 +80,8 @@ export function agentRunState(
     return active?.blocked ? 'waitingForYou' : 'running'
   }
   if (task.status === 'pending' && task.hold) return 'onHold'
-  if (task.status === 'pending' && task.reservedBy) return 'starting'
+  // Its copy is being made: "Getting ready" (simplify pass §2.1).
+  if (task.status === 'pending' && task.copy?.state === 'preparing') return 'starting'
   if (owner?.inReview) return 'inReview'
   if (task.status === 'cancelled') return 'cancelled'
   if (task.status === 'complete') return 'accepted'
@@ -132,7 +130,6 @@ export function runCanRunAgain(session: HarnessSession, task: HarnessTask | unde
     session.status === 'done' &&
     Boolean(session.workspace) &&
     task?.status === 'pending' &&
-    !task.claimedBy &&
-    !task.reservedBy
+    !task.claimedBy
   )
 }

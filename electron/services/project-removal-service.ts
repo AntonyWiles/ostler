@@ -175,7 +175,7 @@ export class ProjectRemovalService {
       db.close()
     }
 
-    const harnessDir = this.harnessService.getProjectWorkspaceRoot(project.id)
+    const harnessDir = this.harnessService.getProjectDataDir(project.id)
     const aiDirectories = this.aiDirectoryPaths(project).filter((directory) =>
       fs.existsSync(directory)
     )
@@ -189,20 +189,16 @@ export class ProjectRemovalService {
       lastSeenAt: session.lastSeenAt ?? null,
       running: this.isSessionRunning(session.id)
     }))
-    let unexportedCommits = 0
-    let controlPath: string | null = null
     let sessionBranches: string[] = []
+    const folder = projectFolder(project)
     try {
-      const comparison = await this.harnessService.getWorkspaceComparison(project)
-      controlPath = comparison.controlPath
-      unexportedCommits = comparison.ahead
-      if (controlPath) {
-        const branches = await simpleGit(controlPath).branch()
-        sessionBranches = branches.all.filter((branch) => branch.startsWith('nexus/session/'))
+      if (folder && fs.existsSync(path.join(folder, '.git'))) {
+        const branches = await simpleGit(folder).branch()
+        sessionBranches = branches.all.filter((branch) => branch.startsWith('nexus/'))
       }
     } catch {
-      // A project that never ran an agent has no control repository; that is
-      // an empty inventory, not an error worth blocking removal over.
+      // A folder Git cannot read has no agent versions to list; that is an
+      // empty inventory, not an error worth blocking removal over.
     }
 
     return {
@@ -217,8 +213,6 @@ export class ProjectRemovalService {
       libraryItemCount: rowCounts.find((entry) => entry.table === 'library_items')?.rows ?? 0,
       libraryFileCount: libraryFiles?.count ?? 0,
       libraryBytes: libraryFiles?.bytes ?? 0,
-      controlPath,
-      unexportedCommits,
       sessionBranches,
       openSessions,
       runningSessions: openSessions.filter((session) => session.running).length,
@@ -320,7 +314,8 @@ export class ProjectRemovalService {
 
   /**
    * Deletes everything Nexus holds for the project: database rows, AI storage,
-   * and the harness directory including the private control repository.
+   * the harness directory and the agent copies. Agent work stays on its
+   * `nexus/*` versions in the project's own repository.
    *
    * Irreversible, and deliberately the only method here that destroys
    * anything. The caller is responsible for having offered the archive and
@@ -328,9 +323,9 @@ export class ProjectRemovalService {
    * agent never ran has nothing to export and should not be blocked.
    */
   async purge(project: WatchedProject): Promise<ProjectRemovalPurge> {
-    // Unregisters the session worktrees before their directory is deleted, so
-    // Git is never left with worktree records pointing at nothing.
-    const retainedBranches = await this.harnessService.releaseProjectWorktrees(project)
+    // Removes the agent copies through Git, so the repository is never left
+    // with records of copies that no longer exist.
+    const retainedBranches = await this.harnessService.releaseProjectCopies(project)
 
     const db = this.openDatabase()
     let deletedRows: { table: string; rows: number }[] = []
@@ -342,9 +337,10 @@ export class ProjectRemovalService {
 
     const removedPaths: string[] = []
     const failedPaths: { path: string; reason: string }[] = []
-    const harnessDir = this.harnessService.getProjectWorkspaceRoot(project.id)
+    const harnessDir = this.harnessService.getProjectDataDir(project.id)
     for (const directory of [
       harnessDir,
+      this.harnessService.getProjectWorkspaceRoot(project.id),
       ...this.aiDirectoryPaths(project),
       this.libraryDirectory(project)
     ]) {

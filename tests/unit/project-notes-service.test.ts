@@ -22,8 +22,7 @@ function project(): WatchedProject {
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'token'
+    lastActivity: null
   }
 }
 

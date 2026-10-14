@@ -27,10 +27,9 @@ export function toRendererConfig(config: NexusConfig): RendererConfig {
   }
 }
 
-/** A project without its harness and automation tokens. */
+/** A project without its automation token. */
 export function toRendererProject(project: WatchedProject): RendererProject {
-  const { harnessToken, automationToken, ...rest } = project
-  void harnessToken
+  const { automationToken, ...rest } = project
   return { ...rest, hasAutomationToken: Boolean(automationToken) }
 }
 
@@ -73,7 +72,6 @@ export function fromRendererProjectUpdate(updates: RendererProjectUpdate): Parti
 const PROTECTED_PROJECT_FIELDS = [
   'id',
   'path',
-  'harnessToken',
   'automationToken',
   'hasAutomationToken'
 ]

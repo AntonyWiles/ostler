@@ -172,8 +172,7 @@ describe('ConfigStore folder rules', () => {
         notes: '',
         tags: [],
         addedAt: 0,
-        lastActivity: null,
-        harnessToken: 'token'
+        lastActivity: null
       }
     ]
     fs.writeFileSync(configPath, JSON.stringify(raw))

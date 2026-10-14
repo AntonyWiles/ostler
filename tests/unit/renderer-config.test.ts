@@ -8,7 +8,6 @@ import {
 } from '../../src/shared/renderer-config'
 
 const AI_KEY = 'sk-live-ABCDEFGHIJKL9876'
-const HARNESS_TOKEN = 'harness-token-secret-value'
 const AUTOMATION_TOKEN = 'automation-token-secret-value'
 
 function configWithSecrets(): NexusConfig {
@@ -23,7 +22,6 @@ function configWithSecrets(): NexusConfig {
     tags: [],
     addedAt: 0,
     lastActivity: null,
-    harnessToken: `${HARNESS_TOKEN}-${id}`,
     automationToken
   })
   return {
@@ -36,7 +34,7 @@ function configWithSecrets(): NexusConfig {
 describe('toRendererConfig', () => {
   it('puts no secret anywhere in its JSON output', () => {
     const json = JSON.stringify(toRendererConfig(configWithSecrets()))
-    for (const secret of [AI_KEY, HARNESS_TOKEN, AUTOMATION_TOKEN]) {
+    for (const secret of [AI_KEY, AUTOMATION_TOKEN]) {
       expect(json).not.toContain(secret)
     }
     expect(json).not.toContain('"apiKey"')
@@ -81,7 +79,6 @@ describe('renderer updates', () => {
       fromRendererProjectUpdate({
         name: 'Renamed',
         id: 'other',
-        harnessToken: 'x',
         automationToken: 'y',
         hasAutomationToken: true
       } as never)

@@ -10,6 +10,7 @@ import { AgentEventStream, MAX_CONCURRENT_EVENT_WAITS } from '../../electron/ser
 import { RunGuidanceService } from '../../electron/services/run-guidance'
 import type { AgentEvent, HarnessGuidance, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { initProjectRepository, startTaskSession } from '../helpers/harness'
 
 const HARNESS_PORT = 18961
 const AUTOMATION_PORT = 18962
@@ -33,10 +34,8 @@ describe('guidance and agent events over HTTP', () => {
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-guidance-events-'))
-    // A folder that is not a Git repository: sessions start without a workspace,
-    // which these routes do not need.
     const projectPath = path.join(root, 'project')
-    fs.mkdirSync(projectPath, { recursive: true })
+    await initProjectRepository(projectPath)
     project = {
       id: 'guidance-project',
       name: 'Guidance project',
@@ -48,7 +47,6 @@ describe('guidance and agent events over HTTP', () => {
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: 'bootstrap-token',
       automationToken: 'automation-token'
     }
     database = new EventDatabase(await createMigratedDatabase(root))
@@ -107,7 +105,7 @@ describe('guidance and agent events over HTTP', () => {
     harnessServer.stop()
     automationServer.stop()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function harness(method: string, urlPath: string, token: string, body?: unknown) {
@@ -137,7 +135,7 @@ describe('guidance and agent events over HTTP', () => {
 
   describe('guidance to an external run', () => {
     it('appears on its next session read exactly once, labelled as from the person, and is marked delivered', async () => {
-      const session = await harnessService.startSession(project, 'External agent', '')
+      const session = await startTaskSession(harnessService, project, 'External agent')
 
       const sent = await value<HarnessGuidance>(
         await automation('POST', `/sessions/${session.id}/guidance`, {
@@ -170,8 +168,8 @@ describe('guidance and agent events over HTTP', () => {
     })
 
     it("does not let a session token read another session's guidance", async () => {
-      const mine = await harnessService.startSession(project, 'Mine', '')
-      const theirs = await harnessService.startSession(project, 'Theirs', '')
+      const mine = await startTaskSession(harnessService, project, 'Mine')
+      const theirs = await startTaskSession(harnessService, project, 'Theirs')
       await guidance.send(project, theirs.id, 'For the other agent only.', 'app')
 
       const refused = await harness('GET', `/session/${theirs.id}`, mine.token)
@@ -192,7 +190,7 @@ describe('guidance and agent events over HTTP', () => {
     })
 
     it('refuses guidance to a run that is not running, an empty message, and one over the caps', async () => {
-      const session = await harnessService.startSession(project, 'Agent', '')
+      const session = await startTaskSession(harnessService, project, 'Agent')
 
       const empty = await automation('POST', `/sessions/${session.id}/guidance`, { text: '  ' })
       expect(empty.status).toBe(400)
@@ -211,7 +209,7 @@ describe('guidance and agent events over HTTP', () => {
       })
       expect(tooMany.status).toBe(429)
 
-      harnessService.forceEndSession(project, session.id)
+      await harnessService.stopSession(project, session.id)
       const ended = await automation('POST', `/sessions/${session.id}/guidance`, {
         text: 'Too late'
       })
@@ -222,8 +220,8 @@ describe('guidance and agent events over HTTP', () => {
 
   describe('GET /events', () => {
     it('returns at once when there are events after the cursor', async () => {
+      const session = await startTaskSession(harnessService, project, 'Agent')
       const start = await value<EventPage>(await automation('GET', '/events'))
-      const session = await harnessService.startSession(project, 'Agent', '')
       await guidance.send(project, session.id, 'Use the new parser.', 'app')
 
       const began = Date.now()
@@ -231,9 +229,9 @@ describe('guidance and agent events over HTTP', () => {
         await automation('GET', `/events?since=${start.cursor}&wait=30`)
       )
       expect(Date.now() - began).toBeLessThan(2000)
-      expect(page.events.map((event) => event.type)).toEqual(['run.started', 'guidance.sent'])
-      expect(page.events[1]).toMatchObject({ sessionId: session.id, text: 'Use the new parser.' })
-      expect(page.cursor).toBe(page.events[1].cursor)
+      expect(page.events.map((event) => event.type)).toEqual(['guidance.sent'])
+      expect(page.events[0]).toMatchObject({ sessionId: session.id, text: 'Use the new parser.' })
+      expect(page.cursor).toBe(page.events[0].cursor)
     })
 
     it('waits for the next event, and returns empty when none comes', async () => {
@@ -255,23 +253,23 @@ describe('guidance and agent events over HTTP', () => {
       ])
     })
 
-    it('scopes a session token to its own session and the queue, and the bootstrap token to the project', async () => {
+    it('scopes a session password to its own session and the queue', async () => {
+      const mine = await startTaskSession(harnessService, project, 'Mine')
+      const theirs = await startTaskSession(harnessService, project, 'Theirs')
       const start = events.cursor
-      const mine = await harnessService.startSession(project, 'Mine', '')
-      await harnessService.startSession(project, 'Theirs', '')
+      await guidance.send(project, mine.id, 'For me.', 'app')
+      await guidance.send(project, theirs.id, 'For them.', 'app')
       harnessService.addTask(project, 'Queued work', '')
 
       const own = await value<EventPage>(await harness('GET', `/events?since=${start}`, mine.token))
       expect(own.events.map((event) => [event.type, event.sessionId])).toEqual([
-        ['run.started', mine.id],
+        ['guidance.sent', mine.id],
         ['task.queued', undefined]
       ])
-      const all = await value<EventPage>(
-        await harness('GET', `/events?since=${start}`, project.harnessToken)
-      )
+      const all = await value<EventPage>(await automation('GET', `/events?since=${start}`))
       expect(all.events.map((event) => event.type)).toEqual([
-        'run.started',
-        'run.started',
+        'guidance.sent',
+        'guidance.sent',
         'task.queued'
       ])
     })
@@ -280,8 +278,9 @@ describe('guidance and agent events over HTTP', () => {
       const page = await value<EventPage>(await automation('GET', '/events?since=1'))
       expect(page).toMatchObject({ events: [], resync: true, cursor: events.cursor })
 
+      const session = await startTaskSession(harnessService, project, 'Agent')
       const future = await value<EventPage>(
-        await harness('GET', `/events?since=${events.cursor + 100}`, project.harnessToken)
+        await harness('GET', `/events?since=${events.cursor + 100}`, session.token)
       )
       expect(future.resync).toBe(true)
 
@@ -290,6 +289,7 @@ describe('guidance and agent events over HTTP', () => {
     })
 
     it('refuses a wait past the concurrent cap on one token', async () => {
+      const session = await startTaskSession(harnessService, project, 'Agent')
       const waits = Array.from({ length: MAX_CONCURRENT_EVENT_WAITS }, () =>
         automation('GET', '/events?wait=30')
       )
@@ -299,7 +299,7 @@ describe('guidance and agent events over HTTP', () => {
       expect(refused.status).toBe(429)
 
       // Another token has its own allowance.
-      const other = harness('GET', '/events?wait=30', project.harnessToken)
+      const other = harness('GET', '/events?wait=30', session.token)
       await new Promise((resolve) => setTimeout(resolve, 150))
 
       harnessService.addTask(project, 'Wake everyone', '')
@@ -309,8 +309,9 @@ describe('guidance and agent events over HTTP', () => {
     })
 
     it('ends its waits when the server stops', async () => {
+      const session = await startTaskSession(harnessService, project, 'Agent')
       const automationWait = automation('GET', '/events?wait=60')
-      const harnessWait = harness('GET', '/events?wait=60', project.harnessToken)
+      const harnessWait = harness('GET', '/events?wait=60', session.token)
       await new Promise((resolve) => setTimeout(resolve, 150))
 
       const began = Date.now()

@@ -13,6 +13,7 @@
 export * from './nexus-api/common-types'
 export * from './nexus-api/project-types'
 export * from './nexus-api/harness-types'
+export * from './nexus-api/history-types'
 export * from './nexus-api/planning-types'
 export * from './nexus-api/field-types'
 export * from './nexus-api/time-types'

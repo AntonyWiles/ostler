@@ -7,9 +7,14 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { HarnessHttpServer } from '../../electron/services/harness-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/nexus-api'
+import {
+  DEFAULT_CONFIG,
+  type HarnessSession,
+  type WatchedProject
+} from '../../src/shared/nexus-api'
 import { syncHttpServers } from '../../electron/services/agents-switch'
 import { createMigratedDatabase } from '../helpers/database'
+import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { resolveProjectConventions } from '../../electron/services/project-conventions'
 
 const PORT = 18934
@@ -20,11 +25,13 @@ describe('harness-http-server.ts', () => {
   let database: EventDatabase
   let harnessService: HarnessService
   let server: HarnessHttpServer
+  /** A running agent: every call needs a session's own password (§2.3). */
+  let agent: HarnessSession
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-http-'))
     const projectPath = path.join(root, 'project')
-    fs.mkdirSync(projectPath, { recursive: true })
+    await initProjectRepository(projectPath)
     project = {
       id: 'http-project',
       name: 'HTTP project',
@@ -35,11 +42,11 @@ describe('harness-http-server.ts', () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
-      harnessToken: 'agent-secret-token'
+      lastActivity: null
     }
     database = new EventDatabase(await createMigratedDatabase(root))
     harnessService = new HarnessService(path.join(root, 'data'), database)
+    agent = await startTaskSession(harnessService, project, 'Agent session', 'Working the queue')
     server = new HarnessHttpServer(
       () => [project],
       harnessService,
@@ -52,11 +59,12 @@ describe('harness-http-server.ts', () => {
 
   afterEach(() => {
     server.stop()
+    harnessService.stopAll()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
-  function call(method: string, urlPath: string, body?: unknown, token = project.harnessToken) {
+  function call(method: string, urlPath: string, body?: unknown, token: string = agent.token) {
     return fetch(`http://127.0.0.1:${PORT}${urlPath}`, {
       method,
       headers: {
@@ -65,6 +73,14 @@ describe('harness-http-server.ts', () => {
       },
       body: body ? JSON.stringify(body) : undefined
     })
+  }
+
+  /** The agent saves real work in its copy, as a completion needs. */
+  async function saveWork(session: HarnessSession): Promise<void> {
+    const worktree = simpleGit(session.workspace!.worktreePath)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'README.md'), '# Agent work\n')
+    await worktree.add('.')
+    await worktree.commit('agent change')
   }
 
   it('stops listening while harness.enabled is false, and listens again when it is on', async () => {
@@ -83,7 +99,7 @@ describe('harness-http-server.ts', () => {
     expect((await call('GET', `/harness/${project.id}/status`)).status).toBe(200)
   })
 
-  it('rejects requests with a missing or wrong token', async () => {
+  it('rejects requests with a missing or wrong password', async () => {
     const noAuth = await call('GET', `/harness/${project.id}/status`, undefined, '')
     expect(noAuth.status).toBe(401)
 
@@ -105,36 +121,26 @@ describe('harness-http-server.ts', () => {
   })
 
   it('accepts bounded voluntary transcript evidence from an active session', async () => {
-    const start = await call('POST', `/harness/${project.id}/session/start`, {
-      title: 'Claude Code',
-      overview: 'Transcript capture test'
+    const upload = await call('POST', `/harness/${project.id}/session/${agent.id}/transcript`, {
+      entries: [
+        {
+          role: 'user',
+          content: 'Please investigate the failing test.',
+          timestamp: new Date().toISOString()
+        },
+        {
+          role: 'assistant',
+          content: 'I will inspect the test output.',
+          timestamp: new Date().toISOString()
+        }
+      ]
     })
-    const session = (await start.json()) as { value: { id: string } }
-
-    const upload = await call(
-      'POST',
-      `/harness/${project.id}/session/${session.value.id}/transcript`,
-      {
-        entries: [
-          {
-            role: 'user',
-            content: 'Please investigate the failing test.',
-            timestamp: new Date().toISOString()
-          },
-          {
-            role: 'assistant',
-            content: 'I will inspect the test output.',
-            timestamp: new Date().toISOString()
-          }
-        ]
-      }
-    )
     expect(upload.status).toBe(200)
     await expect(upload.json()).resolves.toMatchObject({ ok: true, value: { accepted: 2 } })
     expect(database.getRecentSessionTranscripts(project.id)[0].entries).toHaveLength(2)
   })
 
-  it('audits every request without recording authentication tokens or request bodies', async () => {
+  it('audits every request without recording passwords or request bodies', async () => {
     const response = await call('POST', `/harness/${project.id}/tasks`, {
       title: 'Sensitive task title',
       details: 'Sensitive task details'
@@ -145,12 +151,12 @@ describe('harness-http-server.ts', () => {
     expect(auditLog).toContain('"endpoint":"/harness/:project/tasks"')
     expect(auditLog).toContain('"authentication":"valid"')
     expect(auditLog).toContain('"status":200')
-    expect(auditLog).not.toContain(project.harnessToken)
+    expect(auditLog).not.toContain(agent.token)
     expect(auditLog).not.toContain('Sensitive task title')
     expect(auditLog).not.toContain('Sensitive task details')
   })
 
-  it('serves a self-describing help response an agent can bootstrap from', async () => {
+  it('serves a self-describing help response, without the removed routes', async () => {
     const res = await call('GET', `/harness/${project.id}/help`)
     expect(res.status).toBe(200)
     const body = (await res.json()) as {
@@ -158,98 +164,37 @@ describe('harness-http-server.ts', () => {
       value: { instructions: string; routes: { method: string; path: string }[] }
     }
     expect(body.ok).toBe(true)
-    expect(body.value.instructions).toContain('/session/start')
-    expect(body.value.routes.some((r) => r.method === 'POST' && r.path === '/session/start')).toBe(
-      true
-    )
-    expect(body.value.routes.some((r) => r.path === '/session/:sessionId/ask')).toBe(true)
-    expect(body.value.routes.some((r) => r.path === '/commit-rules')).toBe(true)
+    const paths = body.value.routes.map((route) => route.path)
+    expect(paths).toContain('/session/:sessionId/ask')
+    expect(paths).toContain('/session/:sessionId/update')
+    expect(paths).not.toContain('/session/start')
+    expect(paths).not.toContain('/commit-rules')
+    expect(paths.some((route) => route.startsWith('/files'))).toBe(false)
+    expect(paths).not.toContain('/snapshot')
   })
 
-  it('answers work routes 409 workspace_preparing until the workspace setup has finished', async () => {
-    const git = simpleGit(project.path!)
-    await git.init()
-    await git.raw(['config', 'user.email', 'setup@example.test'])
-    await git.raw(['config', 'user.name', 'Setup Test'])
-    fs.writeFileSync(path.join(project.path!, 'README.md'), '# project\n')
-    await git.add('README.md')
-    await git.commit('initial commit')
-    project.agentSetup = { mode: 'custom', command: 'node -e "setTimeout(()=>{},1500)"' }
-
-    const start = await call('POST', `/harness/${project.id}/session/start`, {
-      title: 'Preparing session',
-      overview: 'Setup takes a moment'
-    })
-    expect(start.status).toBe(200)
-    const started = (await start.json()) as {
-      value: { id: string; token: string; workspace: { setup: { status: string } } }
-    }
-    expect(started.value.workspace.setup.status).toBe('running')
-
-    const blocked = await call(
-      'POST',
-      `/harness/${project.id}/files/checkout`,
-      { sessionId: started.value.id, path: 'README.md' },
-      started.value.token
-    )
-    expect(blocked.status).toBe(409)
-    await expect(blocked.json()).resolves.toEqual({
-      error: 'workspace_preparing',
-      retryAfterSeconds: 10
-    })
+  it('runs the setup command while preparing the copy, so the agent starts in a ready folder', async () => {
+    project.agentSetup = { mode: 'custom', command: 'node -e "setTimeout(()=>{},300)"' }
+    const prepared = await startTaskSession(harnessService, project, 'Prepared session')
 
     const status = await call(
       'GET',
-      `/harness/${project.id}/session/${started.value.id}`,
+      `/harness/${project.id}/session/${prepared.id}`,
       undefined,
-      started.value.token
+      prepared.token
     )
     const current = (await status.json()) as { value: { workspace: { setup: { status: string } } } }
-    expect(current.value.workspace.setup.status).toBe('running')
-
-    await new Promise((resolve) => setTimeout(resolve, 2500))
-    const ready = await call(
+    expect(current.value.workspace.setup.status).toBe('succeeded')
+    const update = await call(
       'POST',
-      `/harness/${project.id}/files/checkout`,
-      { sessionId: started.value.id, path: 'README.md' },
-      started.value.token
+      `/harness/${project.id}/session/${prepared.id}/update`,
+      { note: 'Starting' },
+      prepared.token
     )
-    expect(ready.status).toBe(200)
+    expect(update.status).toBe(200)
   }, 30_000)
 
-  it('lists the effective agent commit rules over the self-service API', async () => {
-    project.harnessCommitRules = [
-      {
-        id: 'tests-required',
-        enabled: true,
-        kind: 'require-path',
-        pathPattern: 'tests/**',
-        errorMessage: 'Include a test with this change.'
-      }
-    ]
-
-    const res = await call('GET', `/harness/${project.id}/commit-rules`)
-    expect(res.status).toBe(200)
-    await expect(res.json()).resolves.toMatchObject({
-      ok: true,
-      value: [{ id: 'tests-required', kind: 'require-path' }]
-    })
-  })
-
-  it('drives a full session/task/file/question workflow over HTTP', async () => {
-    const startRes = await call('POST', `/harness/${project.id}/session/start`, {
-      title: 'Agent session',
-      overview: 'Working the queue'
-    })
-    expect(startRes.status).toBe(200)
-    const startBody = (await startRes.json()) as {
-      ok: boolean
-      value: { id: string; workspace: unknown }
-    }
-    expect(startBody.ok).toBe(true)
-    expect(startBody.value.workspace).toBeNull()
-    const sessionId = startBody.value.id
-
+  it('drives a task/question workflow over HTTP', async () => {
     const taskRes = await call('POST', `/harness/${project.id}/tasks`, {
       title: 'Ship the feature',
       details: 'Implement and test',
@@ -260,26 +205,8 @@ describe('harness-http-server.ts', () => {
       value: { id: string; priority: string }
     }
     expect(taskBody.value.priority).toBe('high')
-    const taskId = taskBody.value.id
 
-    const claimRes = await call('POST', `/harness/${project.id}/tasks/${taskId}/claim`, {
-      sessionId
-    })
-    expect(claimRes.status).toBe(200)
-    expect(harnessService.getState(project).activeSessions[0].lastSeenAt).toBeTruthy()
-
-    const conflictRes = await call('POST', `/harness/${project.id}/tasks/${taskId}/claim`, {
-      sessionId: 'other-session'
-    })
-    expect(conflictRes.status).toBe(400)
-
-    const lockRes = await call('POST', `/harness/${project.id}/files/lock`, {
-      path: 'src/app.ts',
-      sessionId
-    })
-    expect(lockRes.status).toBe(200)
-
-    const askRes = await call('POST', `/harness/${project.id}/session/${sessionId}/ask`, {
+    const askRes = await call('POST', `/harness/${project.id}/session/${agent.id}/ask`, {
       question: 'Which environment should I deploy to?'
     })
     expect(askRes.status).toBe(200)
@@ -287,97 +214,53 @@ describe('harness-http-server.ts', () => {
     const statusRes = await call('GET', `/harness/${project.id}/status`)
     const statusBody = (await statusRes.json()) as {
       ok: boolean
-      value: { state: { activeSessions: { blocked: boolean }[]; filePresence: { path: string }[] } }
+      value: { state: { activeSessions: { id: string; blocked: boolean }[] } }
     }
-    expect(statusBody.value.state.activeSessions[0].blocked).toBe(true)
-    expect(statusBody.value.state.filePresence[0].path).toBe('src/app.ts')
+    expect(
+      statusBody.value.state.activeSessions.find((item) => item.id === agent.id)?.blocked
+    ).toBe(true)
   })
 
-  it('lets a session authenticate with its own token, independent of the project token', async () => {
-    const session = await harnessService.startSession(project, 'Sandboxed agent', '')
-    expect(session.token).toBeTruthy()
-    expect(session.token).not.toBe(project.harnessToken)
+  it("refuses one session's password acting on another session", async () => {
+    const other = await startTaskSession(harnessService, project, 'Other agent')
 
-    // The session's own token works for ordinary API calls...
-    const statusRes = await call('GET', `/harness/${project.id}/status`, undefined, session.token)
-    expect(statusRes.status).toBe(200)
-
-    // ...and a project token rotation (e.g. from "Regenerate token") never touches it.
-    project.harnessToken = 'rotated-project-token'
-    const stillWorks = await call('GET', `/harness/${project.id}/status`, undefined, session.token)
-    expect(stillWorks.status).toBe(200)
-
-    // A random/unknown token is still rejected.
-    const rejected = await call(
-      'GET',
-      `/harness/${project.id}/status`,
-      undefined,
-      'not-a-real-token'
-    )
-    expect(rejected.status).toBe(401)
+    const res = await call('POST', `/harness/${project.id}/session/${other.id}/ask`, {
+      question: 'Not mine to ask'
+    })
+    expect(res.status).toBe(400)
+    expect(harnessService.getState(project).questions).toEqual([])
   })
 
   it('hands a session the project conventions from the one resolver, and nothing when there are none', async () => {
     project.agentConventions = '# House rules\n\nUse tabs.'
     const expected = resolveProjectConventions(project)
-    const session = await harnessService.startSession(project, 'External agent', '')
-    const task = harnessService.addTask(project, 'Fix it', '')
 
-    const claim = await call(
-      'POST',
-      `/harness/${project.id}/tasks/${task.id}/claim`,
-      { sessionId: session.id },
-      session.token
-    )
-    expect(
-      ((await claim.json()) as { value: Record<string, unknown> }).value.projectConventions
-    ).toBe(expected)
-    const own = await call(
-      'GET',
-      `/harness/${project.id}/session/${session.id}`,
-      undefined,
-      session.token
-    )
+    const own = await call('GET', `/harness/${project.id}/session/${agent.id}`)
     expect(
       ((await own.json()) as { value: Record<string, unknown> }).value.projectConventions
     ).toBe(expected)
-    const conventions = await call(
-      'GET',
-      `/harness/${project.id}/conventions`,
-      undefined,
-      session.token
-    )
+    const conventions = await call('GET', `/harness/${project.id}/conventions`)
     await expect(conventions.json()).resolves.toEqual({
       ok: true,
       value: { projectConventions: expected }
     })
-    // The bootstrap token holds no session, so it gets none.
-    expect((await call('GET', `/harness/${project.id}/conventions`)).status).toBe(403)
 
     project.agentConventions = '   '
-    const empty = await call(
-      'GET',
-      `/harness/${project.id}/session/${session.id}`,
-      undefined,
-      session.token
-    )
+    const empty = await call('GET', `/harness/${project.id}/session/${agent.id}`)
     expect((await empty.json()) as { value: Record<string, unknown> }).not.toHaveProperty(
       'value.projectConventions'
     )
-    const none = await call('GET', `/harness/${project.id}/conventions`, undefined, session.token)
+    const none = await call('GET', `/harness/${project.id}/conventions`)
     await expect(none.json()).resolves.toEqual({ ok: true, value: { projectConventions: null } })
   })
 
-  it('tells an agent when it retries with a completed session token', async () => {
-    const session = await harnessService.startSession(project, 'Completed agent', '')
-    harnessService.updateSession(project, session.id, 'Finished', true)
+  it('tells an agent when it retries with a completed session password', async () => {
+    harnessService.updateSession(project, agent.id, 'Finished', true)
 
-    const res = await call(
-      'POST',
-      `/harness/${project.id}/session/${session.id}/update`,
-      { note: 'Retry', done: true },
-      session.token
-    )
+    const res = await call('POST', `/harness/${project.id}/session/${agent.id}/update`, {
+      note: 'Retry',
+      done: true
+    })
 
     expect(res.status).toBe(410)
     const body = (await res.json()) as { ok: boolean; error: string }
@@ -386,157 +269,91 @@ describe('harness-http-server.ts', () => {
     expect(body.error).toContain('Stop retrying')
   })
 
-  it('atomically completes a session and its claimed task through the agent HTTP route', async () => {
-    const task = harnessService.addTask(project, 'Agent-owned task', 'Complete through HTTP')
-    const session = await harnessService.startSessionForTask(project, task.id)
-
-    const res = await call(
-      'POST',
-      `/harness/${project.id}/session/${session.id}/update`,
-      { note: 'Finished and verified', done: true },
-      session.token
-    )
+  it('atomically completes a session and its task through the agent HTTP route', async () => {
+    await saveWork(agent)
+    const res = await call('POST', `/harness/${project.id}/session/${agent.id}/update`, {
+      note: 'Finished and verified',
+      done: true,
+      report: { filesChanged: ['README.md'], summary: 'Rewrote the README.' }
+    })
 
     expect(res.status).toBe(200)
     const state = harnessService.getState(project)
     expect(state.activeSessions).toHaveLength(0)
-    expect(state.taskQueue.find((item) => item.id === task.id)).toMatchObject({
-      status: 'complete',
-      claimedBy: session.id
+    expect(state.taskQueue.find((item) => item.claimedBy === agent.id)).toMatchObject({
+      status: 'complete'
     })
+    expect(state.reviewSessions.map((item) => item.id)).toEqual([agent.id])
   })
 
-  it('turns a direct task-complete call into a session review instead of orphaning its workspace', async () => {
-    fs.writeFileSync(path.join(project.path!, 'README.md'), '# HTTP test\n')
-    const git = simpleGit(project.path!)
-    await git.init()
-    await git.addConfig('user.email', 'test@example.com')
-    await git.addConfig('user.name', 'Test')
-    await git.add('.')
-    await git.commit('initial commit')
-    const task = harnessService.addTask(project, 'Reviewable task', 'Preserve the workspace')
-    const session = await harnessService.startSessionForTask(project, task.id)
-    // Since 67f29ad a completion with no work on the branch is refused, so the
-    // agent commits real work first: that is the workspace that must survive.
-    const worktree = simpleGit(session.workspace!.worktreePath)
-    await worktree.addConfig('user.email', 'agent@example.com')
-    await worktree.addConfig('user.name', 'Agent')
-    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'README.md'), '# Agent work\n')
-    await worktree.add('.')
-    await worktree.commit('agent change')
+  it('turns a direct task-complete call into a review, keeping its copy', async () => {
+    await saveWork(agent)
+    const taskId = harnessService.getState(project).taskQueue[0].id
 
-    const res = await call(
-      'POST',
-      `/harness/${project.id}/tasks/${task.id}/complete`,
-      {
-        sessionId: session.id,
-        note: 'Finished',
-        report: { filesChanged: ['README.md'], summary: 'Rewrote the README heading.' }
-      },
-      session.token
-    )
+    const res = await call('POST', `/harness/${project.id}/tasks/${taskId}/complete`, {
+      sessionId: agent.id,
+      note: 'Finished',
+      report: { filesChanged: ['README.md'], summary: 'Rewrote the README heading.' }
+    })
 
     expect(res.status).toBe(200)
     const state = harnessService.getState(project)
-    expect(state.taskQueue.find((item) => item.id === task.id)).toMatchObject({
+    expect(state.taskQueue.find((item) => item.id === taskId)).toMatchObject({
       status: 'complete',
-      claimedBy: session.id,
+      claimedBy: agent.id,
       report: { filesChanged: ['README.md'], summary: 'Rewrote the README heading.' }
     })
-    expect(state.reviewSessions).toMatchObject([{ id: session.id, status: 'done' }])
-    expect(state.reviewSessions[0].workspace).not.toBeNull()
+    expect(state.reviewSessions).toMatchObject([{ id: agent.id, status: 'done' }])
+    expect(fs.existsSync(state.reviewSessions[0].workspace!.worktreePath)).toBe(true)
   })
 
   it('keeps the token usage an agent reports with its completion, marked as reported (R5.3)', async () => {
-    fs.writeFileSync(path.join(project.path!, 'README.md'), '# HTTP test\n')
-    const git = simpleGit(project.path!)
-    await git.init()
-    await git.addConfig('user.email', 'test@example.com')
-    await git.addConfig('user.name', 'Test')
-    await git.add('.')
-    await git.commit('initial commit')
-    const task = harnessService.addTask(project, 'Reported usage', 'Report tokens')
-    const session = await harnessService.startSessionForTask(project, task.id)
-    const worktree = simpleGit(session.workspace!.worktreePath)
-    await worktree.addConfig('user.email', 'agent@example.com')
-    await worktree.addConfig('user.name', 'Agent')
-    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'README.md'), '# Agent work\n')
-    await worktree.add('.')
-    await worktree.commit('agent change')
+    await saveWork(agent)
+    const taskId = harnessService.getState(project).taskQueue[0].id
 
-    const res = await call(
-      'POST',
-      `/harness/${project.id}/tasks/${task.id}/complete`,
-      {
-        sessionId: session.id,
-        report: {
-          filesChanged: ['README.md'],
-          summary: 'Done.',
-          usage: { inputTokens: 1200, outputTokens: 300, model: 'gpt-5', extra: 'ignored' }
-        }
-      },
-      session.token
-    )
+    const res = await call('POST', `/harness/${project.id}/tasks/${taskId}/complete`, {
+      sessionId: agent.id,
+      report: {
+        filesChanged: ['README.md'],
+        summary: 'Done.',
+        usage: { inputTokens: 1200, outputTokens: 300, model: 'gpt-5', extra: 'ignored' }
+      }
+    })
 
     expect(res.status).toBe(200)
     const state = harnessService.getState(project)
-    expect(state.taskQueue.find((item) => item.id === task.id)?.report?.usage).toEqual({
+    expect(state.taskQueue.find((item) => item.id === taskId)?.report?.usage).toEqual({
       inputTokens: 1200,
       outputTokens: 300,
       model: 'gpt-5'
     })
     const history = await harnessService.getRunHistory(project)
     expect(history.runs).toMatchObject([
-      { sessionId: session.id, inputTokens: 1200, outputTokens: 300, usageReported: true }
+      { sessionId: agent.id, inputTokens: 1200, outputTokens: 300, usageReported: true }
     ])
     expect(history.totals.includesReportedUsage).toBe(true)
   })
 
-  it('records when a session last connected, keyed off its own token', async () => {
-    const session = await harnessService.startSession(project, 'Sandboxed agent', '')
-    expect(session.lastSeenAt).toBeNull()
+  it('records when a session last connected, keyed off its own password', async () => {
+    expect(agent.lastSeenAt).toBeNull()
 
-    await call('GET', `/harness/${project.id}/status`, undefined, session.token)
+    await call('GET', `/harness/${project.id}/status`)
 
-    const statusRes = await call('GET', `/harness/${project.id}/status`)
-    const statusBody = (await statusRes.json()) as {
-      value: { state: { activeSessions: { id: string; lastSeenAt: string | null }[] } }
-    }
-    const updated = statusBody.value.state.activeSessions.find((s) => s.id === session.id)
+    const updated = harnessService
+      .getState(project)
+      .activeSessions.find((item) => item.id === agent.id)
     expect(updated?.lastSeenAt).toBeTruthy()
   })
 
-  it('hands a fresh agent session a real, isolated worktree over HTTP when the project is a Git repo', async () => {
-    fs.mkdirSync(path.join(project.path!, 'src'), { recursive: true })
-    fs.writeFileSync(path.join(project.path!, 'src', 'app.ts'), 'original\n')
-    const git = simpleGit(project.path!)
-    await git.init()
-    await git.addConfig('user.email', 'test@example.com')
-    await git.addConfig('user.name', 'Test')
-    await git.add('.')
-    await git.commit('initial commit')
+  it("works in the agent's own copy, a worktree apart from the person's folder", async () => {
+    fs.writeFileSync(path.join(project.path!, 'README.md'), 'original\n')
+    const workspace = harnessService
+      .getState(project)
+      .activeSessions.find((item) => item.id === agent.id)!.workspace
+    expect(workspace?.branchName).toMatch(/^nexus\//)
 
-    const startRes = await call('POST', `/harness/${project.id}/session/start`, {
-      title: 'Agent session',
-      overview: 'Implement the feature in isolation'
-    })
-    expect(startRes.status).toBe(200)
-    const startBody = (await startRes.json()) as {
-      ok: boolean
-      value: {
-        id: string
-        workspace: { branchName: string; worktreePath: string; baseBranch: string } | null
-      }
-    }
-    const workspace = startBody.value.workspace
-    expect(workspace).not.toBeNull()
-    expect(workspace!.branchName).toBe(`nexus/session/${startBody.value.id}`)
-
-    // The agent, working entirely from what the HTTP response told it, edits its worktree.
-    fs.writeFileSync(path.join(workspace!.worktreePath, 'src', 'app.ts'), 'edited by agent\n')
-
-    // The real project working tree the human sees is untouched.
-    expect(fs.readFileSync(path.join(project.path!, 'src', 'app.ts'), 'utf8')).toBe('original\n')
+    fs.writeFileSync(path.join(workspace!.worktreePath, 'README.md'), 'edited by agent\n')
+    expect(fs.readFileSync(path.join(project.path!, 'README.md'), 'utf8')).toBe('original\n')
   })
 
   describe('agent-reported blockers', () => {
@@ -580,11 +397,16 @@ describe('harness-http-server.ts', () => {
       )
       const session = await harnessService.startSessionForTask(project, task.id)
 
-      const res = await call('POST', `/harness/${project.id}/tasks/${task.id}/blocker`, {
-        sessionId: session.id,
-        description: 'Waiting on a design decision.',
-        resolutionOptions: ['Proceed with option A', 'Cancel']
-      })
+      const res = await call(
+        'POST',
+        `/harness/${project.id}/tasks/${task.id}/blocker`,
+        {
+          sessionId: session.id,
+          description: 'Waiting on a design decision.',
+          resolutionOptions: ['Proceed with option A', 'Cancel']
+        },
+        session.token
+      )
       expect(res.status).toBe(200)
       const body = (await res.json()) as {
         ok: boolean
@@ -609,29 +431,22 @@ describe('harness-http-server.ts', () => {
       expect(noSession.status).toBe(400)
 
       const session = await harnessService.startSessionForTask(project, task.id)
-      const unlinked = await call('POST', `/harness/${project.id}/tasks/${task.id}/blocker`, {
-        sessionId: session.id,
-        description: 'This task has no planning work item'
-      })
+      const unlinked = await call(
+        'POST',
+        `/harness/${project.id}/tasks/${task.id}/blocker`,
+        { sessionId: session.id, description: 'This task has no planning work item' },
+        session.token
+      )
       expect(unlinked.status).toBe(400)
     })
   })
 
   it('answers folder routes with 409 for a project without a folder, and the rest as usual', async () => {
     project.path = null
-    const start = await call('POST', `/harness/${project.id}/session/start`, {
-      title: 'Agent',
-      overview: ''
+    const update = await call('POST', `/harness/${project.id}/session/${agent.id}/update`, {
+      note: 'Working'
     })
-    expect(start.status).toBe(409)
-    expect(((await start.json()) as { error: string }).error).toBe(
-      "Starting an agent session needs a linked folder. Link one in the project's settings."
-    )
-    const snapshot = await call('POST', `/harness/${project.id}/snapshot`, { path: 'a.txt' })
-    expect(snapshot.status).toBe(409)
-    const lock = await call('POST', `/harness/${project.id}/files/lock`, { path: 'a.txt' })
-    expect(lock.status).toBe(409)
-    expect(harnessService.getState(project).activeSessions).toEqual([])
+    expect(update.status).toBe(409)
 
     expect((await call('GET', `/harness/${project.id}/status`)).status).toBe(200)
     expect((await call('GET', `/harness/${project.id}/tasks`)).status).toBe(200)

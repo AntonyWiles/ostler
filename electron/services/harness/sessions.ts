@@ -22,203 +22,95 @@ import {
   type StoredSession,
   type StoredTask
 } from './types'
-import { provisionWorkspace } from './git-worktree'
-import { abortWorkspaceSetup } from './context'
-import { planWorkspaceSetup, runWorkspaceSetup, type SetupRun } from './workspace-setup'
+import { prepareTaskCopy, refreshCopyForStart, taskSlug } from './task-copies'
+import type { HistoryOptions } from '../project-history'
+import { Refusal } from '@shared/refusal'
+import { t } from '@shared/i18n'
 
-export async function startSession(
-  ctx: HarnessContext,
-  project: WatchedProject,
-  title: string,
-  overview: string
-): Promise<HarnessSession> {
-  const id = randomUUID()
-  return createSession(ctx, project, id, title, overview)
-}
-
-/** Starts a session and reserves one queued task until that session connects. */
+/**
+ * Starts an agent on a queued task (§2.3): Nexus claims the task and starts the
+ * session together, and the agent works in the task's copy. Embedded and
+ * external agents start the same way and have the same rights. A copy still
+ * getting ready is refused; a task with no copy yet gets one first.
+ */
 export async function startSessionForTask(
   ctx: HarnessContext,
   project: WatchedProject,
-  taskId: string
-): Promise<HarnessSession> {
-  const id = randomUUID()
-  let task: StoredTask | undefined
-  ctx.mutate(project, (state) => {
-    task = state.tasks.find((item) => item.id === taskId)
-    if (!task) throw new Error(`Task ${taskId} not found`)
-    if (task.status !== 'pending' || task.reservedBy)
-      throw new Error(`Task "${task.title}" is no longer available to start`)
-    task.reservedBy = id
-  })
-
-  if (!task) throw new Error('Task reservation failed')
-  try {
-    return await createSession(ctx, project, id, task.title, task.details, task.id)
-  } catch (error) {
-    // Provisioning can fail, so do not strand a task reserved by a session
-    // that was never created.
-    ctx.mutate(project, (state) => {
-      const reserved = state.tasks.find((item) => item.id === task!.id)
-      if (reserved?.reservedBy === id) reserved.reservedBy = null
-    })
-    throw error
-  }
-}
-
-/**
- * Same reservation flow as `startSessionForTask`, but marks the resulting
- * session `provenance: 'embedded'` so `OpenCodeRunnerService` can drive it
- * with a Nexus-managed opencode process instead of waiting for an external
- * agent to connect. Everything else - workspace provisioning, task
- * reservation, token issuance - is identical to the external path.
- */
-export async function startEmbeddedSessionForTask(
-  ctx: HarnessContext,
-  project: WatchedProject,
-  taskId: string
-): Promise<HarnessSession> {
-  const id = randomUUID()
-  let task: StoredTask | undefined
-  ctx.mutate(project, (state) => {
-    task = state.tasks.find((item) => item.id === taskId)
-    if (!task) throw new Error(`Task ${taskId} not found`)
-    if (task.status !== 'pending' || task.reservedBy)
-      throw new Error(`Task "${task.title}" is no longer available to start`)
-    task.reservedBy = id
-  })
-
-  if (!task) throw new Error('Task reservation failed')
-  try {
-    return await createSession(ctx, project, id, task.title, task.details, task.id, 'embedded')
-  } catch (error) {
-    ctx.mutate(project, (state) => {
-      const reserved = state.tasks.find((item) => item.id === task!.id)
-      if (reserved?.reservedBy === id) reserved.reservedBy = null
-    })
-    throw error
-  }
-}
-
-/** Backwards-compatible shorthand used by direct harness clients. */
-export async function startTaskSession(
-  ctx: HarnessContext,
-  project: WatchedProject,
-  taskId: string
-): Promise<HarnessSession> {
-  return startSessionForTask(ctx, project, taskId)
-}
-
-export async function createSession(
-  ctx: HarnessContext,
-  project: WatchedProject,
-  id: string,
-  title: string,
-  overview: string,
-  assignedTaskId: string | null = null,
+  taskId: string,
+  history: HistoryOptions,
   provenance: 'external' | 'embedded' = 'external'
 ): Promise<HarnessSession> {
-  // A title is a nicety for the human-facing session list, not a
-  // precondition for starting - the one-click "New agent session" flow
-  // never asks for one, so a blank title falls back to something
-  // recognizable instead of failing.
-  const cleanTitle = title.trim() || `Agent session ${id.slice(0, 8)}`
-  const workspace = await provisionWorkspace(ctx, project, id)
-  // Setup is decided here, before the session exists, so the session is
-  // returned already showing `running` or `skipped`. It runs after the session
-  // is stored, below, and no agent can act in the workspace until it ends.
-  const planned = workspace ? planWorkspaceSetup(project, workspace.worktreePath) : null
-  if (workspace && planned) workspace.setup = planned.setup
+  const task = requirePendingTask(ctx, project, taskId)
+  let copy = task.copy
+  // No copy yet, one left half-made when Nexus quit, or one that failed: make it now.
+  const interrupted = copy?.state === 'preparing' && !ctx.preparingCopies.has(taskId)
+  const retry = copy?.state === 'failed' && !copy.hasWork
+  if (!copy || interrupted || retry) copy = await prepareTaskCopy(ctx, project, taskId, history)
+  if (copy.state === 'preparing') {
+    throw new Refusal(t('errors:history.copyGettingReady', { title: task.title }))
+  }
+  if (copy.state === 'ready') copy = await refreshCopyForStart(ctx, project, taskId, copy)
+  if (copy.state === 'failed') {
+    throw new Refusal(
+      t('errors:history.copyFailed', { title: task.title, reason: copy.failure ?? '' })
+    )
+  }
+
+  const id = randomUUID()
   const now = new Date().toISOString()
-  const session: StoredSession = {
-    id,
-    title: cleanTitle,
-    overview: overview.trim(),
-    startedAt: now,
-    lastUpdate: now,
-    statusNote: '',
-    status: 'active',
-    assignedTaskId,
-    // Durable: `assignedTaskId` is cleared the moment the agent connects and
-    // claims, so it cannot answer "which task is this workspace for?" later.
-    taskId: assignedTaskId,
-    workspace,
-    token: generateSessionToken(),
-    lastSeenAt: null,
-    provenance
+  const workspace: HarnessWorkspace = {
+    branchName: copy.branchName,
+    worktreePath: copy.worktreePath,
+    baseBranch: copy.baseBranch,
+    baseCommit: copy.baseCommit,
+    ...(copy.setup ? { setup: copy.setup } : {})
   }
-  ctx.mutate(project, (state) => state.sessions.push(session))
-  ctx.recordEvent(
-    project,
-    'session_start',
-    session,
-    workspace
-      ? `Started session: ${session.title} (branch ${workspace.branchName})`
-      : `Started session: ${session.title}`
-  )
-  // An external agent must never be handed a workspace whose setup failed, and
-  // the work routes only block while setup is `running`, so a failure already
-  // known here ends the session now. An embedded run is ended by its caller,
-  // which also owns the transcript.
-  if (workspace && planned?.setup.status === 'failed' && provenance === 'external') {
-    failSession(ctx, project, id, planned.setup.failure ?? 'Workspace setup failed')
-  } else if (workspace && planned?.run) {
-    // An external agent that never sees a usable workspace must not be left
-    // holding a session, so its failed setup ends the session; an embedded run
-    // is ended by its caller, which also owns the transcript.
-    startWorkspaceSetup(ctx, project, { id, workspace }, planned.run, provenance === 'external')
-  }
+  let session: StoredSession | undefined
+  ctx.mutate(project, (state) => {
+    const stored = state.tasks.find((item) => item.id === taskId)
+    if (!stored || stored.status !== 'pending' || stored.claimedBy) {
+      throw new Error(`Task "${task.title}" is no longer available to start`)
+    }
+    stored.status = 'claimed'
+    stored.claimedBy = id
+    delete stored.copy
+    session = {
+      id,
+      title: stored.title.trim() || `Agent ${id.slice(0, 8)}`,
+      overview: stored.details.trim(),
+      startedAt: now,
+      lastUpdate: now,
+      statusNote: '',
+      status: 'active',
+      assignedTaskId: null,
+      taskId: stored.id,
+      workspace,
+      token: generateSessionToken(),
+      lastSeenAt: null,
+      provenance
+    }
+    state.sessions.push(session)
+  })
+  if (!session) throw new Error('Session start failed')
+  ctx.recordEvent(project, 'session_start', session, `Started session: ${session.title}`)
+  ctx.recordEvent(project, 'task_claimed', session, `claimed task ${taskId}`)
   return toSession(session)
 }
 
-/**
- * Starts setup in the background and registers its abort, so every session
- * end path can stop it. The record it resolves to is written onto the
- * workspace by `runWorkspaceSetup`; this only handles the bookkeeping.
- */
-export function startWorkspaceSetup(
+function requirePendingTask(
   ctx: HarnessContext,
   project: WatchedProject,
-  session: { id: string; workspace: HarnessWorkspace },
-  run: SetupRun,
-  endSessionOnFailure: boolean
-): void {
-  const controller = new AbortController()
-  const done = runWorkspaceSetup(ctx, project, session, run, controller.signal)
-    .catch((error: unknown): WorkspaceSetupRecord => {
-      // runWorkspaceSetup resolves on every outcome; this is a last resort so
-      // a bug there is recorded, not an unhandled rejection.
-      const failed: WorkspaceSetupRecord = {
-        status: 'failed',
-        failure: `Setup failed: ${error instanceof Error ? error.message : String(error)}`,
-        finishedAt: new Date().toISOString()
-      }
-      ctx.mutate(project, (state) => {
-        const stored = state.sessions.find((item) => item.id === session.id)
-        if (stored?.workspace) stored.workspace.setup = failed
-      })
-      ctx.notifyWorkspaceSetup(project)
-      return failed
-    })
-    .then((record) => {
-      if (ctx.workspaceSetups.get(session.id)?.done === done) ctx.workspaceSetups.delete(session.id)
-      if (record.status === 'failed' && endSessionOnFailure) {
-        try {
-          failSession(ctx, project, session.id, record.failure ?? 'Workspace setup failed')
-        } catch {
-          // The session already ended by another path; its setup record is the record of why.
-        }
-      }
-      return record
-    })
-  ctx.workspaceSetups.set(session.id, { controller, done })
+  taskId: string
+): StoredTask {
+  const task = (ctx.loadState(project.id) ?? emptyState()).tasks.find((item) => item.id === taskId)
+  if (!task) throw new Error(`Task ${taskId} not found`)
+  if (task.status !== 'pending' || task.claimedBy) {
+    throw new Error(`Task "${task.title}" is no longer available to start`)
+  }
+  return task
 }
 
-/**
- * The setup record a caller should act on. A record still `running` with no
- * live setup behind it was interrupted (Nexus quit mid-setup), and it reads
- * as `cancelled`, so nothing waits on a process that no longer exists.
- */
+/** The setup record of a session's copy. Setup finishes before an agent starts (§2.1). */
 export function workspaceSetupRecord(
   ctx: HarnessContext,
   project: WatchedProject,
@@ -227,44 +119,17 @@ export function workspaceSetupRecord(
   const session = (ctx.loadState(project.id) ?? emptyState()).sessions.find(
     (item) => item.id === sessionId
   )
-  const stored = session?.workspace?.setup
-  // A session from before setup existed: nothing was recorded, so nothing ran.
-  if (!stored) return { status: 'skipped' }
-  if (stored.status === 'running' && !ctx.workspaceSetups.has(sessionId)) {
-    return {
-      ...stored,
-      status: 'cancelled',
-      failure: 'Nexus stopped preparing this workspace before it finished.',
-      finishedAt: new Date().toISOString()
-    }
-  }
-  return stored
+  const setup = session?.workspace?.setup ?? { status: 'skipped' }
+  // Setup finishes while the copy is prepared, before a session starts: a
+  // session still reading "running" was interrupted (Nexus quit mid-setup).
+  return setup.status === 'running' ? { ...setup, status: 'cancelled' } : setup
 }
 
 /**
- * Waits for a session's setup to finish and returns its record. A session
- * with no setup in flight answers at once with what is stored.
- */
-export async function waitForWorkspaceSetup(
-  ctx: HarnessContext,
-  project: WatchedProject,
-  sessionId: string
-): Promise<WorkspaceSetupRecord> {
-  const handle = ctx.workspaceSetups.get(sessionId)
-  if (handle) return handle.done
-  return workspaceSetupRecord(ctx, project, sessionId)
-}
-
-/**
- * Authenticates a bearer token against a project: either the project's
- * shared `harnessToken` (the legacy bootstrap credential an external tool
- * uses to self-register via `POST /session/start`), or an individual
- * active session's own token. Returns which session (if any) the token
- * belongs to, so the caller can record that the session just connected -
- * this is how Nexus knows which workspace folder a live agent is
- * actually working from. A done/merged/discarded session's token stops
- * validating the moment it's no longer active, with no separate
- * revocation step needed.
+ * Authenticates a bearer token against a project: an active session's own
+ * password, made when Nexus started it for one task (§2.3). There is no
+ * project-wide password. Returns the session, so the caller can record that
+ * it connected. A session's password stops working when it ends.
  */
 export function resolveToken(
   ctx: HarnessContext,
@@ -272,9 +137,6 @@ export function resolveToken(
   token: string
 ): { valid: boolean; sessionId: string | null; expiredSessionId: string | null } {
   if (!token) return { valid: false, sessionId: null, expiredSessionId: null }
-  if (token === project.harnessToken) {
-    return { valid: true, sessionId: null, expiredSessionId: null }
-  }
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = state.sessions.find((item) => item.status !== 'done' && item.token === token)
   if (session) return { valid: true, sessionId: session.id, expiredSessionId: null }
@@ -292,36 +154,16 @@ export function resolveToken(
   return { valid: false, sessionId: null, expiredSessionId: null }
 }
 
-/**
- * Records an authenticated agent connection and converts its reserved task
- * into a claim. A human clicking Start therefore never claims work by itself.
- */
+/** Records that an agent with a session password connected. */
 export function touchSessionConnection(
   ctx: HarnessContext,
   project: WatchedProject,
   sessionId: string
 ): void {
-  let connectedSession: StoredSession | undefined
-  let claimedTask: StoredTask | undefined
   ctx.mutate(project, (state) => {
     const session = state.sessions.find((item) => item.id === sessionId)
-    if (!session) return
-    connectedSession = session
-    session.lastSeenAt = new Date().toISOString()
-    if (!session.assignedTaskId) return
-    const task = state.tasks.find((item) => item.id === session.assignedTaskId)
-    if (task?.status === 'pending' && task.reservedBy === sessionId) {
-      task.status = 'claimed'
-      task.claimedBy = sessionId
-      task.reservedBy = null
-      claimedTask = task
-      session.taskId = task.id
-    }
-    session.assignedTaskId = null
+    if (session) session.lastSeenAt = new Date().toISOString()
   })
-  if (connectedSession && claimedTask) {
-    ctx.recordEvent(project, 'task_claimed', connectedSession, `claimed task ${claimedTask.id}`)
-  }
 }
 
 /**
@@ -428,7 +270,6 @@ export function updateSession(
   /** How the run ended, for the run history (R5.3); worked out from the report when left out. */
   endedAs?: AgentRunRecordOutcome
 ): HarnessSession {
-  if (done) abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
   const completedTaskIds: string[] = []
   const reportedTaskIds: string[] = []
@@ -482,9 +323,10 @@ export function completeSessionWithAutoContinuation(
   sessionId: string,
   note: string,
   completedTaskId: string | null,
-  report: HarnessTaskReport | null = null
+  report: HarnessTaskReport | null = null,
+  /** The copy's state where the completed task finished, so Apply can add one entry per task (§3.2). */
+  finishedAt: string | null = null
 ): { session: HarnessSession; nextTask: HarnessTask | null } {
-  abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
   let nextTask: StoredTask | undefined
   const completedTaskIds: string[] = []
@@ -510,7 +352,7 @@ export function completeSessionWithAutoContinuation(
       ? state.tasks.find(
           (task) =>
             task.status === 'pending' &&
-            !task.reservedBy &&
+            !task.claimedBy &&
             !task.hold &&
             task.autoContinue &&
             // Same session, same workspace: work it just finished counts as
@@ -521,7 +363,15 @@ export function completeSessionWithAutoContinuation(
     if (nextTask) {
       nextTask.status = 'claimed'
       nextTask.claimedBy = sessionId
-      nextTask.reservedBy = null
+      // It continues in this session's copy; its own unused copy is tidied away.
+      if (nextTask.copy && !nextTask.copy.hasWork) delete nextTask.copy
+      if (updated.workspace && completedTaskId && finishedAt) {
+        const finished = state.tasks.find((task) => task.id === completedTaskId)
+        updated.workspace.taskMarks = [
+          ...(updated.workspace.taskMarks ?? []),
+          { taskId: completedTaskId, title: finished?.title ?? completedTaskId, commit: finishedAt }
+        ]
+      }
       updated.status = 'active'
       updated.statusNote = `Auto-continued to: ${nextTask.title}`
       updated.assignedTaskId = null
@@ -590,19 +440,22 @@ export function settleSessionTasks(
 ): string[] {
   const settled: string[] = []
   for (const task of state.tasks) {
-    const isClaimed = task.status === 'claimed' && task.claimedBy === sessionId
-    const isReserved = task.status === 'pending' && task.reservedBy === sessionId
-    if (!isClaimed && !isReserved) continue
-    task.status = isClaimed && outcome === 'complete' ? 'complete' : 'pending'
-    task.claimedBy = isClaimed && outcome === 'complete' ? sessionId : null
-    task.reservedBy = null
-    if (isClaimed && outcome === 'complete' && report) task.report = report
+    if (task.status !== 'claimed' || task.claimedBy !== sessionId) continue
+    task.status = outcome === 'complete' ? 'complete' : 'pending'
+    task.claimedBy = outcome === 'complete' ? sessionId : null
+    if (outcome === 'complete' && report) task.report = report
     settled.push(task.id)
   }
   return settled
 }
 
-/** Marks a session done because it failed to start/run, releasing any claimed task back to pending instead of completing it. */
+/**
+ * Marks a session done because it failed to start/run, releasing any claimed
+ * task back to pending instead of completing it. The task takes the copy
+ * back, work and all, so the next run carries on from it -- the same as Send
+ * back. Left in review, the copy would share its name with the one the queue
+ * prepares for the task again.
+ */
 export function failSession(
   ctx: HarnessContext,
   project: WatchedProject,
@@ -611,7 +464,6 @@ export function failSession(
   /** How the run ended, for the run history (R5.3). */
   endedAs: AgentRunRecordOutcome = 'failed'
 ): HarnessSession {
-  abortWorkspaceSetup(ctx, sessionId)
   let updated: StoredSession | undefined
   ctx.mutate(project, (state) => {
     updated = requireSession(state, sessionId)
@@ -619,31 +471,23 @@ export function failSession(
     updated.status = 'done'
     updated.endedAs = endedAs
     updated.lastUpdate = new Date().toISOString()
-    settleSessionTasks(state, sessionId, 'release')
+    const released = settleSessionTasks(state, sessionId, 'release')
+    const workspace = updated.workspace
+    if (!workspace || workspace.closed) return
+    const task = state.tasks.find(
+      (candidate) =>
+        released.includes(candidate.id) &&
+        workspace.branchName === `nexus/${taskSlug(candidate)}`
+    )
+    if (!task) return
+    const { taskMarks, closed, ...copy } = workspace
+    void taskMarks
+    void closed
+    task.copy = { ...copy, state: 'ready', preparedAt: updated.lastUpdate, hasWork: true }
+    workspace.closed = true
   })
   if (!updated) throw new Error('Session update failed')
   ctx.recordEvent(project, 'session_end', updated, `Session failed: ${updated.title}`)
-  return toSession(updated)
-}
-
-/** Emergency override: marks a stuck session done regardless of who owns it. */
-export function forceEndSession(
-  ctx: HarnessContext,
-  project: WatchedProject,
-  sessionId: string
-): HarnessSession {
-  abortWorkspaceSetup(ctx, sessionId)
-  let updated: StoredSession | undefined
-  ctx.mutate(project, (state) => {
-    updated = requireSession(state, sessionId)
-    updated.status = 'done'
-    updated.statusNote = 'Force-ended by user'
-    updated.endedAs = 'stopped'
-    updated.lastUpdate = new Date().toISOString()
-    settleSessionTasks(state, sessionId, 'release')
-  })
-  if (!updated) throw new Error('Session update failed')
-  ctx.recordEvent(project, 'session_end', updated, `Force-ended session: ${updated.title}`)
   return toSession(updated)
 }
 

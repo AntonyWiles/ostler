@@ -1,17 +1,4 @@
 {
-  "projectTypes": {
-    "commitRulesMustArray": "Commit rules must be an array.",
-    "projectCanHaveMost": "A project can have at most 100 commit rules.",
-    "commitRuleMustObject": "Commit rule {{number}} must be an object.",
-    "commitRuleNeedsId": "Commit rule {{number}} needs an id using letters, numbers, \"_\", or \"-\".",
-    "commitRuleIdDuplicated": "Commit rule id \"{{id}}\" is duplicated.",
-    "commitRuleHasUnsupported": "Commit rule \"{{id}}\" has an unsupported kind.",
-    "commitRuleNeedsPathpattern": "Commit rule \"{{id}}\" needs a pathPattern of up to 250 characters.",
-    "commitRuleNeedsErrormessage": "Commit rule \"{{id}}\" needs an errorMessage of up to 500 characters.",
-    "commitRuleNeedsContentpattern": "Commit rule \"{{id}}\" needs a contentPattern.",
-    "commitRuleCannotUse": "Commit rule \"{{id}}\" cannot use contentPattern.",
-    "commitRuleHasInvalid": "Commit rule \"{{id}}\" has an invalid contentPattern regular expression."
-  },
   "desktopTypes": {
     "eitherOff": "{{key}} is either on or off",
     "useCtrlAltShift": "Use Ctrl or Alt (and Shift if you like) with a letter, a number or a function key, such as Ctrl+Alt+N."
@@ -28,11 +15,7 @@
     "chooseLocalProvider": "Choose a local provider"
   },
   "harnessHandlers": {
-    "agentStartedButTask": "The agent started, but its task could not be found.",
-    "workspaceSetupDidNotFinish": "The workspace was not prepared, so the agent did not start.",
-    "exportAgentReport": "Export agent report",
-    "agentNotRunningBuilt": "That agent is not a running built-in agent.",
-    "resolvedFileNotValid": "The resolved file is not valid or is too large."
+    "agentStartedButTask": "The agent started, but its task could not be found."
   },
   "importHandlers": {
     "chooseFileImport": "Choose a file to import",
@@ -246,8 +229,6 @@
   },
   "projectFolder": {
     "alreadyLinked": "“{{project}}” already has a folder linked. Unlink it first, then link the new one.",
-    "historyFrom": "“{{project}}” has agent history from {{folder}}, so it can only be linked to that folder again. To use a different folder, remove the project (Settings › Projects › Remove, which can archive its records first) and create a new one.",
-    "historyFromAnother": "“{{project}}” has agent history from another folder, so it can only be linked to that folder again. To use a different folder, remove the project (Settings › Projects › Remove, which can archive its records first) and create a new one.",
     "finishAgentWork": "Finish the agent work first: {{work}}. Cancel the queued runs, and stop, accept or discard the others, then unlink the folder."
   },
   "openAgentWork": {
@@ -386,68 +367,13 @@
     "finishedArchivedDeletedTask": "A finished, archived or deleted task cannot have reminders"
   },
   "gitWorktree": {
-    "nexusCopy": "{{brand}} copy of your project",
-    "acceptConflicts_one": "These changes were not accepted: {{count}} file conflicts with the {{brand}} copy of your project: {{files}}. Nothing was changed. Choose Discard changes to drop this work, or open Review… and choose Resolve conflicts… to fix it in a separate copy.",
-    "acceptConflicts_other": "These changes were not accepted: {{count}} files conflict with the {{brand}} copy of your project: {{files}}. Nothing was changed. Choose Discard changes to drop this work, or open Review… and choose Resolve conflicts… to fix it in a separate copy.",
-    "conflictFile": "{{path}} ({{change}})",
-    "conflictMore_one": "{{list}} and {{count}} more",
-    "conflictMore_other": "{{list}} and {{count}} more",
-    "conflictChange": {
-      "both": "changed on both sides",
-      "bothAdded": "added on both sides",
-      "agentDeleted": "deleted by the agent, changed in the {{brand}} copy",
-      "copyDeleted": "changed by the agent, deleted in the {{brand}} copy"
-    },
-    "acceptFailed": "These changes could not be accepted. Nothing was changed.",
-    "folderHasUncommittedChanges": "Your folder has uncommitted changes. Commit or stash them first; agents never get work you have not committed.",
-    "onlyBranchNexusExported": "Only a branch {{brand}} exported (nexus/export/...) can be merged this way.",
-    "commitDiscardWorkspaceChanges": "Commit or discard the workspace changes before merging. Uncommitted changes are never included in a merge.",
     "sessionBranchHasCommitted": "The session branch has committed changes ready to merge.",
     "couldNotCreateAgent": "Could not create an agent workspace: {{message}}",
-    "failedInstallAgentCommit": "Failed to install the agent commit policy: {{message}}",
-    "folderNotBranchCheck": "Your folder is not on a branch. Check out a branch, then start the agent again.",
-    "folderHasCommitsDoes": "Your folder has commits the {{nexusCopy}} does not have yet. Bring them into the {{nexusCopy}} before starting an agent.",
-    "importFailedNeedsRepair": "The import failed and the {{nexusCopy}} needs repair. Your folder was not changed. Do not try again until it is repaired.",
-    "committedHistoriesConflictFiles_one": "Committed histories conflict in {{count}} file ({{join}}). Your folder was not changed.",
-    "committedHistoriesConflictFiles_other": "Committed histories conflict in {{count}} files ({{join}}). Your folder was not changed.",
-    "importCouldNotStart": "The import could not start: {{reason}}. Your folder was not changed.",
-    "importFinishedButFailed": "The import finished but failed a safety check. Your folder was not changed.",
-    "hasUnrelatedUncommittedChanges": "The {{nexusCopy}} has unrelated uncommitted changes. Open it to check them, then try again.",
-    "couldNotCleanUp": "Could not clean up the interrupted import: {{boundedGitError}}. Your folder was not changed.",
-    "couldNotCheckAfter": "Could not check the {{nexusCopy}} after cleaning up the interrupted import. Your folder was not changed.",
-    "projectNotGitRepository": "This project is not a Git repository, so agent work cannot be brought into your folder.",
-    "folderNotBranchCheck2": "Your folder is not on a branch. Check out a branch, then try again.",
-    "folderAlreadyHasAll": "Your folder already has all the agent work. There is nothing to bring in.",
-    "mergingConflictsSoWas": "Merging {{exportBranch}} conflicts with {{humanBranch}}, so it was stopped and your folder was not changed. Merge it yourself to resolve the conflicts. ({{boundedGitError}})",
-    "projectHasNoOrigin": "This project has no origin remote to compare.",
-    "sessionHasNoGit": "This session has no Git workspace to compare (the project is not a Git repo).",
-    "comparisonUnavailable": "Comparison unavailable.",
     "agentHasNoAgent": "This agent has no agent workspace to compare, because the project is not a Git repository.",
     "sessionBranchHasNo": "The session branch has no committed changes. Accepting closes the session and completes its task without merging anything.",
-    "agentHasNoAgent2": "This agent has no agent workspace to review.",
-    "reconciliationOnlyNeededWhen": "Reconciliation is only needed when committed human and {{brand}} histories diverge.",
-    "failedCreateNexusReconciliation": "Failed to create {{brand}} reconciliation workspace: {{boundedGitError}}",
-    "nexusCouldNotCreate": "{{brand}} could not create the isolated reconciliation workspace.",
-    "importCouldNotStart2": "Import could not start in the isolated workspace: {{boundedGitError}}. Your checkout was not changed.",
-    "fileNotPartReconciliation": "That file is not part of this reconciliation.",
-    "removeConflictMarkersBefore": "Remove conflict markers before marking this file resolved.",
-    "resolveExplicitlyMarkEvery": "Resolve and explicitly mark every conflict before applying.",
-    "saveExplicitlyMarkEvery": "Save and explicitly mark every reconciliation edit resolved before applying.",
-    "noActiveHumanControl": "No active human/control reconciliation exists.",
     "agentHasNoAgent3": "This agent has no agent workspace to accept, because the project is not a Git repository.",
-    "cannotAcceptChangesHas": "Cannot accept changes: the {{nexusCopy}} has uncommitted changes.",
-    "cannotAcceptChangesNot": "Cannot accept changes: the {{nexusCopy}} is on \"{{currentBranch}}\", not \"{{baseBranch}}\".",
-    "cannotAcceptChangesAgent": "Cannot accept changes: the agent workspace \"{{branchName}}\" has uncommitted workspace changes. Commit them first so no work is lost.",
-    "agentHasNoAgent4": "This agent has no agent workspace to commit, because the project is not a Git repository.",
-    "commitMessageRequired": "A commit message is required.",
-    "thereNoChangesAgent": "There are no changes in the agent workspace to commit.",
-    "nexusRuntimeFilesCannot": "{{brand}} runtime files cannot be committed. Remove them from the workspace before accepting changes: {{join}}",
-    "agentHasNoAgent5": "This agent has no agent workspace to discard, because the project is not a Git repository.",
     "reasonRequiredRejectAgents": "A reason is required to reject an agent’s work.",
-    "couldNotRemoveAgent": "Could not remove the agent workspace: {{message}}",
-    "folderOnOtherBranch": "Your folder is on \"{{branch}}\", not \"{{expected}}\". Switch back, or merge {{exportBranch}} yourself.",
-    "folderOnNoBranch": "Your folder is on no branch, not \"{{expected}}\". Switch back, or merge {{exportBranch}} yourself.",
-    "folderHasUncommittedFiles": "Your folder has uncommitted changes ({{files}}). Commit or stash them, then try again."
+    "couldNotRemoveAgent": "Could not remove the agent workspace: {{message}}"
   },
   "projectArchive": {
     "notProjectFile": "This is not a {{brand}} project file. Choose a file exported from {{brand}}.",
@@ -598,5 +524,20 @@
     "commentRequired": "Write the comment, in at most {{max}} characters.",
     "messageTooLong": "A notification message can be at most {{max}} characters.",
     "ruleFailed": "The rule “{{name}}” couldn’t run, so nothing was changed: {{reason}}"
+  },
+  "history": {
+    "folderDetached": "The project folder is not on a version {{brand}} can follow. Switch it to a version (for example main) and try again.",
+    "unsavedEditsInTheWay": "You have unsaved edits to files this would change. Save or set aside your edits, or turn on saving your edits automatically in Settings › Advanced, and try again.",
+    "entryNotFound": "That history entry was not found.",
+    "nothingToUndo": "Choose at least one entry to undo.",
+    "cannotUndoFirst": "The first entry is the project as {{brand}} first saw it, so it cannot be undone.",
+    "alreadyAtPoint": "The project folder is already at this point.",
+    "setupStopped": "Preparing the copy stopped before it finished.",
+    "copyGettingReady": "\"{{title}}\" is still getting ready. It can start once its copy is ready.",
+    "copyFailed": "The copy for \"{{title}}\" could not be prepared: {{reason}}",
+    "stillWorking": "The agent is still working on this task. Stop it first, or wait until it finishes.",
+    "versionChanged": "This task started from {{task}}, and the project folder is now on {{folder}}. Apply it to the current version, or wait until the folder is back on {{task}}.",
+    "nothingToBringBack": "There is no discarded work to bring back for this task.",
+    "taskHasNewerWork": "\"{{title}}\" has newer work in the queue or in progress, so this older work cannot be brought back now."
   }
 }

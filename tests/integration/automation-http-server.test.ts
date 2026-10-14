@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import simpleGit from 'simple-git'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventDatabase } from '../../electron/services/event-database'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -11,6 +10,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { GettingStartedService } from '../../electron/services/getting-started-service'
 import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
 import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
@@ -43,7 +43,6 @@ describe('automation-http-server.ts planning routes', () => {
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: 'harness-token',
       automationToken: 'automation-token'
     }
     fs.mkdirSync(project.path!, { recursive: true })
@@ -64,7 +63,7 @@ describe('automation-http-server.ts planning routes', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = project.automationToken) {
@@ -916,10 +915,9 @@ describe('automation-http-server.ts task queue routes', () => {
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: 'harness-token',
       automationToken: 'automation-token'
     }
-    fs.mkdirSync(project.path!, { recursive: true })
+    await initProjectRepository(project.path!)
     database = new EventDatabase(await createMigratedDatabase(root))
     harness = new HarnessService(path.join(root, 'harness'), database)
     planning = new PlanningService(await createMigratedDatabase(root, 'planning.db'), () => [
@@ -955,7 +953,7 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it('lists sessions and reads a running session transcript', async () => {
-    const session = await harness.startSession(project, 'Embedded agent', '')
+    const session = await startTaskSession(harness, project, 'Embedded agent')
 
     const listed = await call('GET', `/automation/${project.id}/sessions`)
     expect(listed.status).toBe(200)
@@ -974,7 +972,7 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it('lists pending agent questions and answers one, unblocking the agent', async () => {
-    const session = await harness.startSession(project, 'Asking agent', '')
+    const session = await startTaskSession(harness, project, 'Asking agent')
     const asked = harness.askQuestion(project, session.id, 'Which migration should I use?')
 
     const pending = await call('GET', `/automation/${project.id}/questions?status=pending`)
@@ -1000,7 +998,7 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it('rejects an empty answer instead of unblocking the agent with nothing', async () => {
-    const session = await harness.startSession(project, 'Asking agent', '')
+    const session = await startTaskSession(harness, project, 'Asking agent')
     const asked = harness.askQuestion(project, session.id, 'Proceed?')
 
     const response = await call('POST', `/automation/${project.id}/questions/${asked.id}/answer`, {
@@ -1013,17 +1011,19 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(harness.getState(project).questions[0].status).toBe('pending')
   })
 
-  it('stops a running embedded session through the runner callback', async () => {
-    const response = await call(
-      'POST',
-      `/automation/${project.id}/sessions/embedded-session/stop`,
-      { note: 'Superseded by a newer task.' }
-    )
+  it('stops a running agent through the runner callback and puts its task back', async () => {
+    const session = await startTaskSession(harness, project, 'Superseded task')
+    const response = await call('POST', `/automation/${project.id}/sessions/${session.id}/stop`, {
+      note: 'Superseded by a newer task.'
+    })
 
     expect(response.status).toBe(200)
     expect(stoppedSessions).toEqual([
-      { sessionId: 'embedded-session', note: 'Superseded by a newer task.' }
+      { sessionId: session.id, note: 'Superseded by a newer task.' }
     ])
+    const state = harness.getState(project)
+    expect(state.activeSessions).toEqual([])
+    expect(state.taskQueue[0]).toMatchObject({ status: 'pending', claimedBy: null })
   })
 
   it('starts a queued task through the embedded runner callback', async () => {
@@ -1091,14 +1091,13 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(cleared.effort).toBeUndefined()
 
     // Not once an agent has taken it.
-    const session = await harness.startSession(project, 'Agent', '')
-    harness.updateTask(project, task.id, 'claim', session.id)
+    const session = await harness.startSessionForTask(project, task.id)
     const late = await call('PATCH', `${tasks}/${task.id}/model`, { model: 'claude-opus-5-5' })
     expect(late.status).toBe(400)
     expect((await json<{ error: string }>(late)).error).toMatch(/already started/)
 
     // "Run again with…" names a model only when the task goes back to the queue.
-    const held = await call('POST', `/automation/${project.id}/sessions/${session.id}/reject`, {
+    const held = await call('POST', `/automation/${project.id}/sessions/${session.id}/send-back`, {
       reason: 'Too slow',
       disposition: 'hold',
       model: 'claude-opus-5-5'
@@ -1119,7 +1118,7 @@ describe('automation-http-server.ts task queue routes', () => {
     server?.stop()
     planning?.close()
     database?.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = project.automationToken) {
@@ -1212,44 +1211,6 @@ describe('automation-http-server.ts task queue routes', () => {
       expect(project.agentLimits).toEqual({ tokensPerDay: 1000, tokensPerMonth: null })
     })
   })
-
-  it('reports merged agent work missing from the checkout and exports it as a branch only', async () => {
-    const human = simpleGit(project.path!)
-    await human.init()
-    await human.addConfig('user.email', 'human@example.com')
-    await human.addConfig('user.name', 'Human')
-    fs.writeFileSync(path.join(project.path!, 'app.txt'), 'original\n')
-    await human.add('.')
-    await human.commit('initial')
-    const session = await harness.startSession(project, 'Agent', '')
-    const worktree = simpleGit(session.workspace!.worktreePath)
-    await worktree.addConfig('user.email', 'agent@example.com')
-    await worktree.addConfig('user.name', 'Agent')
-    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'app.txt'), 'agent\n')
-    await worktree.add('.')
-    await worktree.commit('agent change')
-    await harness.mergeSessionWorkspace(project, session.id)
-
-    const before = await call('GET', `/automation/${project.id}/checkout`)
-    expect(before.status).toBe(200)
-    const status = (
-      await json<{ value: { commitsNotInCheckout: number; humanBranch: string } }>(before)
-    ).value
-    expect(status.commitsNotInCheckout).toBeGreaterThan(0)
-
-    const exported = await call('POST', `/automation/${project.id}/checkout/export`)
-    expect(exported.status).toBe(200)
-    const branch = (await json<{ value: { branchName: string } }>(exported)).value.branchName
-    expect(branch).toMatch(/^nexus[/]export[/]/)
-    expect((await human.branch()).all).toContain(branch)
-    // A branch only: the checkout's files and branch are untouched.
-    expect(fs.readFileSync(path.join(project.path!, 'app.txt'), 'utf8').trim()).toBe('original')
-    expect((await human.branch()).current).toBe(status.humanBranch)
-
-    // Merging into the checked-out branch is not offered to automation.
-    const merge = await call('POST', `/automation/${project.id}/checkout/merge`)
-    expect(merge.status).toBe(404)
-  }, 30_000)
 
   it('adds standalone tasks, lists the queue, reorders it, and changes priority', async () => {
     const added = await Promise.all(
@@ -1401,8 +1362,7 @@ describe('automation-http-server.ts task queue routes', () => {
     }
     expect(await columnOf()).toBe('ready')
 
-    const session = await harness.startSession(project, 'Agent', '')
-    harness.updateTask(project, task.id, 'claim', session.id)
+    await harness.startSessionForTask(project, task.id)
     expect(await columnOf()).toBe('active')
   })
 
@@ -1545,21 +1505,20 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(planning.getWorkItem(item.id).linkedHarnessTaskId).toBeNull()
   })
 
-  it('validates review routes and reports why a session cannot be merged or discarded', async () => {
-    const session = await harness.startSession(project, 'No-git session', '')
+  it('validates review routes and refuses them while the agent is still working', async () => {
+    const session = await startTaskSession(harness, project, 'Working agent')
     const base = `/automation/${project.id}/sessions/${session.id}`
 
-    for (const action of ['merge', 'approve', 'discard']) {
+    for (const action of ['apply', 'discard']) {
       const response = await call('POST', `${base}/${action}`)
       expect(response.status).toBe(400)
-      expect((await json<{ error: string }>(response)).error).toMatch(/no agent workspace/i)
     }
 
-    const noReason = await call('POST', `${base}/reject`, {})
+    const noReason = await call('POST', `${base}/send-back`, {})
     expect(noReason.status).toBe(400)
     expect((await json<{ error: string }>(noReason)).error).toMatch(/reason is required/)
 
-    const badDisposition = await call('POST', `${base}/reject`, {
+    const badDisposition = await call('POST', `${base}/send-back`, {
       reason: 'Wrong',
       disposition: 'later'
     })
@@ -1573,13 +1532,27 @@ describe('automation-http-server.ts task queue routes', () => {
     for (const expected of [
       '/tasks/:taskId/cancel',
       '/tasks/:taskId',
-      '/sessions/:sessionId/merge',
-      '/sessions/:sessionId/approve',
-      '/sessions/:sessionId/reject',
-      '/sessions/:sessionId/discard'
+      '/sessions/:sessionId/apply',
+      '/sessions/:sessionId/send-back',
+      '/sessions/:sessionId/discard',
+      '/sessions/:sessionId/stop'
     ])
       expect(paths).toContain(expected)
+    for (const removed of ['/sessions/:sessionId/merge', '/checkout', '/checkout/export'])
+      expect(paths).not.toContain(removed)
   })
+
+  it('applies finished work to the project folder and records it in the history', async () => {
+    const task = harness.addTask(project, 'Agent change', '')
+    const session = await harness.startSessionForTask(project, task.id)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'app.txt'), 'agent\n')
+    await harness.completeSessionWithAutoContinuation(project, session.id, 'Done', task.id)
+
+    const applied = await call('POST', `/automation/${project.id}/sessions/${session.id}/apply`)
+    expect(applied.status).toBe(200)
+    expect((await json<{ value: { outcome: string } }>(applied)).value.outcome).toBe('applied')
+    expect(fs.readFileSync(path.join(project.path!, 'app.txt'), 'utf8')).toBe('agent\n')
+  }, 30_000)
 
   it('returns read-only status, report, and project directory data without credentials', async () => {
     planning.createGoal(project.id, { title: 'Active goal' })
@@ -1660,7 +1633,6 @@ describe('automation-http-server.ts task queue routes', () => {
     ])
     const serialized = JSON.stringify({ status, report, projectsBody })
     expect(serialized).not.toContain(project.automationToken!)
-    expect(serialized).not.toContain(project.harnessToken)
     expect(serialized).not.toContain('apiKey')
   })
 
@@ -1684,8 +1656,6 @@ describe('automation-http-server.ts task queue routes', () => {
     )
     const titled = await call('POST', `/automation/${project.id}/tasks`, { title: 'Order cake' })
     expect(titled.status).toBe(409)
-    const checkout = await call('GET', `/automation/${project.id}/checkout`)
-    expect(checkout.status).toBe(409)
     const started = await call('POST', `/automation/${project.id}/tasks/any/start-embedded`)
     expect(started.status).toBe(409)
     expect(embeddedStarts).toEqual([])
@@ -1731,7 +1701,6 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: 'harness-token',
       automationToken: 'automation-token',
       estimateUnit: 'points'
     }
@@ -1764,7 +1733,7 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     server?.stop()
     planning?.close()
     people?.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(
@@ -2434,7 +2403,6 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: 'harness-token',
       automationToken: 'automation-token',
       estimateUnit: 'points'
     }
@@ -2453,7 +2421,7 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(
@@ -2651,7 +2619,7 @@ describe('automation-http-server.ts template routes (P5.8)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown) {
@@ -2759,7 +2727,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown) {
@@ -3001,7 +2969,7 @@ describe('automation-http-server.ts GitHub link and import routes (R4.4)', () =>
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call(method: string, urlPath: string, body?: unknown) {

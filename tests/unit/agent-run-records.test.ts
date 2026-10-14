@@ -81,15 +81,14 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
-      harnessToken: 'test-token'
+      lastActivity: null
     }
     config = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
   })
 
   afterEach(() => {
     database.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   const record = (sessionId: string): AgentRunRecord | undefined =>
@@ -195,7 +194,7 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     const history = await harnessService.getRunHistory(project)
     expect(history.runs[0]).toMatchObject({ commits: 1, filesChanged: 1 })
 
-    await harnessService.mergeSessionWorkspace(project, run.session.id)
+    await harnessService.applyTaskWork(project, run.session.id)
     expect(record(run.session.id)).toMatchObject({
       outcome: 'accepted',
       endedAs: 'in_review',
@@ -252,8 +251,8 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     })
     await run.event('session.idle')
     expect(run.runner.isRunning(run.session.id)).toBe(false)
-    // Nothing was produced, so its empty workspace was discarded too.
-    expect(record(run.session.id)).toMatchObject({ outcome: 'discarded', endedAs: 'failed' })
+    // Nothing was produced: the copy went back to its task, so nothing was discarded.
+    expect(record(run.session.id)).toMatchObject({ outcome: 'failed', endedAs: 'failed' })
   })
 
   it('records a run that failed to start as failed', async () => {

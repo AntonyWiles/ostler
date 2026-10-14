@@ -265,8 +265,7 @@ describe('config migrations', () => {
               notes: '',
               tags: [],
               addedAt: 1,
-              lastActivity: null,
-              harnessToken: 'token'
+              lastActivity: null
             }
           ]
         })
@@ -291,8 +290,7 @@ describe('config migrations', () => {
               notes: '',
               tags: [],
               addedAt: 1,
-              lastActivity: null,
-              harnessToken: 'token'
+              lastActivity: null
             }
           ]
         })
@@ -385,7 +383,6 @@ describe('config migrations', () => {
               tags: [],
               addedAt: 1,
               lastActivity: null,
-              harnessToken: 'token',
               estimateUnit: 'points'
             }
           ]
@@ -465,7 +462,6 @@ describe('config migrations', () => {
               tags: [],
               addedAt: 1,
               lastActivity: null,
-              harnessToken: 'token',
               estimateUnit: 'points',
               aiAccess: true,
               aiProfile: 'auto'
@@ -854,16 +850,16 @@ describe('config migrations', () => {
     it('encrypts plain tokens, once', () => {
       const raw: Record<string, unknown> = {
         projects: [
-          { id: 'a', harnessToken: 'harness-a', automationToken: 'automation-a' },
-          { id: 'b', harnessToken: sealed('harness-b') },
+          { id: 'a', automationToken: 'automation-a' },
+          { id: 'b', automationToken: sealed('automation-b') },
           'junk'
         ]
       }
       migration().up(raw, { newInstall: false })
       const once = JSON.parse(JSON.stringify(raw))
       expect(raw.projects).toEqual([
-        { id: 'a', harnessToken: sealed('harness-a'), automationToken: sealed('automation-a') },
-        { id: 'b', harnessToken: sealed('harness-b') },
+        { id: 'a', automationToken: sealed('automation-a') },
+        { id: 'b', automationToken: sealed('automation-b') },
         'junk'
       ])
       migration().up(raw, { newInstall: false })
@@ -888,19 +884,63 @@ describe('config migrations', () => {
       )
       const store = new ConfigStore(configPath)
       expect(store.getProjects()[0]).toMatchObject({
-        harnessToken: 'harness-1',
         automationToken: 'automation-1'
       })
       const text = fs.readFileSync(configPath, 'utf-8')
       expect(text).not.toContain('harness-1')
       expect(text).not.toContain('automation-1')
-      expect(onDisk().projects[0]).toMatchObject({
-        harnessToken: sealed('harness-1'),
-        automationToken: sealed('automation-1')
-      })
+      // Version 21 then drops the project-wide agent password altogether.
+      expect(onDisk().projects[0]).toMatchObject({ automationToken: sealed('automation-1') })
+      expect(onDisk().projects[0]).not.toHaveProperty('harnessToken')
       expect(new ConfigStore(configPath).getProjects()[0]).toMatchObject({
-        harnessToken: 'harness-1',
         automationToken: 'automation-1'
+      })
+    })
+  })
+
+  describe('agent copies and history (version 21)', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 21)!
+
+    it('drops the project password, commit rules and the two switches, and sets the history defaults', () => {
+      const raw: Record<string, unknown> = {
+        projects: [
+          {
+            id: 'a',
+            harnessToken: 'shared',
+            harnessCommitRules: [{ id: 'r1' }],
+            automationToken: 'kept',
+            autoDispatch: {
+              enabled: true,
+              autoQueueReadyWork: true,
+              autoAcceptNoChangeSessions: true,
+              maxConcurrentEmbeddedSessions: 2
+            }
+          },
+          'junk'
+        ]
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.history).toEqual({ retentionDays: 30, saveMyEdits: true })
+      expect(raw.projects).toEqual([
+        {
+          id: 'a',
+          automationToken: 'kept',
+          autoDispatch: { enabled: true, maxConcurrentEmbeddedSessions: 2 }
+        },
+        'junk'
+      ])
+    })
+
+    it("keeps a person's own history settings", () => {
+      const raw: Record<string, unknown> = { history: { retentionDays: 7, saveMyEdits: false } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.history).toEqual({ retentionDays: 7, saveMyEdits: false })
+    })
+
+    it('gives a fresh config 30 days and "Your edits" entries on', () => {
+      expect(new ConfigStore(configPath).get().history).toEqual({
+        retentionDays: 30,
+        saveMyEdits: true
       })
     })
   })

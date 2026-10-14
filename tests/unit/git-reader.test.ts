@@ -27,8 +27,7 @@ describe('git-reader.ts', () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
-      harnessToken: 'token'
+      lastActivity: null
     }
     service = new GitReaderService()
   })

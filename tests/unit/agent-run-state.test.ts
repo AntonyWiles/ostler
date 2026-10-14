@@ -11,7 +11,6 @@ const task = (overrides: Partial<HarnessTask> = {}): HarnessTask => ({
   title: 'Add a timer',
   status: 'pending',
   claimedBy: null,
-  reservedBy: null,
   details: '',
   priority: 'medium',
   planningWorkItemId: 'item-1',
@@ -44,7 +43,22 @@ describe('agentRunState', () => {
   })
 
   it('reads a reserved task as Starting', () => {
-    expect(agentRunState(task({ reservedBy: 'session-1' }), none)).toBe('starting')
+    expect(
+      agentRunState(
+        task({
+          copy: {
+            state: 'preparing',
+            preparedAt: '2026-01-01T00:00:00.000Z',
+            hasWork: false,
+            branchName: 'nexus/t',
+            worktreePath: '/copies/t',
+            baseBranch: 'main',
+            baseCommit: 'abc'
+          }
+        }),
+        none
+      )
+    ).toBe('starting')
   })
 
   it('reads a claimed task as Running, or Waiting for you while its agent asks', () => {

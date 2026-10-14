@@ -102,9 +102,9 @@ describe('pathsNamedIn', () => {
   })
 
   it('reads a folder once, not also each file inside it', () => {
-    expect(
-      pathsNamedIn('marketing/agents and marketing/agents/roles/writer.md', listing)
-    ).toEqual(['marketing/agents'])
+    expect(pathsNamedIn('marketing/agents and marketing/agents/roles/writer.md', listing)).toEqual([
+      'marketing/agents'
+    ])
   })
 })
 

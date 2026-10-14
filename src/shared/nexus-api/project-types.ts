@@ -1,7 +1,6 @@
 import type { AgentUsageLimits, ProjectAutoDispatchConfig } from './harness-types'
 import type { AgentSetupSetting } from '../workspace-setup'
 import type { EstimateUnit } from './people-types'
-import { t } from '../i18n'
 
 // ─── Project Types ──────────────────────────────────────────────────────────
 
@@ -17,12 +16,8 @@ export interface WatchedProject {
   tags: string[]
   addedAt: number
   lastActivity: number | null
-  /** Bearer token external agent processes use to authenticate against the harness HTTP API for this project. */
-  harnessToken: string
   /** Optional, human-issued bearer token for the loopback automation API. */
   automationToken?: string
-  /** Rules enforced by Git hooks in Nexus-provisioned agent workspaces only. */
-  harnessCommitRules?: HarnessCommitRule[]
   /** Per-project automatic dispatcher configuration for embedded agent sessions. */
   autoDispatch?: ProjectAutoDispatchConfig
   /** How this project's task estimates count (D22). Config migration 6 sets `'points'`. */
@@ -56,22 +51,21 @@ export interface WatchedProject {
 export const MAX_PROJECT_CONVENTIONS_LENGTH = 20_000
 
 /**
- * A project as the renderer sees it: no tokens. The harness and automation
- * tokens stay in the main process (built by `toRendererProject`), which
- * builds every prompt that carries one; a screen that must show a token asks
- * for it with `revealProjectToken`.
+ * A project as the renderer sees it: no token. The automation token stays in
+ * the main process (built by `toRendererProject`); a screen that must show it
+ * asks for it with `revealProjectToken`.
  */
-export type RendererProject = Omit<WatchedProject, 'harnessToken' | 'automationToken'> & {
+export type RendererProject = Omit<WatchedProject, 'automationToken'> & {
   hasAutomationToken: boolean
 }
 
 /** What the renderer may change on a project: never its id, tokens or folder. */
 export type RendererProjectUpdate = Partial<
-  Omit<WatchedProject, 'id' | 'path' | 'harnessToken' | 'automationToken'>
+  Omit<WatchedProject, 'id' | 'path' | 'automationToken'>
 >
 
-/** Which of a project's two tokens a reveal or copy call means. */
-export type ProjectTokenKind = 'harness' | 'automation'
+/** Which project token a reveal or copy call means: agents have per-task passwords (§2.3). */
+export type ProjectTokenKind = 'automation'
 
 /** The two ways an AI assistant connects over MCP (D39). */
 export type McpClientForm = 'http' | 'stdio'
@@ -89,91 +83,11 @@ export interface McpConnection {
   stdioConfig: string
 }
 
-export type HarnessCommitRuleKind =
-  'forbid-path' | 'require-path' | 'forbid-content' | 'require-content'
-
-/**
- * A small, intentionally predictable policy language for agent commits.
- * `pathPattern` is a Git-style glob such as `src/**` or `*.env`; content
- * rules evaluate their regular expression only against staged matching files.
- */
-export interface HarnessCommitRule {
-  id: string
-  enabled: boolean
-  kind: HarnessCommitRuleKind
-  pathPattern: string
-  contentPattern?: string
-  errorMessage: string
-}
-
-const HARNESS_COMMIT_RULE_KINDS: HarnessCommitRuleKind[] = [
-  'forbid-path',
-  'require-path',
-  'forbid-content',
-  'require-content'
-]
-
-/** Validates and normalizes rule data before it is persisted or installed in a hook. */
-export function normalizeHarnessCommitRules(value: unknown): HarnessCommitRule[] {
-  if (!Array.isArray(value)) throw new Error(t('errors:projectTypes.commitRulesMustArray'))
-  if (value.length > 100) throw new Error(t('errors:projectTypes.projectCanHaveMost'))
-
-  const ids = new Set<string>()
-  return value.map((candidate, index) => {
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
-      throw new Error(t('errors:projectTypes.commitRuleMustObject', { number: index + 1 }))
-    }
-    const rule = candidate as Record<string, unknown>
-    const id = typeof rule.id === 'string' ? rule.id.trim() : ''
-    const kind = rule.kind
-    const pathPattern = typeof rule.pathPattern === 'string' ? rule.pathPattern.trim() : ''
-    const errorMessage = typeof rule.errorMessage === 'string' ? rule.errorMessage.trim() : ''
-    const contentPattern =
-      typeof rule.contentPattern === 'string' ? rule.contentPattern.trim() : undefined
-    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id)) {
-      throw new Error(t('errors:projectTypes.commitRuleNeedsId', { number: index + 1 }))
-    }
-    if (ids.has(id)) throw new Error(t('errors:projectTypes.commitRuleIdDuplicated', { id }))
-    ids.add(id)
-    if (!HARNESS_COMMIT_RULE_KINDS.includes(kind as HarnessCommitRuleKind)) {
-      throw new Error(t('errors:projectTypes.commitRuleHasUnsupported', { id }))
-    }
-    if (!pathPattern || pathPattern.length > 250) {
-      throw new Error(t('errors:projectTypes.commitRuleNeedsPathpattern', { id }))
-    }
-    if (!errorMessage || errorMessage.length > 500) {
-      throw new Error(t('errors:projectTypes.commitRuleNeedsErrormessage', { id }))
-    }
-    const needsContent = kind === 'forbid-content' || kind === 'require-content'
-    if (needsContent && !contentPattern) {
-      throw new Error(t('errors:projectTypes.commitRuleNeedsContentpattern', { id }))
-    }
-    if (!needsContent && contentPattern) {
-      throw new Error(t('errors:projectTypes.commitRuleCannotUse', { id }))
-    }
-    if (contentPattern) {
-      try {
-        new RegExp(contentPattern)
-      } catch {
-        throw new Error(t('errors:projectTypes.commitRuleHasInvalid', { id }))
-      }
-    }
-    return {
-      id,
-      enabled: rule.enabled !== false,
-      kind: kind as HarnessCommitRuleKind,
-      pathPattern,
-      ...(contentPattern ? { contentPattern } : {}),
-      errorMessage
-    }
-  })
-}
-
 export interface ProjectRemoval {
   /**
-   * `nexus/session/*` branches left in the project's own repository after its
-   * worktrees were unregistered. Removing a project never deletes commits an
-   * agent authored, so the UI reports these rather than silently dropping them.
+   * `nexus/*` versions left in the project's own repository after its agent
+   * copies were removed. Removing a project never deletes work an agent did,
+   * so the interface reports these rather than silently dropping them.
    */
   retainedBranches: string[]
 }
@@ -387,10 +301,7 @@ export interface ProjectRemovalInventory {
   libraryItemCount: number
   libraryFileCount: number
   libraryBytes: number
-  /** Nexus's private control repository, holding every agent commit. */
-  controlPath: string | null
-  /** Commits Nexus holds that the project checkout does not. */
-  unexportedCommits: number
+  /** Agent work kept as `nexus/*` versions in the project's own repository. */
   sessionBranches: string[]
   /**
    * Sessions Nexus still has open. `running` distinguishes an agent whose

@@ -4,13 +4,11 @@ import { randomBytes } from 'crypto'
 import type {
   AgentRunRecordOutcome,
   AIEffortSetting,
-  HarnessFilePresence,
   HarnessGuidance,
   HarnessQuestion,
   HarnessReport,
-  HarnessRecoveryRecord,
   HarnessSession,
-  HarnessSnapshot,
+  HarnessTaskCopy,
   HarnessTaskRejection,
   HarnessTaskReport,
   PlanningPriority,
@@ -23,6 +21,9 @@ export interface StoredSession extends Omit<HarnessSession, 'blocked'> {
   assignedTaskId: string | null
   /** How the run ended, set by the path that ended it (R5.3); the run history reads it. */
   endedAs?: AgentRunRecordOutcome
+  /** Where its work is kept after Discard or Stop, for Bring back (§3.3). */
+  discardedRef?: string
+  discardedAt?: string
 }
 
 export function generateSessionToken(): string {
@@ -37,7 +38,6 @@ export interface StoredTask {
   details: string
   status: 'pending' | 'claimed' | 'complete' | 'cancelled'
   claimedBy: string | null
-  reservedBy: string | null
   priority: PlanningPriority
   planningWorkItemId: string | null
   autoContinue: boolean
@@ -46,44 +46,8 @@ export interface StoredTask {
   rejections?: HarnessTaskRejection[]
   model?: string
   effort?: AIEffortSetting
-}
-
-/**
- * A slot is a stable, reusable worktree path - not tied to any one session.
- * `git worktree add`/`remove` cycle through the same path across many
- * sessions over time, so an agent's tool only ever sees a small, fixed set
- * of directories per project instead of a brand-new never-before-seen path
- * every session (which would trigger a "trust this folder?" prompt every
- * single time).
- */
-export interface StoredWorkspaceSlot {
-  slotId: string
-  worktreePath: string
-  sessionId: string | null
-}
-
-/** Private control-repository provenance. Never stored in a watched project. */
-export interface NexusRepositoryMetadata {
-  sourceRemoteUrl: string | null
-  sourceBranch: string
-  createdAt: string
-  /**
-   * The folder the control repository was cloned from. Agent history belongs
-   * to that folder: a project may re-link it, never a different one. Absent
-   * in metadata written before folders were optional (P3.1).
-   */
-  sourcePath?: string
-}
-
-export interface HumanCheckoutFreshness {
-  branch: string
-  commit: string
-  dirty: boolean
-  relationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged'
-  /** Commits on Nexus control that the human's checked-out branch does not have: merged agent work not yet exported. */
-  controlAhead: number
-  agentStartAllowed: boolean
-  agentStartMessage: string | null
+  /** The task's copy while it waits in the queue (§2.1). */
+  copy?: HarnessTaskCopy
 }
 
 export interface StoredHarnessState {
@@ -91,12 +55,8 @@ export interface StoredHarnessState {
   updatedAt: string
   sessions: StoredSession[]
   tasks: StoredTask[]
-  filePresence: HarnessFilePresence[]
   questions: StoredQuestion[]
   guidance: HarnessGuidance[]
-  snapshots: HarnessSnapshot[]
-  recoveryRecords: HarnessRecoveryRecord[]
-  workspaceSlots: StoredWorkspaceSlot[]
   watcherRunning: boolean
 }
 
@@ -113,7 +73,6 @@ export interface MonitorState {
   lastArchivedAt: number
 }
 
-export type HarnessFilePresenceAction = 'checkout' | 'lock' | 'clear'
 export type HarnessTaskAction = 'claim' | 'release' | 'complete'
 
 export interface HarnessAutomationOptions {
@@ -132,14 +91,6 @@ export const DEFAULT_AUTOMATION_OPTIONS: HarnessAutomationOptions = {
   maxToolCallsPerMinute: 50
 }
 
-/**
- * How many concurrent session workspaces a single project can have. Caps
- * how many distinct worktree paths ever exist per project, which is exactly
- * what keeps the "trust this folder" problem bounded - an agent tool only
- * ever has to trust this many directories, ever, no matter how many
- * sessions run against the project over its lifetime.
- */
-export const DEFAULT_MAX_WORKSPACE_SLOTS = 4
 export const TASK_PRIORITIES: PlanningPriority[] = ['low', 'medium', 'high', 'critical']
 
 export function emptyState(): StoredHarnessState {
@@ -148,12 +99,8 @@ export function emptyState(): StoredHarnessState {
     updatedAt: new Date().toISOString(),
     sessions: [],
     tasks: [],
-    filePresence: [],
     questions: [],
     guidance: [],
-    snapshots: [],
-    recoveryRecords: [],
-    workspaceSlots: [],
     watcherRunning: false
   }
 }
@@ -194,9 +141,7 @@ export function reviewSessionsAwaitingDecision(state: StoredHarnessState): Store
     (session) =>
       session.status === 'done' &&
       session.workspace !== null &&
-      state.workspaceSlots.some(
-        (slot) => slot.slotId === session.workspace!.slotId && slot.sessionId === session.id
-      )
+      session.workspace.closed !== true
   )
 }
 
@@ -281,12 +226,6 @@ export function parseWorktreeListing(listing: string): GitWorktreeEntry[] {
   return entries.filter((entry) => entry.worktreePath.length > 0)
 }
 
-/** True for the branch names `provisionWorkspace`/`prepareMergeReview` create. */
-export function isNexusSessionBranch(branchName: string | null): boolean {
-  if (!branchName) return false
-  return branchName.startsWith('nexus/session/') || branchName.startsWith('nexus/merge-review/')
-}
-
 export function formatHarnessReportMarkdown(report: HarnessReport, projectName: string): string {
   const metricRows = [
     ['Health', report.healthStatus],
@@ -295,10 +234,6 @@ export function formatHarnessReportMarkdown(report: HarnessReport, projectName: 
     ['Pending tasks', report.metrics.pendingTasks],
     ['Claimed tasks', report.metrics.claimedTasks],
     ['Completed tasks', report.metrics.completedTasks],
-    ['Checked out files', report.metrics.checkedOutFiles],
-    ['Locked files', report.metrics.lockedFiles],
-    ['Snapshots', report.metrics.snapshots],
-    ['Recovery exports', report.metrics.recoveryExports],
     ['Events (24h)', report.metrics.recentEvents],
     ['Pending agent questions', report.metrics.pendingQuestions]
   ]

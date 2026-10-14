@@ -160,7 +160,6 @@ describe('harnessStateEvents', () => {
           details: '',
           status: 'pending',
           claimedBy: null,
-          reservedBy: null,
           priority: 'medium',
           planningWorkItemId: 'w1',
           autoContinue: false,
@@ -218,15 +217,13 @@ describe('harnessStateEvents', () => {
         {
           ...session('s1', 'active'),
           workspace: {
-            slotId: 'slot-1',
             worktreePath: '',
             branchName: 'b',
             baseBranch: 'main',
             baseCommit: 'c'
           }
         }
-      ],
-      workspaceSlots: [{ slotId: 'slot-1', worktreePath: '', sessionId: 's1' }]
+      ]
     })
     const inReview = structuredClone(running)
     inReview.sessions[0].status = 'done'
@@ -235,7 +232,7 @@ describe('harnessStateEvents', () => {
     ])
 
     const accepted = structuredClone(inReview)
-    accepted.workspaceSlots[0].sessionId = null
+    accepted.sessions[0].workspace!.closed = true
     expect(harnessStateEvents(inReview, accepted)).toEqual([
       { type: 'run.ended', sessionId: 's1', taskId: 'task-1' }
     ])

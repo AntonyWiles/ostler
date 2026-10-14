@@ -5,42 +5,36 @@ import type {
   AgentRunRecordOutcome,
   AgentUsageStatus,
   WorkspaceSetupRecord,
+  HarnessApplyResult,
   HarnessAttachmentFetch,
   HarnessAttachmentGiven,
   HarnessEmbeddedRuntime,
   HarnessGuidance,
-  HarnessMergeReviewWorkspace,
-  HumanControlConflict,
-  HumanControlReconciliation,
   HarnessProjectState,
   HarnessQuestion,
-  HarnessRecoveryRecord,
   HarnessReport,
   RecentAgentRun,
   HarnessSession,
-  HarnessControlExport,
-  HarnessControlExportMerge,
-  HarnessSessionBranchComparison,
   HarnessSessionDiff,
-  HarnessSnapshot,
   HarnessTask,
   HarnessTaskRejection,
   HarnessTaskReport,
-  NexusWorkspaceComparison,
   PlanningPriority,
-  ProjectDriftOverview,
+  ProjectHistory,
+  ProjectHistoryEntry,
+  ProjectHistoryFilter,
+  ProjectUndoResult,
   SessionTranscriptEntry,
   WatchedProject
 } from '@shared/nexus-api'
 import type { AgentRunChoice } from '@shared/agent-model'
 import type { EventDatabase } from './event-database'
 import { abortAllWorkspaceSetups, abortWorkspaceSetup, HarnessContextImpl } from './harness/context'
-import * as gitWorktree from './harness/git-worktree'
-import * as projectDrift from './harness/project-drift'
 import * as sessions from './harness/sessions'
 import * as taskQueue from './harness/task-queue'
-import * as filePresence from './harness/file-presence'
-import * as snapshots from './harness/snapshots'
+import * as taskCopies from './harness/task-copies'
+import * as taskReview from './harness/task-review'
+import * as projectHistory from './project-history'
 import * as questions from './harness/questions'
 import * as guidance from './harness/guidance'
 import type { AgentEventStream } from './agent-events'
@@ -58,32 +52,25 @@ import {
   runHistoryCsv
 } from '@shared/agent-run-history'
 import { Refusal } from '@shared/refusal'
-import type {
-  HarnessAutomationOptions,
-  HarnessFilePresenceAction,
-  HarnessTaskAction
-} from './harness/types'
+import { projectFolder, requireProjectFolder } from '@shared/project-folder'
+import type { HarnessAutomationOptions, HarnessTaskAction } from './harness/types'
 import { reviewSessionsAwaitingDecision, storedTaskWorkComplete } from './harness/types'
+import type { HistoryOptions } from './project-history'
 
-export type {
-  HarnessFilePresenceAction,
-  HarnessTaskAction,
-  HarnessAutomationOptions,
-  GitWorktreeEntry
-} from './harness/types'
+export type { HarnessTaskAction, HarnessAutomationOptions, GitWorktreeEntry } from './harness/types'
 
 export {
   parseWorktreeListing,
-  isNexusSessionBranch,
   normalizeRelativePath,
   formatHarnessReportMarkdown
 } from './harness/types'
 
 /**
- * Nexus-owned coordination state. All state and snapshot bytes are kept under
- * NEXUS_USER_DATA; watched projects are only read for monitoring and snapshot
- * creation. Recovery exports are written back into NEXUS_USER_DATA and never
- * into watched projects.
+ * Agent work for each project (simplify pass): the queue, sessions and their
+ * passwords, each task's copy of the project, and Apply, Discard, Send back,
+ * Stop and Undo. Nexus's own state lives under the data folder; agent copies
+ * are worktrees of the person's repository under `<dataDir>/worktrees`, and
+ * work reaches the project folder only when the person applies it.
  */
 export class HarnessService {
   private readonly ctx: HarnessContextImpl
@@ -99,6 +86,18 @@ export class HarnessService {
   }
 
   private modelPrices: () => AgentModelPrice[] = () => []
+  private historyOptions: () => HistoryOptions & { retentionDays: number } = () => ({
+    saveMyEdits: true,
+    retentionDays: projectHistory.DEFAULT_RETENTION_DAYS
+  })
+
+  /** Teaches the service the person's history settings (Settings › Advanced and › Data). Wired in main. */
+  setHistoryOptions(options: () => HistoryOptions & { retentionDays: number }): void {
+    this.historyOptions = options
+  }
+
+  /** Copy preparation runs one at a time per project, in queue order. */
+  private readonly copyQueues = new Map<string, Promise<void>>()
 
   /** Teaches the run history the person's prices (Settings › Agents › Usage). Wired in main. */
   setModelPrices(prices: () => AgentModelPrice[]): void {
@@ -139,7 +138,7 @@ export class HarnessService {
     )
     for (const session of reviewSessionsAwaitingDecision(stored)) {
       if (!missing.has(session.id) || !session.workspace) continue
-      await gitWorktree.recordSessionWork(this.ctx, project.id, session.id, session.workspace)
+      await taskCopies.recordSessionWork(this.ctx, project, session.id, session.workspace)
     }
   }
 
@@ -319,22 +318,21 @@ export class HarnessService {
     this.ctx.setWorkspaceSetupNotifier(listener)
   }
 
-  /** Waits for a session's workspace setup and returns its record (the stored record when nothing is running). */
+  /** A session's setup record. Setup finishes while the copy is prepared, before any agent starts. */
   async waitForWorkspaceSetup(
     project: WatchedProject,
     sessionId: string
   ): Promise<WorkspaceSetupRecord> {
-    return sessions.waitForWorkspaceSetup(this.ctx, project, sessionId)
+    return sessions.workspaceSetupRecord(this.ctx, project, sessionId)
   }
 
-  /** The session's setup record right now, with an interrupted setup read as cancelled. */
   getWorkspaceSetup(project: WatchedProject, sessionId: string): WorkspaceSetupRecord {
     return sessions.workspaceSetupRecord(this.ctx, project, sessionId)
   }
 
-  /** Aborts a session's setup. Session end paths already do this; exposed for the emergency stop. */
-  cancelWorkspaceSetup(sessionId: string): void {
-    abortWorkspaceSetup(this.ctx, sessionId)
+  /** Aborts the setup of one task's copy. */
+  cancelWorkspaceSetup(taskId: string): void {
+    abortWorkspaceSetup(this.ctx, taskCopies.copySetupKey(taskId))
   }
 
   /** Aborts every workspace setup in flight, for the emergency stop. */
@@ -343,7 +341,21 @@ export class HarnessService {
   }
 
   getState(project: WatchedProject): HarnessProjectState {
-    return reporting.getState(this.ctx, project)
+    const state = reporting.getState(this.ctx, project)
+    const problem = this.legacyProblem(project.id)
+    const folder = projectFolder(project)
+    return {
+      ...state,
+      folderVersion: folder ? taskCopies.folderVersionNow(folder) : null,
+      ...(problem ? { legacyMigrationProblem: problem } : {})
+    }
+  }
+
+  private legacyProblem: (projectId: string) => string | null = () => null
+
+  /** Wired in main: why a project's move from the old agent setup failed, if it did (§6). */
+  setLegacyMigrationProblem(problem: (projectId: string) => string | null): void {
+    this.legacyProblem = problem
   }
 
   /** Returns the latest automated report, generating one if this project has no report yet. */
@@ -364,35 +376,19 @@ export class HarnessService {
     return reporting.refreshReport(this.ctx, project)
   }
 
-  /** Updates the private policy file read by all active agent-worktree hooks. */
-  syncCommitRules(project: WatchedProject): void {
-    this.ctx.syncCommitRules(project)
-  }
-
-  async startSession(
-    project: WatchedProject,
-    title: string,
-    overview: string
-  ): Promise<HarnessSession> {
-    return sessions.startSession(this.ctx, project, title, overview)
-  }
-
-  /** Starts a session and reserves one queued task until that session connects. */
+  /**
+   * Starts an agent on a queued task (§2.3): claims it and starts the session
+   * together, in the task's ready copy. The external path: the session's own
+   * password is what the agent signs in with.
+   */
   async startSessionForTask(project: WatchedProject, taskId: string): Promise<HarnessSession> {
-    return sessions.startSessionForTask(this.ctx, project, taskId)
-  }
-
-  /** Backwards-compatible shorthand used by direct harness clients. */
-  async startTaskSession(project: WatchedProject, taskId: string): Promise<HarnessSession> {
-    return sessions.startTaskSession(this.ctx, project, taskId)
+    return this.startForTask(project, taskId, 'external')
   }
 
   /**
-   * Manual trigger for Phase 1 of embedded sessions: reserves a queued task
-   * and provisions a workspace exactly like `startSessionForTask`, but marks
-   * the session `provenance: 'embedded'` so a caller (the IPC handler) can
-   * then hand it to `OpenCodeRunnerService` instead of waiting for an
-   * external agent to connect. Does not itself start any process.
+   * The built-in agent's start: the same claim and copy as an external agent,
+   * marked `embedded` so `OpenCodeRunnerService` drives it. Does not itself
+   * start any process.
    */
   async startEmbeddedSessionForTask(
     project: WatchedProject,
@@ -400,7 +396,42 @@ export class HarnessService {
   ): Promise<HarnessSession> {
     // Every built-in start comes through here: the app, auto-dispatch and the API.
     this.assertWithinAgentLimits(project)
-    return sessions.startEmbeddedSessionForTask(this.ctx, project, taskId)
+    return this.startForTask(project, taskId, 'embedded')
+  }
+
+  private async startForTask(
+    project: WatchedProject,
+    taskId: string,
+    provenance: 'external' | 'embedded'
+  ): Promise<HarnessSession> {
+    const session = await sessions.startSessionForTask(
+      this.ctx,
+      project,
+      taskId,
+      this.historyOptions(),
+      provenance
+    )
+    this.ctx.notifyWorkspaceSetup(project)
+    return session
+  }
+
+  /**
+   * Prepares copies for the next `limit` queued tasks (§2.2) and removes the
+   * ones nothing will use. Serialized per project; safe to call often.
+   */
+  prepareCopies(project: WatchedProject, limit: number): Promise<void> {
+    const previous = this.copyQueues.get(project.id) ?? Promise.resolve()
+    const next = previous
+      .catch(() => undefined)
+      .then(async () => {
+        await taskCopies.tidyCopies(this.ctx, project)
+        await taskCopies.ensureCopies(this.ctx, project, limit, this.historyOptions())
+      })
+      .catch((error: unknown) => {
+        console.error(`[HarnessService] Preparing copies failed for ${project.id}:`, error)
+      })
+    this.copyQueues.set(project.id, next)
+    return next
   }
 
   /** Records the opencode process backing an embedded session once it is actually running. */
@@ -430,17 +461,7 @@ export class HarnessService {
     sessions.recordAttachmentFetch(this.ctx, project, sessionId, fetch)
   }
 
-  /**
-   * Authenticates a bearer token against a project: either the project's
-   * shared `harnessToken` (the legacy bootstrap credential an external tool
-   * uses to self-register via `POST /session/start`), or an individual
-   * active session's own token. Returns which session (if any) the token
-   * belongs to, so the caller can record that the session just connected -
-   * this is how Nexus knows which workspace folder a live agent is
-   * actually working from. A done/merged/discarded session's token stops
-   * validating the moment it's no longer active, with no separate
-   * revocation step needed.
-   */
+  /** Authenticates a session's own password (§2.3). There is no project-wide password. */
   resolveToken(
     project: WatchedProject,
     token: string
@@ -448,216 +469,148 @@ export class HarnessService {
     return sessions.resolveToken(this.ctx, project, token)
   }
 
-  /**
-   * Records an authenticated agent connection and converts its reserved task
-   * into a claim. A human clicking Start therefore never claims work by itself.
-   */
+  /** Records that an agent signed in with its session password. */
   touchSessionConnection(project: WatchedProject, sessionId: string): void {
     sessions.touchSessionConnection(this.ctx, project, sessionId)
   }
 
-  /**
-   * Human-confirmed only: imports committed work from the watched checkout into
-   * Nexus control. The source checkout is read-only throughout this operation.
-   */
-  async importHumanCheckoutIntoControl(project: WatchedProject): Promise<NexusWorkspaceComparison> {
-    return gitWorktree.importHumanCheckoutIntoControl(this.ctx, project)
-  }
-
-  async getHumanControlReconciliation(
-    project: WatchedProject
-  ): Promise<HumanControlReconciliation> {
-    return gitWorktree.getHumanControlReconciliation(this.ctx, project)
-  }
-  async prepareHumanControlReconciliation(
-    project: WatchedProject
-  ): Promise<HumanControlReconciliation> {
-    return gitWorktree.prepareHumanControlReconciliation(this.ctx, project)
-  }
-  async readHumanControlConflict(
-    project: WatchedProject,
-    relativePath: string
-  ): Promise<HumanControlConflict> {
-    return gitWorktree.readHumanControlConflict(this.ctx, project, relativePath)
-  }
-  async writeHumanControlResolution(
-    project: WatchedProject,
-    relativePath: string,
-    content: string
-  ): Promise<HumanControlReconciliation> {
-    return gitWorktree.writeHumanControlResolution(this.ctx, project, relativePath, content)
-  }
-  async acceptHumanControlConflictSide(
-    project: WatchedProject,
-    relativePath: string,
-    side: 'human' | 'nexus' | 'both'
-  ): Promise<HumanControlReconciliation> {
-    return gitWorktree.acceptHumanControlConflictSide(this.ctx, project, relativePath, side)
-  }
-  async markHumanControlConflictResolved(
-    project: WatchedProject,
-    relativePath: string
-  ): Promise<HumanControlReconciliation> {
-    return gitWorktree.markHumanControlConflictResolved(this.ctx, project, relativePath)
-  }
-  async applyHumanControlReconciliation(
-    project: WatchedProject
-  ): Promise<NexusWorkspaceComparison> {
-    return gitWorktree.applyHumanControlReconciliation(this.ctx, project)
-  }
-  async discardHumanControlReconciliation(project: WatchedProject): Promise<void> {
-    return gitWorktree.discardHumanControlReconciliation(this.ctx, project)
-  }
-
-  /** Fetches origin only into the private control repository and never pushes. */
-  async getWorkspaceComparison(project: WatchedProject): Promise<NexusWorkspaceComparison> {
-    return gitWorktree.getWorkspaceComparison(this.ctx, project)
-  }
-
-  /**
-   * Read-only: the changes in a session workspace. The comparison begins at
-   * the merge-base so it remains accurate if the base branch moves; using the
-   * worktree also includes an agent's uncommitted changes in the live preview.
-   */
+  /** Read-only: the changes in a session's copy, and whether the folder switched versions (§4). */
   async getSessionDiff(project: WatchedProject, sessionId: string): Promise<HarnessSessionDiff> {
-    return gitWorktree.getSessionDiff(this.ctx, project, sessionId)
+    return taskCopies.getSessionDiff(this.ctx, project, sessionId)
   }
 
   /**
-   * Sweep an agent's uncommitted leftovers into a commit on its own session
-   * branch, so work the agent failed to commit is reviewable rather than
-   * stranded in a slot. Writes only inside the Nexus data directory, subject to
-   * the project's commit policy, and never merges anything.
+   * Saves an agent's unsaved leftovers on its copy's own version, so work the
+   * agent did not save is reviewable. Never touches the project folder.
    */
   async commitSessionLeftovers(
     project: WatchedProject,
     sessionId: string,
     message: string
-  ): Promise<gitWorktree.SessionLeftoverCommit> {
-    return gitWorktree.commitSessionLeftovers(this.ctx, project, sessionId, message)
+  ): Promise<taskCopies.SessionLeftoverCommit> {
+    const session = this.ctx.loadState(project.id)?.sessions.find((item) => item.id === sessionId)
+    if (!session?.workspace || session.workspace.closed) return { committed: false, files: [] }
+    return taskCopies.commitCopyLeftovers(session.workspace.worktreePath, message)
   }
 
-  /**
-   * Read-only: ahead/behind counts for a finished session's branch against
-   * the project's default branch, plus copyable-only diff/PR command text.
-   * Reuses `getWorkspaceComparison`'s existing origin fetch; never pushes,
-   * creates a remote branch, or executes the generated commands.
-   */
-  async getSessionBranchComparison(
-    project: WatchedProject,
-    sessionId: string
-  ): Promise<HarnessSessionBranchComparison> {
-    return gitWorktree.getSessionBranchComparison(this.ctx, project, sessionId)
-  }
-
-  /**
-   * Read-only: how far every worktree Nexus manages for this project - the
-   * control workspace, the human checkout, and every active/review session -
-   * has drifted from the project's default branch.
-   */
-  async getProjectDriftOverview(project: WatchedProject): Promise<ProjectDriftOverview> {
-    return projectDrift.getProjectDriftOverview(this.ctx, project)
-  }
-
-  /**
-   * On-demand, read-only: what would conflict if a session's branch were
-   * merged right now. Creates and always tears down its own ephemeral
-   * scratch worktree - never the persistent one `prepareMergeReview` uses.
-   */
-  async checkSessionDriftConflicts(
-    project: WatchedProject,
-    sessionId: string
-  ): Promise<{ conflictFiles: string[] }> {
-    return projectDrift.checkSessionDriftConflicts(this.ctx, project, sessionId)
-  }
-
-  /**
-   * Human-confirmed recovery: reproduce a merge conflict in a separate Nexus
-   * worktree. The watched project's branch is never checked out, merged, or
-   * modified by this method; the agent branch also remains untouched.
-   */
-  async prepareMergeReview(
-    project: WatchedProject,
-    sessionId: string
-  ): Promise<HarnessMergeReviewWorkspace> {
-    return gitWorktree.prepareMergeReview(this.ctx, project, sessionId)
-  }
-
-  /**
-   * Human-confirmed: merges only into Nexus's private `nexus/control`
-   * integration branch. The watched checkout is never merged or modified.
-   */
-  async mergeSessionWorkspace(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
-    return gitWorktree.mergeSessionWorkspace(this.ctx, project, sessionId)
-  }
-
-  async commitSessionWorkspace(
+  /** Apply (§3.2): the task's work into the project folder, one entry per task. */
+  async applyTaskWork(
     project: WatchedProject,
     sessionId: string,
-    message: string
-  ): Promise<HarnessSession> {
-    return gitWorktree.commitSessionWorkspace(this.ctx, project, sessionId, message)
+    onCurrentVersion = false
+  ): Promise<HarnessApplyResult> {
+    const result = await taskReview.applyTaskWork(
+      this.ctx,
+      project,
+      sessionId,
+      this.historyOptions(),
+      onCurrentVersion
+    )
+    this.ctx.notifyWorkspaceSetup(project)
+    return result
   }
 
-  /**
-   * Human-confirmed: discards a session's branch and worktree without
-   * merging anything. Nothing the agent did ever reaches the watched project.
-   */
-  /**
-   * Human-confirmed: sends an agent's finished work back with a reason, and
-   * routes the task according to what the human decided should happen next.
-   */
-  async rejectSessionWorkspace(
+  /** Discard (§3.3): the copy goes, its work is kept for Bring back. */
+  async discardTaskWork(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    return taskReview.discardTaskWork(this.ctx, project, sessionId)
+  }
+
+  /** Send back (§3.3): the task returns to its agent with a note, in the same copy. */
+  async sendBackTaskWork(
     project: WatchedProject,
     sessionId: string,
     reason: string,
     disposition: HarnessTaskRejection['disposition'],
     runAgainWith?: AgentRunChoice
   ): Promise<HarnessSession> {
-    return gitWorktree.rejectSessionWorkspace(
-      this.ctx,
-      project,
-      sessionId,
-      reason,
-      disposition,
-      runAgainWith
-    )
-  }
-
-  async discardSessionWorkspace(
-    project: WatchedProject,
-    sessionId: string
-  ): Promise<HarnessSession> {
-    return gitWorktree.discardSessionWorkspace(this.ctx, project, sessionId)
+    return taskReview.sendBack(this.ctx, project, sessionId, reason, disposition, runAgainWith)
   }
 
   /**
-   * Unregisters every worktree this service placed under NEXUS_USER_DATA from
-   * `project`'s Git repository, then prunes registrations whose directories
-   * are already gone. Called when a project leaves Nexus: without it the
-   * project keeps `.git/worktrees` entries pointing into a data directory
-   * Nexus no longer tracks, which `git worktree list` then reports forever.
-   *
-   * Derived from `git worktree list` rather than from stored state, so it also
-   * cleans up after a data directory that was moved, wiped, or re-keyed - the
-   * exact case where stored state can no longer name what it created.
-   *
-   * Branches are deliberately left alone. A `nexus/session/*` branch lives in
-   * the user's own repository and may carry commits an agent authored; those
-   * are only deleted by an explicit merge or discard. Returns the branch names
-   * left behind so callers can tell the user where that work went.
+   * Stop: ends a running agent, keeps its work as discarded work, and puts its
+   * task back in the queue. The caller stops the agent's process first.
    */
-  /** Whether the project has agent history, and the folder it was made from (P3.1). */
-  agentHistory(projectId: string): { exists: boolean; folder: string | null } {
-    return gitWorktree.readAgentHistory(this.ctx, projectId)
+  async stopSession(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    return taskReview.stopSession(this.ctx, project, sessionId)
   }
 
-  rememberAgentHistoryFolder(project: WatchedProject): void {
-    gitWorktree.rememberAgentHistoryFolder(this.ctx, project)
+  /** Bring back (§3.3): recreates a discarded task's copy and puts it up for review again. */
+  async bringBackTaskWork(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    return taskReview.bringBackTaskWork(this.ctx, project, sessionId)
   }
 
-  async releaseProjectWorktrees(project: WatchedProject): Promise<string[]> {
-    return gitWorktree.releaseProjectWorktrees(this.ctx, project)
+  /** The History view (§3.5): entries, the folder's version, and work that can be brought back. */
+  async getProjectHistory(
+    project: WatchedProject,
+    filter: ProjectHistoryFilter = {}
+  ): Promise<ProjectHistory> {
+    const folder = requireProjectFolder(project, 'Reading the project history')
+    if (!projectHistory.hasOwnRepository(folder)) {
+      return { available: false, version: null, entries: [], discarded: [] }
+    }
+    const [entries, version, discarded] = await Promise.all([
+      projectHistory.listHistory(folder, filter),
+      projectHistory.currentVersion(folder),
+      taskReview.listDiscardedWork(this.ctx, project)
+    ])
+    return { available: true, version: version.version, entries, discarded }
+  }
+
+  /** Undo one or more entries (§3.5), recorded as a new entry that can itself be undone. */
+  async undoHistoryEntries(project: WatchedProject, entryIds: string[]): Promise<ProjectUndoResult> {
+    const folder = requireProjectFolder(project, 'Undoing a change')
+    return projectHistory.undoEntries(folder, entryIds, this.historyOptions())
+  }
+
+  /** Sets the folder back to how it was at an entry, as a new entry (§3.5). */
+  async restoreToHistoryEntry(
+    project: WatchedProject,
+    entryId: string
+  ): Promise<ProjectHistoryEntry> {
+    const folder = requireProjectFolder(project, 'Restoring the project folder')
+    return projectHistory.restoreToEntry(folder, entryId, this.historyOptions())
+  }
+
+  /** Deletes restore points and discarded work past the retention period (§3.5). */
+  async pruneHistory(project: WatchedProject): Promise<number> {
+    const folder = requireProjectFolder(project, 'Tidying the project history')
+    return projectHistory.pruneExpired(folder, this.historyOptions().retentionDays)
+  }
+
+  /** Where this project's agent copies live (`<dataDir>/worktrees/<project-id>`). */
+  copiesRoot(projectId: string): string {
+    return taskCopies.copiesRoot(this.ctx, projectId)
+  }
+
+  /**
+   * Removes every copy of a project that is leaving Nexus. Work in them stays
+   * on their `nexus/*` versions in the person's repository; returns those names.
+   */
+  async releaseProjectCopies(project: WatchedProject): Promise<string[]> {
+    const stored = this.ctx.loadState(project.id)
+    if (!stored) return []
+    let git
+    try {
+      git = taskCopies.repositoryGit(project)
+    } catch {
+      return []
+    }
+    const kept: string[] = []
+    const copies = [
+      ...stored.tasks.flatMap((task) => (task.copy ? [task.copy] : [])),
+      ...stored.sessions.flatMap((session) =>
+        session.workspace && !session.workspace.closed ? [session.workspace] : []
+      )
+    ]
+    for (const copy of copies) {
+      try {
+        await taskCopies.removeCopy(git, copy, { keepBranch: true })
+        kept.push(copy.branchName)
+      } catch (error) {
+        console.warn(`[HarnessService] Could not remove copy ${copy.worktreePath}:`, error)
+      }
+    }
+    return kept
   }
 
   updateSession(
@@ -680,20 +633,40 @@ export class HarnessService {
     return sessions.failSession(this.ctx, project, sessionId, note, endedAs)
   }
 
-  completeSessionWithAutoContinuation(
+  async completeSessionWithAutoContinuation(
     project: WatchedProject,
     sessionId: string,
     note: string,
     completedTaskId: string | null,
     report: HarnessTaskReport | null = null
-  ): { session: HarnessSession; nextTask: HarnessTask | null } {
+  ): Promise<{ session: HarnessSession; nextTask: HarnessTask | null }> {
+    let finishedAt: string | null = null
+    const stored = this.ctx.loadState(project.id)
+    const session = stored?.sessions.find((item) => item.id === sessionId)
+    // Marks where the finished task's work ends in the copy before the session
+    // may continue to a next task, so Apply adds one entry per task (§3.2).
+    if (completedTaskId && session?.workspace && !session.workspace.closed) {
+      try {
+        const task = stored?.tasks.find((candidate) => candidate.id === completedTaskId)
+        await taskCopies.commitCopyLeftovers(
+          session.workspace.worktreePath,
+          task?.title ?? completedTaskId
+        )
+        finishedAt = (
+          await taskCopies.repositoryGit(project).raw(['rev-parse', session.workspace.branchName])
+        ).trim()
+      } catch {
+        // Without a mark, Apply records the session's tasks as one entry.
+      }
+    }
     return sessions.completeSessionWithAutoContinuation(
       this.ctx,
       project,
       sessionId,
       note,
       completedTaskId,
-      report
+      report,
+      finishedAt
     )
   }
 
@@ -823,71 +796,16 @@ export class HarnessService {
     return questions.answerQuestion(this.ctx, project, questionId, answer)
   }
 
-  /** Emergency override: releases a claimed task regardless of who claimed it. */
-  forceReleaseTask(project: WatchedProject, taskId: string): HarnessTask {
-    return taskQueue.forceReleaseTask(this.ctx, project, taskId)
-  }
-
-  /** Emergency override: marks a stuck session done regardless of who owns it. */
-  /** Copies merged agent work into the human checkout as a new branch only. */
-  /** Merged agent work the user's checkout does not have yet; null when unknown. */
-  async unexportedControlCommits(project: WatchedProject): Promise<number | null> {
-    return gitWorktree.readUnexportedControlCommits(this.ctx, project)
-  }
-
-  async exportControlToCheckout(project: WatchedProject): Promise<HarnessControlExport> {
-    return gitWorktree.exportControlToCheckout(this.ctx, project)
-  }
-
-  async mergeExportIntoCheckout(
-    project: WatchedProject,
-    exportBranch: string,
-    humanBranch: string
-  ): Promise<HarnessControlExportMerge> {
-    return gitWorktree.mergeExportIntoCheckout(project, exportBranch, humanBranch)
-  }
-
-  forceEndSession(project: WatchedProject, sessionId: string): HarnessSession {
-    return sessions.forceEndSession(this.ctx, project, sessionId)
-  }
-
-  /** Emergency override: clears a file lock/checkout regardless of who owns it. */
-  forceClearFilePresence(project: WatchedProject, relativePath: string): void {
-    filePresence.forceClearFilePresence(this.ctx, project, relativePath)
-  }
-
-  setFilePresence(
-    project: WatchedProject,
-    relativePath: string,
-    sessionId: string,
-    type: HarnessFilePresenceAction
-  ): void {
-    filePresence.setFilePresence(this.ctx, project, relativePath, sessionId, type)
-  }
-
-  createSnapshot(project: WatchedProject, relativePath: string): HarnessSnapshot {
-    return snapshots.createSnapshot(this.ctx, project, relativePath)
-  }
-
   /**
-   * Preserve the legacy API name while keeping recovery read-only: this
-   * creates a recovery copy under Nexus data and never writes to `project`.
-   */
-  restoreSnapshot(
-    project: WatchedProject,
-    snapshotId: string,
-    confirmed: boolean
-  ): HarnessRecoveryRecord {
-    return snapshots.restoreSnapshot(this.ctx, project, snapshotId, confirmed)
-  }
-
-  /**
-   * The per-project directory under dataDir/harness, keyed by a hash of the
-   * project id rather than the id itself. Callers that need to validate a
-   * workspace path (e.g. the Code tab's IPC handlers) must use this instead
-   * of reconstructing dataDir/harness/<projectId>, which does not exist.
+   * The folder holding this project's agent copies. Callers that need to
+   * validate a copy's path (the Files tab's IPC handlers) use this.
    */
   getProjectWorkspaceRoot(projectId: string): string {
+    return taskCopies.copiesRoot(this.ctx, projectId)
+  }
+
+  /** The folder holding this project's agent state and reports, deleted when the project is. */
+  getProjectDataDir(projectId: string): string {
     return this.ctx.projectDir(projectId)
   }
 

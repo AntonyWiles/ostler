@@ -42,7 +42,6 @@ describe('reports: IPC and GET /reports', () => {
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: 'harness-token',
       automationToken: 'automation-token'
     }
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id])

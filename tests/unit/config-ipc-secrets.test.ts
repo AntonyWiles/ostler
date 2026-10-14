@@ -180,14 +180,16 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
   })
 
   it('ignores projects sent through UPDATE_CONFIG, so tokens cannot be wiped', async () => {
-    const project = store.registerProject({ folder: tempDir, name: 'Scratch' })
+    const project = store.generateAutomationToken(
+      store.registerProject({ folder: tempDir, name: 'Scratch' }).id
+    )
     const result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, {
       projects: [],
       ui: { theme: 'light' }
     })
     expect(result.ok).toBe(true)
     expect(store.getProjects()).toHaveLength(1)
-    expect(store.getProjects()[0].harnessToken).toBe(project.harnessToken)
+    expect(store.getProjects()[0].automationToken).toBe(project.automationToken)
     expect(store.get().ui.theme).toBe('light')
   })
 

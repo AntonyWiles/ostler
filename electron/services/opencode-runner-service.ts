@@ -1498,22 +1498,8 @@ export class OpenCodeRunnerService {
       return
     }
 
-    if (event.type === 'file.edited') {
-      const file = event.properties?.file
-      if (typeof file === 'string' && file.trim().length > 0) {
-        const relPath = path.relative(running.slotPath, file).replace(/\\/g, '/')
-        if (relPath && !relPath.startsWith('..')) {
-          this.log(`${running.sessionId}: file.edited -> setFilePresence(${relPath})`)
-          this.harnessService.setFilePresence(
-            running.project,
-            relPath,
-            running.sessionId,
-            'checkout'
-          )
-        }
-      }
-      return
-    }
+    // Which files an agent edits is read from its copy's changes at review.
+    if (event.type === 'file.edited') return
   }
 
   /**
@@ -2315,24 +2301,6 @@ ${serverLog}`,
   }
 
   /**
-   * Throws away the workspace of a session the provider cut off before it
-   * produced anything. Such a session has nothing to review, but it still held
-   * a workspace slot until a human pressed Discard -- and its task, already
-   * back in the queue, could not reuse that slot in the meantime. A session
-   * with any commit or uncommitted change stays in review.
-   */
-  private async discardIfEmpty(running: SessionOutcomeSubject): Promise<void> {
-    try {
-      const diff = await this.harnessService.getSessionDiff(running.project, running.sessionId)
-      if (diff.mergeReadiness !== 'no_changes') return
-      await this.harnessService.discardSessionWorkspace(running.project, running.sessionId)
-      this.log(`${running.sessionId}: discarded its empty workspace after the provider failure`)
-    } catch (error) {
-      this.log(`${running.sessionId}: could not discard the empty workspace: ${String(error)}`)
-    }
-  }
-
-  /**
    * Ends an agent run: its opencode process tree, and anything the agent
    * started detached in its workspace -- a dev server left running holds its
    * port and, on Windows, files the worktree removal needs.
@@ -2841,7 +2809,6 @@ ${serverLog}`,
         `Stopped: the model provider failed (${running.providerError}). The task returns to the queue.`,
         'error'
       )
-      await this.discardIfEmpty(running)
       return
     }
     if (running.nudgePending || running.guidancePending > 0) {

@@ -9,11 +9,12 @@ import {
   type PlanningPriority,
   type PlanningWorkItemStatus,
   type HarnessTaskRejection,
+  type ProjectHistoryFilter,
   type ProjectAutoDispatchConfig,
   type WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
-import { formatHarnessReportMarkdown, type HarnessService } from '../services/harness-service'
+import type { HarnessService } from '../services/harness-service'
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'
 import { embeddedFailureNote, embeddedRunPhase } from '../services/opencode-runner-service'
 import type { PlanningService } from '../services/planning-service'
@@ -23,6 +24,7 @@ import {
   probeRuntime
 } from '../services/agent-requirements'
 import { toRendererProject, toRendererSession } from '@shared/renderer-config'
+import type { LegacyAgentMigration } from '../services/harness/legacy-migration'
 import { describeProjectSetup } from '../services/harness/workspace-setup'
 import { t } from '@shared/i18n'
 import { validateAgentRunChoice, validateRunAgainChoice } from '../services/agent-run-model'
@@ -34,9 +36,9 @@ export interface HarnessHandlerDependencies {
   planningService: PlanningService
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
-  validateProjectRelativePath(project: WatchedProject, relativePath: string): string
   notifyHarnessState(project: WatchedProject): void
   runGuidance: RunGuidanceService
+  legacyMigration: LegacyAgentMigration
 }
 /** Registers the agent harness, workspace recovery, and dispatch-control IPC surface. */
 export function registerHarnessHandlers({
@@ -46,9 +48,9 @@ export function registerHarnessHandlers({
   planningService,
   getMainWindow,
   getProject,
-  validateProjectRelativePath,
   notifyHarnessState,
-  runGuidance
+  runGuidance,
+  legacyMigration
 }: HarnessHandlerDependencies): void {
   const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
 
@@ -65,6 +67,19 @@ export function registerHarnessHandlers({
     )
     if (session?.taskId) return session.taskId
     return state.taskQueue.find((task) => task.claimedBy === sessionId)?.id ?? null
+  }
+
+  /** Every task a session holds: one, or several when its agent went on to the next (§3.2). */
+  const sessionTaskIds = (project: WatchedProject, sessionId: string): string[] => {
+    const ids = new Set(
+      harnessService
+        .getState(project)
+        .taskQueue.filter((task) => task.claimedBy === sessionId)
+        .map((task) => task.id)
+    )
+    const own = sessionTaskId(project, sessionId)
+    if (own) ids.add(own)
+    return [...ids]
   }
 
   /**
@@ -86,31 +101,16 @@ export function registerHarnessHandlers({
   projectIpc(IPC_CHANNELS.DESCRIBE_PROJECT_SETUP, (project) => describeProjectSetup(project))
   // Start calls return the session without its token: the prompt that carries
   // it is built and copied by main (COPY_HARNESS_SESSION_PROMPT).
-  mutatingIpc(IPC_CHANNELS.HARNESS_START_SESSION, (project, title: string, overview: string) =>
-    harnessService.startSession(project, title, overview).then(toRendererSession)
-  )
   mutatingIpc(IPC_CHANNELS.HARNESS_START_TASK_SESSION, async (project, taskId: string) => {
     const session = await harnessService.startSessionForTask(project, taskId)
     syncLinkedWorkItem(project.id, taskId, 'active')
-    // The terminal opens only once the workspace is ready: the agent must not
-    // find dependencies missing. A failed setup has already ended the session
-    // (it releases its task), so the work item goes back to ready here.
-    const setup = await harnessService.waitForWorkspaceSetup(project, session.id)
-    if (setup.status === 'failed' || setup.status === 'cancelled') {
-      syncLinkedWorkItem(project.id, taskId, 'ready')
-      throw new Error(setup.failure ?? t('errors:harnessHandlers.workspaceSetupDidNotFinish'))
-    }
+    // The copy and its setup were ready before the session started (§2.1).
     return toRendererSession(session)
   })
-  // Manual trigger only (H1) - never called automatically. Provisions a slot
-  // exactly like HARNESS_START_TASK_SESSION, then hands it to
-  // OpenCodeRunnerService instead of waiting for an external agent.
+  // Run: claims the task and starts the session in its copy exactly like
+  // HARNESS_START_TASK_SESSION, then hands it to OpenCodeRunnerService.
   projectIpc(IPC_CHANNELS.HARNESS_START_EMBEDDED_SESSION, async (project, taskId: string) => {
     const session = await harnessService.startEmbeddedSessionForTask(project, taskId)
-    // Reuses the same reserved-to-claimed transition an external agent's
-    // first authenticated HTTP request triggers via touchSessionConnection
-    // - the embedded runner is about to start driving this session, which
-    // is the embedded equivalent of "the agent connected."
     harnessService.touchSessionConnection(project, session.id)
     // Notified here rather than after the handler returns: the runner starts
     // driving the session below, so the renderer must already have the
@@ -172,53 +172,7 @@ export function registerHarnessHandlers({
     (project, taskId: string, action: 'claim' | 'release' | 'complete', sessionId: string) =>
       harnessService.updateTask(project, taskId, action, sessionId)
   )
-  mutatingIpc(
-    IPC_CHANNELS.HARNESS_SET_FILE_PRESENCE,
-    (
-      project,
-      relativePath: string,
-      sessionId: string,
-      type: 'checkout' | 'lock' | 'clear'
-    ): void => {
-      harnessService.setFilePresence(
-        project,
-        validateProjectRelativePath(project, relativePath),
-        sessionId,
-        type
-      )
-    }
-  )
-  mutatingIpc(IPC_CHANNELS.HARNESS_CREATE_SNAPSHOT, (project, relativePath: string) =>
-    harnessService.createSnapshot(project, validateProjectRelativePath(project, relativePath))
-  )
-  mutatingIpc(
-    IPC_CHANNELS.HARNESS_RESTORE_SNAPSHOT,
-    (project, snapshotId: string, confirmed: boolean) =>
-      harnessService.restoreSnapshot(project, snapshotId, confirmed)
-  )
   projectIpc(IPC_CHANNELS.GET_HARNESS_REPORT, (project) => harnessService.getReport(project))
-  projectIpc(IPC_CHANNELS.EXPORT_HARNESS_REPORT, async (project, format: 'json' | 'markdown') => {
-    const report = harnessService.getReport(project)
-    const extension = format === 'json' ? 'json' : 'md'
-    const saveResult = await dialog.showSaveDialog(getMainWindow()!, {
-      title: t('errors:harnessHandlers.exportAgentReport'),
-      defaultPath: `nexus-harness-report-${project.name.replace(/[^a-z0-9_-]+/gi, '-')}.${extension}`,
-      filters: [
-        format === 'json'
-          ? { name: 'JSON', extensions: ['json'] }
-          : { name: 'Markdown', extensions: ['md'] }
-      ]
-    })
-    if (saveResult.canceled || !saveResult.filePath) {
-      return ''
-    }
-    const output =
-      format === 'json'
-        ? JSON.stringify(report, null, 2)
-        : formatHarnessReportMarkdown(report, project.name)
-    fs.writeFileSync(saveResult.filePath, output, 'utf8')
-    return saveResult.filePath
-  })
   mutatingIpc(
     IPC_CHANNELS.HARNESS_ANSWER_QUESTION,
     (project, questionId: string, answer: string) => {
@@ -233,28 +187,12 @@ export function registerHarnessHandlers({
     }
     return runGuidance.send(project, sessionId, text, 'app')
   })
-  handleIpc(IPC_CHANNELS.HARNESS_REGENERATE_TOKEN, async (_event, projectId: string) =>
-    toRendererProject(configStore.regenerateHarnessToken(projectId))
-  )
   handleIpc(IPC_CHANNELS.AUTOMATION_GENERATE_TOKEN, async (_event, projectId: string) =>
     toRendererProject(configStore.generateAutomationToken(projectId))
   )
   handleIpc(IPC_CHANNELS.AUTOMATION_REVOKE_TOKEN, async (_event, projectId: string) =>
     toRendererProject(configStore.revokeAutomationToken(projectId))
   )
-  mutatingIpc(IPC_CHANNELS.HARNESS_FORCE_RELEASE_TASK, async (project, taskId: string) => {
-    const claimedBy = harnessService
-      .getState(project)
-      .taskQueue.find((item) => item.id === taskId)?.claimedBy
-    const task = harnessService.forceReleaseTask(project, taskId)
-    // Force-release only frees the task in Nexus's own bookkeeping -- if
-    // an embedded opencode session was still driving it, that process
-    // keeps running detached and unmanaged unless it's stopped here too.
-    if (claimedBy && openCodeRunnerService?.isRunning(claimedBy)) {
-      await openCodeRunnerService.stop(claimedBy, 'Stopped: force-released by human.')
-    }
-    return task
-  })
   mutatingIpc(IPC_CHANNELS.HARNESS_CANCEL_TASK, (project, taskId: string) => {
     const linked = linkedWorkItem(project.id, taskId)
     const task = harnessService.cancelTask(project, taskId, linked?.id ?? null)
@@ -292,130 +230,46 @@ export function registerHarnessHandlers({
       return { task, workItem }
     }
   )
-  projectIpc(IPC_CHANNELS.HARNESS_EXPORT_CONTROL_TO_CHECKOUT, (project) =>
-    harnessService.exportControlToCheckout(project)
-  )
-  // The one route into the human's checked-out branch besides a session merge:
-  // a UI button the human confirms. Deliberately not on any agent-facing API.
-  mutatingIpc(
-    IPC_CHANNELS.HARNESS_MERGE_EXPORT_INTO_CHECKOUT,
-    (project, exportBranch: string, humanBranch: string) =>
-      harnessService.mergeExportIntoCheckout(project, exportBranch, humanBranch)
-  )
-  mutatingIpc(
-    IPC_CHANNELS.HARNESS_STOP_EMBEDDED_SESSION,
-    async (_project, sessionId: string): Promise<void> => {
-      if (!openCodeRunnerService?.isRunning(sessionId)) {
-        throw new Error(t('errors:harnessHandlers.agentNotRunningBuilt'))
-      }
-      // Stops the agent where it stands and leaves the session and its
-      // worktree alone, so whatever it already committed stays reviewable.
+  // Stop (§3.3): the one override. The agent's process ends first, then its
+  // work is kept and its task goes back to the queue.
+  mutatingIpc(IPC_CHANNELS.HARNESS_STOP_SESSION, async (project, sessionId: string) => {
+    const taskId = sessionTaskId(project, sessionId)
+    if (openCodeRunnerService?.isRunning(sessionId)) {
       await openCodeRunnerService.stop(sessionId, 'Stopped by human.')
     }
-  )
-  mutatingIpc(IPC_CHANNELS.HARNESS_FORCE_END_SESSION, async (project, sessionId: string) => {
-    // Ending the session in Nexus's bookkeeping does not stop the agent:
-    // its opencode process is detached, so without this it keeps running
-    // and keeps spending, invisible to the board that just called it done.
-    if (openCodeRunnerService?.isRunning(sessionId)) {
-      await openCodeRunnerService.stop(sessionId, 'Stopped: session force-ended by human.')
-    }
-    return harnessService.forceEndSession(project, sessionId)
-  })
-  projectIpc(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, (project, sessionId: string) =>
-    harnessService.getSessionDiff(project, sessionId)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_GET_SESSION_BRANCH_COMPARISON, (project, sessionId: string) =>
-    harnessService.getSessionBranchComparison(project, sessionId)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_GET_WORKSPACE_COMPARISON, (project) =>
-    harnessService.getWorkspaceComparison(project)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_GET_PROJECT_DRIFT, (project) =>
-    harnessService.getProjectDriftOverview(project)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_CHECK_SESSION_DRIFT_CONFLICTS, (project, sessionId: string) =>
-    harnessService.checkSessionDriftConflicts(project, sessionId)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_IMPORT_HUMAN_CHECKOUT, (project) =>
-    harnessService.importHumanCheckoutIntoControl(project)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_GET_HUMAN_RECONCILIATION, (project) =>
-    harnessService.getHumanControlReconciliation(project)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_PREPARE_HUMAN_RECONCILIATION, (project) =>
-    harnessService.prepareHumanControlReconciliation(project)
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_READ_HUMAN_CONFLICT, (project, relativePath: string) =>
-    harnessService.readHumanControlConflict(
-      project,
-      validateProjectRelativePath(project, relativePath)
-    )
-  )
-  projectIpc(
-    IPC_CHANNELS.HARNESS_WRITE_HUMAN_RESOLUTION,
-    (project, relativePath: string, content: string) => {
-      if (typeof content !== 'string' || content.length > 2_000_000)
-        throw new Error(t('errors:harnessHandlers.resolvedFileNotValid'))
-      return harnessService.writeHumanControlResolution(
-        project,
-        validateProjectRelativePath(project, relativePath),
-        content
-      )
-    }
-  )
-  projectIpc(
-    IPC_CHANNELS.HARNESS_ACCEPT_HUMAN_CONFLICT_SIDE,
-    (project, relativePath: string, side: 'human' | 'nexus' | 'both') => {
-      if (!['human', 'nexus', 'both'].includes(side))
-        throw new Error('Invalid reconciliation side.')
-      return harnessService.acceptHumanControlConflictSide(
-        project,
-        validateProjectRelativePath(project, relativePath),
-        side
-      )
-    }
-  )
-  projectIpc(IPC_CHANNELS.HARNESS_MARK_HUMAN_CONFLICT_RESOLVED, (project, relativePath: string) =>
-    harnessService.markHumanControlConflictResolved(
-      project,
-      validateProjectRelativePath(project, relativePath)
-    )
-  )
-  mutatingIpc(IPC_CHANNELS.HARNESS_APPLY_HUMAN_RECONCILIATION, (project) =>
-    harnessService.applyHumanControlReconciliation(project)
-  )
-  mutatingIpc(IPC_CHANNELS.HARNESS_DISCARD_HUMAN_RECONCILIATION, async (project): Promise<void> => {
-    await harnessService.discardHumanControlReconciliation(project)
-  })
-  mutatingIpc(IPC_CHANNELS.HARNESS_MERGE_SESSION_WORKSPACE, async (project, sessionId: string) => {
-    const taskId = sessionTaskId(project, sessionId)
-    const session = await harnessService.mergeSessionWorkspace(project, sessionId)
+    const session = await harnessService.stopSession(project, sessionId)
     const status = taskId ? harnessService.workItemStatusForTask(project, taskId) : null
     if (status) syncLinkedWorkItem(project.id, taskId, status)
     return session
   })
-  mutatingIpc(
-    IPC_CHANNELS.HARNESS_COMMIT_SESSION_WORKSPACE,
-    (project, sessionId: string, message: string) =>
-      harnessService.commitSessionWorkspace(project, sessionId, message)
+  projectIpc(IPC_CHANNELS.HARNESS_GET_SESSION_DIFF, (project, sessionId: string) =>
+    harnessService.getSessionDiff(project, sessionId)
   )
   mutatingIpc(
-    IPC_CHANNELS.HARNESS_DISCARD_SESSION_WORKSPACE,
-    async (project, sessionId: string) => {
-      const taskId = sessionTaskId(project, sessionId)
-      const session = await harnessService.discardSessionWorkspace(project, sessionId)
-      // Discarding throws the branch away and releases the task, so the item is
-      // genuinely back to un-started -- not left sitting in `active`. Unless the
-      // task has already moved on: a session that ended on a provider failure
-      // hands its task straight back, and a retry may own it by now.
-      const status = taskId ? harnessService.workItemStatusForTask(project, taskId) : null
-      if (status) syncLinkedWorkItem(project.id, taskId, status)
-      return session
+    IPC_CHANNELS.HARNESS_APPLY_TASK_WORK,
+    async (project, sessionId: string, onCurrentVersion?: boolean) => {
+      const taskIds = sessionTaskIds(project, sessionId)
+      const result = await harnessService.applyTaskWork(project, sessionId, onCurrentVersion === true)
+      for (const taskId of taskIds) {
+        const status = harnessService.workItemStatusForTask(project, taskId)
+        if (status) syncLinkedWorkItem(project.id, taskId, status)
+      }
+      return result
     }
   )
+  mutatingIpc(IPC_CHANNELS.HARNESS_DISCARD_TASK_WORK, async (project, sessionId: string) => {
+    const taskIds = sessionTaskIds(project, sessionId)
+    const session = await harnessService.discardTaskWork(project, sessionId)
+    // The task is back in the queue, so its item is un-started again -- unless
+    // the task has already moved on.
+    for (const taskId of taskIds) {
+      const status = harnessService.workItemStatusForTask(project, taskId)
+      if (status) syncLinkedWorkItem(project.id, taskId, status)
+    }
+    return session
+  })
   mutatingIpc(
-    IPC_CHANNELS.HARNESS_REJECT_SESSION_WORKSPACE,
+    IPC_CHANNELS.HARNESS_SEND_BACK_TASK_WORK,
     async (
       project,
       sessionId: string,
@@ -423,7 +277,7 @@ export function registerHarnessHandlers({
       disposition: HarnessTaskRejection['disposition'],
       runAgainWith?: unknown
     ) =>
-      harnessService.rejectSessionWorkspace(
+      harnessService.sendBackTaskWork(
         project,
         sessionId,
         reason,
@@ -431,14 +285,30 @@ export function registerHarnessHandlers({
         await validateRunAgainChoice(configStore.get(), project, disposition, runAgainWith)
       )
   )
-  projectIpc(IPC_CHANNELS.HARNESS_PREPARE_MERGE_REVIEW, (project, sessionId: string) =>
-    harnessService.prepareMergeReview(project, sessionId)
+  mutatingIpc(IPC_CHANNELS.HARNESS_BRING_BACK_TASK_WORK, async (project, sessionId: string) => {
+    const session = await harnessService.bringBackTaskWork(project, sessionId)
+    if (session.taskId) syncLinkedWorkItem(project.id, session.taskId, 'review')
+    return session
+  })
+  projectIpc(IPC_CHANNELS.GET_PROJECT_HISTORY, (project, filter?: ProjectHistoryFilter) =>
+    harnessService.getProjectHistory(project, filter ?? {})
   )
-  mutatingIpc(IPC_CHANNELS.HARNESS_FORCE_CLEAR_FILE, (project, relativePath: string): void => {
-    harnessService.forceClearFilePresence(
-      project,
-      validateProjectRelativePath(project, relativePath)
-    )
+  mutatingIpc(IPC_CHANNELS.UNDO_HISTORY_ENTRIES, (project, entryIds: unknown) => {
+    if (!Array.isArray(entryIds) || entryIds.some((id) => typeof id !== 'string')) {
+      throw new Error('Entries to undo are required')
+    }
+    return harnessService.undoHistoryEntries(project, entryIds as string[])
+  })
+  mutatingIpc(IPC_CHANNELS.RESTORE_HISTORY_ENTRY, (project, entryId: string) =>
+    harnessService.restoreToHistoryEntry(project, entryId)
+  )
+  handleIpc(IPC_CHANNELS.GET_AGENT_STORAGE, async () => legacyMigration.storageUsage())
+  handleIpc(IPC_CHANNELS.REMOVE_LEGACY_AGENT_FILES, async () => {
+    legacyMigration.removeLegacyFiles()
+    return legacyMigration.storageUsage()
+  })
+  mutatingIpc(IPC_CHANNELS.RETRY_LEGACY_MIGRATION, async (project): Promise<void> => {
+    await legacyMigration.migrateProject(project)
   })
   handleIpc(IPC_CHANNELS.CHECK_AGENT_REQUIREMENTS, async () =>
     checkAgentRequirements({

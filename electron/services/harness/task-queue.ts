@@ -34,7 +34,6 @@ export function addTask(
     details: details.trim(),
     status: 'pending',
     claimedBy: null,
-    reservedBy: null,
     priority: requireTaskPriority(priority),
     planningWorkItemId,
     autoContinue,
@@ -121,7 +120,7 @@ export function setTaskRunModel(
   ctx.mutate(project, (state) => {
     const task = state.tasks.find((candidate) => candidate.id === taskId)
     if (!task) throw new Error('Harness task not found')
-    if (task.status !== 'pending' || task.reservedBy || task.claimedBy) {
+    if (task.status !== 'pending' || task.claimedBy) {
       throw new Error(t('errors:agentRunModel.runStarted'))
     }
     if (choice.model) task.model = choice.model
@@ -156,9 +155,6 @@ export function updateTask(
     if (updated.status === 'cancelled') throw new Error('Cancelled tasks cannot be updated')
     actor = state.sessions.find((session) => session.id === sessionId)
     if (actor) actor.lastSeenAt = new Date().toISOString()
-    if (updated.reservedBy && updated.reservedBy !== sessionId) {
-      throw new Error('Task is awaiting its assigned agent connection')
-    }
     if (action === 'claim') {
       if (updated.status === 'complete') throw new Error('Completed tasks cannot be claimed')
       if (updated.claimedBy && updated.claimedBy !== sessionId) {
@@ -174,21 +170,18 @@ export function updateTask(
       }
       updated.status = 'claimed'
       updated.claimedBy = sessionId
-      updated.reservedBy = null
     } else if (action === 'complete') {
       if (updated.claimedBy && updated.claimedBy !== sessionId) {
         throw new Error(`Task is claimed by ${updated.claimedBy}`)
       }
       updated.status = 'complete'
       updated.claimedBy = sessionId
-      updated.reservedBy = null
     } else {
       if (updated.claimedBy && updated.claimedBy !== sessionId) {
         throw new Error(`Task is claimed by ${updated.claimedBy}`)
       }
       updated.status = 'pending'
       updated.claimedBy = null
-      updated.reservedBy = null
     }
   })
   if (!updated) throw new Error('Task update failed')
@@ -203,7 +196,7 @@ export function updateTask(
   return updated
 }
 
-/** Human queue action: cancel work that no session has reserved or claimed. */
+/** Human queue action: cancel work no agent has taken. Its unused copy is removed by `tidyCopies`. */
 export function cancelTask(
   ctx: HarnessContext,
   project: WatchedProject,
@@ -214,12 +207,11 @@ export function cancelTask(
   ctx.mutate(project, (state) => {
     updated = state.tasks.find((task) => task.id === taskId)
     if (!updated) throw new Error(`Task ${taskId} not found`)
-    if (updated.status !== 'pending' || updated.reservedBy) {
-      throw new Error('Only an unreserved queued task can be cancelled')
+    if (updated.status !== 'pending') {
+      throw new Error('Only a queued task no agent has taken can be cancelled')
     }
     updated.status = 'cancelled'
     updated.claimedBy = null
-    updated.reservedBy = null
     if (planningWorkItemId) updated.planningWorkItemId = planningWorkItemId
   })
   if (!updated) throw new Error('Task cancellation failed')
@@ -232,7 +224,7 @@ export function cancelTask(
   return updated
 }
 
-/** Human queue action: persist the exact order of all unreserved queued work. */
+/** Human queue action: persist the exact order of all queued work. */
 export function reorderPendingTasks(
   ctx: HarnessContext,
   project: WatchedProject,
@@ -250,20 +242,20 @@ export function reorderPendingTasks(
   let ordered: StoredTask[] = []
   ctx.mutate(project, (state) => {
     const pending = state.tasks.filter(
-      (task) => task.status === 'pending' && task.reservedBy === null
+      (task) => task.status === 'pending'
     )
     const currentIds = new Set(pending.map((task) => task.id))
     if (
       orderedTaskIds.length !== pending.length ||
       orderedTaskIds.some((taskId) => !currentIds.has(taskId))
     ) {
-      throw new Error('Queue order must include every unreserved queued task exactly once')
+      throw new Error('Queue order must include every queued task exactly once')
     }
     const byId = new Map(pending.map((task) => [task.id, task]))
     ordered = orderedTaskIds.map((taskId) => byId.get(taskId)!)
     let pendingIndex = 0
     state.tasks = state.tasks.map((task) =>
-      task.status === 'pending' && task.reservedBy === null ? ordered[pendingIndex++] : task
+      task.status === 'pending' ? ordered[pendingIndex++] : task
     )
   })
   ctx.recordEvent(
@@ -323,35 +315,11 @@ export function syncPendingTaskText(
   let updated: StoredTask | undefined
   ctx.mutate(project, (state) => {
     const task = state.tasks.find((candidate) => candidate.id === taskId)
-    if (!task || task.status !== 'pending' || task.reservedBy || task.claimedBy) return
+    if (!task || task.status !== 'pending' || task.claimedBy) return
     if (task.title === title && task.details === details) return
     task.title = title
     task.details = details
     updated = task
   })
   return updated ?? null
-}
-
-/** Emergency override: releases a claimed task regardless of who claimed it. */
-export function forceReleaseTask(
-  ctx: HarnessContext,
-  project: WatchedProject,
-  taskId: string
-): HarnessTask {
-  let updated: StoredTask | undefined
-  ctx.mutate(project, (state) => {
-    updated = state.tasks.find((task) => task.id === taskId)
-    if (!updated) throw new Error(`Task ${taskId} not found`)
-    updated.status = 'pending'
-    updated.claimedBy = null
-    updated.reservedBy = null
-  })
-  if (!updated) throw new Error('Task update failed')
-  ctx.recordEvent(
-    project,
-    'task_claimed',
-    { id: 'human', title: 'human' },
-    `force-release task ${taskId}`
-  )
-  return updated
 }

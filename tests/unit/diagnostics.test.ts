@@ -23,7 +23,6 @@ const config: NexusConfig = {
       tags: [],
       addedAt: 0,
       lastActivity: null,
-      harnessToken: 'harness-shared-token-1111',
       automationToken: 'automation-token-2222'
     }
   ]
@@ -40,7 +39,7 @@ describe('diagnostics redaction', () => {
       'openai sk-proj-AbCdEf123456789',
       'json {"apiKey":"zzz-unknown-key","harnessToken": "unknown-token-value"}',
       'env NEXUS_AI_API_KEY=some-env-value secret=hunter2',
-      `verbatim ${AI_KEY} harness-shared-token-1111 automation-token-2222`,
+      `verbatim ${AI_KEY} automation-token-2222`,
       'mention jordan said hi'
     ].join('\n')
 
@@ -55,7 +54,6 @@ describe('diagnostics redaction', () => {
       'some-env-value',
       'hunter2',
       AI_KEY,
-      'harness-shared-token-1111',
       'automation-token-2222'
     ]) {
       expect(redacted).not.toContain(secret)

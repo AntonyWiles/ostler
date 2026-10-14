@@ -26,8 +26,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
     notes: '',
     tags: [],
     addedAt: 0,
-    lastActivity: null,
-    harnessToken: 'token'
+    lastActivity: null
   }
 
   beforeEach(async () => {
@@ -61,8 +60,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
     expect(inventory.archiveRoot).toBeNull()
     expect(inventory.rowCounts).toContainEqual({ table: 'planning_work_items', rows: 1 })
     expect(inventory.libraryFileCount).toBe(1)
-    expect(inventory.controlPath).toBeNull()
-    expect(inventory.unexportedCommits).toBe(0)
+    expect(inventory.sessionBranches).toEqual([])
   })
 
   it('archives to the folder the human chose, and refuses without one', async () => {

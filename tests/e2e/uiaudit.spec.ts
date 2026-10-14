@@ -66,15 +66,13 @@ test('capture ui', async () => {
     notes: '',
     tags: ['app'],
     addedAt: Date.now(),
-    lastActivity: Date.now(),
-    harnessToken: 'audit-token'
+    lastActivity: Date.now()
   }
   const project2: WatchedProject = {
     ...project,
     id: 'audit-project-2',
     name: 'Harbor Relay',
-    color: '#06b6d4',
-    harnessToken: 't2'
+    color: '#06b6d4'
   }
   const harnessPort = await freePort()
   const automationPort = await freePort()

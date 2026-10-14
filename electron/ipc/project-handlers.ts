@@ -194,7 +194,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   handleIpc(IPC_CHANNELS.REMOVE_PROJECT, async (_event, id: string) => {
     const project = configStore.getProjects().find((item) => item.id === id)
     runtimeController.stop(id)
-    const retainedBranches = project ? await harnessService.releaseProjectWorktrees(project) : []
+    const retainedBranches = project ? await harnessService.releaseProjectCopies(project) : []
     configStore.removeProject(id)
     return { retainedBranches }
   })
@@ -203,7 +203,6 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const previous = configStore.getProjects().find((item) => item.id === id)
     if (!previous) throw new Error(t('errors:projectHandlers.projectNotFound'))
     const project = configStore.updateProject(id, fromRendererProjectUpdate(updates))
-    harnessService.syncCommitRules(project)
     if (previous.enabled !== project.enabled) {
       if (project.enabled) runtimeController.start(project)
       else runtimeController.stop(project.id)

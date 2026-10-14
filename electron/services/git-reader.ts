@@ -9,7 +9,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
-import { isNexusSessionBranch } from './harness/types'
+import { isNexusTaskBranch } from './harness/task-copies'
 
 interface ProjectState {
   git: SimpleGit
@@ -44,7 +44,7 @@ export function parseGitGraphRefs(refField: string): GitGraphRef[] {
       } else if (token === 'HEAD') {
         isHead = true
       }
-      return { name, isHead, isSessionBranch: isNexusSessionBranch(name) }
+      return { name, isHead, isSessionBranch: isNexusTaskBranch(name) }
     })
 }
 

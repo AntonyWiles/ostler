@@ -65,7 +65,7 @@ export function countLogErrors(lines: string[]): number {
 export function configSecrets(config: NexusConfig): string[] {
   return [
     config.ai.apiKey,
-    ...config.projects.flatMap((project) => [project.harnessToken, project.automationToken ?? ''])
+    ...config.projects.map((project) => project.automationToken ?? '')
   ].filter((secret) => secret.length > 0)
 }
 

@@ -21,6 +21,7 @@ import { ConfigStore } from '../config-store'
 import { EventDatabase } from '../services/event-database'
 import { FileWatcherService } from '../services/file-watcher'
 import { GitReaderService } from '../services/git-reader'
+import { LegacyAgentMigration } from '../services/harness/legacy-migration'
 import { HarnessService, normalizeRelativePath } from '../services/harness-service'
 import { ProjectRemovalService } from '../services/project-removal-service'
 import { ProjectScaffoldService } from '../services/project-scaffold-service'
@@ -130,6 +131,7 @@ let database!: EventDatabase
 let fileWatcher!: FileWatcherService
 let gitReader!: GitReaderService
 let harnessService!: HarnessService
+let legacyMigration!: LegacyAgentMigration
 let projectRemovalService!: ProjectRemovalService
 let backupService!: BackupService
 let projectScaffoldService!: ProjectScaffoldService
@@ -204,11 +206,6 @@ function startServices(): void {
   timerHeartbeat = setInterval(() => planningService.time.heartbeat(), TIMER_HEARTBEAT_MS)
   timerHeartbeat.unref?.()
 
-  // Start every per-project runtime through the same lifecycle path used by IPC updates.
-  for (const project of config.projects) {
-    projectRuntimeController.start(project)
-  }
-
   syncHttpServers(null, config, { harness: harnessHttpServer, automation: automationHttpServer })
 
   // Forward file watcher events to renderer and database
@@ -223,8 +220,20 @@ function startServices(): void {
     console.error('Watcher error:', err)
   })
 
-  // Never deferred: agent sessions interrupted by the last exit are recovered now.
-  void recoverInterruptedSessions(config.projects)
+  // Never deferred. Projects with the agent setup from before the simplify
+  // pass move to the new one first (§6), before any project's runtime reads
+  // or writes its agent state, anything is dispatched, or sessions the last
+  // exit interrupted are recovered.
+  void legacyMigration
+    .migrateAll()
+    .catch((error: unknown) => console.error('Moving to the new agent setup failed:', error))
+    .then(() => {
+      // Every per-project runtime starts through the same lifecycle path used by IPC updates.
+      for (const project of configStore.get().projects) {
+        projectRuntimeController.start(project)
+      }
+      return recoverInterruptedSessions(configStore.get().projects)
+    })
 
   // A backup now if the newest is older than the interval, then a check every
   // six hours; housekeeping now, then hourly. Both once the first screen is on.
@@ -526,6 +535,12 @@ let housekeepingTimer: ReturnType<typeof setInterval> | null = null
 /** Recycle-bin purge and opt-in auto-archive for every project; tells the Board when items moved. */
 function runHousekeeping(): void {
   for (const project of configStore.get().projects) {
+    // Restore points and discarded agent work past the retention period (§3.5).
+    if (projectFolder(project) !== null) {
+      void harnessService.pruneHistory(project).catch((error: unknown) => {
+        console.error(`Tidying the history failed for project ${project.id}:`, error)
+      })
+    }
     try {
       const { archived, purged } = runWorkItemHousekeeping(
         planningService,
@@ -610,9 +625,9 @@ function registerHandlers(): void {
     planningService,
     getMainWindow: () => mainWindow,
     getProject,
-    validateProjectRelativePath,
     notifyHarnessState,
-    runGuidance
+    runGuidance,
+    legacyMigration
   })
 
   registerAiHandlers({
@@ -640,7 +655,6 @@ function registerHandlers(): void {
     planningService,
     getProject,
     queueWorkItemForHarness,
-    formatPlanningAgentHandoff,
     notifyHarnessState,
     notifyPlanningChanged: (project) =>
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -965,37 +979,6 @@ function recordWorkItemAttachments(
   })
 }
 
-function formatPlanningAgentHandoff(
-  project: WatchedProject,
-  item: PlanningWorkItem,
-  task: HarnessTask,
-  port: number
-): string {
-  const baseUrl = `http://127.0.0.1:${port}/harness/${project.id}`
-  return [
-    'You are an external engineering agent connecting to the Nexus project harness.',
-    `Base URL: ${baseUrl}`,
-    `Authorization: Bearer ${project.harnessToken}`,
-    '',
-    'FIRST ACTION — REQUIRED BEFORE STARTING WORK:',
-    'Run this command now:',
-    `curl.exe -fsS -H "Authorization: Bearer ${project.harnessToken}" "${baseUrl}/help"`,
-    '',
-    'Do not inspect files or begin the task until that request succeeds. Follow the returned API contract.',
-    'Create exactly one session with POST /session/start, save the returned session ID, then claim only the assigned task below using POST /tasks/:taskId/claim. Do not create another task.',
-    '',
-    `Assigned harness task ID: ${task.id}`,
-    `Planning work item ID: ${item.id}`,
-    `Title: ${task.title}`,
-    `Priority: ${task.priority}`,
-    `Saved execution scope:\n${task.details || 'No additional execution scope.'}`,
-    '',
-    'Work only in the isolated workspace returned by session/start. Use the harness question route if blocked. REQUIRED HANDOFF DOCUMENTATION: before reporting completion, update the appropriate project documentation with what you changed, verification performed, issues or risks found, work that remains incomplete, and clear instructions or context for the next agent. Commit that documentation with your work.',
-    '',
-    'REQUIRED COMPLETION REPORT: when you report completion through the session update route, always include a `report` field: `filesChanged` (the relative paths you changed) and `summary` (a short, plain-language paragraph — one or two sentences — of what you did). Write it in your own words as if reporting directly to the human who assigned this; it is shown to them labeled as your own report, not generated by Nexus.'
-  ].join('\n')
-}
-
 /**
  * Imports a bounded, read-only history when a project is first monitored.
  * Repeated syncs are safe because git_events is keyed by project and commit SHA.
@@ -1251,6 +1234,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   // The run history's costs use the person's prices (R5.3, D43).
   harnessService.setModelPrices(() => normalizeModelPrices(configStore.get().harness.modelPrices))
   harnessService.setAgentEventStream(agentEvents)
+  // Settings › Data (retention) and › Advanced ("I manage version history myself").
+  harnessService.setHistoryOptions(() => {
+    const { retentionDays, saveMyEdits } = configStore.get().history
+    return { retentionDays, saveMyEdits }
+  })
+  legacyMigration = new LegacyAgentMigration(dataDir, () => configStore.getProjects())
+  harnessService.setLegacyMigrationProblem((projectId) => legacyMigration.attentionNeeded(projectId))
   reportService = new ReportService({
     planning: planningService,
     listPeople: () => peopleService.list({ includeArchived: true }),
@@ -1426,7 +1416,6 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         projectFolder(project),
         configStore.get().git.maxCommitsToFetch
       )
-      const unexportedCommits = await harnessService.unexportedControlCommits(project)
       // Every task's metrics from one history query, not one per task (P9.1).
       const allItems = planningService.listWorkItems(project.id)
       const allMetrics = planningService.getProjectWorkItemMetrics(project.id)
@@ -1446,7 +1435,6 @@ export async function createAppServices(dir: string): Promise<AppServices> {
               git.workingTreeStatus.staged >
             0,
           gitConflicted: git.workingTreeStatus.conflicted,
-          unexportedCommits
         })
       })
     },

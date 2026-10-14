@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'child_process'
 import { createWriteStream, mkdirSync, readdirSync, readFileSync } from 'fs'
 import * as path from 'path'
 import simpleGit from 'simple-git'
-import type { HarnessWorkspace, WatchedProject, WorkspaceSetupRecord } from '@shared/nexus-api'
+import type { WatchedProject, WorkspaceSetupRecord } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 import {
   resolveWorkspaceSetup,
@@ -178,15 +178,23 @@ function programName(command: string): string | null {
   return first || null
 }
 
+/** Where setup runs, and where its record is kept: a task's copy (simplify pass §2.1). */
+export interface SetupTarget {
+  /** Names the log file. */
+  id: string
+  worktreePath: string
+  save(record: WorkspaceSetupRecord): void
+}
+
 /**
- * Runs setup for one session and records the outcome on its workspace. It
+ * Runs setup in one copy and records the outcome through `target.save`. It
  * resolves, never rejects: every outcome, including abort and timeout, is a
- * record. The caller owns the abort signal for this session.
+ * record. The caller owns the abort signal.
  */
 export async function runWorkspaceSetup(
   ctx: HarnessContext,
   project: WatchedProject,
-  session: { id: string; workspace: HarnessWorkspace },
+  target: SetupTarget,
   run: SetupRun,
   signal: AbortSignal,
   options: SetupOptions = {}
@@ -194,10 +202,10 @@ export async function runWorkspaceSetup(
   const timeoutMs = options.timeoutMs ?? SETUP_TIMEOUT_MS
   const killTree = options.killTree ?? killProcessTree
   const spawnShell = options.spawnShell ?? defaultSpawnShell
-  const worktreePath = session.workspace.worktreePath
+  const worktreePath = target.worktreePath
   const logDir = path.join(ctx.projectDir(project.id), 'logs')
   mkdirSync(logDir, { recursive: true })
-  const logPath = path.join(logDir, `setup-${session.id}.log`)
+  const logPath = path.join(logDir, `setup-${target.id}.log`)
   const startedAt = new Date().toISOString()
   const logStream = createWriteStream(logPath, { flags: 'w' })
   const write = (text: string) => logStream.write(text)
@@ -217,10 +225,7 @@ export async function runWorkspaceSetup(
     }
     write(`\n[setup ${record.status}]\n`)
     await new Promise<void>((resolve) => logStream.end(resolve))
-    ctx.mutate(project, (state) => {
-      const stored = state.sessions.find((item) => item.id === session.id)
-      if (stored?.workspace) stored.workspace.setup = record
-    })
+    target.save(record)
     ctx.notifyWorkspaceSetup(project)
     return record
   }

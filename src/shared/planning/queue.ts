@@ -35,7 +35,10 @@ export function runnableHarnessTasks(harness: QueueHarness): HarnessTask[] {
   return (
     harness?.taskQueue.filter(
       (task) =>
-        task.status === 'pending' && !task.reservedBy && !task.hold && !task.waitingOnDependencies
+        task.status === 'pending' &&
+        task.copy?.state !== 'preparing' &&
+        !task.hold &&
+        !task.waitingOnDependencies
     ) ?? []
   )
 }
@@ -76,7 +79,6 @@ export interface QueueSummary {
   waiting: number
   review: number
   sessions: number
-  capacity: { used: number; maximum: number }
 }
 
 /**
@@ -91,12 +93,13 @@ export function queueSummary(harness: HarnessProjectState | null | undefined): Q
   return {
     running: harness?.taskQueue.filter((task) => task.status === 'claimed').length ?? 0,
     starting:
-      harness?.taskQueue.filter((task) => task.status === 'pending' && task.reservedBy).length ?? 0,
+      harness?.taskQueue.filter(
+        (task) => task.status === 'pending' && task.copy?.state === 'preparing'
+      ).length ?? 0,
     queued: runnableHarnessTasks(harness).length,
     waiting: waitingHarnessTasks(harness).length,
     review: harness?.reviewSessions.length ?? 0,
-    sessions: harness?.activeSessions.length ?? 0,
-    capacity: harness?.workspaceCapacity ?? { used: 0, maximum: 4 }
+    sessions: harness?.activeSessions.length ?? 0
   }
 }
 

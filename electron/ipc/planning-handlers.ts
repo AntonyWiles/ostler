@@ -1,5 +1,7 @@
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
+import { syncAgentWorkItemStatus } from '../services/agent-status-sync'
+import { buildHarnessSessionPrompt } from '@shared/agent-prompts'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 import { agentColumnsLocked } from '@shared/board-columns'
@@ -74,12 +76,6 @@ export interface PlanningHandlerDependencies {
     workItem: PlanningWorkItem
     task: HarnessTask
   }
-  formatPlanningAgentHandoff(
-    project: WatchedProject,
-    item: PlanningWorkItem,
-    task: HarnessTask,
-    port: number
-  ): string
   notifyHarnessState(project: WatchedProject): void
   /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning': the Board reloads. */
   notifyPlanningChanged(project: WatchedProject): void
@@ -105,7 +101,6 @@ export function registerPlanningHandlers({
   planningService,
   getProject,
   queueWorkItemForHarness,
-  formatPlanningAgentHandoff,
   notifyHarnessState,
   notifyPlanningChanged,
   recordWorkItemSources,
@@ -241,9 +236,6 @@ export function registerPlanningHandlers({
     const metrics = new Map(
       items.map((item) => [item.id, planningService.getWorkItemMetrics(item.id)])
     )
-    const unexportedCommits = await harnessService.unexportedControlCommits(
-      getProject(milestone.projectId)
-    )
     return buildReadinessReport(milestoneId, {
       items,
       metrics,
@@ -256,7 +248,6 @@ export function registerPlanningHandlers({
           git.workingTreeStatus.staged >
         0,
       gitConflicted: git.workingTreeStatus.conflicted,
-      unexportedCommits
     })
   })
   projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, (project) =>
@@ -545,7 +536,9 @@ export function registerPlanningHandlers({
     }
     return { queued, skipped }
   })
-  // Built and copied here: the handoff carries the project's harness token.
+  // Copy for an external agent (§2.3): claims the task for a new session in
+  // the task's copy, and copies that session's own password. Built and copied
+  // here so the password never reaches the renderer.
   handleIpc(
     IPC_CHANNELS.COPY_PLANNING_AGENT_HANDOFF,
     async (_event, projectId: string, workItemId: string) => {
@@ -559,12 +552,17 @@ export function registerPlanningHandlers({
         .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
       if (!task || task.status === 'cancelled')
         throw new Error(t('errors:planningHandlers.agentRunTaskNo'))
-      if (task.status !== 'pending' || task.reservedBy || task.claimedBy)
+      if (task.status !== 'pending' || task.claimedBy)
         throw new Error(t('errors:planningHandlers.linkedTaskHasAlready'))
-      return copyPromptWithSecrets(
-        formatPlanningAgentHandoff(project, item, task, configStore.get().harness.port),
-        [project.harnessToken]
-      )
+      const session = await harnessService.startSessionForTask(project, task.id)
+      syncAgentWorkItemStatus(planningService, projectId, task.id, 'active')
+      notifyHarnessState(project)
+      notifyPlanningChanged(project)
+      const prompt = buildHarnessSessionPrompt(configStore.get().harness.port, project.id, session, {
+        title: task.title,
+        details: task.details ?? null
+      })
+      return copyPromptWithSecrets(prompt, [session.token])
     }
   )
   projectIpc(
@@ -1019,8 +1017,7 @@ export function registerPlanningHandlers({
             pendingTasks: harness.taskQueue.filter((task) => task.status === 'pending').length,
             unansweredQuestions: harness.questions.filter(
               (question) => question.status === 'pending'
-            ).length,
-            workspaceCapacity: harness.workspaceCapacity
+            ).length
           },
           // An existing folder's history is the project before any planning
           // exists in Nexus: without it a newly added project reads as empty.

@@ -150,6 +150,20 @@ export interface NexusConfig {
     modelPrices: AgentModelPrice[]
   }
   automationApi: { enabled: boolean; port: number }
+  /**
+   * The project history agents and the person share (simplify pass §3).
+   * Config migration 21 writes the defaults below.
+   */
+  history: {
+    /** Days restore points and discarded agent work are kept (Settings › Data). */
+    retentionDays: number
+    /**
+     * Save the person's own edits as a "Your edits" entry before Nexus changes
+     * the folder. Off is Advanced › "I manage version history myself": Nexus
+     * then refuses to touch a file with unsaved edits.
+     */
+    saveMyEdits: boolean
+  }
   /** Windows integration: title bar, background mode, sign-in and the Quick add key (P8.2). */
   desktop: DesktopSettings
   /** Settings › About › Updates (P10.1). */
@@ -174,6 +188,7 @@ export type NexusConfigUpdate = {
   git?: Partial<NexusConfig['git']>
   harness?: Partial<NexusConfig['harness']>
   automationApi?: Partial<NexusConfig['automationApi']>
+  history?: Partial<NexusConfig['history']>
   backups?: Partial<NexusConfig['backups']>
   desktop?: Partial<NexusConfig['desktop']>
   updates?: Partial<NexusConfig['updates']>
@@ -329,6 +344,8 @@ export const DEFAULT_CONFIG: NexusConfig = {
     modelPrices: []
   },
   automationApi: { enabled: false, port: 8935 },
+  // Config migration 21 writes these into every config (simplify pass §9).
+  history: { retentionDays: 30, saveMyEdits: true },
   backups: { ...DEFAULT_BACKUP_SETTINGS },
   // Config migration 11 writes these into every config (P8.2).
   desktop: { ...DEFAULT_DESKTOP_SETTINGS },

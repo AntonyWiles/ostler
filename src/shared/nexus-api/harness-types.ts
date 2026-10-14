@@ -5,18 +5,44 @@ import type { AIEffortLevel, AIEffortSetting } from './ai-types'
 // ─── Harness Types ──────────────────────────────────────────────────────────
 
 /**
- * A Git branch + worktree provisioned for one agent session, isolated from the
- * project's real working tree. Null when the project isn't a Git repo.
+ * A task's copy of the project (simplify pass §2): a worktree of the person's
+ * own repository under the Nexus data folder, on a `nexus/<task-slug>` version.
+ * Null on a session for a project whose folder has no version history.
  */
 export interface HarnessWorkspace {
+  /** The copy's own version, `nexus/<task-slug>`. */
   branchName: string
   worktreePath: string
+  /** The folder's version (branch) the copy was made from. */
   baseBranch: string
+  /** The folder's commit the copy was made from. */
   baseCommit: string
-  /** Which reusable slot this workspace's path belongs to - see HarnessService's slot pool. */
-  slotId: string
   /** The workspace setup that ran before any agent could act here. Missing on sessions from before setup existed; read it as `skipped`. */
   setup?: WorkspaceSetupRecord
+  /**
+   * Where each task finished, when one agent did several tasks in a row in this
+   * copy (`nextAssignment`). Apply adds one entry per task (§3.2).
+   */
+  taskMarks?: HarnessTaskMark[]
+  /** True once the copy's work was applied, discarded or handed back: nothing waits on it. */
+  closed?: boolean
+}
+
+export interface HarnessTaskMark {
+  taskId: string
+  title: string
+  commit: string
+}
+
+/** A queued task's prepared copy (§2.1). */
+export interface HarnessTaskCopy extends HarnessWorkspace {
+  /** "Getting ready" until the copy and its setup are done; only a ready copy can be started. */
+  state: 'preparing' | 'ready' | 'failed'
+  preparedAt: string
+  /** Why the copy could not be made, when `failed`. */
+  failure?: string
+  /** True when the copy holds work, from an agent sent back or brought back: it is never reset. */
+  hasWork: boolean
 }
 
 /**
@@ -37,118 +63,6 @@ export interface WorkspaceSetupRecord {
   failure?: string
   /** Full output, under the project's harness folder. */
   logPath?: string
-}
-
-/** Read-only comparison between Nexus's private integration checkout and origin. */
-export interface NexusWorkspaceComparison {
-  available: boolean
-  /** Nexus-owned checkout; always outside the watched project. */
-  controlPath: string | null
-  controlBranch: string | null
-  controlCommit: string | null
-  originBranch: string | null
-  originCommit: string | null
-  relationship: 'equal' | 'ahead' | 'behind' | 'diverged' | 'unavailable'
-  ahead: number
-  behind: number
-  changedFiles: number
-  lastEqualAt: string | null
-  checkedAt: string | null
-  message: string | null
-  /** The watched human checkout is observed but never copied implicitly. */
-  humanBranch: string | null
-  humanCommit: string | null
-  humanWorkingTreeDirty: boolean
-  humanRelationship: 'equal' | 'control-ahead' | 'human-ahead' | 'diverged' | 'unavailable'
-  /** Commits of merged agent work the human's checked-out branch does not have yet. */
-  humanControlAhead: number
-  /** True only when a new agent would receive a complete, committed baseline. */
-  agentStartAllowed: boolean
-  agentStartMessage: string | null
-}
-
-/**
- * One worktree/branch Nexus is tracking for a project - the private control
- * workspace, the human's own checkout, or one agent session - positioned by
- * how far it has drifted from the project's default branch.
- */
-export interface ProjectDriftNode {
-  /** sessionId for a session/review node, or 'control'/'human'. */
-  id: string
-  kind: 'control' | 'human' | 'session' | 'review'
-  label: string
-  branch: string | null
-  ahead: number
-  behind: number
-  /** Files that differ from the default branch; null when not computed (e.g. comparison unavailable). */
-  changedFiles: number | null
-  relationship: 'equal' | 'ahead' | 'behind' | 'diverged' | 'unavailable'
-  workingTree: { modified: number; untracked: number; staged: number; conflicted: number } | null
-  severity: 'ok' | 'warning' | 'critical'
-}
-
-/** Read-only snapshot of how far every worktree Nexus manages for a project has drifted from its default branch. */
-export interface ProjectDriftOverview {
-  projectId: string
-  defaultBranch: string | null
-  generatedAt: number
-  nodes: ProjectDriftNode[]
-}
-
-/**
- * Read-only comparison of a finished session's branch against the project's
- * default branch, plus copyable (never executed) command text for a human
- * to turn the branch into a diff review or PR themselves. Nexus never runs
- * `diffCommand`/`prCommand`/`fetchCommand` - it only renders and copies them.
- */
-/**
- * Result of copying Nexus's merged agent work into the human's own checkout.
- *
- * Nexus writes exactly one new branch ref there and nothing else: no checkout
- * switch, no working-tree change, no push. The human merges it themselves,
- * which keeps the "Nexus stays out of push/PR" boundary intact while giving
- * the work a way out of the private control repository.
- */
-/** The result of merging an exported branch into the human's checkout. */
-export interface HarnessControlExportMerge {
-  exportBranch: string
-  humanBranch: string
-  /** HEAD before the merge, so the human can undo it with `git reset --hard <previousCommit>`. */
-  previousCommit: string
-  commit: string
-}
-
-export interface HarnessControlExport {
-  /** Branch created in the human checkout, e.g. `nexus/export/2026-09-09-1408`. */
-  branchName: string
-  /** Commit the branch points at. */
-  commit: string
-  /** Commits the exported branch carries that the human's current branch does not. */
-  ahead: number
-  /** The human branch the export was measured against. */
-  humanBranch: string
-  /** Copyable only: merges the exported branch into the current checkout. */
-  mergeCommand: string
-  /** Copyable only: reviews the export before merging it. */
-  diffCommand: string
-}
-
-export interface HarnessSessionBranchComparison {
-  available: boolean
-  sessionBranch: string | null
-  defaultBranch: string | null
-  relationship: 'equal' | 'ahead' | 'behind' | 'diverged' | 'unavailable'
-  ahead: number
-  behind: number
-  /** True when this comparison is against a freshly fetched origin ref rather than a locally tracked snapshot. */
-  usedRemoteFetch: boolean
-  message: string | null
-  /** Copyable only: fetches the session branch into the human's own checkout from Nexus's private control repo. */
-  fetchCommand: string | null
-  /** Copyable only: unified diff of the session branch against the default branch. */
-  diffCommand: string | null
-  /** Copyable only: a plausible `gh pr create` scaffold with branch names filled in. */
-  prCommand: string | null
 }
 
 export interface HarnessSessionDiffFile {
@@ -181,34 +95,12 @@ export interface HarnessSessionDiff {
   /** Authoritative merge state; computed in the main process, never inferred by the renderer. */
   mergeReadiness: 'ready' | 'needs_commit' | 'no_changes'
   mergeReadinessReason: string
-}
-
-/** An isolated worktree where a human can resolve a session merge conflict safely. */
-export interface HarnessMergeReviewWorkspace {
-  branchName: string
-  worktreePath: string
-  conflictFiles: string[]
-}
-
-/** Durable, Nexus-owned workspace for resolving a committed human/control conflict. */
-export interface HumanControlReconciliation {
-  active: boolean
-  stale: boolean
-  message: string | null
-  worktreePath: string | null
-  branchName: string | null
-  originalControlCommit: string | null
-  humanCommit: string | null
-  humanBranch: string | null
-  conflictFiles: Array<{ path: string; state: 'unresolved' | 'modified' | 'resolved' }>
-}
-
-export interface HumanControlConflict {
-  path: string
-  base: string | null
-  nexus: string | null
-  human: string | null
-  result: string
+  /** The folder's version the task was prepared from (§4). */
+  taskVersion: string
+  /** The folder's version now. */
+  folderVersion: string
+  /** The folder switched versions since the task started: Apply asks first. */
+  versionChanged: boolean
 }
 
 /**
@@ -303,10 +195,9 @@ export interface HarnessSession {
   blocked: boolean
   workspace: HarnessWorkspace | null
   /**
-   * Bearer token scoped to this session alone. Regenerating the project's
-   * shared `WatchedProject.harnessToken` never invalidates this - each
-   * session's credential is independent, so rotating one agent's access
-   * (or a session ending) never disconnects any other session.
+   * The session's own password (simplify pass §2.3), scoped to this session
+   * alone: there is no project-wide one, so a session ending never
+   * disconnects any other session.
    */
   token: string
   /** Set whenever the agent identifies this session in an authenticated harness request. Null until the agent connects. */
@@ -439,21 +330,6 @@ export interface ProjectAutoDispatchConfig {
   /** The effort for `defaultModel` ('' is the provider's default); used only with the override (D42). */
   defaultEffort: AIEffortSetting
   /**
-   * Queue Ready work automatically instead of waiting for someone to press
-   * Queue on each card. Work whose dependencies are still open joins the queue
-   * and releases itself when they finish, so an unattended run does not stall
-   * on a human returning to the board. Blocked work and container items are
-   * never queued.
-   */
-  autoQueueReadyWork: boolean
-  /**
-   * Close a finished session that committed nothing, without asking. Nothing
-   * is merged and no branch of the human's is touched -- the empty workspace
-   * is removed and its task settles complete -- so dependent work is not held
-   * behind a review that has nothing to review.
-   */
-  autoAcceptNoChangeSessions: boolean
-  /**
    * Move Done work items into the project archive once they have sat untouched
    * for this many days. 0 turns it off.
    */
@@ -546,8 +422,6 @@ export interface HarnessTask {
   title: string
   status: 'pending' | 'claimed' | 'complete' | 'cancelled'
   claimedBy: string | null
-  /** Session awaiting its first successful harness request; this is not a task claim. */
-  reservedBy: string | null
   details: string
   priority: PlanningPriority
   /** Durable planning origin for linked tasks, including after an execution is cancelled. */
@@ -578,34 +452,26 @@ export interface HarnessTask {
   model?: string
   /** The effort chosen for this run ('' or absent: the default's effort, see `resolveAgentModel`). */
   effort?: AIEffortSetting
+  /** The task's prepared copy, while it waits in the queue. Absent: "Waiting" (§2.2). */
+  copy?: HarnessTaskCopy
+}
+
+/** What Apply did (§3.2). */
+export interface HarnessApplyResult {
+  session: HarnessSession
+  /**
+   * `applied`: the work is in the project folder. `nothing_changed`: the task
+   * finished with no changes and was closed. `sent_back`: the project changed
+   * while the agent worked and the work clashes, so it went back to its agent.
+   */
+  outcome: 'applied' | 'nothing_changed' | 'sent_back'
+  /** Entries added to the folder's history, one per task. */
+  entries: number
 }
 
 export interface HarnessSessionCompletionResult {
   session: HarnessSession
   nextAssignment: { task: HarnessTask; prompt: string; tokenUnchanged: true } | null
-}
-
-export interface HarnessFilePresence {
-  path: string
-  agentSession: string
-  type: 'checkout' | 'lock'
-}
-
-export interface HarnessSnapshot {
-  id: string
-  relativePath: string
-  createdAt: string
-  sizeBytes: number
-  hash: string
-}
-
-export interface HarnessRecoveryRecord {
-  id: string
-  snapshotId: string
-  relativePath: string
-  recoveredAt: string
-  confirmedByUser: boolean
-  artifactPath: string
 }
 
 export type HarnessReportHealth = 'healthy' | 'warning' | 'error'
@@ -635,16 +501,10 @@ export interface HarnessReport {
   metrics: {
     activeSessions: number
     reviewSessions: number
-    usedWorkspaceSlots: number
-    maximumWorkspaceSlots: number
     staleSessions: number
     pendingTasks: number
     claimedTasks: number
     completedTasks: number
-    checkedOutFiles: number
-    lockedFiles: number
-    snapshots: number
-    recoveryExports: number
     recentEvents: number
     pendingQuestions: number
   }
@@ -662,27 +522,29 @@ export interface HarnessAutomationStatus {
   lastReportHealth: HarnessReportHealth | null
 }
 
-export interface HarnessWorkspaceCapacity {
-  used: number
-  maximum: number
-}
-
 export interface HarnessProjectState {
   projectId: string
   hasHarness: boolean
   activeSessions: HarnessSession[]
-  /** Completed sessions whose workspaces need a human merge or discard decision. */
+  /** Finished sessions whose copies wait for the person: Apply, Send back or Discard. */
   reviewSessions: HarnessSession[]
-  workspaceCapacity: HarnessWorkspaceCapacity
   taskQueue: HarnessTask[]
-  filePresence: HarnessFilePresence[]
   questions: HarnessQuestion[]
   /** Messages the person sent to running agents (D41), oldest first. */
   guidance?: HarnessGuidance[]
   watcherRunning: boolean
-  snapshots: HarnessSnapshot[]
-  recoveryRecords: HarnessRecoveryRecord[]
   automation?: HarnessAutomationStatus
+  /**
+   * Why moving this project's agent work from before the update failed (§6),
+   * when it did: the project shows "needs attention" with Try again.
+   */
+  legacyMigrationProblem?: string
+  /**
+   * The version (line of work) the project folder is on now, or null when it
+   * has none or Nexus cannot tell. A running task started from another one
+   * shows a notice (§4).
+   */
+  folderVersion?: string | null
 }
 
 export type HarnessEventType =

@@ -8,8 +8,12 @@ import type {
   WatchedProject,
   WorkspaceSetupRecord
 } from '../../src/shared/nexus-api'
-import type { HarnessContext } from '../../electron/services/harness/context'
+import {
+  abortWorkspaceSetup,
+  type HarnessContext
+} from '../../electron/services/harness/context'
 import * as sessions from '../../electron/services/harness/sessions'
+import { copySetupKey } from '../../electron/services/harness/task-copies'
 import {
   runWorkspaceSetup,
   planWorkspaceSetup
@@ -53,17 +57,15 @@ function shellCommand(command: string, cwd: string, env: NodeJS.ProcessEnv) {
 
 function harnessContext() {
   const workspace: HarnessWorkspace = {
-    branchName: `nexus/session/${SESSION}`,
+    branchName: 'nexus/setup-task',
     worktreePath: worktree,
-    baseBranch: 'nexus/control',
+    baseBranch: 'main',
     baseCommit: 'abc',
-    slotId: 'slot-1',
     setup: { status: 'running' }
   }
   const state = {
     sessions: [{ id: SESSION, workspace, status: 'active' as 'active' | 'done' }],
-    tasks: [],
-    workspaceSlots: []
+    tasks: []
   }
   const ctx = {
     projectDir: () => root,
@@ -76,6 +78,17 @@ function harnessContext() {
   return { ctx, state, workspace }
 }
 
+/** The setup target for the test copy: records land on its workspace, as a copy's do. */
+function target(workspace: HarnessWorkspace) {
+  return {
+    id: SESSION,
+    worktreePath: workspace.worktreePath,
+    save: (record: WorkspaceSetupRecord) => {
+      workspace.setup = record
+    }
+  }
+}
+
 function run(
   command: string,
   options: Parameters<typeof runWorkspaceSetup>[5] = {},
@@ -85,7 +98,7 @@ function run(
   return runWorkspaceSetup(
     ctx,
     project,
-    { id: SESSION, workspace },
+    target(workspace),
     { command, source: 'custom' },
     signal,
     { spawnShell: shellCommand, ...options }
@@ -253,7 +266,7 @@ describe('a real install', () => {
     const record = await runWorkspaceSetup(
       ctx,
       project,
-      { id: SESSION, workspace },
+      target(workspace),
       plan.run!,
       new AbortController().signal,
       { spawnShell: shellCommand }
@@ -264,31 +277,31 @@ describe('a real install', () => {
   }, 120_000)
 })
 
-describe('ending a session while its setup runs', () => {
-  it('Force-end aborts the install, which records cancelled, and the session ends as well', async () => {
-    const { ctx, state } = harnessContext()
+describe('stopping a setup', () => {
+  it("Stop aborts a copy's install, which records cancelled and leaves no process behind", async () => {
+    const { ctx, workspace } = harnessContext()
     const pidFile = path.join(root, 'force.pid')
     const command = nodeScript(
       `require('fs').writeFileSync('${pidFile.replace(/\\/g, '/')}', String(process.pid)); setTimeout(()=>{}, 60000)`
     )
-    const workspace = state.sessions[0].workspace as HarnessWorkspace
-    workspace.setup = { status: 'running', command, source: 'custom' }
-    sessions.startWorkspaceSetup(
+    const key = copySetupKey('task-1')
+    const controller = new AbortController()
+    const done = runWorkspaceSetup(
       ctx,
       project,
-      { id: SESSION, workspace },
+      target(workspace),
       { command, source: 'custom' },
-      false
+      controller.signal,
+      { spawnShell: shellCommand }
     )
-    const handle = ctx.workspaceSetups.get(SESSION)!
+    ctx.workspaceSetups.set(key, { controller, done })
     await new Promise((resolve) => setTimeout(resolve, 1500))
 
-    sessions.forceEndSession(ctx, project, SESSION)
-    const record = await handle.done
+    abortWorkspaceSetup(ctx, key)
+    const record = await done
 
     expect(record.status).toBe('cancelled')
-    expect(state.sessions[0].status).toBe('done')
-    expect(ctx.workspaceSetups.has(SESSION)).toBe(false)
+    expect(workspace.setup?.status).toBe('cancelled')
     const pid = Number(fs.readFileSync(pidFile, 'utf8'))
     expect(isAlive(pid)).toBe(false)
   }, 30_000)

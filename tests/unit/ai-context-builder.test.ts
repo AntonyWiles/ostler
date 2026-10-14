@@ -22,8 +22,7 @@ describe('ai-context-builder.ts', () => {
         notes: 'Main repo',
         tags: ['electron', 'react'],
         addedAt: Date.now(),
-        lastActivity: Date.now(),
-        harnessToken: 'token'
+        lastActivity: Date.now()
       }
     ]
 
@@ -86,7 +85,6 @@ describe('ai-context-builder.ts', () => {
               title: 'Refactor DB',
               status: 'pending',
               claimedBy: null,
-              reservedBy: null,
               priority: 'medium',
               planningWorkItemId: null,
               details: '',
@@ -94,12 +92,8 @@ describe('ai-context-builder.ts', () => {
             }
           ],
           reviewSessions: [],
-          workspaceCapacity: { used: 1, maximum: 4 },
-          filePresence: [],
           questions: [],
-          watcherRunning: true,
-          snapshots: [],
-          recoveryRecords: []
+          watcherRunning: true
         }
       ]
     ])

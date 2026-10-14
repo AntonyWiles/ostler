@@ -6,7 +6,6 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
-import { reportHasBlockers } from './harness/report-rules'
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from './harness-service'
 import type { OpenCodeRunnerService } from './opencode-runner-service'
@@ -26,22 +25,16 @@ import { isAiHalted } from './ai-halt'
  * 4. Held tasks (task.hold === true) are never automatically dispatched.
  * 5. Evaluations per project are serialized to prevent concurrent dispatch race conditions.
  * 6. A task that repeatedly fails to launch backs off instead of retrying forever.
- * 7. Optional, off by default: queue Ready work itself, and close finished
- *    sessions that committed nothing. Both exist so an unattended run is not
- *    stalled by a human step that has no decision in it. Neither ever merges
- *    code or touches the human's checkout.
+ * 7. While agents are on, Ready work always goes to the queue, and the next
+ *    few queued tasks get their copies prepared (simplify pass §2.2): as many
+ *    as auto-dispatch runs at once, plus one. Only a task whose copy is ready
+ *    is dispatched, so an agent never starts in a half-made copy.
  */
-/** The harness's "all slots in use" refusal, which is a wait, not a failure. */
-function isWorkspaceCapacityError(error: unknown): boolean {
-  return /workspace slots/i.test(error instanceof Error ? error.message : String(error))
-}
 
 export class DispatcherService {
   /**
-   * Every failed launch still consumes a workspace slot, and slots are only
-   * returned by a human merging or discarding. Retrying a task that cannot
-   * start -- on every state change, and every state change includes the ones
-   * this retry causes -- exhausts the project's slots and blocks all work.
+   * Retrying a task that cannot start on every state change -- and every
+   * state change includes the ones this retry causes -- would spin forever.
    */
   private static readonly DISPATCH_BACKOFF_MS = 5 * 60_000
   private static readonly MAX_DISPATCH_BACKOFF_STEPS = 6
@@ -89,20 +82,21 @@ export class DispatcherService {
     // nothing to queue or dispatch, and that is not an error.
     if (projectFolder(project) === null) return []
 
-    const config = this.configStore.getProjectAutoDispatchConfig(projectId)
-    if (!config.enabled || config.maxConcurrentEmbeddedSessions <= 0) {
-      return []
-    }
-    // The human pressed the emergency stop: nothing starts on its own until
-    // they resume. This also skips the auto-accept and auto-queue steps below.
+    // The person pressed the emergency stop: nothing starts on its own until
+    // they resume, and no copies are prepared.
     if (isAiHalted()) return []
+    if (!this.configStore.get().harness.enabled) return []
 
-    if (config.autoAcceptNoChangeSessions) {
-      await this.acceptNoChangeSessions(project)
-    }
-    if (config.autoQueueReadyWork) {
-      this.queueReadyWork(project)
-    }
+    const config = this.configStore.getProjectAutoDispatchConfig(projectId)
+    const autoRun = config.enabled && config.maxConcurrentEmbeddedSessions > 0
+    this.queueReadyWork(project)
+    // Copies for the next few tasks (§2.2). Not awaited: setup can take
+    // minutes, and a finished copy notifies, which evaluates again.
+    void this.harnessService.prepareCopies(
+      project,
+      (autoRun ? config.maxConcurrentEmbeddedSessions : 1) + 1
+    )
+    if (!autoRun) return []
 
     const state = this.harnessService.getState(project)
     const activeEmbeddedCount = state.activeSessions.filter(
@@ -114,17 +108,6 @@ export class DispatcherService {
       return []
     }
 
-    // Every session -- running or finished and awaiting a review decision --
-    // holds one of the project's workspace slots, so slots can be exhausted
-    // while embedded concurrency is free. Starting a session then throws, and
-    // treating that as a launch failure parked the task in a five-minute
-    // backoff: accepting a review freed the slot and still nothing started.
-    // Waiting for a slot is a waiting condition, not a failure.
-    const freeWorkspaceSlots = state.workspaceCapacity.maximum - state.workspaceCapacity.used
-    if (freeWorkspaceSlots <= 0) {
-      return []
-    }
-
     // A token limit reached (D43): no more built-in runs start on their own
     // until it resets. A wait, not a launch failure, so nothing backs off; the
     // Inbox says which limit and when it resets.
@@ -132,11 +115,7 @@ export class DispatcherService {
       return []
     }
 
-    const eligibleTasks = this.getEligibleTasks(
-      project,
-      state,
-      Math.min(spareCapacity, freeWorkspaceSlots)
-    )
+    const eligibleTasks = this.getEligibleTasks(project, state, spareCapacity)
     if (eligibleTasks.length === 0) {
       return []
     }
@@ -174,10 +153,6 @@ export class DispatcherService {
           })
       } catch (error) {
         console.error(`Failed to dispatch task ${task.id} for project ${projectId}:`, error)
-        // Running out of workspace slots mid-loop is the same waiting
-        // condition as above: back off on it and the task stays parked long
-        // after a human frees a slot.
-        if (isWorkspaceCapacityError(error)) break
         this.recordDispatchFailure(task.id)
       }
     }
@@ -187,43 +162,6 @@ export class DispatcherService {
     }
 
     return launchedSessions
-  }
-
-  /**
-   * Frees workspace slots held by finished sessions with nothing to merge.
-   * Merging an empty branch imports no commits, so this only removes the
-   * worktree and settles the task complete -- the merge path itself still
-   * refuses anything with uncommitted work, and a session with real commits
-   * is left alone for a human to review.
-   */
-  private async acceptNoChangeSessions(project: WatchedProject): Promise<void> {
-    const state = this.harnessService.getState(project)
-    for (const session of state.reviewSessions) {
-      if (!session.workspace) continue
-      try {
-        // An empty branch alone proves nothing. "Correctly found nothing to do"
-        // and "quit after one turn without doing anything" produce the identical
-        // empty diff, and auto-accepting the second silently marks real work
-        // done. Require the agent's own structured report saying so, with no
-        // blockers left -- anything less is a human's call.
-        const report = state.taskQueue.find((task) =>
-          session.taskId ? task.id === session.taskId : task.claimedBy === session.id
-        )?.report
-        if (!report?.structured) continue
-        // A submitted report that contradicts the workspace is not evidence of
-        // anything; it is the specific case a human has to read.
-        if (report.inconsistent) continue
-        if (report.filesChanged.length > 0) continue
-        if (reportHasBlockers(report.blockers)) continue
-
-        const diff = await this.harnessService.getSessionDiff(project, session.id)
-        if (diff.mergeReadiness !== 'no_changes') continue
-        await this.harnessService.mergeSessionWorkspace(project, session.id)
-        this.notifyState(project)
-      } catch (error) {
-        console.error(`Auto-accept of no-change session ${session.id} failed:`, error)
-      }
-    }
   }
 
   /**
@@ -272,8 +210,10 @@ export class DispatcherService {
       if (eligible.length >= limit) break
 
       if (task.status !== 'pending') continue
-      if (task.reservedBy !== null || task.claimedBy !== null) continue
+      if (task.claimedBy !== null) continue
       if (task.hold === true) continue
+      // Only a ready copy: "Getting ready" tasks wait (§2.1).
+      if (task.copy?.state !== 'ready') continue
       if (this.isBackingOff(task.id)) continue
 
       if (task.planningWorkItemId) {

@@ -41,7 +41,6 @@ describe('project AI settings: IPC and /ai-settings', () => {
       tags: [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: 'harness-token',
       automationToken: 'automation-token',
       aiProfile: 'auto'
     }

@@ -97,7 +97,6 @@ import {
   serveMcpHttp,
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
-import { isMergeConflictRefusal } from '@shared/merge-conflict'
 import { Refusal } from '@shared/refusal'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 import { agentColumnsLocked } from '@shared/board-columns'
@@ -285,23 +284,6 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response: '{ ok: true, value: HarnessSession }'
   },
   {
-    method: 'GET',
-    path: '/checkout',
-    description:
-      "Whether the human's checkout has the agent work Nexus merged: the human branch, whether it has uncommitted changes, and commitsNotInCheckout (merged agent commits the human branch does not have yet). Merged work lives in Nexus's private repository until it is exported.",
-    response:
-      '{ ok: true, value: { humanBranch, humanCommit, humanWorkingTreeDirty, humanRelationship, commitsNotInCheckout } }'
-  },
-  {
-    method: 'POST',
-    path: '/checkout/export',
-    description:
-      "Copy the merged agent work into the human's repository as a new nexus/export/<timestamp> branch. Touches no working tree, moves no HEAD, pushes nothing, and never overwrites a branch. Merging that branch into the checked-out branch is the human's decision, made in the app or with the returned mergeCommand. Fails when the checkout already has every commit.",
-    request: 'No body.',
-    response:
-      '{ ok: true, value: { branchName, commit, ahead, humanBranch, mergeCommand, diffCommand } }'
-  },
-  {
     method: 'POST',
     path: '/tasks/:taskId/hold',
     description:
@@ -314,7 +296,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/tasks/:taskId/cancel',
     description:
-      'Cancel an unreserved queued task (the desktop Cancel). A linked work item has its handoff cleared so it can be queued again. DELETE /tasks/:taskId does the same; tasks are never hard-deleted.',
+      'Cancel a queued task nobody is working on (the desktop Cancel). A linked work item has its handoff cleared so it can be queued again. DELETE /tasks/:taskId does the same; tasks are never hard-deleted.',
     request: 'No body.',
     response: '{ ok: true, value: { task: HarnessTask, workItem: PlanningWorkItem | null } }'
   },
@@ -326,25 +308,18 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'POST',
-    path: '/sessions/:sessionId/merge',
+    path: '/sessions/:sessionId/apply',
     description:
-      'Approve a review session: merge its workspace branch into the base branch (the desktop Accept) and mark any linked work item done. POST /sessions/:sessionId/approve is an alias. When the changes conflict, the merge is stopped, nothing is changed, and the answer is 409 with the conflicting files: discard the session, or resolve the conflicts in a separate copy in the app.',
-    request: 'No body.',
+      "Apply a finished task's work to the project folder (the desktop Apply): the task is brought up to date with the folder first, the person's own edits are saved as a \"Your edits\" entry, a restore point is kept, and the work is added as one history entry per task. outcome \"sent_back\" means the task clashed with newer changes in the folder and went back to its agent to bring its work up to date; nothing in the folder changed. When the folder is on a different version from the task's, the work is not applied unless the body says { onCurrentVersion: true }.",
+    request: 'Optional JSON body: { onCurrentVersion?: boolean }.',
     response:
-      '{ ok: true, value: HarnessSession } | 409 { ok: false, error, conflict: { files: [{ path, change: "both" | "bothAdded" | "agentDeleted" | "copyDeleted" }] } }'
+      '{ ok: true, value: { session: HarnessSession, outcome: "applied" | "nothing_changed" | "sent_back", entries: number } }'
   },
   {
     method: 'POST',
-    path: '/sessions/:sessionId/approve',
-    description: 'Alias for POST /sessions/:sessionId/merge.',
-    request: 'No body.',
-    response: '{ ok: true, value: HarnessSession }'
-  },
-  {
-    method: 'POST',
-    path: '/sessions/:sessionId/reject',
+    path: '/sessions/:sessionId/send-back',
     description:
-      'Reject a review session with a reason recorded on the task. disposition: "retry" re-queues it, "rework" cancels the queue entry, "hold" keeps it queued but held. Defaults to "retry".',
+      'Send a finished task back with a reason recorded on the task. disposition: "retry" returns it to its agent in the same copy, "rework" cancels the queue entry and keeps the work aside, "hold" keeps it queued but held. Defaults to "retry".',
     request: `JSON body: { reason: string, disposition?: "retry" | "rework" | "hold", model?, effort? }. model and effort are the app's "Run again with…": with "retry" only, they set the next run's model. ${RUN_CHOICE_RULE}`,
     response: '{ ok: true, value: HarnessSession }',
     exampleBody: { reason: 'Tests for the parser are missing.', disposition: 'retry' }
@@ -353,7 +328,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/discard',
     description:
-      'Throw away a session workspace and its branch, release the task, and return any linked work item to ready.',
+      "Discard a finished task's work: its copy is deleted, the work is kept aside for the retention period (the app's History can bring it back), the task returns to the queue, and any linked work item returns to ready.",
     request: 'No body.',
     response: '{ ok: true, value: HarnessSession }'
   },
@@ -361,7 +336,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/stop',
     description:
-      'Stop a running embedded session. The task is marked done with the note and its workspace is left for review.',
+      "Stop a running agent (the desktop Stop): its work is kept aside the way Discard keeps it, and its task goes back to the queue.",
     request: 'Optional JSON body: { note?: string }.',
     response: '{ ok: true, value: { sessionId, stopped: true } }',
     exampleBody: { note: 'Stopped by automation: superseded.' }
@@ -791,7 +766,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'DELETE',
     path: '/work-items/:workItemId',
     description:
-      'Move a work item to the recycle bin (restorable for 30 days, then purged). Refused while linked agent work is queued, running, or awaiting review (cancel, stop, merge, reject or discard it first). Add ?permanent=true to delete an item that is already in the bin for good. Same rules as the desktop app.',
+      'Move a work item to the recycle bin (restorable for 30 days, then purged). Refused while linked agent work is queued, running, or awaiting review (cancel, stop, apply, send back or discard it first). Add ?permanent=true to delete an item that is already in the bin for good. Same rules as the desktop app.',
     response: '{ ok: true, value: { id, deleted: true } }'
   },
   {
@@ -1867,32 +1842,6 @@ export class AutomationHttpServer {
       if (req.method === 'GET' && resource === 'status' && !id && !action) {
         return respondJson(res, 200, { ok: true, value: await this.getStatus(project) })
       }
-      if (resource === 'checkout' && !action) {
-        if (!this.harness) throw new Error('Harness API unavailable')
-        requireProjectFolder(project, 'Comparing with your checkout')
-        if (req.method === 'GET' && !id) {
-          const comparison = await this.harness.getWorkspaceComparison(project)
-          return respondJson(res, 200, {
-            ok: true,
-            value: {
-              humanBranch: comparison.humanBranch,
-              humanCommit: comparison.humanCommit,
-              humanWorkingTreeDirty: comparison.humanWorkingTreeDirty,
-              humanRelationship: comparison.humanRelationship,
-              commitsNotInCheckout: comparison.humanControlAhead
-            }
-          })
-        }
-        // Export writes one new branch into the human's repository and nothing
-        // else. Merging it into their checked-out branch is deliberately not
-        // offered here: that stays a human-confirmed action in the app.
-        if (req.method === 'POST' && id === 'export') {
-          const value = await this.harness.exportControlToCheckout(project)
-          this.recordMutation(project, '/checkout/export', 'automation-api checkout export')
-          this.onHarnessStateChange?.(project)
-          return respondJson(res, 200, { ok: true, value })
-        }
-      }
       if (req.method === 'GET' && resource === 'report' && !id && !action) {
         if (!this.harness) throw new Error('Harness API unavailable')
         return respondJson(res, 200, { ok: true, value: this.harness.getReport(project) })
@@ -2052,6 +2001,7 @@ export class AutomationHttpServer {
           if (!this.stopEmbeddedSession) throw new Error('Embedded runner unavailable')
           const note = typeof body?.note === 'string' ? body.note.trim() : ''
           await this.stopEmbeddedSession(project, id, note || undefined)
+          await this.harness.stopSession(project, id)
           this.recordMutation(
             project,
             `/${parts.slice(2).join('/')}`,
@@ -2063,23 +2013,29 @@ export class AutomationHttpServer {
         if (
           req.method === 'POST' &&
           id &&
-          (action === 'merge' ||
-            action === 'approve' ||
-            action === 'discard' ||
-            action === 'reject')
+          (action === 'apply' || action === 'discard' || action === 'send-back')
         ) {
           // Mirrors the desktop review actions, including keeping a linked
           // work item's status in step with what happened to the work.
-          const taskId = this.sessionTaskId(project, id)
-          let value: HarnessSession
-          if (action === 'merge' || action === 'approve') {
-            value = await this.harness.mergeSessionWorkspace(project, id)
-            const status = taskId ? this.harness.workItemStatusForTask(project, taskId) : null
-            if (status) this.syncLinkedWorkItem(project, taskId, status)
+          const taskIds = this.sessionTaskIds(project, id)
+          let value: unknown
+          if (action === 'apply') {
+            const result = await this.harness.applyTaskWork(
+              project,
+              id,
+              body?.onCurrentVersion === true
+            )
+            for (const taskId of taskIds) {
+              const status = this.harness.workItemStatusForTask(project, taskId)
+              if (status) this.syncLinkedWorkItem(project, taskId, status)
+            }
+            value = result
           } else if (action === 'discard') {
-            value = await this.harness.discardSessionWorkspace(project, id)
-            const status = taskId ? this.harness.workItemStatusForTask(project, taskId) : null
-            if (status) this.syncLinkedWorkItem(project, taskId, status)
+            value = await this.harness.discardTaskWork(project, id)
+            for (const taskId of taskIds) {
+              const status = this.harness.workItemStatusForTask(project, taskId)
+              if (status) this.syncLinkedWorkItem(project, taskId, status)
+            }
           } else {
             const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
             if (!reason) throw new Refusal('reason is required')
@@ -2093,7 +2049,7 @@ export class AutomationHttpServer {
                     effort: body.effort
                   })
                 : undefined
-            value = await this.harness.rejectSessionWorkspace(
+            value = await this.harness.sendBackTaskWork(
               project,
               id,
               reason,
@@ -2467,7 +2423,7 @@ export class AutomationHttpServer {
       )
       return respondJson(
         res,
-        isFolderRequiredError(error) || isMergeConflictRefusal(error) ? 409 : 400,
+        isFolderRequiredError(error) ? 409 : 400,
         error instanceof Error ? routeFailureBody(error) : { ok: false, error: 'Invalid request' }
       )
     }
@@ -3382,6 +3338,18 @@ export class AutomationHttpServer {
     return state.taskQueue.find((task) => task.claimedBy === sessionId)?.id ?? null
   }
 
+  /** Every task a session holds or finished: one agent may do several in a row. */
+  private sessionTaskIds(project: WatchedProject, sessionId: string): string[] {
+    const ids = new Set(
+      this.harness!.getState(project)
+        .taskQueue.filter((task) => task.claimedBy === sessionId)
+        .map((task) => task.id)
+    )
+    const own = this.sessionTaskId(project, sessionId)
+    if (own) ids.add(own)
+    return [...ids]
+  }
+
   private syncLinkedWorkItem(
     project: WatchedProject,
     taskId: string | null,
@@ -3430,7 +3398,7 @@ function countStatuses<T extends { status: string }, S extends string>(
 
 function buildHelp(projectId: string) {
   return {
-    instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>. A project can live only in Nexus, with no folder linked (hasFolder: false in GET /projects). Then the routes that need its folder (queuing tasks for agents, starting embedded sessions, /checkout, merging session work) answer HTTP 409 with a message saying the project needs a linked folder; planning and Library routes keep working. Only the human can link a folder, in Nexus.`,
+    instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>. A project can live only in Nexus, with no folder linked (hasFolder: false in GET /projects). Then the routes that need its folder (queuing tasks for agents, starting embedded sessions, applying a task's work) answer HTTP 409 with a message saying the project needs a linked folder; planning and Library routes keep working. Only the human can link a folder, in Nexus.`,
     routes: HELP_ROUTES
   }
 }

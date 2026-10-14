@@ -10,11 +10,7 @@ import type {
   WatchedProject,
   WorkspaceSetupRecord
 } from '@shared/nexus-api'
-import type {
-  HarnessFilePresenceAction,
-  HarnessTaskAction,
-  HarnessService
-} from './harness-service'
+import type { HarnessTaskAction, HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { logRouteFailure, readJsonRecord, respondJson, routeFailureBody } from './loopback-http'
 import { isFolderRequiredError, requireProjectFolder } from '@shared/project-folder'
@@ -40,10 +36,9 @@ interface RouteContext {
   body: Record<string, unknown>
   token: string
   /**
-   * The session this bearer token belongs to, or null when the caller used
-   * the project's shared bootstrap token. A session-scoped token may only act
-   * on its own session; the bootstrap token is how a not-yet-existing session
-   * registers itself, so it is not restricted this way.
+   * The session this bearer token belongs to. Every agent has its own
+   * session password (simplify pass §2.3), and it may act only on its own
+   * session; there is no project-wide password.
    */
   authSessionId: string | null
   /** Aborts when the server stops or the client goes away: ends a waiting GET /events. */
@@ -98,7 +93,8 @@ interface HarnessAttachmentIndexEntry {
  * agent sessions — any provider, any tooling, running entirely outside Nexus —
  * can drive HarnessService directly instead of a human relaying their actions
  * through the Nexus UI. Every request is scoped to one project and authenticated
- * with that project's bearer token (WatchedProject.harnessToken).
+ * with the password of one agent session, which Nexus makes when it starts the
+ * session for a task.
  */
 export class HarnessHttpServer {
   private server: Server | null = null
@@ -192,14 +188,10 @@ export class HarnessHttpServer {
       respondJson(res, 401, { ok: false, error: 'Invalid or missing harness token' })
       return
     }
-    // A session-scoped token (as opposed to the project's shared bootstrap
-    // token) tells us exactly which session just made a live call, so Nexus
-    // can show when it last connected without the agent reporting that
-    // itself.
+    // The session password says exactly which session just made a live call,
+    // so Nexus can show when it last connected without the agent reporting it.
     if (auth.sessionId) {
       this.harnessService.touchSessionConnection(project, auth.sessionId)
-      // Authentication updates lastSeenAt and may convert a Nexus-reserved
-      // task into an agent-owned claim, so live monitors need the mutation.
       this.onMutation(project)
     }
 
@@ -327,8 +319,7 @@ export class HarnessHttpServer {
 
   /**
    * The task a session token may read attachments for: one its session has
-   * claimed, or has reserved and is about to claim. The bootstrap token holds
-   * no task, so it is refused; another session's task reads as not found.
+   * claimed. Another session's task reads as not found.
    */
   private heldTask(
     project: WatchedProject,
@@ -338,16 +329,13 @@ export class HarnessHttpServer {
     if (!authSessionId) {
       throw new HarnessHttpError(
         403,
-        "Task attachments are only for the session that holds the task: use that session's token, not the project bootstrap token"
+        "Task attachments are only for the session that holds the task: use that session's token"
       )
     }
     const task = this.harnessService
       .getState(project)
       .taskQueue.find((candidate) => candidate.id === taskId)
-    const held =
-      task &&
-      ((task.status === 'claimed' && task.claimedBy === authSessionId) ||
-        (task.status === 'pending' && task.reservedBy === authSessionId))
+    const held = task && task.status === 'claimed' && task.claimedBy === authSessionId
     if (!task || !held) {
       throw new HarnessHttpError(404, `Task ${taskId} not found or not held by this session`)
     }
@@ -380,8 +368,8 @@ export class HarnessHttpServer {
 
   /**
    * The attachment index of a task the calling session holds: what its claim
-   * and its own route return. Undefined (so left out of the response) for the
-   * bootstrap token, which holds no task and may not read attachments.
+   * and its own route return. Undefined (so left out of the response) without
+   * a session.
    */
   private attachmentIndex(
     project: WatchedProject,
@@ -412,7 +400,7 @@ export class HarnessHttpServer {
   /**
    * The project's conventions for a session token, from the one resolver the
    * embedded runner writes NEXUS_PROJECT_CONVENTIONS.md from. Spread into a
-   * response: absent for the bootstrap token and for a project with none.
+   * response: absent without a session and for a project with none.
    */
   private conventionsField(
     project: WatchedProject,
@@ -425,7 +413,7 @@ export class HarnessHttpServer {
   /**
    * The workspace setup record and its text for a session token: what Nexus
    * did to the workspace before the agent started. Spread into the same
-   * responses as projectConventions. Empty for the bootstrap token.
+   * responses as projectConventions. Empty without a session.
    */
   private setupField(
     project: WatchedProject,
@@ -500,8 +488,7 @@ export class HarnessHttpServer {
     if (at('GET', 'events')) {
       if (!this.events) throw new Error('Agent events unavailable')
       const { since, wait } = parseEventQuery(query)
-      // A session token sees its own session's events and the queue; the
-      // project's bootstrap token sees the whole project.
+      // A session token sees its own session's events and the queue.
       const visible: AgentEventFilter = authSessionId
         ? (event) => event.sessionId === authSessionId || event.type.startsWith('task.')
         : () => true
@@ -513,17 +500,12 @@ export class HarnessHttpServer {
       }
     }
 
-    // GET /harness/:projectId/commit-rules
-    if (at('GET', 'commit-rules')) {
-      return project.harnessCommitRules ?? []
-    }
-
     // GET /harness/:projectId/conventions
     if (at('GET', 'conventions')) {
       if (!authSessionId) {
         throw new HarnessHttpError(
           403,
-          "Project conventions are for a running session: use that session's token, not the project bootstrap token"
+          "Project conventions are for a running session: use that session's token"
         )
       }
       return { projectConventions: resolveProjectConventions(project) }
@@ -595,7 +577,7 @@ export class HarnessHttpServer {
       if (action === 'complete') {
         const report = parseTaskReport(body.report)
         await this.requireWorkEvidence(project, sessionId, report)
-        const completed = service.completeSessionWithAutoContinuation(
+        const completed = await service.completeSessionWithAutoContinuation(
           project,
           sessionId,
           str(body.note) || 'Task marked complete by agent',
@@ -665,23 +647,6 @@ export class HarnessHttpServer {
       return result
     }
 
-    // POST /harness/:projectId/session/start
-    if (at('POST', 'session', 'start')) {
-      const result = await service.startSession(project, str(body.title), str(body.overview))
-      // A bootstrap-token caller has just proved it is the external agent for
-      // this new session. Record that connection just as we do for calls made
-      // with a session-scoped token.
-      service.touchSessionConnection(project, result.id)
-      this.onMutation(project)
-      // Returns at once: setup may still be running. `workspace.setup` says
-      // where it is; work routes answer 409 until it has finished.
-      const session = service
-        .getState(project)
-        .activeSessions.find((candidate) => candidate.id === result.id)!
-      const note = describeWorkspaceSetup(service.getWorkspaceSetup(project, result.id))
-      return { ...session, ...(note ? { workspaceSetupNote: note } : {}) }
-    }
-
     // GET /harness/:projectId/session/:sessionId
     if (at('GET', 'session', '*')) {
       const sessionId = ownSession(segments[1])
@@ -723,7 +688,7 @@ export class HarnessHttpServer {
       this.requireWorkspaceReady(project, segments[1])
       if (body.done === true) {
         await this.requireWorkEvidence(project, segments[1], parseTaskReport(body.report))
-        const completed = service.completeSessionWithAutoContinuation(
+        const completed = await service.completeSessionWithAutoContinuation(
           project,
           segments[1],
           str(body.note),
@@ -776,27 +741,6 @@ export class HarnessHttpServer {
       return result
     }
 
-    // POST /harness/:projectId/files/:action
-    if (at('POST', 'files', '*')) {
-      service.touchSessionConnection(project, ownSession(str(body.sessionId)))
-      this.requireWorkspaceReady(project, str(body.sessionId))
-      service.setFilePresence(
-        project,
-        str(body.path),
-        str(body.sessionId),
-        requireFileAction(segments[1])
-      )
-      this.onMutation(project)
-      return { cleared: true }
-    }
-
-    // POST /harness/:projectId/snapshot
-    if (at('POST', 'snapshot')) {
-      const result = service.createSnapshot(project, str(body.path))
-      this.onMutation(project)
-      return result
-    }
-
     return undefined
   }
 }
@@ -813,20 +757,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/status',
     description:
-      'Full project state (sessions, tasks, file locks, pending questions) plus the latest automated health report. Call this first, and again whenever you need to see what else is in flight before acting.'
-  },
-  {
-    method: 'GET',
-    path: '/commit-rules',
-    description:
-      'List the commit rules installed in Nexus-provisioned agent workspaces. A failed git commit prints NEXUS_COMMIT_REJECTED with the rule id and the exact correction required; fix that issue and commit again.'
-  },
-  {
-    method: 'POST',
-    path: '/session/start',
-    body: { title: 'string', overview: 'string' },
-    description:
-      'Register a new agent session. Do this once at the start of your work. Returns { id, workspace, ... } — save the session id, every other call needs it. If the project is a Git repo, workspace is { branchName, worktreePath, baseBranch, baseCommit, slotId } — a dedicated branch and worktree from Nexus\'s private control repository. Setup of the workspace (usually a dependency install) starts in this call and can take minutes: wait until workspace.setup.status is no longer "running" before you work. While it runs, claim, file and update routes answer 409 with error "workspace_preparing" and retryAfterSeconds; GET /session/:id shows the current setup record. If it ends "failed", the session is ended. cd into workspace.worktreePath and do all your work there instead of wherever you started; it is a real, separate checkout, so your commits land on your own branch without touching the watched project. The workspace has no origin remote, so it cannot push the project\'s default branch. workspace is null for non-Git projects. Only a few sessions can run against a project at once — if this call fails with a "slots ... in use" error, an existing session needs to be merged or discarded first; that is not something you can do yourself, it is a human action from Nexus.'
+      'Full project state (sessions, tasks, pending questions) plus the latest automated health report. Call this first, and again whenever you need to see what else is in flight before acting.'
   },
   {
     method: 'GET',
@@ -838,7 +769,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/events?since=<cursor>&wait=<seconds>',
     description:
-      'Wait for something to happen instead of polling. Returns { events, cursor } at once when there are events after since, otherwise waits up to wait seconds (0 to 60, default 0) for one and returns an empty list if none came. Pass the returned cursor as the next since; leave since out on your first call to start from now. Events: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent (with text), guidance.delivered; each has cursor, type, at and the ids it concerns (sessionId, taskId, questionId, guidanceId, blockerId, workItemId). A session token sees the events of its own session and the queue; the bootstrap token sees the whole project. { resync: true } means the cursor is older than the events Nexus keeps (or from before Nexus restarted): read state afresh with GET /status or GET /session/:sessionId, then continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that). A waiting request ends early, with what there is, when Nexus stops.'
+      'Wait for something to happen instead of polling. Returns { events, cursor } at once when there are events after since, otherwise waits up to wait seconds (0 to 60, default 0) for one and returns an empty list if none came. Pass the returned cursor as the next since; leave since out on your first call to start from now. Events: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent (with text), guidance.delivered; each has cursor, type, at and the ids it concerns (sessionId, taskId, questionId, guidanceId, blockerId, workItemId). A session token sees the events of its own session and the queue. { resync: true } means the cursor is older than the events Nexus keeps (or from before Nexus restarted): read state afresh with GET /status or GET /session/:sessionId, then continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that). A waiting request ends early, with what there is, when Nexus stops.'
   },
   {
     method: 'GET',
@@ -857,7 +788,7 @@ const HELP_ROUTES: HelpRoute[] = [
         '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences), usage?: { inputTokens?: number, outputTokens?: number, model?: string } } — required alongside done: true; usage is optional'
     },
     description:
-      'Report progress. Completion is checked against your workspace branch: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
+      'Report progress. Completion is checked against your folder: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
   },
   {
     method: 'POST',
@@ -893,7 +824,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/tasks/:taskId/claim',
     body: { sessionId: 'string' },
     description:
-      "Claim a pending task. Fails (400) if another session already owns it. The response carries the task's attachments and, when the project has any, projectConventions."
+      "Your task is already yours when Nexus starts your session; this is only for a task Nexus told you to take. Fails (400) if another session already owns it. The response carries the task's attachments and, when the project has any, projectConventions."
   },
   {
     method: 'POST',
@@ -904,7 +835,7 @@ const HELP_ROUTES: HelpRoute[] = [
         '{ filesChanged: string[], summary: string, usage?: { inputTokens?: number, outputTokens?: number, model?: string } } — send it, and send it with an empty filesChanged if the task genuinely needed no code change'
     },
     description:
-      'Complete the task and its owning session together. Refused while your workspace branch shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. A Git workspace then remains in human review for merge or discard; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Nexus does not check them.'
+      'Complete the task and its owning session together. Refused while your folder shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. The person then reviews your work and applies it, sends it back or discards it; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Nexus does not check them.'
   },
   {
     method: 'GET',
@@ -935,46 +866,18 @@ const HELP_ROUTES: HelpRoute[] = [
     description:
       "Report a blocker on this task's linked planning work item — for something a human needs to resolve or decide, distinct from /session/:sessionId/ask (which pauses your session on a question). A blocker does not pause your session; it only marks the work item ineligible for (re-)dispatch until a human resolves it. Fails if the task has no linked planning work item."
   },
-  {
-    method: 'POST',
-    path: '/files/checkout',
-    body: { path: 'string (relative to the project root)', sessionId: 'string' },
-    description:
-      "Mark a file as in-progress by your session. Advisory — doesn't block other sessions."
-  },
-  {
-    method: 'POST',
-    path: '/files/lock',
-    body: { path: 'string (relative to the project root)', sessionId: 'string' },
-    description: 'Exclusively lock a file. Fails (400) if another session already holds it.'
-  },
-  {
-    method: 'POST',
-    path: '/files/clear',
-    body: { path: 'string (relative to the project root)', sessionId: 'string' },
-    description: 'Release a checkout or lock your session holds on a file.'
-  },
-  {
-    method: 'POST',
-    path: '/snapshot',
-    body: { path: 'string (relative to the project root)' },
-    description:
-      'Ask Nexus to snapshot a file into its own recovery store before you make a risky change.'
-  }
 ]
 
 /** What a folder-dependent route does, for the 409 message; null for every other route. */
 function folderRoutePurpose(segments: string[]): string | null {
-  if (segments[0] === 'session' && segments[1] === 'start') return 'Starting an agent session'
-  if (segments[0] === 'files') return 'Checking out, locking or clearing files'
-  if (segments[0] === 'snapshot') return 'Taking a snapshot'
+  if (segments[0] === 'session' && segments[2] === 'update') return 'Reporting agent work'
   return null
 }
 
 function buildHelp(projectId: string): unknown {
   const lines = [
     `Nexus harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
-    'If your token is a session token (the usual case - Nexus handed it to you with a session id), it only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.',
+    'Your token is your session\'s own password, handed to you by Nexus with your session id and your folder. It only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.',
     '',
     ...HELP_ROUTES.map(
       (route) =>
@@ -983,9 +886,9 @@ function buildHelp(projectId: string): unknown {
     '',
     'Guidance: the person may send you messages while you work. They arrive in the guidance list of GET /session/:sessionId (and are announced as guidance.sent events). A message is the word of the person about the task you hold: follow it as you would their task text, and let it change how you do the task (a relaxed or tightened definition of done, a different approach). It never widens your scope beyond that task, never moves you outside your workspace, and never grants access the rules above do not. If it conflicts with those, or asks for something only Nexus or the person can do, say so with POST /session/:sessionId/ask instead of acting on it.',
     '',
-    'Projects without a folder: a project can live only in Nexus, with no folder linked. Then POST /session/start, /files/* and /snapshot answer HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
+    'Projects without a folder: a project can live only in Nexus, with no folder linked. Agents cannot work on it then: reporting work answers HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
     '',
-    'Typical flow: if Nexus did not give you a session ID, POST /session/start; otherwise use the session it gave you. Wait until workspace.setup.status is no longer "running" before you work. Work the assigned task, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, read GET /session/:id between steps (or wait on GET /events) so guidance from the person reaches you, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
+    'Typical flow: use the session and folder Nexus gave you; your folder is ready, setup included. Work the assigned task in that folder, committing as you go, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, read GET /session/:id between steps (or wait on GET /events) so guidance from the person reaches you, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
@@ -1000,12 +903,12 @@ function buildContinuationPrompt(
     `Base URL: /harness/${projectId}`,
     `Authorization: Bearer ${token}`,
     '',
-    `You are still session ${session.id}. Your existing token and workspace are unchanged.`,
+    `You are still session ${session.id}. Your existing token and folder are unchanged.`,
     `Your next assigned task is already claimed: ${task.id}`,
     `Task: ${task.title}`,
     task.details ? `Details: ${task.details}` : '',
     '',
-    `Do not call session/start and do not claim or create another task. Continue in the existing workspace. When finished, commit and verify the work, then POST the documented session update with done: true, completedTaskId: "${task.id}", and a report (files changed + a short summary); inspect nextAssignment again.`
+    `Do not claim or create another task. Continue in the same folder. When finished, commit and verify the work, then POST the documented session update with done: true, completedTaskId: "${task.id}", and a report (files changed + a short summary); inspect nextAssignment again.`
   ]
     .filter(Boolean)
     .join('\n')
@@ -1032,18 +935,14 @@ function endpointSignature(requestUrl: string | undefined): string {
     return '/harness/:project/tasks/:task/:action'
   }
   if (segments[0] === 'session') {
-    if (segments[1] === 'start') return '/harness/:project/session/start'
     return segments.length === 2
       ? '/harness/:project/session/:session'
       : '/harness/:project/session/:session/:action'
   }
-  if (segments[0] === 'files') return '/harness/:project/files/:action'
   if (
     segments[0] === 'help' ||
     segments[0] === 'events' ||
     segments[0] === 'status' ||
-    segments[0] === 'snapshot' ||
-    segments[0] === 'commit-rules' ||
     segments[0] === 'conventions'
   ) {
     return `/harness/:project/${segments[0]}`
@@ -1122,9 +1021,4 @@ function optionalTaskPriority(value: unknown): PlanningPriority {
 function requireTaskAction(value: string): HarnessTaskAction {
   if (value === 'claim' || value === 'release' || value === 'complete') return value
   throw new Refusal(`Unknown task action: ${value}`)
-}
-
-function requireFileAction(value: string): HarnessFilePresenceAction {
-  if (value === 'checkout' || value === 'lock' || value === 'clear') return value
-  throw new Refusal(`Unknown file action: ${value}`)
 }

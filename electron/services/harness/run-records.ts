@@ -11,11 +11,11 @@ import type { StoredHarnessState, StoredSession } from './types'
  * remember to write it.
  */
 
-/** The verdict a review wrote into the session's note (see git-worktree.ts). */
+/** The verdict a review wrote into the session's note (see task-review.ts). */
 function verdictOf(statusNote: string): AgentRunRecordOutcome | null {
-  if (/^(Merged|Accepted)/.test(statusNote)) return 'accepted'
+  if (/^(Merged|Accepted|Applied|Nothing changed)/.test(statusNote)) return 'accepted'
   if (/^Discarded/.test(statusNote)) return 'discarded'
-  if (/^Rejected/.test(statusNote)) return 'rejected'
+  if (/^(Rejected|Sent back)/.test(statusNote)) return 'rejected'
   return null
 }
 

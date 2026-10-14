@@ -18,8 +18,7 @@ function makeProject(path: string | null): WatchedProject {
     notes: '',
     tags: [],
     addedAt: 0,
-    lastActivity: null,
-    harnessToken: 'token'
+    lastActivity: null
   }
 }
 
@@ -32,14 +31,9 @@ function harnessState(overrides: Partial<HarnessProjectState> = {}): HarnessProj
   } as unknown as HarnessProjectState
 }
 
-function setup(options: {
-  path: string | null
-  state?: HarnessProjectState
-  history?: { exists: boolean; folder: string | null }
-}) {
+function setup(options: { path: string | null; state?: HarnessProjectState }) {
   let project = makeProject(options.path)
   const runtime = { start: vi.fn(), stop: vi.fn() }
-  const rememberAgentHistoryFolder = vi.fn()
   const service = new ProjectFolderService({
     getProject: () => project,
     // The real check (existence, directory, nesting) is ConfigStore's and is
@@ -50,13 +44,11 @@ function setup(options: {
       return project
     },
     harness: {
-      getState: () => options.state ?? harnessState(),
-      agentHistory: () => options.history ?? { exists: false, folder: null },
-      rememberAgentHistoryFolder
+      getState: () => options.state ?? harnessState()
     },
     runtime
   })
-  return { service, runtime, rememberAgentHistoryFolder, current: () => project }
+  return { service, runtime, current: () => project }
 }
 
 describe('ProjectFolderService', () => {
@@ -75,36 +67,16 @@ describe('ProjectFolderService', () => {
     expect(runtime.start).not.toHaveBeenCalled()
   })
 
-  it('re-links the folder agent history came from', () => {
-    const { service } = setup({ path: null, history: { exists: true, folder: FOLDER } })
-    expect(service.link('p1', FOLDER).path).toBe(FOLDER)
+  it('links any folder, since agent work lives in the folder itself', () => {
+    const { service } = setup({ path: null })
+    expect(service.link('p1', 'C:\\projects\\other').path).toBe('C:\\projects\\other')
   })
 
-  it('refuses a different folder for a project with agent history, pointing to removal', () => {
-    const { service, runtime, current } = setup({
-      path: null,
-      history: { exists: true, folder: FOLDER }
-    })
-    expect(() => service.link('p1', 'C:\\projects\\other')).toThrow(
-      /agent history from C:\\projects\\site.*remove the project/s
-    )
-    expect(current().path).toBeNull()
-    expect(runtime.start).not.toHaveBeenCalled()
-  })
-
-  it('refuses any folder when the history does not say where it came from', () => {
-    const { service } = setup({ path: null, history: { exists: true, folder: null } })
-    expect(() => service.link('p1', FOLDER)).toThrow(/agent history from another folder/)
-  })
-
-  it('unlinks a folder, remembering where agent history came from, and stops its services', () => {
-    const { service, runtime, rememberAgentHistoryFolder, current } = setup({ path: FOLDER })
+  it('unlinks a folder and stops its services', () => {
+    const { service, runtime, current } = setup({ path: FOLDER })
     const unlinked = service.unlink('p1')
     expect(unlinked.path).toBeNull()
     expect(current().path).toBeNull()
-    expect(rememberAgentHistoryFolder).toHaveBeenCalledWith(
-      expect.objectContaining({ path: FOLDER })
-    )
     expect(runtime.stop).toHaveBeenCalledWith('p1')
     expect(runtime.start).not.toHaveBeenCalled()
   })

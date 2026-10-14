@@ -122,7 +122,7 @@ export class ReportService {
     const agentView = harness
       ? [
           ...harness.taskQueue.map(
-            (task) => `${task.id}:${task.status}:${task.hold ? 1 : 0}:${task.reservedBy ?? ''}`
+            (task) => `${task.id}:${task.status}:${task.hold ? 1 : 0}:${task.copy?.state ?? ''}`
           ),
           ...harness.reviewSessions.map((session) => session.id)
         ].join(',')

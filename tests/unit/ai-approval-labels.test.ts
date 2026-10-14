@@ -46,7 +46,6 @@ describe('approving Nexus AI suggestions', () => {
       planningService: planning,
       getProject: () => ({ id: PROJECT, name: 'One', enabled: true }) as WatchedProject,
       queueWorkItemForHarness: vi.fn(),
-      formatPlanningAgentHandoff: vi.fn(),
       notifyHarnessState: vi.fn(),
       notifyPlanningChanged: vi.fn(),
       recordWorkItemSources: vi.fn(),

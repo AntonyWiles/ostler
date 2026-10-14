@@ -177,31 +177,6 @@ describe('config-store.ts', () => {
     )
   })
 
-  it('persists validated agent commit rules with a project', () => {
-    const store = new ConfigStore(configFilePath)
-    const projectPath = path.join(tempDir, 'commit-policy-project')
-    fs.mkdirSync(projectPath)
-    const project = store.registerProject({ folder: projectPath, name: 'Commit policy project' })
-
-    store.updateProject(project.id, {
-      harnessCommitRules: [
-        {
-          id: 'no-secrets',
-          enabled: true,
-          kind: 'forbid-content',
-          pathPattern: 'src/**',
-          contentPattern: 'API_KEY\\s*=',
-          errorMessage: 'Remove credentials from staged source files.'
-        }
-      ]
-    })
-
-    const reloaded = new ConfigStore(configFilePath)
-    expect(reloaded.getProjects()[0].harnessCommitRules).toEqual([
-      expect.objectContaining({ id: 'no-secrets', kind: 'forbid-content' })
-    ])
-  })
-
   it('keeps the API key and GitHub token across a restart when secure storage is unavailable', () => {
     if (isEncryptionAvailable()) return
     const store = new ConfigStore(configFilePath)
@@ -217,12 +192,10 @@ describe('config-store.ts', () => {
     if (isEncryptionAvailable()) return
     const store = new ConfigStore(configFilePath)
     const project = store.registerProject({ folder: null, name: 'Project' })
-    const { harnessToken, automationToken } = store.generateAutomationToken(project.id)
-    expect(harnessToken).toBeTruthy()
+    const { automationToken } = store.generateAutomationToken(project.id)
     expect(automationToken).toBeTruthy()
 
     const reloaded = new ConfigStore(configFilePath).getProjects()[0]
-    expect(reloaded.harnessToken).toBe(harnessToken)
     expect(reloaded.automationToken).toBe(automationToken)
   })
 
@@ -236,14 +209,12 @@ describe('config-store.ts', () => {
             id: 'p1',
             name: 'Project',
             path: null,
-            harnessToken: 'nexus-secure:v1:AAAA',
             automationToken: 'nexus-secure:v1:BBBB'
           }
         ]
       })
     )
     const project = new ConfigStore(configFilePath).getProjects()[0]
-    expect(project.harnessToken).toMatch(/^[0-9a-f]{48}$/)
     expect(project.automationToken).toBeUndefined()
   })
 
@@ -260,11 +231,10 @@ describe('config-store.ts', () => {
     store.updateProjectAutoDispatchConfig(project.id, { enabled: true })
     store.generateAutomationToken(project.id)
     store.revokeAutomationToken(project.id)
-    store.regenerateHarnessToken(project.id)
     store.update({ ui: { ...store.get().ui, theme: 'light' } })
     store.removeProject(project.id)
     store.removeProject('not-a-project')
-    expect(changed).toEqual(Array(7).fill(project.id))
+    expect(changed).toEqual(Array(6).fill(project.id))
   })
 
   it('reorders projects, keeping the places of projects left out', () => {

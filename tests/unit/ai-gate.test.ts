@@ -126,7 +126,6 @@ const project: WatchedProject = {
   tags: [],
   addedAt: 0,
   lastActivity: null,
-  harnessToken: 'token',
   aiProfile: 'auto'
 }
 
@@ -184,8 +183,7 @@ describe('the AI gate', () => {
         activeSessions: [],
         reviewSessions: [],
         taskQueue: [],
-        questions: [],
-        workspaceCapacity: 0
+        questions: []
       })
     })
     const database = stub({
@@ -240,7 +238,6 @@ describe('the AI gate', () => {
       queueWorkItemForHarness: () => {
         throw new Error('not used')
       },
-      formatPlanningAgentHandoff: () => '',
       notifyPlanningChanged: () => undefined
     })
     registerPlanningWorkflowHandlers({

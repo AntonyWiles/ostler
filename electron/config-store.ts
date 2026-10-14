@@ -13,7 +13,6 @@ import {
   AI_VISION_SETTINGS,
   isAIEffortLevel,
   normalizeBackupSettings,
-  normalizeHarnessCommitRules,
   normalizeDesktopSettings,
   DEFAULT_DESKTOP_SETTINGS,
   DEFAULT_UPDATE_SETTINGS,
@@ -99,7 +98,7 @@ function deepMerge<T = unknown>(target: unknown, source: unknown): T {
  * effective value, rather than changing `DEFAULT_CONFIG` alone.
  */
 /** A project's secrets in config.json: encrypted on disk, plain in memory. */
-const PROJECT_TOKEN_FIELDS = ['harnessToken', 'automationToken'] as const
+const PROJECT_TOKEN_FIELDS = ['automationToken'] as const
 
 export interface ConfigMigration {
   version: number
@@ -409,6 +408,31 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (isRecord(project)) delete project.aiAccess
       }
     }
+  },
+  {
+    // Agents work in copies in the person's own repository (simplify pass):
+    // each run has its own password, so the project password goes, and so do
+    // commit rules and the two auto-dispatch switches -- ready work always
+    // goes to the queue, and a run that changed nothing shows "Close". The
+    // history keeps restore points 30 days and saves the person's edits.
+    version: 21,
+    name: 'agent-copies-and-history',
+    up: (config) => {
+      const history: Record<string, unknown> = isRecord(config.history) ? config.history : {}
+      if (typeof history.retentionDays !== 'number') history.retentionDays = 30
+      if (typeof history.saveMyEdits !== 'boolean') history.saveMyEdits = true
+      config.history = history
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        delete project.harnessToken
+        delete project.harnessCommitRules
+        if (isRecord(project.autoDispatch)) {
+          delete project.autoDispatch.autoQueueReadyWork
+          delete project.autoDispatch.autoAcceptNoChangeSessions
+        }
+      }
+    }
   }
 ]
 
@@ -511,8 +535,8 @@ export class ConfigStore {
       if (parsed.github?.token) {
         parsed.github.token = openStored(parsed.github.token, 'GitHub token') ?? ''
       }
-      // And for project tokens: a harness token that cannot be opened is
-      // replaced with a new one below.
+      // And for the automation token: one that cannot be opened is dropped,
+      // and the person makes a new one.
       if (Array.isArray(parsed.projects)) {
         for (const project of parsed.projects) {
           if (!isRecord(project)) continue
@@ -539,30 +563,11 @@ export class ConfigStore {
       merged.desktop = normalizeDesktopSettings(merged.desktop)
       merged.updates = normalizeUpdateSettings(merged.updates)
 
-      // Backfill harness tokens for projects saved before the harness HTTP API existed
       for (const project of merged.projects) {
         // Configs written before folders were optional always hold a string;
         // an empty one means "no folder" (D4). No migration: a real path stays.
         if (projectFolder(project) === null && project.path !== null) {
           project.path = null
-          needsSave = true
-        }
-        if (!project.harnessToken) {
-          project.harnessToken = randomBytes(24).toString('hex')
-          needsSave = true
-        }
-        try {
-          const normalizedRules = normalizeHarnessCommitRules(project.harnessCommitRules ?? [])
-          if (
-            JSON.stringify(normalizedRules) !== JSON.stringify(project.harnessCommitRules ?? [])
-          ) {
-            needsSave = true
-          }
-          project.harnessCommitRules = normalizedRules
-        } catch {
-          // A malformed legacy config must not prevent Nexus from starting.
-          // Disable only the invalid policy rather than accepting it silently.
-          project.harnessCommitRules = []
           needsSave = true
         }
       }
@@ -775,8 +780,6 @@ export class ConfigStore {
       tags: details.tags ?? [],
       addedAt: Date.now(),
       lastActivity: null,
-      harnessToken: randomBytes(24).toString('hex'),
-      harnessCommitRules: [],
       estimateUnit: details.estimateUnit === 'hours' ? 'hours' : 'points',
       aiProfile: 'auto',
       agentConventions: '',
@@ -856,18 +859,6 @@ export class ConfigStore {
         )
       }
     }
-  }
-
-  /** Issues a fresh harness bearer token for a project, invalidating the previous one. */
-  public regenerateHarnessToken(id: string): WatchedProject {
-    const project = this.config.projects.find((p) => p.id === id)
-    if (!project) {
-      throw new Error(`Project with ID ${id} not found`)
-    }
-    project.harnessToken = randomBytes(24).toString('hex')
-    this.save()
-    this.projectsChanged(project.id)
-    return project
   }
 
   public generateAutomationToken(id: string): WatchedProject {
@@ -971,12 +962,6 @@ export class ConfigStore {
       // The one validation for workspace setup, whichever surface saves it.
       updates = { ...updates, agentSetup: parseAgentSetup(updates.agentSetup) }
     }
-    if (updates.harnessCommitRules !== undefined) {
-      updates = {
-        ...updates,
-        harnessCommitRules: normalizeHarnessCommitRules(updates.harnessCommitRules)
-      }
-    }
     if (updates.agentLimits !== undefined) {
       updates = { ...updates, agentLimits: normalizeAgentLimits(updates.agentLimits) }
     }
@@ -1011,8 +996,6 @@ export class ConfigStore {
       defaultEffort: isAIEffortLevel(project.autoDispatch?.defaultEffort)
         ? project.autoDispatch.defaultEffort
         : '',
-      autoQueueReadyWork: project.autoDispatch?.autoQueueReadyWork ?? false,
-      autoAcceptNoChangeSessions: project.autoDispatch?.autoAcceptNoChangeSessions ?? false,
       autoArchiveDoneAfterDays: project.autoDispatch?.autoArchiveDoneAfterDays ?? 0
     }
   }
@@ -1051,14 +1034,6 @@ export class ConfigStore {
             ? updates.defaultEffort
             : ''
           : current.defaultEffort,
-      autoQueueReadyWork:
-        updates.autoQueueReadyWork !== undefined
-          ? Boolean(updates.autoQueueReadyWork)
-          : current.autoQueueReadyWork,
-      autoAcceptNoChangeSessions:
-        updates.autoAcceptNoChangeSessions !== undefined
-          ? Boolean(updates.autoAcceptNoChangeSessions)
-          : current.autoAcceptNoChangeSessions,
       autoArchiveDoneAfterDays:
         updates.autoArchiveDoneAfterDays !== undefined
           ? Math.min(3650, Math.max(0, Math.floor(Number(updates.autoArchiveDoneAfterDays) || 0)))

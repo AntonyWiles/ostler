@@ -163,8 +163,7 @@ describe('queue rules', () => {
       queued: 2,
       waiting: 1,
       review: 1,
-      sessions: 1,
-      capacity: { used: 0, maximum: 4 }
+      sessions: 1
     })
     expect(queueSummary(null)).toEqual({
       running: 0,
@@ -172,8 +171,7 @@ describe('queue rules', () => {
       queued: 0,
       waiting: 0,
       review: 0,
-      sessions: 0,
-      capacity: { used: 0, maximum: 4 }
+      sessions: 0
     })
   })
 })
@@ -311,7 +309,8 @@ describe('task work completion: main and renderer agree', () => {
         id: 's1',
         status: 'done',
         taskId: 't1',
-        workspace: { slotId: 'slot-1' }
+        // A finished session waits for a decision until its copy is closed.
+        workspace: { worktreePath: '', closed: !row.inReview }
       } as unknown as StoredSession
       const stored = {
         tasks: [
@@ -319,14 +318,10 @@ describe('task work completion: main and renderer agree', () => {
             id: 't1',
             status: row.status,
             claimedBy: row.claimedBy,
-            reservedBy: null,
             hold: false
           }
         ],
-        sessions: [storedSession],
-        workspaceSlots: [
-          { slotId: 'slot-1', worktreePath: '', sessionId: row.inReview ? 's1' : null }
-        ]
+        sessions: [storedSession]
       } as unknown as StoredHarnessState
       const harness = makeHarnessState({
         taskQueue: [makeTask('t1', { status: row.status, claimedBy: row.claimedBy })],

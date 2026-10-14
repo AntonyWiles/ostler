@@ -52,7 +52,6 @@ function makeProject(id: string, token: string): WatchedProject {
     tags: [],
     addedAt: Date.now(),
     lastActivity: null,
-    harnessToken: `${id}-harness`,
     automationToken: token
   }
 }

@@ -75,7 +75,6 @@ function withProject(config: NexusConfig): NexusConfig {
       tags: [],
       addedAt: 0,
       lastActivity: null,
-      harnessToken: 'token',
       aiProfile: 'auto'
     }
   ]

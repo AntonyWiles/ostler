@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   buildAutomationConnectionText,
   buildAutomationTaskPrompt,
-  buildHarnessConnectionText,
   buildHarnessSessionPrompt,
   buildMcpHttpClientConfig,
   buildMcpStdioClientConfig,
@@ -33,6 +32,25 @@ describe('agent prompts', () => {
     expect(maskSecrets(prompt, ['session-token-abcd'])).not.toContain('session-token-abcd')
   })
 
+  it("names the agent's own folder and says nothing of reservations", () => {
+    const prompt = buildHarnessSessionPrompt(
+      4100,
+      'p1',
+      {
+        id: 's1',
+        token: 'session-token-abcd',
+        workspace: { worktreePath: 'C:/copies/fix-it', baseBranch: 'main', baseCommit: 'abc123' }
+      },
+      { title: 'Fix it', details: 'Carefully' }
+    )
+    expect(prompt).toContain('Session ID: s1')
+    expect(prompt).toContain('Your folder: C:/copies/fix-it')
+    expect(prompt).toContain('starting from main at abc123')
+    expect(prompt).toContain('Details: Carefully')
+    expect(prompt).not.toMatch(/reserv/i)
+    expect(prompt).not.toContain('/session/start')
+  })
+
   it('builds the connection texts', () => {
     expect(buildAutomationConnectionText(8935, 'p1', 'automation-secret')).toBe(
       [
@@ -43,7 +61,6 @@ describe('agent prompts', () => {
         'First call GET /help (with the Authorization header) to see the available routes and how to use them.'
       ].join('\n')
     )
-    expect(buildHarnessConnectionText(4100, 'p1', 'shared')).toContain('Bearer shared')
   })
 
   it('fills every placeholder of the automation task prompt', () => {

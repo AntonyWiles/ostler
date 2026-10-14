@@ -12,7 +12,6 @@ import type {
 import type { HarnessContext } from './context'
 import {
   DEFAULT_AUTOMATION_OPTIONS,
-  DEFAULT_MAX_WORKSPACE_SLOTS,
   emptyState,
   reviewSessionsAwaitingDecision,
   toSession,
@@ -125,17 +124,10 @@ export function getState(ctx: HarnessContext, project: WatchedProject): HarnessP
       .filter((session) => session.status !== 'done')
       .map((session) => toSession(session)),
     reviewSessions: reviewSessions.map((session) => toSession(session)),
-    workspaceCapacity: {
-      used: stored.workspaceSlots.filter((slot) => slot.sessionId !== null).length,
-      maximum: DEFAULT_MAX_WORKSPACE_SLOTS
-    },
     taskQueue: orderTaskQueue(ctx, project.id, stored.tasks),
-    filePresence: stored.filePresence,
     questions: stored.questions,
     guidance: stored.guidance,
     watcherRunning: stored.watcherRunning,
-    snapshots: stored.snapshots,
-    recoveryRecords: stored.recoveryRecords,
     automation: getAutomationStatus(project.id, monitor, latestReport)
   }
 }
@@ -237,18 +229,10 @@ export function createReport(
   })
   const pendingQuestions = stored.questions.filter((question) => question.status === 'pending')
   const pendingTasks = stored.tasks.filter((task) => task.status === 'pending')
-  const readyTasks = pendingTasks.filter((task) => task.reservedBy === null)
-  const reservedTasks = pendingTasks.filter((task) => task.reservedBy !== null)
+  const readyTasks = pendingTasks.filter((task) => task.copy?.state === 'ready')
   const claimedTasks = stored.tasks.filter((task) => task.status === 'claimed')
   const completedTasks = stored.tasks.filter((task) => task.status === 'complete')
   const reviewSessions = reviewSessionsAwaitingDecision(stored)
-  const usedWorkspaceSlots = stored.workspaceSlots.filter((slot) => slot.sessionId !== null).length
-  const lockedFiles = stored.filePresence.filter((file) => file.type === 'lock')
-  const checkedOutFiles = stored.filePresence.filter((file) => file.type === 'checkout')
-  const activeSessionIds = new Set(activeSessions.map((session) => session.id))
-  const orphanedFiles = stored.filePresence.filter(
-    (file) => !activeSessionIds.has(file.agentSession)
-  )
   const recentEvents = ctx.database
     .getHarnessEvents(project.id, 100)
     .filter((event) => event.timestamp >= windowStart)
@@ -284,14 +268,6 @@ export function createReport(
       detail: `${cappedSessions.map((session) => session.title).join(', ')} exceeded the tool-call rate limit (${options.maxToolCallsPerMinute ?? 50} calls/minute) and was stopped for review. Spend tracking is currently token/turn-capped (live provider spend API is deferred).`
     })
   }
-  if (orphanedFiles.length > 0) {
-    alerts.push({
-      severity: 'warning',
-      code: 'orphaned_file_presence',
-      title: `${orphanedFiles.length} file presence record${orphanedFiles.length === 1 ? '' : 's'} need review`,
-      detail: 'These checkouts or locks belong to sessions that are no longer active.'
-    })
-  }
   if (claimedTasks.length > 0 && activeSessions.length === 0) {
     alerts.push({
       severity: 'error',
@@ -301,30 +277,17 @@ export function createReport(
     })
   }
   if (pendingTasks.length > 0) {
-    const canStartNextTask =
-      readyTasks.length > 0 && usedWorkspaceSlots < DEFAULT_MAX_WORKSPACE_SLOTS
     alerts.push({
       severity: 'info',
       code: 'pending_tasks',
-      title: canStartNextTask
-        ? `Ready to start: ${readyTasks[0].title}`
-        : reservedTasks.length > 0
-          ? `Awaiting agent connection: ${reservedTasks[0].title}`
+      title:
+        readyTasks.length > 0
+          ? `Ready to start: ${readyTasks[0].title}`
           : `${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} waiting`,
-      detail: canStartNextTask
-        ? 'A workspace is available. Select “Start this task” beside it in Task Queue, or use “Start next queued task” above.'
-        : reservedTasks.length > 0
-          ? 'The task remains pending until its reserved session makes its first authenticated harness request.'
-          : 'Pending work is available in the shared task queue.'
-    })
-  }
-  if (pendingTasks.length > 0 && usedWorkspaceSlots >= DEFAULT_MAX_WORKSPACE_SLOTS) {
-    alerts.push({
-      severity: 'warning',
-      code: 'workspace_capacity_blocked',
-      title: `Pending work is blocked by ${reviewSessions.length} workspace${reviewSessions.length === 1 ? '' : 's'} awaiting review`,
       detail:
-        'Merge or discard the completed session workspaces in Nexus before starting another queued task. No workspace is removed automatically.'
+        readyTasks.length > 0
+          ? 'Its copy of the project is ready. Start it from the queue, or let auto-dispatch take it.'
+          : 'Queued tasks get their copy of the project shortly before an agent can take them.'
     })
   }
   if (pendingQuestions.length > 0) {
@@ -347,8 +310,7 @@ export function createReport(
     : alerts.some((alert) => alert.severity === 'warning')
       ? 'warning'
       : 'healthy'
-  const recoveryExports = stored.recoveryRecords.length
-  const summary = `${activeSessions.length} active session${activeSessions.length === 1 ? '' : 's'}, ${reviewSessions.length} workspace${reviewSessions.length === 1 ? '' : 's'} awaiting review, ${pendingTasks.length} pending task${pendingTasks.length === 1 ? '' : 's'}, ${lockedFiles.length} lock${lockedFiles.length === 1 ? '' : 's'}, and ${recentEvents.length} harness event${recentEvents.length === 1 ? '' : 's'} in the last 24 hours.`
+  const summary = `${activeSessions.length} active session${activeSessions.length === 1 ? '' : 's'}, ${reviewSessions.length} workspace${reviewSessions.length === 1 ? '' : 's'} awaiting review, ${pendingTasks.length} pending task${pendingTasks.length === 1 ? '' : 's'}, and ${recentEvents.length} harness event${recentEvents.length === 1 ? '' : 's'} in the last 24 hours.`
 
   return {
     projectId: project.id,
@@ -360,16 +322,10 @@ export function createReport(
     metrics: {
       activeSessions: activeSessions.length,
       reviewSessions: reviewSessions.length,
-      usedWorkspaceSlots,
-      maximumWorkspaceSlots: DEFAULT_MAX_WORKSPACE_SLOTS,
       staleSessions: staleSessions.length,
       pendingTasks: pendingTasks.length,
       claimedTasks: claimedTasks.length,
       completedTasks: completedTasks.length,
-      checkedOutFiles: checkedOutFiles.length,
-      lockedFiles: lockedFiles.length,
-      snapshots: stored.snapshots.length,
-      recoveryExports,
       recentEvents: recentEvents.length,
       pendingQuestions: pendingQuestions.length
     },

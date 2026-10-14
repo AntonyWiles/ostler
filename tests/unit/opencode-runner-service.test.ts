@@ -20,7 +20,7 @@ import {
   isPathWithinSlot,
   assertPathWithinSlot
 } from '../../electron/services/opencode/slot-path-check'
-import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
+import type { HarnessSession, NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
 import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -92,7 +92,7 @@ function modelReplied(
   })
 }
 
-describe('opencode-runner-service.ts', () => {
+describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
   let tempDir: string
   let projectDir: string
   let database: EventDatabase
@@ -124,15 +124,14 @@ describe('opencode-runner-service.ts', () => {
       notes: '',
       tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
-      harnessToken: 'test-token'
+      lastActivity: null
     }
     config = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
   })
 
   afterEach(() => {
     database.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   describe('defense-in-depth path validation', () => {
@@ -173,6 +172,16 @@ describe('opencode-runner-service.ts', () => {
     )
   })
 
+  /** A session as stored, ended or not: a run that saved nothing ends without waiting for review. */
+  const storedSession = (sessionId: string) =>
+    (
+      harnessService as unknown as {
+        ctx: { loadState(projectId: string): { sessions: HarnessSession[] } | null }
+      }
+    ).ctx
+      .loadState(project.id)
+      ?.sessions.find((item) => item.id === sessionId)
+
   it('uses a project provider/model only when its explicit override is enabled', () => {
     config.ai.provider = 'openai'
     config.ai.model = 'gpt-global'
@@ -184,8 +193,6 @@ describe('opencode-runner-service.ts', () => {
       defaultProvider: 'anthropic',
       defaultModel: 'claude-project',
       defaultEffort: '',
-      autoQueueReadyWork: false,
-      autoAcceptNoChangeSessions: false,
       autoArchiveDoneAfterDays: 0
     }
 
@@ -220,8 +227,6 @@ describe('opencode-runner-service.ts', () => {
       defaultProvider: 'openai',
       defaultModel: 'gpt-project',
       defaultEffort: '',
-      autoQueueReadyWork: false,
-      autoAcceptNoChangeSessions: false,
       autoArchiveDoneAfterDays: 0
     }
     config.harness = { ...config.harness, agentEffort: 'high' }
@@ -649,9 +654,7 @@ describe('opencode-runner-service.ts', () => {
     // Not complete: nothing that depends on this task may be released.
     expect(queued?.status).toBe('pending')
     expect(queued?.hold).toBe(true)
-    const finished = [...state.activeSessions, ...state.reviewSessions].find(
-      (item) => item.id === session.id
-    )
+    const finished = storedSession(session.id)
     expect(finished?.statusNote).toContain('visual-audit.md does not exist')
   })
 
@@ -765,13 +768,14 @@ describe('opencode-runner-service.ts', () => {
     expect(runner.isRunning(session.id)).toBe(false)
     expect(messagePosts()).toBe(sentBefore) // no continuation nudge was sent
     const state = harnessService.getState(project)
-    const finished = [...state.activeSessions, ...state.reviewSessions].find(
-      (item) => item.id === session.id
+    // Nothing was produced, so it is not awaiting review: the task gets its
+    // copy back for the next run.
+    expect([...state.activeSessions, ...state.reviewSessions].map((item) => item.id)).not.toContain(
+      session.id
     )
-    // Nothing was produced, so it is discarded: not awaiting review, slot free.
-    expect(finished).toBeUndefined()
-    expect(state.workspaceCapacity.used).toBe(0)
-    expect(fs.existsSync(session.workspace!.worktreePath)).toBe(false)
+    expect(state.taskQueue.find((item) => item.id === task.id)?.copy?.worktreePath).toBe(
+      session.workspace!.worktreePath
+    )
     expect(state.taskQueue.find((item) => item.id === task.id)?.hold).toBeFalsy()
     expect(state.taskQueue.find((item) => item.id === task.id)?.status).toBe('pending')
   })
@@ -845,9 +849,7 @@ describe('opencode-runner-service.ts', () => {
     expect(killProcess).toHaveBeenCalledWith(5050)
 
     const state = harnessService.getState(project)
-    const finished = [...state.activeSessions, ...state.reviewSessions].find(
-      (item) => item.id === session.id
-    )
+    const finished = storedSession(session.id)
     expect(finished?.status).toBe('done')
 
     // Going idle is how every turn ends, including the turn where a weak model
@@ -937,71 +939,6 @@ describe('opencode-runner-service.ts', () => {
     expect(completedTask?.report?.summary).toContain('Verification: npm test')
   })
 
-  it('updates file presence when file.edited event is received via bridge', async () => {
-    const task = harnessService.addTask(project, 'Task', 'details')
-    const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
-
-    const launch = vi.fn().mockResolvedValue({ pid: 5051 })
-    const killProcess = vi.fn().mockResolvedValue(undefined)
-    const runner = new OpenCodeRunnerService(
-      harnessService,
-      () => config,
-      path.join(tempDir, 'data'),
-      {
-        launch,
-        fetchImpl: fakeFetch([1]),
-        resolveBinary: () => 'C:\\fake\\opencode.exe',
-        killProcess,
-        choosePort: async () => 42013,
-        pollIntervalMs: 100000,
-        idleStablePolls: 100,
-        maxPolls: 50,
-        healthCheckTimeoutMs: 1000
-      }
-    )
-
-    harnessService.touchSessionConnection(project, session.id)
-    const claimedTask = harnessService
-      .getState(project)
-      .taskQueue.find((item) => item.id === task.id)!
-
-    await runner.start(project, session, claimedTask)
-
-    const env = launch.mock.calls[0][3].environment
-    const bridgePort = env.NEXUS_BRIDGE_PORT
-    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
-    const slotPath = session.workspace!.worktreePath
-
-    // Send file.edited event
-    const editedFile = path.join(slotPath, 'src', 'components', 'Button.tsx')
-    const eventRes = await fetch(`http://127.0.0.1:${bridgePort}/event`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${bridgeSecret}`
-      },
-      body: JSON.stringify({
-        sessionId: session.id,
-        projectId: project.id,
-        event: {
-          id: 'evt_2',
-          type: 'file.edited',
-          properties: { file: editedFile }
-        }
-      })
-    })
-
-    expect(eventRes.status).toBe(200)
-
-    const state = harnessService.getState(project)
-    const presence = state.filePresence.find((f) => f.path === 'src/components/Button.tsx')
-    expect(presence).toBeDefined()
-    expect(presence?.agentSession).toBe(session.id)
-    expect(presence?.type).toBe('checkout')
-
-    await runner.stop(session.id)
-  })
-
   it('blocks question bridge until human answers via onQuestionAnswered', async () => {
     const task = harnessService.addTask(project, 'Task', 'details')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
@@ -1087,39 +1024,19 @@ describe('opencode-runner-service.ts', () => {
     await runner.stop(session.id)
   })
 
-  it('launches nothing when the workspace setup failed, and the run fails with the setup text', async () => {
+  it('starts nothing when the copy setup failed, and says so with the setup text', async () => {
     const failing = {
       ...project,
       agentSetup: { mode: 'custom', command: 'node -e "process.exit(2)"' }
     } as typeof project
     const task = harnessService.addTask(failing, 'Task', 'details')
-    const session = await harnessService.startEmbeddedSessionForTask(failing, task.id)
-    const launch = vi.fn()
-    const runner = new OpenCodeRunnerService(
-      harnessService,
-      () => config,
-      path.join(tempDir, 'data'),
-      {
-        ...DEFAULT_OPENCODE_RUNNER_DEPS,
-        launch,
-        resolveBinary: () => 'C:\\fake\\opencode.exe'
-      }
-    )
 
-    await expect(
-      runner.start(failing, session, {
-        id: task.id,
-        title: task.title,
-        status: 'claimed',
-        claimedBy: session.id,
-        reservedBy: null,
-        details: task.details,
-        priority: task.priority,
-        planningWorkItemId: null,
-        autoContinue: false
-      })
-    ).rejects.toThrow(/Setup failed: `node -e "process\.exit\(2\)"` exited 2/)
-    expect(launch).not.toHaveBeenCalled()
+    // Setup runs while the copy is prepared (simplify pass §2.1), before any agent starts.
+    await expect(harnessService.startEmbeddedSessionForTask(failing, task.id)).rejects.toThrow(
+      /exited 2/
+    )
+    expect(harnessService.getState(failing).activeSessions).toEqual([])
+    expect(harnessService.getState(failing).taskQueue[0].copy?.state).toBe('failed')
   }, 60_000)
 
   it('refuses to start opencode for a non-embedded (external) session', async () => {
@@ -1144,7 +1061,6 @@ describe('opencode-runner-service.ts', () => {
         title: task.title,
         status: 'claimed',
         claimedBy: session.id,
-        reservedBy: null,
         details: task.details,
         priority: task.priority,
         planningWorkItemId: null,
@@ -1227,6 +1143,8 @@ describe('opencode-runner-service.ts', () => {
   it('stops session when the tool-call rate limit is exceeded, flags for review, and generates report alert', async () => {
     const task = harnessService.addTask(project, 'Capped Task', 'Run runaway tools')
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
+    // The agent had written something before the cap: that work waits for review.
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'partial.txt'), 'partial\n')
 
     const launch = vi.fn().mockResolvedValue({ pid: 7070 })
     const killProcess = vi.fn().mockResolvedValue(undefined)
@@ -1299,9 +1217,8 @@ describe('opencode-runner-service.ts', () => {
     expect(runner.isRunning(session.id)).toBe(false)
     expect(killProcess).toHaveBeenCalledWith(7070)
 
-    // State verification: session is done and in reviewSessions awaiting human review
-    const state = harnessService.getState(project)
-    const stoppedSession = state.reviewSessions.find((s) => s.id === session.id)
+    // State verification: the stored session is done, awaiting review
+    const stoppedSession = storedSession(session.id)
     expect(stoppedSession).toBeDefined()
     expect(stoppedSession?.status).toBe('done')
     expect(stoppedSession?.statusNote).toContain(
@@ -1402,8 +1319,7 @@ describe('opencode-runner-service.ts', () => {
     // start", stomping the correct cap-stop note. It must resolve instead.
     await expect(startPromise).resolves.toBeUndefined()
 
-    const state = harnessService.getState(project)
-    const stoppedSession = state.reviewSessions.find((s) => s.id === session.id)
+    const stoppedSession = storedSession(session.id)
     expect(stoppedSession?.statusNote).toContain(
       'Stopped for human review: exceeded the tool-call rate limit'
     )
@@ -1580,10 +1496,16 @@ describe('opencode-runner-service.ts', () => {
 
     await runner.stop(session.id, 'Stopped: force-released by human.')
 
+    // Nothing was saved, so nothing waits for review: the run ends with its
+    // note, and the task keeps its copy for the next run.
     const state = harnessService.getState(project)
-    const stopped = state.reviewSessions.find((s) => s.id === session.id)
-    expect(stopped?.status).toBe('done')
-    expect(stopped?.statusNote).toBe('Stopped: force-released by human.')
+    expect(state.activeSessions.some((s) => s.id === session.id)).toBe(false)
+    expect(state.reviewSessions.some((s) => s.id === session.id)).toBe(false)
+    const run = harnessService.getRecentRuns(project).find((r) => r.sessionId === session.id)
+    expect(run?.detail).toContain('Stopped: force-released by human.')
+    expect(state.taskQueue.find((t) => t.id === task.id)?.copy?.worktreePath).toBe(
+      session.workspace!.worktreePath
+    )
   })
 
   it('stopAll() stops every tracked session, e.g. when Nexus itself is shutting down', async () => {
@@ -1629,10 +1551,10 @@ describe('opencode-runner-service.ts', () => {
     expect(runner.isRunning(sessionB.id)).toBe(false)
     expect(killProcess).toHaveBeenCalledTimes(2)
     const state = harnessService.getState(project)
+    expect(state.activeSessions).toEqual([])
+    const runs = harnessService.getRecentRuns(project)
     for (const id of [sessionA.id, sessionB.id]) {
-      const stopped = state.reviewSessions.find((s) => s.id === id)
-      expect(stopped?.status).toBe('done')
-      expect(stopped?.statusNote).toContain('Nexus Dashboard was closed')
+      expect(runs.find((r) => r.sessionId === id)?.detail).toContain('Nexus Dashboard was closed')
     }
   })
 
@@ -1749,9 +1671,7 @@ describe('opencode-runner-service.ts', () => {
     expect(killProcess).toHaveBeenCalledWith(5060)
     expect(sentMessages(fetchImpl)).toHaveLength(2)
 
-    const finished = harnessService
-      .getState(project)
-      .reviewSessions.find((s) => s.id === session.id)
+    const finished = storedSession(session.id)
     expect(finished?.embeddedRuntime?.stopReason).toBe('abandoned')
     expect(finished?.embeddedRuntime?.nudgeCount).toBe(1)
   })
@@ -1808,9 +1728,7 @@ describe('opencode-runner-service.ts', () => {
     await idle('evt_idle_2')
     expect(runner.isRunning(session.id)).toBe(false)
     expect(killProcess).toHaveBeenCalledWith(5062)
-    const finished = harnessService
-      .getState(project)
-      .reviewSessions.find((s) => s.id === session.id)
+    const finished = storedSession(session.id)
     expect(finished?.embeddedRuntime?.nudgeCount).toBe(1)
     expect(finished?.embeddedRuntime?.stopReason).toBe('abandoned')
 
@@ -1887,9 +1805,7 @@ describe('opencode-runner-service.ts', () => {
     const log = await simpleGit(worktree).log({ maxCount: 1 })
     expect(log.latest?.message).toContain('uncommitted work swept from embedded session')
 
-    const finished = harnessService
-      .getState(project)
-      .reviewSessions.find((s) => s.id === session.id)
+    const finished = storedSession(session.id)
     expect(finished?.statusNote).toContain('swept into a Nexus rescue commit')
     // Committed work with no report is "unreported", not "abandoned": there is
     // something real to review, it just has no account attached to it.
@@ -1960,7 +1876,7 @@ describe('opencode-runner-service.ts', () => {
     expect(third.error).toContain('lifetime tool-call budget of 2 calls')
     expect(runner.isRunning(session.id)).toBe(false)
 
-    const stopped = harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
+    const stopped = storedSession(session.id)
     expect(stopped?.statusNote).toContain('lifetime tool-call budget of 2 calls')
   })
 

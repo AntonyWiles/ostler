@@ -9,7 +9,6 @@ import {
 import {
   buildAutomationConnectionText,
   buildAutomationTaskPrompt,
-  buildHarnessConnectionText,
   buildHarnessSessionPrompt,
   buildMcpHttpClientConfig,
   buildMcpStdioClientConfig,
@@ -40,8 +39,7 @@ export interface AgentPromptHandlerDependencies {
   mcpStdioLaunch(projectId: string): McpStdioLaunch
 }
 
-const isTokenKind = (kind: unknown): kind is ProjectTokenKind =>
-  kind === 'harness' || kind === 'automation'
+const isTokenKind = (kind: unknown): kind is ProjectTokenKind => kind === 'automation'
 
 /**
  * The prompts and token reads that need a secret the renderer does not hold.
@@ -103,14 +101,6 @@ export function registerAgentPromptHandlers({
       const project = getProject(projectId)
       if (!isTokenKind(kind)) throw new Error('Unknown token')
       const config = configStore.get()
-      if (kind === 'harness') {
-        const text = buildHarnessConnectionText(
-          config.harness.port,
-          project.id,
-          project.harnessToken
-        )
-        return copyPromptWithSecrets(text, [project.harnessToken])
-      }
       const token = automationToken(project)
       const text = buildAutomationConnectionText(config.automationApi.port, project.id, token)
       return copyPromptWithSecrets(text, [token])
@@ -158,7 +148,7 @@ export function registerAgentPromptHandlers({
     (_event, projectId: string, kind: ProjectTokenKind) => {
       const project = getProject(projectId)
       if (!isTokenKind(kind)) throw new Error('Unknown token')
-      return kind === 'harness' ? project.harnessToken : automationToken(project)
+      return automationToken(project)
     }
   )
 }

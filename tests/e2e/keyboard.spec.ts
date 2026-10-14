@@ -447,8 +447,7 @@ test('reviews and accepts an agent run, by keyboard', async () => {
     notes: '',
     tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
-    harnessToken: 'keyboard-agent-token'
+    lastActivity: null
   }
   try {
     target = await launchForAudit({ theme: 'light', agents: true, projects: [project] })

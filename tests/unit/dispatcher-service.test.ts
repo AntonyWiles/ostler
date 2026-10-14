@@ -32,7 +32,7 @@ function fakeFetch(): typeof fetch {
   }) as unknown as typeof fetch
 }
 
-describe('dispatcher-service.ts', () => {
+describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
   let tempDir: string
   let projectDir: string
   let database: EventDatabase
@@ -58,6 +58,8 @@ describe('dispatcher-service.ts', () => {
     const dbPath = await createMigratedDatabase(tempDir)
     database = new EventDatabase(dbPath)
     configStore = new ConfigStore(path.join(tempDir, 'config.json'))
+    // Agents on: the dispatcher does nothing at all while they are off.
+    configStore.update({ harness: { ...configStore.get().harness, enabled: true } })
     project = configStore.registerProject({ folder: projectDir, name: 'Test project' })
 
     harnessService = new HarnessService(path.join(tempDir, 'data'), database)
@@ -101,8 +103,18 @@ describe('dispatcher-service.ts', () => {
     }
     database.close()
     planningService.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
+
+  /**
+   * One dispatch pass once the queued tasks' copies are ready: Nexus makes a
+   * copy when a task is queued (simplify pass §2.2), and only a ready copy is
+   * started.
+   */
+  async function evaluateWhenReady() {
+    await harnessService.prepareCopies(project, 10)
+    return dispatcherService.evaluate(project.id)
+  }
 
   it('defaults to disabled (off) and concurrency 0 for every project', () => {
     const config = configStore.getProjectAutoDispatchConfig(project.id)
@@ -113,7 +125,7 @@ describe('dispatcher-service.ts', () => {
 
   it('does not dispatch when auto-dispatch is disabled', async () => {
     harnessService.addTask(project, 'Task 1', 'Details 1')
-    const dispatched = await dispatcherService.evaluate(project.id)
+    const dispatched = await evaluateWhenReady()
     expect(dispatched).toHaveLength(0)
 
     const state = harnessService.getState(project)
@@ -129,7 +141,7 @@ describe('dispatcher-service.ts', () => {
     })
 
     const task = harnessService.addTask(project, 'Auto task 1', 'Details')
-    const dispatched = await dispatcherService.evaluate(project.id)
+    const dispatched = await evaluateWhenReady()
 
     expect(dispatched).toHaveLength(1)
     expect(dispatched[0].provenance).toBe('embedded')
@@ -149,7 +161,7 @@ describe('dispatcher-service.ts', () => {
     const task1 = harnessService.addTask(project, 'Task 1', 'Details 1')
     const task2 = harnessService.addTask(project, 'Task 2', 'Details 2')
 
-    const firstRun = await dispatcherService.evaluate(project.id)
+    const firstRun = await evaluateWhenReady()
     expect(firstRun).toHaveLength(1)
     expect(firstRun[0].provenance).toBe('embedded')
 
@@ -159,11 +171,11 @@ describe('dispatcher-service.ts', () => {
     expect(stateAfterFirst.taskQueue.find((t) => t.id === task2.id)?.claimedBy).toBeNull()
 
     // Second evaluation while first session is still active: no new session
-    const secondRun = await dispatcherService.evaluate(project.id)
+    const secondRun = await evaluateWhenReady()
     expect(secondRun).toHaveLength(0)
 
     // Complete the first session to free capacity
-    harnessService.completeSessionWithAutoContinuation(
+    await harnessService.completeSessionWithAutoContinuation(
       project,
       firstRun[0].id,
       'Done with task 1',
@@ -171,7 +183,7 @@ describe('dispatcher-service.ts', () => {
     )
 
     // Third evaluation after capacity freed: dispatches task 2
-    const thirdRun = await dispatcherService.evaluate(project.id)
+    const thirdRun = await evaluateWhenReady()
     expect(thirdRun).toHaveLength(1)
     expect(thirdRun[0].provenance).toBe('embedded')
 
@@ -190,7 +202,7 @@ describe('dispatcher-service.ts', () => {
 
     const normalTask = harnessService.addTask(project, 'Normal task', 'Normal details')
 
-    const dispatched = await dispatcherService.evaluate(project.id)
+    const dispatched = await evaluateWhenReady()
     expect(dispatched).toHaveLength(1)
 
     const state = harnessService.getState(project)
@@ -199,7 +211,7 @@ describe('dispatcher-service.ts', () => {
 
     // Release hold on heldTask
     harnessService.setTaskHold(project, heldTask.id, false)
-    const secondDispatch = await dispatcherService.evaluate(project.id)
+    const secondDispatch = await evaluateWhenReady()
     expect(secondDispatch).toHaveLength(1)
 
     const updatedState = harnessService.getState(project)
@@ -247,7 +259,7 @@ describe('dispatcher-service.ts', () => {
 
     // Evaluate: item B is blocked because dependency item A is not 'done'
     expect(planningService.isWorkItemEligibleForDispatch(project.id, itemB.id)).toBe(false)
-    const dispatchedBlocked = await dispatcherService.evaluate(project.id)
+    const dispatchedBlocked = await evaluateWhenReady()
     expect(dispatchedBlocked).toHaveLength(0)
 
     // Complete dependency item A in planning
@@ -255,7 +267,7 @@ describe('dispatcher-service.ts', () => {
     expect(planningService.isWorkItemEligibleForDispatch(project.id, itemB.id)).toBe(true)
 
     // Evaluate again: now eligible and dispatched
-    const dispatchedReady = await dispatcherService.evaluate(project.id)
+    const dispatchedReady = await evaluateWhenReady()
     expect(dispatchedReady).toHaveLength(1)
 
     const state = harnessService.getState(project)
@@ -276,91 +288,5 @@ describe('dispatcher-service.ts', () => {
     const state = harnessService.getState(project)
     expect(state.activeSessions).toHaveLength(1)
     expect(state.taskQueue.find((t) => t.id === task.id)?.claimedBy).toBe(session.id)
-  })
-
-  describe('autoAcceptNoChangeSessions', () => {
-    /**
-     * Finishes a session the way the runner does, with whatever report the test
-     * wants to hand it, and returns the task it was working.
-     */
-    function finishWith(
-      sessionId: string,
-      taskId: string,
-      report: Parameters<typeof harnessService.updateSession>[4]
-    ) {
-      harnessService.updateSession(project, sessionId, 'Embedded session finished.', true, report)
-      return harnessService.getState(project).taskQueue.find((t) => t.id === taskId)
-    }
-
-    async function dispatchOne(title: string) {
-      configStore.updateProjectAutoDispatchConfig(project.id, {
-        enabled: true,
-        maxConcurrentEmbeddedSessions: 1,
-        autoAcceptNoChangeSessions: true
-      })
-      const task = harnessService.addTask(project, title, 'Details')
-      const [session] = await dispatcherService.evaluate(project.id)
-      return { task, session }
-    }
-
-    it('accepts a session whose agent reported, in its own structured report, that nothing needed changing', async () => {
-      const { task, session } = await dispatchOne('Nothing to do')
-      finishWith(session.id, task.id, {
-        filesChanged: [],
-        summary: 'Already implemented upstream; no change required.',
-        submittedAt: new Date().toISOString(),
-        missing: false,
-        structured: true,
-        blockers: 'None',
-        outcome: 'reported'
-      })
-
-      await dispatcherService.evaluate(project.id)
-
-      // The slot is released and the task settled, with no merge of any commits.
-      expect(
-        harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
-      ).toBeUndefined()
-    })
-
-    it('leaves a session for a human when the agent never submitted a report, even though its branch is empty', async () => {
-      // The regression this guards: an agent that quit after one turn and an
-      // agent that correctly found nothing to do produce the identical empty
-      // diff. Auto-accepting the first silently marks real work done.
-      const { task, session } = await dispatchOne('Quit early')
-      finishWith(session.id, task.id, {
-        filesChanged: [],
-        summary: 'INCOMPLETE - the agent stopped without calling nexus_complete_task.',
-        submittedAt: new Date().toISOString(),
-        missing: true,
-        structured: false,
-        outcome: 'abandoned'
-      })
-
-      await dispatcherService.evaluate(project.id)
-
-      expect(
-        harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
-      ).toBeDefined()
-    })
-
-    it('leaves a reported no-change session for a human when it still has blockers outstanding', async () => {
-      const { task, session } = await dispatchOne('Blocked')
-      finishWith(session.id, task.id, {
-        filesChanged: [],
-        summary: 'Could not proceed.',
-        submittedAt: new Date().toISOString(),
-        missing: false,
-        structured: true,
-        blockers: 'Needs a decision on which auth provider to use.',
-        outcome: 'reported'
-      })
-
-      await dispatcherService.evaluate(project.id)
-
-      expect(
-        harnessService.getState(project).reviewSessions.find((s) => s.id === session.id)
-      ).toBeDefined()
-    })
   })
 })

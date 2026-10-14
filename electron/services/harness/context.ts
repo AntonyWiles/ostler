@@ -9,19 +9,15 @@ import type {
   WorkspaceSetupRecord
 } from '@shared/nexus-api'
 import type { EventDatabase } from '../event-database'
-import { writeCommitRules } from '../harness-commit-hook'
 import type { AgentEventInput } from '../agent-events'
 import { harnessStateEvents } from './state-events'
 import {
-  DEFAULT_MAX_WORKSPACE_SLOTS,
   emptyState,
   generateSessionToken,
   type MonitorState,
-  type NexusRepositoryMetadata,
   type StoredHarnessState,
   type StoredSession,
-  type StoredTask,
-  type StoredWorkspaceSlot
+  type StoredTask
 } from './types'
 
 /**
@@ -85,38 +81,14 @@ export interface HarnessContext {
   isTaskBlocked(projectId: string, planningWorkItemId: string | null): boolean
 
   projectDir(projectId: string): string
-  snapshotPath(projectId: string, snapshotId: string): string
-  workspaceDir(projectId: string, sessionId: string): string
-  mergeReviewDir(projectId: string, sessionId: string): string
-  humanReconciliationDir(projectId: string): string
-  humanReconciliationMetadataPath(projectId: string): string
-  driftCheckDir(projectId: string, sessionId: string): string
-  recoveryPath(projectId: string, recoveryId: string, relativePath: string): string
-  commitRulesPath(projectId: string): string
-  commitHooksDir(projectId: string, sessionId: string): string
-  commitValidatorPath(projectId: string, sessionId: string): string
-  controlDir(projectId: string): string
-  repositoryMetadataPath(projectId: string): string
-  saveRepositoryMetadata(projectId: string, metadata: NexusRepositoryMetadata): void
-  loadRepositoryMetadata(projectId: string): NexusRepositoryMetadata | null
-  comparisonHistoryPath(projectId: string): string
-  loadComparisonHistory(projectId: string): {
-    lastEqualAt: string | null
-    checkedAt: string | null
-  }
-  saveComparisonHistory(
-    projectId: string,
-    history: { lastEqualAt: string | null; checkedAt: string | null }
-  ): void
   reportDir(projectId: string): string
-  claimWorkspaceSlot(project: WatchedProject, sessionId: string): StoredWorkspaceSlot
-  releaseWorkspaceSlot(project: WatchedProject, slotId: string): void
-  syncCommitRules(project: WatchedProject): void
   getState(project: WatchedProject): HarnessProjectState
   getReport(project: WatchedProject): HarnessReport
 
-  /** Setup runs in flight, keyed by session id. Only ever set by `startWorkspaceSetup`. */
+  /** Setup runs in flight, keyed by `copySetupKey(taskId)` (`task-copies.ts`). */
   readonly workspaceSetups: Map<string, WorkspaceSetupHandle>
+  /** Tasks whose copy is being prepared right now, so a copy left "preparing" by a quit is told apart. */
+  readonly preparingCopies: Set<string>
   /** Tells the UI a session's workspace setup changed (the same channel as every other harness change). */
   notifyWorkspaceSetup(project: WatchedProject): void
 }
@@ -156,6 +128,7 @@ export class HarnessContextImpl implements HarnessContext {
   readonly root: string
   readonly projects = new Map<string, MonitorState>()
   readonly workspaceSetups = new Map<string, WorkspaceSetupHandle>()
+  readonly preparingCopies = new Set<string>()
   private setupNotifier: ((project: WatchedProject) => void) | null = null
 
   /** Wired in main by HarnessService: the same notification as every other harness change. */
@@ -245,149 +218,8 @@ export class HarnessContextImpl implements HarnessContext {
     return path.join(this.root, key)
   }
 
-  snapshotPath(projectId: string, snapshotId: string): string {
-    return path.join(this.projectDir(projectId), 'snapshots', `${snapshotId}.bin`)
-  }
-
-  workspaceDir(projectId: string, sessionId: string): string {
-    return path.join(this.projectDir(projectId), 'workspaces', sessionId)
-  }
-
-  mergeReviewDir(projectId: string, sessionId: string): string {
-    return path.join(this.projectDir(projectId), 'merge-reviews', sessionId)
-  }
-
-  humanReconciliationDir(projectId: string): string {
-    return path.join(this.projectDir(projectId), 'human-reconciliation')
-  }
-
-  humanReconciliationMetadataPath(projectId: string): string {
-    return path.join(this.projectDir(projectId), 'human-reconciliation.json')
-  }
-
-  driftCheckDir(projectId: string, sessionId: string): string {
-    return path.join(this.projectDir(projectId), 'drift-checks', sessionId)
-  }
-
-  recoveryPath(projectId: string, recoveryId: string, relativePath: string): string {
-    const recoveryRoot = path.join(this.projectDir(projectId), 'recoveries', recoveryId)
-    const artifactPath = path.resolve(recoveryRoot, relativePath)
-    if (artifactPath !== recoveryRoot && !artifactPath.startsWith(`${recoveryRoot}${path.sep}`)) {
-      throw new Error('Snapshot path is outside the Nexus recovery directory')
-    }
-    return artifactPath
-  }
-
-  commitRulesPath(projectId: string): string {
-    return path.join(this.root, projectId, 'commit-policy', 'rules.json')
-  }
-
-  commitHooksDir(projectId: string, sessionId: string): string {
-    return path.join(this.root, projectId, 'commit-policy', 'sessions', sessionId, 'hooks')
-  }
-
-  commitValidatorPath(projectId: string, sessionId: string): string {
-    return path.join(
-      this.root,
-      projectId,
-      'commit-policy',
-      'sessions',
-      sessionId,
-      'validate-commit.cjs'
-    )
-  }
-
-  controlDir(projectId: string): string {
-    return path.join(this.projectDir(projectId), 'control')
-  }
-
-  repositoryMetadataPath(projectId: string): string {
-    return path.join(this.projectDir(projectId), 'control-repository.json')
-  }
-
-  saveRepositoryMetadata(projectId: string, metadata: NexusRepositoryMetadata): void {
-    const directory = this.projectDir(projectId)
-    fs.mkdirSync(directory, { recursive: true })
-    fs.writeFileSync(
-      this.repositoryMetadataPath(projectId),
-      JSON.stringify(metadata, null, 2),
-      'utf8'
-    )
-  }
-
-  loadRepositoryMetadata(projectId: string): NexusRepositoryMetadata | null {
-    try {
-      return JSON.parse(
-        fs.readFileSync(this.repositoryMetadataPath(projectId), 'utf8')
-      ) as NexusRepositoryMetadata
-    } catch {
-      return null
-    }
-  }
-
-  comparisonHistoryPath(projectId: string): string {
-    return path.join(this.projectDir(projectId), 'origin-comparison.json')
-  }
-
-  loadComparisonHistory(projectId: string): {
-    lastEqualAt: string | null
-    checkedAt: string | null
-  } {
-    try {
-      return JSON.parse(fs.readFileSync(this.comparisonHistoryPath(projectId), 'utf8')) as {
-        lastEqualAt: string | null
-        checkedAt: string | null
-      }
-    } catch {
-      return { lastEqualAt: null, checkedAt: null }
-    }
-  }
-
-  saveComparisonHistory(
-    projectId: string,
-    history: { lastEqualAt: string | null; checkedAt: string | null }
-  ): void {
-    fs.writeFileSync(
-      this.comparisonHistoryPath(projectId),
-      JSON.stringify(history, null, 2),
-      'utf8'
-    )
-  }
-
   reportDir(projectId: string): string {
     return path.join(this.projectDir(projectId), 'reports')
-  }
-
-  syncCommitRules(project: WatchedProject): void {
-    writeCommitRules(this.commitRulesPath(project.id), project.harnessCommitRules)
-  }
-
-  claimWorkspaceSlot(project: WatchedProject, sessionId: string): StoredWorkspaceSlot {
-    let claimed: StoredWorkspaceSlot | undefined
-    this.mutate(project, (state) => {
-      let free = state.workspaceSlots.find((slot) => slot.sessionId === null)
-      if (!free && state.workspaceSlots.length < DEFAULT_MAX_WORKSPACE_SLOTS) {
-        const slotId = `slot-${state.workspaceSlots.length + 1}`
-        free = { slotId, worktreePath: this.workspaceDir(project.id, slotId), sessionId: null }
-        state.workspaceSlots.push(free)
-      }
-      if (!free) {
-        throw new Error(
-          `All ${DEFAULT_MAX_WORKSPACE_SLOTS} session workspace slots for this project are in use. Merge or discard an existing session before starting another.`
-        )
-      }
-      free.sessionId = sessionId
-      claimed = free
-    })
-    if (!claimed) throw new Error('Failed to claim a workspace slot')
-    return claimed
-  }
-
-  releaseWorkspaceSlot(project: WatchedProject, slotId: string): void {
-    this.mutate(project, (state) => {
-      const slot = state.workspaceSlots.find((item) => item.slotId === slotId)
-      if (slot) slot.sessionId = null
-    })
   }
 
   mutate(project: WatchedProject, mutation: (state: StoredHarnessState) => void): void {
@@ -430,9 +262,14 @@ export class HarnessContextImpl implements HarnessContext {
     }
     try {
       const parsed = JSON.parse(fs.readFileSync(statePath, 'utf8')) as Partial<StoredHarnessState>
+      // State written before the simplify pass also holds file presence,
+      // snapshots, recovery records, workspace slots and reservations (§6
+      // step 6). They are left out here, so the next write drops them, and a
+      // reserved task reads as a plain queued one.
       const state: StoredHarnessState = {
         ...emptyState(),
-        ...parsed,
+        updatedAt: parsed.updatedAt ?? new Date().toISOString(),
+        watcherRunning: parsed.watcherRunning ?? false,
         sessions: (parsed.sessions ?? []).map((session) => ({
           ...session,
           token: session.token ?? generateSessionToken(),
@@ -451,20 +288,20 @@ export class HarnessContextImpl implements HarnessContext {
           provenance: session.provenance ?? 'external',
           embeddedRuntime: session.embeddedRuntime
         })),
-        tasks: (parsed.tasks ?? []).map((task) => ({
-          ...task,
-          reservedBy: task.reservedBy ?? null,
-          priority: task.priority ?? 'medium',
-          planningWorkItemId: task.planningWorkItemId ?? null,
-          autoContinue: task.autoContinue ?? false,
-          hold: task.hold ?? false
-        })),
-        filePresence: parsed.filePresence ?? [],
+        tasks: (parsed.tasks ?? []).map((stored) => {
+          // Reservations went with the shared workspaces (simplify pass §2.2).
+          const task = { ...stored } as StoredTask & { reservedBy?: unknown }
+          delete task.reservedBy
+          return {
+            ...task,
+            priority: task.priority ?? 'medium',
+            planningWorkItemId: task.planningWorkItemId ?? null,
+            autoContinue: task.autoContinue ?? false,
+            hold: task.hold ?? false
+          }
+        }),
         questions: parsed.questions ?? [],
-        guidance: parsed.guidance ?? [],
-        snapshots: parsed.snapshots ?? [],
-        recoveryRecords: parsed.recoveryRecords ?? [],
-        workspaceSlots: parsed.workspaceSlots ?? []
+        guidance: parsed.guidance ?? []
       }
       this.stateCache.set(projectId, { mtimeMs: stats.mtimeMs, size: stats.size, state })
       return structuredClone(state)

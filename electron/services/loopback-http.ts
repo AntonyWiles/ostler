@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http'
 import { isRefusal, Refusal, refusalLogLine } from '@shared/refusal'
-import { isMergeConflictRefusal, mergeConflictApiMessage } from '@shared/merge-conflict'
 import { appLog } from '../app/logging'
 
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024
@@ -52,7 +51,7 @@ export function respondJson(res: ServerResponse, status: number, payload: unknow
 
 /**
  * Logs a route that failed, as `handleIpc` does: a refusal (a validation
- * message, a business rule, a merge that conflicts) is one INFO line without a
+ * message, a business rule) is one INFO line without a
  * stack; anything else is an ERROR with its stack.
  */
 export function logRouteFailure(server: string, route: string, error: unknown): void {
@@ -60,16 +59,7 @@ export function logRouteFailure(server: string, route: string, error: unknown): 
   else appLog.error(`${server} ${route} failed`, error)
 }
 
-/**
- * The body of a failed route: `{ ok: false, error }`. A merge that conflicts
- * says which files in English and lists them as `conflict.files`.
- */
+/** The body of a failed route: `{ ok: false, error }`. */
 export function routeFailureBody(error: unknown): Record<string, unknown> {
-  if (isMergeConflictRefusal(error))
-    return {
-      ok: false,
-      error: mergeConflictApiMessage(error.conflict),
-      conflict: { files: error.conflict.files }
-    }
   return { ok: false, error: error instanceof Error ? error.message : String(error) }
 }
