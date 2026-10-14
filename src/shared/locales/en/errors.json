@@ -583,7 +583,7 @@
     "statusInvalid": "That is not a status.",
     "statusFromSame": "A status change goes from one status to a different one.",
     "priorityInvalid": "That is not a priority.",
-    "personInvalid": "That person is not in Nexus.",
+    "personInvalid": "That person is not in {{brand}}.",
     "milestoneInvalid": "That milestone is not in this project.",
     "fieldInvalid": "That custom field is not in this project.",
     "fieldValueInvalid": "Give the custom field a value to compare with.",

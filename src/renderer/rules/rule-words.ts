@@ -66,33 +66,33 @@ export function fieldValueWords(
 
 /** "it has the label “urgent”", "its priority isn't High". */
 export function conditionWords(condition: PlanningRuleCondition, names: RuleNames): string {
-  const not = condition.op === 'isNot' ? 'Not' : ''
+  const op = condition.op
   switch (condition.kind) {
     case 'label':
-      return t(`projects:rules.if.label${not}`, { label: quoted(condition.label) })
+      return t(`projects:rules.if.label.${op}`, { label: quoted(condition.label) })
     case 'priority':
-      return t(`projects:rules.if.priority${not}`, {
+      return t(`projects:rules.if.priority.${op}`, {
         priority: taskPriorityLabel(condition.priority)
       })
     case 'status':
-      return t(`projects:rules.if.status${not}`, {
+      return t(`projects:rules.if.status.${op}`, {
         status: taskStatusLabel(condition.status, names.columns)
       })
     case 'assignee':
       return condition.personId === null
-        ? t(`projects:rules.if.unassigned${not}`)
-        : t(`projects:rules.if.assignee${not}`, {
+        ? t(`projects:rules.if.unassigned.${op}`)
+        : t(`projects:rules.if.assignee.${op}`, {
             person: nameOf(names.people, condition.personId)
           })
     case 'milestone':
       return condition.milestoneId === null
-        ? t(`projects:rules.if.noMilestone${not}`)
-        : t(`projects:rules.if.milestone${not}`, {
+        ? t(`projects:rules.if.noMilestone.${op}`)
+        : t(`projects:rules.if.milestone.${op}`, {
             milestone: quoted(nameOf(names.milestones, condition.milestoneId))
           })
     case 'field': {
       const field = names.fields.find((entry) => entry.id === condition.fieldId)
-      return t(`projects:rules.if.field${not}`, {
+      return t(`projects:rules.if.field.${op}`, {
         field: field ? field.name : t('projects:rules.missing'),
         value: fieldValueWords(field, condition.value)
       })

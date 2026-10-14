@@ -463,7 +463,7 @@
   },
   "rules": {
     "title": "Rules",
-    "description": "When something happens to a task, Nexus does a small step for you. Rules run on this PC, never set each other off, and never reach agents, the Library or AI.",
+    "description": "When something happens to a task, {{brand}} does a small step for you. Rules run on this PC, never set each other off, and never reach agents, the Library or AI.",
     "noRulesYet": "No rules yet.",
     "newRule": "New rule",
     "editRule": "Edit {{name}}",
@@ -550,22 +550,38 @@
       "dueDateReached": "When a task’s due date is reached"
     },
     "if": {
-      "label": "it has the label {{label}}",
-      "labelNot": "it doesn’t have the label {{label}}",
-      "priority": "its priority is {{priority}}",
-      "priorityNot": "its priority isn’t {{priority}}",
-      "status": "its status is {{status}}",
-      "statusNot": "its status isn’t {{status}}",
-      "assignee": "it’s assigned to {{person}}",
-      "assigneeNot": "it isn’t assigned to {{person}}",
-      "unassigned": "it’s assigned to nobody",
-      "unassignedNot": "it’s assigned to someone",
-      "milestone": "it’s in the milestone {{milestone}}",
-      "milestoneNot": "it isn’t in the milestone {{milestone}}",
-      "noMilestone": "it’s in no milestone",
-      "noMilestoneNot": "it’s in a milestone",
-      "field": "{{field}} is {{value}}",
-      "fieldNot": "{{field}} isn’t {{value}}"
+      "label": {
+        "is": "it has the label {{label}}",
+        "isNot": "it doesn’t have the label {{label}}"
+      },
+      "priority": {
+        "is": "its priority is {{priority}}",
+        "isNot": "its priority isn’t {{priority}}"
+      },
+      "status": {
+        "is": "its status is {{status}}",
+        "isNot": "its status isn’t {{status}}"
+      },
+      "assignee": {
+        "is": "it’s assigned to {{person}}",
+        "isNot": "it isn’t assigned to {{person}}"
+      },
+      "unassigned": {
+        "is": "it’s assigned to nobody",
+        "isNot": "it’s assigned to someone"
+      },
+      "milestone": {
+        "is": "it’s in the milestone {{milestone}}",
+        "isNot": "it isn’t in the milestone {{milestone}}"
+      },
+      "noMilestone": {
+        "is": "it’s in no milestone",
+        "isNot": "it’s in a milestone"
+      },
+      "field": {
+        "is": "{{field}} is {{value}}",
+        "isNot": "{{field}} isn’t {{value}}"
+      }
     },
     "then": {
       "setStatus": "set the status to {{status}}",
