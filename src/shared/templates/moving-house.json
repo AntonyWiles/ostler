@@ -21,6 +21,14 @@
       "color": "#f59e0b"
     }
   ],
+  "fields": [
+    {
+      "ref": "cost",
+      "name": "Cost",
+      "type": "number",
+      "options": []
+    }
+  ],
   "goals": [],
   "milestones": [
     {

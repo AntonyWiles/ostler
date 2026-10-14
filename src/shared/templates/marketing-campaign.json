@@ -25,6 +25,14 @@
       "color": "#ef4444"
     }
   ],
+  "fields": [
+    {
+      "ref": "spend",
+      "name": "Spend",
+      "type": "number",
+      "options": []
+    }
+  ],
   "goals": [
     {
       "ref": "g1",
