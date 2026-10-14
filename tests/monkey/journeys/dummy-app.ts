@@ -686,7 +686,8 @@ const plan: Phase = {
           await hand.wait('the suggestions open', 300)
           await hand.press('Enter')
         }
-        await hand.click(drawer.button('Save changes'))
+        // The drawer saves as you go (R1.5): closing it is all that is left.
+        await hand.click(drawer.button('Close', true))
         await hand.expectGone(drawer.heading(task.title), 8000)
       })
     }
@@ -743,8 +744,10 @@ const aiPlan: Phase = {
       await hand.click(ui.region('Board').button('Suggest tasks…'), { slowOk: true })
       const review = ui.dialog('Review the suggested tasks')
       await hand.expect(review.heading('Review the suggested tasks'), 90_000)
-      for (let index = 0; index < 3; index += 1) {
-        await hand.click(review.role('button', 'Reject', true, 0))
+      // One review for every AI draft (R1.3): untick what not to add.
+      for (const index of [3, 4, 5]) {
+        const box = review.checkbox(`Add suggestion ${index}`)
+        if (await hand.sees(box, 500)) await hand.click(box)
       }
       await hand.click(review.button(/^Add \d+ tasks?$/, false), { slowOk: true })
       await hand.expectGone(review.heading('Review the suggested tasks'), 15_000)
@@ -878,7 +881,8 @@ const organise: Phase = {
         'Looked at three icon packs; the tomato one is MIT licensed.'
       )
       await hand.press('Control+Enter')
-      await hand.click(drawer.button('Save changes'))
+      // The drawer saves as you go (R1.5): closing it is all that is left.
+      await hand.click(drawer.button('Close', true))
       await hand.expectGone(drawer.heading(human[0].title), 8000)
       const item = (await workItems(session, projectId)).find(
         (entry) => entry.title === human[0].title
