@@ -297,7 +297,7 @@ describe('MyWorkView (R3.1)', () => {
     })
     expect(await screen.findByText('Nothing assigned')).toBeInTheDocument()
     expect(screen.queryByText('No tasks match')).toBeNull()
-    expect(asked[0].filter.conditions).toEqual([])
+    expect(asked[0]?.filter?.conditions).toEqual([])
   })
 
   it('offers milestone and label filters only once one project is chosen', async () => {
