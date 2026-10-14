@@ -139,11 +139,7 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
                   project.blockedCount > 0 &&
                     t('tasks:portfolioView.blocked', { count: project.blockedCount }),
                   features.agents &&
-                    t('tasks:portfolioView.agentsRunningWorkspacesUse', {
-                      count: project.activeSessions,
-                      used: project.capacityUsed,
-                      maximum: project.capacityMaximum
-                    })
+                    t('tasks:portfolioView.agentsRunning', { count: project.activeSessions })
                 ]
                   .filter(Boolean)
                   .join(' · ')}

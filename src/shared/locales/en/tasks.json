@@ -474,8 +474,8 @@
     "openTasksDone_one": "{{count}} open task · {{doneCount}} done",
     "openTasksDone_other": "{{count}} open tasks · {{doneCount}} done",
     "couldntLoadProjectsTry": "Couldn't load your projects. Try again in a moment.",
-    "agentsRunningWorkspacesUse_one": "{{count}} agent running, {{used}} of {{maximum}} workspaces in use",
-    "agentsRunningWorkspacesUse_other": "{{count}} agents running, {{used}} of {{maximum}} workspaces in use",
+    "agentsRunning_one": "{{count}} agent running",
+    "agentsRunning_other": "{{count}} agents running",
     "blocked_one": "{{count}} blocked",
     "blocked_other": "{{count}} blocked",
     "couldntLoadProject": "Couldn't load {{project}}. Try again in a moment."
@@ -766,7 +766,6 @@
     "addTaskAgentQueue": "Add this task to the agent queue",
     "waitsQueueStartsOwn": "It waits in the queue and starts on its own once its dependencies are done",
     "runNow": "Run now",
-    "allAgentWorkspacesUse": "All agent workspaces are in use. Review or discard one first.",
     "runTaskNowBuilt": "Run this task now with the built-in agent",
     "copyAgentPrompt": "Copy agent prompt",
     "copyWhatConnectedAgent": "Copy what a connected agent needs to take this task",
@@ -842,12 +841,7 @@
     "skipped": "Skipped \"{{firstTitle}}\": {{reason}}",
     "queuedSkippedStarting": "Queued {{queuedCount}}. Skipped {{skippedCount}}, starting with \"{{firstTitle}}\": {{reason}}",
     "couldntStartAgentTry": "Couldn't start the agent. Try again.",
-    "couldntLoadAgentsChanges": "Couldn't load the agent's changes. Try again.",
-    "couldntAcceptAgentsChanges": "Couldn't accept the agent's changes. Try again.",
-    "couldntRejectAgentsChanges": "Couldn't reject the agent's changes. Try again.",
-    "couldntDiscardAgentsChanges": "Couldn't discard the agent's changes. Try again.",
-    "couldntCommitAgentsChanges": "Couldn't commit the agent's changes. Try again.",
-    "changesWereCommittedBut": "Changes were committed, but the workspace review could not refresh"
+    "couldntLoadAgentsChanges": "Couldn't load the agent's changes. Try again."
   },
   "useAiNextTasks": {
     "couldntGenerateNextFive": "Couldn't generate the next five tasks. Try again.",
@@ -856,8 +850,7 @@
   },
   "useAutoDispatchSettings": {
     "couldntChangeRunQueued": "Couldn't change Run queued tasks automatically. Try again.",
-    "couldntChangeHowMany": "Couldn't change how many agents run at once. Try again.",
-    "couldntChangeQueueReady": "Couldn't change Queue Ready tasks automatically. Try again."
+    "couldntChangeHowMany": "Couldn't change how many agents run at once. Try again."
   },
   "useDecisions": {
     "couldntSaveDecisionTry": "Couldn't save decision. Try again.",
@@ -1155,18 +1148,16 @@
     "blockedStaleWork": "Blocked or stale work",
     "blockedStaleLinkedItem": "{{blockedCount}} blocked and {{staleCount}} stale linked item(s).",
     "noLinkedItemBlocked": "No linked item is blocked or stale.",
-    "agentWorkspacesAwaitingReview": "Agent workspaces awaiting review",
-    "workspaceSAwaitHuman": "{{reviewCount}} workspace(s) await human review.",
-    "noAgentWorkspaceAwaits": "No agent workspace awaits review.",
+    "agentWorkspacesAwaitingReview": "Agent work waiting for review",
+    "workspaceSAwaitHuman": "{{reviewCount}} task(s) wait for your review.",
+    "noAgentWorkspaceAwaits": "No agent work waits for review.",
     "unresolvedAgentQuestions": "Unresolved agent questions",
     "agentQuestionSNeed": "{{pendingQuestionCount}} agent question(s) need an answer.",
     "noUnresolvedAgentQuestions": "No unresolved agent questions.",
-    "gitState": "Git state",
-    "checkoutConflicted": "Your checkout is conflicted.",
-    "checkoutDirty": "Your checkout is dirty.",
-    "commitSMergedAgent": "{{unexported}} commit(s) of merged agent work are in {{brand}} but not in your checkout. Export them to get the work.",
-    "checkoutCleanHasAll": "Your checkout is clean and has all merged agent work.",
-    "checkoutCleanConflictFree": "Your checkout is clean and conflict-free.",
+    "gitState": "Project folder",
+    "checkoutConflicted": "Your folder has unfinished conflicting changes.",
+    "checkoutDirty": "Your folder has unsaved edits.",
+    "checkoutCleanConflictFree": "Your folder has no unsaved edits.",
     "humanSignOff": "Human sign-off",
     "allSignOffItems": "All sign-off items are complete.",
     "oneMoreExplicitHuman": "One or more explicit human sign-off items remain."
@@ -1255,7 +1246,7 @@
   },
   "workItemStatus": {
     "activeQueuedAgentWork": "Active or queued agent work cannot be deleted; cancel it first",
-    "workAwaitingReviewMerge": "This work is awaiting review; merge, reject or discard it first"
+    "workAwaitingReviewMerge": "This work is waiting for your review; apply, send back or discard it first"
   },
   "reminderSettings": {
     "notTime": "Not a time: {{value}}",

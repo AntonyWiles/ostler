@@ -16,9 +16,7 @@ import type {
   HarnessSession,
   HarnessSessionDiff,
   HarnessTask,
-  HarnessTaskRejection,
-  PlanningWorkItem,
-  Result
+  PlanningWorkItem
 } from '@shared/nexus-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
@@ -76,8 +74,6 @@ export function useAgentQueue(
 
   const runnableHarnessTasks = runnableTasksIn(harnessState)
   const waitingHarnessTasks = waitingTasksIn(harnessState)
-  const workspaceCapacity = harnessState?.workspaceCapacity ?? { used: 0, maximum: 4 }
-  const workspaceSlotsFull = workspaceCapacity.used >= workspaceCapacity.maximum
   const queueSummary = summariseQueue(harnessState)
   const pendingQuestions =
     harnessState?.questions.filter((question) => question.status === 'pending') ?? []
@@ -203,7 +199,7 @@ export function useAgentQueue(
    * Start exactly when the dialog would.
    */
   const canStartAgent = (item: PlanningWorkItem) =>
-    queuePositionOf(item) === 0 && !workspaceSlotsFull && !busy
+    queuePositionOf(item) === 0 && !busy
 
   const startWorkItemAgent = async (item: PlanningWorkItem) => {
     const task = harnessTaskFor(item)
@@ -257,75 +253,6 @@ export function useAgentQueue(
     }
   }, [projectId, selectedHarnessSession?.id])
 
-  /** Runs a decision on the selected session's workspace, then reloads the board. */
-  const decideSelectedSession = async (
-    fallback: string,
-    decide: (sessionId: string) => Promise<Result<unknown>>
-  ) => {
-    if (!selectedHarnessSession?.workspace || !projectId) return
-    const sessionId = selectedHarnessSession.id
-    await runBusy(fallback, async () => {
-      assertResult(await decide(sessionId))
-      await loadPlanning()
-    })
-  }
-
-  // Accept asks nothing: the buttons sit directly under the full diff, so the
-  // click is already the informed decision. Discard is destructive, so the UI
-  // confirms it first (a two-step button in the session review, the confirm
-  // dialog in the work item drawer).
-  const mergeSelectedSession = () =>
-    decideSelectedSession(t('tasks:useAgentQueue.couldntAcceptAgentsChanges'), (sessionId) =>
-      window.nexusAPI.mergeHarnessSessionWorkspace(projectId, sessionId)
-    )
-
-  /**
-   * Sends an agent's finished work back with a reason and a decision about the
-   * task. Unlike discard, the reason is recorded on the task, so whoever picks
-   * the work up next -- agent or human -- is told what was wrong with the last
-   * attempt instead of repeating it.
-   */
-  const rejectSelectedSession = (
-    reason: string,
-    disposition: HarnessTaskRejection['disposition'],
-    runAgainWith?: AgentRunChoice
-  ) =>
-    decideSelectedSession(t('tasks:useAgentQueue.couldntRejectAgentsChanges'), (sessionId) =>
-      window.nexusAPI.rejectHarnessSessionWorkspace(
-        projectId,
-        sessionId,
-        reason,
-        disposition,
-        runAgainWith
-      )
-    )
-
-  const discardSelectedSession = () =>
-    decideSelectedSession(t('tasks:useAgentQueue.couldntDiscardAgentsChanges'), (sessionId) =>
-      window.nexusAPI.discardHarnessSessionWorkspace(projectId, sessionId)
-    )
-
-  const commitSelectedSession = async (message: string) => {
-    if (!selectedHarnessSession?.workspace || !projectId) return false
-    return (
-      (await runBusy(t('tasks:useAgentQueue.couldntCommitAgentsChanges'), async () => {
-        const result = await window.nexusAPI.commitHarnessSessionWorkspace(
-          projectId,
-          selectedHarnessSession.id,
-          message
-        )
-        assertResult(result)
-        const diffResult = await window.nexusAPI.getHarnessSessionDiff(
-          projectId,
-          selectedHarnessSession.id
-        )
-        if (diffResult.ok) setSessionDiff(diffResult.value)
-        else setError(diffResult.error || t('tasks:useAgentQueue.changesWereCommittedBut'))
-        return true
-      })) ?? false
-    )
-  }
-
   /**
    * One pending reset at a time. Two copies in quick succession used to leave
    * the first item's timer running, so it cleared the second item's tick early.
@@ -370,7 +297,6 @@ export function useAgentQueue(
   return {
     executionLabel,
     runnableHarnessTasks,
-    workspaceSlotsFull,
     queueSummary,
     agentPillOf,
     queuePositionOf,
@@ -395,10 +321,6 @@ export function useAgentQueue(
     selectedHarnessSession,
     sessionDiff,
     sessionDiffLoading,
-    mergeSelectedSession,
-    rejectSelectedSession,
-    commitSelectedSession,
-    discardSelectedSession,
     handoffCopiedId,
     copyAgentHandoff,
     openAgentAttention,

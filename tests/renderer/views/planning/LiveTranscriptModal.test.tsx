@@ -19,8 +19,7 @@ describe('LiveTranscriptModal', () => {
       branchName: 'nexus/session/sess-test-1',
       worktreePath: 'C:\\nexus\\data\\workspaces\\sess-test-1',
       baseBranch: 'main',
-      baseCommit: 'commit-123',
-      slotId: 'slot-1'
+      baseCommit: 'commit-123'
     },
     title: 'Refactor Auth Module',
     provenance: 'embedded',

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { GitCommit, GitProjectState } from '@shared/nexus-api'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
-import { DriftOverview } from './DriftOverview'
 import { Button, Card, EmptyState, Section } from '../../ui'
 import { ChevronDown, ChevronRight, GitBranch, Icon } from '../../ui/icons'
 import { t } from '@shared/i18n'
@@ -55,8 +54,6 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
 
   return (
     <>
-      <DriftOverview projectId={id} />
-
       <Section
         title={t('projects:folderOverview.git')}
         actions={

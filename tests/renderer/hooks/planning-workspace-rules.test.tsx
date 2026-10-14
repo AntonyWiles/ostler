@@ -74,8 +74,7 @@ describe('planning workspace rules', () => {
       queued: 2,
       waiting: 1,
       review: 1,
-      sessions: 1,
-      capacity: { used: 0, maximum: 4 }
+      sessions: 1
     })
   })
 

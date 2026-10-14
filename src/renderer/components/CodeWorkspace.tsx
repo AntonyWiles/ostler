@@ -18,7 +18,6 @@ import {
 } from '../ui/icons'
 import type { CodeDirEntry } from '@shared/nexus-api'
 import { useStickToBottom } from '../hooks/useStickToBottom'
-import { HumanControlReconciliationWorkspace } from './HumanControlReconciliationWorkspace'
 import './CodeWorkspace.css'
 import { t } from '@shared/i18n'
 
@@ -32,7 +31,6 @@ interface CodeWorkspaceProps {
   roots: CodeWorkspaceRoot[]
   selectedRoot: CodeWorkspaceRoot | undefined
   onSelectRoot: (root: CodeWorkspaceRoot) => void
-  onExitReconciliation: () => void
 }
 
 const LANGUAGE_BY_EXTENSION: Record<string, string> = {
@@ -80,8 +78,7 @@ export function CodeWorkspace({
   projectId,
   roots,
   selectedRoot,
-  onSelectRoot,
-  onExitReconciliation
+  onSelectRoot
 }: CodeWorkspaceProps) {
   const monacoTheme = useMonacoTheme()
   const [currentPath, setCurrentPathState] = useState('')
@@ -201,16 +198,6 @@ export function CodeWorkspace({
         setFileError(result.error)
         return
       }
-      if (selectedRoot?.label === 'Human/control reconciliation') {
-        const marked = await window.nexusAPI.markHumanControlConflictResolved(
-          projectId,
-          selectedFile
-        )
-        if (!marked.ok) {
-          setFileError(marked.error)
-          return
-        }
-      }
       setOriginalContent(fileContent)
     } finally {
       setSaving(false)
@@ -239,7 +226,6 @@ export function CodeWorkspace({
 
   const dirty = fileContent !== originalContent
 
-  const reconciling = selectedRoot?.label === 'Human/control reconciliation'
   const segments = currentPath.split('/').filter(Boolean)
 
   return (
@@ -256,69 +242,60 @@ export function CodeWorkspace({
           }}
           options={roots.map((root) => ({ value: root.path, label: root.label }))}
         />
-        {!reconciling && (
-          <>
-            <IconButton
-              size="sm"
-              icon={ArrowLeft}
-              label={t('projects:codeWorkspace.back')}
-              onClick={goBack}
-              disabled={historyIndex === 0}
-            />
-            <IconButton
-              size="sm"
-              icon={ArrowRight}
-              label={t('projects:codeWorkspace.forward')}
-              onClick={goForward}
-              disabled={historyIndex >= pathHistory.length - 1}
-            />
-            <IconButton
-              size="sm"
-              icon={House}
-              label={t('projects:codeWorkspace.goTopLevelDirectory')}
-              onClick={() => navigateTo('')}
-              disabled={!rootPath}
-            />
-            <IconButton
-              size="sm"
-              icon={RefreshCw}
-              label={t('projects:codeWorkspace.refresh')}
-              onClick={refresh}
-              disabled={!rootPath}
-            />
-            <nav
-              className="code-workspace__breadcrumb"
-              aria-label={t('projects:codeWorkspace.folderPath')}
-            >
-              <button type="button" onClick={() => navigateTo('')} disabled={!currentPath}>
-                {selectedRoot?.label ?? 'root'}
-              </button>
-              {segments.map((segment, index) => {
-                const path = segments.slice(0, index + 1).join('/')
-                return (
-                  <span key={path}>
-                    <span aria-hidden="true">/</span>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo(path)}
-                      aria-current={index === segments.length - 1 ? 'location' : undefined}
-                    >
-                      {segment}
-                    </button>
-                  </span>
-                )
-              })}
-            </nav>
-          </>
-        )}
+        <IconButton
+          size="sm"
+          icon={ArrowLeft}
+          label={t('projects:codeWorkspace.back')}
+          onClick={goBack}
+          disabled={historyIndex === 0}
+        />
+        <IconButton
+          size="sm"
+          icon={ArrowRight}
+          label={t('projects:codeWorkspace.forward')}
+          onClick={goForward}
+          disabled={historyIndex >= pathHistory.length - 1}
+        />
+        <IconButton
+          size="sm"
+          icon={House}
+          label={t('projects:codeWorkspace.goTopLevelDirectory')}
+          onClick={() => navigateTo('')}
+          disabled={!rootPath}
+        />
+        <IconButton
+          size="sm"
+          icon={RefreshCw}
+          label={t('projects:codeWorkspace.refresh')}
+          onClick={refresh}
+          disabled={!rootPath}
+        />
+        <nav
+          className="code-workspace__breadcrumb"
+          aria-label={t('projects:codeWorkspace.folderPath')}
+        >
+          <button type="button" onClick={() => navigateTo('')} disabled={!currentPath}>
+            {selectedRoot?.label ?? 'root'}
+          </button>
+          {segments.map((segment, index) => {
+            const path = segments.slice(0, index + 1).join('/')
+            return (
+              <span key={path}>
+                <span aria-hidden="true">/</span>
+                <button
+                  type="button"
+                  onClick={() => navigateTo(path)}
+                  aria-current={index === segments.length - 1 ? 'location' : undefined}
+                >
+                  {segment}
+                </button>
+              </span>
+            )
+          })}
+        </nav>
       </div>
 
-      {reconciling ? (
-        <HumanControlReconciliationWorkspace
-          projectId={projectId}
-          onComplete={onExitReconciliation}
-        />
-      ) : !rootPath ? (
+      {!rootPath ? (
         <EmptyState
           icon={Folder}
           title={t('projects:codeWorkspace.noFolderShow')}

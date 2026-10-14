@@ -7,16 +7,9 @@ interface CodePanelProps {
   roots: CodeWorkspaceRoot[]
   selectedRoot: CodeWorkspaceRoot | null
   onSelectRoot: (root: CodeWorkspaceRoot) => void
-  onExitReconciliation: () => void
 }
 
-export function CodePanel({
-  projectId,
-  roots,
-  selectedRoot,
-  onSelectRoot,
-  onExitReconciliation
-}: CodePanelProps) {
+export function CodePanel({ projectId, roots, selectedRoot, onSelectRoot }: CodePanelProps) {
   const liveSelectedRoot =
     selectedRoot && roots.some((root) => root.path === selectedRoot.path) ? selectedRoot : roots[0]
   return (
@@ -25,7 +18,6 @@ export function CodePanel({
       roots={roots}
       selectedRoot={liveSelectedRoot}
       onSelectRoot={onSelectRoot}
-      onExitReconciliation={onExitReconciliation}
     />
   )
 }

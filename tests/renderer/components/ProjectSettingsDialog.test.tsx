@@ -100,8 +100,6 @@ describe('ProjectSettingsDialog › Agents › Conventions', () => {
           defaultProvider: '',
           defaultModel: '',
           defaultEffort: '',
-          autoQueueReadyWork: false,
-          autoAcceptNoChangeSessions: false,
           autoArchiveDoneAfterDays: 0
         }
       }),

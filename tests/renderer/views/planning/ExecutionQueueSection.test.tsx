@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExecutionQueueSection } from '@renderer/views/planning/ExecutionQueueSection'
 import type { HarnessProjectState, HarnessSession, HarnessTask } from '@shared/nexus-api'
@@ -13,7 +13,6 @@ function task(id: string, title: string, status: HarnessTask['status']): Harness
     details: '',
     status,
     priority: 'medium',
-    reservedBy: null,
     claimedBy: null,
     createdAt: Date.now(),
     planningWorkItemId: null
@@ -46,13 +45,9 @@ function harnessState(
     hasHarness: true,
     activeSessions: sessions,
     reviewSessions: reviews,
-    workspaceCapacity: { used: 0, maximum: 4 },
     taskQueue: tasks,
-    filePresence: [],
     questions: [],
-    watcherRunning: true,
-    snapshots: [],
-    recoveryRecords: []
+    watcherRunning: true
   } as unknown as HarnessProjectState
 }
 
@@ -74,7 +69,6 @@ function renderQueue(
       harnessState={harnessState(tasks, extra.sessions, extra.reviews)}
       reviewSessions={extra.reviews ?? []}
       runnableHarnessTasks={tasks.filter((t) => t.status === 'pending')}
-      workspaceSlotsFull={false}
       planningWorkItems={[]}
       planningMilestones={[]}
       harnessBusy={false}
@@ -190,27 +184,30 @@ describe('ExecutionQueueSection transcript access', () => {
 })
 
 describe('ExecutionQueueSection row actions', () => {
-  it('puts Force release under Emergency in the row menu, asking first', async () => {
-    const running = {
-      ...task('t9', 'Work underway', 'claimed'),
-      claimedBy: 'sess-1'
+  it("says when the agent's copy could not be made, with the reason on hover", () => {
+    const queued = {
+      ...task('t9', 'Work waiting', 'pending'),
+      copy: {
+        state: 'failed',
+        baseBranch: 'main',
+        baseCommit: 'abc',
+        branchName: 'nexus/t9-work-waiting',
+        worktreePath: 'C:/copies/t9',
+        hasWork: false,
+        preparedAt: '2026-01-01T00:00:00.000Z',
+        failure: 'disk full'
+      }
     } as HarnessTask
-    const forceReleaseHarnessTask = vi.fn(async (_projectId: string, _taskId: string) => ({
-      ok: true as const,
-      value: running
-    }))
     installNexusApi({
-      getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' }),
-      forceReleaseHarnessTask
+      getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
     })
     render(
       <ConfirmProvider>
         <ExecutionQueueSection
           id="p1"
-          harnessState={harnessState([running], [session('sess-1', 'Agent one')])}
+          harnessState={harnessState([queued], [])}
           reviewSessions={[]}
           runnableHarnessTasks={[]}
-          workspaceSlotsFull={false}
           planningWorkItems={[]}
           planningMilestones={[]}
           harnessBusy={false}
@@ -229,15 +226,10 @@ describe('ExecutionQueueSection row actions', () => {
       </ConfirmProvider>
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'More actions for Work underway' }))
-    const emergency = screen.getByRole('group', { name: 'Emergency' })
-    fireEvent.click(within(emergency).getByRole('menuitem', { name: /Force release/ }))
-    const dialog = await screen.findByRole('alertdialog', {
-      name: 'Force release "Work underway"?'
-    })
-    expect(forceReleaseHarnessTask).not.toHaveBeenCalled()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Force release' }))
-    await waitFor(() => expect(forceReleaseHarnessTask).toHaveBeenCalledWith('p1', 't9'))
+    expect(screen.getByText("Couldn't make the agent's copy. It will try again.")).toHaveAttribute(
+      'title',
+      'disk full'
+    )
   })
 
   it('reorders queued runs with named buttons the keyboard can reach', () => {
@@ -252,7 +244,6 @@ describe('ExecutionQueueSection row actions', () => {
         harnessState={harnessState(queued)}
         reviewSessions={[]}
         runnableHarnessTasks={queued}
-        workspaceSlotsFull={false}
         planningWorkItems={[]}
         planningMilestones={[]}
         harnessBusy={false}
@@ -299,8 +290,6 @@ describe('ExecutionQueueSection run models (D42)', () => {
           defaultProvider: 'anthropic',
           defaultModel: 'claude-opus-5-5',
           defaultEffort: '',
-          autoQueueReadyWork: false,
-          autoAcceptNoChangeSessions: false,
           autoArchiveDoneAfterDays: 0
         }
       })
@@ -312,8 +301,7 @@ describe('ExecutionQueueSection run models (D42)', () => {
           id="p1"
           harnessState={harnessState(tasks, sessions)}
           reviewSessions={[]}
-          runnableHarnessTasks={tasks.filter((t) => t.status === 'pending' && !t.reservedBy)}
-          workspaceSlotsFull={false}
+          runnableHarnessTasks={tasks.filter((t) => t.status === 'pending')}
           planningWorkItems={[]}
           planningMilestones={[]}
           harnessBusy={false}

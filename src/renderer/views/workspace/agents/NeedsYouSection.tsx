@@ -1,18 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import type { HarnessSession, HarnessSessionDiff, HarnessTask } from '@shared/nexus-api'
+import { useState, type ReactNode } from 'react'
+import type { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { runCanRunAgain, sessionOwnsTask } from '@shared/agent-run-state'
 import { DiffStat } from '../../../components/DiffPatch'
-import { Button, useConfirm } from '../../../ui'
+import { Button } from '../../../ui'
 import { RejectWorkForm } from '../../planning/RejectWorkForm'
+import { useTaskReview } from './useTaskReview'
 import { t } from '@shared/i18n'
 
 type RunAction = (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
 
 /**
- * The Agents view's first section (P7.2): what is waiting on you. Agent
- * questions, answered inline (`questions`), then every finished run waiting
- * for review with its diff summary and the three verdicts: Accept changes,
- * Discard changes, and Reject with a reason. Review… opens the full dialog.
+ * The Agents view's "Ready for you to review" (simplify pass §7): agent
+ * questions, answered inline (`questions`), then every finished task with its
+ * changes and the verdicts: Apply (or "Nothing changed: Close"), Send back
+ * with a reason, and Discard. Review… opens the full dialog.
  */
 export function NeedsYouSection({
   projectId,
@@ -82,53 +83,19 @@ function ReviewRow({
   runHarnessAction: RunAction
   openSessionReview: (sessionId: string) => void
 }) {
-  const confirm = useConfirm()
-  const [diff, setDiff] = useState<HarnessSessionDiff | null>(null)
-  const [diffError, setDiffError] = useState(false)
-  const [rejecting, setRejecting] = useState<'reject' | 'runAgain' | null>(null)
-
-  useEffect(() => {
-    if (!session.workspace) return
-    let cancelled = false
-    void window.nexusAPI.getHarnessSessionDiff(projectId, session.id).then((result) => {
-      if (cancelled) return
-      if (result.ok) setDiff(result.value)
-      else setDiffError(true)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [projectId, session.id, session.workspace])
-
-  const acceptReady = diff?.mergeReadiness === 'ready' || diff?.mergeReadiness === 'no_changes'
-  const discardSummary = diff
-    ? diff.filesChanged === 0
-      ? t('agents:needsYouSection.agentMadeNoChanges')
-      : t('agents:needsYouSection.changedFilesWillPermanently', { count: diff.filesChanged })
-    : t('agents:needsYouSection.lookChangesBeforeDiscard')
-
-  const discard = async () => {
-    const ok = await confirm({
-      title: t('agents:needsYouSection.discardChanges2', { sessionTitle: session.title }),
-      body: t('agents:needsYouSection.agentWorkspaceFreedNext', { discardSummary }),
-      confirmLabel: t('agents:needsYouSection.discardChanges'),
-      tone: 'danger'
-    })
-    if (ok) {
-      void runHarnessAction(() =>
-        window.nexusAPI.discardHarnessSessionWorkspace(projectId, session.id)
-      )
-    }
-  }
+  const [sendingBack, setSendingBack] = useState<'sendBack' | 'runAgain' | null>(null)
+  const { diff, diffError, nothingChanged, apply, discard } = useTaskReview({
+    projectId,
+    session,
+    runHarnessAction
+  })
 
   return (
     <li className="agents-list__row agents-review">
       <div className="agents-review__top">
         <div className="agents-list__text">
           <strong>{session.title}</strong>
-          <small>
-            {session.statusNote || t('agents:needsYouSection.finishedAcceptDiscardChanges')}
-          </small>
+          <small>{session.statusNote || t('agents:needsYouSection.finished')}</small>
           <small className="agents-review__diff">
             {!session.workspace ? (
               t('agents:needsYouSection.noAgentWorkspace')
@@ -139,7 +106,6 @@ function ReviewRow({
                 <>
                   {t('agents:needsYouSection.filesChanged', { count: diff.filesChanged })}{' '}
                   <DiffStat insertions={diff.insertions} deletions={diff.deletions} />
-                  {diff.mergeReadiness === 'needs_commit' && ` · ${diff.mergeReadinessReason}`}
                 </>
               )
             ) : diffError ? (
@@ -148,6 +114,14 @@ function ReviewRow({
               t('agents:needsYouSection.readingChanges')
             )}
           </small>
+          {diff?.versionChanged && (
+            <small>
+              {t('agents:needsYouSection.versionChangedNote', {
+                task: diff.taskVersion,
+                folder: diff.folderVersion
+              })}
+            </small>
+          )}
         </div>
         <div className="agents-review__actions">
           <Button size="sm" variant="ghost" onClick={() => openSessionReview(session.id)}>
@@ -155,73 +129,77 @@ function ReviewRow({
           </Button>
           {session.workspace && (
             <>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                aria-expanded={rejecting === 'reject'}
-                onClick={() => setRejecting((open) => (open === 'reject' ? null : 'reject'))}
-              >
-                {rejecting === 'reject'
-                  ? t('agents:needsYouSection.cancelRejection')
-                  : t('agents:needsYouSection.reject')}
-              </Button>
+              {!nothingChanged && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  aria-expanded={sendingBack === 'sendBack'}
+                  onClick={() =>
+                    setSendingBack((open) => (open === 'sendBack' ? null : 'sendBack'))
+                  }
+                >
+                  {sendingBack === 'sendBack'
+                    ? t('agents:taskReview.cancelSendBack')
+                    : t('agents:taskReview.sendBack')}
+                </Button>
+              )}
               {runCanRunAgain(session, task) && (
                 <Button
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  aria-expanded={rejecting === 'runAgain'}
+                  aria-expanded={sendingBack === 'runAgain'}
                   title={t('agents:runModel.runAgainWithHint')}
-                  onClick={() => setRejecting((open) => (open === 'runAgain' ? null : 'runAgain'))}
+                  onClick={() =>
+                    setSendingBack((open) => (open === 'runAgain' ? null : 'runAgain'))
+                  }
                 >
                   {t('agents:runModel.runAgainWith')}
                 </Button>
               )}
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => void discard()}>
-                {t('agents:needsYouSection.discardChanges')}
-              </Button>
+              {!nothingChanged && (
+                <Button size="sm" variant="danger" disabled={busy} onClick={() => void discard()}>
+                  {t('agents:taskReview.discard')}
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="primary"
-                disabled={busy || !acceptReady}
+                disabled={busy || !diff}
                 title={
-                  acceptReady
-                    ? t('agents:needsYouSection.addTheseChangesCopy')
-                    : diff?.mergeReadinessReason || t('agents:needsYouSection.readingChangesFirst')
+                  nothingChanged
+                    ? t('agents:taskReview.closeNothingChangedHint')
+                    : t('agents:taskReview.applyHint')
                 }
-                onClick={() =>
-                  void runHarnessAction(() =>
-                    window.nexusAPI.mergeHarnessSessionWorkspace(projectId, session.id)
-                  )
-                }
+                onClick={() => void apply()}
               >
-                {diff?.mergeReadiness === 'no_changes'
-                  ? t('agents:needsYouSection.acceptNoChanges')
-                  : t('agents:needsYouSection.acceptChanges')}
+                {nothingChanged
+                  ? t('agents:taskReview.closeNothingChanged')
+                  : t('agents:taskReview.apply')}
               </Button>
             </>
           )}
         </div>
       </div>
-      {rejecting && (
+      {sendingBack && (
         <RejectWorkForm
-          key={rejecting}
+          key={sendingBack}
           projectId={projectId}
           busy={busy}
-          runAgain={rejecting === 'runAgain'}
+          runAgain={sendingBack === 'runAgain'}
           initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
           onReject={(reason, disposition, runAgainWith) =>
             void runHarnessAction(() =>
-              window.nexusAPI.rejectHarnessSessionWorkspace(
+              window.nexusAPI.sendBackHarnessTaskWork(
                 projectId,
                 session.id,
                 reason,
                 disposition,
                 runAgainWith
               )
-            ).then((rejected) => {
-              if (rejected) setRejecting(null)
+            ).then((sent) => {
+              if (sent) setSendingBack(null)
             })
           }
         />

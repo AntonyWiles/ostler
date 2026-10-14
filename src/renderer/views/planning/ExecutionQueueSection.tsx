@@ -49,6 +49,7 @@ import { RunModelPicker, runModelLine } from './RunModelPicker'
 import { useAgentModelSettings } from '../../hooks/planning/useAgentModelSettings'
 import type { AgentRunChoice } from '@shared/agent-model'
 import './AgentsView.css'
+import { stopAgent } from '../workspace/agents/stop-agent'
 import { t } from '@shared/i18n'
 
 const PRIORITY_OPTIONS = [
@@ -83,7 +84,6 @@ interface ExecutionQueueSectionProps {
   harnessState: HarnessProjectState
   reviewSessions: HarnessSession[]
   runnableHarnessTasks: HarnessTask[]
-  workspaceSlotsFull: boolean
   planningWorkItems: PlanningWorkItem[]
   planningMilestones: PlanningMilestone[]
   harnessBusy: boolean
@@ -112,7 +112,6 @@ export function ExecutionQueueSection({
   harnessState,
   reviewSessions,
   runnableHarnessTasks,
-  workspaceSlotsFull,
   planningWorkItems,
   planningMilestones,
   harnessBusy,
@@ -279,19 +278,6 @@ export function ExecutionQueueSection({
         )
       : filteredHarnessTasks
 
-  const forceRelease = async (task: HarnessTask) => {
-    const ok = await confirm({
-      title: t('agents:executionQueueSection.forceRelease', { taskTitle: task.title }),
-      body: t('agents:executionQueueSection.agentStopsOwningTask'),
-      confirmLabel: t('agents:executionQueueSection.forceRelease2'),
-      tone: 'danger'
-    })
-    if (!ok) return
-    void runHarnessAction(() => window.nexusAPI.forceReleaseHarnessTask(id, task.id))
-  }
-
-  const slotsFullReason = t('agents:executionQueueSection.acceptDiscardChangesFinished')
-
   return (
     <section
       className="agents-section agents-queue"
@@ -424,11 +410,11 @@ export function ExecutionQueueSection({
             )
             // The actions follow the task's own status, as before; only the
             // words come from the run state.
-            const queued = task.status === 'pending' && !task.reservedBy
+            // A task whose copy is still being made shows "Getting ready" (§2.1).
+            const queued = task.status === 'pending' && task.copy?.state !== 'preparing'
             const first = queued && queuePosition === 0
             const last = queuePosition === runnableHarnessTasks.length - 1
-            const running =
-              (task.status === 'pending' && !!task.reservedBy) || task.status === 'claimed'
+            const running = task.status === 'claimed'
             const modelLine =
               stage === 'cancelled' || stage === 'accepted'
                 ? null
@@ -438,10 +424,8 @@ export function ExecutionQueueSection({
             if (first) {
               menuEntries.push({
                 label: t('agents:executionQueueSection.runBuiltAgent'),
-                hint: workspaceSlotsFull
-                  ? slotsFullReason
-                  : t('agents:executionQueueSection.runsTaskBuiltAgent'),
-                disabled: harnessBusy || workspaceSlotsFull,
+                hint: t('agents:executionQueueSection.runsTaskBuiltAgent'),
+                disabled: harnessBusy,
                 onSelect: () => void startEmbeddedSession(task.id)
               })
             }
@@ -487,19 +471,19 @@ export function ExecutionQueueSection({
                 }
               )
             }
-            if (running) {
+            if (running && session) {
               menuEntries.push({
-                type: 'group',
-                label: t('agents:executionQueueSection.emergency'),
-                items: [
-                  {
-                    label: t('agents:executionQueueSection.forceRelease2'),
-                    tone: 'danger',
-                    hint: t('agents:executionQueueSection.onlyIfAgentStuck'),
-                    disabled: harnessBusy,
-                    onSelect: () => void forceRelease(task)
-                  }
-                ]
+                label: t('agents:stopAgent.stop'),
+                tone: 'danger',
+                hint: t('agents:stopAgent.body'),
+                disabled: harnessBusy,
+                onSelect: () =>
+                  void stopAgent({
+                    projectId: id,
+                    session: { id: session.id, title: task.title },
+                    confirm,
+                    runHarnessAction
+                  })
               })
             }
 
@@ -586,12 +570,11 @@ export function ExecutionQueueSection({
                       <span>{t('agents:executionQueueSection.oneOffAgentRun')}</span>
                     )}
                     {stage === 'starting' && (
-                      <span>
-                        {session?.title
-                          ? t('agents:executionQueueSection.namedWaitingToConnect', {
-                              agent: session.title
-                            })
-                          : t('agents:executionQueueSection.agentWaitingToConnect')}
+                      <span>{t('agents:executionQueueSection.copyGettingReady')}</span>
+                    )}
+                    {task.status === 'pending' && task.copy?.state === 'failed' && (
+                      <span title={task.copy.failure}>
+                        {t('agents:executionQueueSection.copyFailed')}
                       </span>
                     )}
                     {(stage === 'running' || stage === 'waitingForYou') && (
@@ -689,12 +672,8 @@ export function ExecutionQueueSection({
                       variant="primary"
                       size="sm"
                       icon={Play}
-                      disabled={harnessBusy || workspaceSlotsFull}
-                      title={
-                        workspaceSlotsFull
-                          ? slotsFullReason
-                          : t('agents:executionQueueSection.startsConnectedAgentRun')
-                      }
+                      disabled={harnessBusy}
+                      title={t('agents:executionQueueSection.startsConnectedAgentRun')}
                       onClick={() => void startSandboxedSession()}
                     >
                       {startingSession
@@ -702,15 +681,18 @@ export function ExecutionQueueSection({
                         : t('agents:executionQueueSection.startTask')}
                     </Button>
                   )}
-                  {stage === 'starting' && session && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void resumeSessionPrompt(session)}
-                    >
-                      {t('agents:executionQueueSection.showPromptAgain')}
-                    </Button>
-                  )}
+                  {running &&
+                    session?.provenance !== 'embedded' &&
+                    session &&
+                    !session.lastSeenAt && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void resumeSessionPrompt(session)}
+                      >
+                        {t('agents:executionQueueSection.showPromptAgain')}
+                      </Button>
+                    )}
                   {/* Reviewing a finished run was the only way in; the reader
                       needs it most while the agent is still working. */}
                   {session && openSessionTranscript && stage !== 'cancelled' && (

@@ -85,6 +85,22 @@ export function AdvancedSection() {
         </SettingsGroup>
       )}
 
+      {features.agents && (
+        <SettingsGroup
+          title={t('settings:advancedSection.versionHistory')}
+          description={t('settings:advancedSection.versionHistoryDescription')}
+        >
+          <Switch
+            label={t('settings:advancedSection.manageHistoryMyself')}
+            hint={t('settings:advancedSection.manageHistoryMyselfHint')}
+            checked={!config.history.saveMyEdits}
+            onChange={(event) =>
+              void saveConfig({ history: { saveMyEdits: !event.target.checked } })
+            }
+          />
+        </SettingsGroup>
+      )}
+
       <SettingsGroup title={t('settings:advancedSection.developer')}>
         <p className="nexus-settings-text">
           <Trans

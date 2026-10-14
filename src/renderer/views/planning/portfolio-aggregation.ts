@@ -38,8 +38,6 @@ export interface PortfolioProjectSummary {
   blockedCount: number
   activeSessions: number
   reviewSessions: number
-  capacityUsed: number
-  capacityMaximum: number
   risks: PortfolioRiskFlag[]
   readiness: { pass: number; warning: number; fail: number }
 }
@@ -47,8 +45,6 @@ export interface PortfolioProjectSummary {
 export interface PortfolioSummary {
   projects: PortfolioProjectSummary[]
   activeSessions: number
-  capacityUsed: number
-  capacityMaximum: number
   risks: number
 }
 
@@ -118,8 +114,6 @@ export function aggregatePortfolio(inputs: PortfolioProjectInput[]): PortfolioSu
       blockedCount: input.workItems.filter((item) => item.status === 'blocked').length,
       activeSessions: harness?.activeSessions.length ?? 0,
       reviewSessions: harness?.reviewSessions.length ?? 0,
-      capacityUsed: harness?.workspaceCapacity.used ?? 0,
-      capacityMaximum: harness?.workspaceCapacity.maximum ?? 0,
       risks: derivePortfolioRisks(input),
       readiness
     }
@@ -127,8 +121,6 @@ export function aggregatePortfolio(inputs: PortfolioProjectInput[]): PortfolioSu
   return {
     projects,
     activeSessions: projects.reduce((sum, project) => sum + project.activeSessions, 0),
-    capacityUsed: projects.reduce((sum, project) => sum + project.capacityUsed, 0),
-    capacityMaximum: projects.reduce((sum, project) => sum + project.capacityMaximum, 0),
     risks: projects.reduce((sum, project) => sum + project.risks.length, 0)
   }
 }

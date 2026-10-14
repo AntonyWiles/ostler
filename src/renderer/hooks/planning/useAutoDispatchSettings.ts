@@ -85,18 +85,9 @@ export function useAutoDispatchSettings(
       true
     )
 
-  /** Queue Ready work automatically, so nothing waits on a human pressing Queue. */
-  const setAutoQueueReadyWork = (enabled: boolean) =>
-    update(
-      t('tasks:useAutoDispatchSettings.couldntChangeQueueReady'),
-      { autoQueueReadyWork: enabled },
-      false
-    )
-
   return {
     autoDispatch,
     setAutoDispatchEnabled,
-    setAutoDispatchConcurrency,
-    setAutoQueueReadyWork
+    setAutoDispatchConcurrency
   }
 }

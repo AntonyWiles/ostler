@@ -46,7 +46,8 @@ describe('navigation registry', () => {
         'milestones',
         'library',
         'decisions',
-        'files'
+        'files',
+        'history'
       ],
       ['home', 'inbox', 'my-work', 'settings']
     ],
@@ -61,7 +62,8 @@ describe('navigation registry', () => {
         'milestones',
         'library',
         'decisions',
-        'files'
+        'files',
+        'history'
       ],
       ['home', 'inbox', 'my-work', 'settings']
     ],
@@ -77,6 +79,7 @@ describe('navigation registry', () => {
         'library',
         'decisions',
         'files',
+        'history',
         'agents'
       ],
       ['home', 'inbox', 'my-work', 'agents', 'settings']
@@ -93,6 +96,7 @@ describe('navigation registry', () => {
         'library',
         'decisions',
         'files',
+        'history',
         'agents'
       ],
       ['home', 'inbox', 'my-work', 'agents', 'settings']

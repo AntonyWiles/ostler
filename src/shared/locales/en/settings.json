@@ -177,7 +177,11 @@
     "resumeFileActivity": "Resume file activity for {{projectName}}",
     "developerLogs": "In development builds, every AI call {{brand}} makes, including the built-in agent's (opencode), is written in full to <code>{{aiLog}}</code> in the source folder. Released builds never write it. Errors always go to <code>{{mainLog}}</code> in {{brand}}'s data folder, and Settings › About › Copy diagnostics copies a redacted summary to share.",
     "lastChange": "Last change {{when}}",
-    "lastChange_comment": "{{when}} is a relative time: “5 minutes ago”, “yesterday”."
+    "lastChange_comment": "{{when}} is a relative time: “5 minutes ago”, “yesterday”.",
+    "versionHistory": "Version history",
+    "versionHistoryDescription": "Before {{brand}} changes your project folder, it saves your edits as a \"Your edits\" entry in History, so nothing is lost.",
+    "manageHistoryMyself": "I manage version history myself",
+    "manageHistoryMyselfHint": "{{brand}} stops saving \"Your edits\" entries, and asks before touching a file with unsaved edits instead."
   },
   "dataSection": {
     "storage": "Storage",
@@ -191,7 +195,23 @@
     "fileGitAgentActivity": "File, Git and agent activity older than 30 days is deleted for good. Your tasks, Library and decisions are kept.",
     "deleteOldActivity2": "Delete old activity",
     "deletedOldActivityRecords": "Deleted {{deletedCount}} old activity records",
-    "couldntDeleteOldActivity": "Couldn't delete old activity"
+    "couldntDeleteOldActivity": "Couldn't delete old activity",
+    "agentCopiesAndHistory": "Agents' copies and history",
+    "agentCopiesAndHistoryDescription": "Each task's agent works in its own copy of the project. Restore points and discarded work are kept for a while so you can undo or bring them back.",
+    "agentCopies": "Agent copies",
+    "copiesSize_one": "{{count}} copy, {{size}}",
+    "copiesSize_other": "{{count}} copies, {{size}}",
+    "restorePoints": "Restore points",
+    "discardedWork": "Discarded work kept",
+    "keepRestorePointsFor": "Keep restore points and discarded work for",
+    "days": "days",
+    "keepRestorePointsHint": "After this they are removed. Entries in History stay.",
+    "oldAgentFiles": "Files from the old agent setup: {{size}}",
+    "remove": "Remove",
+    "removeOldAgentFilesTitle": "Remove the files from the old agent setup?",
+    "removeOldAgentFilesBody": "Their agent work has already moved to the new copies. Remove them once you are happy nothing is missing.",
+    "oldAgentFilesRemoved": "Old agent files removed",
+    "couldntRemoveOldAgentFiles": "Couldn't remove the old agent files"
   },
   "importGroup": {
     "import": "Import",

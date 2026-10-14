@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import type {
-  HarnessControlExport,
   ProjectRemovalArchive,
   ProjectRemovalInventory,
   ProjectRemovalPurge,
@@ -19,8 +18,8 @@ import { Trans } from '../../i18n/Trans'
 
 /**
  * Guided removal. Removing a project destroys more than the config entry -
- * planning records, event history, transcripts, AI drafts, and the private
- * repository holding every agent commit - and a confirm() box could neither
+ * planning records, event history, transcripts, AI drafts and the agents'
+ * copies - and a confirm() box could neither
  * show what was at stake nor offer a way to keep it.
  *
  * The steps are deliberately separate and each one is optional except the
@@ -28,19 +27,13 @@ import { Trans } from '../../i18n/Trans'
  * someone who only wanted to look can close the dialog at any point without
  * having changed anything.
  */
-type Step = 'review' | 'agent-work' | 'archive' | 'confirm' | 'done'
+type Step = 'review' | 'archive' | 'confirm' | 'done'
 
 const ALL_STEPS: { id: Step; label: string }[] = [
   {
     id: 'review',
     get label() {
       return t('projects:projectRemovalWizard.whatNexusHolds')
-    }
-  },
-  {
-    id: 'agent-work',
-    get label() {
-      return t('projects:projectRemovalWizard.agentCommits')
     }
   },
   {
@@ -70,14 +63,12 @@ export function ProjectRemovalWizard({
   const [inventory, setInventory] = useState<ProjectRemovalInventory | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [controlExport, setControlExport] = useState<HarnessControlExport | null>(null)
   const [archive, setArchive] = useState<ProjectRemovalArchive | null>(null)
   const [purge, setPurge] = useState<ProjectRemovalPurge | null>(null)
   const [confirmText, setConfirmText] = useState('')
-  // A project with no folder has no checkout to copy agent work into, and its
-  // archive goes wherever the human chooses (D4).
+  // A project with no folder has its archive go wherever the human chooses (D4).
   const folder = projectFolder(project)
-  const STEPS = folder === null ? ALL_STEPS.filter((entry) => entry.id !== 'agent-work') : ALL_STEPS
+  const STEPS = ALL_STEPS
 
   const loadInventory = async () => {
     const result = await window.nexusAPI.getProjectRemovalInventory(project.id)
@@ -94,22 +85,15 @@ export function ProjectRemovalWizard({
   }, [project.id])
 
   /**
-   * Ends one open session from here. A session left open when Nexus last
-   * closed has no process behind it but still blocks removal, and until now
-   * the only cure was finding it on a board that does not list it.
+   * Stops one open session from here. A session left open when Nexus last
+   * closed has no process behind it but still blocks removal, and the board
+   * may not list it.
    */
-  const endSession = async (sessionId: string, running: boolean) => {
+  const endSession = async (sessionId: string) => {
     setBusy(true)
     setError(null)
     try {
-      if (running) {
-        const stop = await window.nexusAPI.stopEmbeddedHarnessSession(project.id, sessionId)
-        if (!stop.ok) {
-          setError(stop.error)
-          return
-        }
-      }
-      const result = await window.nexusAPI.forceEndHarnessSession(project.id, sessionId)
+      const result = await window.nexusAPI.stopHarnessSession(project.id, sessionId)
       if (!result.ok) {
         setError(result.error)
         return
@@ -137,13 +121,6 @@ export function ProjectRemovalWizard({
     }
   }
 
-  const exportAgentWork = async () => {
-    const value = await run<HarnessControlExport>(() =>
-      window.nexusAPI.exportHarnessControlToCheckout(project.id)
-    )
-    if (value) setControlExport(value)
-  }
-
   const writeArchive = async () => {
     const value = await run<ProjectRemovalArchive>(() =>
       window.nexusAPI.archiveProjectData(project.id)
@@ -160,8 +137,6 @@ export function ProjectRemovalWizard({
     }
   }
 
-  const unexported = inventory?.unexportedCommits ?? 0
-  const agentWorkHandled = unexported === 0 || controlExport !== null
   const stepIndex = STEPS.findIndex((entry) => entry.id === step)
 
   const footer =
@@ -279,28 +254,8 @@ export function ProjectRemovalWizard({
                     </dd>
                   </div>
                   <div>
-                    <dt>{t('projects:projectRemovalWizard.agentCommitsHeldNexus')}</dt>
-                    <dd>
-                      {unexported > 0
-                        ? t('projects:projectRemovalWizard.commitsCheckoutDoesNot', {
-                            count: unexported
-                          })
-                        : t('projects:projectRemovalWizard.noneCheckoutDoesNot')}
-                    </dd>
-                  </div>
-                  <div>
                     <dt>{t('projects:projectRemovalWizard.agentSessionBranches')}</dt>
                     <dd>{inventory.sessionBranches.length}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('projects:projectRemovalWizard.privateControlRepository')}</dt>
-                    <dd>
-                      {inventory.controlPath ? (
-                        <code>{inventory.controlPath}</code>
-                      ) : (
-                        t('projects:projectRemovalWizard.none')
-                      )}
-                    </dd>
                   </div>
                   <div>
                     <dt>{t('projects:projectRemovalWizard.library')}</dt>
@@ -372,7 +327,7 @@ export function ProjectRemovalWizard({
                             variant="secondary"
                             size="sm"
                             disabled={busy}
-                            onClick={() => void endSession(session.id, session.running)}
+                            onClick={() => void endSession(session.id)}
                           >
                             {session.running
                               ? t('projects:projectRemovalWizard.stopAgent')
@@ -393,61 +348,6 @@ export function ProjectRemovalWizard({
               </>
             )}
           </>
-        )}
-
-        {step === 'agent-work' && (
-          <section className="dialog-section">
-            <h3 className="dialog-section__title">
-              {t('projects:projectRemovalWizard.agentCommits')}
-            </h3>
-            {unexported === 0 ? (
-              <p className="removal-wizard__text">
-                {t('projects:projectRemovalWizard.nothingExportCheckoutAlready')}
-              </p>
-            ) : (
-              <>
-                <p className="removal-wizard__text">
-                  <Trans
-                    i18nKey="projects:projectRemovalWizard.commitsOnlyInside"
-                    count={unexported}
-                    values={{ count: unexported, folder }}
-                    components={{ code: <code /> }}
-                  />
-                </p>
-                <div>
-                  <Button
-                    variant="primary"
-                    loading={busy}
-                    disabled={busy || controlExport !== null}
-                    onClick={() => void exportAgentWork()}
-                  >
-                    {controlExport
-                      ? t('projects:projectRemovalWizard.copied')
-                      : busy
-                        ? t('projects:projectRemovalWizard.copying')
-                        : t('projects:projectRemovalWizard.copyIntoMyCheckout')}
-                  </Button>
-                </div>
-              </>
-            )}
-            {controlExport && (
-              <InlineAlert tone="success">
-                <p className="removal-wizard__text">
-                  <Trans
-                    i18nKey="projects:projectRemovalWizard.createdBranch"
-                    count={controlExport.ahead}
-                    values={{
-                      count: controlExport.ahead,
-                      branch: controlExport.branchName,
-                      target: controlExport.humanBranch
-                    }}
-                    components={{ code: <code /> }}
-                  />
-                </p>
-                <code className="removal-wizard__command">{controlExport.mergeCommand}</code>
-              </InlineAlert>
-            )}
-          </section>
         )}
 
         {step === 'archive' && (
@@ -546,15 +446,7 @@ export function ProjectRemovalWizard({
                       count: inventory?.totalRows ?? 0
                     })}
               </li>
-              <li>
-                {controlExport
-                  ? t('projects:projectRemovalWizard.controlRepositoryCopied')
-                  : unexported > 0
-                    ? t('projects:projectRemovalWizard.controlRepositoryUncopied', {
-                        count: unexported
-                      })
-                    : t('projects:projectRemovalWizard.nexussPrivateControlRepository')}
-              </li>
+              <li>{t('projects:projectRemovalWizard.agentCopiesRemoved')}</li>
               <li>{t('projects:projectRemovalWizard.allAiDraftsAdvisories')}</li>
               {inventory?.libraryDir && (
                 <li>
@@ -581,11 +473,6 @@ export function ProjectRemovalWizard({
               <p className="removal-wizard__text">
                 {t('projects:projectRemovalWizard.projectFilesGitRepository')}
               </p>
-            )}
-            {!agentWorkHandled && (
-              <InlineAlert tone="danger">
-                {t('projects:projectRemovalWizard.commitsAgentWorkWill', { count: unexported })}
-              </InlineAlert>
             )}
             {!archive && (inventory?.totalRows ?? 0) > 0 && (
               <InlineAlert tone="warning">
@@ -622,15 +509,6 @@ export function ProjectRemovalWizard({
                 <Trans
                   i18nKey="projects:projectRemovalWizard.recordsAt"
                   values={{ folder: archive.archivePath }}
-                  components={{ code: <code /> }}
-                />
-              </p>
-            )}
-            {controlExport && (
-              <p className="removal-wizard__text">
-                <Trans
-                  i18nKey="projects:projectRemovalWizard.agentWorkOnBranch"
-                  values={{ branch: controlExport.branchName }}
                   components={{ code: <code /> }}
                 />
               </p>

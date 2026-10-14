@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { DatabaseStats } from '@shared/nexus-api'
+import type { AgentStorageUsage, DatabaseStats } from '@shared/nexus-api'
 import { formatBytes } from '../../../utils/format'
 import { Button, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'
-import { SettingsGroup, useSettings } from '../settings-form'
+import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
+import { useFeatures } from '../../../navigation/features'
 import { ImportGroup } from './ImportGroup'
 import { t } from '@shared/i18n'
 
 /** Settings › Data: how much is stored, pruning old activity, imports (P6.1) and backups (P1.1). */
 export function DataSection() {
   const { config, saveConfig } = useSettings()
+  const features = useFeatures()
   const confirm = useConfirm()
   const { toast } = useToast()
   const [stats, setStats] = useState<DatabaseStats | null>(null)
@@ -79,9 +81,101 @@ export function DataSection() {
           />
         </dl>
       </SettingsGroup>
+      {features.agents && <AgentStorageGroup />}
       <ImportGroup />
       <BackupsSection config={config} saveConfig={saveConfig} />
     </>
+  )
+}
+
+/**
+ * Space the agents' copies and kept history use, how long restore points and
+ * discarded work are kept, and the files kept from the old agent setup
+ * (simplify pass §3.5, §6).
+ */
+function AgentStorageGroup() {
+  const { config, saveConfig } = useSettings()
+  const confirm = useConfirm()
+  const { toast } = useToast()
+  const [usage, setUsage] = useState<AgentStorageUsage | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    const result = await window.nexusAPI.getAgentStorage()
+    if (result.ok) setUsage(result.value)
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const removeLegacy = async () => {
+    const ok = await confirm({
+      title: t('settings:dataSection.removeOldAgentFilesTitle'),
+      body: t('settings:dataSection.removeOldAgentFilesBody'),
+      confirmLabel: t('settings:dataSection.remove'),
+      tone: 'danger'
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      const result = await window.nexusAPI.removeLegacyAgentFiles()
+      if (result.ok) {
+        setUsage(result.value)
+        toast({ title: t('settings:dataSection.oldAgentFilesRemoved'), tone: 'success' })
+      } else {
+        toast({
+          title: t('settings:dataSection.couldntRemoveOldAgentFiles'),
+          body: result.error,
+          tone: 'danger'
+        })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SettingsGroup
+      title={t('settings:dataSection.agentCopiesAndHistory')}
+      description={t('settings:dataSection.agentCopiesAndHistoryDescription')}
+    >
+      <dl className="nexus-settings-stats">
+        <Stat
+          label={t('settings:dataSection.agentCopies')}
+          value={
+            usage
+              ? t('settings:dataSection.copiesSize', {
+                  count: usage.copies,
+                  size: formatBytes(usage.copiesBytes)
+                })
+              : '…'
+          }
+        />
+        <Stat label={t('settings:dataSection.restorePoints')} value={usage?.restorePoints ?? '…'} />
+        <Stat label={t('settings:dataSection.discardedWork')} value={usage?.discardedWork ?? '…'} />
+      </dl>
+      <CommittedNumberField
+        label={t('settings:dataSection.keepRestorePointsFor')}
+        unit={t('settings:dataSection.days')}
+        min={1}
+        max={365}
+        step={1}
+        value={config.history.retentionDays}
+        hint={t('settings:dataSection.keepRestorePointsHint')}
+        onCommit={(retentionDays) => void saveConfig({ history: { retentionDays } })}
+      />
+      {usage && usage.legacyBytes > 0 && (
+        <div className="nexus-settings-inline-actions">
+          <span className="nexus-settings-text">
+            {t('settings:dataSection.oldAgentFiles', { size: formatBytes(usage.legacyBytes) })}
+          </span>
+          <Button size="sm" variant="danger" disabled={busy} onClick={() => void removeLegacy()}>
+            {t('settings:dataSection.remove')}
+          </Button>
+        </div>
+      )}
+    </SettingsGroup>
   )
 }
 

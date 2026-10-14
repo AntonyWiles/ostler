@@ -26,7 +26,6 @@ export const CARD_WORKSPACE_INPUTS = [
   'commentCounts',
   'timeTotals',
   'labelColor',
-  'workspaceSlotsFull',
   'projectedStatus',
   'fields',
   'boardCardFields'

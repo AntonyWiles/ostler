@@ -44,6 +44,7 @@ export {
   GitPullRequestDraft,
   GripVertical,
   HardDrive,
+  History,
   Hourglass,
   Image,
   MessageSquare,

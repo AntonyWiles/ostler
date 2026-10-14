@@ -51,7 +51,6 @@ export function makeTask(id: string, overrides: Partial<HarnessTask> = {}): Harn
     title: `Task ${id}`,
     status: 'pending',
     claimedBy: null,
-    reservedBy: null,
     details: '',
     priority: 'medium',
     planningWorkItemId: null,
@@ -85,13 +84,9 @@ export function makeHarnessState(
     hasHarness: true,
     activeSessions: [],
     reviewSessions: [],
-    workspaceCapacity: { used: 0, maximum: 4 },
     taskQueue: [],
-    filePresence: [],
     questions: [],
     watcherRunning: true,
-    snapshots: [],
-    recoveryRecords: [],
     ...overrides
   }
 }
@@ -163,7 +158,18 @@ export function planningScenario(): { items: PlanningWorkItem[]; harness: Harnes
     reviewSessions: [reviewSession],
     taskQueue: [
       makeTask('t-e', { planningWorkItemId: 'e' }),
-      makeTask('t-f', { planningWorkItemId: 'f', reservedBy: 's-start' }),
+      makeTask('t-f', {
+        planningWorkItemId: 'f',
+        copy: {
+          state: 'preparing',
+          preparedAt: '2026-01-01T00:00:00.000Z',
+          hasWork: false,
+          branchName: 'nexus/t',
+          worktreePath: '/copies/t',
+          baseBranch: 'main',
+          baseCommit: 'abc'
+        }
+      }),
       makeTask('t-g', { planningWorkItemId: 'g', hold: true }),
       makeTask('t-h', { planningWorkItemId: 'h', status: 'claimed', claimedBy: 's-other' }),
       makeTask('t-i', { planningWorkItemId: 'i', status: 'complete', claimedBy: 's-review' }),
@@ -201,7 +207,7 @@ export const SCENARIO_EXPECTED = {
   executionLabel: {
     a: null,
     e: 'Queued',
-    f: 'Starting',
+    f: 'Getting ready',
     g: 'Held — no agent will take it',
     h: 'Running',
     i: 'In review',

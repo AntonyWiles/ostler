@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   type AgentUsageLimits,
   MAX_PROJECT_CONVENTIONS_LENGTH,
-  normalizeHarnessCommitRules,
   type EstimateUnit,
   type ProjectAiSettings,
   type ProjectAutoDispatchConfig,
@@ -50,7 +49,6 @@ import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 
-const COMMIT_RULES_EXAMPLE = `[{"id":"no-env","kind":"forbid-path","pathPattern":"*.env","errorMessage":"Do not commit environment files."}]`
 
 interface ProjectSettingsDialogProps {
   project: RendererProject
@@ -402,10 +400,6 @@ function AgentGroup({
   onSaved: (project: RendererProject) => void
   setError: (error: string | null) => void
 }) {
-  const rulesText = (value: RendererProject) =>
-    JSON.stringify(value.harnessCommitRules ?? [], null, 2)
-  const [rules, setRules] = useState(rulesText(project))
-  const [rulesError, setRulesError] = useState<string | null>(null)
   // Settings, for the model a project on "Same as Settings" uses and for
   // checking the project's own effort with its provider as Settings does.
   const [agentConfig, setAgentConfig] = useState<RendererConfig | null>(null)
@@ -423,23 +417,6 @@ function AgentGroup({
         </p>
       </Group>
     )
-  }
-
-  const saveRules = async () => {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(rules)
-    } catch {
-      setRulesError(t('projects:projectSettingsDialog.commitRulesMustValid'))
-      return
-    }
-    const next = normalizeHarnessCommitRules(parsed)
-    if (JSON.stringify(next) === JSON.stringify(project.harnessCommitRules ?? [])) return
-    const result = await window.nexusAPI.updateProject(project.id, { harnessCommitRules: next })
-    if (!result.ok) return setError(result.error)
-    setRules(rulesText(result.value))
-    setRulesError(null)
-    onSaved(result.value)
   }
 
   const off = !autoRun.enabled
@@ -475,20 +452,6 @@ function AgentGroup({
               saveAutoRun({ maxConcurrentEmbeddedSessions: Math.floor(value) })
             }
           }}
-        />
-        <Switch
-          label={t('projects:projectSettingsDialog.queueReadyTasksAutomatically')}
-          hint={t('projects:projectSettingsDialog.readyTasksJoinQueue')}
-          checked={autoRun.autoQueueReadyWork}
-          disabled={off}
-          onChange={(event) => saveAutoRun({ autoQueueReadyWork: event.target.checked })}
-        />
-        <Switch
-          label={t('projects:projectSettingsDialog.closeRunsNeededNo')}
-          hint={t('projects:projectSettingsDialog.finishedRunChangedNothing')}
-          checked={autoRun.autoAcceptNoChangeSessions}
-          disabled={off}
-          onChange={(event) => saveAutoRun({ autoAcceptNoChangeSessions: event.target.checked })}
         />
         {/* The project's default for the built-in agent (D42): a run that
             chose no model of its own uses this, else Settings › Agents. */}
@@ -557,30 +520,6 @@ function AgentGroup({
       <WorkspaceSetupGroup project={project} onSaved={onSaved} setError={setError} />
       <LimitsGroup project={project} onSaved={onSaved} setError={setError} />
 
-      <Group
-        title={t('projects:projectSettingsDialog.commitRules')}
-        description={t('projects:projectSettingsDialog.checkedEveryCommitAgent')}
-      >
-        <TextArea
-          label={t('projects:projectSettingsDialog.rulesJson')}
-          className="nexus-project-settings-code"
-          value={rules}
-          rows={6}
-          spellCheck={false}
-          error={rulesError ?? undefined}
-          hint={
-            <>
-              {t('projects:projectSettingsDialog.kindsForbidPathRequire')}{' '}
-              <code>{COMMIT_RULES_EXAMPLE}</code>
-            </>
-          }
-          onChange={(event) => {
-            setRules(event.target.value)
-            setRulesError(null)
-          }}
-          onBlur={() => void saveRules()}
-        />
-      </Group>
     </>
   )
 }

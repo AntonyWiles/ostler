@@ -72,11 +72,15 @@
     },
     "files": {
       "label": "Files",
-      "keywords": "code, editor, git"
+      "keywords": "code, editor, copies"
+    },
+    "history": {
+      "label": "History",
+      "keywords": "undo, restore, versions, changes, discarded"
     },
     "agents": {
       "label": "Agents",
-      "keywords": "queue, sessions, harness, review"
+      "keywords": "queue, tasks, review, apply"
     },
     "archive": {
       "label": "Archive",
@@ -315,14 +319,6 @@
     "linkFolderBrowseFiles": "Link its folder to browse files and Git activity here, and to hand tasks to agents.",
     "linkFolderBrowseFiles2": "Link its folder to browse files and Git activity here.",
     "setUpAi": "Set up AI"
-  },
-  "useWorkspaceComparison": {
-    "lineUpCopyProject": "Line up the {{brand}} copy of your project with your latest commit?",
-    "removesOnlyExtraImport": "This removes only an extra import commit that changes nothing from the {{brand}} copy. It never touches your folder.",
-    "lineUpCopy": "Line up the {{brand}} copy",
-    "bringCommittedWorkInto": "Bring your committed work into the {{brand}} copy of your project?",
-    "readsOnlyCommittedChanges": "This reads only committed changes and never touches your folder. It stops if your work conflicts with the {{brand}} copy.",
-    "bringCommittedWork": "Bring in committed work"
   },
   "agentAnnouncements": {
     "in": "\"{{runTitle}}\" in {{projectName}}",

@@ -483,7 +483,6 @@ function Workspace({
                 session={session}
                 task={ws.harnessState?.taskQueue.find((task) => sessionOwnsTask(session, task))}
                 harnessBusy={ws.busy}
-                setHarnessError={ws.setError}
                 openCodeWorkspace={(root) =>
                   navigate(
                     projectPath(projectId, 'files', { rootLabel: root.label, rootPath: root.path })

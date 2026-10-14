@@ -61,9 +61,7 @@ export function taskMenuItems(
         label: t('tasks:taskMenu.runNow'),
         icon: Play,
         disabled: !ws.canStartAgent(item),
-        hint: ws.workspaceSlotsFull
-          ? t('tasks:taskMenu.allAgentWorkspacesUse')
-          : t('tasks:taskMenu.runTaskNowBuilt'),
+        hint: t('tasks:taskMenu.runTaskNowBuilt'),
         onSelect: () => void ws.startWorkItemAgent(item)
       })
     }

@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChartGantt,
   FolderCode,
+  History,
   House,
   Inbox,
   LayoutDashboard,
@@ -384,6 +385,21 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: (ctx: ViewContext) => ctx.hasFolder,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/FilesTab'), 'FilesTab')
+  },
+  {
+    id: 'history',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.history.label')
+    },
+    icon: History,
+    order: 9.5,
+    placement: 'tab',
+    get keywords() {
+      return keywordList('navigation:views.history.keywords')
+    },
+    isAvailable: (ctx: ViewContext) => ctx.hasFolder,
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/HistoryTab'), 'HistoryTab')
   },
   {
     id: 'agents',

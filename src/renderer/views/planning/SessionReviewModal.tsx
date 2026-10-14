@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  HarnessSession,
-  HarnessSessionBranchComparison,
-  HarnessSessionDiff,
-  HarnessTask
-} from '@shared/nexus-api'
+import { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../project-detail/types'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
@@ -12,9 +7,10 @@ import { DiffPatch, DiffStat } from '../../components/DiffPatch'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { ATTACHED_BY_LABEL } from './useWorkItemAttachments'
-import { Badge, Button, Dialog, InlineAlert, Menu, useConfirm, type MenuEntry } from '../../ui'
-import { Copy, Eye, FileDiff, FolderCode, ScrollText } from '../../ui/icons'
-import { sessionEmergencyEntries } from '../workspace/agents/session-emergency'
+import { Badge, Button, Dialog, InlineAlert, useConfirm } from '../../ui'
+import { Eye, FileDiff, FolderCode, ScrollText } from '../../ui/icons'
+import { stopAgent } from '../workspace/agents/stop-agent'
+import { useTaskReview } from '../workspace/agents/useTaskReview'
 import './planning-dialogs.css'
 import './AgentsView.css'
 import { t } from '@shared/i18n'
@@ -27,38 +23,34 @@ interface SessionReviewModalProps {
   /** The queued task this session worked on, for its completion report. */
   task?: HarnessTask | null
   harnessBusy: boolean
-  setHarnessError: (err: string | null) => void
   openCodeWorkspace: (root: CodeWorkspaceRoot) => void
   runHarnessAction: (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
   onClose: () => void
 }
 
 /**
- * Single-session workspace review, opened from a "Review workspace" button
- * wherever a task references a claiming session (task list, execution
- * queue). Replaces the old always-visible Sessions sub-tab list -- the same
- * inspect/merge/discard actions, scoped to just the one session someone
- * actually clicked into.
+ * One task's agent run, opened from Review… or Details wherever a task shows
+ * its agent: the agent's report, its changes, its transcript and the files in
+ * its copy, then the verdicts (simplify pass §3) -- Apply, Send back and
+ * Discard once it has finished, Stop while it runs.
  */
 export function SessionReviewModal({
   id,
   session: s,
   task,
   harnessBusy,
-  setHarnessError,
   openCodeWorkspace,
   runHarnessAction,
   onClose
 }: SessionReviewModalProps) {
   const confirm = useConfirm()
-  const [diff, setDiff] = useState<HarnessSessionDiff | null>(null)
-  const [diffLoading, setDiffLoading] = useState(false)
+  const { diff, diffError, nothingChanged, apply, discard } = useTaskReview({
+    projectId: id,
+    session: s,
+    runHarnessAction,
+    onDone: onClose
+  })
   const [diffPanelOpen, setDiffPanelOpen] = useState(false)
-  const [branchComparison, setBranchComparison] = useState<HarnessSessionBranchComparison | null>(
-    null
-  )
-  const [branchComparisonLoading, setBranchComparisonLoading] = useState(false)
-  const [copiedCommand, setCopiedCommand] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
@@ -82,201 +74,65 @@ export function SessionReviewModal({
     }
   }, [id, s.id, s.attachmentsGiven])
 
-  const fetchDiff = async () => {
-    setDiffLoading(true)
-    try {
-      const result = await window.nexusAPI.getHarnessSessionDiff(id, s.id)
-      if (result.ok) setDiff(result.value)
-    } finally {
-      setDiffLoading(false)
-    }
-  }
-
-  // Always-visible +/- stat: fetch as soon as the modal opens for a session with a workspace.
-  useEffect(() => {
-    if (s.workspace && !diff && !diffLoading) void fetchDiff()
-  }, [s.id])
-
-  const toggleDiff = async () => {
-    if (diffPanelOpen) {
-      setDiffPanelOpen(false)
-      return
-    }
-    setDiffPanelOpen(true)
-    if (diff) return
-    setHarnessError(null)
-    try {
-      await fetchDiff()
-    } catch (error) {
-      setHarnessError(
-        error instanceof Error
-          ? error.message
-          : t('agents:sessionReviewModal.couldntLoadChangesTry')
-      )
-    }
-  }
-
-  const toggleBranchComparison = async () => {
-    if (branchComparison) {
-      setBranchComparison(null)
-      return
-    }
-    setBranchComparisonLoading(true)
-    setHarnessError(null)
-    try {
-      const result = await window.nexusAPI.getHarnessSessionBranchComparison(id, s.id)
-      if (!result.ok) {
-        setHarnessError(result.error || t('agents:sessionReviewModal.couldntCompareDefaultBranch'))
-        return
-      }
-      setBranchComparison(result.value)
-    } catch (error) {
-      setHarnessError(
-        error instanceof Error
-          ? error.message
-          : t('agents:sessionReviewModal.couldntCompareDefaultBranch')
-      )
-    } finally {
-      setBranchComparisonLoading(false)
-    }
-  }
-
-  const copyCommand = async (command: string) => {
-    // Through main: web content has no clipboard permission (electron/app/security.ts).
-    const copied = await window.nexusAPI.copyText(command)
-    if (!copied.ok) {
-      setHarnessError(copied.error)
-      return
-    }
-    setCopiedCommand(command)
-    window.setTimeout(() => setCopiedCommand(null), 1500)
-  }
-
-  /**
-   * What a discard loses, in the button's tooltip and in its confirmation.
-   */
-  const discardSummary = diff
-    ? diff.filesChanged === 0
-      ? t('agents:sessionReviewModal.agentMadeNoChanges')
-      : t('agents:sessionReviewModal.changedFilesWillPermanently', { count: diff.filesChanged })
-    : t('agents:sessionReviewModal.lookChangesBeforeDiscard')
-
   const runAndClose = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
     const succeeded = await runHarnessAction(action)
     if (succeeded) onClose()
   }
 
   const finished = s.status === 'done'
-  const acceptReady = diff?.mergeReadiness === 'ready' || diff?.mergeReadiness === 'no_changes'
-  const acceptLabel =
-    diff?.mergeReadiness === 'needs_commit'
-      ? t('agents:sessionReviewModal.commitChangesFirst')
-      : diff?.mergeReadiness === 'no_changes'
-        ? t('agents:sessionReviewModal.acceptNoChanges')
-        : t('agents:sessionReviewModal.acceptChanges')
-  const acceptConsequence =
-    diff?.mergeReadiness === 'ready'
-      ? t('agents:sessionReviewModal.addTheseChangesCopy')
-      : diff?.mergeReadinessReason || t('agents:sessionReviewModal.viewChangesBeforeAccept')
-
-  const discard = async () => {
-    const ok = await confirm({
-      title: t('agents:sessionReviewModal.discardChanges2', { sTitle: s.title }),
-      body: t('agents:sessionReviewModal.agentWorkspaceFreedNext', { discardSummary }),
-      confirmLabel: t('agents:sessionReviewModal.discardChanges'),
-      tone: 'danger'
-    })
-    if (ok) void runAndClose(() => window.nexusAPI.discardHarnessSessionWorkspace(id, s.id))
-  }
-
-  const resolveConflicts = () =>
-    runHarnessAction(async () => {
-      const result = await window.nexusAPI.prepareHarnessMergeReview(id, s.id)
-      if (result.ok) {
-        openCodeWorkspace({
-          label: t('agents:sessionReviewModal.resolveConflicts2', { sTitle: s.title }),
-          path: result.value.worktreePath
-        })
-        setHarnessError(
-          result.value.conflictFiles.length
-            ? t('agents:sessionReviewModal.openedConflictsResolve', {
-                files: result.value.conflictFiles.join(', ')
-              })
-            : t('agents:sessionReviewModal.openedCopyResolveConflicts')
-        )
-      }
-      return result
-    })
-
-  // Running sessions: stopping and force-ending are the emergency actions.
-  const emergency: MenuEntry[] = finished
-    ? []
-    : sessionEmergencyEntries({
-        projectId: id,
-        session: s,
-        confirm,
-        runHarnessAction,
-        busy: harnessBusy,
-        afterForceEnd: onClose
-      })
+  const reviewable = finished && Boolean(s.workspace) && !s.workspace?.closed
+  const applyLabel = nothingChanged
+    ? t('agents:taskReview.closeNothingChanged')
+    : t('agents:taskReview.apply')
+  const applyConsequence = nothingChanged
+    ? t('agents:taskReview.closeNothingChangedHint')
+    : t('agents:taskReview.applyHint')
 
   const footer = (
     <>
-      {emergency.length > 0 && (
-        <Menu
-          label={t('agents:sessionReviewModal.emergencyActions')}
-          items={emergency}
-          placement="top-start"
-          renderTrigger={(trigger) => (
-            <Button {...trigger} variant="ghost" className="agents-danger-text">
-              {t('agents:sessionReviewModal.emergency')}
-            </Button>
-          )}
-        />
+      {!finished && (
+        <Button
+          variant="ghost"
+          className="agents-danger-text"
+          disabled={harnessBusy}
+          onClick={() =>
+            void stopAgent({ projectId: id, session: s, confirm, runHarnessAction }).then(
+              (stopped) => {
+                if (stopped) onClose()
+              }
+            )
+          }
+        >
+          {t('agents:stopAgent.stop')}
+        </Button>
       )}
       <span className="session-review__spacer" />
       <Button variant="ghost" onClick={onClose}>
         {t('agents:sessionReviewModal.close')}
       </Button>
-      {s.workspace && finished && (
+      {reviewable && !nothingChanged && (
         <Button
           variant="secondary"
           disabled={harnessBusy}
           title={t('agents:sessionReviewModal.sendWorkBackReason')}
           onClick={() => setRejectOpen((open) => !open)}
         >
-          {rejectOpen
-            ? t('agents:sessionReviewModal.cancelRejection')
-            : t('agents:sessionReviewModal.reject2')}
+          {rejectOpen ? t('agents:taskReview.cancelSendBack') : t('agents:taskReview.sendBack')}
         </Button>
       )}
-      {s.workspace && (
-        <Button
-          variant="danger"
-          disabled={harnessBusy}
-          title={t('agents:sessionReviewModal.throwTheseChangesAway', { discardSummary })}
-          onClick={() => void discard()}
-        >
-          {t('agents:sessionReviewModal.discardChanges')}
+      {reviewable && !nothingChanged && (
+        <Button variant="danger" disabled={harnessBusy} onClick={() => void discard()}>
+          {t('agents:taskReview.discard')}
         </Button>
       )}
-      {s.workspace && (
+      {reviewable && (
         <Button
           variant="primary"
-          // A session that finished without changing code (an
-          // investigation, a question answered, work already done) is a
-          // real outcome, not a stuck one: accepting it closes the
-          // workspace and completes its task, so dependent work can move.
-          disabled={harnessBusy || !acceptReady}
-          title={acceptConsequence}
-          // No confirm: the changes are on screen, and a popup that failed to
-          // surface on Windows made this button look inert -- which is how
-          // sessions got stranded in review.
-          onClick={() =>
-            void runAndClose(() => window.nexusAPI.mergeHarnessSessionWorkspace(id, s.id))
-          }
+          disabled={harnessBusy || !diff}
+          title={applyConsequence}
+          onClick={() => void apply()}
         >
-          {acceptLabel}
+          {applyLabel}
         </Button>
       )}
     </>
@@ -293,7 +149,7 @@ export function SessionReviewModal({
           s.blocked
             ? t('agents:sessionReviewModal.blockedWaitingAnswer')
             : finished
-              ? t('agents:sessionReviewModal.finishedAcceptDiscardChanges')
+              ? t('agents:needsYouSection.finished')
               : s.statusNote || t('agents:sessionReviewModal.running')
         }
         footer={footer}
@@ -323,9 +179,7 @@ export function SessionReviewModal({
             {s.workspace && (
               <details>
                 <summary>{t('agents:sessionReviewModal.details')}</summary>
-                {t('agents:sessionReviewModal.agentWorkspace', {
-                  slotId: s.workspace.slotId,
-                  branchName: s.workspace.branchName,
+                {t('agents:sessionReviewModal.agentCopy', {
                   worktreePath: s.workspace.worktreePath
                 })}
               </details>
@@ -349,7 +203,7 @@ export function SessionReviewModal({
                 ? t('agents:sessionReviewModal.liveTranscript')
                 : t('agents:sessionReviewModal.transcript')}
             </Button>
-            {s.workspace && !finished && (
+            {s.workspace && !s.workspace.closed && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -357,39 +211,10 @@ export function SessionReviewModal({
                 disabled={harnessBusy}
                 title={t('agents:sessionReviewModal.opensAgentWorkspaceCode')}
                 onClick={() =>
-                  openCodeWorkspace({
-                    label: `${s.title} (${s.workspace!.slotId})`,
-                    path: s.workspace!.worktreePath
-                  })
+                  openCodeWorkspace({ label: s.title, path: s.workspace!.worktreePath })
                 }
               >
                 {t('agents:sessionReviewModal.openCodeTab')}
-              </Button>
-            )}
-            {s.workspace && finished && (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={harnessBusy}
-                title={t('agents:sessionReviewModal.opensSeparateCopyCode')}
-                onClick={() => void resolveConflicts()}
-              >
-                {t('agents:sessionReviewModal.resolveConflicts')}
-              </Button>
-            )}
-            {s.workspace && finished && (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={harnessBusy || branchComparisonLoading}
-                title={t('agents:sessionReviewModal.readOnlyComparesAgents')}
-                onClick={() => void toggleBranchComparison()}
-              >
-                {branchComparisonLoading
-                  ? t('agents:sessionReviewModal.comparing')
-                  : branchComparison
-                    ? t('agents:sessionReviewModal.hideComparison')
-                    : t('agents:sessionReviewModal.compareDefaultBranch')}
               </Button>
             )}
           </div>
@@ -423,11 +248,13 @@ export function SessionReviewModal({
                   variant="ghost"
                   size="sm"
                   icon={FileDiff}
-                  disabled={harnessBusy || diffLoading}
-                  onClick={() => void toggleDiff()}
+                  disabled={harnessBusy || !diff}
+                  onClick={() => setDiffPanelOpen((open) => !open)}
                 >
-                  {diffLoading
-                    ? t('agents:sessionReviewModal.loadingChanges')
+                  {!diff
+                    ? diffError
+                      ? t('agents:needsYouSection.couldntReadChanges')
+                      : t('agents:sessionReviewModal.loadingChanges')
                     : diffPanelOpen
                       ? t('agents:sessionReviewModal.hideChanges')
                       : t('agents:sessionReviewModal.viewChanges')}
@@ -467,82 +294,6 @@ export function SessionReviewModal({
                     </p>
                   )}
                 </>
-              )}
-            </section>
-          )}
-
-          {branchComparison && (
-            <section
-              className="dialog-section"
-              aria-label={t('agents:sessionReviewModal.comparedDefaultBranch')}
-            >
-              {branchComparison.available ? (
-                <>
-                  <p className="dialog-muted">
-                    <Trans
-                      i18nKey={
-                        branchComparison.usedRemoteFetch
-                          ? 'agents:sessionReviewModal.aheadBehindFetched'
-                          : 'agents:sessionReviewModal.aheadBehind'
-                      }
-                      values={{
-                        ahead: branchComparison.ahead,
-                        behind: branchComparison.behind,
-                        branch: branchComparison.defaultBranch
-                      }}
-                      components={{
-                        add: <span className="diff-stat__add" />,
-                        remove: <span className="diff-stat__remove" />,
-                        strong: <strong />
-                      }}
-                    />
-                  </p>
-                  <details>
-                    <summary>{t('agents:sessionReviewModal.details')}</summary>
-                    <Trans
-                      i18nKey="agents:sessionReviewModal.branchName"
-                      values={{ branch: branchComparison.sessionBranch }}
-                      components={{ code: <code /> }}
-                    />
-                  </details>
-                  {branchComparison.message && (
-                    <p className="dialog-muted">{branchComparison.message}</p>
-                  )}
-                  <p className="dialog-muted">
-                    {t('agents:sessionReviewModal.copyTheseRunYourself')}
-                  </p>
-                  {(
-                    [
-                      ['fetchCommand', t('agents:sessionReviewModal.fetchBranch')],
-                      ['diffCommand', t('agents:sessionReviewModal.diffCommand')],
-                      ['prCommand', t('agents:sessionReviewModal.pullRequestCommand')]
-                    ] as const
-                  ).map(([field, label]) => {
-                    const command = branchComparison[field]
-                    if (!command) return null
-                    return (
-                      <div key={field} className="session-review__command">
-                        <span>{label}:</span>
-                        <code className="agents-command">{command}</code>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={Copy}
-                          onClick={() => void copyCommand(command)}
-                        >
-                          {copiedCommand === command
-                            ? t('agents:sessionReviewModal.copied')
-                            : t('agents:sessionReviewModal.copy')}
-                        </Button>
-                      </div>
-                    )
-                  })}
-                </>
-              ) : (
-                <p className="dialog-muted">
-                  {branchComparison.message ||
-                    t('agents:sessionReviewModal.couldntCompareDefaultBranch2')}
-                </p>
               )}
             </section>
           )}
@@ -608,7 +359,7 @@ export function SessionReviewModal({
             </section>
           )}
 
-          {s.workspace && (
+          {reviewable && (
             <section
               className="dialog-section"
               aria-label={t('agents:sessionReviewModal.whatEachChoiceDoes')}
@@ -618,19 +369,19 @@ export function SessionReviewModal({
               </h3>
               <dl className="session-review__choices">
                 <div>
-                  <dt>{acceptLabel}</dt>
-                  <dd>{acceptConsequence}.</dd>
+                  <dt>{applyLabel}</dt>
+                  <dd>{applyConsequence}</dd>
                 </div>
-                <div>
-                  <dt>{t('agents:sessionReviewModal.discardChanges')}</dt>
-                  <dd>
-                    {t('agents:sessionReviewModal.agentWorkspaceFreedNext', { discardSummary })}
-                  </dd>
-                </div>
-                {finished && (
+                {!nothingChanged && (
                   <div>
-                    <dt>{t('agents:sessionReviewModal.reject')}</dt>
+                    <dt>{t('agents:taskReview.sendBack')}</dt>
                     <dd>{t('agents:sessionReviewModal.sendWorkBackReason')}</dd>
+                  </div>
+                )}
+                {!nothingChanged && (
+                  <div>
+                    <dt>{t('agents:taskReview.discard')}</dt>
+                    <dd>{t('agents:taskReview.discardBody')}</dd>
                   </div>
                 )}
               </dl>
@@ -644,7 +395,7 @@ export function SessionReviewModal({
               initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
               onReject={(reason, disposition, runAgainWith) =>
                 void runAndClose(() =>
-                  window.nexusAPI.rejectHarnessSessionWorkspace(
+                  window.nexusAPI.sendBackHarnessTaskWork(
                     id,
                     s.id,
                     reason,

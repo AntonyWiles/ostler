@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { formatDuration, formatRelativeTime } from '@shared/format'
 import type { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { sessionOwnsTask } from '../../../hooks/usePlanningWorkspace'
-import { Badge, Button, Menu, useConfirm } from '../../../ui'
+import { Badge, Button, useConfirm } from '../../../ui'
 import { Eye } from '../../../ui/icons'
-import { sessionEmergencyEntries } from './session-emergency'
+import { stopAgent } from './stop-agent'
 import { SendGuidanceButton } from '../../planning/SendGuidance'
 import { t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
@@ -22,9 +22,10 @@ function useMinuteTick(): number {
 }
 
 /**
- * The Agents view's Running now (P7.2): each running agent's task, how long it
- * has run, what it did last, Watch (the live transcript), and its emergency
- * actions, Stop agent and Force end.
+ * The Agents view's Working now (simplify pass §7): each running agent's task,
+ * how long it has run, what it did last, a notice when the project folder
+ * switched versions since the task started (§4), Watch (the live
+ * transcript), and Stop.
  */
 export function RunningNowSection({
   projectId,
@@ -33,11 +34,14 @@ export function RunningNowSection({
   busy,
   runHarnessAction,
   openTranscript,
-  openSessionReview
+  openSessionReview,
+  folderVersion
 }: {
   projectId: string
   sessions: HarnessSession[]
   tasks: HarnessTask[]
+  /** The version the project folder is on now (§4). */
+  folderVersion?: string | null
   busy: boolean
   runHarnessAction: RunAction
   openTranscript: (sessionId: string) => void
@@ -79,16 +83,11 @@ export function RunningNowSection({
                           })
                         })}
                   </small>
-                  {session.workspace?.setup?.status === 'running' && (
-                    <small>
-                      {t('agents:runningNowSection.preparingWorkspaceCommand', {
-                        command: session.workspace.setup.command ?? ''
-                      })}
-                    </small>
-                  )}
-                  {session.workspace?.setup?.status === 'cancelled' && (
-                    <small>{t('agents:runningNowSection.workspaceSetupCancelled')}</small>
-                  )}
+                  {folderVersion &&
+                    session.workspace?.baseBranch &&
+                    session.workspace.baseBranch !== folderVersion && (
+                      <small>{t('agents:runningNowSection.versionSwitched')}</small>
+                    )}
                   <small>
                     {session.statusNote
                       ? t('agents:runningNowSection.lastActivityNote', {
@@ -120,23 +119,22 @@ export function RunningNowSection({
                   <Button size="sm" variant="ghost" onClick={() => openSessionReview(session.id)}>
                     {t('agents:runningNowSection.details')}
                   </Button>
-                  <Menu
-                    label={t('agents:runningNowSection.emergencyFor', {
-                      title: task?.title ?? session.title
-                    })}
-                    items={sessionEmergencyEntries({
-                      projectId,
-                      session,
-                      confirm,
-                      runHarnessAction,
-                      busy
-                    })}
-                    renderTrigger={(trigger) => (
-                      <Button {...trigger} size="sm" variant="ghost" className="agents-danger-text">
-                        {t('agents:runningNowSection.emergency')}
-                      </Button>
-                    )}
-                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="agents-danger-text"
+                    disabled={busy}
+                    onClick={() =>
+                      void stopAgent({
+                        projectId,
+                        session: { id: session.id, title: task?.title ?? session.title },
+                        confirm,
+                        runHarnessAction
+                      })
+                    }
+                  >
+                    {t('agents:stopAgent.stop')}
+                  </Button>
                 </div>
               </li>
             )
