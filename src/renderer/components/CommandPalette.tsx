@@ -655,14 +655,32 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
 /** The text with each case-insensitive match of the search marked. */
 export function Highlight({ text, needle }: { text: string; needle: string }) {
   if (!needle) return <>{text}</>
-  const lower = text.toLowerCase()
+  // Lowercasing can change a character's length ("İ" becomes two), so each
+  // position in the lowercased text keeps where its character starts and ends in `text`.
+  let lower = ''
+  const starts: number[] = []
+  const ends: number[] = []
+  let index = 0
+  for (const char of text) {
+    const lowered = char.toLowerCase()
+    lower += lowered
+    for (let unit = 0; unit < lowered.length; unit++) {
+      starts.push(index)
+      ends.push(index + char.length)
+    }
+    index += char.length
+  }
   const target = needle.toLowerCase()
   const parts: Array<{ text: string; match: boolean }> = []
   let from = 0
-  for (let at = lower.indexOf(target); at !== -1; at = lower.indexOf(target, from)) {
-    if (at > from) parts.push({ text: text.slice(from, at), match: false })
-    parts.push({ text: text.slice(at, at + target.length), match: true })
-    from = at + target.length
+  let fromLower = 0
+  for (let at = lower.indexOf(target); at !== -1; at = lower.indexOf(target, fromLower)) {
+    const start = Math.max(starts[at], from)
+    const end = ends[at + target.length - 1]
+    if (start > from) parts.push({ text: text.slice(from, start), match: false })
+    if (end > start) parts.push({ text: text.slice(start, end), match: true })
+    from = Math.max(end, from)
+    fromLower = at + target.length
   }
   if (from < text.length) parts.push({ text: text.slice(from), match: false })
   return (

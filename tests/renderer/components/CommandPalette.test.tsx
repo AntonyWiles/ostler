@@ -196,4 +196,12 @@ describe('Highlight', () => {
       'board'
     ])
   })
+
+  it('marks the right letters when lowercasing changes a character’s length', () => {
+    const { container } = render(<Highlight text="İstanbul plan" needle="plan" />)
+    expect([...container.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
+      'plan'
+    ])
+    expect(container.textContent).toBe('İstanbul plan')
+  })
 })
