@@ -13,7 +13,7 @@ import { ProjectBriefCard } from '../project-detail/ProjectBriefCard'
 import { FolderOverview } from '../project-detail/FolderOverview'
 import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
 import { useNexus } from '../../context/NexusContext'
-import { InlineAlert, Section, Skeleton } from '../../ui'
+import { InlineAlert, Section, Skeleton, Spinner } from '../../ui'
 import { lazyNamed } from '../../lib/lazy-named'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
 import '../planning/Overview.css'
@@ -62,6 +62,16 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   const gitState = useGitState(project.id, features.hasFolder)
   // Set up, but this project is kept out of AI: no "Set up AI" tip either.
   const { aiKeptOut } = useFeatures()
+
+  // Until the project's tasks first arrive, its numbers would read "0 Open".
+  // A load that failed says so above the view instead.
+  if (!ws.loaded && !ws.error) {
+    return (
+      <div className="nexus-workspace-loading">
+        <Spinner label={t('navigation:projectWorkspace.loading')} />
+      </div>
+    )
+  }
 
   return (
     <div className="overview">

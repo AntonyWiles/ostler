@@ -109,6 +109,14 @@ describe('Overview', () => {
     expect(screen.queryByRole('button', { name: 'More numbers' })).toBeNull()
   })
 
+  it('shows that it is loading, not empty numbers, until the tasks first arrive', async () => {
+    const ws = withWorkspace(await workspace(), { loaded: false })
+    renderOverview(ws, { agents: false, ai: false })
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Project numbers' })).toBeNull()
+    expect(screen.queryByText('No open milestones')).toBeNull()
+  })
+
   it('lists agent questions and reviews in Needs you while agents are on', async () => {
     const ws = await workspace()
     renderOverview(ws, { agents: true, ai: false })
