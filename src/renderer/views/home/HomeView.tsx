@@ -10,6 +10,7 @@ import { usePeople } from '../../context/PeopleContext'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
+import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import { myWorkPath, projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
 import {
@@ -203,6 +204,8 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
   const people = usePeople()
   const { byProject } = useAllProjectColumns()
   const { toast } = useToast()
+  // The list is read again below, so the notice needs no reload of its own.
+  const noticeRepeat = useRepeatNotice(async () => {})
 
   const setStatus = async (task: HomeTask, status: PlanningWorkItemStatus) => {
     const result = await window.nexusAPI.updatePlanningWorkItem(task.id, { status })
@@ -214,17 +217,7 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
       })
       return
     }
-    if (result.value.repeatError)
-      toast({
-        title: t('views:homeView.done', { taskTitle: task.title }),
-        body: result.value.repeatError,
-        tone: 'danger'
-      })
-    else if (result.value.repeatedAs)
-      toast({
-        title: t('views:homeView.nextOccurrenceAdded'),
-        body: t('views:homeView.repeats', { taskTitle: task.title })
-      })
+    noticeRepeat(result.value)
     onChanged()
   }
 

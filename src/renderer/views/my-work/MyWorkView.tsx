@@ -33,6 +33,7 @@ import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useAllProjectColumns, useStatusLabelFor } from '../../context/ColumnsContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
+import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { homePath, myWorkPath, taskPath, timesheetPath, workloadPath } from '../../navigation/paths'
 import {
@@ -137,6 +138,8 @@ export function MyWorkView() {
   const { projects } = useNexus()
   const navigate = useNavigate()
   const { toast } = useToast()
+  // The list is read again after every change, so the notice needs no reload of its own.
+  const noticeRepeat = useRepeatNotice(async () => {})
   const columnSettings = useAllProjectColumns().byProject
   const statusLabel = useStatusLabelFor()
   const [params] = useSearchParams()
@@ -240,7 +243,7 @@ export function MyWorkView() {
         body: result.error,
         tone: 'danger'
       })
-    }
+    } else noticeRepeat(result.value)
     // Read again: a task given to someone else leaves the list, and a refused change comes back.
     void work.reload()
   }

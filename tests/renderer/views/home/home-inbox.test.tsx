@@ -227,7 +227,7 @@ describe('HomeView', () => {
   it('shows Today and Upcoming by day, and changes a status in place', async () => {
     const updatePlanningWorkItem = vi.fn(async () => ({
       ok: true as const,
-      value: { id: 't1', title: 'Fix the footer' } as never
+      value: { id: 't1', title: 'Fix the footer', repeatedAs: 't2' } as never
     }))
     const getMyWork = vi.fn(async () => ({ ok: true as const, value: work }))
     installNexusApi({
@@ -249,6 +249,8 @@ describe('HomeView', () => {
     await waitFor(() =>
       expect(updatePlanningWorkItem).toHaveBeenCalledWith('t1', { status: 'done' })
     )
+    // The one repeat notice the Board and the drawer give.
+    await screen.findByText('“Fix the footer” repeats, so the next one is on the Board.')
   })
 
   it('teaches with empty states', async () => {

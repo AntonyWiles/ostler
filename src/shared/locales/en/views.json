@@ -42,9 +42,6 @@
     "dueToday": "Due today",
     "progress": "In progress",
     "couldntChange": "Couldn't change \"{{taskTitle}}\"",
-    "done": "“{{taskTitle}}” is done",
-    "nextOccurrenceAdded": "Next occurrence added",
-    "repeats": "“{{taskTitle}}” repeats.",
     "overdue": "Overdue"
   },
   "inboxView": {

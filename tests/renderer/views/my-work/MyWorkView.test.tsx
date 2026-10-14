@@ -170,6 +170,31 @@ describe('MyWorkView (R3.1)', () => {
     await waitFor(() => expect(getAssignedTasks).toHaveBeenCalledTimes(2))
   })
 
+  it('says when a repeating task done in place made its next occurrence, or could not', async () => {
+    const updatePlanningWorkItem = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, value: { title: 'Water plants', repeatedAs: 'next' } })
+      .mockResolvedValueOnce({
+        ok: true,
+        value: { title: 'Pay rent', repeatError: 'The rule has no next date' }
+      })
+    const getAssignedTasks = vi.fn(async () => ({
+      ok: true as const,
+      value: [task('Water plants'), task('Pay rent')]
+    }))
+    renderView({ getAssignedTasks, updatePlanningWorkItem })
+    await screen.findByRole('grid')
+    for (const title of ['Water plants', 'Pay rent']) {
+      const status = cellIn(title, 'Status')
+      status.focus()
+      press(status, 'Enter')
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Done' }))
+    }
+    await screen.findByText('“Water plants” repeats, so the next one is on the Board.')
+    await screen.findByText('“Pay rent” is done')
+    expect(screen.getByText('The rule has no next date')).toBeInTheDocument()
+  })
+
   it('changes the priority by clicking its cell, and says when a change is refused', async () => {
     const updatePlanningWorkItem = vi.fn(async () => ({
       ok: false as const,
