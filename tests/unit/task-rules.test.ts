@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
@@ -253,10 +254,11 @@ describe('PlanningService rules', () => {
   let tempDir: string
   let service: PlanningService
   let people: PeopleService
+  let databasePath: string
 
   beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-rules-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => ['p1', 'p2'])
     people = new PeopleService(databasePath)
   })
@@ -449,7 +451,10 @@ describe('PlanningService rules', () => {
         { kind: 'setMilestone', milestoneId: milestone.id }
       ]
     })
-    service.deleteMilestone(milestone.id)
+    // A rule can only fail on a milestone gone from under it (deleting it is refused).
+    const db = new Database(databasePath)
+    db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestone.id)
+    db.close()
     const item = make('Item', { status: 'backlog' })
     expect(() => service.updateWorkItem(item.id, { status: 'ready' }, human)).toThrow(
       /The rule “Plan it” couldn’t run, so nothing was changed/
@@ -458,6 +463,26 @@ describe('PlanningService rules', () => {
     expect(
       service.listProjectStatusTransitions('p1').filter((entry) => entry.workItemId === item.id)
     ).toHaveLength(1)
+  })
+
+  it('refuses to delete a milestone a rule moves tasks to, so the rule cannot break', () => {
+    const milestone = service.createMilestone('p1', { name: 'Kept' })
+    const planIt = rule({
+      name: 'Plan it',
+      trigger: { kind: 'statusChanged', to: 'ready' },
+      actions: [{ kind: 'setMilestone', milestoneId: milestone.id }]
+    })
+    expect(() => service.deleteMilestone(milestone.id)).toThrow(
+      /The rule “Plan it” moves tasks to this milestone/
+    )
+    const item = make('Item', { status: 'backlog' })
+    expect(service.updateWorkItem(item.id, { status: 'ready' }, human).milestoneId).toBe(
+      milestone.id
+    )
+    service.rules.delete(planIt.id)
+    service.updateWorkItem(item.id, { milestoneId: null }, human)
+    service.deleteMilestone(milestone.id)
+    expect(service.listMilestones('p1')).toHaveLength(0)
   })
 
   it('undoing a person’s change undoes what the rules did because of it', () => {

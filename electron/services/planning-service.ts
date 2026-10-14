@@ -814,6 +814,15 @@ export class PlanningService {
       this.listKeptWorkItems(milestone.projectId).some((item) => item.milestoneId === milestoneId)
     )
       throw new Refusal(t('errors:planningService.milestoneStillHasWork'))
+    // A rule that sets it would fail, and refuse every change that sets it off.
+    const rule = this.rules
+      .list(milestone.projectId)
+      .find((candidate) =>
+        candidate.actions.some(
+          (action) => action.kind === 'setMilestone' && action.milestoneId === milestoneId
+        )
+      )
+    if (rule) throw new Refusal(t('errors:planningService.milestoneSetByRule', { name: rule.name }))
     this.db.transaction(() => {
       this.search.removeEntity('milestone', milestoneId)
       this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)

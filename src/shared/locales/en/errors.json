@@ -99,6 +99,7 @@
     "placementPositionInvalid": "position must be start or end",
     "goalStillHasMilestones": "This goal still has milestones. Delete or reassign them before deleting the goal.",
     "milestoneStillHasWork": "This milestone still has work items (archived ones count). Delete or reassign them before deleting the milestone.",
+    "milestoneSetByRule": "The rule “{{name}}” moves tasks to this milestone. Change or delete the rule before deleting the milestone.",
     "restoreItemRecycleBin": "Restore this item from the recycle bin first",
     "blockerWasNotFound": "Blocker was not found",
     "blockerAlreadyResolved": "Blocker is already resolved",
