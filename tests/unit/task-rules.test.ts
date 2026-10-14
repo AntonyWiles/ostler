@@ -413,12 +413,15 @@ describe('PlanningService rules', () => {
     const inbox = ruleNoticeSource(service.database, () => [
       { id: 'p1', name: 'Website', enabled: true } as WatchedProject
     ])()
+    // The rule archived the task, so the notice opens its project, not a drawer.
     expect(inbox).toEqual([
-      expect.objectContaining({ kind: 'rule', title: 'Ship', taskId: item.id })
+      expect.objectContaining({ kind: 'rule', title: 'Ship', projectId: 'p1', taskId: null })
     ])
     expect(inbox[0].key).toMatch(/^rule:/)
     expect(inbox[0].body).toContain('Done and dusted')
-    expect(service.rules.flushNotices().map((notice) => notice.ruleName)).toEqual(['Close out'])
+    expect(
+      service.rules.flushNotices().map((notice) => [notice.ruleName, notice.taskLive])
+    ).toEqual([['Close out', false]])
     expect(listener).toHaveBeenCalledTimes(1)
     expect(service.rules.flushNotices()).toEqual([])
   })

@@ -1141,7 +1141,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       notice.taskTitle,
       ruleNoticeText(notice.message, notice.ruleName, project?.name ?? ''),
       notice.projectId,
-      { kind: 'task', projectId: notice.projectId, taskId: notice.workItemId }
+      notice.taskLive
+        ? { kind: 'task', projectId: notice.projectId, taskId: notice.workItemId }
+        : undefined
     )
     notifyHomeChanged()
   })
@@ -1185,6 +1187,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getTask: (workItemId) => {
       try {
         const item = planningService.getWorkItem(workItemId)
+        // An archived or recycled task has nothing to open: its reminder stays quiet.
+        if (item.archivedAt || item.deletedAt) return null
         return { title: item.title, targetDate: item.targetDate }
       } catch {
         return null

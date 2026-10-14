@@ -66,6 +66,8 @@ export interface RuleNotice {
   ruleName: string
   message: string
   taskTitle: string
+  /** False once the task is archived or recycled (a rule can archive it): nothing to open. */
+  taskLive: boolean
 }
 
 /** What the rules need from the planning service around them; all on its connection. */
@@ -419,7 +421,7 @@ export class PlanningRules {
     const rows = this.db
       .prepare(
         `SELECT notice.id, notice.project_id, notice.work_item_id, notice.rule_name, notice.message,
-                item.title
+                item.title, item.archived_at IS NULL AND item.deleted_at IS NULL AS live
          FROM planning_rule_notices notice
          JOIN planning_work_items item ON item.id = notice.work_item_id
          WHERE notice.delivered_at IS NULL ORDER BY notice.created_at`
@@ -431,6 +433,7 @@ export class PlanningRules {
       rule_name: string
       message: string
       title: string
+      live: number
     }[]
     if (rows.length === 0) return []
     this.db
@@ -444,7 +447,8 @@ export class PlanningRules {
       workItemId: row.work_item_id,
       ruleName: row.rule_name,
       message: row.message,
-      taskTitle: row.title
+      taskTitle: row.title,
+      taskLive: row.live === 1
     }))
     for (const notice of notices) {
       try {

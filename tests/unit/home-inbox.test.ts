@@ -201,6 +201,34 @@ describe('Home and the Inbox (P5.6)', () => {
     expect(() => service.setRead(['not a key'], true)).toThrow('not an Inbox item')
   })
 
+  it('leaves out reminders and blockers of archived or recycled tasks, which open nothing', () => {
+    const archived = planning.createWorkItem(
+      'p1',
+      { title: 'Archived', targetDate: '2026-10-07' },
+      human
+    )
+    const binned = planning.createWorkItem(
+      'p1',
+      { title: 'Binned', targetDate: '2026-10-07' },
+      human
+    )
+    planning.reportBlocker(binned.id, 'Stuck', 'human')
+    const stuck = planning.createWorkItem('p1', { title: 'Stuck archived' }, human)
+    planning.reportBlocker(stuck.id, 'Waiting', 'human')
+    vi.setSystemTime(new Date(2026, 9, 7, 9, 0))
+    const due = planning.reminders.dueBy(Date.now(), ['p1'])
+    planning.reminders.markDelivered(
+      due.map((reminder) => reminder.id),
+      Date.now()
+    )
+    expect(inbox().list().items).toHaveLength(4)
+
+    planning.archiveWorkItem(archived.id, human)
+    planning.archiveWorkItem(stuck.id, human)
+    planning.deleteWorkItem(binned.id, human)
+    expect(inbox().list().items).toEqual([])
+  })
+
   it('reports only items that arrived since it last looked', () => {
     const service = inbox()
     const blocked = planning.createWorkItem('p3', { title: 'Lodge return' }, human)

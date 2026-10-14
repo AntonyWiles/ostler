@@ -41,6 +41,7 @@ export function reminderSource(
          FROM reminders reminder
          JOIN planning_work_items item ON item.id = reminder.work_item_id
          WHERE reminder.delivered_at IS NOT NULL AND reminder.dismissed_at IS NULL
+           AND item.archived_at IS NULL AND item.deleted_at IS NULL
            AND reminder.project_id IN (${placeholders(projects)})`
       )
       .all(...projects.map((project) => project.id)) as {
@@ -76,7 +77,7 @@ export function blockerSource(
                 item.project_id, item.title
          FROM planning_blockers blocker
          JOIN planning_work_items item ON item.id = blocker.work_item_id
-         WHERE blocker.status = 'open' AND item.deleted_at IS NULL
+         WHERE blocker.status = 'open' AND item.archived_at IS NULL AND item.deleted_at IS NULL
            AND item.project_id IN (${placeholders(projects)})`
       )
       .all(...projects.map((project) => project.id)) as {
@@ -248,7 +249,7 @@ export function ruleNoticeSource(
     const rows = db
       .prepare(
         `SELECT notice.id, notice.project_id, notice.work_item_id, notice.rule_name, notice.message,
-                notice.created_at, item.title
+                notice.created_at, item.title, item.archived_at
          FROM planning_rule_notices notice
          JOIN planning_work_items item ON item.id = notice.work_item_id
          WHERE item.deleted_at IS NULL AND notice.project_id IN (${placeholders(projects)})`
@@ -261,6 +262,7 @@ export function ruleNoticeSource(
       message: string
       created_at: number
       title: string
+      archived_at: number | null
     }[]
     return rows.map((row): InboxItem => ({
       key: `rule:${row.id}`,
@@ -268,7 +270,9 @@ export function ruleNoticeSource(
       title: row.title,
       body: ruleNoticeText(row.message, row.rule_name, names.get(row.project_id) ?? ''),
       projectId: row.project_id,
-      taskId: row.work_item_id,
+      // A rule may archive the task it reports on; an archived task has no
+      // drawer to open, so the notice opens its project instead.
+      taskId: row.archived_at === null ? row.work_item_id : null,
       createdAt: row.created_at
     }))
   }
