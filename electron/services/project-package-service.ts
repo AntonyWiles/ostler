@@ -533,6 +533,7 @@ export class ProjectPackageService {
       relativeDates: false,
       include: { comments: options.comments !== false }
     })
+    refuseUnimportable(pkg)
     writeProjectArchive(filePath, [
       { name: 'project.json', text: `${JSON.stringify(pkg, null, 2)}\n` },
       ...files.map((entry) => ({ name: entry.file, filePath: entry.sourcePath }))
@@ -966,6 +967,7 @@ export class ProjectPackageService {
     )
     pkg.project.name = name
     pkg.template = { description, icon: 'file' }
+    refuseUnimportable(pkg)
     const id = uuidv4()
     this.writeSaved(id, pkg)
     return summaryOf(id, 'saved', pkg)
@@ -1125,4 +1127,14 @@ function uniqueFileName(fileName: string, used: Set<string>): string {
   for (let index = 2; used.has(name.toLowerCase()); index++) name = `${stem} (${index})${extension}`
   used.add(name.toLowerCase())
   return name
+}
+
+/**
+ * Refuses to write a package that import, or the template list, would refuse
+ * (too many tasks or too much text, for instance): the same check, before the
+ * file is made.
+ */
+function refuseUnimportable(pkg: ProjectPackage): void {
+  const checked = validateProjectPackage(pkg)
+  if (!checked.ok) throw new Error(checked.error)
 }

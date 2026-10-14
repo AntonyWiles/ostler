@@ -584,6 +584,21 @@ describe('saved templates', () => {
     expect(service.listTemplates().find((entry) => entry.id === saved.id)?.name).toBe('Parties')
   })
 
+  it('refuses to export or save as a template a project too large to import again', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    for (let index = 0; index < 130; index += 1)
+      planning.createWorkItem(
+        project.id,
+        { title: `Long ${index}`, description: 'x'.repeat(8000) },
+        planning.humanActor()
+      )
+    const target = path.join(tempDir, 'big.nexus-project')
+    expect(() => service.exportProjectFile(project.id, target)).toThrow(/1 MB/)
+    expect(fs.existsSync(target)).toBe(false)
+    expect(() => service.saveProjectAsTemplate(project.id, { name: 'Big' })).toThrow(/1 MB/)
+    expect(fs.existsSync(path.join(tempDir, 'templates'))).toBe(false)
+  })
+
   it('refuses to change a built-in template', () => {
     expect(() => service.renameTemplate('sample', 'Mine')).toThrow('Template not found')
     expect(() => service.deleteTemplate('event-planning')).toThrow('Template not found')
