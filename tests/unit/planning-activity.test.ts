@@ -131,6 +131,13 @@ describe('P5.2 comments and activity', () => {
       expect(history(item.id)).toHaveLength(2)
     })
 
+    it('keeps the first bin date when an item already in the bin is deleted again', () => {
+      const item = planning.createWorkItem(PROJECT, { title: 'Old' }, HUMAN)
+      planning.moveWorkItemToBin(item.id, HUMAN, 1000)
+      const again = planning.moveWorkItemToBin(item.id, HUMAN, 5000)
+      expect(again.deletedAt).toBe(1000)
+    })
+
     it('records ticks, archive, restore, the recycle bin, verification and label renames', () => {
       const item = planning.createWorkItem(
         PROJECT,

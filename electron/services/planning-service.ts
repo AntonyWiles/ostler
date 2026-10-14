@@ -1446,7 +1446,7 @@ export class PlanningService {
     }
     this.db.transaction(() => {
       this.db
-        .prepare('UPDATE planning_work_items SET deleted_at = ? WHERE id = ?')
+        .prepare('UPDATE planning_work_items SET deleted_at = COALESCE(deleted_at, ?) WHERE id = ?')
         .run(now, workItemId)
       if (!current.deletedAt)
         this.activity.recordChange(current, 'deleted', undefined, undefined, who, now)
