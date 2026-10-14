@@ -192,6 +192,21 @@ function refOf(position: number): string {
   return `r${position}`
 }
 
+/**
+ * The rows Create sends: a row with no title is left out, unless it has
+ * subtasks with titles. That one stays in, so the check refuses it on its own
+ * row, rather than its subtasks moving silently under the task above it.
+ */
+export function planRowsToCreate(rows: PlanRow[]): PlanRow[] {
+  const titled = (row: PlanRow) => row.title.trim() !== ''
+  const hasTitledSubtask = (index: number) => {
+    for (let next = index + 1; next < rows.length && rows[next].depth > rows[index].depth; next++)
+      if (titled(rows[next])) return true
+    return false
+  }
+  return clampPlanDepths(rows.filter((row, index) => titled(row) || hasTitledSubtask(index)))
+}
+
 /** "12 tasks, 3 subtasks, 5 dependencies": what the grid says before Create. */
 export function planGridSummary(rows: PlanRow[]): {
   tasks: number
@@ -201,7 +216,11 @@ export function planGridSummary(rows: PlanRow[]): {
   return {
     tasks: rows.filter((row) => row.depth === 0).length,
     subtasks: rows.filter((row) => row.depth > 0).length,
-    dependencies: rows.reduce((count, row) => count + row.waitsOn.length, 0)
+    // Counted from the batch, so a wait on a row that is left out is not counted.
+    dependencies: planBatchRows(rows).reduce(
+      (count, row) => count + (row.dependencyRefs?.length ?? 0) + (row.dependencyIds?.length ?? 0),
+      0
+    )
   }
 }
 

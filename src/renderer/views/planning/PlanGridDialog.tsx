@@ -22,6 +22,7 @@ import {
   indentPlanRow,
   planBatchRows,
   planGridSummary,
+  planRowsToCreate,
   planRowsFromText,
   waitsOnCandidates,
   type PlanRow,
@@ -151,9 +152,9 @@ export function PlanGridDialog({
   const focusRef = useRef<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
 
-  /** Rows with no title are not part of the plan: the batch is what Create sends. */
+  /** The rows Create sends (`planRowsToCreate`): the batch is what Create sends. */
   const plan = useMemo(() => {
-    const filled = clampPlanDepths(rows.filter((row) => row.title.trim() !== ''))
+    const filled = planRowsToCreate(rows)
     return {
       ids: filled.map((row) => row.id),
       batch: planBatchRows(filled),

@@ -5,6 +5,7 @@ import {
   indentPlanRow,
   planBatchRows,
   planGridSummary,
+  planRowsToCreate,
   planRowsFromText,
   waitsOnCandidates,
   type PlanRow
@@ -187,6 +188,32 @@ describe('planGridSummary', () => {
       })
     ]
     expect(planGridSummary(rows)).toEqual({ tasks: 2, subtasks: 1, dependencies: 3 })
+  })
+})
+
+describe('planRowsToCreate', () => {
+  it('leaves out a blank row and does not count a wait on it', () => {
+    const rows = planRowsToCreate([
+      row({ id: 'a', title: 'A' }),
+      row({ id: 'b', title: ' ' }),
+      row({ id: 'c', title: 'C', waitsOn: [{ kind: 'row', rowId: 'b' }] })
+    ])
+    expect(rows.map((entry) => entry.id)).toEqual(['a', 'c'])
+    expect(planGridSummary(rows).dependencies).toBe(0)
+  })
+
+  it('keeps a blank row with titled subtasks, so its subtasks stay under it', () => {
+    const rows = planRowsToCreate([
+      row({ id: 'a', title: 'A' }),
+      row({ id: 'b', title: '' }),
+      row({ id: 'c', title: 'C', depth: 1 })
+    ])
+    expect(rows.map((entry) => [entry.id, entry.depth])).toEqual([
+      ['a', 0],
+      ['b', 0],
+      ['c', 1]
+    ])
+    expect(planBatchRows(rows)[2].parentRef).toBe('r1')
   })
 })
 
