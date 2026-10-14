@@ -16,7 +16,7 @@
     "apiKeyIfServer": "API key (if the server needs one)",
     "keepSavedKey": "Keep the saved key ••••{{apiKeyHint}}",
     "pasteKey": "Paste your key",
-    "storedEncryptedWindowsUser": "Stored encrypted for your Windows user. {{brand}} never shows it again.",
+    "storedEncryptedWindowsUser": "Encrypted for your Windows user when Windows can. {{brand}} never shows it again.",
     "getKey": "Get a key from {{presetLabel}}",
     "askingModels": "Asking for the models",
     "model": "Model",

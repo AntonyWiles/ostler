@@ -347,7 +347,7 @@
     "description": "Tasks can link GitHub issues and pull requests, and Import tasks can bring in a repository's issues. Public repositories work without a token, within GitHub's limit of 60 requests an hour. A token lets {{brand}} read private repositories and raises the limit.",
     "whatIsSent": "{{brand}} only reads from GitHub, and only when you open a task with links, press Refresh, link an issue or import. It sends the repository and issue number, and your token when one is saved. Nothing is ever written to GitHub.",
     "token": "Token",
-    "tokenHint": "A fine-grained personal access token with read-only access to Issues and Pull requests (and Metadata) on the repositories you link. It is encrypted on this computer and never shown again.",
+    "tokenHint": "A fine-grained personal access token with read-only access to Issues and Pull requests (and Metadata) on the repositories you link. It is encrypted on this computer when Windows can, and never shown again.",
     "save": "Save token",
     "saved": "A token is saved.",
     "remove": "Remove token",
