@@ -1,3 +1,4 @@
+import { withMatchedAnswers } from '@shared/comment-answers'
 import type {
   AgentLimitUsage,
   AgentModelPrice,
@@ -665,17 +666,26 @@ export class HarnessService {
 
   /**
    * Copies a report's pictures out of the session's copy before anything can
-   * remove it, the one place both agent paths' reports pass through (N9.1).
+   * remove it (N9.1), and matches its answers to line comments (N9.2b): the
+   * one place both agent paths' reports pass through.
    */
   private reportWithPictures(
     project: WatchedProject,
     sessionId: string,
-    report: HarnessTaskReport | null
+    given: HarnessTaskReport | null
   ): HarnessTaskReport | null {
+    const state = this.ctx.loadState(project.id)
+    const session = state?.sessions.find((item) => item.id === sessionId)
+    // Answers to line comments (N9.2b) are kept only for the comments the
+    // session's task was last sent back with; other ids are listed as ignored.
+    const task = state?.tasks.find(
+      (item) =>
+        (item.status === 'claimed' && item.claimedBy === sessionId) ||
+        (Boolean(session?.taskId) && item.id === session?.taskId)
+    )
+    const report = withMatchedAnswers(given, task?.rejections)
     if (!report?.pictureRequests) return report
-    const workspace = this.ctx
-      .loadState(project.id)
-      ?.sessions.find((item) => item.id === sessionId)?.workspace
+    const workspace = session?.workspace
     return withCopiedPictures(
       report,
       workspace && !workspace.closed ? workspace.worktreePath : null,

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { buildTaskPrompt } from '../../electron/services/opencode-runner-service'
-import { generateNexusAgentInstructionsMd } from '../../electron/services/opencode/nexus-plugin-template'
+import {
+  generateNexusAgentInstructionsMd,
+  generateNexusCompleteTaskToolTs
+} from '../../electron/services/opencode/nexus-plugin-template'
 
 /** What an embedded run is told about line comments from the last review (N9.2a). */
 describe('buildTaskPrompt line comments', () => {
@@ -46,7 +49,7 @@ describe('buildTaskPrompt line comments', () => {
     const comments = prompt.indexOf('Line comments from the last review (1).')
     expect(details).toBeGreaterThan(-1)
     expect(comments).toBeGreaterThan(details)
-    expect(prompt).toContain('1. src/parse.ts, lines 4-6')
+    expect(prompt).toContain('1. [id: c1] src/parse.ts, lines 4-6')
     expect(prompt).toContain('+if (!ok) return')
     expect(prompt).toContain('Comment: This check is backwards')
   })
@@ -60,5 +63,14 @@ describe('buildTaskPrompt line comments', () => {
     expect(instructions).toContain('## Line comments from the last review')
     expect(instructions).toContain('the attempt that was sent back')
     expect(instructions).toContain('never widens the task')
+  })
+
+  it('asks for an answer to each comment by id (N9.2b)', () => {
+    const instructions = generateNexusAgentInstructionsMd('C:/copy', 'main', 'abc')
+    expect(instructions).toContain('commentAnswers')
+    expect(instructions).toContain('No answer')
+    const tool = generateNexusCompleteTaskToolTs(1234, 'secret', 's1', 'p1')
+    expect(tool).toContain('commentAnswers: { type: "array"')
+    expect(tool).toContain('commentAnswers: args.commentAnswers')
   })
 })

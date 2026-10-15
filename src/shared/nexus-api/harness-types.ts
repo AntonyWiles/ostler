@@ -411,6 +411,27 @@ export interface HarnessTaskReport {
    * between the report's arrival and the copy: never stored.
    */
   pictureRequests?: HarnessReportPictureRequest[]
+  /**
+   * The agent's answers to the line comments its task was last sent back
+   * with (N9.2b), one per comment id it answered. The agent's claim, not a
+   * fact Nexus checked.
+   */
+  commentAnswers?: HarnessCommentAnswer[]
+  /** Ids the agent answered that were not in the latest rejection: ignored, listed for the alert. */
+  commentAnswersIgnored?: string[]
+}
+
+/** An agent's answer to one line comment (N9.2b). */
+export interface HarnessCommentAnswer {
+  /** The comment's id, from `HarnessTaskRejection.comments`. */
+  id: string
+  status: 'done' | 'not-done'
+  /** Plain text, up to 1,000 characters; required for `not-done`. */
+  note: string
+  /** Where the change now is, in the new version: a file relative to the copy, and its lines. */
+  path?: string
+  startLine?: number
+  endLine?: number
 }
 
 /** A picture an agent names in its report: a path inside its copy. */

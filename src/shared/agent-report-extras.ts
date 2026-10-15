@@ -1,4 +1,9 @@
-import type { HarnessReportPictureRequest, HarnessWalkthroughStop } from './nexus-api/harness-types'
+import type {
+  HarnessCommentAnswer,
+  HarnessReportPictureRequest,
+  HarnessWalkthroughStop
+} from './nexus-api/harness-types'
+import { parseCommentAnswers } from './comment-answers'
 
 /**
  * Pictures and a walkthrough in an agent's completion report (N9.1, decision
@@ -110,16 +115,22 @@ export function parseWalkthrough(value: unknown): HarnessWalkthroughStop[] {
   return stops
 }
 
-/** Both extras of a raw report, as the report fields they become; empty ones are left out. */
+/**
+ * The extras of a raw report (pictures, a walkthrough, and answers to line
+ * comments, N9.2b), as the report fields they become; empty ones are left out.
+ */
 export function parseReportExtras(candidate: Record<string, unknown>): {
   pictureRequests?: HarnessReportPictureRequest[]
   walkthrough?: HarnessWalkthroughStop[]
+  commentAnswers?: HarnessCommentAnswer[]
 } {
   const pictureRequests = parsePictureRequests(candidate.pictures)
   const walkthrough = parseWalkthrough(candidate.walkthrough)
+  const commentAnswers = parseCommentAnswers(candidate.commentAnswers)
   return {
     ...(pictureRequests.length > 0 ? { pictureRequests } : {}),
-    ...(walkthrough.length > 0 ? { walkthrough } : {})
+    ...(walkthrough.length > 0 ? { walkthrough } : {}),
+    ...(commentAnswers.length > 0 ? { commentAnswers } : {})
   }
 }
 
