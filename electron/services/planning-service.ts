@@ -1173,6 +1173,35 @@ export class PlanningService {
   }
 
   /**
+   * Find actions and decisions (N4.1b): the ticked tasks and decisions in one
+   * transaction, through the normal create paths, both `ai-approved`. Each
+   * decision links every task made in the same step; `decisionContext` gives
+   * its context (the caller names the note there).
+   */
+  createAIApprovedTasksAndDecisions(
+    projectId: string,
+    tasks: CreatePlanningWorkItemInput[],
+    decisions: CreatePlanningDecisionInput[],
+    actor: PlanningActor
+  ): { tasks: PlanningWorkItem[]; decisions: PlanningDecision[] } {
+    if (tasks.length > 8 || decisions.length > 8 || tasks.length + decisions.length === 0) {
+      throw new Refusal('AI planning approval must contain between one and eight of each')
+    }
+    return this.db.transaction(() => {
+      const created = tasks.map((input) =>
+        this.createWorkItem(projectId, input, actor, 'ai-approved')
+      )
+      const linkedWorkItemIds = created.map((item) => item.id)
+      return {
+        tasks: created,
+        decisions: decisions.map((input) =>
+          this.createDecision(projectId, { ...input, linkedWorkItemIds }, 'ai-approved')
+        )
+      }
+    })()
+  }
+
+  /**
    * The single write point for a task's fields. `actor` is required, so no
    * write path can leave a change without its author (P5.2); one
    * `planning_field_changes` row is recorded per changed field.

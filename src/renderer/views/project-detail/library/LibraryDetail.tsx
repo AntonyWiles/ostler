@@ -22,6 +22,7 @@ import {
 } from '../../../ui'
 import { Archive, ExternalLink, Pencil, Trash2 } from '../../../ui/icons'
 import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
+import { NoteActionsButton } from '../../../components/note-actions/NoteActionsDialog'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
@@ -229,6 +230,8 @@ export function LibraryDetail({
           ))}
         </div>
       )}
+
+      <NoteActionsButton projectId={item.projectId} item={item} />
 
       <div className="nexus-library-field">
         <span className="nexus-library-field-label">{t('library:libraryDetail.source')}</span>
