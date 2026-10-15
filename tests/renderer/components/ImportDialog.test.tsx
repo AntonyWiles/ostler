@@ -277,6 +277,65 @@ describe('ImportDialog', () => {
     expect(runs[0].request).toEqual({ kind: 'package' })
   })
 
+  it('asks for a protected project file’s password, and tries again after a wrong one (N45)', async () => {
+    const { runs } = installImportApi()
+    const tried: string[] = []
+    window.nexusAPI.pickImportFile = async () => ({
+      ok: true,
+      value: {
+        fileId: 'locked',
+        fileName: 'Secret.nexus-project',
+        kind: 'package',
+        sizeBytes: 0,
+        locked: true
+      }
+    })
+    window.nexusAPI.unlockImportFile = async (fileId, password) => {
+      tried.push(`${fileId}:${password}`)
+      if (password !== 'correct horse')
+        return { ok: false, error: 'This password does not open the file, or the file is damaged.' }
+      return {
+        ok: true,
+        value: {
+          fileId: 'open',
+          fileName: 'Secret.nexus-project',
+          kind: 'package',
+          sizeBytes: 0,
+          packageSummary: {
+            name: 'Secret',
+            milestoneCount: 0,
+            taskCount: 3,
+            fileCount: 0,
+            isTemplate: false
+          }
+        }
+      }
+    }
+    wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a file…' }))
+    await screen.findByText('Secret.nexus-project')
+    expect(screen.getByText(/protected with a password/)).toBeInTheDocument()
+    const next = screen.getByRole('button', { name: 'Next' })
+    expect(next).toBeDisabled()
+
+    const field = screen.getByLabelText('Password')
+    expect(field).toHaveAttribute('type', 'password')
+    fireEvent.change(field, { target: { value: 'wrong horse' } })
+    fireEvent.click(next)
+    expect(
+      await screen.findByText('This password does not open the file, or the file is damaged.')
+    ).toBeInTheDocument()
+    // The field is cleared after each try.
+    expect(screen.getByLabelText('Password')).toHaveValue('')
+
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByLabelText('Project name')).toHaveValue('Secret')
+    expect(tried).toEqual(['locked:wrong horse', 'locked:correct horse'])
+    fireEvent.click(screen.getByRole('button', { name: 'Import project' }))
+    await waitFor(() => expect(runs).toHaveLength(1))
+  })
+
   it('proposes a free name when a project already has the file’s, and says why', async () => {
     const { runs } = installImportApi()
     const picked: string[] = []

@@ -292,6 +292,7 @@ export const IPC_CHANNELS = {
   // Import and export (P6.1)
   PICK_IMPORT_FILE: 'nexus:pick-import-file',
   FORGET_IMPORT_FILE: 'nexus:forget-import-file',
+  UNLOCK_IMPORT_FILE: 'nexus:unlock-import-file',
   PREVIEW_CSV_IMPORT: 'nexus:preview-csv-import',
   PREVIEW_TRELLO_IMPORT: 'nexus:preview-trello-import',
   RUN_IMPORT: 'nexus:run-import',
@@ -745,6 +746,8 @@ export interface NexusAPI {
   pickImportFile(mode: 'file' | 'folder'): Promise<Result<ImportFileInfo | null>>
   /** Lets main drop a picked file it holds (the import dialog closed). */
   forgetImportFile(fileId: string): Promise<Result<void>>
+  /** Opens a password-protected project file main holds (N45); a wrong password leaves it held. */
+  unlockImportFile(fileId: string, password: string): Promise<Result<ImportFileInfo>>
   /** The dry run: mapping, the first 50 rows and every row's problems. Writes nothing. */
   previewCsvImport(
     fileId: string,

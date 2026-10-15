@@ -20,6 +20,11 @@ export interface ImportFileInfo {
   sizeBytes: number
   /** For a project package: what it holds. */
   packageSummary?: ImportPackageSummary
+  /**
+   * A password-protected project file (N45): nothing is read from it until
+   * `unlockImportFile` is given its password.
+   */
+  locked?: boolean
 }
 
 export interface ImportPackageSummary {
@@ -363,6 +368,11 @@ export interface CsvUpdateResult {
 export interface ProjectExportOptions {
   /** Comments travel too (default true). */
   comments?: boolean
+  /**
+   * Protect with a password (N45): at least 8 characters. Used for this
+   * export only; never stored or logged.
+   */
+  password?: string
 }
 
 /** "Export to calendar file…" and `GET /export?format=ics` (R4.1, D37). */

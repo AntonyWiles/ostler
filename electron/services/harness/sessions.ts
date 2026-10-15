@@ -63,7 +63,8 @@ export async function startSessionForTask(
     worktreePath: copy.worktreePath,
     baseBranch: copy.baseBranch,
     baseCommit: copy.baseCommit,
-    ...(copy.setup ? { setup: copy.setup } : {})
+    ...(copy.setup ? { setup: copy.setup } : {}),
+    ...(copy.detached ? { detached: true } : {})
   }
   let session: StoredSession | undefined
   ctx.mutate(project, (state) => {
@@ -87,7 +88,9 @@ export async function startSessionForTask(
       workspace,
       token: generateSessionToken(),
       lastSeenAt: null,
-      provenance
+      provenance,
+      // A review run (N9.5a) carries what it reviews, so every path can tell.
+      ...(stored.reviewOf ? { reviewOf: stored.reviewOf } : {})
     }
     state.sessions.push(session)
   })

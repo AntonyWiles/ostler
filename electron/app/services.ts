@@ -1533,6 +1533,12 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     dataDir,
     { taskAttachments: libraryService }
   )
+  // A review whose task ended stops its built-in agent (N9.5a).
+  harnessService.setRunStopper(async (sessionId) => {
+    if (openCodeRunnerService?.isRunning(sessionId)) {
+      await openCodeRunnerService.stop(sessionId, 'Stopped: the reviewed task ended.')
+    }
+  })
   runGuidance = new RunGuidanceService(
     harnessService,
     openCodeRunnerService,

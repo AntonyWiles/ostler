@@ -47,6 +47,8 @@ const api: NexusAPI = {
   importTemplateFile: () => ipcRenderer.invoke(IPC_CHANNELS.IMPORT_TEMPLATE_FILE),
   pickImportFile: (mode) => ipcRenderer.invoke(IPC_CHANNELS.PICK_IMPORT_FILE, mode),
   forgetImportFile: (fileId) => ipcRenderer.invoke(IPC_CHANNELS.FORGET_IMPORT_FILE, fileId),
+  unlockImportFile: (fileId, password) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNLOCK_IMPORT_FILE, fileId, password),
   previewCsvImport: (fileId, options, projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_CSV_IMPORT, fileId, options, projectId),
   previewTrelloImport: (fileId, options, projectId) =>

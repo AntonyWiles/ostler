@@ -39,6 +39,8 @@ Options
   --keep-open                 after a journey or exploration, stay open in drive mode
   --port <n>                  drive mode's port (default: any free one)
   --viewport 1440x900         window size
+  --on-screen                 show the window where you can see it; by default it opens off-screen
+                              and never takes focus, so a run does not get in the way of your work
   --build                     run npm run build and rebuild:native first
 
 Runs live in C:\\temp\\nexus-roadmap\\monkey\\<run> (on Linux, $TMPDIR/nexus-roadmap/monkey/<run>),
@@ -59,7 +61,11 @@ const FLAGS = {
   '--port': 'MONKEY_DRIVE_PORT',
   '--viewport': 'MONKEY_VIEWPORT'
 }
-const SWITCHES = { '--a11y': 'MONKEY_A11Y', '--keep-open': 'MONKEY_KEEP_OPEN' }
+const SWITCHES = {
+  '--a11y': 'MONKEY_A11Y',
+  '--keep-open': 'MONKEY_KEEP_OPEN',
+  '--on-screen': 'MONKEY_ON_SCREEN'
+}
 const MODES = ['journey', 'explore', 'drive', 'report']
 
 function run(command, args, env) {

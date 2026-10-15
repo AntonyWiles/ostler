@@ -196,6 +196,9 @@ export function ImportDialog({
   const nameHint = projectNameHint(projectName, projects, { proposedFrom })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A protected project file's password (N45): held only until it is tried.
+  const [filePassword, setFilePassword] = useState('')
+  const [unlocking, setUnlocking] = useState(false)
   const imported = useRef(false)
   const fileId = file?.fileId ?? null
 
@@ -255,11 +258,26 @@ export function ImportDialog({
     setGithubMode(false)
     setGithubPreview(null)
     setFile(result.value)
+    setFilePassword('')
     setCsvOptions({})
     setTrelloOptions({})
     setCsvPreview(null)
     setTrelloPreview(null)
     propose(result.value.packageSummary?.name ?? result.value.fileName.replace(/\.[^.]+$/, ''))
+  }
+
+  // Decrypted and checked in main; a wrong password keeps the file held to try again.
+  const unlock = async () => {
+    if (!file?.locked) return
+    setUnlocking(true)
+    setError(null)
+    const result = await window.nexusAPI.unlockImportFile(file.fileId, filePassword)
+    setUnlocking(false)
+    setFilePassword('')
+    if (!result.ok) return setError(result.error)
+    setFile(result.value)
+    propose(result.value.packageSummary?.name ?? result.value.fileName.replace(/\.[^.]+$/, ''))
+    setStep('package')
   }
 
   const chooseGithub = () => {
@@ -312,7 +330,9 @@ export function ImportDialog({
   const isLast = stepIndex === steps.length - 1
   const ready =
     step === 'file'
-      ? file !== null || githubMode
+      ? file?.locked
+        ? filePassword !== '' && !unlocking
+        : file !== null || githubMode
       : step === 'map' && githubMode
         ? githubQuery.repository.trim() !== '' && !loadingIssues
         : step === 'map'
@@ -349,6 +369,7 @@ export function ImportDialog({
   const next = () => {
     setError(null)
     if (isLast) void run()
+    else if (step === 'file' && file?.locked) void unlock()
     else if (step === 'map' && githubMode) void loadIssues()
     else setStep(steps[stepIndex + 1])
   }
@@ -365,7 +386,7 @@ export function ImportDialog({
       )}
       <Button
         variant="primary"
-        loading={busy || loadingIssues}
+        loading={busy || loadingIssues || unlocking}
         disabled={busy || !ready}
         onClick={next}
       >
@@ -414,6 +435,22 @@ export function ImportDialog({
             github={githubMode}
             onGithub={chooseGithub}
           />
+        )}
+        {step === 'file' && file?.locked && (
+          <div className="import-dialog__unlock">
+            <InlineAlert tone="info">{t('data:importDialog.protectedFile')}</InlineAlert>
+            <TextField
+              label={t('data:importDialog.filePassword')}
+              type="password"
+              autoComplete="off"
+              value={filePassword}
+              onChange={(event) => setFilePassword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && filePassword !== '') void unlock()
+              }}
+              data-autofocus
+            />
+          </div>
         )}
 
         {step === 'map' && !githubMode && file?.kind === 'csv' && (
