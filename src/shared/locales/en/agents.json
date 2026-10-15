@@ -676,5 +676,22 @@
     "keepReviewing": "Keep reviewing",
     "lastReview": "Comments from the last review",
     "lastReviewHint": "What you asked for when you last sent this task back, on the attempt before this one. Check each was dealt with."
+  },
+  "commentAnswers": {
+    "done": "Done",
+    "notDone": "Not done",
+    "noAnswer": "No answer",
+    "countDone": "{{count}} done",
+    "countNotDone": "{{count}} not done",
+    "countMissing": "{{count}} no answer",
+    "separator": ", ",
+    "answeredOf_one": "{{answered}} of {{count}} comment answered",
+    "answeredOf_other": "{{answered}} of {{count}} comments answered",
+    "hint": "What you asked for when you last sent this task back, with the agent's answer to each. An answer is the agent's word: check it in the changes.",
+    "agentSays": "The agent says",
+    "showLabel": "Show where the agent dealt with {{where}}",
+    "commentAgain": "Comment again",
+    "commentAgainLabel": "Comment again on {{where}}",
+    "commentAgainGone": "These lines are not in the new changes. Comment on the lines where the code is now."
   }
 }

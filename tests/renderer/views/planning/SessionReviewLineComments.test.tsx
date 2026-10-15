@@ -267,7 +267,7 @@ describe('line comments in Review changes', () => {
     await waitFor(() => expect(applyHarnessTaskWork).toHaveBeenCalled())
   })
 
-  it('shows the comments from the last review, read-only, with their excerpts', async () => {
+  it('shows the comments from the last review with their excerpts', async () => {
     renderModal({
       task: {
         ...TASK,
@@ -296,7 +296,111 @@ describe('line comments in Review changes', () => {
     expect(within(section).getByText('src/a.ts, line 2')).toBeTruthy()
     expect(within(section).getByText('Handle the empty case')).toBeTruthy()
     expect(section.querySelector('pre')?.textContent).toBe(' one\n+two')
-    expect(within(section).queryByRole('button')).toBeNull()
+    expect(within(section).getByText('No answer')).toBeTruthy()
+  })
+})
+
+describe('answers to the last review in Review changes (N9.2b)', () => {
+  const lastReview = (id: string, firstLine: number, comment: string) => ({
+    id,
+    file: 'src/a.ts',
+    side: 'new' as const,
+    firstLine,
+    lastLine: firstLine,
+    comment,
+    excerpt: '+two'
+  })
+  const answeredTask = (outcome: 'reported' | 'unreported' = 'reported'): HarnessTask => ({
+    ...TASK,
+    rejections: [
+      {
+        reason: 'See the line comments',
+        rejectedAt: '',
+        disposition: 'retry',
+        sessionId: 's1',
+        comments: [
+          lastReview('c1', 2, 'Handle the empty case'),
+          lastReview('c2', 3, 'Name it better'),
+          lastReview('c3', 4, 'Drop this'),
+          lastReview('c4', 9, 'Gone line')
+        ]
+      }
+    ],
+    report: {
+      filesChanged: ['src/a.ts'],
+      summary: 'Reworked',
+      submittedAt: '',
+      outcome,
+      commentAnswers: [
+        { id: 'c1', status: 'done', note: '', path: 'src/a.ts', startLine: 3, endLine: 3 },
+        { id: 'c2', status: 'done', note: 'Renamed to <b>count</b>' },
+        { id: 'c3', status: 'not-done', note: 'It is still used by the importer' }
+      ]
+    }
+  })
+
+  it('shows each comment with its answer, the counts and No answer beside the diff', async () => {
+    renderModal({ task: answeredTask() })
+    await openChanges()
+    const section = screen.getByRole('region', { name: 'Comments from the last review' })
+    expect(within(section).getByText('2 done, 1 not done, 1 no answer')).toBeTruthy()
+    expect(within(section).getAllByText('Done')).toHaveLength(2)
+    expect(within(section).getByText('Not done')).toBeTruthy()
+    expect(within(section).getByText('No answer')).toBeTruthy()
+    expect(within(section).getByText('It is still used by the importer')).toBeTruthy()
+    // A note is plain text, never markup.
+    expect(within(section).getByText('Renamed to <b>count</b>')).toBeTruthy()
+    expect(section.querySelector('b')).toBeNull()
+    // Beside the new diff, and flagged next to Apply.
+    expect(section.closest('.line-comments__layout')).not.toBeNull()
+    expect(screen.getByText('3 of 4 comments answered')).toBeTruthy()
+  })
+
+  it('shows where the change now is, or the file when no lines were given', async () => {
+    renderModal({ task: answeredTask() })
+    await openChanges()
+    const marked = () =>
+      Array.from(document.querySelectorAll('.diff-patch__line--highlight')).map(
+        (line) => line.querySelector('.diff-patch__text')?.textContent
+      )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show where the agent dealt with src/a.ts, line 2' })
+    )
+    expect(marked()).toEqual(['+three'])
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show where the agent dealt with src/a.ts, line 3' })
+    )
+    expect(marked()).toEqual([' one', '+two', '+three', ' four'])
+  })
+
+  it('carries a comment into a new draft with Comment again', async () => {
+    const { saveHarnessReviewDrafts } = renderModal({ task: answeredTask() })
+    await openChanges()
+    // Answered with lines in the new diff: the draft goes there.
+    fireEvent.click(screen.getByRole('button', { name: 'Comment again on src/a.ts, line 2' }))
+    await waitFor(() =>
+      expect(saveHarnessReviewDrafts.mock.calls.at(-1)?.[2]).toEqual([
+        expect.objectContaining({
+          file: 'src/a.ts',
+          side: 'new',
+          firstLine: 3,
+          lastLine: 3,
+          comment: 'Handle the empty case'
+        })
+      ])
+    )
+    // Lines the new diff does not show cannot be commented on again.
+    const gone = screen.getByRole('button', {
+      name: 'Comment again on src/a.ts, line 9'
+    }) as HTMLButtonElement
+    expect(gone.disabled).toBe(true)
+  })
+
+  it('shows every comment as No answer when the attempt did not report', async () => {
+    renderModal({ task: answeredTask('unreported') })
+    const section = await screen.findByRole('region', { name: 'Comments from the last review' })
+    expect(within(section).getAllByText('No answer')).toHaveLength(4)
+    expect(screen.getByText('0 of 4 comments answered')).toBeTruthy()
   })
 })
 
