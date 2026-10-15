@@ -14,6 +14,7 @@ import { IterationCw, User } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions } from './task-options'
 import { ViewsMenu } from './ViewsMenu'
+import { DescribeFilter } from './DescribeFilter'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
 
@@ -56,6 +57,8 @@ export function TaskFilterFields({
 }: {
   filters: TaskFilterFieldsValue
   ws: Pick<PlanningWorkspace, 'milestones' | 'goals'> & {
+    /** The project, for Describe it (N8.1); without one the button is not shown. */
+    projectId?: string
     /** The project's custom fields (R2.2), offered in Add filter. */
     fields?: readonly PlanningFieldDefinition[]
     /** The project's iterations (R6.1): with any, the "Current iteration" toggle and filter. */
@@ -147,6 +150,13 @@ export function TaskFilterFields({
         >
           {t('tasks:taskFilterFields.currentIteration')}
         </Button>
+      )}
+      {ws.projectId && (
+        <DescribeFilter
+          projectId={ws.projectId}
+          filter={filters.filter}
+          setFilter={filters.setFilter}
+        />
       )}
       <FilterBuilder
         value={filters.filter}

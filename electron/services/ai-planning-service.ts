@@ -46,6 +46,8 @@ import {
   NEXUS_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT,
   NEXUS_AI_NOTE_ACTIONS_SYSTEM_PROMPT,
   buildNoteActionsUserPrompt,
+  NEXUS_AI_FILTER_FROM_WORDS_SYSTEM_PROMPT,
+  buildFilterFromWordsUserPrompt,
   PROMPT_VERSIONS,
   visionEnabled
 } from '@shared/nexus-api'
@@ -57,6 +59,12 @@ import {
   type AIProviderInterface
 } from './ai-provider'
 import { readTextTaskSuggestions, type TasksFromTextDraft } from '@shared/tasks-from-text'
+import {
+  capVocabulary,
+  readFilterAnswer,
+  type FilterFromWordsResult,
+  type FilterVocabulary
+} from '@shared/filter-from-words'
 import {
   NOTE_ACTIONS_MAX_CHARS,
   readNoteDecisions,
@@ -178,6 +186,7 @@ type DraftKind =
   | 'taskStatusReview'
   | 'tasksFromText'
   | 'noteActions'
+  | 'filterFromWords'
 
 function parseDraft(response: string, kind: DraftKind): Record<string, unknown> {
   const json = extractJsonObject(response)
@@ -520,6 +529,42 @@ export class AIPlanningService {
       generatedAt: Date.now(),
       ...readTextTaskSuggestions(parsed, people)
     }
+  }
+
+  /**
+   * Describe it (N8.1): a filter from the person's words. Sends the words,
+   * today, the week's first day, the filter grammar and the project's names
+   * (capped by `capVocabulary`), never a task. The answer is mapped and
+   * checked by `readFilterAnswer`; nothing is stored or created.
+   */
+  async filterFromWords(
+    projectId: string,
+    input: { text: string; today: string; weekStart: number },
+    vocabulary: FilterVocabulary
+  ): Promise<FilterFromWordsResult> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    const capped = capVocabulary(vocabulary)
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_FILTER_FROM_WORDS_SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content: buildFilterFromWordsUserPrompt({ ...input, vocabulary: capped.vocabulary })
+        }
+      ],
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 2048),
+        temperature: 0,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const answer = readFilterAnswer(parseDraft(response, 'filterFromWords'), vocabulary)
+    return { filter: answer.filter, notes: [...capped.notes, ...answer.notes], model }
   }
 
   /**

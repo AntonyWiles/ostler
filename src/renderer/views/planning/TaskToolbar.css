@@ -77,3 +77,35 @@
   margin-block-end: var(--space-100);
   font-weight: var(--weight-medium);
 }
+
+/* Describe it (N8.1): the words and Make filter, then what is sent and any notes. */
+.describe-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  width: calc(var(--space-1200) * 8);
+  max-width: calc(100vw - var(--space-800));
+}
+
+.describe-filter__form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.describe-filter__form > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.describe-filter__hint,
+.describe-filter__notes {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.describe-filter__notes {
+  padding-inline-start: var(--space-400);
+}

@@ -74,6 +74,7 @@ import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handl
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
+import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
 import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
@@ -730,6 +731,12 @@ function registerHandlers(): void {
         field: 'planning',
         data: null
       })
+  })
+  registerFilterFromWordsHandlers({
+    aiPlanningService,
+    planningService,
+    peopleService,
+    getProject
   })
   registerNoteActionsHandlers({
     aiPlanningService,
