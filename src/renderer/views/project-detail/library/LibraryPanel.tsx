@@ -14,7 +14,7 @@ import { resolveShortcut, shortcut } from '../../../navigation/shortcuts'
 import { LibraryRail } from './LibraryRail'
 import { LibraryItemList, Tick } from './LibraryItemList'
 import { LibraryDetail } from './LibraryDetail'
-import { LibraryEditor, type WrittenKind } from './LibraryEditor'
+import { LibraryEditor, type WrittenKind, type WrittenTemplate } from './LibraryEditor'
 import { LibraryLinkModal } from './LibraryLinkModal'
 import { LibraryPlanWorkModal } from './LibraryPlanWorkModal'
 import { useLibrarySelection } from './useLibrarySelection'
@@ -37,7 +37,12 @@ interface LibraryPanelProps {
 }
 
 /** `seq` remounts the editor when a new item replaces another new item of the same kind. */
-type EditorState = { kind: WrittenKind; item: LibraryItem | null; seq?: number } | null
+type EditorState = {
+  kind: WrittenKind
+  item: LibraryItem | null
+  seq?: number
+  template?: WrittenTemplate
+} | null
 type LinkModalState = { item: LibraryItem | null; initialUrl?: string } | null
 
 /**
@@ -390,7 +395,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
     .map((id) => byId.get(id)?.title)
     .filter((title): title is string => Boolean(title))
 
-  const startNew = (kind: WrittenKind) => setEditor({ kind, item: null })
+  const startNew = (kind: WrittenKind, template?: WrittenTemplate) =>
+    setEditor({ kind, item: null, template })
 
   const closeEditor = () => {
     const id = editor?.item?.id ?? ''
@@ -464,10 +470,11 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
       {editor ? (
         <LibraryEditor
-          key={editor.item?.id ?? `new-${editor.kind}-${editor.seq ?? 0}`}
+          key={editor.item?.id ?? `new-${editor.kind}-${editor.template ?? ''}-${editor.seq ?? 0}`}
           projectId={projectId}
           item={editor.item}
           kind={editor.kind}
+          template={editor.template}
           onClose={closeEditor}
           replaceWithNew={pendingNewKind}
           onReplace={() => {
@@ -514,6 +521,10 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                   },
                   { label: t('library:libraryPanel.newGuide'), onSelect: () => startNew('guide') },
                   { label: t('library:libraryPanel.newNote'), onSelect: () => startNew('note') },
+                  {
+                    label: t('library:libraryPanel.newMeetingNotes'),
+                    onSelect: () => startNew('note', 'meeting')
+                  },
                   { type: 'separator' },
                   {
                     label: t('library:libraryPanel.addLink'),

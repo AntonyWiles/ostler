@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import type { LibraryItem, LibraryRevision } from '@shared/nexus-api'
-import { libraryBriefTemplate, libraryGuideTemplate } from '@shared/library-templates'
+import {
+  libraryBriefTemplate,
+  libraryGuideTemplate,
+  libraryMeetingTemplate
+} from '@shared/library-templates'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { KIND_LABEL, relativeTime } from './libraryUi'
 import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
@@ -10,12 +14,16 @@ import { RotateCcw } from '../../../ui/icons'
 import { t } from '@shared/i18n'
 
 export type WrittenKind = 'brief' | 'guide' | 'note'
+/** A starting text other than the kind's own: a note started as meeting notes. */
+export type WrittenTemplate = 'meeting'
 
 interface LibraryEditorProps {
   projectId: string
   /** Null when creating a new item of `kind`. */
   item: LibraryItem | null
   kind: WrittenKind
+  /** A new item's starting text, when not the kind's own. */
+  template?: WrittenTemplate | null
   onClose(): void
   onSaved(item: LibraryItem): void
   /**
@@ -45,21 +53,23 @@ export function LibraryEditor({
   projectId,
   item,
   kind,
+  template = null,
   onClose,
   onSaved,
   replaceWithNew = null,
   onReplace,
   onKeepEditing
 }: LibraryEditorProps) {
+  const startingBody = template === 'meeting' ? libraryMeetingTemplate() : TEMPLATES[kind]
   const [title, setTitle] = useState(item?.title ?? '')
-  const [body, setBody] = useState(item?.body ?? TEMPLATES[kind])
+  const [body, setBody] = useState(item?.body ?? startingBody)
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   const [revisions, setRevisions] = useState<LibraryRevision[]>([])
   const [sourceCount, setSourceCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const confirm = useConfirm()
-  const baseline = useRef({ title: item?.title ?? '', body: item?.body ?? TEMPLATES[kind] })
+  const baseline = useRef({ title: item?.title ?? '', body: item?.body ?? startingBody })
   const titleRef = useRef<HTMLInputElement>(null)
 
   const dirty = title !== baseline.current.title || body !== baseline.current.body

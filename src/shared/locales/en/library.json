@@ -126,6 +126,7 @@
     "newDesignBrief": "New design brief",
     "newGuide": "New guide",
     "newNote": "New note",
+    "newMeetingNotes": "New meeting notes",
     "addLink": "Add link",
     "importFiles": "Import files…"
   },
@@ -203,6 +204,14 @@
       "do": "Do",
       "dont": "Don't",
       "examples": "Examples"
+    },
+    "meeting": {
+      "date": "Date",
+      "attendees": "Who was there",
+      "agenda": "Agenda",
+      "notes": "Notes",
+      "decisions": "Decisions",
+      "actions": "Actions"
     }
   }
 }
