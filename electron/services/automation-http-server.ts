@@ -24,6 +24,7 @@ import type {
   CreatePlanningRuleInput,
   PlanningRuleDeletion,
   UpdatePlanningRuleInput,
+  TaskTemplateOverrides,
   PlanningIterationCarryOver,
   UpdatePlanningIterationInput,
   PlanningLabelDeletion,
@@ -641,6 +642,59 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response: '{ ok: true, value: PlanningRule }'
   },
   {
+    method: 'GET',
+    path: '/task-templates',
+    description:
+      'List the task templates this project can use (N16): its own and those for every project, by name. A task template is one task, with its subtasks one level deep, saved to make again. Its body holds title, description, checklist (list of text), labels, priority, estimate, assigneeId (a person id), fieldValues (custom field values by field id), startDate and dueDate (days after the day it is used: "+3d", "+2w", or null) and subtasks ([{ title, description, checklist }]). projectId is null for a template every project can use. Comments, activity, attachments, dependencies and agent links never travel.',
+    response:
+      '{ ok: true, value: Array<{ id, projectId: string | null, name, body, createdAt, updatedAt }> }'
+  },
+  {
+    method: 'POST',
+    path: '/task-templates',
+    description:
+      'Save a task template, from a body or from one of this project’s tasks (its subtasks come too). scope is "project" (this one, the default) or "every". A template of the same name in the same scope is refused unless replace is true, which replaces it and keeps its id. From a task, name defaults to its title, and keepDates (default false) keeps its start and due dates as days after today; a date already past counts as today.',
+    request:
+      'JSON body: { name: string (up to 80 characters), scope?: "project" | "every", body: TaskTemplateBody, replace?: boolean } or { fromWorkItemId: string, name?: string, scope?: "project" | "every", keepDates?: boolean, replace?: boolean }',
+    response: '{ ok: true, value: TaskTemplate }',
+    exampleBody: {
+      name: 'Weekly invoice run',
+      scope: 'project',
+      body: {
+        title: 'Send this week’s invoices',
+        checklist: ['Export hours', 'Check totals', 'Send'],
+        labels: ['admin'],
+        dueDate: '+2d',
+        subtasks: [{ title: 'Chase last week’s unpaid invoices' }]
+      }
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/task-templates/:templateId',
+    description:
+      'Rename a task template, change its scope ("project" moves it to this project, "every" makes it every project’s), or replace its body. A name already used in that scope is refused.',
+    request: 'JSON body with any of { name, scope: "project" | "every", body }.',
+    response: '{ ok: true, value: TaskTemplate }',
+    exampleBody: { name: 'Invoice run', scope: 'every' }
+  },
+  {
+    method: 'DELETE',
+    path: '/task-templates/:templateId',
+    description: 'Delete a task template. Tasks made from it stay as they are.',
+    response: '{ ok: true, value: { template: TaskTemplate } }'
+  },
+  {
+    method: 'POST',
+    path: '/task-templates/:templateId/use',
+    description:
+      'Make a task, and its subtasks, from a template, in one transaction, as New task does in the app: dates are counted from today, and the project’s rules, reminders and activity see a normal create. overrides win over the template, for any of title, description, status, priority, labels, acceptanceCriteria, milestoneId, iterationId, assigneeId, startDate, targetDate (YYYY-MM-DD), estimate, dependencyIds, fieldValues and autoQueue. An assignee who is gone, and custom fields this project does not have (or values they no longer take), are left out and counted in dropped; that never refuses the create.',
+    request: 'JSON body: { overrides?: { title?, targetDate?, labels?, … } }',
+    response:
+      '{ ok: true, value: { workItem: PlanningWorkItem, subtasks: PlanningWorkItem[], dropped: { assignee: boolean, fieldCount: number } } }',
+    exampleBody: { overrides: { targetDate: '2026-11-02' } }
+  },
+  {
     method: 'POST',
     path: '/rules/preview',
     description:
@@ -1154,9 +1208,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/templates',
     description:
-      'Save this project as a template, like "Save as template…" in the app. Comments, activity, agent links and completed state are never saved: Done tasks go back to the backlog and ticks are cleared. include chooses what travels (each defaults to true): tasks, milestones (with goals), labels, people (assignees, matched by name when used), decisions, library (briefs, guides, notes and links). relativeDates (default true) turns dates into offsets from today, so the plan starts on the day the template is used.',
+      'Save this project as a template, like "Save as template…" in the app. Comments, activity, agent links and completed state are never saved: Done tasks go back to the backlog and ticks are cleared. include chooses what travels (each defaults to true): tasks, milestones (with goals), labels, people (assignees, matched by name when used), decisions, library (briefs, guides, notes and links), taskTemplates (the project’s own task templates). relativeDates (default true) turns dates into offsets from today, so the plan starts on the day the template is used.',
     request:
-      'JSON body: { name: string (up to 80 characters), description?: string (up to 200), include?: { tasks?, milestones?, labels?, people?, decisions?, library? }, relativeDates?: boolean }',
+      'JSON body: { name: string (up to 80 characters), description?: string (up to 200), include?: { tasks?, milestones?, labels?, people?, decisions?, library?, taskTemplates? }, relativeDates?: boolean }',
     response: '{ ok: true, value: ProjectTemplateSummary }',
     exampleBody: { name: 'Quarterly launch', description: 'Our usual launch plan' }
   },
@@ -2248,6 +2302,11 @@ export class AutomationHttpServer {
         return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
       if (req.method === 'GET' && resource === 'rules' && !id)
         return respondJson(res, 200, { ok: true, value: this.planning.rules.list(project.id) })
+      if (req.method === 'GET' && resource === 'task-templates' && !id)
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.taskTemplates.listForProject(project.id)
+        })
       if (req.method === 'GET' && resource === 'iterations' && !id)
         return respondJson(res, 200, {
           ok: true,
@@ -2497,6 +2556,10 @@ export class AutomationHttpServer {
           rules.requireInProject(id, project.id)
           value = rules.delete(id)
         } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+      } else if (resource === 'task-templates' && parts.length <= 5) {
+        // Task templates (N2.1): the same store and checks as the app.
+        value = this.handleTaskTemplates(req.method ?? 'GET', project, id, action, body)
+        if (value === undefined) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (resource === 'iterations' && parts.length <= 5) {
         // Iterations (R6.1): the same rules as the app, through planning.iterations.
         const iterations = this.planning.iterations
@@ -2660,6 +2723,67 @@ export class AutomationHttpServer {
       logRouteFailure('Automation API', 'POST /sessions/:sessionId/guidance', error)
       return respondJson(res, error.status, { ok: false, error: error.message })
     }
+  }
+
+  /**
+   * Task templates (N2.1): this project's and every project's, through
+   * `planning.taskTemplates` as the app does. `scope` is "project" (this
+   * one) or "every". Returns undefined for a route that does not exist.
+   */
+  private handleTaskTemplates(
+    method: string,
+    project: WatchedProject,
+    id: string | undefined,
+    action: string | undefined,
+    body: Record<string, unknown>
+  ): unknown {
+    const templates = this.planning!.taskTemplates
+    const scopeOf = (value: unknown): string | null | undefined => {
+      if (value === undefined) return undefined
+      if (value === 'project') return project.id
+      if (value === 'every') return null
+      throw new Refusal('scope must be "project" or "every"')
+    }
+    if (method === 'POST' && !id) {
+      const replace = body.replace === true
+      if (body.fromWorkItemId !== undefined) {
+        if (typeof body.fromWorkItemId !== 'string')
+          throw new Refusal('fromWorkItemId must be a task id')
+        if (this.planning!.getWorkItem(body.fromWorkItemId).projectId !== project.id)
+          throw new Refusal('Planning work item belongs to another project')
+        if (body.keepDates !== undefined && typeof body.keepDates !== 'boolean')
+          throw new Refusal('keepDates must be true or false')
+        return templates.saveFromWorkItem(body.fromWorkItemId, {
+          name: typeof body.name === 'string' ? body.name : undefined,
+          scope: scopeOf(body.scope) === null ? 'every' : 'project',
+          keepDates: body.keepDates === true,
+          replace
+        })
+      }
+      return templates.save({
+        name: body.name as string,
+        projectId: scopeOf(body.scope) ?? project.id,
+        body: body.body,
+        replace
+      })
+    }
+    if (!id) return undefined
+    if (method === 'POST' && action === 'use') {
+      const overrides = body.overrides ?? {}
+      if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides))
+        throw new Refusal('overrides must be an object')
+      return templates.use(project.id, id, AUTOMATION_ACTOR, overrides as TaskTemplateOverrides)
+    }
+    if (action) return undefined
+    templates.requireUsableIn(id, project.id)
+    if (method === 'PATCH')
+      return templates.update(id, {
+        ...(body.name !== undefined ? { name: body.name as string } : {}),
+        ...(body.scope !== undefined ? { projectId: scopeOf(body.scope) } : {}),
+        ...(body.body !== undefined ? { body: body.body } : {})
+      })
+    if (method === 'DELETE') return templates.delete(id)
+    return undefined
   }
 
   /**

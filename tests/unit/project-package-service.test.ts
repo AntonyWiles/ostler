@@ -932,7 +932,10 @@ describe('Task templates in the project file (N2.1)', () => {
 
   it('carries a project’s own templates through export and import, with refs for ids', async () => {
     const { project, person } = await partyWithTaskTemplates()
-    const first = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    const first = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
     expect(validateProjectPackage(first).ok).toBe(true)
     // Only the project's own: a template for every project stays where it is.
     expect(first.taskTemplates!.map((tpl) => tpl.name)).toEqual(['Invoice run'])

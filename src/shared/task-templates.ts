@@ -155,7 +155,10 @@ export function parseTaskTemplateBody(value: unknown): TaskTemplateBody {
   )
     refuse('estimateInvalid', { max: MAX_ESTIMATE })
   const assigneeId = input.assigneeId ?? null
-  if (assigneeId !== null && (typeof assigneeId !== 'string' || !assigneeId || assigneeId.length > 100))
+  if (
+    assigneeId !== null &&
+    (typeof assigneeId !== 'string' || !assigneeId || assigneeId.length > 100)
+  )
     refuse('assigneeInvalid')
   const startDate = relativeDay(input.startDate, 'startDate')
   const dueDate = relativeDay(input.dueDate, 'dueDate')

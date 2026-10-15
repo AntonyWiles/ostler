@@ -78,14 +78,18 @@ describe('parseTaskTemplateBody', () => {
     const parsed = parseTaskTemplateBody(
       body({ subtasks: [{ title: 'Send', checklist: ['Check total'] }] })
     )
-    expect(parsed.subtasks).toEqual([{ title: 'Send', description: '', checklist: ['Check total'] }])
+    expect(parsed.subtasks).toEqual([
+      { title: 'Send', description: '', checklist: ['Check total'] }
+    ])
     expect(() =>
-      parseTaskTemplateBody(body({ subtasks: [{ title: 'Send', subtasks: [{ title: 'Deeper' }] }] }))
+      parseTaskTemplateBody(
+        body({ subtasks: [{ title: 'Send', subtasks: [{ title: 'Deeper' }] }] })
+      )
     ).toThrow(/subtasks/)
     expect(() => parseTaskTemplateBody(body({ subtasks: [{ title: '' }] }))).toThrow()
-    expect(() =>
-      parseTaskTemplateBody(body({ subtasks: Array(31).fill({ title: 'x' }) }))
-    ).toThrow(/30/)
+    expect(() => parseTaskTemplateBody(body({ subtasks: Array(31).fill({ title: 'x' }) }))).toThrow(
+      /30/
+    )
   })
 })
 
@@ -282,7 +286,9 @@ describe('TaskTemplates', () => {
     const template = save('One', 'p1')
     save('Two', null)
     expect(service.taskTemplates.update(template.id, { name: 'Uno' }).name).toBe('Uno')
-    expect(() => service.taskTemplates.update(template.id, { projectId: null, name: 'two' })).toThrow()
+    expect(() =>
+      service.taskTemplates.update(template.id, { projectId: null, name: 'two' })
+    ).toThrow()
     expect(service.taskTemplates.update(template.id, { projectId: null }).projectId).toBeNull()
     expect(service.taskTemplates.update(template.id, { projectId: 'p2' }).projectId).toBe('p2')
     expect(() => service.taskTemplates.update(template.id, { projectId: 'nope' })).toThrow()
@@ -297,9 +303,12 @@ describe('TaskTemplates', () => {
     const every = save('Every', null)
     const theirs = save('Theirs', 'p2')
     deleteProjectRows(service.database, 'p1')
-    expect(service.taskTemplates.listAll().map((tpl) => tpl.id).sort()).toEqual(
-      [every.id, theirs.id].sort()
-    )
+    expect(
+      service.taskTemplates
+        .listAll()
+        .map((tpl) => tpl.id)
+        .sort()
+    ).toEqual([every.id, theirs.id].sort())
     expect(() => service.taskTemplates.get(own.id)).toThrow()
   })
 })

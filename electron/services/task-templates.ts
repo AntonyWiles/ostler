@@ -205,7 +205,9 @@ export class TaskTemplates {
     const saved = deletion?.template
     if (!saved || typeof saved.id !== 'string' || !saved.id)
       throw new Refusal(t('errors:taskTemplates.notFound'))
-    const exists = this.db.prepare('SELECT 1 FROM planning_task_templates WHERE id = ?').get(saved.id)
+    const exists = this.db
+      .prepare('SELECT 1 FROM planning_task_templates WHERE id = ?')
+      .get(saved.id)
     if (exists) throw new Refusal(t('errors:taskTemplates.alreadyRestored'))
     const projectId = this.scope(saved.projectId)
     const name = parseTaskTemplateName(saved.name)
@@ -259,7 +261,11 @@ export class TaskTemplates {
     )
     const input = taskInputFromTemplate(body, today, given, dateFieldIds)
     const dropped = { assignee: false, fieldCount: 0 }
-    if (given.assigneeId === undefined && input.assigneeId && !this.host.personExists(input.assigneeId)) {
+    if (
+      given.assigneeId === undefined &&
+      input.assigneeId &&
+      !this.host.personExists(input.assigneeId)
+    ) {
       input.assigneeId = null
       dropped.assignee = true
     }
@@ -270,9 +276,7 @@ export class TaskTemplates {
       const fromPerson = given.fieldValues !== undefined && fieldId in given.fieldValues
       if (
         !fromPerson &&
-        (!known.has(fieldId) ||
-          value === null ||
-          !this.host.fieldTakes(projectId, fieldId, value))
+        (!known.has(fieldId) || value === null || !this.host.fieldTakes(projectId, fieldId, value))
       ) {
         if (value !== null) dropped.fieldCount++
         continue
@@ -303,7 +307,8 @@ export class TaskTemplates {
   /** Null (every project), or a project that exists. */
   private scope(value: unknown): string | null {
     if (value === null) return null
-    if (typeof value !== 'string' || !value) throw new Refusal(t('errors:taskTemplates.scopeInvalid'))
+    if (typeof value !== 'string' || !value)
+      throw new Refusal(t('errors:taskTemplates.scopeInvalid'))
     this.host.requireProject(value)
     return value
   }
