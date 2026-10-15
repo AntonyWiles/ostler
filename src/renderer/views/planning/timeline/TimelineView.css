@@ -32,6 +32,12 @@
   margin-left: auto;
 }
 
+.timeline-view__nav .timeline-view__critical-for {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-200);
+}
+
 .timeline-view__grid,
 .timeline-view__table {
   flex: 1;
@@ -236,14 +242,16 @@
   min-height: 0;
 }
 
+/* Side by side the grid takes the room; too narrow for both, the panel goes
+   below at full width. */
 .timeline-view__body > .timeline-view__grid {
-  flex: 1 1 calc(var(--space-1200) * 10);
+  flex: 1000 1 calc(var(--space-1200) * 12);
   min-width: 0;
 }
 
 .critical-path {
   display: flex;
-  flex: 0 1 calc(var(--space-1200) * 6);
+  flex: 1 1 calc(var(--space-1200) * 6);
   flex-direction: column;
   gap: var(--space-200);
   min-width: 0;
