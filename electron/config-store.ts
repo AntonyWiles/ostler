@@ -433,6 +433,21 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         }
       }
     }
+  },
+  {
+    // Backups in a second place (N6.1, N44): no folder until the person
+    // chooses one, and no copy made or failed yet.
+    version: 22,
+    name: 'backup-second-place',
+    up: (config) => {
+      const backups: Record<string, unknown> = isRecord(config.backups)
+        ? config.backups
+        : { ...DEFAULT_BACKUP_SETTINGS }
+      if (typeof backups.copyTo !== 'string') backups.copyTo = null
+      if (typeof backups.lastCopiedAt !== 'number') backups.lastCopiedAt = null
+      if (typeof backups.copyFailedAt !== 'number') backups.copyFailedAt = null
+      config.backups = backups
+    }
   }
 ]
 

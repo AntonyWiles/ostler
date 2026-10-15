@@ -571,5 +571,14 @@
     "tooLong": "This note is too long to send whole: {{aiName}} reads up to {{max}} characters at a time. Split it into shorter notes and try each one.",
     "nothingTicked": "Tick at least one task or decision first.",
     "tooMany": "Add at most {{tasks}} tasks and {{decisions}} decisions at a time."
+  },
+  "backupSecondPlace": {
+    "chooseFolder": "Also copy backups to",
+    "notAFolder": "Choose a folder that exists.",
+    "insideDataFolder": "Choose a folder outside {{brand}}'s data folder: a copy there would be lost with the data.",
+    "readOnly": "Windows reports this folder as read-only. Choose a folder {{brand}} can write to.",
+    "unreachable": "{{folder}} cannot be reached.",
+    "nameTaken": "{{id}} is already in the second place, and {{brand}} did not put it there.",
+    "noSecondPlace": "Backups are not copied anywhere else."
   }
 }

@@ -187,10 +187,10 @@ describe('backup-service', () => {
   })
 
   it('makes a scheduled backup only when enabled and the newest is older than the interval', async () => {
-    settings = { enabled: false, intervalHours: 24, keep: 7 }
+    settings = { ...DEFAULT_BACKUP_SETTINGS, enabled: false, intervalHours: 24, keep: 7 }
     expect(await service.runScheduledBackupIfDue()).toBeNull()
 
-    settings = { enabled: true, intervalHours: 24, keep: 7 }
+    settings = { ...DEFAULT_BACKUP_SETTINGS, enabled: true, intervalHours: 24, keep: 7 }
     const made = await service.runScheduledBackupIfDue()
     expect(made?.reason).toBe('scheduled')
 

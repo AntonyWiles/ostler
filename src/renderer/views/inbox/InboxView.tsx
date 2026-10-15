@@ -28,6 +28,7 @@ import {
   Eye,
   FileInput,
   Gauge,
+  HardDrive,
   Icon,
   Inbox,
   Mail,
@@ -41,6 +42,12 @@ import { joinSentences, t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  backupCopy: {
+    get label() {
+      return t('views:inboxView.backupCopy')
+    },
+    icon: HardDrive
+  },
   rule: {
     get label() {
       return t('views:inboxView.rule')
@@ -123,6 +130,7 @@ export function InboxView() {
         t('views:inboxView.couldntMarkRead')
       )
     if (item.kind === 'update') navigate(settingsPath('about'))
+    else if (item.kind === 'backupCopy') navigate(settingsPath('data'))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
     else if (
       item.projectId &&

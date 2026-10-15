@@ -121,7 +121,8 @@
     "unreadSentence": "Unread",
     "itemName": "{{kind}}: {{title}}",
     "agentLimit": "Token limit",
-    "rule": "Rule"
+    "rule": "Rule",
+    "backupCopy": "Backups"
   },
   "calendarView": {
     "today": "Today",

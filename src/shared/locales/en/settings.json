@@ -73,7 +73,24 @@
     "kinds": {
       "manual": "Manual",
       "scheduled": "Automatic"
-    }
+    },
+    "secondPlace": "Second place",
+    "secondPlaceHint": "A copy of each backup on a USB drive, another disk, a network share or a synced folder, kept as the backups here are.",
+    "alsoCopyTo": "Also copy backups to…",
+    "chooseAnother": "Choose another folder…",
+    "stopCopying": "Stop copying",
+    "lastCopied": "Last copied: {{when}} to {{folder}}",
+    "notCopiedYet": "Not copied yet. The next backup is copied to {{folder}}.",
+    "copyFailed": "The last copy failed: {{folder}} could not be reached. {{brand}} tries again at the next backup.",
+    "syncedBy": "This folder is in {{service}}: the backups will be stored by {{service}} too.",
+    "stoppedCopying": "Backups are no longer copied. Copies already there stay.",
+    "restoreFromSecondPlace": "Restore from the second place…",
+    "secondPlaceBackups": "Backups in the second place",
+    "secondPlaceBackupsHint": "Restoring one copies it into the backups folder here first, then restarts {{brand}} to restore it.",
+    "noSecondPlaceBackups": "No backups there, or the folder cannot be reached.",
+    "close": "Close",
+    "todayAt": "today at {{time}}",
+    "yesterdayAt": "yesterday at {{time}}"
   },
   "aboutSection": {
     "updates": "Updates",

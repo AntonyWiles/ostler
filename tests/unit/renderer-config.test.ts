@@ -74,6 +74,14 @@ describe('renderer updates', () => {
     })
   })
 
+  it('never takes the second place for backups from a config update', () => {
+    expect(
+      fromRendererConfigUpdate({
+        backups: { keep: 3, copyTo: 'C:\\Windows', lastCopiedAt: 1, copyFailedAt: 2 }
+      })
+    ).toEqual({ backups: { keep: 3 } })
+  })
+
   it('drops the id and tokens from a project update', () => {
     expect(
       fromRendererProjectUpdate({

@@ -100,7 +100,14 @@ describe('config migrations', () => {
 
     const store = new ConfigStore(configPath)
 
-    expect(store.get().backups).toEqual({ enabled: false, intervalHours: 6, keep: 3 })
+    expect(store.get().backups).toEqual({
+      enabled: false,
+      intervalHours: 6,
+      keep: 3,
+      copyTo: null,
+      lastCopiedAt: null,
+      copyFailedAt: null
+    })
   })
 
   it('leaves a current config alone', () => {
@@ -941,6 +948,47 @@ describe('config migrations', () => {
       expect(new ConfigStore(configPath).get().history).toEqual({
         retentionDays: 30,
         saveMyEdits: true
+      })
+    })
+  })
+
+  describe('22 backup-second-place', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 22)!
+
+    it('adds no second place to backup settings a person already has', () => {
+      const raw: Record<string, unknown> = {
+        backups: { enabled: false, intervalHours: 6, keep: 3 }
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.backups).toEqual({
+        enabled: false,
+        intervalHours: 6,
+        keep: 3,
+        copyTo: null,
+        lastCopiedAt: null,
+        copyFailedAt: null
+      })
+    })
+
+    it('keeps a second place already set', () => {
+      const backups = {
+        enabled: true,
+        intervalHours: 24,
+        keep: 7,
+        copyTo: 'E:\\Backups',
+        lastCopiedAt: 5,
+        copyFailedAt: null
+      }
+      const raw: Record<string, unknown> = { backups: { ...backups } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.backups).toEqual(backups)
+    })
+
+    it('gives a fresh config no second place', () => {
+      expect(new ConfigStore(configPath).get().backups).toMatchObject({
+        copyTo: null,
+        lastCopiedAt: null,
+        copyFailedAt: null
       })
     })
   })

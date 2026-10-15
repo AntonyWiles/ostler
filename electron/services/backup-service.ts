@@ -4,6 +4,25 @@ import * as path from 'path'
 import type { BackupEntry, BackupManifest, BackupReason, BackupSettings } from '@shared/nexus-api'
 import { AI_STORAGE_DIRECTORIES } from './ai-storage-service'
 import { LATEST_SCHEMA_VERSION, backupTimestamp, readSchemaVersion } from './database/migrations'
+import {
+  MANIFEST_FILE,
+  PRE_MIGRATION_BACKUPS_KEPT,
+  backupsPastRetention,
+  isBackupId,
+  listBackupsIn,
+  readManifest,
+  toEntry
+} from './backup-listing'
+import {
+  applySecondPlaceRetention,
+  bringBackFromSecondPlace,
+  copyBackupToSecondPlace,
+  listSecondPlace,
+  secondPlaceDirectory,
+  syncedService,
+  type SecondPlaceCopy
+} from './backup-second-place'
+import type { BackupCopyStatus, InboxItem } from '@shared/nexus-api'
 import { t } from '@shared/i18n'
 
 /**
@@ -20,20 +39,18 @@ import { t } from '@shared/i18n'
  * work at the next start-up, before the config or the database is opened.
  */
 
+export { PRE_MIGRATION_BACKUPS_KEPT, backupsPastRetention, isBackupId, listBackupsIn }
+
 export const BACKUPS_FOLDER = 'backups'
 export const RESTORE_PENDING_FILE = 'restore-pending.json'
 /** How often the running app checks whether a scheduled backup is due. */
 export const BACKUP_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
-/** Pre-migration backups kept; older ones are deleted. */
-export const PRE_MIGRATION_BACKUPS_KEPT = 5
 
 const DATABASE_FILE = 'nexus.db'
 const CONFIG_FILE = 'config.json'
 const LIBRARY_FOLDER = 'library'
 const AI_FOLDER = 'ai'
-const MANIFEST_FILE = 'manifest.json'
 const HARNESS_EXCLUDED = 'harness/'
-const BACKUP_ID = /^[A-Za-z0-9][A-Za-z0-9-]*$/
 
 export function backupsDirectory(dataDir: string): string {
   return path.join(dataDir, BACKUPS_FOLDER)
@@ -61,50 +78,14 @@ function readConfigVersion(configPath: string): number | null {
   }
 }
 
-function readManifest(folder: string): BackupManifest | null {
-  try {
-    const manifest = JSON.parse(
-      fs.readFileSync(path.join(folder, MANIFEST_FILE), 'utf-8')
-    ) as BackupManifest
-    if (manifest.format !== 'nexus-backup' || typeof manifest.schemaVersion !== 'number') {
-      return null
-    }
-    return manifest
-  } catch {
-    return null
-  }
-}
-
-function toEntry(id: string, manifest: BackupManifest): BackupEntry {
-  const { database, config, library, ai } = manifest.bytes
-  return {
-    id,
-    reason: manifest.reason,
-    createdAt: manifest.createdAt,
-    sizeBytes: database + config + library + ai,
-    appVersion: manifest.appVersion,
-    schemaVersion: manifest.schemaVersion,
-    restoreBlockedReason:
-      manifest.schemaVersion > LATEST_SCHEMA_VERSION ? 'Written by a newer version of Nexus.' : null
-  }
-}
-
 /** Every readable backup, newest first. Folders without a valid manifest are skipped. */
 export function listBackups(dataDir: string): BackupEntry[] {
-  const root = backupsDirectory(dataDir)
-  if (!fs.existsSync(root)) return []
-  const entries: BackupEntry[] = []
-  for (const dirent of fs.readdirSync(root, { withFileTypes: true })) {
-    if (!dirent.isDirectory() || !BACKUP_ID.test(dirent.name)) continue
-    const manifest = readManifest(path.join(root, dirent.name))
-    if (manifest) entries.push(toEntry(dirent.name, manifest))
-  }
-  return entries.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id))
+  return listBackupsIn(backupsDirectory(dataDir))
 }
 
 /** Resolves a backup id to its folder, refusing anything that is not a direct child. */
 function backupFolder(dataDir: string, id: string): string {
-  if (typeof id !== 'string' || !BACKUP_ID.test(id)) throw new Error('Invalid backup id')
+  if (!isBackupId(id)) throw new Error('Invalid backup id')
   const folder = path.join(backupsDirectory(dataDir), id)
   if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
     throw new Error(t('errors:backupService.backupNotFound'))
@@ -212,15 +193,10 @@ export async function writeBackup(
 export function applyRetention(dataDir: string, keepScheduled: number): string[] {
   const root = backupsDirectory(dataDir)
   const removed: string[] = []
-  const backups = listBackups(dataDir)
-  const drop = (reason: BackupReason, keep: number) => {
-    for (const entry of backups.filter((backup) => backup.reason === reason).slice(keep)) {
-      fs.rmSync(path.join(root, entry.id), { recursive: true, force: true })
-      removed.push(entry.id)
-    }
+  for (const entry of backupsPastRetention(listBackups(dataDir), keepScheduled)) {
+    fs.rmSync(path.join(root, entry.id), { recursive: true, force: true })
+    removed.push(entry.id)
   }
-  drop('scheduled', Math.max(1, keepScheduled))
-  drop('pre-migration', PRE_MIGRATION_BACKUPS_KEPT)
 
   if (fs.existsSync(root)) {
     // Staging folders a quit or crash left behind (never the one being written:
@@ -366,6 +342,13 @@ export interface BackupServiceOptions {
   getSettings(): BackupSettings
   /** Restarts the app so `applyPendingRestore` runs before anything opens the data. */
   relaunch(): void
+  /** Saves the second place's state in `config.json` (N6.1). */
+  saveCopyState?(state: Pick<BackupSettings, 'lastCopiedAt' | 'copyFailedAt'>): void
+  /** Called after a copy to the second place succeeded or failed, so the Inbox updates. */
+  onCopyStateChange?(): void
+  /** Copies to and from the second place. Swappable in tests. */
+  copy?: SecondPlaceCopy
+  now?(): number
   logError?(message: string, error: unknown): void
 }
 
@@ -373,6 +356,8 @@ export interface BackupServiceOptions {
 export class BackupService {
   private timer: NodeJS.Timeout | null = null
   private queue: Promise<unknown> = Promise.resolve()
+  /** Copies to the second place, one at a time, apart from the backups themselves. */
+  private copies: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly options: BackupServiceOptions) {}
 
@@ -389,10 +374,105 @@ export class BackupService {
     const run = this.queue.then(async () => {
       const entry = await writeBackup(this.options.dataDir, reason, this.options.appVersion)
       this.applyRetention()
+      void this.copyToSecondPlace(entry.id)
       return entry
     })
     this.queue = run.catch(() => undefined)
     return run
+  }
+
+  /**
+   * Copies a finished backup to the second place in the background: on a USB
+   * drive or a share it can be slow, and it never holds the backup or the
+   * database up. A copy that fails never fails the backup: it is recorded,
+   * shown once in the Inbox, and tried again with the next backup. The
+   * returned promise never rejects.
+   */
+  copyToSecondPlace(id: string): Promise<void> {
+    const run = this.copies.then(async () => {
+      const settings = this.options.getSettings()
+      const folder = settings.copyTo
+      // Retention may have removed the backup while an earlier copy ran.
+      if (!folder || !fs.existsSync(path.join(this.directory, id))) return
+      const now = this.options.now?.() ?? Date.now()
+      try {
+        await copyBackupToSecondPlace(path.join(this.directory, id), id, folder, this.options.copy)
+        applySecondPlaceRetention(folder, settings.keep)
+        // The person may have stopped copying or chosen another folder meanwhile.
+        if (this.options.getSettings().copyTo !== folder) return
+        this.options.saveCopyState?.({ lastCopiedAt: now, copyFailedAt: null })
+      } catch (error) {
+        ;(this.options.logError ?? console.error)(
+          'Copying a backup to the second place failed:',
+          error
+        )
+        const current = this.options.getSettings()
+        if (current.copyTo !== folder) return
+        // The first failure since the last success: one Inbox item, not one per try.
+        this.options.saveCopyState?.({
+          lastCopiedAt: current.lastCopiedAt,
+          copyFailedAt: current.copyFailedAt ?? now
+        })
+      }
+      this.options.onCopyStateChange?.()
+    })
+    const settled = run.catch(() => undefined)
+    this.copies = settled
+    return settled
+  }
+
+  /** Resolves once every copy to the second place asked for so far has finished. */
+  whenCopied(): Promise<unknown> {
+    return this.copies
+  }
+
+  /** The second place as Settings shows it. */
+  copyStatus(env: NodeJS.ProcessEnv = process.env): BackupCopyStatus {
+    const { copyTo, lastCopiedAt, copyFailedAt } = this.options.getSettings()
+    return {
+      folder: copyTo,
+      target: copyTo ? secondPlaceDirectory(copyTo) : null,
+      syncedBy: copyTo ? syncedService(copyTo, env) : null,
+      lastCopiedAt,
+      copyFailedAt
+    }
+  }
+
+  /** "Backups could not be copied to <folder>", until a copy succeeds. */
+  inboxItem(): InboxItem | null {
+    const { copyTo, copyFailedAt } = this.options.getSettings()
+    if (!copyTo || copyFailedAt === null) return null
+    return {
+      key: `backupcopy:${copyFailedAt}`,
+      kind: 'backupCopy',
+      title: t('desktop:inboxSources.backupCopyFailed', { folder: secondPlaceDirectory(copyTo) }),
+      body: t('desktop:inboxSources.backupCopyRetry'),
+      projectId: null,
+      taskId: null,
+      createdAt: copyFailedAt
+    }
+  }
+
+  /** The backups in the second place, newest first. Empty when it is not set or not reachable. */
+  listSecondPlace(): BackupEntry[] {
+    const folder = this.options.getSettings().copyTo
+    if (!folder) return []
+    try {
+      return listSecondPlace(folder)
+    } catch {
+      return []
+    }
+  }
+
+  /**
+   * Restores a backup from the second place through the usual path: copied
+   * into the main backups folder first, then restored at the next start.
+   */
+  async restoreFromSecondPlace(id: string): Promise<void> {
+    const folder = this.options.getSettings().copyTo
+    if (!folder) throw new Error(t('errors:backupSecondPlace.noSecondPlace'))
+    await bringBackFromSecondPlace(folder, id, this.directory, this.options.copy)
+    this.scheduleRestore(id)
   }
 
   deleteBackup(id: string): void {
@@ -434,7 +514,16 @@ export class BackupService {
     this.stop()
     // Pre-migration backups made at this start-up are pruned here too.
     this.queue = this.queue
-      .then(() => this.applyRetention())
+      .then(() => {
+        this.applyRetention()
+        // A restore at this start-up saved the data first; that backup goes to
+        // the second place like any other.
+        const newest = this.list()[0]
+        if (newest?.reason === 'pre-restore' && this.options.getSettings().copyTo) {
+          const copied = this.listSecondPlace().some((entry) => entry.id === newest.id)
+          if (!copied) void this.copyToSecondPlace(newest.id)
+        }
+      })
       .catch((error) => (this.options.logError ?? console.error)('Backup retention failed:', error))
     const check = () => {
       this.runScheduledBackupIfDue().catch((error) =>

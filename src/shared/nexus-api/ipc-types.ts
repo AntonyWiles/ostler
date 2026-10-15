@@ -41,7 +41,7 @@ import type {
   Result
 } from './common-types'
 import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './config-types'
-import type { BackupEntry } from './backup-types'
+import type { BackupCopyStatus, BackupEntry } from './backup-types'
 import type { RestartToUpdateMode, UpdateState } from './update-types'
 import type { GettingStarted, GettingStartedActivity } from '../getting-started'
 import type { ProjectReport, ReportRange } from './report-types'
@@ -578,6 +578,11 @@ export const IPC_CHANNELS = {
   RESTORE_BACKUP: 'nexus:restore-backup',
   DELETE_BACKUP: 'nexus:delete-backup',
   OPEN_BACKUPS_FOLDER: 'nexus:open-backups-folder',
+  GET_BACKUP_COPY_STATUS: 'nexus:get-backup-copy-status',
+  CHOOSE_BACKUP_COPY_FOLDER: 'nexus:choose-backup-copy-folder',
+  STOP_BACKUP_COPY: 'nexus:stop-backup-copy',
+  LIST_SECOND_PLACE_BACKUPS: 'nexus:list-second-place-backups',
+  RESTORE_FROM_SECOND_PLACE: 'nexus:restore-from-second-place',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'nexus:code-list-directory',
@@ -1543,6 +1548,19 @@ export interface NexusAPI {
   restoreBackup(backupId: string): Promise<Result<void>>
   deleteBackup(backupId: string): Promise<Result<void>>
   openBackupsFolder(): Promise<Result<void>>
+  /** Where backups are also copied (N6.1), when the last copy was made, and any sync service. */
+  getBackupCopyStatus(): Promise<Result<BackupCopyStatus>>
+  /**
+   * Asks for a folder to also copy backups to. Null when the person cancels.
+   * Refuses a folder inside the data folder or a read-only one.
+   */
+  chooseBackupCopyFolder(): Promise<Result<BackupCopyStatus | null>>
+  /** Stops copying backups to the second place; copies already there stay. */
+  stopBackupCopy(): Promise<Result<BackupCopyStatus>>
+  /** The backups Nexus copied to the second place, newest first. */
+  listSecondPlaceBackups(): Promise<Result<BackupEntry[]>>
+  /** Copies a backup from the second place into the backups folder, then restores it as restoreBackup does. */
+  restoreFromSecondPlace(backupId: string): Promise<Result<void>>
 
   // --- Code workspace ---
   listCodeDirectory(
