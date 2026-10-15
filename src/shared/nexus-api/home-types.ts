@@ -23,6 +23,9 @@ export interface HomeTask {
   reason?: 'overdue' | 'today' | 'new-today' | 'in-progress'
 }
 
+/** How many days Upcoming covers, after today (Home and Print my week). */
+export const UPCOMING_DAYS = 7
+
 /** One day of Upcoming. */
 export interface HomeDay {
   date: string

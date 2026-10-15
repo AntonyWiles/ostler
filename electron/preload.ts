@@ -81,6 +81,7 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_SHARE_REPORT, projectId, options),
   printProjectView: (projectId, request) =>
     ipcRenderer.invoke(IPC_CHANNELS.PRINT_PROJECT_VIEW, projectId, request),
+  printMyWeek: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_MY_WEEK, request),
   linkProjectFolder: (id, path) => ipcRenderer.invoke(IPC_CHANNELS.LINK_PROJECT_FOLDER, id, path),
   unlinkProjectFolder: (id) => ipcRenderer.invoke(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, id),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),

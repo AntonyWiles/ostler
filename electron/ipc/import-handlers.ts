@@ -7,6 +7,7 @@ import type {
   CsvImportOptions,
   ImportRequest,
   ImportTarget,
+  MyWeekPrintRequest,
   PrintRequest,
   ProjectExportOptions,
   ShareReportOptions,
@@ -15,7 +16,8 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
-import { isPrintableView } from '@shared/print-route'
+import { isPrintableView, myWeekHashPath, printHashPath } from '@shared/print-route'
+import { formatIsoDate } from '@shared/dates'
 import type { ImportService } from '../services/import-service'
 import type { PlanningService } from '../services/planning-service'
 import type { ProjectPackageService } from '../services/project-package-service'
@@ -224,7 +226,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const project = getProject(projectId)
       if (!isPrintableView(request?.view)) throw new Error('Only List, Overview and Timeline print')
       if (request.output === 'printer') {
-        await renderPrintWindow(projectId, request, printContents)
+        await renderPrintWindow(printHashPath(projectId, request), printContents)
         return null
       }
       const chosen = await saveTo(
@@ -233,13 +235,35 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
         [{ name: 'PDF', extensions: ['pdf'] }]
       )
       if (!chosen) return null
-      const pdf = await renderPrintWindow(projectId, request, (contents) =>
+      const pdf = await renderPrintWindow(printHashPath(projectId, request), (contents) =>
         pdfOf(contents, app.getLocale())
       )
       fs.writeFileSync(chosen, pdf)
       return chosen
     }
   )
+
+  // Print my week (N3.1b): Home's lists on one sheet, from the renderer's local date.
+  handleIpc(IPC_CHANNELS.PRINT_MY_WEEK, async (_event, request: MyWeekPrintRequest) => {
+    const hash = myWeekHashPath(request?.today)
+    if (request.output === 'printer') {
+      await renderPrintWindow(hash, printContents)
+      return null
+    }
+    const chosen = await saveTo(
+      t('errors:importHandlers.savePdf'),
+      `${safeFileName(
+        t('errors:importHandlers.myWeekFile', {
+          date: formatIsoDate(request.today, { day: 'numeric', month: 'long' })
+        })
+      )}.pdf`,
+      [{ name: 'PDF', extensions: ['pdf'] }]
+    )
+    if (!chosen) return null
+    const pdf = await renderPrintWindow(hash, (contents) => pdfOf(contents, app.getLocale()))
+    fs.writeFileSync(chosen, pdf)
+    return chosen
+  })
 
   handleIpc(IPC_CHANNELS.IMPORT_TEMPLATE_FILE, async () => {
     const choice = await dialog.showOpenDialog(window(), {

@@ -2308,3 +2308,30 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
     fs.rmSync(pagePath, { force: true })
   }
 })
+
+test('prints my week to a PDF from Home', async () => {
+  await launchApp(undefined, { fresh: true })
+  await window.getByRole('textbox', { name: 'What should we call you?' }).fill('Robin')
+  await window.getByRole('button', { name: 'Continue' }).click()
+  await window.getByRole('button', { name: 'Create project' }).click()
+  await window.getByRole('button', { name: 'Open the project' }).click()
+  await window.getByRole('link', { name: 'Home' }).click()
+
+  const pdfPath = path.join(dataDir, '..', `${path.basename(dataDir)}-my-week.pdf`)
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath: chosen
+    })) as unknown as typeof dialog.showSaveDialog
+  }, pdfPath)
+  try {
+    await window.getByRole('button', { name: 'Home options' }).click()
+    await window.getByRole('menuitem', { name: 'Save my week as PDF' }).click()
+    await expect(window.getByText('Saved your week as a PDF')).toBeVisible({ timeout: 30_000 })
+    const pdf = fs.readFileSync(pdfPath)
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    expect(pdf.length).toBeGreaterThan(1000)
+  } finally {
+    fs.rmSync(pdfPath, { force: true })
+  }
+})

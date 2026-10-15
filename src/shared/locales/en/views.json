@@ -423,6 +423,20 @@
     "subtitle_other": "{{view}} · {{count}} tasks · {{date}}",
     "anyOf": "Any of: {{conditions}}"
   },
+  "myWeek": {
+    "title": "My week",
+    "print": "Print my week",
+    "savePdf": "Save my week as PDF",
+    "couldntPrint": "Couldn't print your week",
+    "savedPdf": "Saved your week as a PDF",
+    "forPerson": "For {{name}}",
+    "printedAt": "Printed {{date}}",
+    "today": "Today, {{date}}",
+    "dueOn": "due {{date}}",
+    "priority": "{{priority}} priority",
+    "milestone": "Milestone",
+    "nothingDue": "Nothing due"
+  },
   "searchView": {
     "search": "Search",
     "tasksCommentsDecisionsMilestones": "Tasks, comments, decisions, milestones, goals and the Library",

@@ -1,4 +1,5 @@
 import type { PrintableView, PrintRequest, SavedViewConfig } from './nexus-api'
+import { isIsoDate } from './dates'
 
 /**
  * The print route (P6.1): `/print/<projectId>/<view>?config=<json>`, in the
@@ -45,4 +46,20 @@ export function parsePrintHash(hash: string): PrintRoute | null {
     }
   }
   return { projectId: decodeURIComponent(match[1]), view: match[2], config }
+}
+
+/** "My week" (N3.1b): `/print/my-week?today=YYYY-MM-DD`, the renderer's local date. */
+export interface MyWeekPrintRoute {
+  today: string
+}
+
+export function myWeekHashPath(today: string): string {
+  if (!isIsoDate(today)) throw new Error('today must use YYYY-MM-DD')
+  return `/print/my-week?today=${today}`
+}
+
+/** Reads a hash path (without the `#`); null when it is not the my-week print route. */
+export function parseMyWeekHash(hash: string): MyWeekPrintRoute | null {
+  const match = /^\/print\/my-week\?today=(\d{4}-\d{2}-\d{2})$/.exec(hash)
+  return match && isIsoDate(match[1]) ? { today: match[1] } : null
 }

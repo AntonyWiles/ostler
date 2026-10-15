@@ -51,6 +51,7 @@ import type {
   ImportUndoCheck,
   ImportUndoResult,
   PrintRequest,
+  MyWeekPrintRequest,
   ProjectExportOptions,
   CalendarExportOptions,
   ShareReportOptions,
@@ -278,6 +279,7 @@ export const IPC_CHANNELS = {
   EXPORT_CALENDAR_FILE: 'nexus:export-calendar-file',
   EXPORT_SHARE_REPORT: 'nexus:export-share-report',
   PRINT_PROJECT_VIEW: 'nexus:print-project-view',
+  PRINT_MY_WEEK: 'nexus:print-my-week',
   LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
   UNLINK_PROJECT_FOLDER: 'nexus:unlink-project-folder',
   REMOVE_PROJECT: 'nexus:remove-project',
@@ -730,6 +732,8 @@ export interface NexusAPI {
   exportShareReport(projectId: string, options: ShareReportOptions): Promise<Result<string | null>>
   /** Prints List, Overview or Timeline in full, or saves it as a PDF; the PDF's path, or null. */
   printProjectView(projectId: string, request: PrintRequest): Promise<Result<string | null>>
+  /** Prints my week (Home's Today and Upcoming, N3.1b), or saves it as a PDF; the PDF's path, or null. */
+  printMyWeek(request: MyWeekPrintRequest): Promise<Result<string | null>>
   /** Links a folder to a project without one; refused if agent history came from another folder. */
   linkProjectFolder(id: string, path: string): Promise<Result<RendererProject>>
   /** Unlinks the project's folder; refused while agent work is queued, open or in review. */
