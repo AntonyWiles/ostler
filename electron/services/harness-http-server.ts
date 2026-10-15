@@ -1,6 +1,11 @@
 import { parseReportExtras, REPORT_EXTRAS_GUIDANCE } from '@shared/agent-report-extras'
 import { COMMENT_ANSWERS_GUIDANCE } from '@shared/comment-answers'
 import { latestReviewComments, REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
+import {
+  MAX_REVIEW_FINDINGS,
+  REVIEWER_GUIDANCE,
+  REVIEWER_RUNS_AVAILABLE
+} from '@shared/reviewer-runs'
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
@@ -310,8 +315,9 @@ export class HarnessHttpServer {
       .getState(project)
       .activeSessions.find((candidate) => candidate.id === sessionId)
     // No workspace means no branch to read (the project is not a Git repo);
-    // there is nothing to contradict, so nothing to refuse.
-    if (!session?.workspace) return
+    // there is nothing to contradict, so nothing to refuse. A review run
+    // (N9.5a) changes nothing by design.
+    if (!session?.workspace || session.reviewOf) return
     let diff
     try {
       diff = await this.harnessService.getSessionDiff(project, sessionId)
@@ -421,6 +427,18 @@ export class HarnessHttpServer {
   } {
     const comments = latestReviewComments(task?.rejections)
     return comments.length > 0 ? { reviewComments: comments } : {}
+  }
+
+  /**
+   * A review run's task (N9.5a): what it reviews and how to review it. Spread
+   * into the claim and GET /session/:sessionId. Empty for any other task.
+   */
+  private reviewField(task: HarnessTask | null | undefined): {
+    reviewOf?: HarnessTask['reviewOf']
+    reviewInstructions?: string
+  } {
+    if (!REVIEWER_RUNS_AVAILABLE || !task?.reviewOf) return {}
+    return { reviewOf: task.reviewOf, reviewInstructions: REVIEWER_GUIDANCE }
   }
 
   /**
@@ -655,6 +673,7 @@ export class HarnessHttpServer {
           ...result,
           attachments: this.attachmentIndex(project, result, authSessionId),
           ...this.reviewCommentsField(result),
+          ...this.reviewField(result),
           ...this.planField(project, sessionId),
           ...this.conventionsField(project, authSessionId),
           ...this.setupField(project, authSessionId)
@@ -720,6 +739,7 @@ export class HarnessHttpServer {
         guidance,
         ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {}),
         ...this.reviewCommentsField(task),
+        ...this.reviewField(task),
         ...this.planField(project, sessionId),
         ...this.conventionsField(project, authSessionId),
         ...this.setupField(project, authSessionId)
@@ -809,6 +829,11 @@ interface HelpRoute {
   description: string
 }
 
+/** A review run's report (N9.5a), in the completion routes' help only while reviews are available. */
+const REVIEW_REPORT_HELP = REVIEWER_RUNS_AVAILABLE
+  ? ` In a review run (reviewOf in your claim), the report also carries findings: up to ${MAX_REVIEW_FINDINGS} of { file: string, side: "new" | "old", firstLine: number, lastLine: number, comment: string, severity: "must-fix" | "should-fix" | "nit" }, with an empty filesChanged; see Review runs below.`
+  : ''
+
 /** Plan first (N9.3a): listed only while plans are available. */
 const PLAN_HELP_ROUTES: HelpRoute[] = [
   {
@@ -853,8 +878,7 @@ const HELP_ROUTES: HelpRoute[] = [
       report:
         '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences), usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[], commentAnswers?: { id: string, status: "done" | "not-done", note: string, path?: string, startLine?: number, endLine?: number }[] } — required alongside done: true; usage, pictures and walkthrough are optional (see Pictures and a walkthrough below); commentAnswers answers each reviewComments entry by id (see Line comments below)'
     },
-    description:
-      'Report progress. Completion is checked against your folder: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
+    description: `Report progress. Completion is checked against your folder: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).${REVIEW_REPORT_HELP}`
   },
   {
     method: 'POST',
@@ -900,8 +924,7 @@ const HELP_ROUTES: HelpRoute[] = [
       report:
         '{ filesChanged: string[], summary: string, usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[], commentAnswers?: { id: string, status: "done" | "not-done", note: string, path?: string, startLine?: number, endLine?: number }[] } — send it, and send it with an empty filesChanged if the task genuinely needed no code change; pictures and walkthrough are optional (see Pictures and a walkthrough below); commentAnswers answers each reviewComments entry by id (see Line comments below)'
     },
-    description:
-      'Complete the task and its owning session together. Refused while your folder shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. The person then reviews your work and applies it, sends it back or discards it; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Nexus does not check them.'
+    description: `Complete the task and its owning session together. Refused while your folder shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. The person then reviews your work and applies it, sends it back or discards it; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Nexus does not check them.${REVIEW_REPORT_HELP}`
   },
   {
     method: 'GET',
@@ -957,6 +980,12 @@ export function buildHelp(projectId: string): unknown {
     '',
     `Pictures and a walkthrough: your report may carry both, and both are optional. Send pictures when the change is something a person can see, and a walkthrough when the change is large. ${REPORT_EXTRAS_GUIDANCE.pictures} ${REPORT_EXTRAS_GUIDANCE.walkthrough} The person sees the pictures and steps through the walkthrough in the diff when they review your work. A picture Nexus cannot copy (outside your folder, not an image, too large, beyond the tenth) is listed as left out; your report is still accepted.`,
     '',
+    ...(REVIEWER_RUNS_AVAILABLE
+      ? [
+          `Review runs: a task may be a review of another agent's change. Your claim and GET /session/:sessionId then carry reviewOf ({ sessionId, baseCommit, headCommit }: the session reviewed and its change) and reviewInstructions. ${REVIEWER_GUIDANCE} Complete it with POST /tasks/:taskId/complete (or the session update) and your findings in the report. Nexus checks each finding against the change, keeps it with the reviewed session as yours, and removes your folder.`,
+          ''
+        ]
+      : []),
     ...(PLAN_FIRST_AVAILABLE
       ? [
           `Plan first: a task may ask for a plan first; your claim and GET /session/:sessionId then carry planFirst: true and your plan as it stands. ${PLAN_FIRST_GUIDANCE} Send the plan with POST /session/:sessionId/plan. Nexus checks your folder when the plan is approved, and records anything changed before then for the person to see.`,

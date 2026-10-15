@@ -26,6 +26,12 @@ export interface HarnessWorkspace {
   taskMarks?: HarnessTaskMark[]
   /** True once the copy's work was applied, discarded or handed back: nothing waits on it. */
   closed?: boolean
+  /**
+   * A reviewer's copy (N9.5a): detached at the reviewed change's last commit,
+   * with no version of its own (`branchName` is empty). Never applied; removed
+   * when the review ends.
+   */
+  detached?: boolean
 }
 
 export interface HarnessTaskMark {
@@ -234,6 +240,10 @@ export interface HarnessSession {
    * kept until Send back carries them or the session ends.
    */
   reviewDrafts?: HarnessReviewComment[]
+  /** Set on a reviewer's run (N9.5a): the session whose change it reviews. Never in review itself. */
+  reviewOf?: HarnessReviewOf
+  /** What reviewers said about this session's change (N9.5a), the reviewers' words, newest last. */
+  reviewerReports?: HarnessReviewerReport[]
 }
 
 /**
@@ -418,6 +428,11 @@ export interface HarnessTaskReport {
    */
   pictureRequests?: HarnessReportPictureRequest[]
   /**
+   * A reviewer's findings as it sent them (N9.5a), before Nexus checks them
+   * against the diff. Only between the report's arrival and the check: never stored.
+   */
+  findingRequests?: unknown[]
+  /**
    * The agent's answers to the line comments its task was last sent back
    * with (N9.2b), one per comment id it answered. The agent's claim, not a
    * fact Nexus checked.
@@ -519,6 +534,45 @@ export interface HarnessReviewComment {
   comment: string
 }
 
+/** The change a review run reviews (N9.5a): a session in review, from its base to its head commit. */
+export interface HarnessReviewOf {
+  sessionId: string
+  baseCommit: string
+  headCommit: string
+}
+
+export type HarnessFindingSeverity = 'must-fix' | 'should-fix' | 'nit'
+
+/**
+ * A reviewer's finding (N9.5a): a line comment with a severity, checked
+ * against the reviewed diff. `general` marks one on lines the diff does not
+ * show; it has no excerpt.
+ */
+export interface HarnessReviewFinding extends HarnessReviewComment {
+  severity: HarnessFindingSeverity
+  /** The lines with three around them, from the reviewed diff; '' for a general finding. */
+  excerpt: string
+  general?: true
+}
+
+/** One review of a session's change, kept with the reviewed session as the reviewer's (N9.5a). */
+export interface HarnessReviewerReport {
+  reviewerSessionId: string
+  reviewTaskId: string
+  provenance: HarnessSessionProvenance
+  /** The reviewer's model, when known (the built-in agent's, or the one an external agent reported). */
+  model?: string
+  startedAt: string
+  endedAt: string
+  /** reported: it sent a report; not-reported: it ended without one; stopped: the reviewed task ended first. */
+  outcome: 'reported' | 'not-reported' | 'stopped'
+  /** The reviewer's summary, or "The reviewer did not report". */
+  summary: string
+  findings: HarnessReviewFinding[]
+  /** Findings Nexus could not read or that came past the 50th. */
+  findingsLeftOut?: number
+}
+
 /** A line comment as Send back carried it: with an excerpt of the diff it was about. */
 export interface HarnessSentReviewComment extends HarnessReviewComment {
   /** The commented lines with three around them, as diff lines, from the attempt sent back. */
@@ -567,6 +621,8 @@ export interface HarnessTask {
    * before changing anything. Absent or false: it starts at once.
    */
   planFirst?: boolean
+  /** A review run's task (N9.5a): whose change it reviews. Queued ahead of ordinary work. */
+  reviewOf?: HarnessReviewOf
 }
 
 /**

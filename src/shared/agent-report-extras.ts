@@ -4,6 +4,7 @@ import type {
   HarnessWalkthroughStop
 } from './nexus-api/harness-types'
 import { parseCommentAnswers } from './comment-answers'
+import { REVIEWER_RUNS_AVAILABLE } from './reviewer-runs'
 
 /**
  * Pictures and a walkthrough in an agent's completion report (N9.1, decision
@@ -123,14 +124,21 @@ export function parseReportExtras(candidate: Record<string, unknown>): {
   pictureRequests?: HarnessReportPictureRequest[]
   walkthrough?: HarnessWalkthroughStop[]
   commentAnswers?: HarnessCommentAnswer[]
+  findingRequests?: unknown[]
 } {
   const pictureRequests = parsePictureRequests(candidate.pictures)
+  // A reviewer's findings (N9.5a), checked against the diff when the review ends.
+  const findingRequests =
+    REVIEWER_RUNS_AVAILABLE && Array.isArray(candidate.findings)
+      ? candidate.findings.slice(0, 200)
+      : []
   const walkthrough = parseWalkthrough(candidate.walkthrough)
   const commentAnswers = parseCommentAnswers(candidate.commentAnswers)
   return {
     ...(pictureRequests.length > 0 ? { pictureRequests } : {}),
     ...(walkthrough.length > 0 ? { walkthrough } : {}),
-    ...(commentAnswers.length > 0 ? { commentAnswers } : {})
+    ...(commentAnswers.length > 0 ? { commentAnswers } : {}),
+    ...(findingRequests.length > 0 ? { findingRequests } : {})
   }
 }
 

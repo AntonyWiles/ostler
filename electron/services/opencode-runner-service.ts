@@ -37,6 +37,7 @@ import type {
   HarnessQuestion,
   HarnessSession,
   HarnessTask,
+  HarnessReviewOf,
   HarnessTaskReport,
   NexusConfig,
   SessionTranscriptEntry,
@@ -64,6 +65,7 @@ import {
   generateNexusSubmitPlanToolTs
 } from './opencode/nexus-plugin-template'
 import { PLAN_FIRST_AVAILABLE, PLAN_FIRST_EMBEDDED_PROMPT } from '@shared/plan-first'
+import { REVIEW_RUN_REFUSAL, REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
 import { PROJECT_CONVENTIONS_FILE, resolveProjectConventions } from './project-conventions'
 import {
   TASK_ATTACHMENTS_FILE,
@@ -718,6 +720,7 @@ export function buildTaskPrompt(
   task: HarnessTask,
   workspace: { baseBranch: string; baseCommit: string } | null
 ): string {
+  if (REVIEWER_RUNS_AVAILABLE && task.reviewOf) return buildReviewPrompt(task, task.reviewOf)
   return [
     `Task: ${task.title}`,
     task.details ? `Details:\n${task.details}` : '',
@@ -731,6 +734,21 @@ export function buildTaskPrompt(
     PLAN_FIRST_AVAILABLE && task.planFirst
       ? `${PLAN_FIRST_EMBEDDED_PROMPT} Once it is approved, work this task to completion, commit your changes, then call nexus_complete_task as your final action.`
       : 'Start now. Work this task to completion, commit your changes, then call nexus_complete_task as your final action.'
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** The opening prompt of a review run (N9.5a): what to review, and how. */
+function buildReviewPrompt(task: HarnessTask, reviewOf: HarnessReviewOf): string {
+  return [
+    `Task: ${task.title}`,
+    task.details ? `Details:\n${task.details}` : '',
+    '',
+    'This is a Nexus-embedded agent session. Your operating instructions are loaded as context (NEXUS_AGENT_INSTRUCTIONS.md) -- follow them.',
+    `You are in a throwaway copy detached at ${reviewOf.headCommit}, the last commit of the change you review. Read the change with \`git diff ${reviewOf.baseCommit}..${reviewOf.headCommit}\`. Nexus refuses file-editing tools in a review run.`,
+    '',
+    'Start now. Review the change and change nothing, then call nexus_complete_task with your summary, an empty filesChanged and your findings as your final action.'
   ]
     .filter(Boolean)
     .join('\n')
@@ -1201,6 +1219,23 @@ export class OpenCodeRunnerService {
 
       this.harnessService.touchSessionConnection(running.project, running.sessionId)
       this.syncSessionRuntimeStats(running, { toolCallsInLastMinute: callsInWindow })
+
+      // A review run (N9.5a) changes nothing. A guard, not a sandbox: whatever
+      // it does change is thrown away with its copy.
+      if (
+        REVIEWER_RUNS_AVAILABLE &&
+        FILE_EDITING_TOOLS.has(tool) &&
+        this.harnessService.sessionReviewOf(running.project, running.sessionId)
+      ) {
+        this.recordTranscript(sessionId, {
+          role: 'system',
+          content: `[Nexus] Refused ${tool}: a review run changes nothing.`,
+          timestamp: new Date().toISOString()
+        })
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, reviewRefused: REVIEW_RUN_REFUSAL }))
+        return
+      }
 
       // Plan first (N9.3a): no file edits until the plan is approved. A guard,
       // not a sandbox: the check at approval records what really changed.
@@ -2743,6 +2778,15 @@ ${serverLog}`,
     work: { hasCommits: boolean; uncommittedFiles: string[] } | null
   ): string | null {
     const reported = Boolean(running.completionReport)
+    // A review run (N9.5a) has nothing to commit: only its report is missing.
+    if (this.harnessService.sessionReviewOf(running.project, running.sessionId)) {
+      return reported
+        ? null
+        : [
+            'You stopped without submitting your review, so Nexus has no findings from you.',
+            'Call nexus_complete_task now with your summary, an empty filesChanged, and your findings (none when there is nothing to fix). Change nothing.'
+          ].join('\n')
+    }
     const uncommitted = work?.uncommittedFiles ?? []
     const tail =
       'Do not reply with only an explanation: take the next action now. If the task genuinely cannot be completed, call nexus_complete_task anyway and put the reason in `blockers`.'
