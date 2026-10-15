@@ -31,6 +31,7 @@ import { useQuickAdd } from './quick-add/QuickAddProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
+import { usePrintMyWeek } from '../hooks/usePrintMyWeek'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../lib/perf-marks'
 import { Dialog, Kbd, SearchField } from '../ui'
@@ -38,12 +39,14 @@ import {
   Bug,
   CalendarDays,
   Copy,
+  FileDown,
   FolderKanban,
   Gift,
   Icon,
   Keyboard,
   Layers,
   Plus,
+  Printer,
   Search,
   Settings,
   Sparkles,
@@ -99,6 +102,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
   const openSampleProject = useOpenSampleProject()
+  const printMyWeek = usePrintMyWeek()
   const help = useOptionalHelp()
   const navigate = useNavigate()
   const location = useLocation()
@@ -277,6 +281,20 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }
     })
 
+    for (const output of ['printer', 'pdf'] as const) {
+      list.push({
+        id: `print-my-week:${output}`,
+        group: t('navigation:commandPalette.print'),
+        label: t(output === 'printer' ? 'views:myWeek.print' : 'views:myWeek.savePdf'),
+        icon: output === 'printer' ? Printer : FileDown,
+        keywords: keywordList('navigation:commandPalette.keywords.printMyWeek'),
+        run: () => {
+          setOpen(false)
+          void printMyWeek(output)
+        }
+      })
+    }
+
     for (const view of globalViews(viewContext(features), 'all')) {
       const to =
         view.id === 'home'
@@ -453,6 +471,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     currentProject,
     activity.byProject,
     openSampleProject,
+    printMyWeek,
     help,
     timer
   ])

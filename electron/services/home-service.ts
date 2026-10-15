@@ -12,6 +12,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
+import { UPCOMING_DAYS } from '@shared/nexus-api'
 import { matchesFilter, type FilterableTask, type TaskFilter } from '@shared/task-filter'
 import { isNewToday } from '@shared/planning/show-from'
 import { queryAssignedTasks, queryWorkloadTasks } from './assigned-tasks'
@@ -110,9 +111,6 @@ const PRIORITY_ORDER: Record<PlanningPriority, number> = {
   medium: 2,
   low: 3
 }
-
-/** How many days Upcoming covers, after today. */
-export const UPCOMING_DAYS = 7
 
 /**
  * Home's cross-project queries (P5.6): one SQL query each across the enabled

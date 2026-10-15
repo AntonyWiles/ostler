@@ -288,3 +288,10 @@ export interface PrintRequest {
   /** Save as PDF to a file the person picks, or send to a printer. */
   output: 'pdf' | 'printer'
 }
+
+/** Print my week (N3.1b): Home's Today and Upcoming on one sheet. */
+export interface MyWeekPrintRequest {
+  /** The renderer's local date, `YYYY-MM-DD`, as Home asks with. */
+  today: string
+  output: 'pdf' | 'printer'
+}

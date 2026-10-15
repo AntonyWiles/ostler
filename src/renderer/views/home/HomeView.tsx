@@ -11,6 +11,7 @@ import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useToday } from '../../hooks/useToday'
+import { usePrintMyWeek } from '../../hooks/usePrintMyWeek'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import { myWorkPath, projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
@@ -27,7 +28,15 @@ import {
   relativeDateText,
   useToast
 } from '../../ui'
-import { CalendarClock, Ellipsis, FolderKanban, History, Plus } from '../../ui/icons'
+import {
+  CalendarClock,
+  Ellipsis,
+  FileDown,
+  FolderKanban,
+  History,
+  Plus,
+  Printer
+} from '../../ui/icons'
 import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
@@ -55,6 +64,7 @@ export function HomeView() {
   const [rescheduling, setRescheduling] = useState(false)
   const people = usePeople()
   const today = useToday()
+  const printMyWeek = usePrintMyWeek()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   const name = people.me?.name.split(/\s+/)[0]
@@ -96,11 +106,24 @@ export function HomeView() {
             renderTrigger={(trigger) => (
               <IconButton {...trigger} icon={Ellipsis} label={t('views:briefing.menu')} />
             )}
-            items={BRIEFING_SPANS.map((hours) => ({
-              label: SPAN_LABELS[hours](),
-              icon: History,
-              onSelect: () => showWhatChanged(hours)
-            }))}
+            items={[
+              ...BRIEFING_SPANS.map((hours) => ({
+                label: SPAN_LABELS[hours](),
+                icon: History,
+                onSelect: () => showWhatChanged(hours)
+              })),
+              { type: 'separator' as const },
+              {
+                label: t('views:myWeek.print'),
+                icon: Printer,
+                onSelect: () => void printMyWeek('printer')
+              },
+              {
+                label: t('views:myWeek.savePdf'),
+                icon: FileDown,
+                onSelect: () => void printMyWeek('pdf')
+              }
+            ]}
           />
         )}
       </header>

@@ -12,6 +12,7 @@ import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { shortcut, useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
+import { usePrintMyWeek } from '../../../hooks/usePrintMyWeek'
 import {
   Button,
   CalendarGrid,
@@ -21,6 +22,7 @@ import {
   Icon,
   IconButton,
   InlineAlert,
+  Menu,
   Popover,
   PriorityIcon,
   SegmentedControl,
@@ -40,9 +42,11 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  FileDown,
   Flag,
   PanelRightOpen,
   Plus,
+  Printer,
   RefreshCw
 } from '../../../ui/icons'
 import { PersonAvatar } from '../AssigneeField'
@@ -147,6 +151,7 @@ export function CalendarView({
   toolbarEnd?: ReactNode
 }) {
   const people = usePeople()
+  const printMyWeek = usePrintMyWeek()
   const filters = useTaskView(ws.projectId, 'calendar', CALENDAR_VIEW_SPEC)
   const settings = filters.options
   const today = todayIsoDate()
@@ -477,6 +482,26 @@ export function CalendarView({
           >
             {t('views:calendarView.unscheduled', { unscheduledCount: unscheduled.length })}
           </Button>
+          {settings.mode === 'agenda' && (
+            <Menu
+              label={t('views:myWeek.print')}
+              renderTrigger={(trigger) => (
+                <IconButton {...trigger} size="sm" icon={Printer} label={t('views:myWeek.print')} />
+              )}
+              items={[
+                {
+                  label: t('views:myWeek.print'),
+                  icon: Printer,
+                  onSelect: () => void printMyWeek('printer')
+                },
+                {
+                  label: t('views:myWeek.savePdf'),
+                  icon: FileDown,
+                  onSelect: () => void printMyWeek('pdf')
+                }
+              ]}
+            />
+          )}
           {toolbarEnd}
         </>
       }

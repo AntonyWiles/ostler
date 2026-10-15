@@ -1,13 +1,11 @@
 import { BrowserWindow } from 'electron'
 import { join } from 'path'
-import type { PrintRequest } from '@shared/nexus-api'
 import {
   encodeAppearanceArgument,
   encodeLocaleArgument,
   type InitialAppearance
 } from '@shared/nexus-api'
 import { currentLocale } from './locale'
-import { printHashPath } from '@shared/print-route'
 import { t } from '@shared/i18n'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
@@ -26,15 +24,15 @@ const READY_SCRIPT = 'document.documentElement.dataset.printReady || ""'
 const READY_TIMEOUT_MS = 30_000
 
 /**
- * Renders a project view for printing (P6.1) in an offscreen window with the
+ * Renders a print route for printing (P6.1): a project view
+ * (`printHashPath`) or my week (`myWeekHashPath`, N3.1b), in an offscreen window with the
  * main window's security settings and preload (sandboxed, isolated, no Node)
  * and the same page and CSP: only the route differs. The print route draws
  * the whole view, unvirtualised, in the light theme, with a header. The
  * window is closed whatever happens.
  */
 export async function renderPrintWindow<T>(
-  projectId: string,
-  request: PrintRequest,
+  hash: string,
   use: (contents: Electron.WebContents) => Promise<T>
 ): Promise<T> {
   const win = new BrowserWindow({
@@ -56,7 +54,6 @@ export async function renderPrintWindow<T>(
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' as const }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   try {
-    const hash = printHashPath(projectId, request)
     if (isDev && process.env['ELECTRON_RENDERER_URL']) {
       await win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${hash}`)
     } else {
