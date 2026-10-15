@@ -194,7 +194,9 @@ import type {
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
   PlanningWorkItemPlacement,
-  PlanningWorkItemScope
+  PlanningWorkItemScope,
+  WontDoOptions,
+  WontDoResult
 } from './planning-types'
 import type {
   CreateSavedViewInput,
@@ -391,6 +393,7 @@ export const IPC_CHANNELS = {
   DELETE_PLANNING_WORK_ITEM: 'nexus:delete-planning-work-item',
   ARCHIVE_PLANNING_WORK_ITEM: 'nexus:archive-planning-work-item',
   UNARCHIVE_PLANNING_WORK_ITEM: 'nexus:unarchive-planning-work-item',
+  WONT_DO_PLANNING_WORK_ITEM: 'nexus:wont-do-planning-work-item',
   RESTORE_PLANNING_WORK_ITEM: 'nexus:restore-planning-work-item',
   DELETE_PLANNING_WORK_ITEM_FOREVER: 'nexus:delete-planning-work-item-forever',
   SET_PLANNING_CHECKLIST_ITEM_CHECKED: 'nexus:set-planning-checklist-item-checked',
@@ -1072,6 +1075,11 @@ export interface NexusAPI {
   deletePlanningWorkItem(workItemId: string): Promise<Result<void>>
   archivePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
   unarchivePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
+  /** Closes a task as won't do (N1.2), with its open subtasks when asked. */
+  closePlanningWorkItemAsWontDo(
+    workItemId: string,
+    options: WontDoOptions
+  ): Promise<Result<WontDoResult>>
   /** Takes an item out of the recycle bin, back to the Board (or archive). */
   restorePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
   deletePlanningWorkItemForever(workItemId: string): Promise<Result<void>>

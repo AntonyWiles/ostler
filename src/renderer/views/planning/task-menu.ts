@@ -4,6 +4,7 @@ import type { MenuEntry, MenuItem } from '../../ui'
 import { STATUS_ICONS } from '../../ui'
 import {
   Archive,
+  Ban,
   Bot,
   Copy,
   Eye,
@@ -17,6 +18,7 @@ import {
 } from '../../ui/icons'
 import type { TimerApi } from '../../time/TimerProvider'
 import { t } from '@shared/i18n'
+import { canCloseAsWontDo } from '@shared/planning/wont-do'
 
 /**
  * A task's actions, for its card's right-click menu and its More menu: one
@@ -158,6 +160,18 @@ export function taskMenuItems(
         t('tasks:taskMenu.moveTaskProjectArchive'),
       onSelect: () => void ws.archiveWorkItem(item)
     },
+    // Won't do (N1.2): every unfinished task; running or in-review work refuses.
+    ...(canCloseAsWontDo(item, current)
+      ? [
+          {
+            label: t('tasks:wontDo.menu'),
+            icon: Ban,
+            disabled: ws.busy || ws.wontDoBlocker(item) !== null,
+            hint: ws.wontDoBlocker(item) ?? t('tasks:wontDo.menuHint'),
+            onSelect: () => ws.openWontDo([item])
+          }
+        ]
+      : []),
     {
       label: t('tasks:taskMenu.moveRecycleBin'),
       icon: Trash2,

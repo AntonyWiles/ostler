@@ -283,6 +283,12 @@ function changeSummary(
       return t('tasks:activitySummary.archivedTask', { who })
     case 'unarchived':
       return t('tasks:activitySummary.tookTaskOutArchive', { who })
+    case 'wontDo':
+      return typeof to === 'string' && to
+        ? t('tasks:activitySummary.closedWontDoReason', { who, reason: to })
+        : t('tasks:activitySummary.closedWontDo', { who })
+    case 'reopened':
+      return t('tasks:activitySummary.reopenedTask', { who })
     case 'deleted':
       return t('tasks:activitySummary.movedTaskRecycleBin', { who })
     case 'restored':

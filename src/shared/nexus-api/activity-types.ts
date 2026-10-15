@@ -45,6 +45,8 @@ export type PlanningChangeField =
   | 'verification'
   | 'archived'
   | 'unarchived'
+  | 'wontDo'
+  | 'reopened'
   | 'deleted'
   | 'restored'
   | 'repeat'

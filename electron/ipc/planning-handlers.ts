@@ -53,8 +53,10 @@ import { batchRowsFrom, checkWorkItemBatch, createWorkItemBatch } from '../servi
 import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
 import {
   archiveWorkItem,
+  closeAsWontDo,
   deleteWorkItem,
-  deleteWorkItemForever
+  deleteWorkItemForever,
+  wontDoOptions
 } from '../services/planning-deletion'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import { t } from '@shared/i18n'
@@ -388,6 +390,22 @@ export function registerPlanningHandlers({
       workItemId,
       human()
     )
+  )
+  handleIpc(
+    IPC_CHANNELS.WONT_DO_PLANNING_WORK_ITEM,
+    async (_event, workItemId: string, options: unknown) => {
+      const project = workItemProject(workItemId)
+      const result = closeAsWontDo(
+        planningService,
+        harnessService,
+        project,
+        workItemId,
+        human(),
+        wontDoOptions(options)
+      )
+      if (result.cancelledTask) notifyHarnessState(project)
+      return result
+    }
   )
   handleIpc(IPC_CHANNELS.UNARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
     workItemProject(workItemId)

@@ -1,10 +1,13 @@
 import type { Result } from './nexus-api/common-types'
 import {
   MAX_COLUMN_NAME_LENGTH,
+  MAX_RESOLUTION_REASON_LENGTH,
+  PLANNING_RESOLUTIONS,
   type PlanningGoalStatus,
   type PlanningIterationStatus,
   type PlanningMilestoneStatus,
   type PlanningPriority,
+  type PlanningResolution,
   type PlanningWorkItemStatus
 } from './nexus-api/planning-types'
 import type { EstimateUnit } from './nexus-api/people-types'
@@ -175,6 +178,13 @@ export interface PackageTask {
   fieldValues?: Record<string, PackageFieldValue>
   /** The iteration it is in (R6.1); left out when none. */
   iterationRef?: string
+  /**
+   * Closed as won't do (N1.2): the task is in the file, archived, with its
+   * reason. Left out for an open task.
+   */
+  resolution?: PlanningResolution
+  /** Why it was closed as won't do; left out when there is no reason. */
+  resolutionReason?: string
 }
 
 /**
@@ -542,7 +552,9 @@ function parseTask(value: unknown, path: string): PackageTask {
       'dependsOnRefs',
       'recurrence',
       'fieldValues',
-      'iterationRef'
+      'iterationRef',
+      'resolution',
+      'resolutionReason'
     ]
   )
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
@@ -589,6 +601,7 @@ function parseTask(value: unknown, path: string): PackageTask {
       )
     ],
     recurrence: parseRecurrence(input.recurrence, `${path}.recurrence`),
+    ...parseResolution(input, path),
     ...(input.iterationRef === undefined || input.iterationRef === null
       ? {}
       : { iterationRef: ref(input.iterationRef, `${path}.iterationRef`) }),
@@ -604,6 +617,27 @@ function parseTask(value: unknown, path: string): PackageTask {
 }
 
 const ITERATION_STATUSES: PlanningIterationStatus[] = ['planned', 'active', 'finished']
+
+/** A task's won't-do mark and reason (N1.2), or nothing for an open task. */
+function parseResolution(
+  input: Record<string, unknown>,
+  path: string
+): Pick<PackageTask, 'resolution' | 'resolutionReason'> {
+  if (input.resolution === undefined || input.resolution === null) return {}
+  const resolution = oneOf(
+    input.resolution,
+    [...PLANNING_RESOLUTIONS],
+    `${path}.resolution`,
+    'wont-do'
+  )
+  if (input.status === 'done') fail(t('data:projectPackage.wontDoDone', { path }))
+  const reason = text(
+    input.resolutionReason,
+    `${path}.resolutionReason`,
+    MAX_RESOLUTION_REASON_LENGTH
+  ).trim()
+  return reason ? { resolution, resolutionReason: reason } : { resolution }
+}
 
 function count(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1_000_000)

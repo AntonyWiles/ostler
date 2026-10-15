@@ -70,7 +70,14 @@ export function useWorkItemDrawer(
     setAiWorkItemDraft(null)
   }, [projectId])
 
-  const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId) ?? null
+  /**
+   * An archived task opened from the Archive (N1.2: a won't-do task, to read
+   * its reason and Reopen it). Live tasks come from the Board's list.
+   */
+  const [closedItem, setClosedItem] = useState<PlanningWorkItem | null>(null)
+  const selectedWorkItem =
+    workItems.find((item) => item.id === selectedWorkItemId) ??
+    (closedItem && closedItem.id === selectedWorkItemId ? closedItem : null)
 
   /** Shows a saved value in the editor: undo, a change from elsewhere, a discarded failure. */
   const applyValue = (field: DrawerField, value: unknown) => {
@@ -164,6 +171,12 @@ export function useWorkItemDrawer(
     setPhaseNameValue(item.subtaskPhaseName)
     setFieldValues(item.fieldValues ?? {})
     setAiWorkItemDraft(null)
+  }
+
+  /** Opens an archived task, which is not on the Board, in the drawer. */
+  const openClosedWorkItem = (item: PlanningWorkItem) => {
+    setClosedItem(item)
+    openWorkItem(item)
   }
 
   const closeWorkItem = () => {
@@ -369,6 +382,7 @@ export function useWorkItemDrawer(
     selectedWorkItemId,
     selectedWorkItem,
     openWorkItem,
+    openClosedWorkItem,
     closeWorkItem,
     editTitle: titleValue,
     setEditTitle,

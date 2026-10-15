@@ -22,6 +22,7 @@ import { agentRuns } from './0015-agent-runs'
 import { githubLinks } from './0016-github-links'
 import { iterations } from './0017-iterations'
 import { rules } from './0018-rules'
+import { wontDo } from './0019-wont-do'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -45,7 +46,8 @@ export const MIGRATIONS: readonly Migration[] = [
   agentRuns,
   githubLinks,
   iterations,
-  rules
+  rules,
+  wontDo
 ]
 
 /** The schema version this build writes. */

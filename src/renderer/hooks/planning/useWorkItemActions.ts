@@ -23,6 +23,7 @@ import { formatList } from '@shared/format'
 import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/timeline'
 import { predictOrderKey } from '@shared/planning/board'
 import { t } from '@shared/i18n'
+import { canCloseAsWontDo } from '@shared/planning/wont-do'
 
 type BulkUpdate = {
   milestoneId?: string | null
@@ -576,6 +577,73 @@ export function useWorkItemActions(
     })
   }
 
+  /** The tasks the Won't do dialog is open for (N1.2), or null while it is closed. */
+  const [wontDoTargets, setWontDoTargets] = React.useState<PlanningWorkItem[] | null>(null)
+
+  /** Opens the Won't do dialog for one task or a bulk selection; finished tasks are left out. */
+  const openWontDo = (items: PlanningWorkItem[]) => {
+    const open = items.filter((item) => canCloseAsWontDo(item, projectedStatus(item)))
+    if (open.length > 0) setWontDoTargets(open)
+  }
+
+  /** Why a task can't be closed as won't do right now (running or in-review work), or null. */
+  const wontDoBlocker = (item: PlanningWorkItem): string | null => {
+    const blocker = deletionBlocker(item)
+    if (!blocker || harnessTaskFor(item)?.status === 'pending') return null
+    return blocker.replace('deleted', 'archived')
+  }
+
+  /**
+   * Closes the dialog's tasks as won't do, one call per task through the one
+   * rule in the main process; a task already closed as another's subtask is
+   * skipped. The toast's undo reopens every task it closed. Returns the error,
+   * or null, so the dialog can stay open on failure.
+   */
+  const closeAsWontDo = async (
+    items: PlanningWorkItem[],
+    options: { reason: string; includeSubtasks: boolean; cancelQueuedWork: boolean }
+  ): Promise<string | null> => {
+    const closed: string[] = []
+    let failure: string | null = null
+    for (const item of items) {
+      if (closed.includes(item.id)) continue
+      const result = await window.nexusAPI.closePlanningWorkItemAsWontDo(item.id, options)
+      if (!result.ok) {
+        failure = result.error || t('tasks:wontDo.couldntClose', { title: item.title })
+        break
+      }
+      closed.push(...result.value.closedIds)
+    }
+    if (closed.length > 0) {
+      setWorkItems((current) => current.filter((candidate) => !closed.includes(candidate.id)))
+      if (drawer.selectedWorkItemId && closed.includes(drawer.selectedWorkItemId))
+        drawer.closeWorkItem()
+      const first = items.find((item) => item.id === closed[0])
+      toastUndo(
+        closed.length === 1 && first
+          ? t('tasks:wontDo.closed', { title: first.title })
+          : t('tasks:wontDo.closedTasks', { count: closed.length }),
+        async () => {
+          for (const id of closed)
+            await putBack(t('tasks:wontDo.couldntReopen'), () =>
+              window.nexusAPI.unarchivePlanningWorkItem(id)
+            )
+        }
+      )
+      await loadPlanning()
+    }
+    if (!failure) setWontDoTargets(null)
+    return failure
+  }
+
+  /** Reopens a won't-do task (the drawer's Reopen): back with the status it had. */
+  const reopenWorkItem = async (item: PlanningWorkItem) => {
+    await putBack(t('tasks:wontDo.couldntReopen'), () =>
+      window.nexusAPI.unarchivePlanningWorkItem(item.id)
+    )
+    toast({ title: t('tasks:wontDo.reopened', { title: item.title }) })
+  }
+
   const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
     await runBusy(t('tasks:useWorkItemActions.couldntAssignMilestoneTry'), async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
@@ -599,6 +667,12 @@ export function useWorkItemActions(
     deleteWorkItem,
     deleteWorkItems,
     archiveWorkItem,
+    wontDoTargets,
+    setWontDoTargets,
+    openWontDo,
+    wontDoBlocker,
+    closeAsWontDo,
+    reopenWorkItem,
     assignWorkItemMilestone,
     internal: { moveLinkedWorkItem, moveWorkItemToMilestone }
   }

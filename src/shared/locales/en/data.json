@@ -229,6 +229,7 @@
     "longerThanCharacters": "{{path}} is longer than {{max}} characters",
     "mustList": "{{path}} must be a list",
     "hasMoreThanEntries": "{{path}} has more than {{max}} entries",
+    "wontDoDone": "{{path}}: a done task cannot be marked won’t do",
     "notOne": "{{path}} {{describe}} is not one of {{join}}",
     "mustColourLikeB82f6": "{{path}} {{describe}} must be a colour like #3b82f6",
     "mustDateLike2026": "{{path}} {{describe}} must be a date like 2026-10-20, or relative like +14d or +2w",

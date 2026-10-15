@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import type {
+  PlanningResolution,
   SearchEntityType,
   SearchOptions,
   SearchResult,
@@ -316,17 +317,26 @@ export class SearchService {
         title: owner?.title ?? row.title,
         snippet: row.body_snippet.includes(OPEN) ? toParts(row.body_snippet) : [],
         workItemId: owner?.workItemId ?? null,
+        ...(owner?.resolution ? { resolution: owner.resolution } : {}),
         score: row.score
       }
     })
   }
 
   /** The task a task or comment opens in, and the title a comment is shown under. */
-  private owner(type: IndexedEntityType, id: string): { workItemId: string; title: string } | null {
+  private owner(
+    type: IndexedEntityType,
+    id: string
+  ): { workItemId: string; title: string; resolution?: PlanningResolution } | null {
     if (type === 'task') {
-      const row = this.db.prepare('SELECT title FROM planning_work_items WHERE id = ?').get(id) as
-        { title: string } | undefined
-      return row ? { workItemId: id, title: row.title } : null
+      const row = this.db
+        .prepare('SELECT title, resolution FROM planning_work_items WHERE id = ?')
+        .get(id) as { title: string; resolution: PlanningResolution | null } | undefined
+      if (!row) return null
+      // A won't-do task (N1.2) is still a record: found, and marked.
+      return row.resolution
+        ? { workItemId: id, title: row.title, resolution: row.resolution }
+        : { workItemId: id, title: row.title }
     }
     if (type === 'comment') {
       const row = this.db
@@ -393,6 +403,7 @@ export class SearchService {
           title: owner?.title ?? document.title,
           snippet: likeSnippet(document.body, terms),
           workItemId: owner?.workItemId ?? null,
+          ...(owner?.resolution ? { resolution: owner.resolution } : {}),
           score
         })
       }

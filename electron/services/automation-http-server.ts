@@ -50,7 +50,11 @@ import type {
   ActivityQuery,
   PlanningActor
 } from '@shared/nexus-api'
-import { LIBRARY_MAX_FILE_BYTES, LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
+import {
+  LIBRARY_MAX_FILE_BYTES,
+  LIBRARY_MAX_TASK_ATTACHMENTS,
+  MAX_RESOLUTION_REASON_LENGTH
+} from '@shared/nexus-api'
 import type { AgentSetupSetting } from '@shared/workspace-setup'
 import type { PlanningService } from './planning-service'
 import type { PeopleService } from './people-service'
@@ -76,7 +80,13 @@ import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
 import { CSV_FIELDS, detectDelimiter, parseCsv } from '@shared/import/csv-import'
 import { CSV_PRESETS } from '@shared/import/csv-presets'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
-import { archiveWorkItem, deleteWorkItem, deleteWorkItemForever } from './planning-deletion'
+import {
+  archiveWorkItem,
+  closeAsWontDo,
+  deleteWorkItem,
+  deleteWorkItemForever,
+  wontDoOptions
+} from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
@@ -1250,9 +1260,20 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'POST',
     path: '/work-items/:workItemId/unarchive',
-    description: 'Return an archived work item to the Board.',
+    description:
+      'Return an archived work item to the Board. A won’t-do task is reopened: its resolution and resolutionReason are cleared and it comes back with the status it had.',
     request: 'No body.',
     response: '{ ok: true, value: PlanningWorkItem }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/wont-do',
+    description:
+      'Close an unfinished task as won’t do: it keeps its status, moves to the project archive with resolution "wont-do" and the reason, and never counts as done (reports, burn-up, throughput and milestone progress leave it out). Refused for a Done task (archive it instead), one already won’t do or archived, running agent work and work waiting for review. Queued agent work is cancelled first only with cancelQueuedWork: true; otherwise it refuses. includeSubtasks: true closes its open subtasks the same way, with the same reason. A repeating task skips this occurrence: its next one is made as if it were done. No rule runs. POST /work-items/:workItemId/unarchive reopens it.',
+    request: `JSON body: { reason?: string (at most ${MAX_RESOLUTION_REASON_LENGTH} characters), includeSubtasks?: boolean, cancelQueuedWork?: boolean }.`,
+    response:
+      '{ ok: true, value: { workItem: PlanningWorkItem, closedIds: string[] (the task first, then its subtasks), cancelledTask: boolean, repeatedAs?: string (the next occurrence’s id) } }',
+    exampleBody: { reason: 'No longer needed', includeSubtasks: true }
   },
   {
     method: 'POST',
@@ -2314,10 +2335,25 @@ export class AutomationHttpServer {
         req.method === 'POST' &&
         resource === 'work-items' &&
         id &&
-        (action === 'archive' || action === 'unarchive' || action === 'restore')
+        (action === 'archive' ||
+          action === 'unarchive' ||
+          action === 'restore' ||
+          action === 'wont-do')
       ) {
         if (action === 'archive') {
           value = archiveWorkItem(this.planning, this.harness, project, id, AUTOMATION_ACTOR)
+        } else if (action === 'wont-do') {
+          // The same rule the app uses (planning-deletion.ts).
+          const result = closeAsWontDo(
+            this.planning,
+            this.harness,
+            project,
+            id,
+            AUTOMATION_ACTOR,
+            wontDoOptions(body)
+          )
+          if (result.cancelledTask) this.onHarnessStateChange?.(project)
+          value = result
         } else {
           if (this.planning.getWorkItem(id).projectId !== project.id)
             throw new Refusal('Planning work item belongs to another project')

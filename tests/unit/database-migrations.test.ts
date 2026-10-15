@@ -767,6 +767,33 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('adds a resolution to a version 18 database, leaving its tasks open (N1.2)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 18))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at, archived_at) VALUES ('t1', 'p1', 'Kept', 'done', 'medium', 'human', 1, 1, 5)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(18)
+    const db = new Database(dbPath)
+    try {
+      expect(
+        db
+          .prepare(
+            'SELECT title, archived_at, resolution, resolution_reason FROM planning_work_items'
+          )
+          .all()
+      ).toEqual([{ title: 'Kept', archived_at: 5, resolution: null, resolution_reason: '' }])
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

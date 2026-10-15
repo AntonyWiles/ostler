@@ -155,6 +155,15 @@ export interface PlanningWorkItem {
   /** Set while the item sits in the recycle bin; purged for good after 30 days. */
   deletedAt?: number | null
   /**
+   * How a closed task ended without being done (N1.2, N8): `'wont-do'`, or
+   * null for an open or finished task. A won't-do task is also archived,
+   * keeps its status, and counts nowhere in reports. Optional only for
+   * records built outside the database (tests, drafts).
+   */
+  resolution?: PlanningResolution | null
+  /** Why it was closed as won't do; empty when no reason was given. */
+  resolutionReason?: string
+  /**
    * Only on the item an update returns, when that update made it Done and it
    * repeats (P5.6): the next occurrence's id, or why it could not be made.
    */
@@ -205,6 +214,35 @@ export interface PlanningWorkItemPlacement {
   afterId?: string
   position?: 'start' | 'end'
   status?: PlanningWorkItemStatus
+}
+
+/** How a task was closed without being done (N1.2). Only won't do so far. */
+export type PlanningResolution = 'wont-do'
+export const PLANNING_RESOLUTIONS: readonly PlanningResolution[] = ['wont-do']
+
+/** The longest reason a won't-do task can carry, in characters. */
+export const MAX_RESOLUTION_REASON_LENGTH = 500
+
+/** What closing tasks as won't do may also do (N1.2). */
+export interface WontDoOptions {
+  /** Optional; at most `MAX_RESOLUTION_REASON_LENGTH` characters. */
+  reason?: string
+  /** Also close its open subtasks the same way, with the same reason. */
+  includeSubtasks?: boolean
+  /** Cancel queued agent work first; the app asks the person before it sets this. */
+  cancelQueuedWork?: boolean
+}
+
+/** What closing a task as won't do did. */
+export interface WontDoResult {
+  /** The task, now archived as won't do. */
+  workItem: PlanningWorkItem
+  /** Every task closed, the task first, then its subtasks: undo reopens them all. */
+  closedIds: string[]
+  /** Queued agent work that was cancelled first. */
+  cancelledTask: boolean
+  /** A repeating task's next occurrence, when closing it made one. */
+  repeatedAs?: string
 }
 
 /** Which slice of a project's work items to list. `live` is everything on the Board. */

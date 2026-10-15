@@ -60,6 +60,11 @@ export interface FilterBuilderProps {
   hiddenFields?: readonly TaskFilterField[]
   /** The project's custom fields (R2.2), offered under their own heading. */
   customFields?: readonly PlanningFieldDefinition[]
+  /**
+   * Offer the Resolution field (N1.2). Only archived tasks have one, so views
+   * of live tasks leave it out; the Archive has its own Show choice.
+   */
+  offerResolution?: boolean
   className?: string
 }
 
@@ -95,6 +100,7 @@ export function FilterBuilder({
   names = {},
   hiddenFields = [],
   customFields = [],
+  offerResolution = false,
   className
 }: FilterBuilderProps) {
   const addRef = useRef<HTMLButtonElement | null>(null)
@@ -105,6 +111,7 @@ export function FilterBuilder({
   const fields = FIELD_SPECS.filter(
     (spec) =>
       !hiddenFields.includes(spec.field) &&
+      (spec.field !== 'resolution' || offerResolution) &&
       // A project without iterations is not offered the field (R6.1).
       (spec.field !== 'iteration' || (choices.iterations?.length ?? 0) > 0)
   )
@@ -517,6 +524,16 @@ function ConditionEditor({
           value={String(condition.value)}
           onChange={(event) => onChange({ ...condition, value: event.target.value })}
           options={CHECKLIST_VALUES.map((entry) => ({ value: entry, label: entry }))}
+        />
+      )}
+      {operator.kind === 'resolution' && (
+        <Select
+          label={spec.label}
+          hideLabel
+          size="sm"
+          value={String(condition.value)}
+          onChange={(event) => onChange({ ...condition, value: event.target.value })}
+          options={[{ value: 'wont-do', label: t('tasks:taskFilter.wontDo') }]}
         />
       )}
       {operator.kind === 'boolean' && (

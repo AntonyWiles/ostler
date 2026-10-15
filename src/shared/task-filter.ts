@@ -10,6 +10,7 @@ import { isIsoDate, isoWeekday, shiftIsoDate, toIsoDate } from './dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { t } from './i18n'
 import { ITERATION_CURRENT } from './planning/iterations'
+import { PLANNING_RESOLUTIONS } from './nexus-api/planning-types'
 
 /**
  * One filter model for every task view and the automation API (P5.7): a list
@@ -37,6 +38,8 @@ export type TaskFilterField =
   | 'checklist'
   | 'hasComments'
   | 'recurring'
+  /** How a closed task ended (N1.2): "wont-do". For the Archive and `?scope=archived`. */
+  | 'resolution'
   | 'created'
   | 'updated'
   /** A project's custom field (R2.2): the condition's `fieldId` says which. */
@@ -108,6 +111,8 @@ export type FilterValueKind =
   | 'presence'
   /** A custom Choice or Choices field's option ids. */
   | 'options'
+  /** A resolution (N1.2): "wont-do". */
+  | 'resolution'
 
 export interface FilterOpSpec {
   op: TaskFilterOp
@@ -341,6 +346,22 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
     ops: [{ op: 'is', label: 'is', kind: 'boolean' }]
   },
   {
+    field: 'resolution',
+    get label() {
+      return t('tasks:taskFilter.resolution')
+    },
+    ops: [
+      { op: 'is', label: 'is', kind: 'resolution' },
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'resolution'
+      }
+    ]
+  },
+  {
     field: 'created',
     get label() {
       return t('tasks:taskFilter.created')
@@ -523,6 +544,7 @@ export type FilterableTask = Pick<
   | 'createdAt'
   | 'updatedAt'
   | 'iterationId'
+  | 'resolution'
 > & { recurring?: boolean; fieldValues?: PlanningWorkItem['fieldValues'] }
 
 export interface TaskFilterContext {
@@ -672,6 +694,10 @@ function matchesCondition(
     }
     case 'recurring':
       return Boolean(task.recurring) === value
+    case 'resolution': {
+      const is = (task.resolution ?? null) === value
+      return op === 'isNot' ? !is : is
+    }
     case 'custom':
       return matchesCustom(task, condition)
     default:
@@ -792,6 +818,10 @@ function checkValue(spec: FilterOpSpec, value: unknown): string | null {
       return value === 'set' || value === 'empty' ? null : '"set" or "empty"'
     case 'checklist':
       return value === 'complete' || value === 'incomplete' ? null : '"complete" or "incomplete"'
+    case 'resolution':
+      return (PLANNING_RESOLUTIONS as readonly string[]).includes(String(value))
+        ? null
+        : `one of: ${PLANNING_RESOLUTIONS.join(', ')}`
     case 'boolean':
       return typeof value === 'boolean' ? null : 'true or false'
     case 'numberRange':
@@ -971,6 +1001,7 @@ export function describeCondition(condition: TaskFilterCondition, names: FilterN
     words = condition.op === 'hasAll' ? parts.join(' and ') : joinWords(parts)
   } else if (operator.kind === 'relativeDate') words = RELATIVE_DATE_LABELS[value as RelativeDate]
   else if (operator.kind === 'boolean') words = value ? 'yes' : 'no'
+  else if (operator.kind === 'resolution') words = t('tasks:taskFilter.wontDo')
   else if (operator.kind === 'text') words = `"${String(value)}"`
   else words = String(value)
   return `${spec.label} ${operator.label} ${words}`
@@ -1078,6 +1109,8 @@ export function defaultCondition(field: TaskFilterField): TaskFilterCondition {
         return 'set'
       case 'checklist':
         return 'incomplete'
+      case 'resolution':
+        return 'wont-do'
       case 'boolean':
         return true
       default:

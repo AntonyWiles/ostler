@@ -1,8 +1,16 @@
-import type { PlanningActor, PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
+import type {
+  PlanningActor,
+  PlanningWorkItem,
+  WatchedProject,
+  WontDoOptions,
+  WontDoResult
+} from '@shared/nexus-api'
 import { workItemDeletionBlocker } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { t } from '@shared/i18n'
+import { Refusal } from '@shared/refusal'
+import { openSubtasksOf } from '@shared/planning/wont-do'
 
 export interface WorkItemDeletion {
   /** An active or queued agent task was cancelled so the item could go. */
@@ -98,4 +106,85 @@ export function deleteWorkItemForever(
   }
   if (!item.deletedAt) throw new Error(t('errors:planningDeletion.onlyItemsRecycleBin'))
   planning.deleteWorkItem(workItemId, actor)
+}
+
+/**
+ * Closes a task as won't do (N1.2, N8): the one rule for the desktop UI and
+ * the automation API. Agent work follows the deletion rule: queued work is
+ * cancelled only with `cancelQueuedWork` (the app asks the person first) and
+ * its handoff cleared; running work and work in review refuse, in archiving's
+ * words. With `includeSubtasks`, the task's open subtasks are closed the same
+ * way, with the same reason, in the same transaction. Nothing changes until
+ * every task has passed every check.
+ */
+export function closeAsWontDo(
+  planning: PlanningService,
+  harness: Pick<HarnessService, 'getState' | 'cancelTask'> | undefined,
+  project: WatchedProject,
+  workItemId: string,
+  actor: PlanningActor,
+  options: WontDoOptions = {}
+): WontDoResult {
+  const item = planning.getWorkItem(workItemId)
+  if (item.projectId !== project.id) {
+    throw new Error('Planning work item belongs to another project')
+  }
+  const items = [
+    item,
+    ...(options.includeSubtasks ? openSubtasksOf(planning.listWorkItems(project.id), item.id) : [])
+  ]
+  const ids = items.map((candidate) => candidate.id)
+  const reason = options.reason ?? ''
+  // Done, already closed, the reason's length: before any agent work is touched.
+  planning.checkWontDo(ids, reason)
+  const toCancel: { item: PlanningWorkItem; taskId: string }[] = []
+  const linked = items.filter((candidate) => candidate.linkedHarnessTaskId)
+  if (linked.length > 0) {
+    if (!harness) throw new Error('Harness API unavailable')
+    const state = harness.getState(project)
+    for (const candidate of linked) {
+      const blocker = workItemDeletionBlocker(candidate, state)
+      if (!blocker) continue
+      const task = state.taskQueue.find((entry) => entry.id === candidate.linkedHarnessTaskId)
+      // Only queued work can be cancelled out of the way, and only when asked.
+      if (!options.cancelQueuedWork || task?.status !== 'pending')
+        throw new Error(blocker.replace('deleted', 'archived'))
+      toCancel.push({ item: candidate, taskId: task.id })
+    }
+  }
+  for (const entry of toCancel) {
+    harness!.cancelTask(project, entry.taskId, entry.item.id)
+    planning.clearHarnessHandoff(project.id, entry.item.id, entry.taskId)
+  }
+  const { workItems, repeatedAs } = planning.closeWorkItemsAsWontDo(ids, reason, actor)
+  return {
+    workItem: workItems[0],
+    closedIds: workItems.map((closed) => closed.id),
+    cancelledTask: toCancel.length > 0,
+    repeatedAs: repeatedAs.get(item.id)
+  }
+}
+
+/**
+ * Reads won't-do options from an untrusted caller (the renderer or an HTTP
+ * body): a reason string and two true/false switches, nothing else.
+ */
+export function wontDoOptions(input: unknown): WontDoOptions {
+  if (input === undefined || input === null) return {}
+  if (typeof input !== 'object' || Array.isArray(input))
+    throw new Refusal('Won’t do options must be an object')
+  const { reason, includeSubtasks, cancelQueuedWork } = input as Record<string, unknown>
+  if (reason !== undefined && reason !== null && typeof reason !== 'string')
+    throw new Refusal('reason must be a string')
+  for (const [name, value] of [
+    ['includeSubtasks', includeSubtasks],
+    ['cancelQueuedWork', cancelQueuedWork]
+  ] as const)
+    if (value !== undefined && typeof value !== 'boolean')
+      throw new Refusal(`${name} must be true or false`)
+  return {
+    reason: typeof reason === 'string' ? reason : '',
+    includeSubtasks: includeSubtasks === true,
+    cancelQueuedWork: cancelQueuedWork === true
+  }
 }

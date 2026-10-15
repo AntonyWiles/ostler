@@ -762,6 +762,46 @@ describe('Iterations in the project file (R6.1)', () => {
   })
 })
 
+describe('Won’t do in the project file (N1.2)', () => {
+  it('carries a won’t-do task, its mark and reason, through export and import', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!
+    planning.closeWorkItemsAsWontDo([hall.id], 'Using the garden', { kind: 'human' })
+
+    const pkg = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    expect(validateProjectPackage(pkg).ok).toBe(true)
+    const exported = pkg.tasks.find((task) => task.title === 'Book the hall')!
+    expect(exported).toMatchObject({ resolution: 'wont-do', resolutionReason: 'Using the garden' })
+    expect(pkg.tasks.filter((task) => task.resolution).length).toBe(1)
+
+    const { project: copy } = await service.createProjectFromPackage(pkg, {}, TODAY)
+    expect(planning.listWorkItems(copy.id).map((item) => item.title)).not.toContain('Book the hall')
+    expect(planning.listWorkItems(copy.id, 'archived')).toEqual([
+      expect.objectContaining({
+        title: 'Book the hall',
+        resolution: 'wont-do',
+        resolutionReason: 'Using the garden'
+      })
+    ])
+  })
+
+  it('refuses a done task marked won’t do, and a resolution it does not know', () => {
+    const task = PARTY.tasks[0]
+    expect(
+      validateProjectPackage({ ...PARTY, tasks: [{ ...task, resolution: 'wont-do' }] }).ok
+    ).toBe(true)
+    expect(
+      validateProjectPackage({
+        ...PARTY,
+        tasks: [{ ...task, status: 'done', resolution: 'wont-do' }]
+      }).ok
+    ).toBe(false)
+    expect(
+      validateProjectPackage({ ...PARTY, tasks: [{ ...task, resolution: 'obsolete' }] }).ok
+    ).toBe(false)
+  })
+})
+
 describe('Rules in the project file (R6.2)', () => {
   async function partyWithRules() {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)

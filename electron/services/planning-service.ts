@@ -18,6 +18,7 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   PlanningPriority,
+  PlanningResolution,
   PlanningVerificationStatus,
   PlanningVerifiedBy,
   PlanningWipLimits,
@@ -46,7 +47,12 @@ import type {
   PlanningFieldDeletion,
   UpdatePlanningFieldInput
 } from '@shared/nexus-api'
-import { DEFAULT_CONFIG, MAX_ESTIMATE, RECYCLE_BIN_RETENTION_DAYS } from '@shared/nexus-api'
+import {
+  DEFAULT_CONFIG,
+  MAX_ESTIMATE,
+  MAX_RESOLUTION_REASON_LENGTH,
+  RECYCLE_BIN_RETENTION_DAYS
+} from '@shared/nexus-api'
 import {
   compareIsoDates,
   isIsoDate,
@@ -158,6 +164,8 @@ interface WorkItemRow {
   deleted_at: number | null
   recurred_to_id?: string | null
   iteration_id?: string | null
+  resolution?: PlanningResolution | null
+  resolution_reason?: string
 }
 
 interface RecurrenceRow {
@@ -537,8 +545,10 @@ export class PlanningService {
   }
 
   /**
-   * Every status change of a project's kept tasks (live and archived, not the
-   * recycle bin), in one query, oldest first: the reports' input (P6.2).
+   * Every status change of a project's counted tasks (live and archived, not the
+   * recycle bin, not won't do), in one query, oldest first: the reports' input
+   * (P6.2). A won't-do task (N1.2) leaves every report as if it had never
+   * been in the plan.
    */
   listProjectStatusTransitions(projectId: string): PlanningStatusTransition[] {
     this.requireProject(projectId)
@@ -547,15 +557,18 @@ export class PlanningService {
         'SELECT history.work_item_id as workItemId, history.from_status as "from", history.to_status as "to", history.at ' +
           'FROM planning_status_history history ' +
           'JOIN planning_work_items item ON item.id = history.work_item_id ' +
-          'WHERE item.project_id = ? AND item.deleted_at IS NULL ' +
+          'WHERE item.project_id = ? AND item.deleted_at IS NULL AND item.resolution IS NULL ' +
           'ORDER BY history.at, history.sequence'
       )
       .all(projectId) as PlanningStatusTransition[]
   }
 
-  /** Live and archived tasks, the ones whose history counts (the recycle bin does not). */
+  /**
+   * Live and archived tasks, the ones whose history counts: not the recycle
+   * bin, and not won't do (N1.2), which counts nowhere.
+   */
   listKeptWorkItemsForReports(projectId: string): PlanningWorkItem[] {
-    return this.listKeptWorkItems(projectId)
+    return this.selectWorkItems(projectId, 'deleted_at IS NULL AND resolution IS NULL')
   }
 
   /**
@@ -584,7 +597,7 @@ export class PlanningService {
   // The project's history in one query, not one per task (P9.1).
   getProjectMetrics(projectId: string, now = Date.now()): PlanningAggregateMetrics {
     return aggregateMetrics(
-      this.listKeptWorkItems(projectId),
+      this.listKeptWorkItemsForReports(projectId),
       this.listProjectStatusTransitions(projectId),
       now
     )
@@ -609,7 +622,7 @@ export class PlanningService {
 
   getMilestoneMetrics(milestoneId: string, now = Date.now()): PlanningAggregateMetrics {
     const milestone = this.requireMilestone(milestoneId)
-    const items = this.listKeptWorkItems(milestone.projectId).filter(
+    const items = this.listKeptWorkItemsForReports(milestone.projectId).filter(
       (item) => item.milestoneId === milestoneId
     )
     const ids = new Set(items.map((item) => item.id))
@@ -987,6 +1000,8 @@ export class PlanningService {
       createdAt: now,
       updatedAt: now,
       archivedAt: null,
+      resolution: null,
+      resolutionReason: '',
       deletedAt: null,
       recurring: false,
       importBatchId,
@@ -1421,16 +1436,80 @@ export class PlanningService {
     return this.requireWorkItem(workItemId)
   }
 
+  /**
+   * Refuses tasks that cannot be closed as won't do, or a reason that is too
+   * long, without changing anything (N1.2). Returns the tasks.
+   */
+  checkWontDo(workItemIds: string[], reason: string): PlanningWorkItem[] {
+    if (reason.trim().length > MAX_RESOLUTION_REASON_LENGTH)
+      throw new Refusal(
+        t('errors:planningService.wontDoReasonTooLong', { max: MAX_RESOLUTION_REASON_LENGTH })
+      )
+    const items = workItemIds.map((id) => this.requireWorkItem(id))
+    for (const item of items) {
+      this.requireProject(item.projectId)
+      refuseWontDo(item)
+    }
+    return items
+  }
+
+  /**
+   * Closes open tasks as won't do (N1.2, N8), all in one transaction: each
+   * keeps its status, gets the resolution and reason, is archived, and records
+   * one "won't do" entry. A repeating task skips this occurrence: its next one
+   * is made exactly as reaching Done makes it. Rules see no status change, so
+   * none run. Callers decide whether agent work allows it (`closeAsWontDo` in
+   * planning-deletion.ts, the one rule); this refuses a task that is done,
+   * already won't do, archived or in the recycle bin.
+   */
+  closeWorkItemsAsWontDo(
+    workItemIds: string[],
+    reason: string,
+    actor: PlanningActor,
+    now = Date.now()
+  ): { workItems: PlanningWorkItem[]; repeatedAs: Map<string, string> } {
+    const who = this.activity.requireActor(actor)
+    const items = this.checkWontDo(workItemIds, reason)
+    const text = reason.trim()
+    const repeatedAs = new Map<string, string>()
+    this.db.transaction(() => {
+      const update = this.db.prepare(
+        "UPDATE planning_work_items SET resolution = 'wont-do', resolution_reason = ?, archived_at = ? WHERE id = ?"
+      )
+      for (const item of items) {
+        update.run(text, now, item.id)
+        this.activity.recordChange(item, 'wontDo', undefined, text, who, now)
+        this.reminders.syncTask(this.requireWorkItem(item.id), now)
+        this.search.indexEntity('task', item.id)
+        const next = this.repeatTask(item, who)
+        if (next) repeatedAs.set(item.id, next.id)
+      }
+    })()
+    for (const projectId of new Set(items.map((item) => item.projectId))) this.changed(projectId)
+    return { workItems: items.map((item) => this.requireWorkItem(item.id)), repeatedAs }
+  }
+
+  /**
+   * Back to the Board. A won't-do task (N1.2) is reopened: its resolution and
+   * reason are cleared, and it returns with the status it had. Reopen, undo
+   * and the automation API's unarchive all come here.
+   */
   unarchiveWorkItem(workItemId: string, actor: PlanningActor): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
     this.db.transaction(() => {
       this.db
-        .prepare('UPDATE planning_work_items SET archived_at = NULL WHERE id = ?')
+        .prepare(
+          "UPDATE planning_work_items SET archived_at = NULL, resolution = NULL, resolution_reason = '' WHERE id = ?"
+        )
         .run(workItemId)
-      if (current.archivedAt)
-        this.activity.recordChange(current, 'unarchived', undefined, undefined, who, Date.now())
+      const at = Date.now()
+      if (current.resolution)
+        this.activity.recordChange(current, 'reopened', current.resolution, undefined, who, at)
+      else if (current.archivedAt)
+        this.activity.recordChange(current, 'unarchived', undefined, undefined, who, at)
+      if (current.resolution) this.search.indexEntity('task', workItemId)
       this.reminders.syncTask(this.requireWorkItem(workItemId), Date.now())
     })()
     this.changed(current.projectId)
@@ -2723,7 +2802,9 @@ export class PlanningService {
       recurring,
       importBatchId: row.import_batch_id ?? null,
       orderKey: row.order_key ?? '',
-      iterationId: row.iteration_id ?? null
+      iterationId: row.iteration_id ?? null,
+      resolution: row.resolution ?? null,
+      resolutionReason: row.resolution_reason ?? ''
     }
   }
 
@@ -2859,4 +2940,12 @@ function checklistComplete(item: PlanningWorkItem): boolean {
     item.acceptanceCriteria.length > 0 &&
     item.acceptanceCriteria.every((text) => item.checkedCriteria.includes(text))
   )
+}
+
+/** Refuses a task that cannot be closed as won't do (N1.2). */
+function refuseWontDo(item: PlanningWorkItem): void {
+  if (item.deletedAt) throw new Refusal(t('errors:planningService.restoreItemRecycleBin'))
+  if (item.resolution === 'wont-do') throw new Refusal(t('errors:planningService.wontDoAlready'))
+  if (item.status === 'done') throw new Refusal(t('errors:planningService.wontDoDone'))
+  if (item.archivedAt) throw new Refusal(t('errors:planningService.wontDoArchived'))
 }

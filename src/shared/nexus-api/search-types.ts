@@ -1,4 +1,5 @@
 import type { TaskFilter } from '../task-filter'
+import type { PlanningResolution } from './planning-types'
 
 // ─── Search and saved views (P5.7) ──────────────────────────────────────────
 
@@ -30,6 +31,8 @@ export interface SearchResult {
   snippet: SearchSnippetPart[]
   /** The task a task or comment belongs to, so it opens in the task's drawer. */
   workItemId: string | null
+  /** For a task closed as won't do (N1.2, found with `includeArchived`): its mark. */
+  resolution?: PlanningResolution
   /** Lower is better (bm25), comparable across types. */
   score: number
 }
