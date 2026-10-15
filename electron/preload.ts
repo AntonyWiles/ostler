@@ -657,6 +657,7 @@ const api: NexusAPI = {
   openCheckout: (path, mode) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_CHECKOUT, path, mode),
   copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.COPY_TEXT, text),
   getDatabaseStats: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DATABASE_STATS),
+  getLibraryTextProgress: () => ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_TEXT_PROGRESS),
   pruneDatabase: (olderThanDays) => ipcRenderer.invoke(IPC_CHANNELS.PRUNE_DATABASE, olderThanDays),
 
   // --- Backups ---

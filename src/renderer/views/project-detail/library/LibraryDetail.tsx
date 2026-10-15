@@ -326,7 +326,13 @@ export function LibraryDetail({
                 <dd>{item.file.pageCount}</dd>
               </>
             )}
-            {item.file.extractedChars !== undefined && (
+            {item.file.textUnreadable && (
+              <>
+                <dt>{t('library:libraryDetail.text')}</dt>
+                <dd>{t('library:libraryDetail.couldNotReadText')}</dd>
+              </>
+            )}
+            {item.file.extractedChars !== undefined && !item.file.textUnreadable && (
               <>
                 <dt>{t('library:libraryDetail.text')}</dt>
                 <dd>

@@ -1,5 +1,10 @@
 import { Fragment } from 'react'
-import type { SearchEntityType, SearchResult, SearchSnippetPart } from '@shared/nexus-api'
+import type {
+  LibraryTextLocation,
+  SearchEntityType,
+  SearchResult,
+  SearchSnippetPart
+} from '@shared/nexus-api'
 import { projectPath, taskPath } from '../../navigation/paths'
 import {
   FileText,
@@ -92,6 +97,12 @@ export function searchResultPath(result: SearchResult): string {
     case 'goal':
       return projectPath(result.projectId, 'milestones', { edit: `goal:${result.id}` })
   }
+}
+
+/** Where in a Library file a result's passage is: "page 7", "Slide 3", "Sheet Budget". */
+export function locationLabel(location: LibraryTextLocation | undefined): string | null {
+  if (!location) return null
+  return t(`views:searchResults.${location.kind}`, { label: location.label })
 }
 
 /** A snippet with its matching words marked. */

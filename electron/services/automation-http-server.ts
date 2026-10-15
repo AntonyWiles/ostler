@@ -727,10 +727,10 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/search',
     description:
-      "Search this project's tasks, comments, decisions, milestones, goals and Library items by their words. Each word matches as a prefix; every word must appear. Results are best first, a title match above a match in the text, with a snippet whose matching words are marked. Archived and recycle-bin items are left out unless ?includeArchived=true. ?types=task,comment,decision,milestone,goal,library narrows the kinds; ?limit= (1-200, default 50).",
+      "Search this project's tasks, comments, decisions, milestones, goals and Library items by their words. Each word matches as a prefix; every word must appear. Results are best first, a title match above a match in the text, with a snippet whose matching words are marked. Library items are found by the words inside their files too (PDF, text, Word .docx, PowerPoint .pptx and Excel .xlsx); for a PDF, slide deck or workbook, location says where the passage is: { kind: page, label: 7 }, { kind: slide, label: 3 } or { kind: sheet, label: Budget } (label is a string). Archived and recycle-bin items are left out unless ?includeArchived=true. ?types=task,comment,decision,milestone,goal,library narrows the kinds; ?limit= (1-200, default 50).",
     request: '?q=colour+scheme',
     response:
-      '{ ok: true, value: Array<{ type, id, projectId, title, snippet: Array<{ text, match }>, workItemId, score }> } (workItemId: the task a task or comment belongs to)'
+      '{ ok: true, value: Array<{ type, id, projectId, title, snippet: Array<{ text, match }>, workItemId, location?, score }> } (workItemId: the task a task or comment belongs to; location: the page, slide or sheet of a Library file)'
   },
   {
     method: 'GET',

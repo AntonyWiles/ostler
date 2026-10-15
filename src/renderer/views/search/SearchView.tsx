@@ -14,7 +14,13 @@ import {
 } from '../../ui'
 import { Icon, Search, Sparkles } from '../../ui/icons'
 import { useAskNexus } from '../../components/ask-nexus/AskNexusProvider'
-import { SEARCH_TYPES, Snippet, searchResultPath, snippetText } from './search-results'
+import {
+  SEARCH_TYPES,
+  Snippet,
+  locationLabel,
+  searchResultPath,
+  snippetText
+} from './search-results'
 import './SearchView.css'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../../lib/perf-marks'
@@ -204,6 +210,7 @@ export function SearchView() {
               const kind = SEARCH_TYPES[result.type]
               const project = projectOf(result.projectId)
               const excerpt = snippetText(result.snippet)
+              const place = locationLabel(result.location)
               return (
                 <li
                   key={`${result.type}:${result.id}`}
@@ -213,6 +220,7 @@ export function SearchView() {
                   aria-label={joinSentences([
                     t('views:searchView.resultName', { kind: kind.label, title: result.title }),
                     excerpt,
+                    place,
                     project?.name
                   ])}
                   className={`nexus-search__result${index === activeIndex ? ' is-active' : ''}`}
@@ -233,6 +241,7 @@ export function SearchView() {
                     )}
                   </span>
                   <span className="nexus-search__meta">
+                    {place && <span>{place}</span>}
                     <span>{kind.label}</span>
                     {project && (
                       <span className="nexus-search__project">

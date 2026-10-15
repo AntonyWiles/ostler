@@ -11,6 +11,8 @@ import { BriefingService } from '../../electron/services/briefing-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { LibraryService } from '../../electron/services/library-service'
+import { pdf } from '../helpers/office-files'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { GettingStartedService } from '../../electron/services/getting-started-service'
 import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
@@ -2142,6 +2144,7 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
   let people: PeopleService
   let server: AutomationHttpServer
   let peopleNotified: number
+  let essentialsDatabasePath: string
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-essentials-'))
@@ -2160,6 +2163,7 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       estimateUnit: 'points'
     }
     const databasePath = await createMigratedDatabase(root)
+    essentialsDatabasePath = databasePath
     planning = new PlanningService(databasePath, () => [project.id])
     people = new PeopleService(databasePath)
     peopleNotified = 0
@@ -2210,6 +2214,31 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     const json = (await response.json()) as { ok: boolean; value: T; error?: string }
     return { status: response.status, ...json }
   }
+
+  it('GET /search gives the page of a match in a Library PDF (N4.5)', async () => {
+    const library = new LibraryService(essentialsDatabasePath, root)
+    try {
+      await library.importFiles(project.id, [
+        {
+          fileName: 'plan.pdf',
+          mimeType: 'application/pdf',
+          bytes: pdf(['Welcome', 'Parking behind the hall'])
+        }
+      ])
+    } finally {
+      library.close()
+    }
+    const found = await call<Array<{ type: string; location?: unknown; snippet: unknown[] }>>(
+      'GET',
+      '/search?q=parking&types=library'
+    )
+    expect(found.value).toHaveLength(1)
+    expect(found.value[0]).toMatchObject({
+      type: 'library',
+      location: { kind: 'page', label: '2' }
+    })
+    expect(found.value[0].snippet).toContainEqual({ text: 'Parking', match: true })
+  })
 
   it('lists the new routes in /help', async () => {
     const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')

@@ -39,6 +39,7 @@
     "edit": "Edit",
     "delete": "Delete",
     "noReadableTextOpen": "No readable text. Open the file to view it.",
+    "couldNotReadText": "Could not read the text of this file",
     "untitledTask": "Untitled task",
     "openLink": "Open link",
     "open": "Open",

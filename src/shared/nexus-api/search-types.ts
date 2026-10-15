@@ -1,5 +1,6 @@
 import type { TaskFilter } from '../task-filter'
 import type { PlanningResolution } from './planning-types'
+import type { LibraryTextLocation } from './library-types'
 
 // ─── Search and saved views (P5.7) ──────────────────────────────────────────
 
@@ -33,6 +34,8 @@ export interface SearchResult {
   workItemId: string | null
   /** For a task closed as won't do (N1.2, found with `includeArchived`): its mark. */
   resolution?: PlanningResolution
+  /** A Library file's page, slide or sheet holding the passage (N4.5). */
+  location?: LibraryTextLocation
   /** Lower is better (bm25), comparable across types. */
   score: number
 }

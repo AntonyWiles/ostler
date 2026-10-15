@@ -109,6 +109,7 @@ import type {
   LibraryItemSourceLink,
   LibraryQuery,
   LibraryRevision,
+  LibraryTextProgress,
   UpdateLibraryItemInput,
   WorkItemAttachment,
   WorkItemSource
@@ -670,6 +671,7 @@ export const IPC_CHANNELS = {
   LIBRARY_LIST_WORK_ITEM_ATTACHMENTS: 'nexus:library-list-work-item-attachments',
   LIBRARY_LIST_ITEM_ATTACHMENTS: 'nexus:library-list-item-attachments',
   LIBRARY_GET_AI_CONTEXT_SUMMARY: 'nexus:library-get-ai-context-summary',
+  LIBRARY_TEXT_PROGRESS: 'nexus:library-text-progress',
 
   // Subscriptions (main → renderer events)
   ON_WATCH_EVENT: 'nexus:on-watch-event',
@@ -1703,6 +1705,8 @@ export interface NexusAPI {
   openCheckout(path: string, mode: 'vscode' | 'other'): Promise<Result<void>>
   copyText(text: string): Promise<Result<void>>
   getDatabaseStats(): Promise<Result<DatabaseStats>>
+  /** The background pass reading Library files for search (N4.5); null when it is not running. */
+  getLibraryTextProgress(): Promise<Result<LibraryTextProgress | null>>
   pruneDatabase(olderThanDays: number): Promise<Result<{ deletedCount: number }>>
 
   // --- Backups ---

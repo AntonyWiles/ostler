@@ -30,6 +30,42 @@ export const LIBRARY_MAX_IMAGES_PER_REQUEST = 8
 export const LIBRARY_MAX_TASK_ATTACHMENTS = 6
 export const LIBRARY_MAX_FILE_BYTES = 25 * 1024 * 1024
 export const LIBRARY_MAX_EXTRACTED_CHARS = 120000
+/**
+ * The version of the text reader (N4.5). A file read by an older one, or
+ * before readers had versions, is read again once in the background.
+ */
+export const LIBRARY_TEXT_READER_VERSION = 1
+/** Office files: at most this much unzipped XML is read from one file. */
+export const LIBRARY_MAX_UNZIPPED_BYTES = 100 * 1024 * 1024
+/** Office files: a zip with more entries than this is not read. */
+export const LIBRARY_MAX_ZIP_ENTRIES = 10_000
+/** Office files: XML nested deeper than this is not read. */
+export const LIBRARY_MAX_XML_DEPTH = 256
+/** Starts each page, slide or sheet after the first in a file's extracted text. */
+export const LIBRARY_SECTION_BREAK = ''
+
+/** The background pass reading files for search (N4.5): files read so far, of all to read. */
+export interface LibraryTextProgress {
+  done: number
+  total: number
+}
+
+/** Where in a file a passage is: a PDF's page, a slide, or a sheet. */
+export interface LibraryTextLocation {
+  kind: 'page' | 'slide' | 'sheet'
+  /** The page or slide number, or the sheet's name. */
+  label: string
+}
+
+/**
+ * How a file's extracted text is divided: `LIBRARY_SECTION_BREAK` starts each
+ * section after the first. Pages and slides are numbered from 1; sheets are
+ * named by `labels`.
+ */
+export interface LibraryTextSections {
+  kind: LibraryTextLocation['kind']
+  labels?: string[]
+}
 /** Long edge of the vision copy, the only file ever sent to an AI provider. */
 export const LIBRARY_VISION_MAX_EDGE = 1568
 
@@ -42,6 +78,12 @@ export interface LibraryFileInfo {
   height?: number
   pageCount?: number
   extractedChars?: number
+  /** Which text reader read the file (`LIBRARY_TEXT_READER_VERSION`); absent before N4.5. */
+  textReader?: number
+  /** The reader could not read the file's text: the file is kept, with no text. */
+  textUnreadable?: boolean
+  /** Pages, slides or sheets in the extracted text. */
+  textSections?: LibraryTextSections
   hasThumbnail: boolean
   hasVisionCopy: boolean
 }
