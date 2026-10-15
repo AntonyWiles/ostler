@@ -1,5 +1,5 @@
 import type { TaskViewSpec } from '../../../hooks/task-view-spec'
-import type { CalendarMode } from '../../../ui'
+import type { CalendarMode } from '../../../ui/calendar-layout'
 
 /**
  * The Calendar view's own settings per project: month, week, year or agenda, and whether
