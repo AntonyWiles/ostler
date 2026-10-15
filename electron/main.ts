@@ -11,7 +11,11 @@ import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { denyWebPermissions } from './app/security'
 import { initialAppearance, watchSystemAppearance } from './app/appearance'
 import { applyLanguageSetting, peekLanguageSetting } from './app/locale'
-import { installLibraryProtocol, registerLibraryScheme } from './app/library-protocol'
+import {
+  installLibraryProtocol,
+  installReportPictureProtocol,
+  registerLibraryScheme
+} from './app/library-protocol'
 import { createAppServices, type AppServices } from './app/services'
 import { installSqlProfiler, writeSqlProfile } from './app/sql-profiler'
 import { DesktopIntegration } from './app/desktop/desktop'
@@ -223,6 +227,7 @@ async function startApp(): Promise<void> {
     return
   }
   installLibraryProtocol(services.getProject, services.libraryService)
+  installReportPictureProtocol(services.getProject, services.readReportPicture)
   services.registerHandlers()
   services.setBeforeUpdateInstall(() => quitController.beginQuit())
   watchSystemAppearance()

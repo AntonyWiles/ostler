@@ -1031,6 +1031,12 @@ export interface AppServices {
   configStore: ConfigStore
   libraryService: LibraryService
   getProject: (projectId: string) => WatchedProject
+  /** One picture from an agent's report (N9.1), for the `nexus-report-picture:` scheme. */
+  readReportPicture: (
+    project: WatchedProject,
+    sessionId: string,
+    name: string
+  ) => { bytes: Buffer; mimeType: string } | null
   registerHandlers: () => void
   /** Sets the window every service sends to; the first call also creates the notifier. */
   attachWindow: (window: BrowserWindow) => void
@@ -1612,6 +1618,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     configStore,
     libraryService,
     getProject,
+    readReportPicture: (project, sessionId, name) =>
+      harnessService.readReportPicture(project, sessionId, name),
     registerHandlers,
     attachWindow: (window) => {
       mainWindow = window

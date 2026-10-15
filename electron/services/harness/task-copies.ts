@@ -10,6 +10,7 @@ import type {
 } from '@shared/nexus-api'
 import { requireProjectFolder } from '@shared/project-folder'
 import { Refusal } from '@shared/refusal'
+import { REPORT_PICTURES_FOLDER } from '@shared/agent-report-extras'
 import { t } from '@shared/i18n'
 import { labelPathLowIntegrity } from '../sandbox-service'
 import {
@@ -36,8 +37,12 @@ import { stopWorkspaceProcesses } from './workspace-processes'
  * applied, discarded or stopped; its work stays in the history.
  */
 
-/** Nexus-owned runtime directories are never agent deliverables. */
-export const NEXUS_SCRATCH_PATHS = ['.opencode', '.nexus-opencode-home']
+/**
+ * Nexus-owned runtime directories are never agent deliverables. The pictures
+ * folder is where an agent saves screenshots for its report (N9.1): Nexus
+ * copies them out, and they never reach the project.
+ */
+export const NEXUS_SCRATCH_PATHS = ['.opencode', '.nexus-opencode-home', REPORT_PICTURES_FOLDER]
 
 /** Files whose change means a copy's dependencies must be installed again. */
 const DEPENDENCY_FILES =

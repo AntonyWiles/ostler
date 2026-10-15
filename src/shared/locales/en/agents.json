@@ -337,6 +337,36 @@
     "ratePerMinute": "{{count}} / {{limit}} per minute",
     "ratePerMinute_comment": "Tool calls in the last minute against the limit: “12 / 60 per minute”."
   },
+  "reportPictures": {
+    "title": "Pictures",
+    "untitled": "Picture {{number}} of {{count}}",
+    "open": "Open {{name}} full size",
+    "viewerTitle": "Picture {{number}} of {{count}}",
+    "previous": "Previous",
+    "next": "Next",
+    "leftOut_one": "{{count}} picture was left out: {{reasons}}.",
+    "leftOut_other": "{{count}} pictures were left out: {{reasons}}.",
+    "reason": {
+      "outside-copy": "outside the agent's copy",
+      "not-found": "not found",
+      "not-image": "not an image",
+      "too-large": "larger than 5 MB",
+      "too-many": "more than ten"
+    }
+  },
+  "walkthrough": {
+    "title": "Walkthrough",
+    "walkThrough_one": "Walk through ({{count}} stop)",
+    "walkThrough_other": "Walk through ({{count}} stops)",
+    "stopOf": "Stop {{number}} of {{count}}",
+    "line": "line {{line}}",
+    "lines": "lines {{first}} to {{last}}",
+    "previous": "Previous",
+    "next": "Next",
+    "close": "Close",
+    "notShown": "These lines are not in the changes shown: the agent may have named lines it did not change.",
+    "notShownTruncated": "These lines are not in the changes shown, which stop early because the change is large. Open the copy in the Code tab to read them."
+  },
   "sessionReviewModal": {
     "close": "Close",
     "sendWorkBackReason": "Send this work back with a reason, and say what should happen to the task next.",

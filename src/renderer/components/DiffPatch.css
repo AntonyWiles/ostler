@@ -14,8 +14,32 @@
 }
 
 .diff-patch__line {
-  padding: 0 var(--space-300);
+  display: flex;
+  padding-right: var(--space-300);
   white-space: pre;
+  /* Highlighted lines show a bar on the left; others keep its room. */
+  border-left: var(--space-100) solid transparent;
+}
+
+/* Old and new line numbers (N9.1): not part of the text, not selectable. */
+.diff-patch__number {
+  flex: none;
+  min-width: 4ch;
+  padding: 0 var(--space-100);
+  color: var(--color-text-secondary);
+  text-align: right;
+  user-select: none;
+}
+
+.diff-patch__text {
+  flex: 1 0 auto;
+  padding-left: var(--space-200);
+}
+
+/* A walkthrough stop's lines. The bar carries it in high contrast, where backgrounds flatten. */
+.diff-patch__line--highlight {
+  border-left-color: var(--color-accent);
+  background: var(--color-accent-subtle);
 }
 
 .diff-patch__line--add {

@@ -11,6 +11,7 @@ import type {
 import type { EventDatabase } from '../event-database'
 import type { AgentEventInput } from '../agent-events'
 import { harnessStateEvents } from './state-events'
+import { sweepReportPictures } from './report-pictures'
 import {
   emptyState,
   generateSessionToken,
@@ -376,6 +377,11 @@ export class HarnessContextImpl implements HarnessContext {
       this.stateCache.delete(projectId)
       throw error
     }
+    // A session's report pictures go with its record (N9.1).
+    sweepReportPictures(
+      projectDir,
+      state.sessions.map((session) => session.id)
+    )
     try {
       const stats = fs.statSync(statePath)
       this.stateCache.set(projectId, {

@@ -972,6 +972,49 @@ describe('automation-http-server.ts task queue routes', () => {
     )
   })
 
+  it("returns a session's report with its walkthrough and pictures, and each picture (N9.1)", async () => {
+    const session = await startTaskSession(harness, project, 'Pictured agent')
+    const copy = session.workspace!.worktreePath
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7])
+    fs.writeFileSync(path.join(copy, 'shot.png'), png)
+    const taskId = harness.getState(project).taskQueue.find((t) => t.claimedBy === session.id)!.id
+    await harness.completeSessionWithAutoContinuation(project, session.id, 'Done', taskId, {
+      summary: 'Done.',
+      filesChanged: [],
+      submittedAt: new Date().toISOString(),
+      pictureRequests: [{ path: 'shot.png', caption: 'After' }],
+      walkthrough: [{ path: 'a.ts', startLine: 1, endLine: 2, note: 'Start here.' }]
+    })
+
+    const listed = await call('GET', `/automation/${project.id}/sessions`)
+    const value = (
+      await json<{
+        value: { review: { id: string; report: { pictures: unknown; walkthrough: unknown } }[] }
+      }>(listed)
+    ).value
+    const reviewed = value.review.find((entry) => entry.id === session.id)!
+    expect(reviewed.report.pictures).toEqual([
+      { name: '1-shot.png', path: 'shot.png', caption: 'After', size: png.length }
+    ])
+    expect(reviewed.report.walkthrough).toEqual([
+      { path: 'a.ts', startLine: 1, endLine: 2, note: 'Start here.' }
+    ])
+
+    const picture = await call(
+      'GET',
+      `/automation/${project.id}/sessions/${session.id}/pictures/1-shot.png`
+    )
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get('content-type')).toBe('image/png')
+    expect(Buffer.from(await picture.arrayBuffer()).equals(png)).toBe(true)
+
+    const missing = await call(
+      'GET',
+      `/automation/${project.id}/sessions/${session.id}/pictures/..%2Fstate.json`
+    )
+    expect(missing.status).toBe(404)
+  })
+
   it('lists pending agent questions and answers one, unblocking the agent', async () => {
     const session = await startTaskSession(harness, project, 'Asking agent')
     const asked = harness.askQuestion(project, session.id, 'Which migration should I use?')
