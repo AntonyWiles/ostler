@@ -903,3 +903,89 @@ describe('Rules in the project file (R6.2)', () => {
     )
   })
 })
+
+describe('Task templates in the project file (N2.1)', () => {
+  async function partyWithTaskTemplates() {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const person = planning.listWorkItems(project.id).find((item) => item.assigneeId)!.assigneeId!
+    const size = planning.createField(project.id, {
+      name: 'Size',
+      type: 'choice',
+      options: [{ name: 'Small' }, { name: 'Large' }]
+    })
+    const ready = planning.createField(project.id, { name: 'Ready by', type: 'date' })
+    planning.taskTemplates.save({
+      name: 'Invoice run',
+      projectId: project.id,
+      body: {
+        title: 'Send invoices',
+        checklist: ['Export', 'Send'],
+        assigneeId: person,
+        dueDate: '+3d',
+        fieldValues: { [size.id]: size.options[1].id, [ready.id]: '+2d' },
+        subtasks: [{ title: 'Export the hours' }]
+      }
+    })
+    planning.taskTemplates.save({ name: 'Bug report', projectId: null, body: { title: 'Bug' } })
+    return { project, person }
+  }
+
+  it('carries a project’s own templates through export and import, with refs for ids', async () => {
+    const { project, person } = await partyWithTaskTemplates()
+    const first = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    expect(validateProjectPackage(first).ok).toBe(true)
+    // Only the project's own: a template for every project stays where it is.
+    expect(first.taskTemplates!.map((tpl) => tpl.name)).toEqual(['Invoice run'])
+    const [saved] = first.taskTemplates!
+    expect(JSON.stringify(saved)).not.toContain(person)
+    expect(saved.body).toMatchObject({ assigneeId: null, fieldValues: {}, dueDate: '+3d' })
+    expect(saved.fieldValues).toEqual({ f1: 'o2', f2: '+2d' })
+
+    const { project: copy } = await service.createProjectFromPackage(first, {}, TODAY)
+    const [copied] = planning.taskTemplates.listOwn(copy.id)
+    const fields = planning.listFields(copy.id)
+    const size = fields.find((field) => field.name === 'Size')!
+    const ready = fields.find((field) => field.name === 'Ready by')!
+    expect(copied).toMatchObject({ name: 'Invoice run', projectId: copy.id })
+    expect(copied.body).toMatchObject({
+      title: 'Send invoices',
+      checklist: ['Export', 'Send'],
+      assigneeId: planning.listWorkItems(copy.id).find((item) => item.assigneeId)!.assigneeId,
+      dueDate: '+3d',
+      fieldValues: { [size.id]: size.options[1].id, [ready.id]: '+2d' },
+      subtasks: [{ title: 'Export the hours', description: '', checklist: [] }]
+    })
+    const second = service.exportProjectAsPackage(copy.id, { kind: 'export', relativeDates: false })
+    expect(second.taskTemplates).toEqual(first.taskTemplates)
+  })
+
+  it('travels in a project template unless left out', async () => {
+    const { project } = await partyWithTaskTemplates()
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'With templates' })
+    expect(service.getTemplatePackage(saved.id).taskTemplates).toHaveLength(1)
+    const { project: reused } = await service.createProjectFromTemplate(saved.id, {}, TODAY)
+    expect(planning.taskTemplates.listOwn(reused.id).map((tpl) => tpl.name)).toEqual([
+      'Invoice run'
+    ])
+    const without = service.saveProjectAsTemplate(project.id, {
+      name: 'Without',
+      include: { taskTemplates: false }
+    })
+    expect(service.getTemplatePackage(without.id).taskTemplates).toBeUndefined()
+  })
+
+  it('refuses a template whose body is wrong, or that names a person the file lacks', () => {
+    const check = (taskTemplates: unknown[]) =>
+      validateProjectPackage({ ...PARTY, taskTemplates }).ok
+    expect(check([{ name: 'Bad', body: { title: 'x', dueDate: '2026-10-10' } }])).toBe(false)
+    expect(check([{ name: 'Nobody', body: { title: 'x' }, assigneeRef: 'p9' }])).toBe(false)
+    expect(check([{ name: 'Inline', body: { title: 'x', assigneeId: 'abc' } }])).toBe(false)
+    expect(
+      check([
+        { name: 'Twice', body: { title: 'x' } },
+        { name: 'twice', body: { title: 'y' } }
+      ])
+    ).toBe(false)
+    expect(check([{ name: 'Fine', body: { title: 'x' }, assigneeRef: 'p1' }])).toBe(true)
+  })
+})

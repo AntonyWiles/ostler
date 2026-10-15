@@ -16,6 +16,7 @@ import type {
   EstimateUnit,
   PlanningFieldDefinition,
   PlanningFieldValue,
+  PlanningFieldValues,
   PlanningFieldValuesInput
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
@@ -25,6 +26,7 @@ import { todayIsoDate } from '@shared/dates'
 import {
   PACKAGE_TEXT_KINDS,
   PROJECT_PACKAGE_FORMAT,
+  isRelativeDate,
   packageCreationOrder,
   relativePackageDate,
   resolvePackageDate,
@@ -37,6 +39,7 @@ import {
   type PackageIteration,
   type PackageRule,
   type PackageTask,
+  type PackageTaskTemplate,
   type PackageTimeEntry,
   type PackageGithubLink,
   type ProjectPackage
@@ -478,6 +481,38 @@ export class ProjectPackageService {
       }
     }
 
+    // The project's own task templates (N2.1), through the one task template
+    // store. Their field values stay relative; one the project can't take is
+    // left out like a rule that names a missing ref.
+    for (const saved of pkg.taskTemplates ?? []) {
+      const fieldValues: PlanningFieldValues = {}
+      for (const [fieldRef, value] of Object.entries(saved.fieldValues ?? {})) {
+        const field = fieldIds.get(fieldRef)
+        if (!field) continue
+        const option = (ref: string) => optionIds.get(`${fieldRef}/${ref}`)
+        if (field.type === 'choice') {
+          const id = option(String(value))
+          if (id) fieldValues[field.id] = id
+        } else if (field.type === 'choices') {
+          const ids = (value as string[]).flatMap((ref) => option(ref) ?? [])
+          if (ids.length > 0) fieldValues[field.id] = ids
+        } else fieldValues[field.id] = value as PlanningFieldValue
+      }
+      try {
+        planning.taskTemplates.save({
+          name: saved.name,
+          projectId,
+          body: {
+            ...saved.body,
+            assigneeId: saved.assigneeRef ? (personIds.get(saved.assigneeRef) ?? null) : null,
+            fieldValues
+          }
+        })
+      } catch {
+        // A clash with a name already there (or the limit): the project's own wins.
+      }
+    }
+
     // Documents and images are files beside the package: the importer adds them afterwards.
     const libraryRepository = new LibraryRepository(planning.database)
     for (const item of pkg.library.filter((entry) => PACKAGE_TEXT_KINDS.includes(entry.kind))) {
@@ -574,7 +609,8 @@ export class ProjectPackageService {
       people: options.include?.people ?? true,
       decisions: options.include?.decisions ?? true,
       library: options.include?.library ?? true,
-      comments: !template && (options.include?.comments ?? true)
+      comments: !template && (options.include?.comments ?? true),
+      taskTemplates: options.include?.taskTemplates ?? true
     }
     const day = (value: string | null): PackageDate | null =>
       options.relativeDates ? relativePackageDate(value, today) : value
@@ -679,9 +715,17 @@ export class ProjectPackageService {
       }
     })
     const fieldDefs = new Map(planning.listFields(projectId).map((field) => [field.id, field]))
-    const packageValues = (item: PlanningWorkItem): PackageTask['fieldValues'] => {
+    /**
+     * Values by field id as values by field ref. A task template's (N2.1)
+     * dates are relative already, and a value its field no longer takes is
+     * left out, as the template would drop it when used.
+     */
+    const packageValues = (
+      given: PlanningFieldValues,
+      date: (value: string) => PackageDate | null = day
+    ): PackageTask['fieldValues'] => {
       const values: Record<string, PackageFieldValue> = {}
-      for (const [fieldId, value] of Object.entries(item.fieldValues ?? {})) {
+      for (const [fieldId, value] of Object.entries(given)) {
         const ref = fieldRefs.get(fieldId)
         const field = fieldDefs.get(fieldId)
         if (!ref || !field) continue
@@ -689,12 +733,18 @@ export class ProjectPackageService {
           const optionRef = optionRefs.get(String(value))
           if (optionRef) values[ref] = optionRef
         } else if (field.type === 'choices') {
-          const refs = (value as string[]).flatMap((id) => optionRefs.get(id) ?? [])
+          if (!Array.isArray(value)) continue
+          const refs = value.flatMap((id) => optionRefs.get(id) ?? [])
           if (refs.length > 0) values[ref] = refs
         } else if (field.type === 'date') {
-          const shifted = day(String(value))
+          const shifted = typeof value === 'string' ? date(value) : null
           if (shifted) values[ref] = shifted
-        } else values[ref] = value
+        } else if (
+          (field.type === 'text' && typeof value === 'string') ||
+          (field.type === 'number' && typeof value === 'number') ||
+          (field.type === 'checkbox' && value === true)
+        )
+          values[ref] = value
       }
       return Object.keys(values).length > 0 ? values : undefined
     }
@@ -711,7 +761,7 @@ export class ProjectPackageService {
         assigneeRef: personRef(item.assigneeId),
         day
       })
-      const fieldValues = packageValues(item)
+      const fieldValues = packageValues(item.fieldValues ?? {})
       const iterationRef = item.iterationId ? iterationRefs.get(item.iterationId) : undefined
       const withIteration = iterationRef ? { ...task, iterationRef } : task
       return fieldValues ? { ...withIteration, fieldValues } : withIteration
@@ -784,6 +834,26 @@ export class ProjectPackageService {
         })
 
     const peopleRepository = new PeopleRepository(db)
+
+    // The project's own task templates (N2.1), the assignee and field values by
+    // ref beside each body. Their dates are relative already.
+    const taskTemplates: PackageTaskTemplate[] = include.taskTemplates
+      ? planning.taskTemplates.listOwn(projectId).map((saved) => {
+          const assigneeId = saved.body.assigneeId
+          const assigneeRef =
+            assigneeId && peopleRepository.get(assigneeId) ? personRef(assigneeId) : null
+          const fieldValues = packageValues(saved.body.fieldValues, (value) =>
+            isRelativeDate(value) ? value : null
+          )
+          return {
+            name: saved.name,
+            body: { ...saved.body, assigneeId: null, fieldValues: {} },
+            assigneeRef,
+            ...(fieldValues ? { fieldValues } : {})
+          }
+        })
+      : []
+
     const people = [...personRefs.entries()].flatMap(([id, ref]) => {
       const person = peopleRepository.get(id)
       return person
@@ -891,7 +961,8 @@ export class ProjectPackageService {
       ...(timeEntries.length > 0 ? { timeEntries } : {}),
       ...(githubLinks.length > 0 ? { githubLinks } : {}),
       ...(hasColumns ? { columns } : {}),
-      library
+      library,
+      ...(taskTemplates.length > 0 ? { taskTemplates } : {})
     }
     return { pkg, files }
   }

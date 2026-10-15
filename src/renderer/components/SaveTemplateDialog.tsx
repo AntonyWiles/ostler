@@ -49,6 +49,15 @@ const INCLUDE_CHOICES: { key: keyof ProjectPackageInclude; label: string; hint?:
     get hint() {
       return t('projects:saveTemplateDialog.neverFiles')
     }
+  },
+  {
+    key: 'taskTemplates',
+    get label() {
+      return t('projects:saveTemplateDialog.taskTemplates')
+    },
+    get hint() {
+      return t('projects:saveTemplateDialog.projectsOwnTaskTemplates')
+    }
   }
 ]
 
@@ -73,7 +82,8 @@ export function SaveTemplateDialog({
     labels: true,
     people: false,
     decisions: true,
-    library: true
+    library: true,
+    taskTemplates: true
   })
   const [relativeDates, setRelativeDates] = useState(true)
   const [error, setError] = useState<string | null>(null)
