@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { BackupCopyStatus, BackupEntry } from '@shared/nexus-api'
+import { useEffect, useState } from 'react'
+import type { BackupEntry } from '@shared/nexus-api'
+import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { Button, Dialog, InlineAlert, useConfirm, VisuallyHidden } from '../../ui'
 import { formatBytes } from '../../utils/format'
 import { formatDateTime } from '@shared/format'
@@ -28,21 +29,18 @@ interface BackupSecondPlaceProps {
  * own folder picker; the renderer never sends a path.
  */
 export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
-  const [status, setStatus] = useState<BackupCopyStatus | null>(null)
+  // Read again when main pushes `home`: a copy finished or failed.
+  const feed = useHomeFeed(() => window.nexusAPI.getBackupCopyStatus())
+  const status = feed.value
+  const setStatus = feed.setValue
   const [busy, setBusy] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const [backups, setBackups] = useState<BackupEntry[] | null>(null)
   const confirm = useConfirm()
 
-  const load = useCallback(async () => {
-    const result = await window.nexusAPI.getBackupCopyStatus()
-    if (result.ok) setStatus(result.value)
-    else onMessage({ text: result.error, isError: true })
-  }, [onMessage])
-
   useEffect(() => {
-    void load()
-  }, [load])
+    if (feed.error) onMessage({ text: feed.error, isError: true })
+  }, [feed.error, onMessage])
 
   const choose = async () => {
     setBusy(true)
