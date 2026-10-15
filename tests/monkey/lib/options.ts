@@ -56,6 +56,8 @@ export interface MonkeyOptions {
   /** Drive mode's control port (loopback only); 0 picks a free one. */
   drivePort: number
   viewport: { width: number; height: number }
+  /** Show the window on a display. Off by default: it opens off-screen and never takes focus. */
+  onScreen: boolean
 }
 
 /** The scratch root every Nexus experiment uses (scripts/scratch-paths.cjs). */
@@ -158,7 +160,8 @@ export function readOptions(): MonkeyOptions {
     viewport: {
       width: Number.isFinite(width) && width > 0 ? width : 1440,
       height: Number.isFinite(height) && height > 0 ? height : 900
-    }
+    },
+    onScreen: flag('MONKEY_ON_SCREEN', false)
   }
 }
 

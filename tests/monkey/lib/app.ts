@@ -131,6 +131,7 @@ export async function launchApp(
       ...settings.environment
     }
   })
+  if (!options.onScreen) await keepOffScreen(app)
   await installNativeStubs(app, options)
   // Every page load gets the probe: the key log, the click log and the change counter.
   await app.context().addInitScript(PAGE_PROBE_SCRIPT)
@@ -171,6 +172,41 @@ export async function setWindowSize(
     }, size)
     .catch(() => {})
   await page.setViewportSize(size)
+}
+
+/**
+ * Keeps every window left of all displays and out of the focus, so a run can
+ * go on while the person works: Playwright drives the page and takes its
+ * screenshots without the window being seen. The main window is created
+ * hidden and shown on ready-to-show, so moving it in show() means it never
+ * appears. Focus is refused too: an off-screen window holding the focus
+ * would take the person's typing.
+ */
+async function keepOffScreen(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow, screen }) => {
+    const proto = BrowserWindow.prototype as unknown as Record<string, unknown> & {
+      setPosition(x: number, y: number): void
+      getBounds(): { width: number }
+      showInactive(): void
+    }
+    const moveAway = (win: typeof proto) => {
+      const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x))
+      win.setPosition(left - win.getBounds().width - 200, 0)
+    }
+    proto.show = function (this: typeof proto) {
+      moveAway(this)
+      this.showInactive()
+    }
+    proto.focus = () => {}
+    proto.maximize = function (this: typeof proto) {
+      moveAway(this)
+    }
+    proto.moveTop = () => {}
+    for (const win of BrowserWindow.getAllWindows()) {
+      moveAway(win as unknown as typeof proto)
+      if (win.isVisible()) win.blur()
+    }
+  })
 }
 
 export async function closeApp(running: RunningApp | null): Promise<void> {
