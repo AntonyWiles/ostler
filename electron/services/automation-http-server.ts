@@ -162,6 +162,7 @@ export interface AutomationAuditEntry {
 const RUN_CHOICE_RULE =
   "model and effort choose the built-in agent's model for this run (D42): model is one the app offers for the provider in effect (Settings › Agents, or the project's override), effort is minimal, low, medium, high, xhigh or max and is checked with the model's provider as Settings checks it; \"\" or left out is the default (the project's, else Settings'). A refused choice is HTTP 400. External agents choose their own model; a model on a task applies only if the built-in agent runs it."
 
+/** The settings PATCH /auto-dispatch takes; typed so a removed setting cannot linger here. */
 const AUTO_DISPATCH_FIELDS = [
   'enabled',
   'maxConcurrentEmbeddedSessions',
@@ -169,10 +170,8 @@ const AUTO_DISPATCH_FIELDS = [
   'defaultProvider',
   'defaultModel',
   'defaultEffort',
-  'autoQueueReadyWork',
-  'autoAcceptNoChangeSessions',
   'autoArchiveDoneAfterDays'
-] as const
+] as const satisfies readonly (keyof ProjectAutoDispatchConfig)[]
 
 /** Every planning write made over this API is by `automation` (P5.2). */
 const AUTOMATION_ACTOR: PlanningActor = { kind: 'automation' }
@@ -219,7 +218,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/auto-dispatch',
     description:
-      "Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, auto-queue Ready work, auto-close no-change sessions, the project's own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), and auto-archive days.",
+      "Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project's own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), and auto-archive days.",
     response: '{ ok: true, value: ProjectAutoDispatchConfig }'
   },
   {
@@ -227,8 +226,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/auto-dispatch',
     description:
       'Change any of those settings, as Settings does; dispatch is re-evaluated immediately. Note: maxConcurrentEmbeddedSessions 0 means no embedded sessions start, so set it to 1 or more when enabling.',
-    request:
-      'JSON body with any of { enabled, maxConcurrentEmbeddedSessions, autoQueueReadyWork, autoAcceptNoChangeSessions, aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort, autoArchiveDoneAfterDays }. defaultEffort is "" (the provider default) or an effort level.',
+    request: `JSON body with any of { ${AUTO_DISPATCH_FIELDS.join(', ')} }. defaultEffort is "" (the provider default) or an effort level.`,
     response: '{ ok: true, value: ProjectAutoDispatchConfig }',
     exampleBody: { enabled: true, maxConcurrentEmbeddedSessions: 1 }
   },
@@ -310,7 +308,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/apply',
     description:
-      "Apply a finished task's work to the project folder (the desktop Apply): the task is brought up to date with the folder first, the person's own edits are saved as a \"Your edits\" entry, a restore point is kept, and the work is added as one history entry per task. outcome \"sent_back\" means the task clashed with newer changes in the folder and went back to its agent to bring its work up to date; nothing in the folder changed. When the folder is on a different version from the task's, the work is not applied unless the body says { onCurrentVersion: true }.",
+      'Apply a finished task\'s work to the project folder (the desktop Apply): the task is brought up to date with the folder first, the person\'s own edits are saved as a "Your edits" entry, a restore point is kept, and the work is added as one history entry per task. outcome "sent_back" means the task clashed with newer changes in the folder and went back to its agent to bring its work up to date; nothing in the folder changed. When the folder is on a different version from the task\'s, the work is not applied unless the body says { onCurrentVersion: true }.',
     request: 'Optional JSON body: { onCurrentVersion?: boolean }.',
     response:
       '{ ok: true, value: { session: HarnessSession, outcome: "applied" | "nothing_changed" | "sent_back", entries: number } }'
@@ -336,7 +334,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/stop',
     description:
-      "Stop a running agent (the desktop Stop): its work is kept aside the way Discard keeps it, and its task goes back to the queue.",
+      'Stop a running agent (the desktop Stop): its work is kept aside the way Discard keeps it, and its task goes back to the queue.',
     request: 'Optional JSON body: { note?: string }.',
     response: '{ ok: true, value: { sessionId, stopped: true } }',
     exampleBody: { note: 'Stopped by automation: superseded.' }
@@ -1400,10 +1398,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/ai-settings',
     mcp: { excluded: 'Nexus AI settings are not planning.' },
-    description:
-      'Change the setting, as the project settings dialog does.',
-    request:
-      'JSON body { profileSetting: "auto" | "software" | "general" }.',
+    description: 'Change the setting, as the project settings dialog does.',
+    request: 'JSON body { profileSetting: "auto" | "software" | "general" }.',
     response: '{ ok: true, value: { projectId, profileSetting, profile } }',
     exampleBody: { profileSetting: 'general' }
   },
