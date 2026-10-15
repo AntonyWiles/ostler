@@ -34,10 +34,7 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
  * numbers (first no later than last) and 1 to 2,000 characters of text.
  * `makeId` supplies an id when the input has none.
  */
-export function normalizeReviewComment(
-  input: unknown,
-  makeId: () => string
-): HarnessReviewComment {
+export function normalizeReviewComment(input: unknown, makeId: () => string): HarnessReviewComment {
   if (!input || typeof input !== 'object') throw new Refusal('Each comment must be an object')
   const value = input as Record<string, unknown>
   const file = typeof value.file === 'string' ? value.file.trim().replace(/\\/g, '/') : ''
@@ -169,9 +166,7 @@ export function withExcerpts(
 }
 
 /** The rejections with comments dropped from all but the latest three. */
-export function pruneRejectionComments(
-  rejections: HarnessTaskRejection[]
-): HarnessTaskRejection[] {
+export function pruneRejectionComments(rejections: HarnessTaskRejection[]): HarnessTaskRejection[] {
   const keepFrom = rejections.length - REJECTIONS_KEEPING_COMMENTS
   return rejections.map((rejection, index) => {
     if (index >= keepFrom || !rejection.comments) return rejection

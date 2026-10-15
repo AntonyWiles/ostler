@@ -2136,7 +2136,8 @@ export class AutomationHttpServer {
             const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
             const comments: unknown = body?.comments
             const hasComments = Array.isArray(comments) && comments.length > 0
-            if (!reason && !hasComments) throw new Refusal('reason is required unless there are comments')
+            if (!reason && !hasComments)
+              throw new Refusal('reason is required unless there are comments')
             const disposition = body?.disposition ?? 'retry'
             if (disposition !== 'retry' && disposition !== 'rework' && disposition !== 'hold')
               throw new Refusal('disposition must be "retry", "rework", or "hold"')

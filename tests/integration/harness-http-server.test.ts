@@ -299,7 +299,12 @@ describe('harness-http-server.ts', () => {
 
     // The next session for the task reads them with its session.
     const next = await harnessService.startSessionForTask(project, taskId)
-    const res = await call('GET', `/harness/${project.id}/session/${next.id}`, undefined, next.token)
+    const res = await call(
+      'GET',
+      `/harness/${project.id}/session/${next.id}`,
+      undefined,
+      next.token
+    )
     const body = (await res.json()) as {
       value: { reviewComments?: { file: string; comment: string; excerpt: string }[] }
     }

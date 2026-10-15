@@ -107,7 +107,12 @@ describe('commentExcerpt', () => {
     const big = parseUnifiedDiff(
       ['--- /dev/null', '+++ b/big.ts', '@@ -0,0 +1,100 @@', ...body].join('\n')
     )
-    const excerpt = commentExcerpt(big, { file: 'big.ts', side: 'new', firstLine: 10, lastLine: 80 })
+    const excerpt = commentExcerpt(big, {
+      file: 'big.ts',
+      side: 'new',
+      firstLine: 10,
+      lastLine: 80
+    })
     expect(excerpt!.split('\n')).toHaveLength(MAX_EXCERPT_LINES)
     expect(excerpt!.split('\n')[0]).toBe('+line 10')
     const small = commentExcerpt(big, { file: 'big.ts', side: 'new', firstLine: 50, lastLine: 50 })
@@ -184,7 +189,15 @@ describe('the limits', () => {
       disposition: 'retry',
       sessionId: `s${n}`,
       comments: [
-        { id: `c${n}`, file: 'a', side: 'new', firstLine: 1, lastLine: 1, comment: 'c', excerpt: '' }
+        {
+          id: `c${n}`,
+          file: 'a',
+          side: 'new',
+          firstLine: 1,
+          lastLine: 1,
+          comment: 'c',
+          excerpt: ''
+        }
       ],
       commentCount: 1
     })
@@ -236,7 +249,9 @@ describe('formatReviewCommentsForAgent', () => {
       }
     ])
     expect(text).toContain('Line comments from the last review (2).')
-    expect(text).toContain('1. src/app.ts, lines 2-3\n```diff\n+TWO\n```\nComment: This check is backwards')
+    expect(text).toContain(
+      '1. src/app.ts, lines 2-3\n```diff\n+TWO\n```\nComment: This check is backwards'
+    )
     expect(text).toContain('2. src/app.ts, removed line 2 (old version)')
     expect(text).toContain('the attempt that was sent back')
     expect(formatReviewCommentsForAgent([])).toBe('')
