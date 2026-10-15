@@ -33,6 +33,7 @@ import { usePeople } from '../../context/PeopleContext'
 import { templateFormValues } from '@shared/task-templates'
 import { todayIsoDate } from '@shared/dates'
 import './ProjectWorkspace.css'
+import { useEditInExcel } from '../../components/excel/useEditInExcel'
 import { t } from '@shared/i18n'
 
 /**
@@ -184,6 +185,19 @@ function Workspace({
         tone: 'success'
       })
   }
+
+  // Edit in Excel (N2.8): the List's rows in its columns, or every task.
+  const excel = useEditInExcel(projectId, () => ws.loadPlanning())
+  const editInExcel = () =>
+    void excel.start(
+      view === 'list' && viewOutput.current
+        ? {
+            taskIds: viewOutput.current.taskIds,
+            columns: viewOutput.current.columns,
+            fileName: t('navigation:projectWorkspace.list', { projectName: project.name })
+          }
+        : { fileName: t('projects:projectActions.tasks', { projectName: project.name }) }
+    )
 
   const exportView = async () => {
     const result = await window.nexusAPI.exportTasksCsv(projectId, {
@@ -366,6 +380,7 @@ function Workspace({
     ...actions.items(project, ['settings', 'template']),
     { type: 'separator' as const },
     ...actions.items(project, ['import', 'exportProject', 'exportTasks']),
+    { label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel },
     ...(view === 'calendar' ? actions.items(project, ['exportCalendar']) : []),
     ...actions.items(project, ['shareReport']),
     ...(view === 'list'
@@ -429,6 +444,7 @@ function Workspace({
       />
 
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
+      {excel.panel}
 
       <div
         className={`nexus-workspace-view nexus-workspace-view--${current.id}`}
@@ -462,6 +478,7 @@ function Workspace({
                   start: () => void nextTasks.generateNextTasks()
                 }}
                 reportView={reportView}
+                editInExcel={editInExcel}
               />
               <ViewRenderedMark ready={ws.loaded} viewKey={`${projectId}/${current.id}`} />
             </Suspense>

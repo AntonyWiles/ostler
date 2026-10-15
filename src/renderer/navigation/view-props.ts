@@ -12,6 +12,8 @@ export interface ProjectViewProps {
   suggestTasks: { busy: boolean; start: () => void }
   /** A view tells the workspace what it shows, for Print and Export (P6.1); null when it goes. */
   reportView?: (output: ViewOutput | null) => void
+  /** Edit in Excel (N2.8): the List's rows, as the workspace's menu offers it. */
+  editInExcel?: () => void
 }
 
 /** What a view shows now: its filter, search and options, and for the List its rows and columns. */
