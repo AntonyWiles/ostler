@@ -76,6 +76,7 @@ import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
+import { RescheduleService } from '../services/reschedule-service'
 import { GettingStartedService } from '../services/getting-started-service'
 import { isAiConfigured } from '@shared/ai-configured'
 import { normalizeModelPrices } from '@shared/agent-run-history'
@@ -155,6 +156,7 @@ let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
 let homeService!: HomeService
+let rescheduleService!: RescheduleService
 let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
 let inboxService!: InboxService
@@ -717,6 +719,7 @@ function registerHandlers(): void {
     gettingStartedService,
     inboxService,
     planningService,
+    rescheduleService,
     getProject,
     notifyHomeChanged
   })
@@ -1102,6 +1105,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getMeId: () => planningService.humanActor().personId ?? null,
     agentsOn: () => configStore.get().harness.enabled,
     agentAttention
+  })
+  rescheduleService = new RescheduleService({
+    planning: planningService,
+    getProjects: () => configStore.getProjects(),
+    getPerson: (id) =>
+      peopleService.list({ includeArchived: true }).find((p) => p.id === id) ?? null,
+    getMe: () => peopleService.getMe()
   })
   gettingStartedService = new GettingStartedService({
     db: planningService.database,

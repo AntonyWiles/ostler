@@ -66,7 +66,9 @@ import {
   buildTimeEntriesCsv
 } from './export-service'
 import { parseDuration } from '@shared/time/duration'
-import { isIsoDate } from '@shared/dates'
+import { isIsoDate, todayIsoDate } from '@shared/dates'
+import { planChanges } from '@shared/planning/reschedule'
+import { RescheduleService, rescheduleOptions } from './reschedule-service'
 import { dayRange } from '@shared/time/timesheet'
 import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
@@ -776,6 +778,26 @@ export const HELP_ROUTES: AutomationRoute[] = [
       'JSON body: exactly one of { beforeId: string }, { afterId: string } or { position: "start" | "end" }, plus optional status (backlog, ready, active, blocked, review, done). position without status means the start or end of its current status.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: { beforeId: '<work-item-id>', status: 'ready' }
+  },
+  {
+    method: 'POST',
+    path: '/reschedule/preview',
+    description: `Plan new due dates for overdue tasks without changing anything, as the app's Reschedule… does. By default the plan covers this project's overdue tasks assigned to Me or to nobody (as Home's Today counts them); workItemIds names live, unfinished tasks with a due date instead. mode "today", "tomorrow" or "date" (with date) puts every due date on that day; "spread" fills the next working days from tomorrow (days, 1 to 30, default 5), highest priority first, then the oldest due date, each day up to Me's daily hours (weekly capacity over working days, from GET /people) counting the work already due that day; a task with no hour estimate, or in a points project, counts as one hour; without a capacity a day takes three tasks; what does not fit goes on the last day. A start date moves with its due date, keeping the gap. Each entry lists warnings: a task that would now start before something it waits on is due (the other task is not moved). A repeating task's occurrence moves; its repeat rule does not change. today (YYYY-MM-DD) defaults to the computer's local date.`,
+    request:
+      'JSON body: { mode: "today" | "tomorrow" | "date" | "spread", date?: "YYYY-MM-DD", days?: number, workItemIds?: string[], today?: "YYYY-MM-DD" }',
+    response:
+      '{ ok: true, value: { mode, days: string[] (the days spread over), entries: Array<{ id, projectId, title, fromDue, toDue, fromStart, toStart, recurring, warnings: Array<{ taskId, taskTitle, dependencyId, dependencyTitle, start, dependencyDue }> }> } }',
+    exampleBody: { mode: 'spread', days: 5 }
+  },
+  {
+    method: 'POST',
+    path: '/reschedule/apply',
+    description:
+      'Plan as POST /reschedule/preview does with the same body, and apply the plan in one transaction, each task through the same update as PATCH /work-items/:workItemId (activity, reminders, search, repeats and rules see every change). A task whose dates changed while the plan was made is skipped and reported, never overwritten. To undo, PATCH each changed task back to its fromDue and fromStart.',
+    request: 'JSON body: the same as POST /reschedule/preview.',
+    response:
+      '{ ok: true, value: { changed: Array<{ id, fromDue, toDue, fromStart, toStart }>, skipped: Array<{ id, title, reason: "changed" | "missing" }> } }',
+    exampleBody: { mode: 'tomorrow' }
   },
   {
     method: 'POST',
@@ -1831,6 +1853,11 @@ export class AutomationHttpServer {
       }
       if (resource === 'people') {
         return await this.handlePeople(req, res, project, parts, body)
+      }
+      if (resource === 'reschedule' && (id === 'preview' || id === 'apply') && !action) {
+        if (req.method !== 'POST')
+          return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+        return this.handleReschedule(res, project, id, body)
       }
       if (resource === 'templates') {
         return await this.handleTemplates(req, res, project, parts, body)
@@ -3355,6 +3382,46 @@ export class AutomationHttpServer {
   }
 
   /** Hook for future mutating routes; summaries must never contain credentials or request bodies. */
+  /**
+   * Reschedule (N1.3): the same plan and the same apply as the app's, through
+   * `RescheduleService`, for this token's project only.
+   */
+  private handleReschedule(
+    res: ServerResponse,
+    project: WatchedProject,
+    step: 'preview' | 'apply',
+    body: Record<string, unknown>
+  ): void {
+    if (!this.planning || !this.people) throw new Error('Planning API unavailable')
+    const people = this.people.service
+    const reschedule = new RescheduleService({
+      planning: this.planning,
+      getProjects: this.getProjects,
+      getPerson: (personId) =>
+        people.list({ includeArchived: true }).find((person) => person.id === personId) ?? null,
+      getMe: () => people.getMe()
+    })
+    if (body.today !== undefined && !isIsoDate(body.today))
+      throw new Refusal('today must use YYYY-MM-DD')
+    if (body.workItemIds !== undefined && !Array.isArray(body.workItemIds))
+      throw new Refusal('workItemIds must be a list of task ids')
+    const plan = reschedule.preview({
+      ...rescheduleOptions(body),
+      today: (body.today as string | undefined) ?? todayIsoDate(),
+      projectId: project.id,
+      ...(body.workItemIds !== undefined ? { workItemIds: body.workItemIds as string[] } : {})
+    })
+    if (step === 'preview') return respondJson(res, 200, { ok: true, value: plan })
+    const value = reschedule.apply(planChanges(plan.entries), AUTOMATION_ACTOR, project.id)
+    this.recordMutation(
+      project,
+      '/reschedule/apply',
+      `automation-api reschedule ${value.changed.length} tasks`
+    )
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
   recordMutation(project: WatchedProject, route: string, summary: string): void {
     this.auditMutation({ projectId: project.id, route, summary, origin: 'automation-api' })
   }

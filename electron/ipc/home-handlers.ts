@@ -14,6 +14,12 @@ import type { HomeService } from '../services/home-service'
 import type { GettingStartedService } from '../services/getting-started-service'
 import type { InboxService } from '../services/inbox-service'
 import type { PlanningService } from '../services/planning-service'
+import type { RescheduleService } from '../services/reschedule-service'
+import {
+  rescheduleChanges,
+  rescheduleOptions,
+  type RescheduleRequest
+} from '../services/reschedule-service'
 import { handleIpc } from './handle-ipc'
 
 export interface HomeHandlerDependencies {
@@ -21,6 +27,7 @@ export interface HomeHandlerDependencies {
   gettingStartedService: GettingStartedService
   inboxService: InboxService
   planningService: PlanningService
+  rescheduleService: RescheduleService
   /** Resolves an enabled project or throws: the access check. */
   getProject(projectId: string): WatchedProject
   /** Something Home, the Inbox or the reminder timer reads changed. */
@@ -87,6 +94,30 @@ export function workloadTasksQuery(
 }
 
 /**
+ * Reschedule's query from the renderer (N1.3): a date, a mode the service
+ * checks, task ids when named, and a person when named.
+ */
+export function rescheduleQuery(raw: unknown): RescheduleRequest {
+  if (!raw || typeof raw !== 'object') throw new Error('Send what to reschedule')
+  const input = raw as Record<string, unknown>
+  if (typeof input.today !== 'string') throw new Error('today must use YYYY-MM-DD')
+  if (
+    input.personId !== undefined &&
+    input.personId !== null &&
+    (typeof input.personId !== 'string' || input.personId.length > 100)
+  )
+    throw new Error('Choose a person')
+  if (input.workItemIds !== undefined && !Array.isArray(input.workItemIds))
+    throw new Error('workItemIds must be a list')
+  return {
+    ...rescheduleOptions(input),
+    today: input.today,
+    ...(input.workItemIds !== undefined ? { workItemIds: input.workItemIds as string[] } : {}),
+    ...(typeof input.personId === 'string' ? { personId: input.personId } : {})
+  }
+}
+
+/**
  * Home, the Inbox, and a task's repeat and reminders (P5.6). Home and the
  * Inbox are personal and cross-project; a task's calls resolve its project
  * first, as every planning call does.
@@ -96,6 +127,7 @@ export function registerHomeHandlers({
   gettingStartedService,
   inboxService,
   planningService,
+  rescheduleService,
   getProject,
   notifyHomeChanged
 }: HomeHandlerDependencies): void {
@@ -123,6 +155,14 @@ export function registerHomeHandlers({
   handleIpc(IPC_CHANNELS.GET_WORKLOAD_TASKS, async (_event, raw: unknown) =>
     homeService.getWorkloadTasks(workloadTasksQuery(raw, getProject))
   )
+  handleIpc(IPC_CHANNELS.PREVIEW_RESCHEDULE, async (_event, raw: unknown) =>
+    rescheduleService.preview(rescheduleQuery(raw))
+  )
+  handleIpc(IPC_CHANNELS.APPLY_RESCHEDULE, async (_event, changes: unknown) => {
+    const result = rescheduleService.apply(rescheduleChanges(changes), planningService.humanActor())
+    notifyHomeChanged()
+    return result
+  })
   handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
   handleIpc(IPC_CHANNELS.GET_GETTING_STARTED, async () => gettingStartedService.read())
   handleIpc(IPC_CHANNELS.RECORD_GETTING_STARTED, async (_event, activity: unknown) =>
