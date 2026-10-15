@@ -26,10 +26,12 @@ import {
   relativeDateText,
   useToast
 } from '../../ui'
-import { FolderKanban, Plus } from '../../ui/icons'
+import { Ellipsis, FolderKanban, History, Plus } from '../../ui/icons'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
 import { GettingStartedCard } from './GettingStartedCard'
+import { BriefingCard } from './BriefingCard'
+import { BRIEFING_SPANS, openHome, writeLastLooked, type BriefingSpan } from './last-looked'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
 import { QuickAddForm } from '../../components/quick-add/QuickAddForm'
 import './HomeView.css'
@@ -53,6 +55,17 @@ export function HomeView() {
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   const name = people.me?.name.split(/\s+/)[0]
+  // Read once, when Home opens: the span to brief, or none (N1.6).
+  const [briefing, setBriefing] = useState<{ since: number; away: boolean } | null>(() => {
+    const since = openHome(Date.now())
+    return since === null ? null : { since, away: true }
+  })
+  const dismissBriefing = () => {
+    writeLastLooked(Date.now())
+    setBriefing(null)
+  }
+  const showWhatChanged = (hours: BriefingSpan) =>
+    setBriefing({ since: Date.now() - hours * 60 * 60 * 1000, away: false })
   const empty = !loading && projects.length === 0
   useRenderedMark(
     PERF_MARKS.homeRendered,
@@ -63,15 +76,34 @@ export function HomeView() {
   return (
     <div className="nexus-home">
       <header className="nexus-home-header">
-        <h1>{name ? `${greeting(new Date())}, ${name}` : greeting(new Date())}</h1>
-        <p>
-          {formatDate(new Date(), {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long'
-          })}
-        </p>
+        <div>
+          <h1>{name ? `${greeting(new Date())}, ${name}` : greeting(new Date())}</h1>
+          <p>
+            {formatDate(new Date(), {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long'
+            })}
+          </p>
+        </div>
+        {!empty && (
+          <Menu
+            label={t('views:briefing.menu')}
+            renderTrigger={(trigger) => (
+              <IconButton {...trigger} icon={Ellipsis} label={t('views:briefing.menu')} />
+            )}
+            items={BRIEFING_SPANS.map((hours) => ({
+              label: SPAN_LABELS[hours](),
+              icon: History,
+              onSelect: () => showWhatChanged(hours)
+            }))}
+          />
+        )}
       </header>
+
+      {!empty && briefing && (
+        <BriefingCard since={briefing.since} away={briefing.away} onDismiss={dismissBriefing} />
+      )}
 
       {empty ? (
         <EmptyState
@@ -154,6 +186,12 @@ export function HomeView() {
       )}
     </div>
   )
+}
+
+const SPAN_LABELS: Record<BriefingSpan, () => string> = {
+  24: () => t('views:briefing.showLast24Hours'),
+  72: () => t('views:briefing.showLast3Days'),
+  168: () => t('views:briefing.showLast7Days')
 }
 
 /** "Good morning" and so on, by the hour. */

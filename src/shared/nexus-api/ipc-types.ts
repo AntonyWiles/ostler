@@ -136,6 +136,7 @@ import type {
   PlanningRecurrenceInput,
   PlanningReminder
 } from './home-types'
+import type { Briefing, BriefingWriteUp } from './briefing-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
 import type { AppCommand, MenuContext } from './desktop-types'
 import type {
@@ -432,6 +433,8 @@ export const IPC_CHANNELS = {
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
   GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
   GET_NEEDS_YOU: 'nexus:get-needs-you',
+  GET_BRIEFING: 'nexus:get-briefing',
+  WRITE_BRIEFING: 'nexus:write-briefing',
   GET_GETTING_STARTED: 'nexus:get-getting-started',
   RECORD_GETTING_STARTED: 'nexus:record-getting-started',
   DISMISS_GETTING_STARTED: 'nexus:dismiss-getting-started',
@@ -1170,6 +1173,13 @@ export interface NexusAPI {
   getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
   /** Blocked tasks, and while agents are on, their questions and reviews. */
   getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
+  /**
+   * Since you were last here (N1.6): what happened from `since` to now across
+   * the enabled projects, from Nexus's own records.
+   */
+  getBriefing(since: number): Promise<Result<Briefing>>
+  /** Nexus AI's paragraph about the same briefing; it is sent titles and counts only. */
+  writeBriefing(since: number, until: number): Promise<Result<BriefingWriteUp>>
   /** Home's getting-started checklist (P8.1), worked out from real state in main. */
   getGettingStarted(): Promise<Result<GettingStarted>>
   /** Ticks something the person did: tried a view, searched, saw the backups. */

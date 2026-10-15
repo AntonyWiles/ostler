@@ -119,6 +119,7 @@ export {
   Pencil,
   Play,
   Square,
+  Volume2,
   Timer,
   UsersRound,
   Plug,

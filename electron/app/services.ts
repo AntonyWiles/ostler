@@ -76,6 +76,8 @@ import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
+import { BriefingService } from '../services/briefing-service'
+import { writeBriefingUp } from '../services/briefing-ai'
 import { GettingStartedService } from '../services/getting-started-service'
 import { isAiConfigured } from '@shared/ai-configured'
 import { normalizeModelPrices } from '@shared/agent-run-history'
@@ -155,6 +157,7 @@ let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
 let homeService!: HomeService
+let briefingService!: BriefingService
 let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
 let inboxService!: InboxService
@@ -714,6 +717,8 @@ function registerHandlers(): void {
   registerPeopleHandlers({ peopleService, notifyPeopleChanged })
   registerHomeHandlers({
     homeService,
+    briefingService,
+    writeBriefing: (briefing) => writeBriefingUp(configStore.get(), briefing),
     gettingStartedService,
     inboxService,
     planningService,
@@ -1100,6 +1105,12 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     db: planningService.database,
     getProjects: () => configStore.getProjects(),
     getMeId: () => planningService.humanActor().personId ?? null,
+    agentsOn: () => configStore.get().harness.enabled,
+    agentAttention
+  })
+  briefingService = new BriefingService({
+    db: planningService.database,
+    getProjects: () => configStore.getProjects(),
     agentsOn: () => configStore.get().harness.enabled,
     agentAttention
   })
@@ -1569,6 +1580,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   automationHttpServer.mcpVersion = app.getVersion()
   automationHttpServer.agentsOn = () => configStore.get().harness.enabled
   automationHttpServer.getConfig = () => configStore.get()
+  automationHttpServer.getBriefing = (project, since, until) =>
+    briefingService.build({ since, until, projectIds: [project.id] }).projects[0] ?? null
   automationHttpServer.github = githubLinkService
 
   projectRuntimeController = new ProjectRuntimeController({
