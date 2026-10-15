@@ -18,6 +18,7 @@ import type { GettingStartedService } from '../services/getting-started-service'
 import type { InboxService } from '../services/inbox-service'
 import type { PlanningService } from '../services/planning-service'
 import type { RescheduleService } from '../services/reschedule-service'
+import { myDayPlacement, type MyDayService } from '../services/my-day-service'
 import {
   dependentMoves,
   rescheduleChanges,
@@ -36,6 +37,8 @@ export interface HomeHandlerDependencies {
   inboxService: InboxService
   planningService: PlanningService
   rescheduleService: RescheduleService
+  /** My day (N1.4). */
+  myDayService: MyDayService
   /** Resolves an enabled project or throws: the access check. */
   getProject(projectId: string): WatchedProject
   /** Something Home, the Inbox or the reminder timer reads changed. */
@@ -145,6 +148,7 @@ export function registerHomeHandlers({
   inboxService,
   planningService,
   rescheduleService,
+  myDayService,
   getProject,
   notifyHomeChanged
 }: HomeHandlerDependencies): void {
@@ -171,6 +175,33 @@ export function registerHomeHandlers({
   )
   handleIpc(IPC_CHANNELS.GET_WORKLOAD_TASKS, async (_event, raw: unknown) =>
     homeService.getWorkloadTasks(workloadTasksQuery(raw, getProject))
+  )
+  const myDayChange = <T>(change: () => T): T => {
+    const result = change()
+    notifyHomeChanged()
+    return result
+  }
+  handleIpc(IPC_CHANNELS.GET_PLAN_MY_DAY, async (_event, today: string) =>
+    homeService.getPlanMyDay({ today })
+  )
+  handleIpc(IPC_CHANNELS.ADD_TO_MY_DAY, async (_event, workItemId: string, placement: unknown) =>
+    myDayChange(() =>
+      myDayService.add(task(workItemId).id, myDayPlacement(placement), planningService.humanActor())
+    )
+  )
+  handleIpc(IPC_CHANNELS.MOVE_IN_MY_DAY, async (_event, workItemId: string, placement: unknown) =>
+    myDayChange(() => myDayService.move(task(workItemId).id, myDayPlacement(placement)))
+  )
+  handleIpc(IPC_CHANNELS.REMOVE_FROM_MY_DAY, async (_event, workItemId: string, date: string) =>
+    myDayChange(() => myDayService.remove(workItemId, date))
+  )
+  handleIpc(IPC_CHANNELS.START_MY_DAY, async (_event, date: string, workItemIds: unknown) =>
+    myDayChange(() => myDayService.start(date, workItemIds, planningService.humanActor()))
+  )
+  handleIpc(IPC_CHANNELS.LET_GO_MY_DAY, async (_event, date: string, workItemIds: unknown) =>
+    myDayChange(() =>
+      myDayService.release(date, workItemIds === undefined ? undefined : (workItemIds as string[]))
+    )
   )
   handleIpc(IPC_CHANNELS.PREVIEW_RESCHEDULE, async (_event, raw: unknown) =>
     rescheduleService.preview(rescheduleQuery(raw))

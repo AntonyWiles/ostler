@@ -81,6 +81,7 @@ import { registerSearchHandlers } from '../ipc/search-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
 import { RescheduleService } from '../services/reschedule-service'
+import { MyDayService } from '../services/my-day-service'
 import { BriefingService } from '../services/briefing-service'
 import { writeBriefingUp } from '../services/briefing-ai'
 import { GettingStartedService } from '../services/getting-started-service'
@@ -163,6 +164,7 @@ let taskReviewService!: import('../services/task-review-service').TaskReviewServ
 let projectRuntimeController!: ProjectRuntimeController
 let homeService!: HomeService
 let rescheduleService!: RescheduleService
+let myDayService!: MyDayService
 let briefingService!: BriefingService
 let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
@@ -767,6 +769,7 @@ function registerHandlers(): void {
     inboxService,
     planningService,
     rescheduleService,
+    myDayService,
     getProject,
     notifyHomeChanged
   })
@@ -1171,6 +1174,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getMeId: () => planningService.humanActor().personId ?? null,
     agentsOn: () => configStore.get().harness.enabled,
     agentAttention
+  })
+  myDayService = new MyDayService({
+    db: planningService.database,
+    planning: planningService,
+    getProjects: () => configStore.getProjects()
   })
   rescheduleService = new RescheduleService({
     planning: planningService,

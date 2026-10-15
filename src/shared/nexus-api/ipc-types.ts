@@ -152,6 +152,10 @@ import type {
   InboxList,
   InboxSnooze,
   MyWork,
+  MyDayAddResult,
+  MyDayPlacement,
+  MyDayTask,
+  PlanMyDayCandidates,
   AssignedTask,
   AssignedTasksQuery,
   WorkloadTasksQuery,
@@ -470,6 +474,12 @@ export const IPC_CHANNELS = {
   GET_MY_WORK: 'nexus:get-my-work',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
   GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
+  GET_PLAN_MY_DAY: 'nexus:get-plan-my-day',
+  ADD_TO_MY_DAY: 'nexus:add-to-my-day',
+  MOVE_IN_MY_DAY: 'nexus:move-in-my-day',
+  REMOVE_FROM_MY_DAY: 'nexus:remove-from-my-day',
+  START_MY_DAY: 'nexus:start-my-day',
+  LET_GO_MY_DAY: 'nexus:let-go-my-day',
   PREVIEW_RESCHEDULE: 'nexus:preview-reschedule',
   APPLY_RESCHEDULE: 'nexus:apply-reschedule',
   PREVIEW_MOVE_DEPENDENTS: 'nexus:preview-move-dependents',
@@ -1263,6 +1273,18 @@ export interface NexusAPI {
   getAssignedTasks(query: AssignedTasksQuery): Promise<Result<AssignedTask[]>>
   /** Workload (R3.2): every unfinished task that can count in the weeks shown, in one call. */
   getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
+  /** Plan my day (N1.4): today's list, what was left from the last list, and what to pick from. */
+  getPlanMyDay(today: string): Promise<Result<PlanMyDayCandidates>>
+  /** Adds a task to a day's My day; a hidden task is brought back first, and the result says so. */
+  addToMyDay(workItemId: string, placement: MyDayPlacement): Promise<Result<MyDayAddResult>>
+  /** Moves a task within a day's My day; its place on the Board does not change. */
+  moveInMyDay(workItemId: string, placement: MyDayPlacement): Promise<Result<void>>
+  /** Removes a task from a day's My day; whether it was there. */
+  removeFromMyDay(workItemId: string, date: string): Promise<Result<boolean>>
+  /** Start my day: the day's list becomes exactly these tasks, in this order. */
+  startMyDay(date: string, workItemIds: string[]): Promise<Result<MyDayTask[]>>
+  /** Let them go: a past day's unfinished tasks are not offered again (only these when named). */
+  letGoMyDay(date: string, workItemIds?: string[]): Promise<Result<number>>
   /** Reschedule (N1.3): the new dates for overdue tasks, changing nothing. */
   previewReschedule(query: RescheduleQuery): Promise<Result<ReschedulePlan>>
   /**

@@ -199,7 +199,7 @@ export class MyDayService {
   ): MyDayAddResult {
     const item = this.task(workItemId, projectId)
     const db = this.deps.db
-    return db.transaction((): MyDayAddResult => {
+    const result = db.transaction((): MyDayAddResult => {
       const existing = db
         .prepare('SELECT 1 FROM my_day_entries WHERE day = ? AND work_item_id = ?')
         .get(placement.date, item.id)
@@ -221,7 +221,13 @@ export class MyDayService {
       db.prepare(
         `INSERT INTO my_day_entries (day, work_item_id, project_id, order_key, added_at)
          VALUES (?, ?, ?, ?, ?)`
-      ).run(placement.date, item.id, item.projectId, this.placeKey(placement, item.id, projectId), now)
+      ).run(
+        placement.date,
+        item.id,
+        item.projectId,
+        this.placeKey(placement, item.id, projectId),
+        now
+      )
       return {
         workItemId: item.id,
         date: placement.date,
@@ -229,6 +235,8 @@ export class MyDayService {
         already: false
       }
     })()
+    if (!result.already) this.deps.planning.markChanged(item.projectId)
+    return result
   }
 
   /** Moves a task within a day's list. Its place on the Board does not change. */
@@ -240,10 +248,13 @@ export class MyDayService {
         .prepare('SELECT 1 FROM my_day_entries WHERE day = ? AND work_item_id = ?')
         .get(placement.date, item.id)
       if (!existing) throw new Refusal('That task is not in My day for that date')
-      db.prepare(
-        'UPDATE my_day_entries SET order_key = ? WHERE day = ? AND work_item_id = ?'
-      ).run(this.placeKey(placement, item.id, projectId), placement.date, item.id)
+      db.prepare('UPDATE my_day_entries SET order_key = ? WHERE day = ? AND work_item_id = ?').run(
+        this.placeKey(placement, item.id, projectId),
+        placement.date,
+        item.id
+      )
     })()
+    this.deps.planning.markChanged(item.projectId)
   }
 
   /**
@@ -261,6 +272,7 @@ export class MyDayService {
            AND project_id IN (${placeholders(ids.length)})`
       )
       .run(date, workItemId, ...ids)
+    if (result.changes > 0) this.deps.planning.markChanged(projectId ?? ids[0])
     return result.changes > 0
   }
 
@@ -282,6 +294,7 @@ export class MyDayService {
           `DELETE FROM my_day_entries WHERE day = ? AND project_id IN (${placeholders(projects.length)})`
         ).run(date, ...projects)
       for (const item of items) this.add(item.id, { date }, actor, undefined, now)
+      if (projects.length > 0) this.deps.planning.markChanged(projects[0])
     })()
     return this.list(date)
   }
@@ -298,12 +311,14 @@ export class MyDayService {
     const ids = this.enabledProjects().map((project) => project.id)
     if (ids.length === 0 || workItemIds?.length === 0) return 0
     const only = workItemIds ? ` AND work_item_id IN (${placeholders(workItemIds.length)})` : ''
-    return this.deps.db
+    const changes = this.deps.db
       .prepare(
         `UPDATE my_day_entries SET released_at = ?
          WHERE day = ? AND released_at IS NULL
            AND project_id IN (${placeholders(ids.length)})${only}`
       )
       .run(now, date, ...ids, ...(workItemIds ?? [])).changes
+    if (changes > 0) this.deps.planning.markChanged(ids[0])
+    return changes
   }
 }

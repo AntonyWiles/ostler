@@ -413,6 +413,17 @@ const api: NexusAPI = {
   getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
   getAssignedTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_TASKS, query),
   getWorkloadTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_WORKLOAD_TASKS, query),
+  getPlanMyDay: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLAN_MY_DAY, today),
+  addToMyDay: (workItemId, placement) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_TO_MY_DAY, workItemId, placement),
+  moveInMyDay: (workItemId, placement) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MOVE_IN_MY_DAY, workItemId, placement),
+  removeFromMyDay: (workItemId, date) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_FROM_MY_DAY, workItemId, date),
+  startMyDay: (date, workItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.START_MY_DAY, date, workItemIds),
+  letGoMyDay: (date, workItemIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LET_GO_MY_DAY, date, workItemIds),
   previewReschedule: (query) => ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_RESCHEDULE, query),
   applyReschedule: (changes) => ipcRenderer.invoke(IPC_CHANNELS.APPLY_RESCHEDULE, changes),
   previewMoveDependents: (moves) => ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_MOVE_DEPENDENTS, moves),

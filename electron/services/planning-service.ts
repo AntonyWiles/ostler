@@ -408,6 +408,15 @@ export class PlanningService {
     }
   }
 
+  /**
+   * Personal planning beside a project's tasks changed (My day, N1.4): tell
+   * the same listener a task change does, so Home is read again whichever
+   * surface made the change.
+   */
+  markChanged(projectId: string): void {
+    this.changed(projectId)
+  }
+
   private changed(projectId: string): void {
     try {
       this.changedListener?.(projectId)
