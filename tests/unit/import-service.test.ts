@@ -620,6 +620,111 @@ describe('project export and import', () => {
     expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
   })
 
+  describe('protected with a password (N45)', () => {
+    const exportsFolder = () => path.join(tempDir, 'temp', 'exports')
+
+    it('exports an encrypted file, removes the plain zip and imports it only with the password', async () => {
+      const projectId = await richProject()
+      const target = path.join(tempDir, 'Locked.nexus-project')
+      packages.exportProjectFile(projectId, target, { password: 'correct horse' })
+      // Not a zip any more, and no plain copy left under the data folder.
+      expect(() => unzipSync(new Uint8Array(fs.readFileSync(target)))).toThrow()
+      expect(fs.readdirSync(exportsFolder())).toEqual([])
+
+      const file = imports.readFile(target)
+      expect(file).toMatchObject({
+        kind: 'package',
+        locked: true,
+        fileName: 'Locked.nexus-project'
+      })
+      expect(file.packageSummary).toBeUndefined()
+      // Nothing is read, unpacked or imported until the password is given.
+      expect(fs.existsSync(path.join(tempDir, 'unpack'))).toBe(false)
+      await expect(
+        imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
+      ).rejects.toThrow(/protected with a password/)
+
+      const before = rowCounts()
+      expect(() => imports.unlockFile(file.fileId, 'wrong horse')).toThrow(
+        /This password does not open the file, or the file is damaged/
+      )
+      expect(rowCounts()).toEqual(before)
+      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+
+      // The file is still held: the right password opens it.
+      const opened = imports.unlockFile(file.fileId, 'correct horse')
+      expect(opened.locked).toBeUndefined()
+      expect(opened).toMatchObject({ fileName: 'Locked.nexus-project' })
+      expect(opened.packageSummary).toMatchObject({ name: 'Party', taskCount: 1 })
+      // Only the unpacked folder is left; the decrypted zip is gone.
+      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toHaveLength(1)
+      const result = await imports.runImport(opened.fileId, { kind: 'package' }, { kind: 'new' })
+      expect(result.projectName).toBe('Party (2)')
+      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+      // The source file is read, never changed.
+      expect(fs.existsSync(target)).toBe(true)
+    })
+
+    it('refuses a short password and writes nothing', async () => {
+      const projectId = await richProject()
+      const target = path.join(tempDir, 'Short.nexus-project')
+      expect(() => packages.exportProjectFile(projectId, target, { password: 'short' })).toThrow(
+        /at least 8 characters/
+      )
+      expect(fs.existsSync(target)).toBe(false)
+    })
+
+    it('refuses a damaged file and removes the decrypted copy', async () => {
+      const projectId = await richProject()
+      const target = path.join(tempDir, 'Damaged.nexus-project')
+      packages.exportProjectFile(projectId, target, { password: 'correct horse' })
+      const raw = fs.readFileSync(target)
+      raw[raw.length - 100] ^= 0xff
+      fs.writeFileSync(target, raw)
+      const file = imports.readFile(target)
+      expect(() => imports.unlockFile(file.fileId, 'correct horse')).toThrow(
+        /This password does not open the file, or the file is damaged/
+      )
+      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+    })
+
+    it('reads a protected file sent as a stream, with and without its password', async () => {
+      const projectId = await richProject()
+      const target = path.join(tempDir, 'Sent.nexus-project')
+      packages.exportProjectFile(projectId, target, { password: 'correct horse' })
+      const stream = () => fs.createReadStream(target)
+      await expect(
+        imports.readProjectFileStream(stream(), 'Sent.nexus-project', 10 ** 9)
+      ).rejects.toThrow(/protected with a password/)
+      await expect(
+        imports.readProjectFileStream(stream(), 'Sent.nexus-project', 10 ** 9, 'nope nope nope')
+      ).rejects.toThrow(/does not open the file/)
+      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+      const file = await imports.readProjectFileStream(
+        stream(),
+        'Sent.nexus-project',
+        10 ** 9,
+        'correct horse'
+      )
+      expect(file.packageSummary).toMatchObject({ name: 'Party' })
+      await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
+      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+    })
+
+    it('leaves an ordinary project file as it was', async () => {
+      const projectId = await richProject()
+      const target = path.join(tempDir, 'Plain.nexus-project')
+      packages.exportProjectFile(projectId, target)
+      expect(Object.keys(unzipSync(new Uint8Array(fs.readFileSync(target))))).toContain(
+        'project.json'
+      )
+      const file = imports.readFile(target)
+      expect(file.locked).toBeUndefined()
+      expect(file.packageSummary).toMatchObject({ name: 'Party' })
+      imports.forgetFile(file.fileId)
+    })
+  })
+
   it('imports a bare project.json, and a template file as a saved template', async () => {
     const projectId = await richProject()
     const pkg = packages.exportProjectAsPackage(projectId, { kind: 'export', relativeDates: false })

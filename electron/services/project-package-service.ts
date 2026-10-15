@@ -54,6 +54,7 @@ import { PersonMatcher } from './person-matcher'
 import { insertLibraryTextItem } from './library-service'
 import { deleteProjectRows } from './project-removal-service'
 import { writeProjectArchive } from './project-archive'
+import { encryptProjectFile, MIN_FILE_PASSWORD_LENGTH } from './protected-project-file'
 import { t } from '@shared/i18n'
 import { swapRuleRefs } from '@shared/planning/rule-refs'
 
@@ -566,29 +567,54 @@ export class ProjectPackageService {
   exportProjectFile(
     projectId: string,
     filePath: string,
-    options: { comments?: boolean } = {}
+    options: { comments?: boolean; password?: string } = {}
   ): { filePath: string; taskCount: number; fileCount: number } {
+    const password = options.password
+    if (
+      password !== undefined &&
+      (typeof password !== 'string' || password.length < MIN_FILE_PASSWORD_LENGTH)
+    )
+      throw new Error(t('errors:protectedFile.passwordTooShort', { min: MIN_FILE_PASSWORD_LENGTH }))
     const { pkg, files } = this.buildPackage(projectId, {
       kind: 'export',
       relativeDates: false,
       include: { comments: options.comments !== false }
     })
     refuseUnimportable(pkg)
-    writeProjectArchive(filePath, [
+    const sources = [
       { name: 'project.json', text: `${JSON.stringify(pkg, null, 2)}\n` },
       ...files.map((entry) => ({ name: entry.file, filePath: entry.sourcePath }))
-    ])
+    ]
+    if (password === undefined) {
+      writeProjectArchive(filePath, sources)
+    } else {
+      // Protected (N45): the plain zip is written under the data folder, encrypted to the chosen file, then removed.
+      const plain = path.join(this.temporaryExportFolder(), `${uuidv4()}.zip`)
+      try {
+        writeProjectArchive(plain, sources)
+        encryptProjectFile(plain, filePath, password)
+      } finally {
+        fs.rmSync(plain, { force: true })
+      }
+    }
     return { filePath, taskCount: pkg.tasks.length, fileCount: files.length }
+  }
+
+  private temporaryExportFolder(): string {
+    const folder = path.join(this.deps.dataDir, 'temp', 'exports')
+    fs.mkdirSync(folder, { recursive: true })
+    return folder
   }
 
   /**
    * The project file written to a new path under the data folder, for the
    * automation API to send; the caller removes it once sent.
    */
-  exportProjectTemporaryFile(projectId: string, options: { comments?: boolean } = {}): string {
-    const folder = path.join(this.deps.dataDir, 'temp', 'exports')
-    fs.mkdirSync(folder, { recursive: true })
-    const filePath = path.join(folder, `${uuidv4()}.nexus-project`)
+  exportProjectTemporaryFile(
+    projectId: string,
+    options: { comments?: boolean; password?: string } = {}
+  ): string {
+    const filePath = path.join(this.temporaryExportFolder(), `${uuidv4()}.nexus-project`)
     this.exportProjectFile(projectId, filePath, options)
     return filePath
   }

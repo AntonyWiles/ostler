@@ -62,7 +62,8 @@ function slugOf(workspace: HarnessWorkspace): string {
 function requireReviewable(ctx: HarnessContext, project: WatchedProject, sessionId: string) {
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
-  if (!session.workspace || session.workspace.closed) {
+  // A review run's copy is never applied, sent back or kept (N9.5a).
+  if (!session.workspace || session.workspace.closed || session.reviewOf) {
     throw new Refusal(t('errors:gitWorktree.agentHasNoAgent3'))
   }
   return { session, workspace: session.workspace }

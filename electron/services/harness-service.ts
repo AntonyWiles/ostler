@@ -36,6 +36,8 @@ import * as sessions from './harness/sessions'
 import * as taskQueue from './harness/task-queue'
 import * as taskCopies from './harness/task-copies'
 import * as taskReview from './harness/task-review'
+import * as reviews from './harness/reviews'
+import { REVIEW_STOPPED_NOTE } from './harness/reviews'
 import * as projectHistory from './project-history'
 import * as questions from './harness/questions'
 import * as plans from './harness/plans'
@@ -58,7 +60,12 @@ import {
 import { Refusal } from '@shared/refusal'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import type { HarnessAutomationOptions, HarnessTaskAction } from './harness/types'
-import { emptyState, reviewSessionsAwaitingDecision, storedTaskWorkComplete } from './harness/types'
+import {
+  emptyState,
+  reviewSessionsAwaitingDecision,
+  storedTaskWorkComplete,
+  toSession
+} from './harness/types'
 import type { HistoryOptions } from './project-history'
 
 export type { HarnessTaskAction, HarnessAutomationOptions, GitWorktreeEntry } from './harness/types'
@@ -99,6 +106,19 @@ export class HarnessService {
   setHistoryOptions(options: () => HistoryOptions & { retentionDays: number }): void {
     this.historyOptions = options
   }
+
+  /** Stops a running agent by session id (the built-in agent's process); wired in main. */
+  private runStopper: (sessionId: string) => Promise<void> = async () => undefined
+
+  /** Teaches the harness how to stop a running built-in agent, for reviews whose task ended (N9.5a). */
+  setRunStopper(stopper: (sessionId: string) => Promise<void>): void {
+    this.runStopper = stopper
+  }
+
+  /** Review runs being ended, by reviewer session: one ending at a time each (N9.5a). */
+  private readonly reviewEnds = new Map<string, Promise<HarnessSession>>()
+  /** Review runs Nexus is stopping because the reviewed task ended. */
+  private readonly stoppingReviews = new Set<string>()
 
   /** Copy preparation runs one at a time per project, in queue order. */
   private readonly copyQueues = new Map<string, Promise<void>>()
@@ -510,13 +530,16 @@ export class HarnessService {
       this.historyOptions(),
       onCurrentVersion
     )
+    await this.stopReviewsOf(project, sessionId)
     this.ctx.notifyWorkspaceSetup(project)
     return result
   }
 
   /** Discard (§3.3): the copy goes, its work is kept for Bring back. */
   async discardTaskWork(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
-    return taskReview.discardTaskWork(this.ctx, project, sessionId)
+    const session = await taskReview.discardTaskWork(this.ctx, project, sessionId)
+    await this.stopReviewsOf(project, sessionId)
+    return session
   }
 
   /** Send back (§3.3): the task returns to its agent with a note, in the same copy. */
@@ -529,7 +552,7 @@ export class HarnessService {
     /** Line comments (N9.2a), unchecked; absent sends the session's drafts. */
     comments?: unknown
   ): Promise<HarnessSession> {
-    return taskReview.sendBack(
+    const session = await taskReview.sendBack(
       this.ctx,
       project,
       sessionId,
@@ -538,6 +561,8 @@ export class HarnessService {
       runAgainWith,
       comments
     )
+    await this.stopReviewsOf(project, sessionId)
+    return session
   }
 
   /** Keeps the person's draft line comments with the session (N9.2a). */
@@ -550,7 +575,95 @@ export class HarnessService {
    * task back in the queue. The caller stops the agent's process first.
    */
   async stopSession(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
-    return taskReview.stopSession(this.ctx, project, sessionId)
+    if (this.isReviewRun(project, sessionId)) {
+      return this.endReview(project, sessionId, { outcome: 'stopped', note: 'Stopped' })
+    }
+    const session = await taskReview.stopSession(this.ctx, project, sessionId)
+    await this.stopReviewsOf(project, sessionId)
+    return session
+  }
+
+  /**
+   * Starts a review of a session in review (N9.5a): a review task queued
+   * ahead of ordinary work, for an embedded or external agent. At most one per
+   * session at a time. Refused while reviewer runs are unavailable.
+   */
+  async startReview(project: WatchedProject, sessionId: string): Promise<HarnessTask> {
+    const task = await reviews.startReview(this.ctx, project, sessionId)
+    this.ctx.notifyWorkspaceSetup(project)
+    return task
+  }
+
+  /** What a review run reviews, or null for any other session (N9.5a). */
+  sessionReviewOf(project: WatchedProject, sessionId: string): HarnessSession['reviewOf'] | null {
+    return (
+      this.ctx.loadState(project.id)?.sessions.find((session) => session.id === sessionId)
+        ?.reviewOf ?? null
+    )
+  }
+
+  private isReviewRun(project: WatchedProject, sessionId: string): boolean {
+    return this.sessionReviewOf(project, sessionId) !== null
+  }
+
+  /** Ends a review run, after any ending already under way for it (N9.5a). */
+  private endReview(
+    project: WatchedProject,
+    sessionId: string,
+    ending: reviews.ReviewEnding
+  ): Promise<HarnessSession> {
+    // A run Nexus is stopping because the reviewed task ended ends as stopped,
+    // whatever its agent's own ending says.
+    const final: reviews.ReviewEnding = this.stoppingReviews.has(sessionId)
+      ? { outcome: 'stopped', note: REVIEW_STOPPED_NOTE }
+      : ending
+    const previous = this.reviewEnds.get(sessionId) ?? Promise.resolve(null)
+    const next = previous
+      .catch(() => null)
+      .then(() => reviews.endReviewRun(this.ctx, project, sessionId, final))
+    this.reviewEnds.set(sessionId, next)
+    next
+      .finally(() => {
+        if (this.reviewEnds.get(sessionId) === next) this.reviewEnds.delete(sessionId)
+        this.ctx.notifyWorkspaceSetup(project)
+      })
+      .catch((error: unknown) => {
+        console.error(`[HarnessService] Ending review run ${sessionId} failed:`, error)
+      })
+    return next
+  }
+
+  /** How a review run's report ends it: a report of its own, or none. */
+  private reviewEnding(report: HarnessTaskReport | null, note: string): reviews.ReviewEnding {
+    const own =
+      report &&
+      !report.missing &&
+      report.outcome !== 'unreported' &&
+      report.outcome !== 'abandoned' &&
+      report.outcome !== 'no-response'
+    return own ? { outcome: 'reported', report, note } : { outcome: 'not-reported', note }
+  }
+
+  /** Waits for every review ending under way (N9.5a). */
+  async settleReviewEnds(): Promise<void> {
+    await Promise.allSettled([...this.reviewEnds.values()])
+  }
+
+  /** Stops the review of a session whose task just ended (N9.5a). Never fails the person's action. */
+  private async stopReviewsOf(project: WatchedProject, sessionId: string): Promise<void> {
+    try {
+      await reviews.stopReviewsOf(this.ctx, project, sessionId, async (reviewerId) => {
+        this.stoppingReviews.add(reviewerId)
+        try {
+          await this.runStopper(reviewerId)
+          await this.reviewEnds.get(reviewerId)?.catch(() => undefined)
+        } finally {
+          this.stoppingReviews.delete(reviewerId)
+        }
+      })
+    } catch (error) {
+      console.error(`[HarnessService] Stopping the review of ${sessionId} failed:`, error)
+    }
   }
 
   /** Bring back (§3.3): recreates a discarded task's copy and puts it up for review again. */
@@ -639,7 +752,8 @@ export class HarnessService {
     for (const copy of copies) {
       try {
         await taskCopies.removeCopy(git, copy, { keepBranch: true })
-        kept.push(copy.branchName)
+        // A reviewer's detached copy has no version to keep (N9.5a).
+        if (copy.branchName) kept.push(copy.branchName)
       } catch (error) {
         console.warn(`[HarnessService] Could not remove copy ${copy.worktreePath}:`, error)
       }
@@ -655,6 +769,11 @@ export class HarnessService {
     report: HarnessTaskReport | null = null,
     endedAs?: AgentRunRecordOutcome
   ): HarnessSession {
+    // A review run's end (N9.5a): findings checked and its copy removed, in the background.
+    if (done && this.isReviewRun(project, sessionId)) {
+      this.endReview(project, sessionId, this.reviewEnding(report, note)).catch(() => undefined)
+      return this.currentSession(project, sessionId)
+    }
     return sessions.updateSession(
       this.ctx,
       project,
@@ -712,7 +831,17 @@ export class HarnessService {
     note: string,
     endedAs?: AgentRunRecordOutcome
   ): HarnessSession {
+    if (this.isReviewRun(project, sessionId)) {
+      this.endReview(project, sessionId, { outcome: 'not-reported', note }).catch(() => undefined)
+      return this.currentSession(project, sessionId)
+    }
     return sessions.failSession(this.ctx, project, sessionId, note, endedAs)
+  }
+
+  private currentSession(project: WatchedProject, sessionId: string): HarnessSession {
+    const session = this.ctx.loadState(project.id)?.sessions.find((item) => item.id === sessionId)
+    if (!session) throw new Error(`Session ${sessionId} not found`)
+    return toSession(session)
   }
 
   async completeSessionWithAutoContinuation(
@@ -722,6 +851,11 @@ export class HarnessService {
     completedTaskId: string | null,
     report: HarnessTaskReport | null = null
   ): Promise<{ session: HarnessSession; nextTask: HarnessTask | null }> {
+    // A review run never continues to other work (N9.5a).
+    if (this.isReviewRun(project, sessionId)) {
+      const session = await this.endReview(project, sessionId, this.reviewEnding(report, note))
+      return { session, nextTask: null }
+    }
     let finishedAt: string | null = null
     const stored = this.ctx.loadState(project.id)
     const session = stored?.sessions.find((item) => item.id === sessionId)

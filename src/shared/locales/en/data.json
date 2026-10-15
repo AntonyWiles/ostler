@@ -19,6 +19,8 @@
     "becomesNewProjectEverything": "“{{packageSummaryName}}”, with $t(common:count.milestone, {\"count\": {{milestoneCount}} }), $t(common:count.task, {\"count\": {{taskCount}} }) and $t(common:count.libraryFile, {\"count\": {{libraryFileCount}} }). It becomes a new project. Everything in the file was checked; nothing is written until you import.",
     "bringSpreadsheetSavedCsv": "Bring in a spreadsheet saved as CSV (from Excel, Google Sheets, Jira or Asana), a Trello board exported as JSON, or a {{brand}} project file (.nexus-project). The file is read, never changed.",
     "chooseFile": "Choose a file…",
+    "protectedFile": "This project file is protected with a password. Enter its password to open it.",
+    "filePassword": "Password",
     "projectFileBecomesNew": "A project file becomes a new project of its own, with its milestones, people and Library.",
     "importInto": "Import into",
     "readingFile": "Reading the file",
@@ -142,7 +144,19 @@
     "tasksMilestonesGoalsLabels": "Tasks, milestones, goals, labels, people, decisions and the Library, with its files. Agent history and settings stay here.",
     "includeComments": "Include comments",
     "exported": "Exported {{projectName}}",
-    "oneFileCanKeepShare": "One file you can keep, send as an attachment or import on another computer."
+    "oneFileCanKeepShare": "One file you can keep, send as an attachment or import on another computer.",
+    "protectWithPassword": "Protect with a password",
+    "password": "Password",
+    "passwordAgain": "Password again",
+    "atLeast": "At least {{min}} characters.",
+    "strength": {
+      "tooShort": "Too short: use at least {{min}} characters.",
+      "weak": "Weak: a longer password, or a few words, is harder to guess.",
+      "fair": "Fair: a longer password is harder to guess.",
+      "strong": "Strong."
+    },
+    "passwordsDiffer": "The two passwords are not the same.",
+    "noRecovery": "There is no way to recover a lost password. Without it, this file cannot be opened by anyone, including you."
   },
   "useUndoImport": {
     "couldntUndoImport": "Couldn't undo the import",

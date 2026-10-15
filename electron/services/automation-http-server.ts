@@ -213,6 +213,19 @@ function queryFlag(query: URLSearchParams, name: string, fallback: boolean): boo
   return fallback
 }
 
+/** A protected project file's header and tag, on top of the plain file's limit (N45). */
+const PROTECTED_OVERHEAD_BYTES = 65
+
+/**
+ * A project file's password (N45), from the Nexus-File-Password header,
+ * never the address. Its bytes are read as UTF-8. Never logged.
+ */
+function filePasswordHeader(req: IncomingMessage): string | undefined {
+  const value = req.headers['nexus-file-password']
+  if (typeof value !== 'string' || value === '') return undefined
+  return Buffer.from(value, 'latin1').toString('utf8')
+}
+
 export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'GET',
@@ -1338,8 +1351,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/import/project',
     mcp: { excluded: 'Its body is the project file itself, which a tool call cannot carry.' },
     description:
-      'Import a project file (.nexus-project, as Export project… or GET /export?format=file writes it) as a new project, with its Library files, as the app’s Import does. The request body is the file itself (Content-Type application/zip), up to 2 GB. The file is treated as hostile: it is unpacked only under the data folder, refused with a plain message if it holds absolute paths, drive letters, .., links, more than 10,000 entries or more than 2 GB unpacked, and the unpacked copy is removed whether the import works or not. ?name= names the new project (otherwise the file’s project name, numbered when a project already has it: "Name (2)"); ?fileName= is shown in the import history. An export folder from an earlier version is imported in the app (Import an export folder from an earlier version…).',
-    request: 'Body: the .nexus-project file (application/zip). Query: name?, fileName?',
+      'Import a project file (.nexus-project, as Export project… or GET /export?format=file writes it) as a new project, with its Library files, as the app’s Import does. The request body is the file itself (Content-Type application/zip), up to 2 GB. The file is treated as hostile: it is unpacked only under the data folder, refused with a plain message if it holds absolute paths, drive letters, .., links, more than 10,000 entries or more than 2 GB unpacked, and the unpacked copy is removed whether the import works or not. ?name= names the new project (otherwise the file’s project name, numbered when a project already has it: "Name (2)"); ?fileName= is shown in the import history. An export folder from an earlier version is imported in the app (Import an export folder from an earlier version…). A password-protected project file (Protect with a password) needs its password in the Nexus-File-Password request header, never in the address: it is decrypted under the data folder and its authentication tag checked before anything is unpacked; a wrong password or a damaged file is refused with "This password does not open the file, or the file is damaged" and nothing is imported. The header is ignored for an ordinary project file.',
+    request:
+      'Body: the .nexus-project file (application/zip). Query: name?, fileName?. Header: Nexus-File-Password? (for a protected file)',
     response:
       '{ ok: true, value: ImportResult { batch, projectId, projectName, skipped, warnings } }: projectId is the new project'
   },
@@ -1354,7 +1368,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false. ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. Library files are never included.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. Library files are never included.',
     response:
       'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html'
   },
@@ -3287,7 +3301,8 @@ export class AutomationHttpServer {
         if (!this.templates) throw new Error('Export unavailable')
         // The app's own project file (D29), written under the data folder, sent, then removed.
         const filePath = this.templates.service.exportProjectTemporaryFile(project.id, {
-          comments: query.get('comments') !== 'false'
+          comments: query.get('comments') !== 'false',
+          password: filePasswordHeader(req)
         })
         try {
           res.writeHead(200, {
@@ -3344,7 +3359,12 @@ export class AutomationHttpServer {
     if (req.method === 'POST' && id === 'project' && parts.length === 4) {
       if (!this.templates) throw new Error('Import unavailable')
       const fileName = query.get('fileName')?.trim() || 'project.nexus-project'
-      const file = await imports.readProjectFileStream(req, fileName, ARCHIVE_LIMITS.maxTotalBytes)
+      const file = await imports.readProjectFileStream(
+        req,
+        fileName,
+        ARCHIVE_LIMITS.maxTotalBytes + PROTECTED_OVERHEAD_BYTES,
+        filePasswordHeader(req)
+      )
       const value = await imports.runImport(
         file.fileId,
         { kind: 'package' },

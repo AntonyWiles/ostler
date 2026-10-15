@@ -13,6 +13,27 @@ import { t } from '@shared/i18n'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
+/**
+ * A Nexus started by Playwright or another driver (it passes a remote-debugging
+ * port, or NEXUS_OFF_SCREEN=1) keeps its windows left of every display and never
+ * takes the focus, so tests and agents never get in the person's way.
+ * NEXUS_ON_SCREEN=1 shows them anyway.
+ */
+export const offScreen =
+  process.env['NEXUS_ON_SCREEN'] !== '1' &&
+  (process.env['NEXUS_OFF_SCREEN'] === '1' ||
+    process.argv.some((arg) => arg.startsWith('--remote-debugging-port')))
+
+/** Moves `win` left of all displays and shows it without focus. */
+export function showOffScreen(win: BrowserWindow): void {
+  // Required lazily: `screen` is only usable once the app is ready.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { screen } = require('electron') as typeof import('electron')
+  const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x))
+  win.setPosition(left - win.getBounds().width - 200, 0)
+  win.showInactive()
+}
+
 export interface WindowOptions {
   /** The title bar and icon (P8.2, `DesktopIntegration.windowOptions`). */
   chrome?: Partial<BrowserWindowConstructorOptions>
@@ -62,6 +83,7 @@ export function createWindow(
   trackWindowState(win)
   win.on('ready-to-show', () => {
     if (options.hidden) return
+    if (offScreen) return showOffScreen(win)
     if (saved.maximized) win.maximize()
     win.show()
     win.focus()
@@ -71,6 +93,7 @@ export function createWindow(
   // window, so native popups (e.g. <select>) respond immediately instead of
   // requiring an Alt-Tab to "wake up".
   win.on('focus', () => {
+    if (offScreen) return
     win.webContents.focus()
   })
 
@@ -92,6 +115,7 @@ export function createWindow(
 
 /** Brings a window back to the front, restoring it first if it was minimised. */
 export function focusWindow(win: BrowserWindow): void {
+  if (offScreen) return showOffScreen(win)
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()

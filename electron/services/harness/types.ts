@@ -7,6 +7,7 @@ import type {
   HarnessGuidance,
   HarnessQuestion,
   HarnessReport,
+  HarnessReviewOf,
   HarnessSession,
   HarnessTaskCopy,
   HarnessTaskRejection,
@@ -50,6 +51,8 @@ export interface StoredTask {
   copy?: HarnessTaskCopy
   /** Plan first (N9.3a): set only through `setTaskPlanFirst` (`plans.ts`). */
   planFirst?: boolean
+  /** A review run's task (N9.5a), set only by `startReview` (`reviews.ts`). */
+  reviewOf?: HarnessReviewOf
 }
 
 export interface StoredHarnessState {
@@ -136,14 +139,20 @@ export function toSession(session: StoredSession): HarnessSession {
     ...(session.attachmentsGiven ? { attachmentsGiven: session.attachmentsGiven } : {}),
     ...(session.attachmentFetches ? { attachmentFetches: session.attachmentFetches } : {}),
     ...(session.reviewDrafts?.length ? { reviewDrafts: session.reviewDrafts } : {}),
-    ...(session.plan ? { plan: session.plan } : {})
+    ...(session.plan ? { plan: session.plan } : {}),
+    ...(session.reviewOf ? { reviewOf: session.reviewOf } : {}),
+    ...(session.reviewerReports?.length ? { reviewerReports: session.reviewerReports } : {})
   }
 }
 
 export function reviewSessionsAwaitingDecision(state: StoredHarnessState): StoredSession[] {
   return state.sessions.filter(
     (session) =>
-      session.status === 'done' && session.workspace !== null && session.workspace.closed !== true
+      session.status === 'done' &&
+      session.workspace !== null &&
+      session.workspace.closed !== true &&
+      // A review run is never in review itself (N9.5a).
+      !session.reviewOf
   )
 }
 
