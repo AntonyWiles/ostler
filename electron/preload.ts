@@ -13,6 +13,7 @@ import type {
   NexusNotification,
   CodeCommandOutputEvent,
   TaskSplitJob,
+  AskNexusProgress,
   NavigateRequest,
   AppCommand,
   UpdateState,
@@ -442,6 +443,9 @@ const api: NexusAPI = {
   updatePlanningColumnSettings: (projectId, change) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_COLUMN_SETTINGS, projectId, change),
   search: (query, options) => ipcRenderer.invoke(IPC_CHANNELS.SEARCH, query, options),
+  askNexus: (askId, question, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ASK_NEXUS, askId, question, options),
+  cancelAskNexus: (askId) => ipcRenderer.invoke(IPC_CHANNELS.CANCEL_ASK_NEXUS, askId),
   listSavedViews: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SAVED_VIEWS, projectId),
   createSavedView: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_SAVED_VIEW, projectId, input),
@@ -696,6 +700,8 @@ const api: NexusAPI = {
     subscribe<CodeCommandOutputEvent>(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, callback),
   onTaskSplitProgress: (callback) =>
     subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback),
+  onAskNexusProgress: (callback) =>
+    subscribe<AskNexusProgress>(IPC_CHANNELS.ON_ASK_NEXUS_PROGRESS, callback),
   onWindowsAccentChanged: (callback) =>
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
   onLocaleChanged: (callback) => subscribe<LocaleInfo>(IPC_CHANNELS.ON_LOCALE_CHANGED, callback),

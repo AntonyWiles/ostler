@@ -262,6 +262,11 @@
     "defaultViewKeepsName": "The default view keeps its name",
     "nothingRestore": "Nothing to restore"
   },
+  "askNexus": {
+    "askSomething": "Type a question to ask.",
+    "tooLong": "That question is too long. Keep it under 2,000 characters.",
+    "stopped": "Stopped."
+  },
   "searchService": {
     "searchCouldntReadTry": "Search couldn't read that. Try other words."
   },

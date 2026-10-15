@@ -77,6 +77,7 @@ import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
+import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
 import { RescheduleService } from '../services/reschedule-service'
 import { BriefingService } from '../services/briefing-service'
@@ -764,6 +765,13 @@ function registerHandlers(): void {
   })
 
   registerSearchHandlers({ planningService, getProject })
+  registerAskNexusHandlers({
+    getConfig: () => configStore.get(),
+    planningService,
+    libraryService,
+    peopleService,
+    sendToRenderer
+  })
   registerReportHandlers({ reportService, getProject })
   registerGithubHandlers({
     configStore,

@@ -20,6 +20,7 @@ import type {
 import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
 import type { DependentMovePlan, TaskDateMove } from '../planning/move-dependents'
 import type { ResolvedSetup } from '../workspace-setup'
+import type { AskNexusAnswer, AskNexusOptions, AskNexusProgress } from './ask-types'
 import type {
   AIConnectionDraft,
   AIConnectionTest,
@@ -480,6 +481,8 @@ export const IPC_CHANNELS = {
   GET_PLANNING_COLUMN_SETTINGS: 'nexus:get-planning-column-settings',
   UPDATE_PLANNING_COLUMN_SETTINGS: 'nexus:update-planning-column-settings',
   SEARCH: 'nexus:search',
+  ASK_NEXUS: 'nexus:ask-nexus',
+  CANCEL_ASK_NEXUS: 'nexus:cancel-ask-nexus',
   LIST_SAVED_VIEWS: 'nexus:list-saved-views',
   CREATE_SAVED_VIEW: 'nexus:create-saved-view',
   UPDATE_SAVED_VIEW: 'nexus:update-saved-view',
@@ -617,6 +620,7 @@ export const IPC_CHANNELS = {
   ON_PROJECT_STATE_CHANGE: 'nexus:on-project-state-change',
   ON_NOTIFICATION: 'nexus:on-notification',
   ON_TASK_SPLIT_PROGRESS: 'nexus:on-task-split-progress',
+  ON_ASK_NEXUS_PROGRESS: 'nexus:on-ask-nexus-progress',
   ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
   ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed',
   ON_LOCALE_CHANGED: 'nexus:on-locale-changed',
@@ -1282,6 +1286,18 @@ export interface NexusAPI {
   ): Promise<Result<PlanningColumnSettings>>
   /** Content search across tasks, comments, decisions, milestones, goals and the Library (P5.7). */
   search(query: string, options?: SearchOptions): Promise<Result<SearchResult[]>>
+  /**
+   * Ask Nexus (N8.3a): a question answered by Nexus AI from what Nexus's own
+   * search finds across every enabled project. `askId` names the ask for
+   * `cancelAskNexus` and its progress events.
+   */
+  askNexus(
+    askId: string,
+    question: string,
+    options: AskNexusOptions
+  ): Promise<Result<AskNexusAnswer>>
+  /** Stops an ask; its answer, if one still arrives, is dropped. */
+  cancelAskNexus(askId: string): Promise<Result<void>>
   /** A project's saved views, defaults included; with no project, every project's named views. */
   listSavedViews(projectId?: string): Promise<Result<SavedView[]>>
   createSavedView(projectId: string, input: CreateSavedViewInput): Promise<Result<SavedView>>
@@ -1640,6 +1656,7 @@ export interface NexusAPI {
   onProjectStateChange(callback: (state: ProjectStateUpdate) => void): () => void
   onNotification(callback: (notification: NexusNotification) => void): () => void
   onTaskSplitProgress(callback: (job: TaskSplitJob) => void): () => void
+  onAskNexusProgress(callback: (progress: AskNexusProgress) => void): () => void
   onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
   /** Windows' accent colour (`#RRGGBB`) whenever the user changes it. */
   onWindowsAccentChanged(callback: (color: string | null) => void): () => void
