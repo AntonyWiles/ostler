@@ -30,6 +30,12 @@ export interface ScreenState {
   dangerToasts: string[]
   dangerAlerts: string[]
   overflowX: boolean
+  /**
+   * A part of the window's frame that cannot be scrolled by a person (overflow
+   * hidden or clip) but has been scrolled anyway, by focus or scrollIntoView:
+   * the sidebar, header or toolbar slide out of sight. Put back once seen.
+   */
+  frameScrolled: string | null
 }
 
 export async function readScreenState(page: Page): Promise<ScreenState> {
@@ -47,7 +53,62 @@ export async function readScreenState(page: Page): Promise<ScreenState> {
         : null,
       dangerToasts: titles('.ui-toast--danger .ui-toast__title'),
       dangerAlerts: titles('.ui-inline-alert--danger'),
-      overflowX: document.documentElement.scrollWidth > window.innerWidth + 1
+      overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+      frameScrolled: (() => {
+        const root = document.getElementById('root')
+        const frame: Element[] = [document.documentElement, document.body]
+        // The shell: the root and three levels under it, where the sidebar,
+        // header and content panes are laid out.
+        let level: Element[] = root ? [root] : []
+        for (let depth = 0; depth < 4; depth += 1) {
+          frame.push(...level)
+          level = level.flatMap((element) => Array.from(element.children))
+        }
+        for (const element of frame) {
+          if (element.scrollTop === 0 && element.scrollLeft === 0) continue
+          const style = getComputedStyle(element)
+          if (!/(hidden|clip)/.test(style.overflowX + style.overflowY)) continue
+          const name =
+            element.tagName.toLowerCase() +
+            (element.id ? '#' + element.id : '') +
+            (typeof element.className === 'string' && element.className
+              ? '.' + element.className.trim().split(/\s+/).join('.')
+              : '')
+          const moved =
+            'scrolled ' + element.scrollLeft + ' px across, ' + element.scrollTop + ' px down'
+          // What sticks out past its edge and gave it room to scroll: the
+          // innermost such elements, as the place to fix.
+          const frameBox = element.getBoundingClientRect()
+          const sticksOut = (node: Element) => {
+            const box = node.getBoundingClientRect()
+            return (
+              box.width > 0 &&
+              // Measured as if the frame were not scrolled.
+              (box.right + element.scrollLeft > frameBox.right + 1 ||
+                box.bottom + element.scrollTop > frameBox.bottom + 1)
+            )
+          }
+          const culprits = Array.from(element.querySelectorAll('*'))
+            .slice(0, 20_000)
+            .filter((node) => sticksOut(node) && !Array.from(node.children).some(sticksOut))
+            .slice(0, 6)
+            .map((node) => {
+              const box = node.getBoundingClientRect()
+              const label =
+                node.tagName.toLowerCase() +
+                (typeof node.className === 'string' && node.className
+                  ? '.' + node.className.trim().split(/\s+/).slice(0, 3).join('.')
+                  : '')
+              return `${label} (right ${Math.round(box.right + element.scrollLeft)}, bottom ${Math.round(box.bottom + element.scrollTop)}, frame ${Math.round(frameBox.right)}×${Math.round(frameBox.bottom)})`
+            })
+          element.scrollTop = 0
+          element.scrollLeft = 0
+          return (
+            name + ' ' + moved + (culprits.length ? '. Sticking out: ' + culprits.join('; ') : '')
+          )
+        }
+        return null
+      })()
     }
   })
 }
@@ -97,6 +158,20 @@ export function screenFindings(state: ScreenState, screen: string): FindingInput
       details: `…${state.text.slice(start, match.index + match[0].length + 60).replace(/\s+/g, ' ')}…`,
       where: screen,
       key: `text|${title}|${screen}`
+    })
+  }
+  if (state.frameScrolled) {
+    findings.push({
+      kind: 'visual',
+      severity: 'S3',
+      title: "The window's frame scrolled out of place",
+      details:
+        `${state.frameScrolled}. This part of the frame does not scroll for a person (overflow is hidden), ` +
+        'but moving focus or scrolling a control into view moved it, so the sidebar, header or toolbar slid out of sight ' +
+        'and only a restart puts it back. Keyboard users get here by tabbing to something off-screen. ' +
+        'The monkey put it back after the screenshot.',
+      where: screen,
+      key: `frame|${screen.split(' › ').slice(0, 2).join(' › ')}`
     })
   }
   if (state.overflowX) {

@@ -9,7 +9,7 @@ import type { FakeAi } from '../lib/fake-ai'
 import { FAKE_AI_MODEL } from '../lib/fake-ai'
 import type { MonkeyOptions } from '../lib/options'
 import { SimAgent, type SimSession } from '../lib/sim-agent'
-import { StepError, type Session, type Ui } from '../lib/session'
+import type { Session, Ui } from '../lib/session'
 import {
   GOAL,
   MILESTONES,
@@ -20,6 +20,23 @@ import {
   TASKS
 } from '../dummy-app/plan'
 import { runPhases, type Phase, type PhaseContext } from './phases'
+import {
+  attempt,
+  conventionsText,
+  day,
+  friction,
+  harness,
+  openProject,
+  openSettings,
+  openTab,
+  openTask,
+  projects,
+  SAMPLE_PROJECT,
+  verify,
+  waitUntil,
+  workItems
+} from './steps'
+import { COVERAGE_PHASES } from './coverage'
 
 /**
  * The dummy project, Pomodoro Desk, carried from a new install to finished
@@ -31,254 +48,6 @@ import { runPhases, type Phase, type PhaseContext } from './phases'
  * (with its screenshot) and the phase carries on where it can, so one broken
  * button does not hide everything after it.
  */
-
-const SAMPLE_PROJECT = 'Welcome to Nexus'
-
-function day(offset: number): string {
-  const date = new Date()
-  date.setDate(date.getDate() + offset)
-  const two = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
-}
-
-function conventionsText(): string {
-  return fs.readFileSync(
-    path.resolve(__dirname, '../../../docs/e2e-run/dummy-project/agent-conventions.md'),
-    'utf8'
-  )
-}
-
-/**
- * One step inside a phase. If it fails, the failure becomes a finding with
- * its screenshot and the phase moves on: the next step usually does not
- * depend on this one, and a person would try the next thing too.
- */
-async function attempt(
-  context: PhaseContext,
-  label: string,
-  work: () => Promise<void>,
-  severity: 'S2' | 'S3' = 'S3',
-  { recover = true }: { recover?: boolean } = {}
-): Promise<boolean> {
-  const { session } = context
-  try {
-    await work()
-    return true
-  } catch (error) {
-    const message = error instanceof Error ? error.message.split('\n')[0] : String(error)
-    const shot =
-      error instanceof StepError && error.screenshot
-        ? error.screenshot
-        : await session.recorder.screenshot(session.page, `failed-${label}`, { force: true })
-    session.recorder.finding({
-      kind: 'broken',
-      severity,
-      title: `${label}: ${message}`.slice(0, 200),
-      details:
-        'A step a person would take did not work. Either Nexus is wrong here, or the screen changed ' +
-        'and the journey needs updating (tests/monkey/journeys/dummy-app.ts). The screenshot shows which.\n\n' +
-        (error instanceof Error ? (error.stack ?? message) : message),
-      where: await session.screen(),
-      screenshot: shot,
-      key: `step|${label}`
-    })
-    // Back out of whatever is half open, as a person would; not inside a
-    // dialog the next steps still need.
-    if (recover) {
-      await session.page.keyboard.press('Escape').catch(() => {})
-      await session.page.waitForTimeout(150).catch(() => {})
-      await session.page.keyboard.press('Escape').catch(() => {})
-    }
-    return false
-  }
-}
-
-/** Records a finding when what Nexus shows or stores is not what it should be. */
-function verify(
-  context: PhaseContext,
-  ok: boolean,
-  title: string,
-  details: string,
-  severity: 'S1' | 'S2' | 'S3' | 'S4' = 'S2'
-): void {
-  context.session.recorder.journal(`- check: ${ok ? 'ok' : 'FAILED'} — ${title}`)
-  if (ok) return
-  context.session.recorder.finding({
-    kind: 'broken',
-    severity,
-    title,
-    details,
-    where: 'state check',
-    key: `verify|${title}`
-  })
-}
-
-/** A note about friction a person would feel, recorded as it is noticed. */
-function friction(
-  context: PhaseContext,
-  kind: 'hard' | 'improve' | 'feature' | 'docs',
-  severity: 'S2' | 'S3' | 'S4',
-  title: string,
-  details: string
-): void {
-  context.session.recorder.finding({
-    kind,
-    severity,
-    title,
-    details,
-    where: 'journey',
-    key: `friction|${title}`
-  })
-}
-
-async function projects(
-  session: Session
-): Promise<{ id: string; name: string; path: string | null }[]> {
-  return session.api(
-    'list projects',
-    async () => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-      const result = await api.getProjects()
-      if (!result.ok) throw new Error(result.error)
-      return result.value.map((project) => ({
-        id: project.id,
-        name: project.name,
-        path: project.path
-      }))
-    },
-    null
-  )
-}
-
-interface ItemSummary {
-  id: string
-  title: string
-  status: string
-  milestoneId: string | null
-  dependencyIds: string[]
-  assigneeId?: string | null
-  targetDate?: string | null
-  labels: string[]
-}
-
-async function workItems(session: Session, projectId: string): Promise<ItemSummary[]> {
-  return session.api(
-    'list tasks',
-    async (id: string) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-      const result = await api.getPlanningWorkItems(id)
-      if (!result.ok) throw new Error(result.error)
-      return result.value.map((item) => ({
-        id: item.id,
-        title: item.title,
-        status: item.status,
-        milestoneId: item.milestoneId,
-        dependencyIds: item.dependencyIds,
-        assigneeId: (item as { assigneeId?: string | null }).assigneeId ?? null,
-        targetDate: item.targetDate ?? null,
-        labels: item.labels
-      }))
-    },
-    projectId
-  )
-}
-
-interface HarnessSummary {
-  queue: { id: string; title: string; status: string; planningWorkItemId: string | null }[]
-  active: { id: string; title: string; status: string; provenance: string }[]
-  review: { id: string; title: string; taskId: string | null }[]
-  questions: { id: string; status: string; question: string }[]
-}
-
-async function harness(session: Session, projectId: string): Promise<HarnessSummary> {
-  return session.api(
-    'read agent state',
-    async (id: string) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-      const result = await api.getHarnessState(id)
-      if (!result.ok) throw new Error(result.error)
-      const state = result.value
-      return {
-        queue: state.taskQueue.map((task) => ({
-          id: task.id,
-          title: task.title,
-          status: task.status,
-          planningWorkItemId: task.planningWorkItemId ?? null
-        })),
-        active: state.activeSessions.map((s) => ({
-          id: s.id,
-          title: s.title,
-          status: s.status,
-          provenance: String(s.provenance)
-        })),
-        review: state.reviewSessions.map((s) => ({
-          id: s.id,
-          title: s.title,
-          taskId: s.taskId ?? null
-        })),
-        questions: state.questions.map((q) => ({
-          id: q.id,
-          status: q.status,
-          question: q.question
-        }))
-      }
-    },
-    projectId
-  )
-}
-
-async function openProject(session: Session, name: string): Promise<void> {
-  const { ui, hand } = session
-  await hand.click(ui.region('Projects').link(name))
-  await hand.expect(ui.heading(name), 10_000)
-}
-
-/** Opens a project tab. Matched by its start: "Agents" also reads "Agents 1 running or to review". */
-async function openTab(session: Session, name: string): Promise<void> {
-  const { ui, hand } = session
-  const tab = ui.tab(new RegExp(`^${name}(?![A-Za-z])`))
-  await hand.click(tab)
-  await hand.expect(tab, 5000)
-}
-
-async function openSettings(session: Session, section: string): Promise<void> {
-  const { ui, hand } = session
-  await hand.click(ui.link('Settings'))
-  const sections = ui.within(
-    session.page.getByRole('navigation', { name: 'Settings sections' }),
-    'the settings sections'
-  )
-  await hand.click(sections.link(section))
-  await hand.expect(ui.heading(section), 8000)
-}
-
-/** Opens a task's drawer from the Board. */
-async function openTask(session: Session, title: string): Promise<void> {
-  const { ui, hand } = session
-  await hand.click(ui.button(`Open ${title}`))
-  await hand.expect(ui.dialog(title).heading(title), 8000)
-}
-
-/** Polls until `ready` says yes, for at most `minutes`; the wait is recorded. */
-async function waitUntil(
-  session: Session,
-  reason: string,
-  minutes: number,
-  ready: () => Promise<boolean>
-): Promise<boolean> {
-  const deadline = Date.now() + minutes * 60_000
-  let waited = 0
-  while (Date.now() < deadline) {
-    if (await ready()) {
-      if (waited) session.recorder.journal(`- waited ${Math.round(waited / 1000)} s: ${reason}`)
-      return true
-    }
-    await session.page.waitForTimeout(3000)
-    waited += 3000
-  }
-  session.recorder.journal(`- gave up after ${minutes} min: ${reason}`)
-  return false
-}
 
 // ---------------------------------------------------------------------------
 // The phases
@@ -1967,6 +1736,7 @@ export const PHASES: Phase[] = [
   milestones,
   reportsAndExport,
   importBack,
+  ...COVERAGE_PHASES,
   backupAndRestart,
   cleanup
 ]

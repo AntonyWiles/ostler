@@ -101,6 +101,13 @@ function pageProbe(): void {
   const visible = (element: Element): boolean => {
     const html = element as HTMLElement
     if (html.closest('[aria-hidden="true"], [inert]')) return false
+    // Inside a closed <details>, content-visibility or the like: laid out, never shown.
+    const checkable = html as HTMLElement & { checkVisibility?: (options?: object) => boolean }
+    if (
+      checkable.checkVisibility &&
+      !checkable.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })
+    )
+      return false
     const style = getComputedStyle(html)
     if (style.visibility === 'hidden' || style.display === 'none') return false
     const box = html.getBoundingClientRect()

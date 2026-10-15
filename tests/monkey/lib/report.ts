@@ -2,7 +2,7 @@ import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { describeOptions, type MonkeyOptions } from './options'
-import type { Finding, Recorder } from './recorder'
+import type { ActionRecord, Finding, Recorder } from './recorder'
 import { REPO_ROOT } from './app'
 
 /**
@@ -52,6 +52,49 @@ function escapeHtml(text: string): string {
     /[&<>"']/g,
     (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!
   )
+}
+
+function readActions(file: string): ActionRecord[] {
+  try {
+    return fs
+      .readFileSync(file, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as ActionRecord)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * The places a person can go that the run never went: tabs and links seen on
+ * some screen (the sidebar, project tabs, settings sections, menu items) and
+ * pressed on none. Read from what the app showed, so a new view shows up here
+ * without anyone listing it.
+ */
+function placesNeverOpened(
+  coverage: Record<string, { controls: Record<string, { seen: number; pressed: number }> }>
+): { control: string; screens: number }[] {
+  const seen = new Map<string, { pressed: number; screens: number }>()
+  for (const entry of Object.values(coverage)) {
+    for (const [control, record] of Object.entries(entry.controls)) {
+      if (!/^(tab|link|menuitem) "/.test(control)) continue
+      const total = seen.get(control) ?? { pressed: 0, screens: 0 }
+      total.pressed += record.pressed
+      total.screens += 1
+      seen.set(control, total)
+    }
+  }
+  const screenNames = Object.keys(coverage).join('\n')
+  return [...seen.entries()]
+    .filter(([control, total]) => {
+      if (total.pressed > 0) return false
+      // Reached some other way (a shortcut, the palette): its screen was seen.
+      const name = /"(.+)"/.exec(control)?.[1] ?? ''
+      return !name || !screenNames.includes(name.replace(/\s+\d+$/, ''))
+    })
+    .map(([control, total]) => ({ control, screens: total.screens }))
+    .sort((a, b) => a.control.localeCompare(b.control))
 }
 
 function countLines(file: string): number {
@@ -112,9 +155,15 @@ export function writeReport(
   )
   md.push('')
   md.push(
-    'Files: [journal](journal.md) · [actions](actions.jsonl) · [keys](keys.log) · [console](console.log) · [findings](findings.json) · [coverage](coverage.json) · [screenshots](shots/)'
+    'Files: **[review: storyboards and contact sheets per phase](review/index.md)** · [journal](journal.md) · [actions](actions.jsonl) · [keys](keys.log) · [console](console.log) · [findings](findings.json) · [coverage](coverage.json) · [screenshots](shots/)'
   )
   md.push('')
+  const allActions = readActions(path.join(dir, 'actions.jsonl'))
+  const failedActions = allActions.filter((action) => !action.ok)
+  const slowest = allActions
+    .filter((action) => ['click', 'type', 'press', 'select', 'check', 'drag'].includes(action.kind))
+    .sort((a, b) => b.durationMs - a.durationMs)
+    .slice(0, 10)
   if (recorder.phases.length) {
     md.push('## Phases')
     md.push('')
@@ -159,6 +208,33 @@ export function writeReport(
     }
     md.push('')
   }
+  md.push('## Failed steps')
+  md.push('')
+  if (failedActions.length === 0) md.push('None.')
+  for (const action of failedActions) {
+    md.push(
+      `- #${action.seq} \`${action.phase}\` ${action.kind} ${action.target ?? action.value ?? ''}: ${(action.error ?? '').slice(0, 200)}${action.screenshot ? ` ([shot](${action.screenshot}))` : ''}`
+    )
+  }
+  md.push('')
+  md.push('## Slowest steps')
+  md.push('')
+  for (const action of slowest) {
+    md.push(
+      `- ${(action.durationMs / 1000).toFixed(1)} s — \`${action.phase}\` ${action.kind} ${action.target ?? ''}${action.screenshot ? ` ([shot](${action.screenshot}))` : ''}`
+    )
+  }
+  md.push('')
+  const unopened = placesNeverOpened(coverage)
+  md.push('## Places never opened')
+  md.push('')
+  md.push(
+    `${unopened.length} tabs, links and menu items were on screen but never pressed, and no screen of that name was seen. ` +
+      'Each is a part of Nexus this run did not test.'
+  )
+  md.push('')
+  if (unopened.length) md.push(unopened.map((entry) => entry.control).join(' · '))
+  md.push('')
   md.push('## Coverage')
   md.push('')
   md.push(
