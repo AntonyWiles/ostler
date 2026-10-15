@@ -36,17 +36,25 @@ import {
   buildRecommendationRevisionUserPrompt,
   buildTaskSplitUserPrompt,
   buildTaskStatusReviewUserPrompt,
+  buildTasksFromTextUserPrompt,
   buildWorkItemImprovementUserPrompt,
   NEXUS_AI_COORDINATION_SYSTEM_PROMPT,
   NEXUS_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT,
   NEXUS_AI_PLANNING_SYSTEM_PROMPT,
   NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
   NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
+  NEXUS_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT,
   PROMPT_VERSIONS,
   visionEnabled
 } from '@shared/nexus-api'
 import type { AiProfile } from '@shared/ai-profile'
-import { chatWithImageFallback, type AIContentPart, type AIProviderInterface } from './ai-provider'
+import {
+  chatWithImageFallback,
+  isImageRefusal,
+  type AIContentPart,
+  type AIProviderInterface
+} from './ai-provider'
+import { readTextTaskSuggestions, type TasksFromTextDraft } from '@shared/tasks-from-text'
 import { AIStorageService } from './ai-storage-service'
 import {
   contentWithImages,
@@ -58,7 +66,7 @@ import {
   type LibraryAiReader
 } from './library-ai-parts'
 import { requireAi } from './ai-access'
-import { unusableAnswer } from './ai-errors'
+import { FriendlyAiError, unusableAnswer } from './ai-errors'
 import {
   buildProjectFileEvidence,
   projectFileBudgetChars,
@@ -161,6 +169,7 @@ type DraftKind =
   | 'masterPlan'
   | 'taskSplit'
   | 'taskStatusReview'
+  | 'tasksFromText'
 
 function parseDraft(response: string, kind: DraftKind): Record<string, unknown> {
   const json = extractJsonObject(response)
@@ -435,6 +444,74 @@ export class AIPlanningService {
     if (warning) draft.warnings = [warning, ...draft.warnings]
     this.storage.writeNextTasksDraft(draft)
     return draft
+  }
+
+  /**
+   * Tasks from text or a photo (N4.1a). Sends the person's text, and the
+   * photo when there is one, and nothing else: no project records, no Library
+   * and never the people on this PC, whose names are matched here afterwards.
+   * The photo arrives already scaled and stripped of EXIF by
+   * `preparePhotoForAi`. A photo goes only when the vision setting allows
+   * images, and a model that refuses it gets a plain message, never a retry
+   * by description, since a photo has none. Nothing is stored or created.
+   */
+  async findTasksFromText(
+    projectId: string,
+    input: {
+      text: string
+      photo: { mimeType: string; base64: string } | null
+      today: string
+      weekStart: number
+    },
+    people: Array<{ id: string; name: string; initials?: string; isMe?: boolean }>
+  ): Promise<TasksFromTextDraft> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    if (input.photo && !visionEnabled(config.ai.vision)) {
+      throw new FriendlyAiError(t('errors:tasksFromText.visionOff'))
+    }
+    const prompt = buildTasksFromTextUserPrompt({
+      text: input.text,
+      today: input.today,
+      weekStart: input.weekStart,
+      hasPhoto: input.photo !== null
+    })
+    const content: string | AIContentPart[] = input.photo
+      ? [
+          { type: 'text', text: prompt },
+          { type: 'image', mimeType: input.photo.mimeType, base64: input.photo.base64 }
+        ]
+      : prompt
+    let response = ''
+    try {
+      for await (const chunk of provider.chat(
+        [
+          { role: 'system', content: NEXUS_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT },
+          { role: 'user', content }
+        ],
+        {
+          model,
+          maxTokens: Math.max(config.ai.maxTokens || 0, 4096),
+          temperature: 0.1,
+          stream: true
+        }
+      )) {
+        response += chunk
+      }
+    } catch (error) {
+      if (input.photo && response === '' && isImageRefusal(error)) {
+        throw new FriendlyAiError(t('errors:tasksFromText.modelCantReadPictures'))
+      }
+      throw error
+    }
+    const parsed = parseDraft(response, 'tasksFromText')
+    return {
+      draftId: randomUUID(),
+      projectId,
+      model,
+      generatedAt: Date.now(),
+      ...readTextTaskSuggestions(parsed, people)
+    }
   }
 
   /**

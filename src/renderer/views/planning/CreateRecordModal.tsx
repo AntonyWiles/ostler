@@ -11,6 +11,7 @@ import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
 import { WaitsOnField } from './WaitsOnField'
 import { CustomFieldInput } from './CustomFieldInput'
+import { TasksFromTextButton } from '../../components/tasks-from-text/TasksFromTextDialog'
 import { waitsOnChoices } from './TaskDependencies'
 import { dependencyCandidates } from '@shared/planning/dependencies'
 import './planning-dialogs.css'
@@ -195,14 +196,22 @@ export function CreateRecordModal({
         )}
         {ws.createMode === 'work-item' && (
           <>
-            <TextField
-              label={t('tasks:createRecordModal.title')}
-              data-autofocus
-              value={ws.itemTitle}
-              onChange={(event) => ws.setItemTitle(event.target.value)}
-              placeholder={t('tasks:createRecordModal.boundedPieceWork')}
-              required
-            />
+            <div className="create-task__title-row">
+              <TextField
+                label={t('tasks:createRecordModal.title')}
+                data-autofocus
+                className="create-task__title"
+                value={ws.itemTitle}
+                onChange={(event) => ws.setItemTitle(event.target.value)}
+                placeholder={t('tasks:createRecordModal.boundedPieceWork')}
+                required
+              />
+              <TasksFromTextButton
+                projectId={ws.projectId}
+                visible={features.ai}
+                onAdded={ws.closeCreate}
+              />
+            </div>
             <TextArea
               label={t('tasks:createRecordModal.description')}
               hint={t('tasks:createRecordModal.scopeContextConstraints')}

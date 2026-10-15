@@ -4,6 +4,8 @@ import { todayIsoDate } from '@shared/dates'
 import { parseQuickAdd, type QuickAddToken } from '@shared/quick-add'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
+import { useFeatures } from '../../navigation/features'
+import { TasksFromTextButton } from '../tasks-from-text/TasksFromTextDialog'
 import { taskPath } from '../../navigation/paths'
 import { Button, Chip, Select, TextField, useToast } from '../../ui'
 import { Plus } from '../../ui/icons'
@@ -75,6 +77,7 @@ export function QuickAddForm({
 }: QuickAddFormProps) {
   const { projects } = useNexus()
   const people = usePeople()
+  const features = useFeatures()
   const navigate = useNavigate()
   const { toast } = useToast()
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -217,6 +220,7 @@ export function QuickAddForm({
         <Button type="submit" variant="primary" icon={Plus} loading={busy} disabled={busy}>
           {t('tasks:quickAddForm.addTask')}
         </Button>
+        <TasksFromTextButton projectId={projectId} visible={features.ai} onAdded={onCreated} />
       </div>
       {(parsed.tokens.length > 0 || unknown.length > 0) && (
         <div className="quick-add__preview" aria-live="polite">

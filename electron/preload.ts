@@ -471,6 +471,10 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY, projectId, milestoneId),
   approveAINextTasks: (projectId, draftId, suggestions) =>
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_NEXT_TASKS, projectId, draftId, suggestions),
+  findTasksFromText: (projectId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.FIND_TASKS_FROM_TEXT, projectId, request),
+  addTasksFromText: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_TASKS_FROM_TEXT, projectId, input),
   generateAIProjectBrief: (projectId, selectedItemIds) =>
     ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, projectId, selectedItemIds),
   getAIProjectBrief: (projectId) =>

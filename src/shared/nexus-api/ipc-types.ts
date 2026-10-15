@@ -6,6 +6,11 @@ import type {
   UpdatePlanningRuleInput
 } from './rule-types'
 import type { AgentRunChoice } from '../agent-model'
+import type {
+  AddTasksFromTextInput,
+  TasksFromTextDraft,
+  TasksFromTextRequest
+} from '../tasks-from-text'
 import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
 import type { DependentMovePlan, TaskDateMove } from '../planning/move-dependents'
 import type { ResolvedSetup } from '../workspace-setup'
@@ -485,6 +490,8 @@ export const IPC_CHANNELS = {
   REVIEW_AI_MILESTONE: 'nexus:review-ai-milestone',
   GET_AI_MILESTONE_ADVISORY: 'nexus:get-ai-milestone-advisory',
   APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
+  FIND_TASKS_FROM_TEXT: 'nexus:find-tasks-from-text',
+  ADD_TASKS_FROM_TEXT: 'nexus:add-tasks-from-text',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
   GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
   REVIEW_AI_PROJECT_BRIEF_ACTION: 'nexus:review-ai-project-brief-action',
@@ -1325,6 +1332,16 @@ export interface NexusAPI {
     projectId: string,
     draftId: string,
     suggestions: AINextTaskApproval[]
+  ): Promise<Result<PlanningWorkItem[]>>
+  /** Tasks from text or a photo (N4.1a): sends the text and photo to Nexus AI; creates nothing. */
+  findTasksFromText(
+    projectId: string,
+    request: TasksFromTextRequest
+  ): Promise<Result<TasksFromTextDraft>>
+  /** Adds the ticked suggestions as `ai-approved` tasks, keeping the photo when asked. */
+  addTasksFromText(
+    projectId: string,
+    input: AddTasksFromTextInput
   ): Promise<Result<PlanningWorkItem[]>>
   generateAIProjectBrief(
     projectId: string,
