@@ -947,21 +947,12 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(
     managedExecution.getByRole('button', { name: 'Returned to project planning' })
   ).toBeVisible()
-  // The Board shows the same task: critical now, and back in Ready to queue again.
+  // The Board shows the same task, critical now. It went back to Ready, and Ready tasks
+  // always go to the queue while agents are on (simplify pass), so it is queued afresh.
   await window.getByRole('tab', { name: 'Board' }).click()
   await expect(managedCard.getByRole('img', { name: 'Critical priority' })).toBeVisible()
-  // The cancel reaches the card once its copy is put away, so reopen the menu until it has.
-  await expect(async () => {
-    await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
-    try {
-      await expect(
-        window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
-      ).toBeVisible({ timeout: 1000 })
-    } finally {
-      await window.keyboard.press('Escape')
-    }
-  }).toPass({ timeout: 20_000 })
   await window.getByRole('tab', { name: /^Agents/ }).click()
+  await expect(executionList.locator('h4')).toHaveCount(4)
 
   const durableQueueState = await window.evaluate(async () => {
     const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
@@ -996,29 +987,28 @@ test('shows agent connection details and lets a human queue a task', async () =>
         status: 'pending',
         priority: 'critical'
       },
-      { title: 'Write release notes', status: 'pending', priority: 'low' }
+      { title: 'Write release notes', status: 'pending', priority: 'low' },
+      { title: 'E2E managed task', status: 'pending', priority: 'critical' }
     ],
-    workItem: { status: 'ready', priority: 'critical', linkedHarnessTaskId: null },
+    workItem: { status: 'ready', priority: 'critical' },
     invalidReorderRejected: true
   })
 
   await executionQueue.getByLabel('Search agent runs').fill('deployment')
-  await expect(executionQueue.getByText('Showing 1 of 3')).toBeVisible()
+  await expect(executionQueue.getByText('Showing 1 of 4')).toBeVisible()
   await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
   await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(executionQueue.getByText('Showing 3 of 3')).toBeVisible()
+  await expect(executionQueue.getByText('Showing 4 of 4')).toBeVisible()
 
   await window.getByRole('link', { name: 'Settings' }).click()
   await window
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('link', { name: 'Agents', exact: true })
     .click()
-  // The shared token stays in main until the human asks to see it.
+  // There is no shared agent token any more (each session has its own), and no token is shown.
   await expect(window.getByText('e2e-test-token')).toHaveCount(0)
-  await window.getByRole('button', { name: 'Show shared agent token' }).click()
-  await expect(window.getByText('e2e-test-token')).toBeVisible()
-  await window.getByText('Details', { exact: true }).click()
-  await expect(window.getByText(/harness\/e2e-project/)).toBeVisible()
+  // Each project's agent health is reported here instead.
+  await expect(window.getByRole('heading', { name: /^Health/ })).toBeVisible()
 })
 
 test('keeps the project views within the available width while resizing', async () => {
