@@ -142,5 +142,5 @@ describe('FindReplaceService (N2.5)', () => {
     expect(preview.matches).toHaveLength(5000)
     expect(preview.truncated).toBe(true)
     expect(performance.now() - started).toBeLessThan(2000)
-  })
+  }, 30_000) // Making 5,000 tasks is the slow part; the preview is timed above.
 })
