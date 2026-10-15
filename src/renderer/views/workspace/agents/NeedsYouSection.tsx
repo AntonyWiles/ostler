@@ -38,7 +38,9 @@ export function NeedsYouSection({
   return (
     <section className="agents-section agents-needs-you" aria-labelledby="agents-needs-you">
       <header className="agents-section__header">
-        <h3 id="agents-needs-you">{t('agents:needsYouSection.needs')}</h3>
+        <h3 id="agents-needs-you" tabIndex={-1}>
+          {t('agents:needsYouSection.needs')}
+        </h3>
         {reviewSessions.length > 0 && (
           <span className="agents-section__meta">
             {t('agents:needsYouSection.runsWaitingReview', { count: reviewSessions.length })}
@@ -66,6 +68,17 @@ export function NeedsYouSection({
       )}
     </section>
   )
+}
+
+/**
+ * Where focus goes when a run's review closes with the run gone from this list
+ * (applied, sent back, discarded): the next run's Review…, else this
+ * section's heading.
+ */
+export function reviewFocusFallback(): HTMLElement | null {
+  const heading = document.getElementById('agents-needs-you')
+  const section = heading?.closest('.agents-needs-you')
+  return section?.querySelector<HTMLElement>('.agents-review__actions button') ?? heading
 }
 
 function ReviewRow({

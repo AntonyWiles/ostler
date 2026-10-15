@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import type { RendererConfig } from '@shared/nexus-api'
 import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
 import { presetForSettings } from '@shared/ai-presets'
@@ -15,11 +15,14 @@ export function AiSection() {
   const { config, saveConfig, setConfig } = useSettings()
   const features = useFeatures()
   const [settingUp, setSettingUp] = useState(false)
+  // Once set up, "Set up AI" gives way to "Change", where focus goes back to.
+  const changeRef = useRef<HTMLButtonElement>(null)
 
   const dialog = settingUp && (
     <AiSetupDialog
       config={config}
       onClose={() => setSettingUp(false)}
+      returnFocusTo={() => changeRef.current}
       saveConfig={saveConfig}
       onKeyCleared={setConfig}
     />
@@ -43,7 +46,7 @@ export function AiSection() {
 
   return (
     <>
-      <ConnectionGroup config={config} onChange={() => setSettingUp(true)} />
+      <ConnectionGroup config={config} changeRef={changeRef} onChange={() => setSettingUp(true)} />
       <OptionsGroup config={config} />
       {dialog}
     </>
@@ -51,7 +54,15 @@ export function AiSection() {
 }
 
 /** The current provider, model and key, with "Change…" and a test. */
-function ConnectionGroup({ config, onChange }: { config: RendererConfig; onChange: () => void }) {
+function ConnectionGroup({
+  config,
+  changeRef,
+  onChange
+}: {
+  config: RendererConfig
+  changeRef: RefObject<HTMLButtonElement | null>
+  onChange: () => void
+}) {
   const { setConfig, setError } = useSettings()
   const [testing, setTesting] = useState(false)
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
@@ -87,7 +98,7 @@ function ConnectionGroup({ config, onChange }: { config: RendererConfig; onChang
     <SettingsGroup
       title={t('ai:aiSection.setUp')}
       actions={
-        <Button size="sm" onClick={onChange}>
+        <Button ref={changeRef} size="sm" onClick={onChange}>
           {t('ai:aiSection.change')}
         </Button>
       }

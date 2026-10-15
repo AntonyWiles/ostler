@@ -58,6 +58,8 @@ interface AiSetupDialogProps {
   saveConfig: (updates: RendererConfigUpdate) => Promise<void>
   /** Called after the saved key is removed, with the config main returns. */
   onKeyCleared: (config: RendererConfig) => void
+  /** Where focus goes on close when the opener has gone ("Set up AI" becomes "Change"). */
+  returnFocusTo?: () => HTMLElement | null
 }
 
 /**
@@ -65,7 +67,13 @@ interface AiSetupDialogProps {
  * steps. Nothing is saved until Done. A local provider is looked for only
  * when "Find it" is pressed; a key is write-only and never shown again.
  */
-export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiSetupDialogProps) {
+export function AiSetupDialog({
+  config,
+  onClose,
+  saveConfig,
+  onKeyCleared,
+  returnFocusTo
+}: AiSetupDialogProps) {
   const saved = presetForSettings(config.ai)
   const [step, setStep] = useState<Step>(1)
   const [presetId, setPresetId] = useState(saved.id)
@@ -239,6 +247,7 @@ export function AiSetupDialog({ config, onClose, saveConfig, onKeyCleared }: AiS
       title={t('ai:aiSetupDialog.setUp')}
       description={t('ai:aiSetupDialog.step4', { step, STEP_TITLES: STEP_TITLES[step] })}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
       canDismiss={!saving}
       closeOnBackdrop={false}
       footer={

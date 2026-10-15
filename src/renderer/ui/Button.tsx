@@ -50,6 +50,9 @@ export function Button({
   // reason can be reached from the keyboard and the tooltip can open.
   const explained = disabled && !!disabledReason
   const inert = disabled || loading
+  // A button busy with its own action stays focusable too (aria-disabled), so
+  // pressing it does not drop keyboard focus to the page while it works.
+  const focusable = explained || loading
 
   const button = (
     <button
@@ -63,8 +66,8 @@ export function Button({
         loading && 'is-loading',
         className
       )}
-      disabled={disabled && !explained}
-      aria-disabled={explained || loading ? true : undefined}
+      disabled={disabled && !focusable}
+      aria-disabled={focusable || undefined}
       aria-busy={loading || undefined}
       aria-describedby={
         [rest['aria-describedby'], explained ? reasonId : null].filter(Boolean).join(' ') ||

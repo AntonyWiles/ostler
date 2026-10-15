@@ -10,7 +10,7 @@ import { SessionReviewModal } from '../planning/SessionReviewModal'
 import { AgentQuestionsPanel } from '../planning/AgentQuestionsPanel'
 import { Badge, Button, InlineAlert, Select, Switch, useConfirm } from '../../ui'
 import { Eye } from '../../ui/icons'
-import { NeedsYouSection } from './agents/NeedsYouSection'
+import { NeedsYouSection, reviewFocusFallback } from './agents/NeedsYouSection'
 import { RunningNowSection } from './agents/RunningNowSection'
 import { AgentHistorySection } from './agents/AgentHistorySection'
 import '../planning/AgentsView.css'
@@ -283,6 +283,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
               openCodeWorkspace={openCodeWorkspace}
               runHarnessAction={runHarnessAction}
               onClose={() => setReviewSessionId(null)}
+              returnFocusTo={reviewFocusFallback}
             />
           )
         })()}

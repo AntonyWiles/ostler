@@ -26,6 +26,8 @@ interface SessionReviewModalProps {
   openCodeWorkspace: (root: CodeWorkspaceRoot) => void
   runHarnessAction: (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
   onClose: () => void
+  /** Where focus goes on close when the opener has gone with the run (see Dialog). */
+  returnFocusTo?: () => HTMLElement | null
 }
 
 /**
@@ -41,7 +43,8 @@ export function SessionReviewModal({
   harnessBusy,
   openCodeWorkspace,
   runHarnessAction,
-  onClose
+  onClose,
+  returnFocusTo
 }: SessionReviewModalProps) {
   const confirm = useConfirm()
   const { diff, diffError, nothingChanged, apply, discard } = useTaskReview({
@@ -144,6 +147,7 @@ export function SessionReviewModal({
         open
         size="lg"
         onClose={onClose}
+        returnFocusTo={returnFocusTo}
         title={s.title}
         description={
           s.blocked

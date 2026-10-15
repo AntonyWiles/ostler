@@ -58,6 +58,59 @@ function useScrollLock(): void {
   }, [])
 }
 
+/** How long returned focus waits for a control busy with the action that closed the layer. */
+const RETURN_WAIT_MS = 10_000
+const RETURN_POLL_MS = 50
+
+function focusIsLost(): boolean {
+  const active = document.activeElement
+  return !active || active === document.body || active === document.documentElement
+}
+
+/**
+ * Gives focus back when a modal layer closes (WCAG 2.4.3): to the first of
+ * `candidates` still on the page. One that is disabled for now (the opener,
+ * busy with the action that closed the layer) takes focus once it is enabled
+ * again, and meanwhile the dialog it sits in, if any, holds focus. With none on
+ * the page, they are asked once more a moment later, for a replacement that
+ * renders just after the layer closes.
+ */
+function returnFocus(
+  panel: HTMLElement,
+  candidates: () => (HTMLElement | null | undefined)[],
+  retry = true
+): void {
+  const present = candidates().filter(
+    (element): element is HTMLElement =>
+      !!element && element !== document.body && element.isConnected && !panel.contains(element)
+  )
+  const ready = present.find((element) => !element.matches(':disabled'))
+  if (ready) {
+    ready.focus()
+    return
+  }
+  const waiting = present[0]
+  if (!waiting) {
+    if (retry) {
+      window.setTimeout(() => {
+        if (focusIsLost()) returnFocus(panel, candidates, false)
+      }, RETURN_POLL_MS)
+    }
+    return
+  }
+  const holder = waiting.parentElement?.closest<HTMLElement>('[aria-modal="true"]') ?? null
+  holder?.focus()
+  const until = Date.now() + RETURN_WAIT_MS
+  const check = () => {
+    // Someone moved focus on, the control went, or it stayed busy too long.
+    if (!(focusIsLost() || document.activeElement === holder)) return
+    if (!waiting.isConnected || Date.now() > until) return
+    if (waiting.matches(':disabled')) window.setTimeout(check, RETURN_POLL_MS)
+    else waiting.focus()
+  }
+  window.setTimeout(check, RETURN_POLL_MS)
+}
+
 export interface ModalLayerOptions {
   onClose: () => void
   /** False while busy: Escape and the backdrop do nothing (see useDismissable). */
@@ -67,9 +120,10 @@ export interface ModalLayerOptions {
   /** What to focus first. Otherwise `[data-autofocus]`, then the first tabbable, then the panel. */
   initialFocusRef?: RefObject<HTMLElement | null>
   /**
-   * Where focus goes back to when the opener has been re-created while the
-   * layer was open (a task's card that moved column while it was edited). Read
-   * when the layer closes, after the opener and what had focus at mount.
+   * Where focus goes back to when the opener has gone or been re-created while
+   * the layer was open (a task's card that moved column while it was edited, a
+   * "Set up" button that became "Change"). Read when the layer closes, after
+   * the opener and what had focus at mount, and once more just after.
    */
   returnFocusTo?: () => HTMLElement | null
 }
@@ -120,13 +174,7 @@ export function useModalLayer({
         panel
       target.focus()
     }
-    return () => {
-      const back = [opener, settled, returnTo.current?.()].find(
-        (element) =>
-          element && element !== document.body && element.isConnected && !panel.contains(element)
-      )
-      back?.focus()
-    }
+    return () => returnFocus(panel, () => [opener, settled, returnTo.current?.()])
     // Mount and unmount only: the layer lives exactly as long as it is open.
   }, [])
 

@@ -73,6 +73,9 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   const rootRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const summaryRef = useRef<HTMLTextAreaElement>(null)
+  // Set when the editor closes: the item it had open ('' for none), which
+  // takes focus once the list is back, so focus does not fall to the page.
+  const refocusAfterEditor = useRef<string | null>(null)
 
   // ─── Data ─────────────────────────────────────────────────────────────────
 
@@ -389,6 +392,30 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
   const startNew = (kind: WrittenKind) => setEditor({ kind, item: null })
 
+  const closeEditor = () => {
+    const id = editor?.item?.id ?? ''
+    if (id) setFocusedId(id)
+    refocusAfterEditor.current = id
+    setPendingNewKind(null)
+    setEditor(null)
+  }
+
+  // The editor stands in for the list, so closing it removes what had focus:
+  // the item it edited takes focus (the banner, or the list pointing at it),
+  // else the search field.
+  useEffect(() => {
+    const id = refocusAfterEditor.current
+    if (editor || id === null) return
+    refocusAfterEditor.current = null
+    const item = id
+      ? rootRef.current?.querySelector<HTMLElement>(`[data-library-item="${CSS.escape(id)}"]`)
+      : null
+    const target = item?.matches('button')
+      ? item
+      : (item?.closest<HTMLElement>('[role="listbox"]') ?? searchRef.current)
+    target?.focus()
+  }, [editor])
+
   const live = allItems.filter((item) => !item.archivedAt)
   const sectionTabs = [
     ...LIBRARY_SECTIONS.map((entry) => ({
@@ -441,10 +468,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
           projectId={projectId}
           item={editor.item}
           kind={editor.kind}
-          onClose={() => {
-            setPendingNewKind(null)
-            setEditor(null)
-          }}
+          onClose={closeEditor}
           replaceWithNew={pendingNewKind}
           onReplace={() => {
             if (pendingNewKind) setEditor({ kind: pendingNewKind, item: null, seq: Date.now() })

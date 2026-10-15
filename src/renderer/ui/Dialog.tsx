@@ -27,6 +27,8 @@ export interface DialogProps {
   closeOnBackdrop?: boolean
   /** What to focus on open. Otherwise `[data-autofocus]`, then the first focusable. */
   initialFocusRef?: RefObject<HTMLElement | null>
+  /** Where focus goes back to on close if the opener has gone (see useModalLayer). */
+  returnFocusTo?: () => HTMLElement | null
   /** Element role: `alertdialog` for confirmations. */
   role?: 'dialog' | 'alertdialog'
   className?: string
@@ -51,6 +53,7 @@ function DialogLayer({
   canDismiss = true,
   closeOnBackdrop = true,
   initialFocusRef,
+  returnFocusTo,
   role = 'dialog',
   className
 }: DialogProps) {
@@ -60,7 +63,8 @@ function DialogLayer({
     onClose,
     canDismiss,
     closeOnBackdrop,
-    initialFocusRef
+    initialFocusRef,
+    returnFocusTo
   })
 
   return (
