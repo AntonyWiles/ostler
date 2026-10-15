@@ -94,3 +94,9 @@
 .import-dialog__problem.is-error {
   color: var(--color-danger);
 }
+
+.import-dialog__unlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}

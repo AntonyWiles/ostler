@@ -432,6 +432,11 @@
     "duplicate": "This project file was refused: it holds “{{name}}” twice.",
     "notPartOfProject": "This project file was refused: “{{name}}” is not part of a {{brand}} project."
   },
+  "protectedFile": {
+    "wrongPassword": "This password does not open the file, or the file is damaged.",
+    "passwordTooShort": "Use a password of at least {{min}} characters.",
+    "needsPassword": "This project file is protected with a password. Enter its password to import it."
+  },
   "guidance": {
     "empty": "Write a message first.",
     "tooLong": "This message is {{length}} characters long. A message to an agent can be at most {{max}}.",

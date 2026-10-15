@@ -3253,10 +3253,19 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
-  function call(method: string, urlPath: string, body?: unknown) {
+  function call(
+    method: string,
+    urlPath: string,
+    body?: unknown,
+    extraHeaders: Record<string, string> = {}
+  ) {
     return fetch(`http://127.0.0.1:${IMPORT_PORT}/automation/${projects[0].id}${urlPath}`, {
       method,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer import-token' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer import-token',
+        ...extraHeaders
+      },
       body: body === undefined ? undefined : JSON.stringify(body)
     })
   }
@@ -3404,6 +3413,52 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
     const refused = await send(hostile)
     expect(refused.status).toBe(400)
     expect(((await refused.json()) as { error: string }).error).toMatch(/outside the project/)
+    expect(fs.readdirSync(path.join(root, 'temp', 'imports'))).toEqual([])
+  })
+
+  it('exports and imports a password-protected project file with the password in a header (N45)', async () => {
+    planning.createWorkItem(projects[0].id, { title: 'Book the venue' }, planning.humanActor())
+    const exported = await call('GET', '/export?format=file', undefined, {
+      'Nexus-File-Password': 'correct horse'
+    })
+    expect(exported.status).toBe(200)
+    const file = new Uint8Array(await exported.arrayBuffer())
+    expect(new TextDecoder().decode(file.slice(0, 8))).toBe('NEXUSENC')
+    await vi.waitFor(() => expect(fs.readdirSync(path.join(root, 'temp', 'exports'))).toEqual([]))
+
+    const short = await call('GET', '/export?format=file', undefined, {
+      'Nexus-File-Password': 'short'
+    })
+    expect(short.status).toBe(400)
+
+    const send = (password?: string) =>
+      fetch(`http://127.0.0.1:${IMPORT_PORT}/automation/${projects[0].id}/import/project`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/zip',
+          Authorization: 'Bearer import-token',
+          ...(password ? { 'Nexus-File-Password': password } : {})
+        },
+        body: file
+      })
+    const before = planning.listWorkItems(projects[0].id).length
+    const missing = await send()
+    expect(missing.status).toBe(400)
+    expect(((await missing.json()) as { error: string }).error).toMatch(/protected with a password/)
+    const wrong = await send('wrong horse')
+    expect(wrong.status).toBe(400)
+    expect(((await wrong.json()) as { error: string }).error).toBe(
+      'This password does not open the file, or the file is damaged.'
+    )
+    expect(fs.readdirSync(path.join(root, 'temp', 'imports'))).toEqual([])
+    expect(planning.listWorkItems(projects[0].id)).toHaveLength(before)
+
+    const imported = await send('correct horse')
+    expect(imported.status).toBe(200)
+    const result = ((await imported.json()) as { value: { projectId: string } }).value
+    expect(planning.listWorkItems(result.projectId).map((item) => item.title)).toEqual([
+      'Book the venue'
+    ])
     expect(fs.readdirSync(path.join(root, 'temp', 'imports'))).toEqual([])
   })
 

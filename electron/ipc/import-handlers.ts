@@ -107,6 +107,9 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
   handleIpc(IPC_CHANNELS.FORGET_IMPORT_FILE, (_event, fileId: string) =>
     importService.forgetFile(fileId)
   )
+  handleIpc(IPC_CHANNELS.UNLOCK_IMPORT_FILE, (_event, fileId: string, password: string) =>
+    importService.unlockFile(fileId, typeof password === 'string' ? password : '')
+  )
   handleIpc(
     IPC_CHANNELS.PREVIEW_CSV_IMPORT,
     (_event, fileId: string, options: CsvImportOptions, projectId: string | null) =>
@@ -162,7 +165,8 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       if (!chosen) return null
       const filePath = /\.nexus-project$/i.test(chosen) ? chosen : `${chosen}.nexus-project`
       deps.projectPackageService.exportProjectFile(projectId, filePath, {
-        comments: options?.comments !== false
+        comments: options?.comments !== false,
+        password: typeof options?.password === 'string' ? options.password : undefined
       })
       return filePath
     }

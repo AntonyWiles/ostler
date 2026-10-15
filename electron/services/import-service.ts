@@ -62,6 +62,7 @@ import { PeopleRepository } from './database/people-repository'
 import { PersonMatcher } from './person-matcher'
 import { freeProjectName } from '@shared/project-names'
 import { extractProjectArchive, looksLikeArchive } from './project-archive'
+import { decryptProjectFile, looksProtected } from './protected-project-file'
 import { t } from '@shared/i18n'
 
 /** A file main read for an import, kept until it is imported or forgotten. */
@@ -77,6 +78,8 @@ interface LoadedFile {
   strictFiles?: boolean
   /** A project file was unpacked here (under the data folder); removed when the file is let go. */
   temporaryFolder?: string
+  /** A password-protected project file (N45), waiting for its password. */
+  locked?: { filePath: string; temporary: boolean }
   /** Issues read from GitHub (R4.4). */
   github?: GithubImportSource
 }
@@ -141,6 +144,12 @@ export class ImportService {
   readFile(filePath: string): ImportFileInfo {
     const stat = fs.lstatSync(filePath)
     if (!stat.isFile()) throw new Error(t('errors:importService.chooseFile'))
+    if (looksProtected(filePath))
+      return this.hold({
+        fileName: path.basename(filePath),
+        kind: 'package',
+        locked: { filePath, temporary: false }
+      })
     if (/\.nexus-project$/i.test(filePath) || looksLikeArchive(filePath))
       return this.readProjectFile(filePath)
     if (stat.size > MAX_IMPORT_FILE_BYTES)
@@ -184,6 +193,36 @@ export class ImportService {
   }
 
   /**
+   * Opens a password-protected project file the person picked (N45): it is
+   * decrypted to a file under the data folder, its tag checked before
+   * anything is unpacked, then unpacked and read like any project file. The
+   * decrypted copy goes whatever happens. A wrong password keeps the file
+   * held, so the person can try again.
+   */
+  unlockFile(fileId: string, password: string): ImportFileInfo {
+    const file = this.held(fileId, 'package')
+    if (!file.locked) throw new Error(t('errors:importService.fileNoLongerOpen'))
+    const info = this.readProtectedFile(file.locked.filePath, file.fileName, password)
+    this.release(fileId)
+    return info
+  }
+
+  private readProtectedFile(filePath: string, fileName: string, password: string): ImportFileInfo {
+    if (!this.deps.unpackDir) throw new Error('Project files cannot be read here')
+    fs.mkdirSync(this.deps.unpackDir, { recursive: true })
+    const plain = path.join(this.deps.unpackDir, `${uuidv4()}.zip`)
+    try {
+      decryptProjectFile(filePath, plain, password)
+      const info = this.readProjectFile(plain)
+      const held = this.files.get(info.fileId)
+      if (held) held.fileName = fileName
+      return { ...info, fileName }
+    } finally {
+      fs.rmSync(plain, { force: true })
+    }
+  }
+
+  /**
    * A project file sent over the automation API: streamed to a file under
    * the data folder (at most `maxBytes`), unpacked and read like a picked
    * one, then the copy goes.
@@ -191,7 +230,8 @@ export class ImportService {
   async readProjectFileStream(
     chunks: AsyncIterable<Uint8Array>,
     fileName: string,
-    maxBytes: number
+    maxBytes: number,
+    password?: string
   ): Promise<ImportFileInfo> {
     if (!this.deps.unpackDir) throw new Error('Project files cannot be read here')
     fs.mkdirSync(this.deps.unpackDir, { recursive: true })
@@ -207,6 +247,10 @@ export class ImportService {
         }
       } finally {
         fs.closeSync(fd)
+      }
+      if (looksProtected(archive)) {
+        if (!password) throw new Error(t('errors:protectedFile.needsPassword'))
+        return this.readProtectedFile(archive, fileName, password)
       }
       const info = this.readProjectFile(archive)
       const held = this.files.get(info.fileId)
@@ -253,6 +297,7 @@ export class ImportService {
     const file = this.files.get(fileId)
     this.files.delete(fileId)
     if (file?.temporaryFolder) fs.rmSync(file.temporaryFolder, { recursive: true, force: true })
+    if (file?.locked?.temporary) fs.rmSync(file.locked.filePath, { force: true })
   }
 
   private hold(file: LoadedFile): ImportFileInfo {
@@ -265,6 +310,7 @@ export class ImportService {
       kind: file.kind,
       sizeBytes: file.bytes?.byteLength ?? 0
     }
+    if (file.locked) info.locked = true
     if (file.pkg) {
       info.packageSummary = {
         name: file.pkg.project.name,
@@ -551,6 +597,7 @@ export class ImportService {
   /** A package or an export folder lands as a new project, with its Library files. */
   private async importPackage(fileId: string, name?: string): Promise<ImportResult> {
     const file = this.held(fileId, 'package')
+    if (file.locked) throw new Error(t('errors:protectedFile.needsPassword'))
     let imported = false
     try {
       const result = await this.writePackage(file, name)
