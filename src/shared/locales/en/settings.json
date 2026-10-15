@@ -328,6 +328,21 @@
     "archive2": "Archive {{projectName}}",
     "restore2": "Restore {{projectName}}"
   },
+  "taskTemplatesGroup": {
+    "title": "Task templates",
+    "description": "Single tasks saved to make again, with their subtasks: for one project or every project.",
+    "none": "No task templates yet",
+    "noneHint": "Open a task and choose Save as task template… from its menu.",
+    "meta": "{{scope}} · changed {{date}}",
+    "edit": "Edit",
+    "editLabel": "Edit {{name}}",
+    "delete": "Delete",
+    "deleteLabel": "Delete {{name}}",
+    "deleted": "Deleted task template {{name}}",
+    "couldntDelete": "Couldn't delete {{name}}",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
   "templatesGroup": {
     "templates": "Templates",
     "templatesSavedProjectSave": "Templates you saved from a project. Save one from a project's More menu; start a project from one in New project.",

@@ -36,6 +36,8 @@ export interface ProjectPackageInclude {
   decisions?: boolean
   /** Briefs, guides, notes and links (never files). */
   library?: boolean
+  /** The project's own task templates (N2.1); on unless turned off. */
+  taskTemplates?: boolean
   /** Only in a full export (P6.1); a template never carries them. */
   comments?: boolean
 }

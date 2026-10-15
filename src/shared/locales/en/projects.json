@@ -221,6 +221,8 @@
     "decisions": "Decisions",
     "libraryBriefsGuidesNotes": "Library briefs, guides, notes and links",
     "neverFiles": "Never files.",
+    "taskTemplates": "Task templates",
+    "projectsOwnTaskTemplates": "This project's own; templates for every project stay where they are.",
     "enterName": "Enter a name.",
     "savedTemplate": "Saved the template {{valueName}}",
     "startNewProjectNew": "Start a new project from it in New project › From a template."

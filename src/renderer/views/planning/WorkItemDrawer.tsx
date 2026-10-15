@@ -19,7 +19,18 @@ import {
   TextField,
   isEditable
 } from '../../ui'
-import { Archive, Ban, Icon, Lightbulb, Plus, Sparkles, Trash2, Undo2 } from '../../ui/icons'
+import {
+  Archive,
+  Ban,
+  Icon,
+  LayoutTemplate,
+  Lightbulb,
+  Plus,
+  Sparkles,
+  Trash2,
+  Undo2
+} from '../../ui/icons'
+import { SaveTaskTemplateDialog } from '../../task-templates/SaveTaskTemplateDialog'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { useFeatures } from '../../navigation/features'
@@ -236,56 +247,69 @@ function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
 
 function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkItem }) {
   const blocker = ws.deletionBlocker(item)
+  const [savingTemplate, setSavingTemplate] = useState(false)
   return (
-    <Menu
-      label={t('tasks:workItemDrawer.taskActions')}
-      placement="bottom-end"
-      items={[
-        // Someday (N1.1a); Bring back is also in the banner above the fields.
-        item.someday
-          ? {
-              label: t('tasks:someday.bringBack'),
-              icon: Undo2,
-              disabled: ws.busy,
-              onSelect: () => void ws.setSomeday([item], false)
-            }
-          : {
-              label: t('tasks:someday.moveTo'),
-              icon: Lightbulb,
-              disabled: ws.busy,
-              hint: t('tasks:someday.moveToHint'),
-              onSelect: () => void ws.setSomeday([item], true)
-            },
-        ...(canCloseAsWontDo(item, ws.projectedStatus(item))
-          ? [
-              {
-                label: t('tasks:wontDo.menu'),
-                icon: Ban,
-                disabled: ws.busy || ws.wontDoBlocker(item) !== null,
-                hint: ws.wontDoBlocker(item) ?? t('tasks:wontDo.menuHint'),
-                onSelect: () => ws.openWontDo([item])
+    <>
+      <Menu
+        label={t('tasks:workItemDrawer.taskActions')}
+        placement="bottom-end"
+        items={[
+          // Task templates (N2.1): the task and its subtasks, to make again.
+          {
+            label: t('tasks:taskTemplates.saveAs'),
+            icon: LayoutTemplate,
+            disabled: ws.busy,
+            onSelect: () => setSavingTemplate(true)
+          },
+          // Someday (N1.1a); Bring back is also in the banner above the fields.
+          item.someday
+            ? {
+                label: t('tasks:someday.bringBack'),
+                icon: Undo2,
+                disabled: ws.busy,
+                onSelect: () => void ws.setSomeday([item], false)
               }
-            ]
-          : []),
-        {
-          label: t('tasks:workItemDrawer.archive'),
-          icon: Archive,
-          disabled: ws.busy || blocker !== null,
-          hint:
-            blocker?.replace('deleted', 'archived') ??
-            t('tasks:workItemDrawer.moveTaskProjectArchive'),
-          onSelect: () => void ws.archiveWorkItem(item)
-        },
-        {
-          label: t('tasks:workItemDrawer.moveRecycleBin'),
-          icon: Trash2,
-          tone: 'danger',
-          disabled: ws.busy || blocker !== null,
-          hint: blocker ?? t('tasks:workItemDrawer.restorable30Days'),
-          onSelect: () => void ws.deleteWorkItem(item)
-        }
-      ]}
-    />
+            : {
+                label: t('tasks:someday.moveTo'),
+                icon: Lightbulb,
+                disabled: ws.busy,
+                hint: t('tasks:someday.moveToHint'),
+                onSelect: () => void ws.setSomeday([item], true)
+              },
+          ...(canCloseAsWontDo(item, ws.projectedStatus(item))
+            ? [
+                {
+                  label: t('tasks:wontDo.menu'),
+                  icon: Ban,
+                  disabled: ws.busy || ws.wontDoBlocker(item) !== null,
+                  hint: ws.wontDoBlocker(item) ?? t('tasks:wontDo.menuHint'),
+                  onSelect: () => ws.openWontDo([item])
+                }
+              ]
+            : []),
+          {
+            label: t('tasks:workItemDrawer.archive'),
+            icon: Archive,
+            disabled: ws.busy || blocker !== null,
+            hint:
+              blocker?.replace('deleted', 'archived') ??
+              t('tasks:workItemDrawer.moveTaskProjectArchive'),
+            onSelect: () => void ws.archiveWorkItem(item)
+          },
+          {
+            label: t('tasks:workItemDrawer.moveRecycleBin'),
+            icon: Trash2,
+            tone: 'danger',
+            disabled: ws.busy || blocker !== null,
+            hint: blocker ?? t('tasks:workItemDrawer.restorable30Days'),
+            onSelect: () => void ws.deleteWorkItem(item)
+          }
+        ]}
+      />
+      {savingTemplate && (
+        <SaveTaskTemplateDialog item={item} onClose={() => setSavingTemplate(false)} />
+      )}
+    </>
   )
 }
 

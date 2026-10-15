@@ -279,6 +279,86 @@ describe('automation-http-server.ts planning routes', () => {
     ).toHaveLength(1)
   })
 
+  it('saves, lists, changes, uses and deletes task templates (N2.1)', async () => {
+    const base = `/automation/${project.id}`
+    type Template = { id: string; name: string; projectId: string | null }
+    const created = await call('POST', `${base}/task-templates`, {
+      name: 'Invoice run',
+      body: {
+        title: 'Send invoices',
+        checklist: ['Export', 'Send'],
+        dueDate: '+2d',
+        subtasks: [{ title: 'Chase unpaid' }]
+      }
+    })
+    expect(created.status).toBe(200)
+    const template = (await json<{ value: Template }>(created)).value
+    expect(template.projectId).toBe(project.id)
+    // The same name in the same scope is refused, a bad body too.
+    expect(
+      (await call('POST', `${base}/task-templates`, { name: 'invoice RUN', body: { title: 'x' } }))
+        .status
+    ).toBe(400)
+    expect(
+      (
+        await call('POST', `${base}/task-templates`, {
+          name: 'Bad',
+          body: { title: 'x', dueDate: '2026-01-01' }
+        })
+      ).status
+    ).toBe(400)
+
+    // From a task, for every project; another project's template is not listed.
+    const task = (
+      await json<{ value: { id: string } }>(
+        await call('POST', `${base}/work-items`, { title: 'Bug', labels: ['bug'] })
+      )
+    ).value
+    const fromTask = await call('POST', `${base}/task-templates`, {
+      fromWorkItemId: task.id,
+      scope: 'every'
+    })
+    expect((await json<{ value: Template }>(fromTask)).value).toMatchObject({
+      name: 'Bug',
+      projectId: null
+    })
+    planning.taskTemplates.save({
+      name: 'Theirs',
+      projectId: 'other-project',
+      body: { title: 'x' }
+    })
+    const listed = await json<{ value: Template[] }>(await call('GET', `${base}/task-templates`))
+    expect(listed.value.map((entry) => entry.name)).toEqual(['Bug', 'Invoice run'])
+
+    const renamed = await call('PATCH', `${base}/task-templates/${template.id}`, {
+      name: 'Weekly invoices',
+      scope: 'every'
+    })
+    expect((await json<{ value: Template }>(renamed)).value).toMatchObject({
+      name: 'Weekly invoices',
+      projectId: null
+    })
+
+    const used = await call('POST', `${base}/task-templates/${template.id}/use`, {
+      overrides: { title: 'This week’s invoices' }
+    })
+    expect(used.status).toBe(200)
+    const made = (
+      await json<{
+        value: {
+          workItem: { id: string; title: string; targetDate: string }
+          subtasks: { parentWorkItemId: string }[]
+        }
+      }>(used)
+    ).value
+    expect(made.workItem.title).toBe('This week’s invoices')
+    expect(made.workItem.targetDate).toBe(shiftIsoDate(todayIsoDate(), 2))
+    expect(made.subtasks.map((subtask) => subtask.parentWorkItemId)).toEqual([made.workItem.id])
+
+    expect((await call('DELETE', `${base}/task-templates/${template.id}`)).status).toBe(200)
+    expect((await call('POST', `${base}/task-templates/${template.id}/use`, {})).status).toBe(400)
+  })
+
   it('plans, starts, finishes and deletes iterations, with the app rules (R6.1)', async () => {
     const base = `/automation/${project.id}`
     const create = (name: string, startDate: string, endDate: string) =>

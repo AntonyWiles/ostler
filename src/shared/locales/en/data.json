@@ -265,6 +265,8 @@
     "optionsOnlyChoice": "{{path}}: only Choice and Choices fields have options",
     "fieldValueWrong": "{{path}}: {{describe}} is not a value this field takes",
     "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice",
+    "taskTemplateNameTwice": "{{path}}: the task template {{name}} is listed twice",
+    "taskTemplateByRef": "{{path}}: a task template's assignee and custom field values go beside its body, by ref",
     "timeStartInvalid": "{{path}}.startedAt must be a date and time",
     "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week",
     "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address",

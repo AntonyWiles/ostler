@@ -5,6 +5,14 @@ import type {
   PlanningRulePreview,
   UpdatePlanningRuleInput
 } from './rule-types'
+import type {
+  SaveTaskTemplateFromWorkItemInput,
+  TaskTemplate,
+  TaskTemplateDeletion,
+  TaskTemplateOverrides,
+  TaskTemplateUse,
+  UpdateTaskTemplateInput
+} from './task-template-types'
 import type { AgentRunChoice } from '../agent-model'
 import type {
   AddTasksFromTextInput,
@@ -394,6 +402,13 @@ export const IPC_CHANNELS = {
   DELETE_PLANNING_RULE: 'nexus:delete-planning-rule',
   RESTORE_PLANNING_RULE: 'nexus:restore-planning-rule',
   PREVIEW_PLANNING_RULE: 'nexus:preview-planning-rule',
+  GET_TASK_TEMPLATES: 'nexus:get-task-templates',
+  GET_ALL_TASK_TEMPLATES: 'nexus:get-all-task-templates',
+  SAVE_TASK_TEMPLATE_FROM_WORK_ITEM: 'nexus:save-task-template-from-work-item',
+  UPDATE_TASK_TEMPLATE: 'nexus:update-task-template',
+  DELETE_TASK_TEMPLATE: 'nexus:delete-task-template',
+  RESTORE_TASK_TEMPLATE: 'nexus:restore-task-template',
+  USE_TASK_TEMPLATE: 'nexus:use-task-template',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_LATEST_STATUS_CHANGES: 'nexus:get-planning-latest-status-changes',
@@ -1061,6 +1076,28 @@ export interface NexusAPI {
     rule: Pick<CreatePlanningRuleInput, 'conditions' | 'actions'>,
     workItemId: string
   ): Promise<Result<PlanningRulePreview>>
+  /** Task templates (N2.1) this project can use: its own and every project's, by name. */
+  getTaskTemplates(projectId: string): Promise<Result<TaskTemplate[]>>
+  /** Every task template, for Settings › Projects. */
+  getAllTaskTemplates(): Promise<Result<TaskTemplate[]>>
+  /** "Save as task template…": the task and its subtasks. A name clash is refused unless `replace`. */
+  saveTaskTemplateFromWorkItem(
+    workItemId: string,
+    input: SaveTaskTemplateFromWorkItemInput
+  ): Promise<Result<TaskTemplate>>
+  /** Rename, or change scope (`projectId` null for every project). */
+  updateTaskTemplate(
+    templateId: string,
+    updates: UpdateTaskTemplateInput
+  ): Promise<Result<TaskTemplate>>
+  deleteTaskTemplate(templateId: string): Promise<Result<TaskTemplateDeletion>>
+  restoreTaskTemplate(deletion: TaskTemplateDeletion): Promise<Result<TaskTemplate>>
+  /** Makes the task and its subtasks in one go, dates counted from today; `overrides` win. */
+  useTaskTemplate(
+    projectId: string,
+    templateId: string,
+    overrides?: TaskTemplateOverrides
+  ): Promise<Result<TaskTemplateUse>>
   /** Live items by default; pass 'archived' or 'deleted' for the archive and recycle bin. */
   getPlanningWorkItems(
     projectId: string,

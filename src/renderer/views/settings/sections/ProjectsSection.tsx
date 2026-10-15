@@ -11,6 +11,7 @@ import { Badge, Button, EmptyState, useToast } from '../../../ui'
 import { FolderKanban } from '../../../ui/icons'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { TemplatesGroup } from './TemplatesGroup'
+import { TaskTemplatesGroup } from '../../../task-templates/TaskTemplatesGroup'
 import { t } from '@shared/i18n'
 
 /** Settings › Projects: every project, archived ones too, and how to add one. */
@@ -143,6 +144,8 @@ export function ProjectsSection() {
       </SettingsGroup>
 
       <TemplatesGroup />
+
+      <TaskTemplatesGroup />
 
       {creating && (
         <NewProjectWizard

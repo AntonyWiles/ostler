@@ -26,7 +26,13 @@ import {
   PLANNING_FIELD_TYPES,
   type PlanningFieldType
 } from './nexus-api/field-types'
-import { isIsoDate, isoDaysBetween, shiftIsoDate } from './dates'
+import { isIsoDate } from './dates'
+import {
+  isRelativeDate,
+  relativePackageDate,
+  resolvePackageDate,
+  type PackageDate
+} from './relative-dates'
 import { normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
 import { parseRuleDefinition } from './planning/rules'
@@ -37,6 +43,8 @@ import {
   type PlanningRuleTrigger
 } from './nexus-api/rule-types'
 import { githubLinkUrl, parseGithubReference } from './github/github-reference'
+import { MAX_TASK_TEMPLATES, type TaskTemplateBody } from './nexus-api/task-template-types'
+import { parseTaskTemplateBody, parseTaskTemplateName } from './task-templates'
 
 /**
  * The project package: one
@@ -68,8 +76,8 @@ export const TEMPLATE_ICONS = [
 ] as const
 export type TemplateIcon = (typeof TEMPLATE_ICONS)[number]
 
-/** A calendar day, or a day relative to the one the package is used on. */
-export type PackageDate = string
+export type { PackageDate }
+export { isRelativeDate, relativePackageDate, resolvePackageDate }
 
 export interface PackageRecurrence {
   rule: RecurrenceRule
@@ -289,6 +297,20 @@ export interface ProjectPackage {
   /** The Board's column names and hidden columns (R2.4); left out when standard. */
   columns?: PackageColumns
   library: PackageLibraryItem[]
+  /** The project's own task templates (N2.1); left out when it has none. */
+  taskTemplates?: PackageTaskTemplate[]
+}
+
+/**
+ * A project's own task template (N2.1): its body as the app keeps it, but with
+ * no assignee or custom field values in it; those sit beside it by ref.
+ */
+export interface PackageTaskTemplate {
+  name: string
+  body: TaskTemplateBody
+  assigneeRef: string | null
+  /** By field ref, as a task's are; a Date's value is relative. Left out when none. */
+  fieldValues?: Record<string, PackageFieldValue>
 }
 
 /** A project's columns in the file (R2.4, D34): names by status id, and hidden statuses. */
@@ -304,29 +326,7 @@ export interface ProjectPackageSummary {
   firstTasks: string[]
 }
 
-// ─── Relative dates ─────────────────────────────────────────────────────────
-
-const RELATIVE_DATE = /^([+-])(\d{1,4})([dw])$/
-
-export function isRelativeDate(value: unknown): value is string {
-  return typeof value === 'string' && RELATIVE_DATE.test(value)
-}
-
-/** A package date as a calendar day: relative ones counted from `today`. */
-export function resolvePackageDate(value: PackageDate | null, today: string): string | null {
-  if (value === null) return null
-  const match = RELATIVE_DATE.exec(value)
-  if (!match) return value
-  const amount = Number(match[2]) * (match[3] === 'w' ? 7 : 1)
-  return shiftIsoDate(today, match[1] === '-' ? -amount : amount)
-}
-
-/** A calendar day as an offset from `today`, in days: `+14d`, `-3d`, `+0d`. */
-export function relativePackageDate(value: string | null, today: string): PackageDate | null {
-  if (value === null) return null
-  const days = isoDaysBetween(today, value)
-  return `${days < 0 ? '-' : '+'}${Math.abs(days)}d`
-}
+// Relative dates live in `./relative-dates`, shared with task templates (N2.1).
 
 export function summarizeProjectPackage(
   pkg: ProjectPackage,
@@ -762,7 +762,11 @@ function parseField(value: unknown, path: string): PackageField {
 }
 
 /** Checks a task's custom field values against the package's fields. */
-function checkFieldValues(task: PackageTask, path: string, byRef: Map<string, PackageField>): void {
+function checkFieldValues(
+  task: Pick<PackageTask, 'fieldValues'>,
+  path: string,
+  byRef: Map<string, PackageField>
+): void {
   for (const [fieldRef, value] of Object.entries(task.fieldValues ?? {})) {
     const valuePath = `${path}.fieldValues.${fieldRef}`
     const field = byRef.get(fieldRef)
@@ -1041,7 +1045,8 @@ function parsePackage(json: unknown): ProjectPackage {
       'timeEntries',
       'githubLinks',
       'columns',
-      'library'
+      'library',
+      'taskTemplates'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1128,6 +1133,9 @@ function parsePackage(json: unknown): ProjectPackage {
   )
   const columns =
     root.columns === undefined || root.columns === null ? null : parseColumns(root.columns)
+  const taskTemplates = list(root.taskTemplates, 'taskTemplates', MAX_TASK_TEMPLATES).map(
+    (item, i) => parseTaskTemplate(item, `taskTemplates[${i}]`)
+  )
 
   const labelNames = new Set<string>()
   labels.forEach((label, index) => {
@@ -1182,6 +1190,16 @@ function parsePackage(json: unknown): ProjectPackage {
   githubLinks.forEach((link, i) => {
     resolves(link.taskRef, taskRefs, `githubLinks[${i}].taskRef`, 'task')
   })
+  const templateNames = new Set<string>()
+  taskTemplates.forEach((template, i) => {
+    const path = `taskTemplates[${i}]`
+    resolves(template.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
+    checkFieldValues(template, path, fieldsByRef)
+    const key = template.name.toLocaleLowerCase()
+    if (templateNames.has(key))
+      fail(t('data:projectPackage.taskTemplateNameTwice', { path, name: template.name }))
+    templateNames.add(key)
+  })
 
   return {
     format: PROJECT_PACKAGE_FORMAT,
@@ -1206,7 +1224,41 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(timeEntries.length > 0 ? { timeEntries } : {}),
     ...(githubLinks.length > 0 ? { githubLinks } : {}),
     ...(columns ? { columns } : {}),
-    library
+    library,
+    ...(taskTemplates.length > 0 ? { taskTemplates } : {})
+  }
+}
+
+/**
+ * A project's own task template (N2.1). Its body is checked by the one task
+ * template validator; the assignee and custom field values sit beside it by
+ * ref, as a task's do, and its dates are always relative.
+ */
+function parseTaskTemplate(value: unknown, path: string): PackageTaskTemplate {
+  const input = record(value, path)
+  fields(input, path, ['name', 'body'], ['assigneeRef', 'fieldValues'])
+  let name: string
+  let body: TaskTemplateBody
+  try {
+    name = parseTaskTemplateName(input.name)
+    body = parseTaskTemplateBody(input.body)
+  } catch (error) {
+    return fail(`${path}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (body.assigneeId !== null || Object.keys(body.fieldValues).length > 0)
+    fail(t('data:projectPackage.taskTemplateByRef', { path }))
+  return {
+    name,
+    body,
+    assigneeRef: optionalRef(input.assigneeRef, `${path}.assigneeRef`),
+    ...(input.fieldValues === undefined || input.fieldValues === null
+      ? {}
+      : {
+          fieldValues: record(
+            input.fieldValues,
+            `${path}.fieldValues`
+          ) as PackageTaskTemplate['fieldValues']
+        })
   }
 }
 

@@ -44,6 +44,7 @@ const EXPECTED_TABLES = [
   'planning_rule_runs',
   'planning_rules',
   'planning_status_history',
+  'planning_task_templates',
   'planning_time_entries',
   'planning_wip_limits',
   'planning_work_items',
@@ -812,6 +813,38 @@ describe('migrateNexusDatabase', () => {
       expect(db.prepare('SELECT title, show_from, someday FROM planning_work_items').all()).toEqual(
         [{ title: 'Kept', show_from: null, someday: 0 }]
       )
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds task templates to a version 20 database, for one project or every one (N2.1)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 20))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'backlog', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(20)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([{ title: 'Kept' }])
+      const insert = db.prepare(
+        'INSERT INTO planning_task_templates (id, project_id, name, body, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)'
+      )
+      insert.run('a', 'p1', 'Mine', '{"title":"A"}')
+      insert.run('b', null, 'Everyone', '{"title":"B"}')
+      expect(
+        db.prepare('SELECT id, project_id FROM planning_task_templates ORDER BY id').all()
+      ).toEqual([
+        { id: 'a', project_id: 'p1' },
+        { id: 'b', project_id: null }
+      ])
     } finally {
       db.close()
     }
