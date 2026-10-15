@@ -137,6 +137,7 @@ describe('automation-http-server.ts planning routes', () => {
       ['POST', '/work-items'],
       ['PATCH', '/work-items/:workItemId'],
       ['GET', '/dependency-conflicts'],
+      ['GET', '/critical-path'],
       ['GET', '/blockers'],
       ['POST', '/blockers'],
       ['POST', '/blockers/:blockerId/resolve']
@@ -333,6 +334,65 @@ describe('automation-http-server.ts planning routes', () => {
     expect(listed.value.map((iteration) => iteration.name)).toEqual(['One'])
     expect(planning.listWorkItems(project.id)[0].iterationId).toBeNull()
     expect((await call('PATCH', `${base}/iterations/nope`, { name: 'X' })).status).toBe(400)
+  })
+
+  it('returns the critical path for the project and for a milestone (N7.3)', async () => {
+    const base = `/automation/${project.id}`
+    const create = async (body: Record<string, unknown>) =>
+      (await json<{ value: { id: string } }>(await call('POST', `${base}/work-items`, body))).value
+    const milestone = (
+      await json<{ value: { id: string } }>(
+        await call('POST', `${base}/milestones`, { name: 'Launch', targetDate: '2026-10-20' })
+      )
+    ).value
+    const design = await create({
+      title: 'Design',
+      startDate: '2026-10-01',
+      targetDate: '2026-10-05'
+    })
+    const build = await create({
+      title: 'Build',
+      milestoneId: milestone.id,
+      startDate: '2026-10-05',
+      targetDate: '2026-10-15',
+      dependencyIds: [design.id]
+    })
+    const notes = await create({ title: 'Notes', targetDate: '2026-10-03' })
+    const later = await create({ title: 'Party', targetDate: '2026-10-25' })
+    const undated = await create({ title: 'Someday' })
+
+    type Result = {
+      milestoneId: string | null
+      end: string | null
+      endFrom: string
+      chains: string[][]
+      tasks: Array<{ taskId: string; slackDays: number; critical: boolean }>
+      undatedTaskIds: string[]
+    }
+    const whole = await json<{ value: Result }>(await call('GET', `${base}/critical-path`))
+    expect(whole.value.end).toBe('2026-10-25')
+    expect(whole.value.chains).toEqual([[later.id]])
+    expect(whole.value.undatedTaskIds).toEqual([undated.id])
+    const slack = Object.fromEntries(whole.value.tasks.map((task) => [task.taskId, task.slackDays]))
+    expect(slack[notes.id]).toBe(22)
+    expect(slack[build.id]).toBe(10)
+
+    const forMilestone = await json<{ value: Result }>(
+      await call('GET', `${base}/critical-path?milestoneId=${milestone.id}`)
+    )
+    expect(forMilestone.value).toMatchObject({
+      milestoneId: milestone.id,
+      end: '2026-10-20',
+      endFrom: 'milestone',
+      chains: [],
+      undatedTaskIds: []
+    })
+    expect(forMilestone.value.tasks.map((task) => [task.taskId, task.slackDays])).toEqual([
+      [design.id, 5],
+      [build.id, 5]
+    ])
+
+    expect((await call('GET', `${base}/critical-path?milestoneId=nope`)).status).toBe(404)
   })
 
   it('lists the tasks that start before a dependency is due, as the Timeline flags them', async () => {

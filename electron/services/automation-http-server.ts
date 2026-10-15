@@ -89,6 +89,7 @@ import {
 } from './planning-deletion'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
+import { criticalPath } from '@shared/planning/critical-path'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
 import { validateAgentRunChoice, validateRunAgainChoice } from './agent-run-model'
 import type { AgentRunChoice } from '@shared/agent-model'
@@ -1467,6 +1468,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/critical-path',
+    description:
+      "Show critical path, as the Timeline does: the chain of open tasks that sets the project's end (the latest due date among open tasks), and how many calendar days every other open dated task can slip. ?milestoneId= measures against that milestone's targetDate (or its latest task's due date when it has none), counting its tasks and everything they wait on. Worked out from the dates as set and the waits-on links (finish to start: a task may start on the day what it waits on is due). A task's span is startDate to targetDate; a targetDate or a startDate alone is one day. Done tasks are left out; open tasks with no dates are listed in undatedTaskIds and not counted. slackDays is negative when a task is already late against the end; critical is slackDays <= 0. chains lists the critical tasks first to last, at most 10 (moreChains is true when more tie). An unknown milestoneId answers 404.",
+    request: 'Optional query ?milestoneId=',
+    response:
+      "{ ok: true, value: { milestoneId: string | null, end: YYYY-MM-DD | null, endFrom: 'milestone' | 'tasks', chains: string[][], moreChains: boolean, tasks: Array<{ taskId, start, end, latestEnd, slackDays, critical }>, undatedTaskIds: string[] } }"
+  },
+  {
+    method: 'GET',
     path: '/blockers',
     description: 'List every open blocker for the project, newest-reported last.',
     response: '{ ok: true, value: PlanningBlockerWithWorkItem[] }'
@@ -2249,6 +2259,20 @@ export class AutomationHttpServer {
           ok: true,
           value: dependencyConflicts(this.projectedWorkItems(project, 'live'))
         })
+      if (req.method === 'GET' && resource === 'critical-path' && !id) {
+        const milestoneId = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get(
+          'milestoneId'
+        )
+        const milestone = milestoneId
+          ? this.planning.listMilestones(project.id).find((item) => item.id === milestoneId)
+          : null
+        if (milestoneId && !milestone)
+          return respondJson(res, 404, { ok: false, error: 'Planning milestone not found' })
+        return respondJson(res, 200, {
+          ok: true,
+          value: criticalPath(this.projectedWorkItems(project, 'live'), milestone ?? null)
+        })
+      }
       if (req.method === 'GET' && resource === 'blockers')
         return respondJson(res, 200, {
           ok: true,
