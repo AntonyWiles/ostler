@@ -1,12 +1,13 @@
 import { dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
 import { openExternalUrl } from '../app/security'
-import { projectIpcHandlers } from './handle-ipc'
+import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   CreateLibraryItemInput,
   ImportLibraryFileInput,
   LibraryAttachedBy,
   LibraryQuery,
+  LibraryTextProgress,
   UpdateLibraryItemInput,
   WatchedProject
 } from '@shared/nexus-api'
@@ -17,6 +18,8 @@ export interface LibraryHandlerDependencies {
   libraryService: LibraryService
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
+  /** The background pass reading files for search (N4.5). */
+  getTextProgress(): LibraryTextProgress | null
 }
 
 /**
@@ -27,7 +30,8 @@ export interface LibraryHandlerDependencies {
 export function registerLibraryHandlers({
   libraryService,
   getMainWindow,
-  getProject
+  getProject,
+  getTextProgress
 }: LibraryHandlerDependencies): void {
   const notifyLibrary = (project: WatchedProject): void => {
     getMainWindow()?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -38,6 +42,7 @@ export function registerLibraryHandlers({
   }
   const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyLibrary)
 
+  handleIpc(IPC_CHANNELS.LIBRARY_TEXT_PROGRESS, () => getTextProgress())
   projectIpc(IPC_CHANNELS.LIBRARY_LIST_ITEMS, (project, query?: LibraryQuery) =>
     libraryService.listItems(project.id, query ?? {})
   )

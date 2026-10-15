@@ -106,6 +106,7 @@ import { registerGithubHandlers } from '../ipc/github-handlers'
 import { BRAND } from '@shared/brand'
 import { ReminderService } from '../services/reminder-service'
 import { LibraryService } from '../services/library-service'
+import { LibraryTextPass } from '../services/library-text-pass'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { projectFolderRef } from '../services/project-files'
@@ -160,6 +161,12 @@ let peopleService!: PeopleService
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
+let libraryTextPass: LibraryTextPass | null = null
+let libraryTextPassTimer: ReturnType<typeof setTimeout> | null = null
+/** Start-up is over this long after the first screen: then the Library's files are read (N4.5). */
+const LIBRARY_TEXT_PASS_DELAY_MS = 30_000
+/** The person counts as busy until the keyboard and mouse have been still this many seconds. */
+const LIBRARY_TEXT_PASS_IDLE_SECONDS = 2
 let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
@@ -279,6 +286,14 @@ function startServices(): void {
   })
   // The start-up update check waits for the first screen too (P10.1).
   void deferredStartup.run('update check', () => updateService.start())
+  // Library files the current text reader has not read, once, in the background (N4.5).
+  void deferredStartup.run('library text', () => {
+    libraryTextPassTimer = setTimeout(() => {
+      libraryTextPassTimer = null
+      void libraryTextPass?.start()
+    }, LIBRARY_TEXT_PASS_DELAY_MS)
+    libraryTextPassTimer.unref?.()
+  })
   deferredStartup.arm()
 
   // What the Inbox holds now is not news; only what arrives after is.
@@ -620,6 +635,9 @@ async function stopServices(): Promise<void> {
   // Must run before harnessHttpServer/database shut down -- it still needs
   // both to record each stopped session's final state.
   await openCodeRunnerService?.stopAll()
+  if (libraryTextPassTimer) clearTimeout(libraryTextPassTimer)
+  libraryTextPassTimer = null
+  await libraryTextPass?.stop()
   fileWatcher.stopAll()
   gitReader.stopAll()
   harnessService.stopAll()
@@ -825,7 +843,8 @@ function registerHandlers(): void {
   registerLibraryHandlers({
     libraryService,
     getMainWindow: () => mainWindow,
-    getProject
+    getProject,
+    getTextProgress: () => libraryTextPass?.progress ?? null
   })
 
   registerSystemHandlers({ configStore, database })
@@ -1336,6 +1355,17 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   // After PlanningService: the library's link tables reference planning_work_items.
   libraryService = new LibraryService(databasePath, dataDir)
+  libraryTextPass = new LibraryTextPass({
+    library: libraryService,
+    isBusy: () => powerMonitor.getSystemIdleTime() < LIBRARY_TEXT_PASS_IDLE_SECONDS,
+    onRead: (projectId) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'library',
+        data: null
+      }),
+    logError: (message, error) => console.error(message, error)
+  })
   taskSplitJobService = new TaskSplitJobService({
     aiPlanningService,
     emitProgress: (job) => {

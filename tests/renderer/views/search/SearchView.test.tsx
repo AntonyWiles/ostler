@@ -37,6 +37,30 @@ const RESULTS: SearchResult[] = [
     snippet: [{ text: 'colour', match: true }],
     workItemId: 't1',
     score: -1
+  },
+  {
+    type: 'library',
+    id: 'l1',
+    projectId: 'alpha',
+    title: 'Venue pack',
+    snippet: [
+      { text: '…the hall in ', match: false },
+      { text: 'colour', match: true },
+      { text: ' holds 240…', match: false }
+    ],
+    workItemId: null,
+    location: { kind: 'page', label: '7' },
+    score: -0.5
+  },
+  {
+    type: 'library',
+    id: 'l2',
+    projectId: 'alpha',
+    title: 'Budget',
+    snippet: [{ text: 'colour', match: true }],
+    workItemId: null,
+    location: { kind: 'sheet', label: 'Costs' },
+    score: -0.4
   }
 ]
 
@@ -85,6 +109,18 @@ describe('SearchView', () => {
       types: undefined,
       limit: 100
     })
+  })
+
+  it("shows a Library file's passage with its page, slide or sheet", async () => {
+    renderSearch('/search?q=colour')
+    const list = await screen.findByRole('listbox', { name: 'Results' })
+    const pdfResult = within(list).getByRole('option', { name: /^Library item: Venue pack/ })
+    expect(pdfResult.querySelector('mark')?.textContent).toBe('colour')
+    expect(pdfResult).toHaveTextContent('page 7')
+    expect(pdfResult.getAttribute('aria-label')).toContain('page 7')
+    expect(within(list).getByRole('option', { name: /^Library item: Budget/ })).toHaveTextContent(
+      'Sheet Costs'
+    )
   })
 
   it('filters by type and project, keeping both in the address', async () => {

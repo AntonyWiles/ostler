@@ -205,6 +205,7 @@
     "everythingStoresStaysComputer": "Everything {{brand}} stores stays on this computer.",
     "deleteOldActivity": "Delete old activity…",
     "databaseSize": "Database size",
+    "readingFilesForSearch": "Reading {{done}} of {{total}} files for search",
     "fileActivityRecords": "File activity records",
     "gitActivityRecords": "Git activity records",
     "aiConversations": "AI conversations",

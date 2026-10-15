@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { AgentStorageUsage, DatabaseStats } from '@shared/nexus-api'
+import type { AgentStorageUsage, DatabaseStats, LibraryTextProgress } from '@shared/nexus-api'
 import { formatBytes } from '../../../utils/format'
 import { Button, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'
@@ -80,11 +80,47 @@ export function DataSection() {
             value={stats?.conversationCount ?? '…'}
           />
         </dl>
+        <LibraryReadingLine />
       </SettingsGroup>
       {features.agents && <AgentStorageGroup />}
       <ImportGroup />
       <BackupsSection config={config} saveConfig={saveConfig} />
     </>
+  )
+}
+
+/** How often the reading line asks how far the background pass has got. */
+const READING_POLL_MS = 2_000
+
+/**
+ * "Reading 12 of 140 files for search" while the background pass reads the
+ * Library's files (N4.5); nothing otherwise.
+ */
+export function LibraryReadingLine() {
+  const [progress, setProgress] = useState<LibraryTextProgress | null>(null)
+
+  useEffect(() => {
+    let live = true
+    const check = async () => {
+      const result = await window.nexusAPI.getLibraryTextProgress()
+      if (live && result.ok) setProgress(result.value)
+    }
+    void check()
+    const timer = window.setInterval(() => void check(), READING_POLL_MS)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  if (!progress) return null
+  return (
+    <p className="nexus-settings-hint" role="status">
+      {t('settings:dataSection.readingFilesForSearch', {
+        done: progress.done,
+        total: progress.total
+      })}
+    </p>
   )
 }
 

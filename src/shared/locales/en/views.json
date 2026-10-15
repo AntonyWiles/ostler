@@ -516,7 +516,10 @@
     "milestones": "Milestones",
     "milestone": "Milestone",
     "goals": "Goals",
-    "goal": "Goal"
+    "goal": "Goal",
+    "page": "page {{label}}",
+    "slide": "Slide {{label}}",
+    "sheet": "Sheet {{label}}"
   },
   "needsYouList": {
     "blockedTask": "Blocked task",
