@@ -225,7 +225,16 @@ function EditDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
         className="dialog-form"
         onSubmit={(event) => void ws.saveDecisionEdit(event)}
       >
-        <DecisionFields value={value} onChange={onChange} workItems={ws.workItems} />
+        <DecisionFields
+          value={value}
+          onChange={onChange}
+          workItems={ws.workItems}
+          writingHelp={
+            ws.editingDecision
+              ? { projectId: ws.editingDecision.projectId, decisionId: ws.editingDecision.id }
+              : undefined
+          }
+        />
       </form>
     </Dialog>
   )

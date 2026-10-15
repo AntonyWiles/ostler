@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
+import { useWritingHelp, WritingHelpLayout } from '../../components/WritingHelp'
 import { useStatusWords } from '../../context/ColumnsContext'
 import { Checkbox, DateField, TextArea, TextField } from '../../ui'
 import './planning-dialogs.css'
@@ -23,12 +25,15 @@ export function DecisionFields({
   value,
   onChange,
   workItems,
-  disabled
+  disabled,
+  writingHelp
 }: {
   value: DecisionDraftFields
   onChange: (patch: Partial<DecisionDraftFields>) => void
   workItems: PlanningWorkItem[]
   disabled?: boolean
+  /** Offers Improve writing on the text fields of a saved decision (N8.2). */
+  writingHelp?: WritingHelpTarget
 }) {
   const statusWords = useStatusWords()
   return (
@@ -49,38 +54,38 @@ export function DecisionFields({
         onChange={(date) => onChange({ date })}
         disabled={disabled}
       />
-      <TextArea
+      <DecisionText
         label={t('tasks:decisionFields.context')}
         hint={t('tasks:decisionFields.problemBackgroundCalledDecision')}
-        rows={3}
         value={value.context}
-        onChange={(event) => onChange({ context: event.target.value })}
+        onText={(text) => onChange({ context: text })}
         disabled={disabled}
+        writingHelp={writingHelp}
       />
-      <TextArea
+      <DecisionText
         label={t('tasks:decisionFields.decision')}
         hint={t('tasks:decisionFields.whatWasChosen')}
-        rows={3}
         value={value.decision}
-        onChange={(event) => onChange({ decision: event.target.value })}
+        onText={(text) => onChange({ decision: text })}
         disabled={disabled}
         required
+        writingHelp={writingHelp}
       />
-      <TextArea
+      <DecisionText
         label={t('tasks:decisionFields.alternatives')}
         hint={t('tasks:decisionFields.otherOptionsWeighed')}
-        rows={3}
         value={value.alternativesConsidered}
-        onChange={(event) => onChange({ alternativesConsidered: event.target.value })}
+        onText={(text) => onChange({ alternativesConsidered: text })}
         disabled={disabled}
+        writingHelp={writingHelp}
       />
-      <TextArea
+      <DecisionText
         label={t('tasks:decisionFields.consequences')}
         hint={t('tasks:decisionFields.whatFollowsBenefitsTrade')}
-        rows={3}
         value={value.consequences}
-        onChange={(event) => onChange({ consequences: event.target.value })}
+        onText={(text) => onChange({ consequences: text })}
         disabled={disabled}
+        writingHelp={writingHelp}
       />
       {workItems.length > 0 && (
         <fieldset className="dialog-checklist__fieldset">
@@ -107,5 +112,57 @@ export function DecisionFields({
         </fieldset>
       )}
     </>
+  )
+}
+
+interface WritingHelpTarget {
+  projectId: string
+  decisionId: string
+}
+
+/** One of a decision's text fields, with Improve writing when `writingHelp` is given. */
+function DecisionText({
+  label,
+  hint,
+  value,
+  onText,
+  disabled,
+  required,
+  writingHelp
+}: {
+  label: string
+  hint: string
+  value: string
+  onText: (text: string) => void
+  disabled?: boolean
+  required?: boolean
+  writingHelp?: WritingHelpTarget
+}) {
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const help = useWritingHelp({
+    projectId: writingHelp?.projectId ?? '',
+    target: { kind: 'decision', decisionId: writingHelp?.decisionId ?? '' },
+    value,
+    onChange: onText,
+    textRef,
+    fieldLabel: label,
+    hidden: !writingHelp || disabled
+  })
+  return (
+    <div className="decision-text">
+      {help.button && <div className="decision-text__actions">{help.button}</div>}
+      <WritingHelpLayout suggestion={help.suggestion}>
+        <TextArea
+          ref={textRef}
+          label={label}
+          hint={hint}
+          rows={3}
+          value={value}
+          onChange={(event) => onText(event.target.value)}
+          disabled={disabled}
+          required={required}
+        />
+      </WritingHelpLayout>
+    </div>
   )
 }

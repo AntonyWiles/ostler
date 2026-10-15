@@ -202,3 +202,15 @@
   flex: 1 1 16rem;
   min-width: 0;
 }
+
+/* A decision text field with Improve writing above it (N8.2). */
+.decision-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.decision-text__actions {
+  display: flex;
+  justify-content: flex-end;
+}

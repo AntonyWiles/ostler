@@ -44,6 +44,7 @@ const { AIPlanningService } = await import('../../electron/services/ai-planning-
 const { TaskReviewService } = await import('../../electron/services/task-review-service')
 const { TaskSplitJobService } = await import('../../electron/services/task-split-job-service')
 const { ProjectAiSettingsService } = await import('../../electron/services/project-ai-settings')
+const { registerWritingHelpHandlers } = await import('../../electron/ipc/writing-help-handlers')
 
 type ChannelKey = keyof typeof IPC_CHANNELS
 const P = 'project-1'
@@ -65,7 +66,12 @@ const GATED: Partial<Record<ChannelKey, unknown[]>> = {
   START_AI_TASK_SPLIT: [P, GOAL, 'master-plan-1'],
   REVIEW_TASK_STATUS: [P, [ITEM]],
   TASK_REVIEW_REFRESH: [P, ITEM],
-  TASK_REVIEW_RESOLVE: ['review-1', ITEM, false]
+  TASK_REVIEW_RESOLVE: ['review-1', ITEM, false],
+  IMPROVE_WRITING: [
+    P,
+    { target: { kind: 'task', workItemId: ITEM }, style: 'clearer', text: 'Hi' }
+  ],
+  SUMMARISE_COMMENTS: [P, ITEM]
 }
 
 /** AI-named channels that send nothing about a project to a model, and why. */
@@ -165,6 +171,7 @@ describe('the AI gate', () => {
     const planningService = stub({
       getGoal: () => ({ id: GOAL, projectId: P, title: 'Goal', outcome: '' }),
       getWorkItem: () => workItem,
+      listComments: () => [],
       listMilestones: () => [
         {
           id: MILESTONE,
@@ -250,6 +257,13 @@ describe('the AI gate', () => {
       harnessService,
       planningService,
       formatPlanningTaskDetails: () => ''
+    })
+    registerWritingHelpHandlers({
+      aiPlanningService,
+      planningService,
+      peopleService: stub({}),
+      getProject,
+      notifyPlanningChanged: () => undefined
     })
   })
 

@@ -422,5 +422,40 @@
     "cloudAddressMustHttps": "{{presetId}}: a cloud address must be https",
     "otherHasNoDefault": "{{presetId}}: Other has no default address"
   },
-  "imagesAsDescriptions": "Images were sent as descriptions: this model can't read images."
+  "imagesAsDescriptions": "Images were sent as descriptions: this model can't read images.",
+  "writingHelp": {
+    "improve": "Improve writing",
+    "improveField": "Improve writing: {{field}}",
+    "improving": "Improving…",
+    "styles": {
+      "clearer": "Clearer",
+      "shorter": "Shorter",
+      "friendlier": "Friendlier",
+      "spelling": "Fix spelling and grammar",
+      "list": "As a list"
+    },
+    "suggestion": "Suggestion: {{style}}",
+    "selectionOnly": "Only the selected text is replaced.",
+    "accept": "Accept",
+    "tryAgain": "Try again",
+    "discard": "Discard",
+    "added": "added:",
+    "removed": "removed:",
+    "linksMissing_one": "The suggestion dropped a link: {{links}}. Check it before you accept.",
+    "linksMissing_other": "The suggestion dropped {{count}} links: {{links}}. Check them before you accept.",
+    "noChange": "{{aiName}} suggests no changes.",
+    "textChanged": "The text changed since you asked. Try again to improve it as it is now.",
+    "tooLong": "This text is too long to send at once: {{aiName}} improves up to {{max}} characters at a time. Select a part and try again."
+  },
+  "commentSummary": {
+    "summarise": "Summarise",
+    "summarising": "Summarising…",
+    "summariseHint": "Ask {{aiName}} for a short summary of these comments",
+    "title": "Summary of comments",
+    "range": "{{count}} comments, {{from}} to {{to}}",
+    "latestOnly": "The latest {{count}} of {{total}} comments, {{from}} to {{to}}",
+    "addAsComment": "Add as a comment",
+    "close": "Close",
+    "added": "Summary added as a comment"
+  }
 }
