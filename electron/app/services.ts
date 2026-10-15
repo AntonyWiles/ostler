@@ -78,6 +78,7 @@ import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handle
 import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
+import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
 import { RescheduleService } from '../services/reschedule-service'
@@ -772,6 +773,7 @@ function registerHandlers(): void {
   })
 
   registerSearchHandlers({ planningService, getProject })
+  registerFindReplaceHandlers({ planningService, getProject })
   registerAskNexusHandlers({
     getConfig: () => configStore.get(),
     planningService,
