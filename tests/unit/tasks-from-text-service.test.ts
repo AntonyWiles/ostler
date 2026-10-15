@@ -113,6 +113,7 @@ describe('AIPlanningService.findTasksFromText', () => {
   it('says the model cannot read pictures, without retrying by description', async () => {
     chat.mockImplementation(() =>
       (async function* () {
+        yield* []
         throw new Error('OpenAI API error: 400 image_url is only supported by vision models')
       })()
     )
