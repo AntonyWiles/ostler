@@ -56,6 +56,10 @@ export interface ImportTaskDraft {
   assigneeName: string | null
   startDate: string | null
   dueDate: string | null
+  /** Hidden until this date (N1.1a). */
+  showFrom?: string | null
+  /** In Someday (N1.1a). */
+  someday?: boolean
   estimate: number | null
   /** Matched to a milestone by name (any case), or created. */
   milestoneName: string | null

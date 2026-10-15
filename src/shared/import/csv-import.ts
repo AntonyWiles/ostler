@@ -65,6 +65,8 @@ export const CSV_FIELDS: readonly CsvField[] = [
   'estimate',
   'milestone',
   'iteration',
+  'showFrom',
+  'someday',
   'checklist',
   'key',
   'parent',
@@ -106,6 +108,12 @@ export const CSV_FIELD_LABELS: Record<CsvField, string> = {
   },
   get iteration() {
     return t('data:csvImport.iteration')
+  },
+  get showFrom() {
+    return t('data:csvImport.showFrom')
+  },
+  get someday() {
+    return t('data:csvImport.someday')
   },
   get checklist() {
     return t('data:csvImport.checklist')
@@ -230,6 +238,8 @@ const HEADER_NAMES: Record<CsvField, string[]> = {
   ],
   milestone: ['milestone', 'sprint', 'fixversion', 'fixversions', 'epic', 'epiclink', 'phase'],
   iteration: ['iteration', 'iterationname', 'cycle'],
+  showFrom: ['showfrom', 'hiddenuntil', 'deferuntil', 'deferdate', 'defer'],
+  someday: ['someday', 'somedaymaybe'],
   checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items'],
   // A plain CSV's structure is mapped by hand; presets name these columns.
   key: [],
@@ -468,7 +478,7 @@ export function analyzeCsv(
           : null
   }
 
-  const dateValues = [columns.start, columns.due].flatMap((column) =>
+  const dateValues = [columns.start, columns.due, columns.showFrom].flatMap((column) =>
     column === null ? [] : body.slice(0, 500).map((row) => row[column] ?? '')
   )
   const dateFormat = options.dateFormat ?? preset?.dateFormat ?? guessDateFormat(dateValues, locale)
@@ -568,7 +578,7 @@ export function analyzeCsv(
       labels = labels.slice(0, LIMITS.labels)
     }
 
-    const date = (field: 'start' | 'due') => {
+    const date = (field: 'start' | 'due' | 'showFrom') => {
       const text = cell(field).trim()
       if (!text) return null
       const parsed = parseImportDate(text, dateFormat)
@@ -581,6 +591,8 @@ export function analyzeCsv(
       warn('start', t('data:csvImport.startAfterDueDate'))
       startDate = null
     }
+    const showFrom = date('showFrom')
+    const someday = !['', 'false', 'no', '0'].includes(cell('someday').trim().toLowerCase())
 
     let estimate: number | null = null
     const estimateValue = parseEstimate(cell('estimate'))
@@ -670,6 +682,8 @@ export function analyzeCsv(
       assigneeName,
       startDate,
       dueDate,
+      ...(showFrom ? { showFrom } : {}),
+      ...(someday ? { someday } : {}),
       estimate,
       milestoneName,
       ...(iterationName ? { iterationName } : {}),

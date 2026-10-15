@@ -166,6 +166,8 @@ interface WorkItemRow {
   iteration_id?: string | null
   resolution?: PlanningResolution | null
   resolution_reason?: string
+  show_from?: string | null
+  someday?: number
 }
 
 interface RecurrenceRow {
@@ -981,6 +983,8 @@ export class PlanningService {
       dependencyIds: this.uniqueIds(input.dependencyIds),
       targetDate: this.targetDate(input.targetDate),
       startDate: this.calendarDate(input.startDate, 'Start date'),
+      showFrom: this.calendarDate(input.showFrom, 'Show from date'),
+      someday: this.flag(input.someday, 'Someday') ?? false,
       assigneeId: this.assigneeId(input.assigneeId),
       estimate: this.estimate(input.estimate),
       checkedCriteria: [],
@@ -1030,8 +1034,8 @@ export class PlanningService {
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
-             import_batch_id, order_key, iteration_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             import_batch_id, order_key, iteration_id, show_from, someday)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1066,7 +1070,9 @@ export class PlanningService {
           item.updatedAt,
           importBatchId,
           item.orderKey,
-          item.iterationId
+          item.iterationId,
+          item.showFrom ?? null,
+          item.someday ? 1 : 0
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(projectId, item.id, fieldValues)
@@ -1260,6 +1266,11 @@ export class PlanningService {
         updates.startDate === undefined
           ? current.startDate
           : this.calendarDate(updates.startDate, 'Start date'),
+      showFrom:
+        updates.showFrom === undefined
+          ? (current.showFrom ?? null)
+          : this.calendarDate(updates.showFrom, 'Show from date'),
+      someday: this.flag(updates.someday, 'Someday') ?? Boolean(current.someday),
       assigneeId:
         updates.assigneeId === undefined ? current.assigneeId : this.assigneeId(updates.assigneeId),
       estimate: updates.estimate === undefined ? current.estimate : this.estimate(updates.estimate),
@@ -1286,7 +1297,7 @@ export class PlanningService {
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
                auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
-               iteration_id = ?
+               iteration_id = ?, show_from = ?, someday = ?
            WHERE id = ?`
         )
         .run(
@@ -1306,6 +1317,8 @@ export class PlanningService {
           item.subtaskPhaseName,
           item.updatedAt,
           item.iterationId,
+          item.showFrom ?? null,
+          item.someday ? 1 : 0,
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
@@ -2372,6 +2385,7 @@ export class PlanningService {
         milestoneId: milestone && milestone.status !== 'complete' ? done.milestoneId : null,
         targetDate: dueDate,
         startDate: done.startDate ? shiftIsoDate(done.startDate, shift) : null,
+        showFrom: done.showFrom ? shiftIsoDate(done.showFrom, shift) : null,
         status: 'backlog'
       },
       actor,
@@ -2804,7 +2818,9 @@ export class PlanningService {
       orderKey: row.order_key ?? '',
       iterationId: row.iteration_id ?? null,
       resolution: row.resolution ?? null,
-      resolutionReason: row.resolution_reason ?? ''
+      resolutionReason: row.resolution_reason ?? '',
+      showFrom: row.show_from ?? null,
+      someday: Boolean(row.someday)
     }
   }
 
@@ -2876,6 +2892,13 @@ export class PlanningService {
   }
 
   /** A calendar day, `YYYY-MM-DD` (`@shared/dates`), or null when empty. */
+  /** A true-or-false field from untrusted input, or undefined when it was not sent. */
+  private flag(value: unknown, label: string): boolean | undefined {
+    if (value === undefined) return undefined
+    if (typeof value !== 'boolean') throw new Refusal(`${label} must be true or false`)
+    return value
+  }
+
   private calendarDate(value: unknown, label: string): string | null {
     if (value === undefined || value === null || value === '') return null
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {

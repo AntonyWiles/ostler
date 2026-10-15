@@ -13,6 +13,7 @@ import {
   type BoardSortDir
 } from '@shared/planning/board'
 import { applyTaskFilters, useTaskView } from '../useTaskFilters'
+import { useHiddenTasks } from '../useHiddenTasks'
 import type { TaskViewSpec } from '../task-view-spec'
 import { usePeople } from '../../context/PeopleContext'
 import { TASK_STATUSES } from '@shared/task-labels'
@@ -89,16 +90,12 @@ export function useBoardInteraction(
   // the cost. The column arrays also stay the same, so cards can skip renders.
   const meId = people.me?.id ?? null
   const { filter: boardFilter, query: boardQuery, hideDone: boardHideDone } = boardView
-  const filteredWorkItems = useMemo(
+  const matchingWorkItems = useMemo(
     () =>
-      sortWorkItems(
-        applyTaskFilters(
-          workItems,
-          { filter: boardFilter, query: boardQuery, hideDone: boardHideDone },
-          { projectedStatus, goalIdForItem, commentCounts, meId, currentIterationId }
-        ),
-        boardSortBy,
-        boardSortDir
+      applyTaskFilters(
+        workItems,
+        { filter: boardFilter, query: boardQuery, hideDone: boardHideDone },
+        { projectedStatus, goalIdForItem, commentCounts, meId, currentIterationId }
       ),
     [
       workItems,
@@ -109,10 +106,15 @@ export function useBoardInteraction(
       goalIdForItem,
       commentCounts,
       meId,
-      currentIterationId,
-      boardSortBy,
-      boardSortDir
+      currentIterationId
     ]
+  )
+  // Someday and shown-later tasks stay off the Board unless asked for (N1.1a).
+  const boardHidden = useHiddenTasks(projectId, 'board', matchingWorkItems)
+  const shownWorkItems = boardHidden.items
+  const filteredWorkItems = useMemo(
+    () => sortWorkItems(shownWorkItems, boardSortBy, boardSortDir),
+    [shownWorkItems, boardSortBy, boardSortDir]
   )
 
   const itemsByStatus = useMemo(
@@ -218,6 +220,8 @@ export function useBoardInteraction(
     boardFiltersActive: boardView.isFiltered,
     clearBoardFilters: boardView.clear,
     filteredWorkItems,
+    /** Hidden tasks the filters matched (N1.1a), and whether they are shown. */
+    boardHidden,
     itemsByStatus
   }
 }

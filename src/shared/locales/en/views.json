@@ -41,6 +41,7 @@
     "goodEvening": "Good evening",
     "dueToday": "Due today",
     "progress": "In progress",
+    "newToday": "New today",
     "couldntChange": "Couldn't change \"{{taskTitle}}\"",
     "overdue": "Overdue"
   },

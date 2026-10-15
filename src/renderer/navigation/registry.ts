@@ -1,6 +1,7 @@
 import { createElement, lazy, useState, type ComponentType } from 'react'
 import {
   Archive,
+  Lightbulb,
   BookOpen,
   Bot,
   CalendarDays,
@@ -415,6 +416,21 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: (ctx: ViewContext) => ctx.agents && ctx.hasFolder,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/AgentsTab'), 'AgentsTab')
+  },
+  {
+    id: 'someday',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.someday.label')
+    },
+    icon: Lightbulb,
+    order: 19,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:views.someday.keywords')
+    },
+    isAvailable: always,
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/SomedayTab'), 'SomedayTab')
   },
   {
     id: 'archive',

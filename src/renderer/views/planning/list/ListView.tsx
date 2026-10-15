@@ -18,6 +18,8 @@ import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { shortcut } from '../../../navigation/shortcuts'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
+import { useHiddenTasks } from '../../../hooks/useHiddenTasks'
+import type { TaskFilter } from '@shared/task-filter'
 import { usePeople } from '../../../context/PeopleContext'
 import { useProjectEstimateUnit } from '../../../context/NexusContext'
 import {
@@ -41,14 +43,18 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  Ban,
   Columns3Cog,
+  Lightbulb,
   List,
   Plus,
   SlidersHorizontal,
+  Undo2,
   X
 } from '../../../ui/icons'
 import { TaskBulkBar } from '../TaskBulkBar'
 import { TaskFilterFields } from '../TaskFilterFields'
+import { HiddenTasksNote } from '../HiddenTasksNote'
 import {
   EDITABLE_COLUMNS,
   LIST_COLUMN_LABELS,
@@ -346,12 +352,19 @@ function estimateTotal(items: readonly PlanningWorkItem[], unit: string): string
 export function ListView({
   ws,
   toolbarEnd,
-  onViewOutput
+  onViewOutput,
+  someday = false
 }: {
   ws: PlanningWorkspace
   toolbarEnd?: ReactNode
   /** What the List shows, for Print and Export to CSV (P6.1). */
   onViewOutput?: (output: ViewOutput | null) => void
+  /**
+   * The Someday view (N1.1a): the List's table with one fixed filter, the
+   * project's Someday tasks, each with Bring back and Won't do. Its own
+   * filters, grouping and quick add are left out.
+   */
+  someday?: boolean
 }) {
   const people = usePeople()
   const announce = useAnnounce()
@@ -392,7 +405,8 @@ export function ListView({
     refocus: setFocusRowId,
     collapsedParents,
     toggleParent: (id) => setCollapsedParents((current) => toggle(current, id)),
-    knownLabels
+    knownLabels,
+    markHidden: !someday
   })
   const fieldColumnsById = fieldListColumns(
     {
@@ -404,7 +418,8 @@ export function ListView({
       refocus: setFocusRowId,
       collapsedParents,
       toggleParent: (id) => setCollapsedParents((current) => toggle(current, id)),
-      knownLabels
+      knownLabels,
+      markHidden: !someday
     },
     ws.fields
   )
@@ -412,9 +427,12 @@ export function ListView({
     ...columnsById,
     ...fieldColumnsById
   }
-  const visibleColumns = settings.columns
-    .filter((column) => column.visible && allColumns[column.id])
-    .map((column) => allColumns[column.id])
+  const visibleColumns = [
+    ...settings.columns
+      .filter((column) => column.visible && allColumns[column.id])
+      .map((column) => allColumns[column.id]),
+    ...(someday ? [somedayActionsColumn(ws)] : [])
+  ]
   const widths = Object.fromEntries(
     settings.columns.flatMap((column) => (column.width ? [[column.id, column.width]] : []))
   )
@@ -431,14 +449,23 @@ export function ListView({
       comparers
     ).map((row) => row.item)
 
-  const filtered = applyTaskFilters(ws.workItems, filters, {
+  const filterSources = {
     projectedStatus: ws.projectedStatus,
     goalIdForItem: ws.goalIdForItem,
     commentCounts: ws.commentCounts,
     meId: people.me?.id ?? null,
     currentIterationId: ws.currentIterationId
-  })
-  const groups = groupTasks(filtered, settings.groupBy, {
+  }
+  const matching = applyTaskFilters(
+    ws.workItems,
+    someday ? { filter: SOMEDAY_FILTER, query: '', hideDone: false } : filters,
+    filterSources
+  )
+  // Someday and shown-later tasks stay off the List unless asked for (N1.1a).
+  const hidden = useHiddenTasks(ws.projectId, 'list', matching)
+  const filtered = someday ? matching : hidden.items
+  const groupBy: ListGroupBy = someday ? 'none' : settings.groupBy
+  const groups = groupTasks(filtered, groupBy, {
     projectedStatus: ws.projectedStatus,
     milestones: ws.milestones,
     people: people.all,
@@ -446,10 +473,11 @@ export function ListView({
     columns: ws.statusWords.columns
   })
   const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
-  const grouped = settings.groupBy !== 'none'
+  const grouped = groupBy !== 'none'
   // Rows are placed by hand only where the order shown is the manual one.
   const manual = settings.sort.length === 0
-  const reorderable = manual && (settings.groupBy === 'none' || settings.groupBy === 'status')
+  const reorderable =
+    !someday && manual && (settings.groupBy === 'none' || settings.groupBy === 'status')
 
   // Every row in the order shown, whatever is collapsed: what an export or a printout holds.
   const output: ViewOutput = {
@@ -494,7 +522,7 @@ export function ListView({
     const rows: DataTableEntry<Row>[] = nestSubtasks(group.items, order, collapsedParents).map(
       (row) => ({ kind: 'row', id: row.item.id, row, label: row.item.title })
     )
-    const prefill = group.quickAdd
+    const prefill = someday ? null : group.quickAdd
     const addKey = `add:${group.key}`
     const addLabel = grouped
       ? t('views:listView.addTask', { groupLabel: group.label })
@@ -623,7 +651,13 @@ export function ListView({
   }
 
   const toolbar =
-    selectedIds.length > 0 ? (
+    someday && selectedIds.length === 0 ? (
+      <Toolbar label={t('tasks:someday.viewTitle')} className="task-toolbar">
+        <span className="task-toolbar__count" aria-live="polite">
+          {t('tasks:someday.viewCount', { count: filtered.length })}
+        </span>
+      </Toolbar>
+    ) : selectedIds.length > 0 ? (
       <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
     ) : (
       <Toolbar
@@ -637,6 +671,7 @@ export function ListView({
                 workItemCount: ws.workItems.length
               })}
             </span>
+            <HiddenTasksNote hidden={hidden} />
             <ColumnPicker
               settings={settings}
               fields={ws.fields}
@@ -681,6 +716,14 @@ export function ListView({
             {t('views:listView.newTask')}
           </Button>
         }
+      />
+    )
+  } else if (someday && filtered.length === 0) {
+    body = (
+      <EmptyState
+        icon={Lightbulb}
+        title={t('tasks:someday.viewEmptyTitle')}
+        description={t('tasks:someday.viewEmptyBody')}
       />
     )
   } else if (filtered.length === 0 && !grouped) {
@@ -746,4 +789,49 @@ export function ListView({
       {body}
     </div>
   )
+}
+
+/** The Someday view's one fixed filter (N1.1a), through the one `matchesFilter`. */
+const SOMEDAY_FILTER: TaskFilter = {
+  match: 'all',
+  conditions: [{ field: 'someday', op: 'is', value: true }]
+}
+
+/** The Someday view's last column: Bring back and Won't do (N1.2) for each task. */
+function somedayActionsColumn(ws: PlanningWorkspace) {
+  return {
+    id: 'somedayActions',
+    header: t('tasks:someday.actions'),
+    width: 220,
+    cell: (row: Row) => (
+      <span className="list-cell__actions">
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Undo2}
+          disabled={ws.busy}
+          aria-label={t('tasks:someday.bringBackTask', { title: row.item.title })}
+          onClick={(event) => {
+            event.stopPropagation()
+            void ws.setSomeday([row.item], false)
+          }}
+        >
+          {t('tasks:someday.bringBack')}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Ban}
+          disabled={ws.busy || ws.wontDoBlocker(row.item) !== null}
+          aria-label={t('tasks:someday.wontDoTask', { title: row.item.title })}
+          onClick={(event) => {
+            event.stopPropagation()
+            ws.openWontDo([row.item])
+          }}
+        >
+          {t('tasks:wontDo.mark')}
+        </Button>
+      </span>
+    )
+  }
 }

@@ -1089,6 +1089,13 @@
       "set": "{{who}} set the due date to {{date}}",
       "changed": "{{who}} changed the due date from {{from}} to {{to}}"
     },
+    "showFrom": {
+      "removed": "{{who}} removed the show-from date",
+      "set": "{{who}} hid the task until {{date}}",
+      "changed": "{{who}} changed the show-from date from {{from}} to {{to}}"
+    },
+    "movedToSomeday": "{{who}} moved the task to Someday",
+    "broughtBackFromSomeday": "{{who}} brought the task back from Someday",
     "and_comment": "{{addText}} and {{removeText}} are the change phrases below, such as “added the label urgent” and “removed 2 labels”.",
     "actorDid": "{{who}} {{change}}",
     "actorDid_comment": "{{who}} is a person or agent; {{change}} is a change phrase such as “added the label urgent”.",
@@ -1204,6 +1211,10 @@
     "ordinalDay_comment": "An ordinal day of the month, with the language's ordinal plural forms (Intl.PluralRules, type ordinal)."
   },
   "taskFilter": {
+    "showFrom": "Show from",
+    "someday": "Someday",
+    "hiddenNow": "hidden",
+    "shownNow": "shown",
     "resolution": "Resolution",
     "wontDo": "won’t do",
     "before": "is before",
@@ -1569,5 +1580,41 @@
     "changedMeanwhile_other": "{{count}} tasks changed meanwhile and were left as they were.",
     "couldntMove": "Couldn’t move the tasks that wait on it",
     "couldntUndo": "Couldn’t put the old dates back"
+  },
+  "someday": {
+    "moveTo": "Move to Someday",
+    "moveToHint": "Park it for one day, maybe. It leaves Today, the Board and the List.",
+    "bringBack": "Bring back",
+    "moved": "Moved “{{title}}” to Someday",
+    "movedTasks_one": "Moved {{count}} task to Someday",
+    "movedTasks_other": "Moved {{count}} tasks to Someday",
+    "broughtBack": "Brought “{{title}}” back",
+    "broughtBackTasks_one": "Brought {{count}} task back",
+    "broughtBackTasks_other": "Brought {{count}} tasks back",
+    "couldntChange": "Couldn’t change the task. Try again.",
+    "badge": "Someday",
+    "inSomeday": "This task is in Someday. It stays out of Today, the Board and the List until you bring it back.",
+    "hiddenLater_one": "{{count}} hidden until later",
+    "hiddenLater_other": "{{count}} hidden until later",
+    "inSomedayCount_one": "{{count}} in Someday",
+    "inSomedayCount_other": "{{count}} in Someday",
+    "showHidden": "Show them",
+    "hideHidden": "Hide them",
+    "hiddenUntil": "Hidden until {{date}}",
+    "fromDate": "From {{date}}",
+    "showFrom": "Show from",
+    "showFromHint": "Until this day the task stays out of Today, the Board and the List.",
+    "viewTitle": "Someday",
+    "viewEmptyTitle": "Nothing in Someday",
+    "viewEmptyBody": "Tasks you move to Someday wait here until you bring them back or close them as won’t do.",
+    "viewCount_one": "{{count}} task in Someday",
+    "viewCount_other": "{{count}} tasks in Someday",
+    "actions": "Actions",
+    "bringBackTask": "Bring back “{{title}}”",
+    "wontDoTask": "Won’t do: “{{title}}”",
+    "queueHiddenTitle": "Queue “{{title}}” for an agent?",
+    "queueBringBackSomeday": "Bring it back from Someday and queue it now?",
+    "queueBringBackLater": "Clear its show-from date and queue it now?",
+    "queueBringBack": "Bring back and queue"
   }
 }

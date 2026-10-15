@@ -45,6 +45,8 @@ import { CardGithubLinks } from '../../github/CardGithubLinks'
 import { fieldValueText, hasFieldValue } from '@shared/planning/custom-fields'
 import './PlanningCard.css'
 import { t } from '@shared/i18n'
+import { hiddenReason } from '@shared/planning/show-from'
+import { formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { formatDateTime, formatList } from '@shared/format'
 
 const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
@@ -108,6 +110,8 @@ export function PlanningCard({
   const features = useFeatures()
   const status = ws.projectedStatus(item)
   const changedAt = ws.lastStatusChangeAt.get(item.id) ?? item.createdAt
+  // Shown only when the Board shows hidden tasks (N1.1a): greyed, and said in words.
+  const hidden = hiddenReason(item, todayIsoDate())
   const now = Date.now()
   const aged = isAgedInColumn(changedAt, now)
   const unmet = ws.unmetDependencies(item)
@@ -236,7 +240,8 @@ export function PlanningCard({
     dragging && 'is-dragging',
     focused && 'nexus-planning-card--focused is-cursor',
     selected && 'is-selected',
-    selecting && 'is-selecting'
+    selecting && 'is-selecting',
+    hidden && 'is-hidden-now'
   ]
     .filter(Boolean)
     .join(' ')
@@ -317,6 +322,13 @@ export function PlanningCard({
         </div>
 
         <div className="task-card__meta">
+          {hidden && (
+            <Badge className="task-card__hidden">
+              {hidden.kind === 'someday'
+                ? t('tasks:someday.badge')
+                : t('tasks:someday.fromDate', { date: formatIsoDateShort(hidden.showFrom) })}
+            </Badge>
+          )}
           {item.priority !== 'medium' && <PriorityIcon priority={item.priority} />}
           {due && (
             <span className={`task-card__due is-${due.tone}`} title={rangeTitle ?? due.title}>

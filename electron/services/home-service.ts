@@ -13,6 +13,7 @@ import type {
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
 import { matchesFilter, type FilterableTask, type TaskFilter } from '@shared/task-filter'
+import { isNewToday } from '@shared/planning/show-from'
 import { queryAssignedTasks, queryWorkloadTasks } from './assigned-tasks'
 
 /** What agents want from the person in one project, read from the harness. */
@@ -46,13 +47,16 @@ interface HomeTaskRow {
   created_at: number
   updated_at: number
   linked_harness_task_id: string | null
+  show_from: string | null
+  someday: number
 }
 
 /**
  * Home's lists as filters (P5.7), through the one `matchesFilter` every view
- * and the automation API use. Today: overdue, due today or in progress,
- * assigned to Me or to nobody. Upcoming: due in the next seven days and
- * assigned to Me.
+ * and the automation API use. Today: overdue, due today, in progress or shown
+ * from today, assigned to Me or to nobody. Upcoming: due in the next seven
+ * days and assigned to Me. Both leave out hidden tasks (N1.1a): in Someday,
+ * or shown from a later day.
  */
 export const HOME_TODAY_FILTERS: readonly TaskFilter[] = [
   {
@@ -60,17 +64,20 @@ export const HOME_TODAY_FILTERS: readonly TaskFilter[] = [
     conditions: [
       { field: 'due', op: 'is', value: 'overdue' },
       { field: 'due', op: 'is', value: 'today' },
-      { field: 'status', op: 'is', value: ['active'] }
+      { field: 'status', op: 'is', value: ['active'] },
+      { field: 'showFrom', op: 'is', value: 'today' }
     ]
   },
-  { match: 'all', conditions: [{ field: 'assignee', op: 'is', value: ['me', 'nobody'] }] }
+  { match: 'all', conditions: [{ field: 'assignee', op: 'is', value: ['me', 'nobody'] }] },
+  { match: 'all', conditions: [{ field: 'showFrom', op: 'is', value: 'shown' }] }
 ]
 
 export const HOME_UPCOMING_FILTER: TaskFilter = {
   match: 'all',
   conditions: [
     { field: 'assignee', op: 'is', value: ['me'] },
-    { field: 'due', op: 'is', value: 'next7Days' }
+    { field: 'due', op: 'is', value: 'next7Days' },
+    { field: 'showFrom', op: 'is', value: 'shown' }
   ]
 }
 
@@ -91,7 +98,9 @@ function filterable(row: HomeTaskRow): FilterableTask {
     assigneeId: row.assignee_id,
     estimate: row.estimate,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
+    showFrom: row.show_from,
+    someday: Boolean(row.someday)
   }
 }
 
@@ -117,7 +126,7 @@ export class HomeService {
   }
 
   /**
-   * Today: overdue, due today and in progress, assigned to Me, or to nobody.
+   * Today: overdue, due today, in progress and shown from today, assigned to Me, or to nobody.
    * Upcoming: due in the next seven days and assigned to Me (an unassigned
    * task is not counted as mine there). Done, archived and deleted tasks are
    * left out. `today` is the renderer's local date, so Home and its clock agree.
@@ -132,15 +141,18 @@ export class HomeService {
     const rows = this.deps.db
       .prepare(
         `SELECT id, project_id, title, status, priority, target_date, start_date, assignee_id,
-                milestone_id, estimate, created_at, updated_at, linked_harness_task_id
+                milestone_id, estimate, created_at, updated_at, linked_harness_task_id,
+                show_from, someday
          FROM planning_work_items
          WHERE project_id IN (${projects.map(() => '?').join(', ')})
-           AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done'
-           AND (status = 'active' OR (target_date IS NOT NULL AND target_date <= ?))`
+           AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done' AND someday = 0
+           AND (status = 'active' OR (target_date IS NOT NULL AND target_date <= ?)
+                OR show_from = ?)`
       )
       .all(
         ...projects.map((project) => project.id),
-        shiftIsoDate(today, UPCOMING_DAYS)
+        shiftIsoDate(today, UPCOMING_DAYS),
+        today
       ) as HomeTaskRow[]
 
     const todayTasks: HomeTask[] = []
@@ -151,13 +163,19 @@ export class HomeService {
       const due = row.target_date
       if (HOME_TODAY_FILTERS.every((filter) => matchesFilter(candidate, filter, context))) {
         const reason =
-          due !== null && due < today ? 'overdue' : due === today ? 'today' : 'in-progress'
+          due !== null && due < today
+            ? 'overdue'
+            : due === today
+              ? 'today'
+              : isNewToday(candidate, today)
+                ? 'new-today'
+                : 'in-progress'
         todayTasks.push({ ...task, reason })
       } else if (due !== null && matchesFilter(candidate, HOME_UPCOMING_FILTER, context)) {
         upcoming.set(due, [...(upcoming.get(due) ?? []), task])
       }
     }
-    const reasonOrder = { overdue: 0, today: 1, 'in-progress': 2 }
+    const reasonOrder = { overdue: 0, today: 1, 'new-today': 2, 'in-progress': 3 }
     todayTasks.sort(
       (a, b) =>
         reasonOrder[a.reason!] - reasonOrder[b.reason!] ||

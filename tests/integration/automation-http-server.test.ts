@@ -1411,6 +1411,44 @@ describe('automation-http-server.ts task queue routes', () => {
     )
   })
 
+  it('creates, updates and filters tasks by showFrom and someday (N1.1a)', async () => {
+    const base = `/automation/${project.id}/work-items`
+    const created = await call('POST', base, { title: 'Renew', showFrom: '2999-03-01' })
+    expect(created.status).toBe(200)
+    const renew = (
+      await json<{ value: { id: string; showFrom: string; someday: boolean } }>(created)
+    ).value
+    expect(renew).toMatchObject({ showFrom: '2999-03-01', someday: false })
+
+    const idea = (
+      await json<{ value: { id: string } }>(await call('POST', base, { title: 'Cello' }))
+    ).value
+    const parked = await call('PATCH', `${base}/${idea.id}`, { someday: true })
+    expect((await json<{ value: { someday: boolean } }>(parked)).value.someday).toBe(true)
+    expect((await call('PATCH', `${base}/${idea.id}`, { someday: 'yes' })).status).toBe(400)
+    const shown = (
+      await json<{ value: { id: string } }>(await call('POST', base, { title: 'Now' }))
+    ).value
+
+    const list = async (conditions: unknown[]) =>
+      (
+        await json<{ value: Array<{ id: string }> }>(
+          await call('GET', `${base}?filter=${encodeURIComponent(JSON.stringify({ conditions }))}`)
+        )
+      ).value
+        .map((entry) => entry.id)
+        .filter((id) => [renew.id, idea.id, shown.id].includes(id))
+        .sort()
+    expect(await list([{ field: 'showFrom', op: 'is', value: 'hidden' }])).toEqual(
+      [renew.id, idea.id].sort()
+    )
+    expect(await list([{ field: 'showFrom', op: 'is', value: 'shown' }])).toEqual([shown.id])
+    expect(await list([{ field: 'someday', op: 'is', value: true }])).toEqual([idea.id])
+    expect(await list([{ field: 'showFrom', op: 'after', value: '2999-01-01' }])).toEqual([
+      renew.id
+    ])
+  })
+
   it('closes a task as won’t do, refuses what it must, and reopens it (N1.2)', async () => {
     const base = `/automation/${project.id}/work-items`
     const item = planning.createWorkItem(

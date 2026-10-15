@@ -1,5 +1,5 @@
 import type { FocusEvent } from 'react'
-import { compareIsoDates } from '@shared/dates'
+import { compareIsoDates, formatIsoDate, todayIsoDate } from '@shared/dates'
 import { MAX_ESTIMATE } from '@shared/nexus-api'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
@@ -31,6 +31,39 @@ export function TaskStartDateField({
       value={value}
       onChange={onChange}
       due={false}
+      error={saveError}
+      {...focus}
+    />
+  )
+}
+
+/**
+ * The show-from date (N1.1a): until this day the task stays out of Today,
+ * Upcoming, My work, the Board and the List. A future date says so.
+ */
+export function TaskShowFromField({
+  value,
+  onChange,
+  saveError,
+  ...focus
+}: {
+  value: string
+  onChange: (value: string) => void
+} & SaveFieldProps) {
+  const later = value !== '' && value > todayIsoDate()
+  return (
+    <DateField
+      label={t('tasks:someday.showFrom')}
+      value={value}
+      onChange={onChange}
+      due={false}
+      hint={
+        later
+          ? t('tasks:someday.hiddenUntil', {
+              date: formatIsoDate(value, { day: 'numeric', month: 'long' })
+            })
+          : t('tasks:someday.showFromHint')
+      }
       error={saveError}
       {...focus}
     />

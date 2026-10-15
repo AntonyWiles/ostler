@@ -99,7 +99,7 @@ function removed(from: unknown, to: unknown): string[] {
 /** A start or due date set, changed or removed: `field` picks the sentences. */
 function dateChange(
   who: string,
-  field: 'startDate' | 'dueDate',
+  field: 'startDate' | 'dueDate' | 'showFrom',
   from: unknown,
   to: unknown
 ): string {
@@ -183,6 +183,12 @@ function changeSummary(
       return dateChange(who, 'startDate', from, to)
     case 'dueDate':
       return dateChange(who, 'dueDate', from, to)
+    case 'showFrom':
+      return dateChange(who, 'showFrom', from, to)
+    case 'someday':
+      return to === true
+        ? t('tasks:activitySummary.movedToSomeday', { who })
+        : t('tasks:activitySummary.broughtBackFromSomeday', { who })
     case 'estimate': {
       if (typeof to !== 'number') return t('tasks:activitySummary.removedEstimate', { who })
       if (typeof from !== 'number') return t('tasks:activitySummary.setEstimate', { who, to })

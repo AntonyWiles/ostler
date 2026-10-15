@@ -9,12 +9,14 @@ import {
   Copy,
   Eye,
   Flag,
+  Lightbulb,
   PanelRightOpen,
   Play,
   Sparkles,
   Square,
   Timer,
-  Trash2
+  Trash2,
+  Undo2
 } from '../../ui/icons'
 import type { TimerApi } from '../../time/TimerProvider'
 import { t } from '@shared/i18n'
@@ -151,6 +153,21 @@ export function taskMenuItems(
     },
     ...(agentItems.length > 0 ? [{ type: 'separator' as const }, ...agentItems] : []),
     { type: 'separator' },
+    // Someday (N1.1a): a flag, not a status, with undo in its toast.
+    item.someday
+      ? {
+          label: t('tasks:someday.bringBack'),
+          icon: Undo2,
+          disabled: ws.busy,
+          onSelect: () => void ws.setSomeday([item], false)
+        }
+      : {
+          label: t('tasks:someday.moveTo'),
+          icon: Lightbulb,
+          disabled: ws.busy,
+          hint: t('tasks:someday.moveToHint'),
+          onSelect: () => void ws.setSomeday([item], true)
+        },
     {
       label: t('tasks:taskMenu.archive'),
       icon: Archive,

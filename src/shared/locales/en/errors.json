@@ -75,6 +75,10 @@
   "security": {
     "onlyHttpHttpsLinks": "Only http and https links can be opened"
   },
+  "showFrom": {
+    "inSomeday": "Bring it back from Someday first",
+    "hiddenUntil": "It is hidden until {{date}}"
+  },
   "planningService": {
     "placementNeedsOneAnchor": "Say where the task goes: one of beforeId, afterId or position",
     "placementAnchorInvalid": "beforeId and afterId must be another task of this project",

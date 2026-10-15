@@ -16,6 +16,7 @@ import { myWorkPath, projectPath, taskPath } from '../../navigation/paths'
 import { PortfolioView } from '../planning/PortfolioView'
 import {
   Avatar,
+  Badge,
   Button,
   EmptyState,
   IconButton,
@@ -250,6 +251,9 @@ const REASON_TEXT: Record<NonNullable<HomeTask['reason']>, string> = {
   get today() {
     return t('views:homeView.dueToday')
   },
+  get 'new-today'() {
+    return t('views:homeView.newToday')
+  },
   get 'in-progress'() {
     return t('views:homeView.progress')
   }
@@ -327,7 +331,12 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
                 />
                 {task.projectName}
               </span>
-              {task.reason === 'in-progress' && !due ? (
+              {task.reason === 'new-today' && (
+                <Badge tone="accent">{REASON_TEXT['new-today']}</Badge>
+              )}
+              {(task.reason === 'in-progress' || task.reason === 'new-today') &&
+              !due &&
+              task.status === 'active' ? (
                 <span>{REASON_TEXT['in-progress']}</span>
               ) : due ? (
                 <span className={task.reason === 'overdue' ? 'is-overdue' : undefined}>{due}</span>

@@ -116,6 +116,29 @@ describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
     return dispatcherService.evaluate(project.id)
   }
 
+  it('auto-queue skips tasks in Someday and tasks shown from a later day (N1.1a)', async () => {
+    const queued: string[] = []
+    const dispatcher = new DispatcherService(
+      harnessService,
+      openCodeRunnerService,
+      planningService,
+      configStore,
+      () => {},
+      (_project, workItemId) => queued.push(workItemId)
+    )
+    const human = { kind: 'human' as const }
+    const ready = (title: string, extra: object = {}) =>
+      planningService.createWorkItem(project.id, { title, status: 'ready', ...extra }, human)
+    const shown = ready('Shown')
+    ready('In Someday', { someday: true })
+    ready('Later', { showFrom: '2999-01-01' })
+    const past = ready('Shown since 2020', { showFrom: '2020-01-01' })
+
+    await dispatcher.evaluate(project.id)
+
+    expect(queued.sort()).toEqual([shown.id, past.id].sort())
+  })
+
   it('defaults to disabled (off) and concurrency 0 for every project', () => {
     const config = configStore.getProjectAutoDispatchConfig(project.id)
     expect(config.enabled).toBe(false)

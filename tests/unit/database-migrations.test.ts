@@ -794,6 +794,29 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('adds show_from and someday to a version 19 database, every task shown (N1.1a)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 19))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'backlog', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(19)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT title, show_from, someday FROM planning_work_items').all()).toEqual(
+        [{ title: 'Kept', show_from: null, someday: 0 }]
+      )
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

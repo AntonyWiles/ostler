@@ -700,6 +700,45 @@ export function useWorkItemActions(
     toast({ title: t('tasks:wontDo.reopened', { title: item.title }) })
   }
 
+  /**
+   * Move to Someday and Bring back (N1.1a), for one task or a bulk selection:
+   * one update per task through the same service as every edit, then one
+   * toast whose undo puts each task back as it was.
+   */
+  const setSomeday = async (items: PlanningWorkItem[], someday: boolean) => {
+    const changing = items.filter((item) => Boolean(item.someday) !== someday)
+    if (changing.length === 0) return
+    const changed: PlanningWorkItem[] = []
+    await runBusy(t('tasks:someday.couldntChange'), async () => {
+      const failed: string[] = []
+      for (const item of changing) {
+        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { someday })
+        if (result.ok) {
+          changed.push(item)
+          replaceItem(result.value)
+        } else failed.push(`${item.title}: ${result.error}`)
+      }
+      if (failed.length > 0) setError(failed.join('; '))
+    })
+    if (changed.length === 0) return
+    const message =
+      changed.length === 1
+        ? t(someday ? 'tasks:someday.moved' : 'tasks:someday.broughtBack', {
+            title: changed[0].title
+          })
+        : t(someday ? 'tasks:someday.movedTasks' : 'tasks:someday.broughtBackTasks', {
+            count: changed.length
+          })
+    toastUndo(message, async () => {
+      for (const item of changed) {
+        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
+          someday: !someday
+        })
+        if (result.ok) replaceItem(result.value)
+      }
+    })
+  }
+
   const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
     await runBusy(t('tasks:useWorkItemActions.couldntAssignMilestoneTry'), async () => {
       const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
@@ -729,6 +768,7 @@ export function useWorkItemActions(
     wontDoBlocker,
     closeAsWontDo,
     reopenWorkItem,
+    setSomeday,
     assignWorkItemMilestone,
     internal: { moveLinkedWorkItem, moveWorkItemToMilestone }
   }

@@ -185,6 +185,10 @@ export interface PackageTask {
   resolution?: PlanningResolution
   /** Why it was closed as won't do; left out when there is no reason. */
   resolutionReason?: string
+  /** Hidden until this date (N1.1a); left out when none. */
+  showFrom?: PackageDate
+  /** In Someday (N1.1a); left out when not. */
+  someday?: boolean
 }
 
 /**
@@ -554,7 +558,9 @@ function parseTask(value: unknown, path: string): PackageTask {
       'fieldValues',
       'iterationRef',
       'resolution',
-      'resolutionReason'
+      'resolutionReason',
+      'showFrom',
+      'someday'
     ]
   )
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
@@ -602,6 +608,7 @@ function parseTask(value: unknown, path: string): PackageTask {
     ],
     recurrence: parseRecurrence(input.recurrence, `${path}.recurrence`),
     ...parseResolution(input, path),
+    ...parseShowFrom(input, path),
     ...(input.iterationRef === undefined || input.iterationRef === null
       ? {}
       : { iterationRef: ref(input.iterationRef, `${path}.iterationRef`) }),
@@ -617,6 +624,20 @@ function parseTask(value: unknown, path: string): PackageTask {
 }
 
 const ITERATION_STATUSES: PlanningIterationStatus[] = ['planned', 'active', 'finished']
+
+/** A task's show-from date and Someday flag (N1.1a), each left out when not set. */
+function parseShowFrom(
+  input: Record<string, unknown>,
+  path: string
+): Pick<PackageTask, 'showFrom' | 'someday'> {
+  const showFrom = date(input.showFrom, `${path}.showFrom`)
+  if (input.someday !== undefined && input.someday !== null && typeof input.someday !== 'boolean')
+    fail(t('data:projectPackage.somedayMustTrueFalse', { path }))
+  return {
+    ...(showFrom !== null ? { showFrom } : {}),
+    ...(input.someday === true ? { someday: true } : {})
+  }
+}
 
 /** A task's won't-do mark and reason (N1.2), or nothing for an open task. */
 function parseResolution(
