@@ -24,6 +24,7 @@ import {
   Skeleton,
   useToast
 } from '../../ui'
+import { useMoveDependents } from '../move-dependents/MoveDependentsProvider'
 import './RescheduleDialog.css'
 
 export interface RescheduleDialogProps {
@@ -64,6 +65,7 @@ function RescheduleDialogBody({
   const today = useToday()
   const { projects } = useNexus()
   const { toast, toastUndo } = useToast()
+  const { offer: offerMoveDependents } = useMoveDependents()
   const [mode, setMode] = useState<RescheduleMode>('tomorrow')
   const [date, setDate] = useState(() => shiftIsoDate(today, 7))
   const [days, setDays] = useState<number | null>(DEFAULT_SPREAD_DAYS)
@@ -126,6 +128,8 @@ function RescheduleDialogBody({
       },
       skipped.length > 0 ? t('views:reschedule.skipped', { count: skipped.length }) : undefined
     )
+    // Tasks that wait on the moved ones and now start too early (N7.1).
+    void offerMoveDependents(changed, onChanged)
   }
 
   const toggle = (id: string, include: boolean) =>

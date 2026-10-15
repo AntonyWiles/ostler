@@ -279,11 +279,15 @@ function attachWarnings(
   }
 }
 
-/** One task's dates as the apply call takes them: from what the preview saw, to the new ones. */
+/**
+ * One task's dates as the apply call takes them: from what the preview saw,
+ * to the new ones. A due date may be null for bulk edit's Clear due date
+ * (N7.1); a reschedule plan always has both.
+ */
 export interface RescheduleChange {
   id: string
-  fromDue: string
-  toDue: string
+  fromDue: string | null
+  toDue: string | null
   fromStart: string | null
   toStart: string | null
 }

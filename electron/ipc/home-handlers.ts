@@ -19,6 +19,7 @@ import type { InboxService } from '../services/inbox-service'
 import type { PlanningService } from '../services/planning-service'
 import type { RescheduleService } from '../services/reschedule-service'
 import {
+  dependentMoves,
   rescheduleChanges,
   rescheduleOptions,
   type RescheduleRequest
@@ -179,6 +180,9 @@ export function registerHomeHandlers({
     notifyHomeChanged()
     return result
   })
+  handleIpc(IPC_CHANNELS.PREVIEW_MOVE_DEPENDENTS, async (_event, moves: unknown) =>
+    rescheduleService.planDependents(dependentMoves(moves))
+  )
   handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
   handleIpc(IPC_CHANNELS.GET_BRIEFING, async (_event, since: unknown) =>
     briefingService.build({ since: briefingTime(since), until: Date.now() })

@@ -158,4 +158,80 @@ describe('RescheduleService (N1.3)', () => {
     expect(result.skipped).toMatchObject([{ id: other.id, reason: 'missing' }])
     expect(planning.getWorkItem(other.id).targetDate).toBe('2026-10-01')
   })
+
+  describe('move what waits on it (N7.1)', () => {
+    // Monday 12 to Friday 16 October 2026.
+    const chain = () => {
+      const a = add('p1', 'A', { targetDate: '2026-10-12' })
+      const b = add('p1', 'B', { targetDate: '2026-10-13', dependencyIds: [a.id] })
+      const c = add('p1', 'C', { targetDate: '2026-10-14', dependencyIds: [b.id] })
+      const done = add('p1', 'Done', {
+        targetDate: '2026-10-13',
+        dependencyIds: [a.id],
+        status: 'done'
+      })
+      return { a, b, c, done }
+    }
+    const moveA = (id: string) => ({
+      id,
+      fromDue: '2026-10-12',
+      toDue: '2026-10-14',
+      fromStart: null,
+      toStart: null
+    })
+
+    it("plans from the project's tasks on Me's working days, changing nothing", () => {
+      const { a, b, c, done } = chain()
+      people.update(meId, { workingDays: [1, 2, 3, 4, 5, 6] })
+      planning.updateWorkItem(a.id, { targetDate: '2026-10-14' }, human)
+      const plan = service().planDependents([moveA(a.id)])
+      expect(plan.entries.map((entry) => [entry.title, entry.toDue])).toEqual([
+        ['B', '2026-10-15'],
+        ['C', '2026-10-16']
+      ])
+      expect(plan.skipped).toEqual([{ id: done.id, title: 'Done', reason: 'done' }])
+      expect(planning.getWorkItem(b.id).targetDate).toBe('2026-10-13')
+      expect(planning.getWorkItem(c.id).targetDate).toBe('2026-10-14')
+    })
+
+    it('applies in one transaction, undo restores all, and a changed task is skipped', () => {
+      const { a, b, c } = chain()
+      planning.updateWorkItem(a.id, { targetDate: '2026-10-14' }, human)
+      const plan = service().planDependents([moveA(a.id)])
+      // C changes after the preview: it is left as it is.
+      planning.updateWorkItem(c.id, { targetDate: '2026-10-20' }, human)
+      const result = service().apply(plan.entries, human)
+      expect(result.changed.map((change) => change.id)).toEqual([b.id])
+      expect(result.skipped).toMatchObject([{ id: c.id, reason: 'changed' }])
+      expect(planning.getWorkItem(b.id).targetDate).toBe('2026-10-15')
+      service().apply(undoChanges(result.changed), human)
+      expect(planning.getWorkItem(b.id).targetDate).toBe('2026-10-13')
+    })
+
+    it('moves everything or nothing (moveDependents)', () => {
+      const { a, b, c } = chain()
+      planning.updateWorkItem(a.id, { targetDate: '2026-10-14' }, human)
+      const moved = service().moveDependents([moveA(a.id)], human, 'p1')
+      expect(moved.changed.map((change) => change.id)).toEqual([b.id, c.id])
+      expect(moved.left).toMatchObject([{ title: 'Done', reason: 'done' }])
+      expect(planning.getWorkItem(c.id).targetDate).toBe('2026-10-16')
+      // Inside a transaction that fails later, nothing stays moved.
+      planning.updateWorkItem(a.id, { targetDate: '2026-10-20' }, human)
+      expect(() =>
+        planning.runInTransaction(() => {
+          service().moveDependents(
+            [{ ...moveA(a.id), fromDue: '2026-10-14', toDue: '2026-10-20' }],
+            human
+          )
+          throw new Error('later step failed')
+        })
+      ).toThrow('later step failed')
+      expect(planning.getWorkItem(c.id).targetDate).toBe('2026-10-16')
+    })
+
+    it("refuses another project's task when kept to one project", () => {
+      const other = add('p2', 'Other', { targetDate: '2026-10-12' })
+      expect(() => service().planDependents([moveA(other.id)], 'p1')).toThrow(/not found/)
+    })
+  })
 })

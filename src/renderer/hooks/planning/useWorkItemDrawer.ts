@@ -19,6 +19,10 @@ import {
   type SubtaskPhase
 } from './drawer-saves'
 import { t } from '@shared/i18n'
+import {
+  taskDateMove,
+  useMoveDependents
+} from '../../components/move-dependents/MoveDependentsProvider'
 
 /**
  * The work item drawer: which item is open, its fields, and the AI "improve"
@@ -37,6 +41,7 @@ export function useWorkItemDrawer(
   const { workItems, loadPlanning } = records
   const { setWorkItems } = records.internal
   const noticeRepeat = useRepeatNotice(loadPlanning)
+  const { offer: offerMoveDependents } = useMoveDependents()
 
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
   const [titleValue, setTitleValue] = useState('')
@@ -141,10 +146,15 @@ export function useWorkItemDrawer(
   const saves = useDrawerSaves({
     item: selectedWorkItem,
     statusOf: selectors.projectedStatus,
-    replaceRecord: (updated) =>
+    replaceRecord: (updated) => {
+      const before = workItems.find((candidate) => candidate.id === updated.id)
       setWorkItems((current) =>
         current.map((candidate) => (candidate.id === updated.id ? updated : candidate))
-      ),
+      )
+      // A due date moved later: offer to move what waits on it (N7.1).
+      if (before)
+        void offerMoveDependents([taskDateMove(before, updated)], () => void loadPlanning())
+    },
     showValue: applyValue,
     onRepeat: noticeRepeat,
     onError: setError

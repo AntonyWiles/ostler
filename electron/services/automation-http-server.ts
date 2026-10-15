@@ -769,9 +769,11 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/work-items/:workItemId',
     description:
       'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, assignee, estimate, autoQueue, or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. The project’s rules (GET /rules) run on this change as on one made in the app; when they did something, the returned item has ruleRun { id, ruleNames }, and a later PATCH that puts the old values back can send undoRuleRun: <that id> to undo what the rules did too (the undo itself sets off no rules). Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
-    request: 'JSON body with any fields accepted by POST /work-items.',
-    response: '{ ok: true, value: PlanningWorkItem }',
-    exampleBody: { status: 'done', acceptanceCriteria: ['Checklist is reviewed by the crew'] }
+    request:
+      'JSON body with any fields accepted by POST /work-items, plus optional moveDependents: true | "preview". When the due date moves later by N days, moveDependents: true also moves every task that waits on this one and would now start before it is due (a task starts on its startDate, or its targetDate without one) later by N days, keeping its start-to-due gap and landing on one of Me’s working days (GET /people; Monday to Friday when unknown), then the tasks waiting on those, each once, all in the same transaction. Done tasks and tasks without a due date never move. Moving a task earlier moves nothing else. moveDependents: "preview" changes nothing and returns the plan for the change as sent.',
+    response:
+      '{ ok: true, value: PlanningWorkItem }. With moveDependents: true, { ok: true, value: { workItem: PlanningWorkItem, dependents: { changed: Array<{ id, fromDue, toDue, fromStart, toStart }>, skipped: Array<{ id, title, reason: "changed" | "missing" }>, left: Array<{ id, title, reason: "done" | "undated" }> } } }; skipped lists tasks that changed while the plan was made, never overwritten. To undo, PATCH each changed task back to its fromDue and fromStart. With moveDependents: "preview", { ok: true, value: { entries: Array<{ id, title, dependencyId, days, fromDue, toDue, fromStart, toStart }>, skipped: Array<{ id, title, reason: "done" | "undated" }> } }.',
+    exampleBody: { targetDate: '2026-10-20', moveDependents: 'preview' }
   },
   {
     method: 'DELETE',
@@ -2292,11 +2294,7 @@ export class AutomationHttpServer {
         const current = this.planning.getWorkItem(id)
         if (current.projectId !== project.id)
           throw new Refusal('Planning work item belongs to another project')
-        value = this.planning.updateWorkItem(
-          id,
-          body as UpdatePlanningWorkItemInput,
-          AUTOMATION_ACTOR
-        )
+        value = this.updateWorkItem(project, current, body)
       } else if (req.method === 'DELETE' && resource === 'goals' && id && !action) {
         const current = this.planning.getGoal(id)
         if (current.projectId !== project.id)
@@ -3452,21 +3450,64 @@ export class AutomationHttpServer {
    * Reschedule (N1.3): the same plan and the same apply as the app's, through
    * `RescheduleService`, for this token's project only.
    */
-  private handleReschedule(
-    res: ServerResponse,
-    project: WatchedProject,
-    step: 'preview' | 'apply',
-    body: Record<string, unknown>
-  ): void {
+  /** The same service the app's Reschedule and Move what waits on it use. */
+  private rescheduleService(): RescheduleService {
     if (!this.planning || !this.people) throw new Error('Planning API unavailable')
     const people = this.people.service
-    const reschedule = new RescheduleService({
+    return new RescheduleService({
       planning: this.planning,
       getProjects: this.getProjects,
       getPerson: (personId) =>
         people.list({ includeArchived: true }).find((person) => person.id === personId) ?? null,
       getMe: () => people.getMe()
     })
+  }
+
+  /**
+   * PATCH /work-items/:workItemId. With `moveDependents: true` the tasks that
+   * wait on it and now start too early move too, in the same transaction
+   * (N7.1); with `"preview"` nothing changes and the plan comes back.
+   */
+  private updateWorkItem(
+    project: WatchedProject,
+    current: PlanningWorkItem,
+    body: Record<string, unknown>
+  ): unknown {
+    const planning = this.planning!
+    const { moveDependents, ...patch } = body
+    const input = patch as UpdatePlanningWorkItemInput
+    if (moveDependents === undefined || moveDependents === false)
+      return planning.updateWorkItem(current.id, input, AUTOMATION_ACTOR)
+    if (moveDependents !== true && moveDependents !== 'preview')
+      throw new Refusal('moveDependents must be true or "preview"')
+    const reschedule = this.rescheduleService()
+    const from = { id: current.id, fromDue: current.targetDate, fromStart: current.startDate }
+    if (moveDependents === 'preview') {
+      const toDue = input.targetDate === undefined ? current.targetDate : input.targetDate
+      const toStart = input.startDate === undefined ? current.startDate : input.startDate
+      return reschedule.planDependents(
+        [{ ...from, toDue: toDue ?? null, toStart: toStart ?? null }],
+        project.id
+      )
+    }
+    return planning.runInTransaction(() => {
+      const workItem = planning.updateWorkItem(current.id, input, AUTOMATION_ACTOR)
+      const dependents = reschedule.moveDependents(
+        [{ ...from, toDue: workItem.targetDate, toStart: workItem.startDate }],
+        AUTOMATION_ACTOR,
+        project.id
+      )
+      return { workItem, dependents }
+    })
+  }
+
+  private handleReschedule(
+    res: ServerResponse,
+    project: WatchedProject,
+    step: 'preview' | 'apply',
+    body: Record<string, unknown>
+  ): void {
+    const reschedule = this.rescheduleService()
     if (body.today !== undefined && !isIsoDate(body.today))
       throw new Refusal('today must use YYYY-MM-DD')
     if (body.workItemIds !== undefined && !Array.isArray(body.workItemIds))

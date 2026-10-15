@@ -918,7 +918,9 @@
     "archived": "Archived \"{{itemTitle}}\"",
     "couldntUnarchiveTaskTry": "Couldn't unarchive task. Try again.",
     "couldntAssignMilestoneTry": "Couldn't assign milestone. Try again.",
-    "notDeletedAgentWork": "Not deleted while agent work is open: {{tasks}}"
+    "notDeletedAgentWork": "Not deleted while agent work is open: {{tasks}}",
+    "bulkDatesChanged_one": "Changed the due date of {{count}} task",
+    "bulkDatesChanged_other": "Changed the due date of {{count}} tasks"
   },
   "useWorkItemDrawer": {
     "couldntImproveTaskTry": "Couldn't improve task. Try again.",
@@ -1541,5 +1543,31 @@
     "couldntClose": "Couldn’t close “{{title}}” as won’t do. Try again.",
     "couldntReopen": "Couldn’t reopen the task. Try again.",
     "reopened": "Reopened “{{title}}”"
+  },
+  "moveDependents": {
+    "offer_one": "{{count}} task that waits on this now starts too early",
+    "offer_other": "{{count}} tasks that wait on this now start too early",
+    "preview": "Preview",
+    "leave": "Leave them",
+    "title": "Move what waits on it",
+    "description": "These tasks wait on one that moved later, and now start before it is due. They move by the same number of days, onto working days.",
+    "previewLabel": "New dates",
+    "task": "Task",
+    "now": "Now",
+    "movesTo": "Moves to",
+    "range": "{{start}} to {{due}}",
+    "later_one": "{{count}} day later",
+    "later_other": "{{count}} days later",
+    "leftHeading": "Left as they are",
+    "leftDone": "{{title}}: done",
+    "leftUndated": "{{title}}: no due date",
+    "move_one": "Move {{count}} task",
+    "move_other": "Move {{count}} tasks",
+    "moved_one": "Moved {{count}} task that waits on it",
+    "moved_other": "Moved {{count}} tasks that wait on it",
+    "changedMeanwhile_one": "{{count}} task changed meanwhile and was left as it was.",
+    "changedMeanwhile_other": "{{count}} tasks changed meanwhile and were left as they were.",
+    "couldntMove": "Couldn’t move the tasks that wait on it",
+    "couldntUndo": "Couldn’t put the old dates back"
   }
 }
