@@ -1,0 +1,95 @@
+import { useState, type FormEvent } from 'react'
+import type { LibraryItem } from '@shared/nexus-api'
+import {
+  askNoteDefaultProject,
+  askNoteMarkdown,
+  askNoteTitle,
+  type AskConversationTurn
+} from '@shared/ask-nexus-note'
+import { todayIsoDate } from '@shared/dates'
+import { useNexus } from '../../context/NexusContext'
+import { Button, Dialog, InlineAlert, Select, TextField } from '../../ui'
+import { t } from '@shared/i18n'
+
+/**
+ * Save as a note (N8.3b): which project's Library, and the title, then one
+ * Library note holding the conversation. Default: the project most sources
+ * came from; any of the person's projects can be chosen.
+ */
+export function AskNexusSaveDialog({
+  turns,
+  onClose,
+  onSaved
+}: {
+  turns: readonly AskConversationTurn[]
+  onClose: () => void
+  onSaved: (item: LibraryItem) => void
+}) {
+  const { projects } = useNexus()
+  const [projectId, setProjectId] = useState(() => {
+    const preferred = askNoteDefaultProject(turns)
+    return projects.some((project) => project.id === preferred)
+      ? (preferred as string)
+      : (projects[0]?.id ?? '')
+  })
+  const [title, setTitle] = useState(() => askNoteTitle(turns))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const projectName = (id: string) => projects.find((project) => project.id === id)?.name ?? ''
+
+  const save = async (event?: FormEvent) => {
+    event?.preventDefault()
+    if (!projectId || !title.trim() || saving) return
+    setSaving(true)
+    setError(null)
+    const result = await window.nexusAPI.createLibraryItem(projectId, {
+      kind: 'note',
+      title: title.trim(),
+      body: askNoteMarkdown({ turns, projectId, projectName, today: todayIsoDate() })
+    })
+    setSaving(false)
+    if (result.ok) onSaved(result.value)
+    else setError(result.error)
+  }
+
+  return (
+    <Dialog
+      open
+      size="sm"
+      title={t('ai:askNexus.saveTitle')}
+      description={t('ai:askNexus.saveDescription')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('common:confirm.cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!projectId || !title.trim() || saving}
+            onClick={() => void save()}
+          >
+            {t('ai:askNexus.saveNote')}
+          </Button>
+        </>
+      }
+    >
+      <form className="ask-nexus__save" onSubmit={(event) => void save(event)}>
+        <Select
+          label={t('ai:askNexus.saveProject')}
+          value={projectId}
+          onChange={(event) => setProjectId(event.target.value)}
+          options={projects.map((project) => ({ value: project.id, label: project.name }))}
+        />
+        <TextField
+          label={t('ai:askNexus.saveNoteTitle')}
+          value={title}
+          maxLength={200}
+          onChange={(event) => setTitle(event.target.value)}
+          data-autofocus
+        />
+        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      </form>
+    </Dialog>
+  )
+}

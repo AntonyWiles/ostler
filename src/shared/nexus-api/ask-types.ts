@@ -23,9 +23,21 @@ export interface AskSource {
   endLine?: number
 }
 
+/** An earlier question and its answer in the same open conversation (N8.3b): text only. */
+export interface AskTurn {
+  question: string
+  answer: string
+}
+
 export interface AskNexusOptions {
   /** Also search the text files in each enabled project's linked folder. */
   searchFiles: boolean
+  /**
+   * The open conversation's earlier turns, oldest first (N8.3b). Only their
+   * questions and answers are sent, never their sources' text, and only the
+   * latest few (`boundAskHistory`).
+   */
+  earlier?: AskTurn[]
 }
 
 export interface AskNexusAnswer {
@@ -37,6 +49,8 @@ export interface AskNexusAnswer {
   sourcesCut: boolean
   /** A project's file search stopped at its file or time limit. */
   filesCutShort: boolean
+  /** Older turns of the conversation were left out, or shortened, to keep the request small. */
+  earlierLeftOut: boolean
 }
 
 /** Where an ask has got to, for the panel's progress line. */

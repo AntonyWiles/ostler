@@ -6,16 +6,19 @@ import type {
   AskNexusAnswer,
   AskNexusOptions,
   AskNexusProgress,
+  LibraryItem,
   RendererProject
 } from '@shared/nexus-api'
 import { AskNexusProvider } from '@renderer/components/ask-nexus/AskNexusProvider'
 import { CommandPalette } from '@renderer/components/CommandPalette'
 import { SearchView } from '@renderer/views/search/SearchView'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
+import { ToastProvider } from '@renderer/ui'
 import { installNexusApi } from '../fixtures/nexus-api'
 
 const projects = [
-  { id: 'alpha', name: 'Alpha launch', color: '#3b82f6', enabled: true, path: null }
+  { id: 'alpha', name: 'Alpha launch', color: '#3b82f6', enabled: true, path: null },
+  { id: 'beta', name: 'Beta house', color: '#10b981', enabled: true, path: null }
 ] as unknown as RendererProject[]
 
 vi.mock('@renderer/context/NexusContext', () => ({
@@ -47,7 +50,8 @@ const ANSWER: AskNexusAnswer = {
     }
   ],
   sourcesCut: false,
-  filesCutShort: false
+  filesCutShort: false,
+  earlierLeftOut: false
 }
 
 function Where() {
@@ -67,7 +71,25 @@ function setup({
   }))
 } = {}) {
   const cancelAskNexus = vi.fn(async () => ({ ok: true as const, value: undefined }))
+  const createLibraryItem = vi.fn(
+    async (projectId: string, input: { title: string; body?: string }) => ({
+      ok: true as const,
+      value: {
+        id: 'note-1',
+        projectId,
+        kind: 'note',
+        title: input.title,
+        body: input.body
+      } as unknown as LibraryItem
+    })
+  )
+  const deleteLibraryItem = vi.fn(async (_projectId: string, _itemId: string) => ({
+    ok: true as const,
+    value: undefined
+  }))
   installNexusApi({
+    createLibraryItem,
+    deleteLibraryItem,
     search: async () => ({ ok: true, value: [] }),
     listSavedViews: async () => ({ ok: true, value: [] }),
     askNexus,
@@ -81,28 +103,30 @@ function setup({
   })
   render(
     <MemoryRouter initialEntries={[entry]}>
-      <StaticFeaturesProvider value={{ ai, agents: false }}>
-        <AskNexusProvider>
-          <Routes>
-            <Route
-              path="*"
-              element={
-                <>
-                  {view === 'palette' ? (
-                    <CommandPalette open onOpenChange={vi.fn()} onNewProject={vi.fn()} />
-                  ) : (
-                    <SearchView />
-                  )}
-                  <Where />
-                </>
-              }
-            />
-          </Routes>
-        </AskNexusProvider>
-      </StaticFeaturesProvider>
+      <ToastProvider>
+        <StaticFeaturesProvider value={{ ai, agents: false }}>
+          <AskNexusProvider>
+            <Routes>
+              <Route
+                path="*"
+                element={
+                  <>
+                    {view === 'palette' ? (
+                      <CommandPalette open onOpenChange={vi.fn()} onNewProject={vi.fn()} />
+                    ) : (
+                      <SearchView />
+                    )}
+                    <Where />
+                  </>
+                }
+              />
+            </Routes>
+          </AskNexusProvider>
+        </StaticFeaturesProvider>
+      </ToastProvider>
     </MemoryRouter>
   )
-  return { askNexus, cancelAskNexus }
+  return { askNexus, cancelAskNexus, createLibraryItem, deleteLibraryItem }
 }
 
 describe('Ask Nexus', () => {
@@ -126,7 +150,8 @@ describe('Ask Nexus', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ask' }))
 
     expect(askNexus).toHaveBeenCalledWith(expect.any(String), 'What about the tiles?', {
-      searchFiles: true
+      searchFiles: true,
+      earlier: []
     })
     const cite = await within(dialog).findByRole('button', {
       name: 'Open source 1: Bathroom tiles'
@@ -164,7 +189,10 @@ describe('Ask Nexus', () => {
       (within(dialog).getByRole('textbox', { name: 'Question' }) as HTMLInputElement).value
     ).toBe('grant')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ask' }))
-    expect(askNexus).toHaveBeenCalledWith(expect.any(String), 'grant', { searchFiles: true })
+    expect(askNexus).toHaveBeenCalledWith(expect.any(String), 'grant', {
+      searchFiles: true,
+      earlier: []
+    })
     expect(await within(dialog).findByRole('button', { name: /Open source 1/ })).toBeTruthy()
   })
 
@@ -197,7 +225,10 @@ describe('Ask Nexus', () => {
     expect((toggle as HTMLInputElement).checked).toBe(true)
     fireEvent.click(toggle)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ask' }))
-    expect(askNexus).toHaveBeenCalledWith(expect.any(String), 'tiles', { searchFiles: false })
+    expect(askNexus).toHaveBeenCalledWith(expect.any(String), 'tiles', {
+      searchFiles: false,
+      earlier: []
+    })
     expect(localStorage.getItem('nexus.askNexus.searchFiles')).toBe('false')
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: /Open source 1/ })).toBeTruthy()
@@ -215,5 +246,135 @@ describe('Ask Nexus', () => {
       target: { value: 'ask' }
     })
     await waitFor(() => expect(screen.queryByRole('option', { name: /Ask Nexus/ })).toBeNull())
+  })
+
+  describe('follow-up questions (N8.3b)', () => {
+    const FOLLOW_UP: AskNexusAnswer = {
+      ...ANSWER,
+      answer: 'The kitchen is in Beta [1].',
+      sources: [
+        {
+          number: 1,
+          type: 'task',
+          projectId: 'beta',
+          id: 't9',
+          title: 'Kitchen tiles',
+          workItemId: 't9'
+        }
+      ]
+    }
+    const twoAnswers = () =>
+      vi.fn(async (_id: string, question: string, _options: AskNexusOptions) => ({
+        ok: true as const,
+        value: question.includes('kitchen') ? FOLLOW_UP : ANSWER
+      }))
+    const openAndAsk = async (question: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ask Nexus' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Ask Nexus' })
+      fireEvent.change(within(dialog).getByRole('textbox', { name: 'Question' }), {
+        target: { value: question }
+      })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ask' }))
+      await within(dialog).findByRole('button', { name: 'Open source 1: Bathroom tiles' })
+      return dialog
+    }
+    const followUp = async (dialog: HTMLElement, question: string) => {
+      fireEvent.change(within(dialog).getByRole('textbox', { name: 'Follow-up question' }), {
+        target: { value: question }
+      })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ask' }))
+      await within(dialog).findByRole('button', { name: 'Open source 1: Kitchen tiles' })
+    }
+    const closeButton = (dialog: HTMLElement) =>
+      within(dialog).getByRole('button', { name: /^close/i })
+
+    it('asks a follow-up with the conversation so far, each answer keeping its own sources', async () => {
+      const askNexus = twoAnswers()
+      setup({ view: 'search', entry: '/search', askNexus })
+      const dialog = await openAndAsk('Which tiles?')
+      await followUp(dialog, 'What about the kitchen?')
+
+      expect(askNexus).toHaveBeenLastCalledWith(expect.any(String), 'What about the kitchen?', {
+        searchFiles: true,
+        earlier: [{ question: 'Which tiles?', answer: ANSWER.answer }]
+      })
+      const answers = within(dialog).getAllByRole('region')
+      expect(answers).toHaveLength(2)
+      expect(within(answers[0]).getByRole('heading', { name: 'Which tiles?' })).toBeTruthy()
+      expect(
+        within(answers[0]).getByRole('button', { name: 'Open source 1: Bathroom tiles' })
+      ).toBeTruthy()
+      expect(
+        within(answers[1]).getByRole('button', { name: 'Open source 1: Kitchen tiles' })
+      ).toBeTruthy()
+    })
+
+    it('starts again with New question', async () => {
+      setup({ view: 'search', entry: '/search', askNexus: twoAnswers() })
+      const dialog = await openAndAsk('Which tiles?')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'New question' }))
+      expect(within(dialog).queryAllByRole('region')).toHaveLength(0)
+      expect(within(dialog).getByRole('textbox', { name: 'Question' })).toBeTruthy()
+    })
+
+    it('closes one question at once, and asks first with more', async () => {
+      setup({ view: 'search', entry: '/search', askNexus: twoAnswers() })
+      let dialog = await openAndAsk('Which tiles?')
+      fireEvent.click(closeButton(dialog))
+      expect(screen.queryByRole('dialog', { name: 'Ask Nexus' })).toBeNull()
+
+      dialog = await openAndAsk('Which tiles?')
+      await followUp(dialog, 'What about the kitchen?')
+      fireEvent.click(closeButton(dialog))
+      const warning = await screen.findByRole('alertdialog', {
+        name: 'This conversation is not saved. Close?'
+      })
+      expect(within(warning).getByRole('button', { name: 'Save as a note' })).toBeTruthy()
+      fireEvent.click(within(warning).getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByRole('dialog', { name: 'Ask Nexus' })).toBeTruthy()
+
+      fireEvent.click(closeButton(dialog))
+      const again = await screen.findByRole('alertdialog')
+      fireEvent.click(within(again).getAllByRole('button', { name: 'Close' }).at(-1)!)
+      expect(screen.queryByRole('dialog', { name: 'Ask Nexus' })).toBeNull()
+    })
+
+    it('saves from the close warning into a chosen project, opens the note, and undoes', async () => {
+      const { createLibraryItem, deleteLibraryItem } = setup({
+        view: 'search',
+        entry: '/search',
+        askNexus: twoAnswers()
+      })
+      const dialog = await openAndAsk('Which tiles?')
+      await followUp(dialog, 'What about the kitchen?')
+      fireEvent.click(closeButton(dialog))
+      const warning = await screen.findByRole('alertdialog')
+      fireEvent.click(within(warning).getByRole('button', { name: 'Save as a note' }))
+
+      const save = await screen.findByRole('dialog', { name: 'Save as a note' })
+      // Default: the project most sources came from (two of three are Alpha's).
+      const project = within(save).getByRole('combobox', { name: 'Project' }) as HTMLSelectElement
+      expect(project.value).toBe('alpha')
+      expect((within(save).getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe(
+        'Which tiles?'
+      )
+      fireEvent.change(project, { target: { value: 'beta' } })
+      fireEvent.click(within(save).getByRole('button', { name: 'Save note' }))
+
+      await waitFor(() => expect(createLibraryItem).toHaveBeenCalled())
+      const [projectId, input] = createLibraryItem.mock.calls[0]
+      expect(projectId).toBe('beta')
+      expect(input).toMatchObject({ kind: 'note', title: 'Which tiles?' })
+      expect(input).not.toHaveProperty('aiAccess')
+      expect(input.body).toContain('## Which tiles?')
+      expect(input.body).toContain('## What about the kitchen?')
+      expect(input.body).toContain('Sources from: Alpha launch, Beta house.')
+      await waitFor(() =>
+        expect(screen.getByTestId('where').textContent).toBe('/projects/beta/library?item=note-1')
+      )
+      expect(screen.queryByRole('dialog', { name: 'Ask Nexus' })).toBeNull()
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(deleteLibraryItem).toHaveBeenCalledWith('beta', 'note-1'))
+    })
   })
 })

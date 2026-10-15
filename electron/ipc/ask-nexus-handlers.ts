@@ -1,10 +1,10 @@
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { AskNexusProgress, NexusConfig } from '@shared/nexus-api'
+import type { AskNexusProgress, AskTurn, NexusConfig } from '@shared/nexus-api'
 import { Refusal } from '@shared/refusal'
 import type { PlanningService } from '../services/planning-service'
 import type { LibraryAiReader } from '../services/library-ai-parts'
 import type { PeopleService } from '../services/people-service'
-import { AskNexusService } from '../services/ask-nexus-service'
+import { ASK_QUESTION_MAX_CHARS, AskNexusService } from '../services/ask-nexus-service'
 import { projectFolderRef } from '../services/project-files'
 import { handleIpc } from './handle-ipc'
 
@@ -14,6 +14,24 @@ export interface AskNexusHandlerDependencies {
   libraryService: Pick<LibraryAiReader, 'aiVisibleItem'>
   peopleService: Pick<PeopleService, 'get'>
   sendToRenderer(channel: string, payload: unknown): void
+}
+
+/** The most earlier turns accepted from the renderer; the service sends fewer (`boundAskHistory`). */
+const MAX_EARLIER_TURNS = 50
+
+/** A follow-up's earlier turns, checked: strings only, a bounded list. */
+function earlierTurns(options: unknown): AskTurn[] {
+  if (!options || typeof options !== 'object') return []
+  const earlier = (options as { earlier?: unknown }).earlier
+  if (earlier === undefined) return []
+  if (!Array.isArray(earlier) || earlier.length > MAX_EARLIER_TURNS)
+    throw new Refusal('Invalid conversation')
+  return earlier.map((turn: unknown) => {
+    const { question, answer } = (turn ?? {}) as { question?: unknown; answer?: unknown }
+    if (typeof question !== 'string' || typeof answer !== 'string')
+      throw new Refusal('Invalid conversation')
+    return { question: question.slice(0, ASK_QUESTION_MAX_CHARS), answer }
+  })
 }
 
 /** An ask's id: the renderer makes it, so it is checked like any id. */
@@ -57,7 +75,7 @@ export function registerAskNexusHandlers({
         Boolean(options) &&
         typeof options === 'object' &&
         (options as { searchFiles?: unknown }).searchFiles === true
-      return service.ask(askId, question, { searchFiles })
+      return service.ask(askId, question, { searchFiles, earlier: earlierTurns(options) })
     }
   )
   handleIpc(IPC_CHANNELS.CANCEL_ASK_NEXUS, async (_event, askId: unknown) => {

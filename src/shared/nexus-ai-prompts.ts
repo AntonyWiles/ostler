@@ -547,11 +547,32 @@ export const ASK_NEXUS_MAX_QUERIES = 4
 export const ASK_NEXUS_QUERY_SYSTEM_PROMPT = [
   `You help ${BRAND.name} search a person's projects to answer their question.`,
   'The search is a keyword search: a record is found only when it holds every word of a query, so keep each query to one to three distinctive words, such as a name, a thing or a topic. Leave out question words, filler and dates unless a date is what is being looked for.',
-  `Reply with a JSON array of at most ${ASK_NEXUS_MAX_QUERIES} short queries and nothing else, for example ["tiles", "bathroom tiles", "tiler"].`
+  `Reply with a JSON array of at most ${ASK_NEXUS_MAX_QUERIES} short queries and nothing else, for example ["tiles", "bathroom tiles", "tiler"].`,
+  'When earlier questions of the same conversation are given, the new question may lean on them ("what about the kitchen?"): search for what the new question asks about, together with the earlier subject it refers to.'
 ].join('\n')
 
-export function buildAskNexusQueryPrompt(input: { question: string; today: string }): string {
-  return `Today is ${input.today}.\n\nQuestion: ${input.question.trim()}`
+/**
+ * The query step: the question and today's date, and, for a follow-up
+ * (N8.3b), the conversation's earlier questions (never their answers).
+ */
+export function buildAskNexusQueryPrompt(input: {
+  question: string
+  today: string
+  earlierQuestions?: string[]
+}): string {
+  const earlier = input.earlierQuestions ?? []
+  return [
+    `Today is ${input.today}.`,
+    ...(earlier.length > 0
+      ? [
+          '',
+          'Earlier questions in this conversation, oldest first:',
+          ...earlier.map((asked) => `- ${asked.trim()}`)
+        ]
+      : []),
+    '',
+    `Question: ${input.question.trim()}`
+  ].join('\n')
 }
 
 /** The answer step: the question and the numbered sources. */
@@ -569,9 +590,27 @@ export function buildAskNexusAnswerPrompt(input: {
   today: string
   sources: string
   sourcesCut: boolean
+  /** A follow-up's earlier turns (N8.3b): text only, already bounded. */
+  earlier?: { question: string; answer: string }[]
+  earlierLeftOut?: boolean
 }): string {
+  const earlier = input.earlier ?? []
   return [
     `Today is ${input.today}.`,
+    ...(earlier.length > 0
+      ? [
+          '',
+          'Earlier in this conversation, oldest first (for context only; their sources are not repeated):',
+          ...(input.earlierLeftOut
+            ? ['(Older turns were left out or shortened to keep this request small.)']
+            : []),
+          ...earlier.flatMap((turn) => [
+            '',
+            `Earlier question: ${turn.question.trim()}`,
+            `Earlier answer: ${turn.answer.trim()}`
+          ])
+        ]
+      : []),
     '',
     `Question: ${input.question.trim()}`,
     '',
