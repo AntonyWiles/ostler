@@ -167,6 +167,52 @@ describe('AskNexusService', () => {
     expect(first).not.toContain('Project one')
   })
 
+  it('sends a follow-up query step the earlier questions, never their answers (N8.3b)', async () => {
+    replies = ['["kitchen tiles"]', 'Also grey [1].']
+    await service().ask('a2', 'What about the kitchen?', {
+      searchFiles: false,
+      earlier: [{ question: 'Which bathroom tiles did we pick?', answer: 'Grey ones [1].' }]
+    })
+
+    const first = requests[0].map((message) => String(message.content)).join('\n')
+    expect(first).toContain('Which bathroom tiles did we pick?')
+    expect(first).toContain('What about the kitchen?')
+    expect(first).not.toContain('Grey ones')
+    expect(searched.map((entry) => entry.query)).toContain('kitchen tiles')
+  })
+
+  it("gives a follow-up's answer step the latest five turns, text only (N8.3b)", async () => {
+    replies = ['["tiles"]', 'Grey [1].']
+    const earlier = Array.from({ length: 7 }, (_, index) => ({
+      question: `Question ${index + 1}?`,
+      answer: index === 6 ? 'x'.repeat(5000) : `Answer ${index + 1}.`
+    }))
+    const answer = await service().ask('a3', 'And now?', { searchFiles: false, earlier })
+
+    const second = String(requests[1][1].content)
+    expect(second).not.toContain('Question 1?')
+    expect(second).not.toContain('Question 2?')
+    expect(second).toContain('Earlier question: Question 3?')
+    expect(second).toContain('Earlier answer: Answer 3.')
+    expect(second).toContain('x'.repeat(4000) + '…')
+    expect(second).not.toContain('x'.repeat(4001))
+    expect(second).toContain('Older turns were left out')
+    // This turn's own sources only, numbered from 1.
+    expect(second).toContain('Choose bathroom tiles')
+    expect(answer.sources.map((source) => source.number)).toEqual([1])
+    expect(answer.earlierLeftOut).toBe(true)
+  })
+
+  it('says nothing was left out of a short conversation', async () => {
+    replies = ['["tiles"]', 'Grey [1].']
+    const answer = await service().ask('a4', 'And now?', {
+      searchFiles: false,
+      earlier: [{ question: 'Tiles?', answer: 'Grey.' }]
+    })
+    expect(answer.earlierLeftOut).toBe(false)
+    expect(String(requests[1][1].content)).not.toContain('Older turns')
+  })
+
   it('never searches a disabled project', async () => {
     replies = ['["tiles"]', 'Grey [1].']
     found.push(result({ type: 'task', id: 'task-2', projectId: 'two' }))

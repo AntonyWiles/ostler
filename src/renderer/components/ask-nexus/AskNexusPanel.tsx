@@ -1,43 +1,56 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
-import type { AskNexusAnswer, AskNexusProgress, AskSource } from '@shared/nexus-api'
-import { citationNumber, linkCitations } from '@shared/ask-nexus'
+import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
+import type { AskNexusProgress, AskSource, LibraryItem } from '@shared/nexus-api'
 import { useNexus } from '../../context/NexusContext'
-import { Button, InlineAlert, Spinner, Switch, TextField } from '../../ui'
-import { FileCode, Icon } from '../../ui/icons'
-import { SEARCH_TYPES } from '../../views/search/search-results'
+import { Button, Dialog, InlineAlert, Spinner, Switch, TextField } from '../../ui'
 import { readSearchFiles, writeSearchFiles } from './ask-nexus-memory'
+import { AskNexusTurnView, type AskPanelTurn } from './AskNexusTurnView'
+import { AskNexusSaveDialog } from './AskNexusSaveDialog'
 import './AskNexus.css'
 import { t } from '@shared/i18n'
+
+/** Asks the panel whether it may close; it calls `proceed` when it may. */
+export type AskCloseGuard = (proceed: () => void) => void
 
 interface AskNexusPanelProps {
   /** The question to start with: what was typed in Search or the palette. */
   initialQuestion: string
   /** Opens a source; the provider navigates and closes the panel. */
   onOpenSource: (source: AskSource) => void
+  /** The conversation was saved as this Library note. */
+  onSaved: (item: LibraryItem) => void
+  /** Set by the panel: the provider closes the panel only through it. */
+  closeGuard: MutableRefObject<AskCloseGuard | null>
 }
 
 let askCounter = 0
 const newAskId = () => `ask-${Date.now().toString(36)}-${(askCounter += 1)}`
 
 /**
- * Ask Nexus's panel (N8.3a): the question, a progress line with Stop, and
- * the answer as sanitized Markdown with each [n] a link to its source, over a
- * numbered list of the sources. Asking again replaces the answer; nothing is
- * kept.
+ * Ask Nexus's panel (N8.3a, N8.3b): a conversation, newest at the bottom.
+ * Each turn is a question, its answer and the answer's own numbered sources;
+ * the box under the last answer asks a follow-up, which is sent with the
+ * conversation's earlier questions and answers. New question starts again.
+ * Nothing is stored unless the conversation is saved as a note.
  */
-export function AskNexusPanel({ initialQuestion, onOpenSource }: AskNexusPanelProps) {
+export function AskNexusPanel({
+  initialQuestion,
+  onOpenSource,
+  onSaved,
+  closeGuard
+}: AskNexusPanelProps) {
   const { projects } = useNexus()
   const [question, setQuestion] = useState(initialQuestion)
   const [searchFiles, setSearchFiles] = useState(readSearchFiles)
-  const [askId, setAskId] = useState<string | null>(null)
+  const [turns, setTurns] = useState<AskPanelTurn[]>([])
+  const [asking, setAsking] = useState<{ id: string; question: string } | null>(null)
   const [progress, setProgress] = useState<AskNexusProgress | null>(null)
-  const [answer, setAnswer] = useState<AskNexusAnswer | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [stopped, setStopped] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [closing, setClosing] = useState<(() => void) | null>(null)
   // The ask whose answer is wanted: a stopped or replaced ask's answer is dropped.
   const current = useRef<string | null>(null)
+  const questionField = useRef<HTMLInputElement>(null)
 
   useEffect(
     () =>
@@ -53,35 +66,63 @@ export function AskNexusPanel({ initialQuestion, onOpenSource }: AskNexusPanelPr
     },
     []
   )
+  // Closing with more than one question asks first: the conversation is not saved.
+  useEffect(() => {
+    closeGuard.current = (proceed) => {
+      if (turns.length > 1) setClosing(() => proceed)
+      else proceed()
+    }
+  }, [closeGuard, turns.length])
+  useEffect(() => () => void (closeGuard.current = null), [closeGuard])
 
   const ask = (event?: FormEvent) => {
     event?.preventDefault()
     const text = question.trim()
-    if (!text || askId) return
+    if (!text || asking) return
     const id = newAskId()
     current.current = id
-    setAskId(id)
+    setAsking({ id, question: text })
     setProgress(null)
     setError(null)
     setStopped(false)
-    setAnswer(null)
-    void window.nexusAPI.askNexus(id, text, { searchFiles }).then((result) => {
+    const earlier = turns.map((turn) => ({ question: turn.question, answer: turn.answer }))
+    void window.nexusAPI.askNexus(id, text, { searchFiles, earlier }).then((result) => {
       if (current.current !== id) return
       current.current = null
-      setAskId(null)
+      setAsking(null)
       setProgress(null)
-      if (result.ok) setAnswer(result.value)
-      else setError(result.error)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      const { answer, sources, sourcesCut, filesCutShort, earlierLeftOut } = result.value
+      setTurns((previous) => [
+        ...previous,
+        { id, question: text, answer, sources, sourcesCut, filesCutShort, earlierLeftOut }
+      ])
+      setQuestion('')
     })
   }
 
   const stop = () => {
-    if (!askId) return
-    void window.nexusAPI.cancelAskNexus(askId)
+    if (!asking) return
+    void window.nexusAPI.cancelAskNexus(asking.id)
     current.current = null
-    setAskId(null)
+    setAsking(null)
     setProgress(null)
     setStopped(true)
+  }
+
+  const startAgain = () => {
+    if (current.current) void window.nexusAPI.cancelAskNexus(current.current)
+    current.current = null
+    setAsking(null)
+    setProgress(null)
+    setTurns([])
+    setQuestion('')
+    setError(null)
+    setStopped(false)
+    questionField.current?.focus()
   }
 
   const toggleFiles = (value: boolean) => {
@@ -99,34 +140,19 @@ export function AskNexusPanel({ initialQuestion, onOpenSource }: AskNexusPanelPr
           ? t('ai:askNexus.stageFiles', { count: progress.projectCount })
           : t('ai:askNexus.stageWriting')
 
-  const sourceByNumber = new Map(answer?.sources.map((source) => [source.number, source]) ?? [])
-  const projectName = (id: string) => projects.find((project) => project.id === id)?.name ?? ''
+  const followUp = turns.length > 0
 
   return (
     <div className="ask-nexus">
-      <form className="ask-nexus__form" onSubmit={ask}>
-        <TextField
-          label={t('ai:askNexus.question')}
-          placeholder={t('ai:askNexus.placeholder')}
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          className="ask-nexus__question"
-          maxLength={2000}
-          data-autofocus
-        />
-        <Button type="submit" variant="ai" disabled={!question.trim() || askId !== null}>
-          {t('ai:askNexus.ask')}
-        </Button>
-      </form>
-      <Switch
-        label={t('ai:askNexus.searchFiles')}
-        hint={t('ai:askNexus.searchFilesHint')}
-        checked={searchFiles}
-        disabled={askId !== null}
-        onChange={(event) => toggleFiles(event.target.checked)}
-      />
-
-      {askId && (
+      {followUp && (
+        <div className="ask-nexus__conversation">
+          {turns.map((turn) => (
+            <AskNexusTurnView key={turn.id} turn={turn} onOpenSource={onOpenSource} />
+          ))}
+        </div>
+      )}
+      {asking && followUp && <h3 className="ask-nexus__asked">{asking.question}</h3>}
+      {asking && (
         <div className="ask-nexus__progress">
           <Spinner size="sm" />
           <span role="status" className="ask-nexus__progress-text">
@@ -140,84 +166,89 @@ export function AskNexusPanel({ initialQuestion, onOpenSource }: AskNexusPanelPr
       {stopped && <p className="ask-nexus__note">{t('ai:askNexus.stopped')}</p>}
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
-      {answer && (
-        <section className="ask-nexus__answer" aria-label={t('ai:askNexus.answer')}>
-          <div className="ask-nexus__markdown">
-            <Markdown
-              rehypePlugins={[rehypeSanitize]}
-              components={{
-                a: ({ href, children }) => {
-                  const number = citationNumber(href)
-                  const source = number === null ? undefined : sourceByNumber.get(number)
-                  if (!source) return <>{children}</>
-                  return (
-                    <button
-                      type="button"
-                      className="ask-nexus__cite"
-                      aria-label={t('ai:askNexus.openSource', {
-                        number: source.number,
-                        title: source.title
-                      })}
-                      onClick={() => onOpenSource(source)}
-                    >
-                      {children}
-                    </button>
-                  )
-                }
-              }}
+      <form className="ask-nexus__form" onSubmit={ask}>
+        <TextField
+          ref={questionField}
+          label={followUp ? t('ai:askNexus.followUp') : t('ai:askNexus.question')}
+          placeholder={
+            followUp ? t('ai:askNexus.followUpPlaceholder') : t('ai:askNexus.placeholder')
+          }
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          className="ask-nexus__question"
+          maxLength={2000}
+          data-autofocus
+        />
+        <Button type="submit" variant="ai" disabled={!question.trim() || asking !== null}>
+          {t('ai:askNexus.ask')}
+        </Button>
+      </form>
+      <div className="ask-nexus__tools">
+        <Switch
+          label={t('ai:askNexus.searchFiles')}
+          hint={t('ai:askNexus.searchFilesHint')}
+          checked={searchFiles}
+          disabled={asking !== null}
+          onChange={(event) => toggleFiles(event.target.checked)}
+        />
+        {followUp && (
+          <div className="ask-nexus__actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={asking !== null || projects.length === 0}
+              onClick={() => setSaving(true)}
             >
-              {linkCitations(answer.answer)}
-            </Markdown>
+              {t('ai:askNexus.saveAsNote')}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={startAgain}>
+              {t('ai:askNexus.newQuestion')}
+            </Button>
           </div>
-          {answer.sourcesCut && (
-            <InlineAlert tone="info">{t('ai:askNexus.sourcesCut')}</InlineAlert>
-          )}
-          {answer.filesCutShort && (
-            <InlineAlert tone="info">{t('ai:askNexus.filesCutShort')}</InlineAlert>
-          )}
-          <h3 className="ask-nexus__heading">{t('ai:askNexus.sources')}</h3>
-          {answer.sources.length === 0 ? (
-            <p className="ask-nexus__note">{t('ai:askNexus.noSources')}</p>
-          ) : (
-            <ol className="ask-nexus__sources">
-              {answer.sources.map((source) => (
-                <li key={source.number}>
-                  <button
-                    type="button"
-                    className="ask-nexus__source"
-                    onClick={() => onOpenSource(source)}
-                  >
-                    <span className="ask-nexus__number">{source.number}</span>
-                    <Icon
-                      icon={source.type === 'file' ? FileCode : SEARCH_TYPES[source.type].icon}
-                      className="ask-nexus__icon"
-                    />
-                    <span className="ask-nexus__title">{sourceTitle(source)}</span>
-                    <span className="ask-nexus__meta">
-                      {source.type === 'file'
-                        ? t('ai:askNexus.file')
-                        : SEARCH_TYPES[source.type].label}
-                      {' · '}
-                      {projectName(source.projectId)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        )}
+      </div>
+
+      {closing && (
+        <Dialog
+          open
+          role="alertdialog"
+          size="sm"
+          title={t('ai:askNexus.closeTitle')}
+          onClose={() => setClosing(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setClosing(null)}>
+                {t('common:confirm.cancel')}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={projects.length === 0}
+                onClick={() => {
+                  setClosing(null)
+                  setSaving(true)
+                }}
+              >
+                {t('ai:askNexus.saveAsNote')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const proceed = closing
+                  setClosing(null)
+                  proceed()
+                }}
+              >
+                {t('ai:askNexus.closeAnyway')}
+              </Button>
+            </>
+          }
+        >
+          <p className="ask-nexus__note">{t('ai:askNexus.closeBody')}</p>
+        </Dialog>
+      )}
+      {saving && (
+        <AskNexusSaveDialog turns={turns} onClose={() => setSaving(false)} onSaved={onSaved} />
       )}
     </div>
   )
-}
-
-function sourceTitle(source: AskSource): string {
-  if (source.type === 'file')
-    return t('ai:askNexus.fileLines', {
-      path: source.path ?? source.id,
-      start: source.startLine ?? 1,
-      end: source.endLine ?? source.startLine ?? 1
-    })
-  if (source.type === 'comment') return t('ai:askNexus.commentOn', { title: source.title })
-  return source.title
 }

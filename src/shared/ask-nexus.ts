@@ -59,3 +59,30 @@ export function citationNumber(href: string | undefined): number | null {
   const match = href?.match(/ask-source-(\d+)$/)
   return match ? Number(match[1]) : null
 }
+
+// ─── Follow-up questions (N8.3b) ────────────────────────────────────────────
+
+/** The most earlier turns a follow-up sends. */
+export const ASK_HISTORY_TURNS = 5
+/** The most characters of one earlier answer a follow-up sends. */
+export const ASK_HISTORY_ANSWER_CHARS = 4000
+
+/**
+ * The earlier turns a follow-up sends: the latest five, each answer cut to
+ * 4,000 characters, and whether anything was left out or cut. Questions are
+ * already capped where they are asked. Main and the renderer share this one
+ * rule, so the panel's "older turns left out" line matches what was sent.
+ */
+export function boundAskHistory(earlier: readonly { question: string; answer: string }[]): {
+  turns: { question: string; answer: string }[]
+  leftOut: boolean
+} {
+  const latest = earlier.slice(-ASK_HISTORY_TURNS)
+  let leftOut = latest.length < earlier.length
+  const turns = latest.map(({ question, answer }) => {
+    if (answer.length <= ASK_HISTORY_ANSWER_CHARS) return { question, answer }
+    leftOut = true
+    return { question, answer: `${answer.slice(0, ASK_HISTORY_ANSWER_CHARS)}…` }
+  })
+  return { turns, leftOut }
+}

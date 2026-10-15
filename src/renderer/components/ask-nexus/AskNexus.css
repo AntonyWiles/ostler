@@ -1,4 +1,4 @@
-/* Ask Nexus (N8.3a): the question, progress, answer and sources. Tokens only. */
+/* Ask Nexus (N8.3a, N8.3b): the conversation, progress and the follow-up box. Tokens only. */
 
 .ask-nexus {
   display: flex;
@@ -133,6 +133,46 @@
 .ask-nexus__meta {
   color: var(--color-text-secondary);
   white-space: nowrap;
+}
+
+/* The conversation (N8.3b): each turn below the last, newest at the bottom. */
+.ask-nexus__conversation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-400);
+  min-width: 0;
+}
+
+.ask-nexus__conversation > .ask-nexus__answer + .ask-nexus__answer {
+  padding-top: var(--space-300);
+  border-top: 1px solid var(--color-border);
+}
+
+.ask-nexus__asked {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--text-heading-sm);
+}
+
+.ask-nexus__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-200);
+}
+
+.ask-nexus__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-200);
+}
+
+.ask-nexus__save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
 }
 
 @media (max-width: 900px) {

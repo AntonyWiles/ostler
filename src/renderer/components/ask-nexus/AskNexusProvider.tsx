@@ -1,9 +1,18 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { AskSource } from '@shared/nexus-api'
-import { Dialog } from '../../ui'
+import type { AskSource, LibraryItem } from '@shared/nexus-api'
+import { Dialog, useToast } from '../../ui'
+import { projectPath } from '../../navigation/paths'
 import { useFeatures } from '../../navigation/features'
-import { AskNexusPanel } from './AskNexusPanel'
+import { AskNexusPanel, type AskCloseGuard } from './AskNexusPanel'
 import { askSourcePath } from './ask-source-path'
 import { t } from '@shared/i18n'
 
@@ -38,16 +47,32 @@ export function AskNexusProvider({ children }: { children: ReactNode }) {
     [available]
   )
   const api = useMemo(() => ({ available, open }), [available, open])
-  const openSource = (source: AskSource) => {
+  const { toastUndo } = useToast()
+  // The panel's guard: closing a conversation of more than one question asks first.
+  const closeGuard = useRef<AskCloseGuard | null>(null)
+  const close = (then?: () => void) => {
+    const proceed = () => {
+      setState(null)
+      then?.()
+    }
+    if (closeGuard.current) closeGuard.current(proceed)
+    else proceed()
+  }
+  const openSource = (source: AskSource) => close(() => navigate(askSourcePath(source)))
+  // Saved as a note (N8.3b): the note opens in its Library, with undo.
+  const saved = (item: LibraryItem) => {
     setState(null)
-    navigate(askSourcePath(source))
+    navigate(projectPath(item.projectId, 'library', { item: item.id }))
+    toastUndo(t('ai:askNexus.savedNote', { title: item.title }), () =>
+      window.nexusAPI.deleteLibraryItem(item.projectId, item.id)
+    )
   }
   return (
     <AskNexusContext.Provider value={api}>
       {children}
       <Dialog
         open={available && state !== null}
-        onClose={() => setState(null)}
+        onClose={() => close()}
         title={t('ai:askNexus.title')}
         description={t('ai:askNexus.description')}
         size="lg"
@@ -58,6 +83,8 @@ export function AskNexusProvider({ children }: { children: ReactNode }) {
             key={state.key}
             initialQuestion={state.question}
             onOpenSource={openSource}
+            onSaved={saved}
+            closeGuard={closeGuard}
           />
         )}
       </Dialog>

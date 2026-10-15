@@ -22,7 +22,7 @@ import {
   buildAskNexusAnswerPrompt,
   buildAskNexusQueryPrompt
 } from '@shared/nexus-ai-prompts'
-import { removeUnknownCitations } from '@shared/ask-nexus'
+import { boundAskHistory, removeUnknownCitations } from '@shared/ask-nexus'
 import { fieldValueText } from '@shared/planning/custom-fields'
 import { todayIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
@@ -112,6 +112,8 @@ export class AskNexusService {
       if (state.cancelled) throw new Refusal(t('errors:askNexus.stopped'))
     }
     const today = this.deps.today?.() ?? todayIsoDate()
+    // A follow-up (N8.3b): the open conversation's latest turns, text only.
+    const history = boundAskHistory(options.earlier ?? [])
     try {
       progress('queries')
       let queries: string[] = []
@@ -122,7 +124,14 @@ export class AskNexusService {
             model,
             [
               { role: 'system', content: ASK_NEXUS_QUERY_SYSTEM_PROMPT },
-              { role: 'user', content: buildAskNexusQueryPrompt({ question: asked, today }) }
+              {
+                role: 'user',
+                content: buildAskNexusQueryPrompt({
+                  question: asked,
+                  today,
+                  earlierQuestions: history.turns.map((turn) => turn.question)
+                })
+              }
             ],
             QUERY_MAX_TOKENS,
             state
@@ -167,7 +176,9 @@ export class AskNexusService {
               question: asked,
               today,
               sources: formatted.text,
-              sourcesCut: formatted.cut
+              sourcesCut: formatted.cut,
+              earlier: history.turns,
+              earlierLeftOut: history.leftOut
             })
           }
         ],
@@ -180,7 +191,8 @@ export class AskNexusService {
         answer: removeUnknownCitations(reply, sources.length),
         sources,
         sourcesCut: formatted.cut,
-        filesCutShort: found.filesCutShort
+        filesCutShort: found.filesCutShort,
+        earlierLeftOut: history.leftOut
       }
     } finally {
       this.running.delete(askId)
