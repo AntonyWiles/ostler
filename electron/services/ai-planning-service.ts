@@ -48,6 +48,10 @@ import {
   buildNoteActionsUserPrompt,
   NEXUS_AI_FILTER_FROM_WORDS_SYSTEM_PROMPT,
   buildFilterFromWordsUserPrompt,
+  buildImproveWritingUserPrompt,
+  buildCommentSummaryUserPrompt,
+  NEXUS_AI_IMPROVE_WRITING_SYSTEM_PROMPT,
+  NEXUS_AI_COMMENT_SUMMARY_SYSTEM_PROMPT,
   PROMPT_VERSIONS,
   visionEnabled
 } from '@shared/nexus-api'
@@ -89,6 +93,25 @@ import {
   type ProjectFolderRef
 } from './project-files'
 import { t } from '@shared/i18n'
+import {
+  COMMENT_SUMMARY_MAX_COMMENTS,
+  COMMENT_SUMMARY_MIN_COMMENTS,
+  isWritingStyle,
+  missingLinks,
+  WRITING_HELP_MAX_CHARS,
+  type CommentSummary,
+  type ImprovedWriting,
+  type WritingStyle
+} from '@shared/writing-help'
+
+/** A model's plain-text answer, without a code fence around it. */
+function plainAnswer(response: string): string {
+  return response
+    .trim()
+    .replace(/^```[a-z]*\s*\n/i, '')
+    .replace(/\n?```$/, '')
+    .trim()
+}
 
 function extractJsonObject(response: string): string {
   const stripped = response
@@ -628,6 +651,115 @@ export class AIPlanningService {
       ...tasks,
       decisions: decisions.decisions,
       dropped: tasks.dropped + decisions.dropped
+    }
+  }
+
+  /**
+   * Improve writing (N8.2): one text box's text, as it is in the editor, sent
+   * with the style and the project's name and nothing else. A Library item's
+   * text is sent only when the Library's AI gate (`aiVisibleItem`) allows it.
+   * Stores nothing; the rewrite comes back with the links it lost.
+   */
+  async improveWriting(
+    projectId: string,
+    projectName: string,
+    input: { style: WritingStyle; text: string; libraryItemId?: string }
+  ): Promise<ImprovedWriting> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    if (!isWritingStyle(input.style)) throw new FriendlyAiError(t('errors:writingHelp.badStyle'))
+    if (
+      input.libraryItemId !== undefined &&
+      !this.getLibrary()?.aiVisibleItem(projectId, input.libraryItemId)
+    ) {
+      throw new FriendlyAiError(t('errors:writingHelp.notReadable'))
+    }
+    const text = typeof input.text === 'string' ? input.text : ''
+    if (!text.trim()) throw new FriendlyAiError(t('errors:writingHelp.empty'))
+    if (text.length > WRITING_HELP_MAX_CHARS) {
+      throw new FriendlyAiError(t('errors:writingHelp.tooLong', { max: WRITING_HELP_MAX_CHARS }))
+    }
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_IMPROVE_WRITING_SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content: buildImproveWritingUserPrompt({ projectName, style: input.style, text })
+        }
+      ],
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 4096),
+        temperature: 0.3,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const suggestion = plainAnswer(response)
+    if (!suggestion) throw unusableAnswer(t('errors:writingHelp.emptyAnswer'))
+    return {
+      style: input.style,
+      original: text,
+      suggestion,
+      missingLinks: missingLinks(text, suggestion)
+    }
+  }
+
+  /**
+   * Summarise comments (N8.2): one task's title and its latest comments, with
+   * their authors' names and dates, and nothing else. Stores nothing.
+   */
+  async summariseComments(
+    projectId: string,
+    task: { id: string; title: string },
+    comments: Array<{ author: string; at: number; body: string }>
+  ): Promise<CommentSummary> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    if (comments.length < COMMENT_SUMMARY_MIN_COMMENTS) {
+      throw new FriendlyAiError(
+        t('errors:writingHelp.tooFewComments', { min: COMMENT_SUMMARY_MIN_COMMENTS })
+      )
+    }
+    const sorted = [...comments].sort((a, b) => a.at - b.at)
+    const sent = sorted.slice(-COMMENT_SUMMARY_MAX_COMMENTS)
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_COMMENT_SUMMARY_SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content: buildCommentSummaryUserPrompt({
+            taskTitle: task.title,
+            comments: sent.map((comment) => ({
+              author: comment.author,
+              date: new Date(comment.at).toISOString().slice(0, 16).replace('T', ' '),
+              body: comment.body
+            })),
+            omitted: sorted.length - sent.length
+          })
+        }
+      ],
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 2048),
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const summary = plainAnswer(response).slice(0, 8000)
+    if (!summary) throw unusableAnswer(t('errors:writingHelp.emptySummary'))
+    return {
+      workItemId: task.id,
+      summary,
+      from: sent[0].at,
+      to: sent[sent.length - 1].at,
+      count: sent.length,
+      total: sorted.length
     }
   }
 

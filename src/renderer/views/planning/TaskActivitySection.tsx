@@ -3,6 +3,7 @@ import type { ActivityFilter, PlanningWorkItem } from '@shared/nexus-api'
 import { useActivityFeed } from '../../hooks/planning/useActivityFeed'
 import { Button, InlineAlert, SegmentedControl, Skeleton } from '../../ui'
 import { ActivityList, CommentComposer } from './ActivityList'
+import { CommentSummaryPanel } from './CommentSummaryPanel'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { t } from '@shared/i18n'
 
@@ -87,6 +88,7 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
           {error ?? t('tasks:taskActivitySection.couldntLoadTasksActivity', { error: feed.error })}
         </InlineAlert>
       )}
+      <CommentSummaryPanel item={item} entries={feed.entries} onAdded={() => void feed.reload()} />
       {feed.loading ? (
         <Skeleton lines={3} />
       ) : feed.entries.length === 0 ? (

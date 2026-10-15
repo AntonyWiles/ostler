@@ -26,6 +26,7 @@ import type {
   NoteActionsDraft,
   NoteActionsRequest
 } from '../note-actions'
+import type { CommentSummary, ImprovedWriting, ImproveWritingRequest } from '../writing-help'
 import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
 import type { DependentMovePlan, TaskDateMove } from '../planning/move-dependents'
 import type { ResolvedSetup } from '../workspace-setup'
@@ -522,6 +523,9 @@ export const IPC_CHANNELS = {
   ADD_TASKS_FROM_TEXT: 'nexus:add-tasks-from-text',
   FIND_NOTE_ACTIONS: 'nexus:find-note-actions',
   ADD_NOTE_ACTIONS: 'nexus:add-note-actions',
+  IMPROVE_WRITING: 'nexus:improve-writing',
+  SUMMARISE_COMMENTS: 'nexus:summarise-comments',
+  ADD_COMMENT_SUMMARY: 'nexus:add-comment-summary',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
   GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
   REVIEW_AI_PROJECT_BRIEF_ACTION: 'nexus:review-ai-project-brief-action',
@@ -1422,6 +1426,19 @@ export interface NexusAPI {
   ): Promise<Result<PlanningWorkItem[]>>
   /** Find actions and decisions (N4.1b): sends one AI-readable Library note to Nexus AI; creates nothing. */
   findNoteActions(projectId: string, request: NoteActionsRequest): Promise<Result<NoteActionsDraft>>
+  /** Improve writing (N8.2): sends one text box's text (or its selected part) to Nexus AI; changes nothing. */
+  improveWriting(
+    projectId: string,
+    request: ImproveWritingRequest
+  ): Promise<Result<ImprovedWriting>>
+  /** Summarise comments (N8.2): sends one task's comments to Nexus AI; stores nothing. */
+  summariseComments(projectId: string, workItemId: string): Promise<Result<CommentSummary>>
+  /** Adds a summary as a comment by Nexus AI; `deletePlanningComment` is the undo. */
+  addCommentSummary(
+    projectId: string,
+    workItemId: string,
+    summary: string
+  ): Promise<Result<PlanningComment>>
   /** Adds the ticked tasks and decisions, each linked back to the note. */
   addNoteActions(
     projectId: string,

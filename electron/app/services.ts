@@ -76,6 +76,7 @@ import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
 import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
+import { registerWritingHelpHandlers } from '../ipc/writing-help-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
@@ -755,6 +756,18 @@ function registerHandlers(): void {
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId: project.id,
         field: 'library',
+        data: null
+      })
+  })
+  registerWritingHelpHandlers({
+    aiPlanningService,
+    planningService,
+    peopleService,
+    getProject,
+    notifyPlanningChanged: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'planning',
         data: null
       })
   })

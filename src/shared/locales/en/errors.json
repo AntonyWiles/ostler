@@ -610,6 +610,16 @@
     "nothingTicked": "Tick at least one task or decision first.",
     "tooMany": "Add at most {{tasks}} tasks and {{decisions}} decisions at a time."
   },
+  "writingHelp": {
+    "notReadable": "{{aiName}} can't read this item: it is set to Human only, archived, or no longer in this project.",
+    "badStyle": "Choose how to improve the text.",
+    "empty": "There is no text to improve yet.",
+    "tooLong": "This text is too long to send at once: {{aiName}} improves up to {{max}} characters at a time. Select a part and try again.",
+    "emptyAnswer": "{{aiName}} sent back no text. Try again.",
+    "tooFewComments": "Summarise needs at least {{min}} comments.",
+    "emptySummary": "{{aiName}} sent back no summary. Try again.",
+    "summaryEmpty": "There is no summary to add."
+  },
   "backupSecondPlace": {
     "chooseFolder": "Also copy backups to",
     "notAFolder": "Choose a folder that exists.",

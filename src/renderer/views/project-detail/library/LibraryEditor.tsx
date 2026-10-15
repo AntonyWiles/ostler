@@ -11,6 +11,7 @@ import { useDismissable } from '../../../hooks/useDismissable'
 import { KIND_LABEL, relativeTime } from './libraryUi'
 import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
 import { RotateCcw } from '../../../ui/icons'
+import { useWritingHelp, WritingHelpLayout } from '../../../components/WritingHelp'
 import { t } from '@shared/i18n'
 
 export type WrittenKind = 'brief' | 'guide' | 'note'
@@ -71,6 +72,16 @@ export function LibraryEditor({
   const confirm = useConfirm()
   const baseline = useRef({ title: item?.title ?? '', body: item?.body ?? startingBody })
   const titleRef = useRef<HTMLInputElement>(null)
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
+  // Improve writing (N8.2) reads the text as it is here, never on a Human only item.
+  const writingHelp = useWritingHelp({
+    projectId,
+    target: { kind: 'library', itemId: item?.id ?? null },
+    value: body,
+    onChange: setBody,
+    textRef: bodyRef,
+    hidden: item?.aiAccess === 'human-only'
+  })
 
   const dirty = title !== baseline.current.title || body !== baseline.current.body
 
@@ -216,6 +227,7 @@ export function LibraryEditor({
           placeholder={t('library:libraryEditor.title')}
           onChange={(event) => setTitle(event.target.value)}
         />
+        {mode === 'write' && writingHelp.button}
         <SegmentedControl
           label={t('library:libraryEditor.editorMode')}
           size="sm"
@@ -232,14 +244,17 @@ export function LibraryEditor({
 
       <div className="nexus-library-editor-body">
         {mode === 'write' ? (
-          <textarea
-            className="nexus-library-editor-text"
-            aria-label={t('library:libraryEditor.textMarkdown')}
-            value={body}
-            spellCheck
-            placeholder={t('library:libraryEditor.writeHereMarkdownWorks')}
-            onChange={(event) => setBody(event.target.value)}
-          />
+          <WritingHelpLayout suggestion={writingHelp.suggestion}>
+            <textarea
+              ref={bodyRef}
+              className="nexus-library-editor-text"
+              aria-label={t('library:libraryEditor.textMarkdown')}
+              value={body}
+              spellCheck
+              placeholder={t('library:libraryEditor.writeHereMarkdownWorks')}
+              onChange={(event) => setBody(event.target.value)}
+            />
+          </WritingHelpLayout>
         ) : (
           <div className="nexus-library-editor-preview nexus-library-markdown">
             {body.trim() ? (

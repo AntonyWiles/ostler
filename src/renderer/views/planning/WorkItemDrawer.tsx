@@ -34,6 +34,7 @@ import { SaveTaskTemplateDialog } from '../../task-templates/SaveTaskTemplateDia
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { useFeatures } from '../../navigation/features'
+import { useWritingHelp, WritingHelpLayout } from '../../components/WritingHelp'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
 import { TaskDrawerSection } from './TaskDrawerSection'
@@ -342,6 +343,14 @@ function DrawerBody({
   // Agent and AI controls appear only while their feature is on (D10, D11).
   const features = useFeatures()
   const [mode, setMode] = useState<'write' | 'preview'>('write')
+  const descriptionRef = useRef<HTMLTextAreaElement>(null)
+  const writingHelp = useWritingHelp({
+    projectId: item.projectId,
+    target: { kind: 'task', workItemId: item.id },
+    value: ws.editDescription,
+    onChange: ws.setEditDescription,
+    textRef: descriptionRef
+  })
   const knownLabels = useMemo(
     () => [...new Set(ws.workItems.flatMap((candidate) => candidate.labels))].sort(),
     [ws.workItems]
@@ -489,6 +498,7 @@ function DrawerBody({
                   : t('tasks:workItemDrawer.improveScope')}
               </Button>
             )}
+            {mode === 'write' && writingHelp.button}
             <SegmentedControl
               label={t('tasks:workItemDrawer.descriptionView')}
               size="sm"
@@ -507,19 +517,22 @@ function DrawerBody({
         }
       >
         {mode === 'write' ? (
-          <TextArea
-            label={t('tasks:workItemDrawer.description')}
-            hideLabel
-            autoGrow
-            maxRows={20}
-            rows={4}
-            placeholder={t('tasks:workItemDrawer.whatTaskWhatDone')}
-            value={ws.editDescription}
-            error={saveErrorOf(ws, 'description')}
-            onFocus={() => ws.beginEdit('description')}
-            onBlur={() => ws.endEdit('description')}
-            onChange={(event) => ws.setEditDescription(event.target.value)}
-          />
+          <WritingHelpLayout suggestion={writingHelp.suggestion}>
+            <TextArea
+              ref={descriptionRef}
+              label={t('tasks:workItemDrawer.description')}
+              hideLabel
+              autoGrow
+              maxRows={20}
+              rows={4}
+              placeholder={t('tasks:workItemDrawer.whatTaskWhatDone')}
+              value={ws.editDescription}
+              error={saveErrorOf(ws, 'description')}
+              onFocus={() => ws.beginEdit('description')}
+              onBlur={() => ws.endEdit('description')}
+              onChange={(event) => ws.setEditDescription(event.target.value)}
+            />
+          </WritingHelpLayout>
         ) : (
           <div className="task-drawer__markdown">
             {ws.editDescription.trim() ? (
