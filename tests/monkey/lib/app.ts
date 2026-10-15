@@ -135,7 +135,7 @@ export async function launchApp(
   // Every page load gets the probe: the key log, the click log and the change counter.
   await app.context().addInitScript(PAGE_PROBE_SCRIPT)
   const page = await app.firstWindow()
-  await page.setViewportSize(options.viewport)
+  await setWindowSize(app, page, options.viewport)
   await page.waitForLoadState('domcontentloaded')
   // The first window loaded before the init script was registered.
   await page.evaluate(PAGE_PROBE_SCRIPT).catch(() => {})
@@ -148,6 +148,29 @@ export async function launchApp(
   })
   recorder.journal(`- Launched Nexus, pid ${pid}, data folder \`${options.dataDir}\``)
   return { app, page, pid }
+}
+
+/**
+ * Sizes the real window, not just the page: the title bar and Windows' own
+ * buttons are laid out from the window (`env(titlebar-area-width)`), so a page
+ * emulated smaller than its window shows things no person ever sees.
+ */
+export async function setWindowSize(
+  app: ElectronApplication,
+  page: Page,
+  size: { width: number; height: number }
+): Promise<void> {
+  await app
+    .evaluate(({ BrowserWindow }, { width, height }) => {
+      const windows = BrowserWindow.getAllWindows()
+      // Before its first paint the main window is not shown yet; it is the only one then.
+      const win = windows.find((entry) => entry.isVisible()) ?? windows[0]
+      if (!win) return
+      if (win.isMaximized()) win.unmaximize()
+      win.setContentSize(width, height)
+    }, size)
+    .catch(() => {})
+  await page.setViewportSize(size)
 }
 
 export async function closeApp(running: RunningApp | null): Promise<void> {

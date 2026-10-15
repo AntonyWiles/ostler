@@ -6,6 +6,7 @@ import { FAKE_AI_MODEL, previousFakeAiPort, startFakeAi } from './lib/fake-ai'
 import { describeOptions, readOptions } from './lib/options'
 import { Recorder } from './lib/recorder'
 import { writeReport } from './lib/report'
+import { writeReview } from './lib/review'
 import { Session } from './lib/session'
 import { runExplore } from './journeys/explore'
 import { runJourney } from './journeys/dummy-app'
@@ -23,6 +24,8 @@ test('monkey', async () => {
   const recorder = new Recorder(options)
   if (options.mode === 'report') {
     console.log(`\nMonkey report: ${writeReport(options, recorder)}\n`)
+    const review = await writeReview(options).catch((error) => `not written: ${String(error)}`)
+    console.log(`Review (storyboards and contact sheets): ${review}\n`)
     return
   }
   console.log(`\nMonkey ${options.mode}: run folder ${options.runDir}\n`)
@@ -86,6 +89,9 @@ test('monkey', async () => {
     reportPath = writeReport(options, recorder, { fakeAi: fakeAi?.counts() })
     await session.stop()
     await fakeAi?.close()
+    const review = await writeReview(options).catch((error) => `not written: ${String(error)}`)
+    console.log(`
+Review (storyboards and contact sheets): ${review}`)
     console.log(`\nMonkey report: ${reportPath}\nFindings: ${recorder.allFindings().length}\n`)
   }
 })

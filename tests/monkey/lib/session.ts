@@ -11,6 +11,7 @@ import {
   type RunningApp
 } from './app'
 import { accessibilityFindings, normalise, readScreenState, screenFindings } from './checks'
+import { lookFindings } from './look'
 import type { MonkeyOptions } from './options'
 import type { ActionKind, FindingInput, Recorder } from './recorder'
 
@@ -95,6 +96,7 @@ export class Session {
   private readonly pageErrors: string[] = []
   private readonly consoleErrors: string[] = []
   private readonly a11yScreens = new Set<string>()
+  private readonly lookedAt = new Set<string>()
   /** Error toasts and alerts are expected while this is above zero. */
   expectingErrors = 0
 
@@ -310,6 +312,10 @@ export class Session {
         found.push(finding)
       }
     }
+    if (!this.lookedAt.has(screen)) {
+      this.lookedAt.add(screen)
+      found.push(...(await lookFindings(this.page, screen)))
+    }
     if (this.options.a11y && !this.a11yScreens.has(screen)) {
       this.a11yScreens.add(screen)
       found.push(...(await accessibilityFindings(this.page, screen)))
@@ -334,6 +340,11 @@ export class Session {
       .catch(() => [] as string[])
     const isNew = this.recorder.sawScreen(screen, controls)
     return { screen, isNew }
+  }
+
+  /** Looks at every screen afresh: after the theme or the window size changes. */
+  lookAgain(): void {
+    this.lookedAt.clear()
   }
 
   /** Runs `work` with error toasts and alerts expected (a deliberate mistake). */
@@ -484,6 +495,10 @@ export interface ActOptions {
 }
 
 const SLOW_ACTION_MS = 4000
+/** A screen behind a loading placeholder for longer than this is a lead. */
+const SLOW_LOAD_MS = 1500
+/** The hand waits this long for a screen to load, then looks anyway. */
+const LOADING_LIMIT_MS = 8000
 
 export class Hand {
   /** Set when the hand had to clear something out of its way: its own time, not the app's. */
@@ -507,6 +522,37 @@ export class Hand {
 
   async settle(ms?: number): Promise<void> {
     await this.page.waitForTimeout(ms ?? this.delays.settle).catch(() => {})
+  }
+
+  /** Open dialogs, and whether focus is on nothing (the page itself). */
+  private async focusState(): Promise<{ dialogs: number; lost: boolean }> {
+    return this.page
+      .evaluate(() => {
+        const open = Array.from(
+          document.querySelectorAll('[role=dialog], [role=alertdialog], dialog[open]')
+        ).filter((element) => (element as HTMLElement).getBoundingClientRect().width > 0)
+        const active = document.activeElement
+        return {
+          dialogs: open.length,
+          lost: !active || active === document.body || active === document.documentElement
+        }
+      })
+      .catch(() => ({ dialogs: 0, lost: false }))
+  }
+
+  /**
+   * A screen that loads on first use shows a placeholder first. A person
+   * waits for it; so does the hand, before it looks or takes the screenshot.
+   * Returns how long it waited.
+   */
+  private async waitForLoading(): Promise<number> {
+    const started = Date.now()
+    const loading = this.page.locator('.nexus-workspace-loading:visible, .ui-skeleton:visible')
+    while (Date.now() - started < LOADING_LIMIT_MS) {
+      if ((await loading.count().catch(() => 0)) === 0) break
+      await this.page.waitForTimeout(100).catch(() => {})
+    }
+    return Date.now() - started
   }
 
   private async mutations(): Promise<number> {
@@ -538,6 +584,7 @@ export class Hand {
     await this.think()
     this.recovered = false
     const screenBefore = await this.session.screen()
+    const focusBefore = await this.focusState()
     let before = -1
     const started = Date.now()
     let error: unknown = null
@@ -565,9 +612,23 @@ export class Hand {
     }
     const durationMs = Date.now() - started
     await this.settle()
+    const loadingMs = await this.waitForLoading()
     await this.session.collect()
     const screen = await this.session.check()
     if (target?.control && !error) recorder.pressed(screenBefore, target.control)
+    const focusAfter = await this.focusState()
+    if (!error && focusAfter.dialogs < focusBefore.dialogs && focusAfter.lost) {
+      recorder.finding({
+        kind: 'a11y',
+        severity: 'S3',
+        title: `Focus is lost when "${screenBefore.split(' › ').pop()}" closes`,
+        details:
+          `After ${kind} ${target?.description ?? value ?? ''} closed the dialog on ${screenBefore}, focus went to the page itself, ` +
+          'not back to the control that opened it. A keyboard user has to start again from the top of the window.',
+        where: screenBefore,
+        key: `focus-lost|${normalise(screenBefore)}`
+      })
+    }
     await this.session.inventory()
     const shot = noShot
       ? undefined
@@ -598,6 +659,17 @@ export class Hand {
         details: `On ${screenBefore}. Anything a person waits more than a few seconds for without feedback feels broken.`,
         where: screenBefore,
         key: `slow|${kind}|${target?.description}`,
+        screenshot: shot
+      })
+    }
+    if (loadingMs > SLOW_LOAD_MS) {
+      recorder.finding({
+        kind: 'perf',
+        severity: loadingMs >= LOADING_LIMIT_MS ? 'S3' : 'S4',
+        title: `${screen} took ${(loadingMs / 1000).toFixed(1)} s to show${loadingMs >= LOADING_LIMIT_MS ? ' (still loading when the monkey gave up)' : ''}`,
+        details: `After ${kind} ${target?.description ?? value ?? ''} on ${screenBefore}, a loading placeholder stayed up this long, on a small project with the stand-in AI.`,
+        where: screen,
+        key: `loading|${normalise(screen)}`,
         screenshot: shot
       })
     }

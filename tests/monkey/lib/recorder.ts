@@ -275,7 +275,11 @@ export class Recorder {
       return existing
     }
     const finding: Finding = {
-      id: `F-${String(this.findings.size + 1).padStart(3, '0')}`,
+      // After the highest so far: a continued run's findings may not be numbered 1 to n.
+      id: `F-${String(
+        Math.max(0, ...[...this.findings.values()].map((entry) => Number(entry.id.slice(2)) || 0)) +
+          1
+      ).padStart(3, '0')}`,
       kind: input.kind,
       severity: input.severity,
       source: input.source ?? 'monkey',
