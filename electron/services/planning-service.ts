@@ -1000,6 +1000,8 @@ export class PlanningService {
       createdAt: now,
       updatedAt: now,
       archivedAt: null,
+      resolution: null,
+      resolutionReason: '',
       deletedAt: null,
       recurring: false,
       importBatchId,
