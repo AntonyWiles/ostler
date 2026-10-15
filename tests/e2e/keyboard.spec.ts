@@ -463,6 +463,16 @@ test('reviews and accepts an agent run, by keyboard', async () => {
         `return (async () => {
           const task = await nexus.addHarnessTask('keyboard-agent-project', 'Add a changelog', 'Write CHANGELOG.md', 'medium')
           if (!task.ok) return task.error
+          // Only a task whose copy is ready can start (simplify pass §2.1).
+          for (let tries = 0; ; tries++) {
+            const state = await nexus.getHarnessState('keyboard-agent-project')
+            if (!state.ok) return state.error
+            const copy = state.value.taskQueue.find((t) => t.id === task.value.id)?.copy
+            if (copy?.state === 'ready') break
+            if (copy?.state === 'failed') return copy.failure ?? 'The copy failed'
+            if (tries > 200) return 'The copy never became ready'
+            await new Promise((resolve) => setTimeout(resolve, 100))
+          }
           const session = await nexus.startHarnessTaskSession('keyboard-agent-project', task.value.id)
           if (!session.ok) return session.error
           return { taskId: task.value.id, sessionId: session.value.id, worktree: session.value.workspace.worktreePath }
@@ -496,22 +506,22 @@ test('reviews and accepts an agent run, by keyboard', async () => {
     )
     expect(finished).toBe(true)
 
-    // The project's Agents view: Review…, then Accept changes.
+    // The project's Agents view: Review…, then Apply.
     await openPath(page, `/projects/${project.id}/agents`)
     const review = page.getByRole('button', { name: 'Review…' }).first()
     await tabTo(page, review)
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: /Add a changelog/ })
     await expect(dialog).toBeVisible()
-    const accept = dialog.getByRole('button', { name: 'Accept changes' })
+    const accept = dialog.getByRole('button', { name: 'Apply', exact: true })
     await expect(accept).toBeEnabled()
     await tabTo(page, accept)
     await page.keyboard.press('Enter')
     await expect(dialog).toBeHidden()
-    // Accepted: nothing is left to review. (The changes go to Nexus's own copy
-    // of the project, never straight into this folder.)
+    // Applied: nothing is left to review. (The work goes into the project folder
+    // as one History entry, which can be undone.)
     await expect(page.getByRole('button', { name: 'Review…' })).toHaveCount(0)
-    await expect(page.getByText('Nothing needs you right now.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Nothing to review right now.', { exact: false })).toBeVisible()
   } finally {
     if (target) await closeAudit(target)
     target = null

@@ -6,6 +6,7 @@ import * as path from 'path'
 import * as net from 'node:net'
 import * as http from 'node:http'
 import { createRequire } from 'module'
+import { execFileSync } from 'node:child_process'
 import {
   DEFAULT_CONFIG,
   type NexusAPI,
@@ -113,6 +114,70 @@ async function startElectron() {
  * so a toast is looked for here, not on the whole page.
  */
 const notifications = () => window.getByRole('region', { name: 'Notifications' })
+
+/** Waits until no queued task's copy is getting ready: only then can it be reordered or started. */
+async function waitForCopies(projectId: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        window.evaluate(async (projectId) => {
+          const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+          const state = await api.getHarnessState(projectId)
+          return state.ok && state.value.taskQueue.every((task) => task.copy?.state !== 'preparing')
+        }, projectId),
+      { timeout: 30_000 }
+    )
+    .toBe(true)
+}
+
+/** A Git repository with one commit: each queued task's copy is a worktree of it. */
+function makeGitProject(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Scratch\n')
+  git('init', '-b', 'main')
+  git('config', 'user.email', 'e2e@example.invalid')
+  git('config', 'user.name', 'E2E')
+  git('add', 'README.md')
+  git('commit', '-m', 'Initial commit')
+  return dir
+}
+
+/**
+ * Starts a queued task with an external agent, as the person does: once its
+ * copy is ready, start it and copy its prompt. Every session has its own
+ * token, which reaches the agent only through that prompt, so it is read from
+ * the clipboard here.
+ */
+async function startExternalSession(
+  projectId: string,
+  taskId: string
+): Promise<{ id: string; token: string }> {
+  const id = await window.evaluate(
+    async ({ projectId, taskId }) => {
+      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      for (let tries = 0; ; tries++) {
+        const state = await api.getHarnessState(projectId)
+        if (!state.ok) throw new Error(state.error)
+        const copy = state.value.taskQueue.find((task) => task.id === taskId)?.copy
+        if (copy?.state === 'ready') break
+        if (copy?.state === 'failed') throw new Error(copy.failure ?? 'The copy failed')
+        if (tries > 300) throw new Error('The copy never became ready')
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      const session = await api.startHarnessTaskSession(projectId, taskId)
+      if (!session.ok) throw new Error(session.error)
+      const copied = await api.copyHarnessSessionPrompt(projectId, session.value.id)
+      if (!copied.ok) throw new Error(copied.error)
+      return session.value.id
+    },
+    { projectId, taskId }
+  )
+  const prompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const token = /Bearer (\S+)/.exec(prompt)?.[1]
+  if (!token) throw new Error('The copied prompt carries no token')
+  return { id, token }
+}
 
 /** Closes Nexus and starts it again on the same data folder: a restart. */
 async function relaunchApp() {
@@ -245,7 +310,7 @@ test('turns agents on through the guided setup, which checks what they need', as
   await window.getByRole('link', { name: 'Agents', exact: true }).click()
   await window.getByRole('switch', { name: 'Use AI agents for software projects' }).click()
   const dialog = window.getByRole('dialog', { name: 'Turn on AI agents' })
-  await expect(dialog.getByText(/own copy of the project, on a separate branch/)).toBeVisible()
+  await expect(dialog.getByText(/works on its own copy of the project/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Next' }).click()
   // Real checks against this machine: Git and the bundled runtime are there;
   // AI is not set up in a fresh data folder, and the fix is offered.
@@ -590,13 +655,22 @@ test('creates and moves persistent work in a project workspace', async () => {
   // The card's done control is the menu's Move to › Done.
   await moreFor('Define planning contract').click()
   await window.getByRole('menuitem', { name: 'Done' }).click()
-  await moreFor('Render planning cards').click()
-  queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
-  await expect(queueItem).toHaveAttribute('title', 'Add this task to the agent queue')
-  await queueItem.click()
   await expect(
-    window.getByLabel('Planning board').getByText('Queued', { exact: true })
+    window.locator('.nexus-planning-column--done').getByText('Define planning contract')
   ).toBeVisible()
+  // The card re-renders as its dependency lands, which closes a menu opened on it meanwhile,
+  // so open it again until the task is queued.
+  const queuedPill = window.getByLabel('Planning board').getByText('Queued', { exact: true })
+  await expect(async () => {
+    if (await queuedPill.isVisible()) return
+    await moreFor('Render planning cards').click()
+    queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
+    await expect(queueItem).toHaveAttribute('title', 'Add this task to the agent queue', {
+      timeout: 2000
+    })
+    await queueItem.click({ timeout: 2000 })
+    await expect(queuedPill).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 30_000 })
 
   await expect
     .poll(async () => {
@@ -659,7 +733,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     .locator('.task-card', { hasText: 'Render planning cards' })
     .locator('.task-card__pill')
   await expect(renderPill).toHaveText('Running')
-  await expect(renderPill).toHaveAttribute('title', /Starting/)
+  await expect(renderPill).toHaveAttribute('title', /Open its menu to watch the run/)
 
   // The agent works from the copied prompt, exactly as a human pastes it.
   const copiedPrompt = await app.evaluate(({ clipboard }) => clipboard.readText())
@@ -679,9 +753,26 @@ test('creates and moves persistent work in a project workspace', async () => {
   const completeResponse = await fetch(`${harnessBase}/session/${execution!.session.id}/update`, {
     method: 'POST',
     headers: { ...authHeaders, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note: 'Planning E2E complete', done: true })
+    // A finish needs evidence: commits, or a report saying no change was needed.
+    body: JSON.stringify({
+      note: 'Planning E2E complete',
+      done: true,
+      report: { summary: 'Nothing to change for this check.', filesChanged: [] }
+    })
   })
   expect(completeResponse.ok).toBe(true)
+  // Finished work waits for the person's review; with nothing changed, they close it.
+  await expect(
+    window
+      .locator('.nexus-planning-column', { hasText: 'In review' })
+      .getByText('Render planning cards')
+  ).toBeVisible()
+  const closed = await window.evaluate(async (sessionId) => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const result = await api.applyHarnessTaskWork('e2e-planning-project', sessionId)
+    return result.ok || result.error
+  }, execution!.session.id)
+  expect(closed).toBe(true)
   await expect(
     window.locator('.nexus-planning-column--done').getByText('Render planning cards')
   ).toBeVisible()
@@ -695,9 +786,8 @@ test('creates and moves persistent work in a project workspace', async () => {
       ? result.value.find((candidate) => candidate.title === 'Render planning cards')?.status
       : null
   })
-  // Since fd0e74d the stored status follows the harness task (it went active when the
-  // session started); the Board's Done column comes from the shared projection.
-  expect(storedPlanningStatus).toBe('active')
+  // The stored status follows the harness task: closing its review finishes it.
+  expect(storedPlanningStatus).toBe('done')
 
   // Goals and milestones live in the Milestones view.
   await window.getByRole('tab', { name: 'Milestones' }).click()
@@ -829,6 +919,8 @@ test('shows agent connection details and lets a human queue a task', async () =>
   const releaseNotesExecution = executionList.locator('.nexus-execution-task', {
     hasText: 'Write release notes'
   })
+  // A task can be reordered once its copy is no longer getting ready.
+  await waitForCopies(project.id)
   await releaseNotesExecution.dragTo(managedExecution)
   await expect
     .poll(() => executionList.locator('h4').allTextContents())
@@ -837,6 +929,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await managedExecution.getByLabel('Priority for E2E managed task').selectOption('critical')
   await expect(managedExecution.getByLabel('Priority for E2E managed task')).toHaveValue('critical')
 
+  await waitForCopies(project.id)
   await executionQueue.getByRole('button', { name: 'Sort queue by priority' }).click()
   await expect
     .poll(() => executionList.locator('h4').allTextContents())
@@ -857,9 +950,17 @@ test('shows agent connection details and lets a human queue a task', async () =>
   // The Board shows the same task: critical now, and back in Ready to queue again.
   await window.getByRole('tab', { name: 'Board' }).click()
   await expect(managedCard.getByRole('img', { name: 'Critical priority' })).toBeVisible()
-  await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
-  await expect(window.getByRole('menuitem', { name: 'Queue for agent', exact: true })).toBeVisible()
-  await window.keyboard.press('Escape')
+  // The cancel reaches the card once its copy is put away, so reopen the menu until it has.
+  await expect(async () => {
+    await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
+    try {
+      await expect(
+        window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
+      ).toBeVisible({ timeout: 1000 })
+    } finally {
+      await window.keyboard.press('Escape')
+    }
+  }).toPass({ timeout: 20_000 })
   await window.getByRole('tab', { name: /^Agents/ }).click()
 
   const durableQueueState = await window.evaluate(async () => {
@@ -1100,8 +1201,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {
-  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-http-project-'))
-  fs.mkdirSync(projectDir, { recursive: true })
+  projectDir = makeGitProject('nexus-e2e-http-project-')
   const project: WatchedProject = {
     id: 'e2e-http-project',
     name: 'E2E HTTP project',
@@ -1130,13 +1230,18 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   })
   expect(port).toBeTruthy()
 
-  const startRes = await fetch(`http://127.0.0.1:${port}/harness/${project.id}/session/start`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer e2e-http-token' },
-    body: JSON.stringify({ title: 'Live agent session', overview: 'Working from outside Nexus' })
+  // Every session starts on a queued task, with a token of its own.
+  const taskId = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const task = await api.addHarnessTask(
+      'e2e-http-project',
+      'Live agent session',
+      'Working from outside Nexus'
+    )
+    return task.ok ? task.value.id : null
   })
-  expect(startRes.ok).toBe(true)
-  const startBody = (await startRes.json()) as { value: { id: string } }
+  expect(taskId).toBeTruthy()
+  const session = await startExternalSession(project.id, taskId!)
 
   // The Agents view surfaces a live session through its "Watch agent" button,
   // whose title lists the watchable sessions.
@@ -1145,10 +1250,10 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   await expect(watchAgent).toHaveAttribute('title', /Live agent session/)
 
   const askRes = await fetch(
-    `http://127.0.0.1:${port}/harness/${project.id}/session/${startBody.value.id}/ask`,
+    `http://127.0.0.1:${port}/harness/${project.id}/session/${session.id}/ask`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer e2e-http-token' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
       body: JSON.stringify({ question: 'Should I deploy to staging first?' })
     }
   )
@@ -1165,7 +1270,7 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
 })
 
 test('opens a working agent transcript straight from the planning board', async () => {
-  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-watch-project-'))
+  projectDir = makeGitProject('nexus-e2e-watch-project-')
   const project: WatchedProject = {
     id: 'e2e-watch-project',
     name: 'Watch project',
@@ -1196,32 +1301,8 @@ test('opens a working agent transcript straight from the planning board', async 
   })
   expect(queued).toBeTruthy()
 
-  const port = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-    const configResult = await api.getConfig()
-    return configResult.ok ? configResult.value.harness.port : null
-  })
-  const authorized = {
-    'Content-Type': 'application/json',
-    Authorization: 'Bearer e2e-watch-token'
-  }
-
-  const startRes = await fetch(`http://127.0.0.1:${port}/harness/${project.id}/session/start`, {
-    method: 'POST',
-    headers: authorized,
-    body: JSON.stringify({ title: 'Export pipeline agent', overview: 'Reworking the exporter' })
-  })
-  const started = (await startRes.json()) as { value: { id: string } }
-
-  const claimRes = await fetch(
-    `http://127.0.0.1:${port}/harness/${project.id}/tasks/${queued}/claim`,
-    {
-      method: 'POST',
-      headers: authorized,
-      body: JSON.stringify({ sessionId: started.value.id })
-    }
-  )
-  expect(claimRes.ok).toBe(true)
+  // Starting the queued task claims it for its session.
+  await startExternalSession(project.id, queued!)
 
   // The Agents view counts the run; before this it could say "1 running" and
   // still offer no way to see what that run was doing.
@@ -1244,7 +1325,7 @@ test('opens a working agent transcript straight from the planning board', async 
 
   const transcript = window.getByRole('dialog', { name: /transcript/i })
   await expect(transcript).toBeVisible()
-  await expect(transcript.getByText('Export pipeline agent')).toBeVisible()
+  await expect(transcript.getByText('Rework the export pipeline').first()).toBeVisible()
 })
 
 test('adds a selected project to the shared dashboard state', async () => {
