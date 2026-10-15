@@ -34,7 +34,9 @@
     "exportCalendarFile": "Export to calendar file",
     "calendarFile": "Calendar file",
     "shareWebPage": "Share as a web page",
-    "webPage": "Web page"
+    "webPage": "Web page",
+    "editInExcel": "Edit in Excel",
+    "bringChangesBack": "Bring changes back"
   },
   "libraryHandlers": {
     "importIntoLibrary": "Import into library",
@@ -153,7 +155,10 @@
     "libraryNotAvailable": "The Library is not available",
     "importWasAlreadyUndone": "This import was already undone",
     "fileNotValidJson": "The file is not valid JSON",
-    "projectFileCantImported": "This project file can't be imported: {{error}}"
+    "projectFileCantImported": "This project file can't be imported: {{error}}",
+    "closeInExcel": "Close the file in Excel, then try again",
+    "editFileGone": "That file is no longer there. Choose it again.",
+    "nothingToBringBack": "Nothing to bring back: tick a change or a new task"
   },
   "projectScaffoldService": {
     "enterFolderName": "Enter a folder name.",

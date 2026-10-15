@@ -1,10 +1,12 @@
-import { app, dialog, type BrowserWindow } from 'electron'
+import { app, dialog, shell, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   CalendarExportOptions,
   CsvImportOptions,
+  CsvUpdateApplyRequest,
   ImportRequest,
   ImportTarget,
   MyWeekPrintRequest,
@@ -12,6 +14,7 @@ import type {
   ProjectExportOptions,
   ShareReportOptions,
   TaskCsvExportRequest,
+  TaskValuesRestore,
   TrelloImportOptions,
   WatchedProject
 } from '@shared/nexus-api'
@@ -178,6 +181,104 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       if (!chosen) return null
       fs.writeFileSync(chosen, text, 'utf8')
       return chosen
+    }
+  )
+
+  // Edit in Excel (N2.8): main keeps each file's path; the renderer holds an id.
+  const editFiles = new Map<string, { projectId: string; filePath: string }>()
+
+  handleIpc(
+    IPC_CHANNELS.EDIT_IN_EXCEL,
+    async (_event, projectId: string, request: TaskCsvExportRequest) => {
+      const project = getProject(projectId)
+      const { text, taskCount } = buildTasksCsv(planningService, project, {
+        ...request,
+        withIds: true
+      })
+      const chosen = await saveTo(
+        t('errors:importHandlers.editInExcel'),
+        `${safeFileName(request?.fileName || `${project.name} tasks`)}.csv`,
+        [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
+      )
+      if (!chosen) return null
+      const filePath = /\.csv$/i.test(chosen) ? chosen : `${chosen}.csv`
+      try {
+        fs.writeFileSync(filePath, text, 'utf8')
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES')
+          throw new Error(t('errors:importService.closeInExcel'))
+        throw error
+      }
+      const editId = randomUUID()
+      editFiles.set(editId, { projectId, filePath })
+      const error = await shell.openPath(filePath)
+      if (error) throw new Error(error)
+      return { editId, fileName: path.basename(filePath), taskCount }
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.PREVIEW_BRING_BACK,
+    async (_event, projectId: string, editId: string | null) => {
+      getProject(projectId)
+      let filePath: string
+      if (editId === null) {
+        const choice = await dialog.showOpenDialog(window(), {
+          title: t('errors:importHandlers.bringChangesBack'),
+          buttonLabel: 'Choose',
+          defaultPath: app.getPath('documents'),
+          properties: ['openFile'],
+          filters: [
+            { name: 'CSV', extensions: ['csv', 'tsv', 'txt'] },
+            { name: t('errors:importHandlers.allFiles'), extensions: ['*'] }
+          ]
+        })
+        const chosen = choice.filePaths[0]
+        if (choice.canceled || !chosen) return null
+        filePath = chosen
+      } else {
+        const held = typeof editId === 'string' ? editFiles.get(editId) : undefined
+        if (!held || held.projectId !== projectId)
+          throw new Error(t('errors:importService.editFileGone'))
+        filePath = held.filePath
+      }
+      const file = importService.readEditFile(filePath)
+      try {
+        return {
+          fileId: file.fileId,
+          preview: importService.previewCsvUpdate(file.fileId, projectId)
+        }
+      } catch (error) {
+        importService.forgetFile(file.fileId)
+        throw error
+      }
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.APPLY_BRING_BACK,
+    (_event, projectId: string, fileId: string, request: CsvUpdateApplyRequest) => {
+      getProject(projectId)
+      const result = importService.applyCsvUpdate(
+        fileId,
+        projectId,
+        request ?? {},
+        planningService.humanActor()
+      )
+      deps.notifyPlanningChanged(projectId)
+      return result
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.RESTORE_TASK_VALUES,
+    (_event, projectId: string, restores: TaskValuesRestore[]) => {
+      getProject(projectId)
+      const count = importService.restoreTaskValues(
+        projectId,
+        restores,
+        planningService.humanActor()
+      )
+      deps.notifyPlanningChanged(projectId)
+      return count
     }
   )
 

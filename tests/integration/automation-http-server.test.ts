@@ -3284,6 +3284,57 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
     expect((await call('DELETE', '/import/not-a-batch')).status).toBe(404)
   })
 
+  it('exports with an ID column and brings changes back by ID, with a dry run (N2.8)', async () => {
+    const task = planning.createWorkItem(
+      projects[0].id,
+      { title: 'Book the venue' },
+      planning.humanActor()
+    )
+    const exported = await call('GET', '/export?format=csv&columns=id,title,status')
+    const text = new TextDecoder().decode(new Uint8Array(await exported.arrayBuffer()))
+    expect(text).toBe(`ID,Title,Status\r\n${task.id},Book the venue,Backlog\r\n`)
+
+    const edited = `ID,Title,Status\r\n${task.id},Book the hall,In progress\r\n,Send invites,Ready\r\nnot-an-id,Ghost,Done\r\n`
+    const dry = await call('POST', '/import/csv?dryRun=1', { csv: edited, updateById: true })
+    expect(dry.status).toBe(200)
+    const preview = ((await dry.json()) as { value: Record<string, unknown> }).value
+    expect(preview).toMatchObject({
+      hasIdColumn: true,
+      changed: [
+        {
+          taskId: task.id,
+          changes: [
+            { column: 'title', from: 'Book the venue', to: 'Book the hall' },
+            { column: 'status', from: 'Backlog', to: 'In progress' }
+          ]
+        }
+      ],
+      newRows: [{ line: 3, title: 'Send invites' }],
+      skipped: [{ line: 4, id: 'not-an-id', reason: 'unknown' }]
+    })
+    expect(planning.getWorkItem(task.id).title).toBe('Book the venue')
+    expect(changed).toEqual([])
+
+    const done = await call('POST', '/import/csv', { csv: edited, updateById: true })
+    expect(done.status).toBe(200)
+    const result = (
+      (await done.json()) as {
+        value: { changed: { taskId: string }[]; batch: { itemCount: number }; undo: unknown[] }
+      }
+    ).value
+    expect(result.changed.map((entry) => entry.taskId)).toEqual([task.id])
+    expect(result.batch.itemCount).toBe(1)
+    expect(result.undo).toEqual([
+      { id: task.id, values: { title: 'Book the venue', status: 'backlog' } }
+    ])
+    expect(planning.getWorkItem(task.id)).toMatchObject({
+      title: 'Book the hall',
+      status: 'active'
+    })
+    expect(planning.listWorkItems(projects[0].id)).toHaveLength(2)
+    expect(changed).toEqual([projects[0].id])
+  })
+
   it('exports the project file and imports it back as a new project, refusing a hostile one', async () => {
     planning.createWorkItem(projects[0].id, { title: 'Book the venue' }, planning.humanActor())
     const exported = await call('GET', '/export?format=file')

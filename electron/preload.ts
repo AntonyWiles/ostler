@@ -76,6 +76,14 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_PROJECT, projectId, options),
   exportTasksCsv: (projectId, request) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_TASKS_CSV, projectId, request),
+  editInExcel: (projectId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EDIT_IN_EXCEL, projectId, request),
+  previewBringBack: (projectId, editId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_BRING_BACK, projectId, editId),
+  applyBringBack: (projectId, fileId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.APPLY_BRING_BACK, projectId, fileId, request),
+  restoreTaskValues: (projectId, restores) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_TASK_VALUES, projectId, restores),
   exportCalendarFile: (projectId, options) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_CALENDAR_FILE, projectId, options),
   exportShareReport: (projectId, options) =>

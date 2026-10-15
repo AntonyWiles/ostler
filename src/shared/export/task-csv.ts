@@ -42,6 +42,8 @@ export type TaskCsvColumn =
   | 'showFrom'
   /** In Someday (N1.1a): "Yes" or empty. */
   | 'someday'
+  /** The task's id (N2.8): Edit in Excel writes it first, so Bring changes back can match rows. */
+  | 'id'
 
 export const TASK_CSV_COLUMNS: readonly TaskCsvColumn[] = [
   'title',
@@ -61,6 +63,7 @@ export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
     value === 'iteration' ||
     value === 'showFrom' ||
     value === 'someday' ||
+    value === 'id' ||
     (typeof value === 'string' && fieldIdOf(value) !== null)
   )
 }
@@ -90,6 +93,7 @@ export function taskCsvHeader(
   if (column === 'iteration') return 'Iteration'
   if (column === 'showFrom') return 'Show from'
   if (column === 'someday') return 'Someday'
+  if (column === 'id') return 'ID'
   if (column === 'estimate') return `${TASK_CSV_LABELS.estimate} (${context.estimateUnit})`
   return TASK_CSV_LABELS[column as ListColumnId | 'description']
 }
@@ -134,6 +138,7 @@ export function taskCellText(
     return task.iterationId ? (context.iterationName?.(task.iterationId) ?? '') : ''
   if (column === 'showFrom') return task.showFrom ?? ''
   if (column === 'someday') return task.someday ? 'Yes' : ''
+  if (column === 'id') return task.id
   if (column === 'timeLogged') {
     const seconds = context.timeLogged?.(task.id) ?? 0
     return seconds > 0 ? csvHours(seconds) : ''
@@ -172,6 +177,11 @@ export function taskCellText(
     default:
       return ''
   }
+}
+
+/** Undoes `csvField`'s leading apostrophe, so a cell reads back as the task's text. */
+export function csvCellText(value: string): string {
+  return /^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value
 }
 
 /**
