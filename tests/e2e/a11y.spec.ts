@@ -83,6 +83,13 @@ for (const mode of MODES) {
       await openPath(page, `/projects/${projectId}/${id}`)
       findings.push(...(await audit(page, `project › ${id}`)))
     }
+    // The Calendar's Year and Agenda (N3.1a), beside its default Month.
+    await openPath(page, `/projects/${projectId}/calendar`)
+    for (const period of ['Year', 'Agenda', 'Month']) {
+      await page.getByRole('radio', { name: period }).click()
+      if (period !== 'Month')
+        findings.push(...(await audit(page, `project › calendar › ${period}`)))
+    }
     for (const id of views.settings) {
       await openPath(page, `/settings/${id}`)
       findings.push(...(await audit(page, `settings › ${id}`)))
