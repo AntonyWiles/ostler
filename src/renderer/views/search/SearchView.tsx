@@ -3,8 +3,17 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { SearchEntityType, SearchResult } from '@shared/nexus-api'
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
 import { useNexus } from '../../context/NexusContext'
-import { EmptyState, InlineAlert, PageHeader, SearchField, Select, Skeleton } from '../../ui'
-import { Icon, Search } from '../../ui/icons'
+import {
+  Button,
+  EmptyState,
+  InlineAlert,
+  PageHeader,
+  SearchField,
+  Select,
+  Skeleton
+} from '../../ui'
+import { Icon, Search, Sparkles } from '../../ui/icons'
+import { useAskNexus } from '../../components/ask-nexus/AskNexusProvider'
 import { SEARCH_TYPES, Snippet, searchResultPath, snippetText } from './search-results'
 import './SearchView.css'
 import { PERF_MARKS } from '@shared/perf-marks'
@@ -24,6 +33,7 @@ const SEARCH_DELAY_MS = 150
 export function SearchView() {
   const navigate = useNavigate()
   const { projects } = useNexus()
+  const askNexus = useAskNexus()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const typeParam = params.get('type')
@@ -137,6 +147,11 @@ export function SearchView() {
             onClear={() => setParam('q', null)}
             onKeyDown={onKeyDown}
           />
+          {askNexus.available && (
+            <Button variant="ai" size="sm" icon={Sparkles} onClick={() => askNexus.open(query)}>
+              {t('ai:askNexus.searchButton')}
+            </Button>
+          )}
           <Select
             label={t('views:searchView.type')}
             hideLabel

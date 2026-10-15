@@ -28,6 +28,7 @@ import {
 } from '../navigation/paths'
 import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
 import { useQuickAdd } from './quick-add/QuickAddProvider'
+import { useAskNexus } from './ask-nexus/AskNexusProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
@@ -98,6 +99,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const features = useFeatures()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
+  const askNexus = useAskNexus()
   const openSampleProject = useOpenSampleProject()
   const help = useOptionalHelp()
   const navigate = useNavigate()
@@ -226,6 +228,19 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         quickAdd.open({ projectId: currentProject?.id ?? null })
       }
     })
+    if (askNexus.available) {
+      list.push({
+        id: 'ask-nexus',
+        group: t('navigation:commandPalette.create'),
+        label: t('ai:askNexus.paletteAsk'),
+        icon: Sparkles,
+        keywords: keywordList('ai:askNexus.keywords'),
+        run: () => {
+          setOpen(false)
+          askNexus.open()
+        }
+      })
+    }
     list.push({
       id: 'timer:start',
       group: t('navigation:commandPalette.create'),
@@ -454,7 +469,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     activity.byProject,
     openSampleProject,
     help,
-    timer
+    timer,
+    askNexus
   ])
 
   /** Content results, grouped by type in the order search ranks the types' best. */
@@ -492,9 +508,24 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           navigate(searchPath(trimmed))
           setOpen(false)
         }
-      }
+      },
+      // What was typed, as a question for Nexus AI (N8.3a).
+      ...(askNexus.available
+        ? [
+            {
+              id: 'ask-nexus:typed',
+              group: t('navigation:commandPalette.search'),
+              label: t('ai:askNexus.paletteAskAbout', { question: trimmed }),
+              icon: Sparkles,
+              run: () => {
+                setOpen(false)
+                askNexus.open(trimmed)
+              }
+            }
+          ]
+        : [])
     ]
-  }, [trimmed, found, projects, navigate, setOpen])
+  }, [trimmed, found, projects, navigate, setOpen, askNexus])
 
   /** The task picker's results: starting a timer on one closes the palette. */
   const timerCommands = useMemo<Command[]>(() => {

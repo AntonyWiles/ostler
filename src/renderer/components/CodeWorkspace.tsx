@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import Editor from '@monaco-editor/react'
+import Editor, { type OnMount } from '@monaco-editor/react'
 import '../lib/monaco-setup'
 import { useMonacoTheme } from '../ui/theme/ThemeProvider'
 import { defineNexusMonacoThemes } from '../lib/monaco-themes'
@@ -31,6 +31,8 @@ interface CodeWorkspaceProps {
   roots: CodeWorkspaceRoot[]
   selectedRoot: CodeWorkspaceRoot | undefined
   onSelectRoot: (root: CodeWorkspaceRoot) => void
+  /** A file to open, scrolled to a line (Ask Nexus's file sources, N8.3a). */
+  openAt?: { path: string; line: number | null }
 }
 
 const LANGUAGE_BY_EXTENSION: Record<string, string> = {
@@ -78,7 +80,8 @@ export function CodeWorkspace({
   projectId,
   roots,
   selectedRoot,
-  onSelectRoot
+  onSelectRoot,
+  openAt
 }: CodeWorkspaceProps) {
   const monacoTheme = useMonacoTheme()
   const [currentPath, setCurrentPathState] = useState('')
@@ -104,6 +107,11 @@ export function CodeWorkspace({
   } = useStickToBottom<HTMLPreElement>(commandOutput)
 
   const rootPath = selectedRoot?.path
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
+  const [editorReady, setEditorReady] = useState(false)
+  const [pendingLine, setPendingLine] = useState<number | null>(null)
+  const openAtPath = openAt?.path
+  const openAtLine = openAt?.line ?? null
 
   useEffect(() => {
     setCurrentPathState('')
@@ -182,6 +190,25 @@ export function CodeWorkspace({
     setFileContent(result.value)
     setOriginalContent(result.value)
   }
+
+  // A link that names a file opens it in its folder, at its line once the editor has it.
+  useEffect(() => {
+    if (!rootPath || !openAtPath) return
+    const slash = openAtPath.lastIndexOf('/')
+    setCurrentPathState(slash > 0 ? openAtPath.slice(0, slash) : '')
+    setPendingLine(openAtLine)
+    void openFile(openAtPath)
+    // openFile reads only rootPath and projectId, which this already follows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rootPath, openAtPath, openAtLine])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!editor || !editorReady || pendingLine === null || selectedFile !== openAtPath) return
+    editor.revealLineInCenter(pendingLine)
+    editor.setPosition({ lineNumber: pendingLine, column: 1 })
+    setPendingLine(null)
+  }, [editorReady, pendingLine, selectedFile, openAtPath, fileContent])
 
   const saveFile = async () => {
     if (!rootPath || !selectedFile) return
@@ -372,6 +399,10 @@ export function CodeWorkspace({
                       value={fileContent}
                       onChange={(value) => setFileContent(value ?? '')}
                       beforeMount={defineNexusMonacoThemes}
+                      onMount={(editor) => {
+                        editorRef.current = editor
+                        setEditorReady(true)
+                      }}
                       theme={monacoTheme}
                       options={{
                         minimap: { enabled: true },

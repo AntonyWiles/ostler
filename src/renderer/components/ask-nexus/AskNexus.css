@@ -1,0 +1,147 @@
+/* Ask Nexus (N8.3a): the question, progress, answer and sources. Tokens only. */
+
+.ask-nexus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+  min-width: 0;
+}
+
+.ask-nexus__form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.ask-nexus__question {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ask-nexus__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
+.ask-nexus__progress-text {
+  flex: 1 1 auto;
+}
+
+.ask-nexus__note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
+.ask-nexus__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.ask-nexus__markdown {
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--text-body);
+}
+
+.ask-nexus__markdown > :first-child {
+  margin-top: 0;
+}
+
+.ask-nexus__markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.ask-nexus__cite {
+  padding: 0 var(--space-050);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-subtle);
+  color: var(--color-link);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  cursor: pointer;
+}
+
+.ask-nexus__cite:hover {
+  background: var(--color-surface-hover);
+}
+
+.ask-nexus__cite:focus-visible,
+.ask-nexus__source:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ask-nexus__heading {
+  margin: var(--space-200) 0 0;
+  color: var(--color-text);
+  font-size: var(--text-heading-sm);
+}
+
+.ask-nexus__sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-nexus__source {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-200);
+  width: 100%;
+  padding: var(--space-100) var(--space-200);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-body-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ask-nexus__source:hover {
+  background: var(--color-surface-hover);
+}
+
+.ask-nexus__number {
+  min-width: var(--space-400);
+  color: var(--color-text-muted);
+  text-align: end;
+}
+
+.ask-nexus__icon {
+  color: var(--color-text-secondary);
+}
+
+.ask-nexus__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-nexus__meta {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .ask-nexus__source {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .ask-nexus__meta {
+    grid-column: 3;
+    white-space: normal;
+  }
+}
