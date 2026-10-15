@@ -1206,7 +1206,8 @@ function rasterSize(buffer: Buffer, raster: RasterType): { width: number; height
   return null
 }
 
-function resizeToEdge(image: NativeImage, maxEdge: number): NativeImage {
+/** The image scaled so its longest edge is at most `maxEdge`; smaller images are kept as they are. */
+export function resizeToEdge(image: NativeImage, maxEdge: number): NativeImage {
   const { width, height } = image.getSize()
   const longest = Math.max(width, height)
   if (longest <= maxEdge) return image

@@ -238,7 +238,12 @@ function formatDate(value: string, locale: string): string {
   }
 }
 
-function findPerson(name: string, people: QuickAddPerson[]): QuickAddPerson | null {
+/**
+ * The one rule for finding a person by a name as someone wrote it: "me", the
+ * full name, the first name, then a unique start of the name. Null when it is
+ * nobody or more than one person.
+ */
+export function findPerson(name: string, people: QuickAddPerson[]): QuickAddPerson | null {
   const wanted = squash(name)
   if (!wanted) return null
   if (wanted === 'me') return people.find((person) => person.isMe) ?? null

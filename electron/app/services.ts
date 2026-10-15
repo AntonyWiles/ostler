@@ -73,6 +73,7 @@ import { registerTimeHandlers } from '../ipc/time-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
+import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
@@ -716,6 +717,19 @@ function registerHandlers(): void {
     recordWorkItemAttachments
   })
 
+  registerTasksFromTextHandlers({
+    aiPlanningService,
+    planningService,
+    peopleService,
+    libraryService,
+    getProject,
+    notifyPlanningChanged: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'planning',
+        data: null
+      })
+  })
   registerPeopleHandlers({ peopleService, notifyPeopleChanged })
   registerHomeHandlers({
     homeService,

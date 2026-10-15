@@ -190,3 +190,15 @@
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
 }
+
+.create-task__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.create-task__title {
+  flex: 1 1 16rem;
+  min-width: 0;
+}

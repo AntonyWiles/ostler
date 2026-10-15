@@ -325,6 +325,17 @@
     "taskSplitHadNo": "The task split had no usable tasks.",
     "taskStatusReviewWas": "The task status review was missing required fields."
   },
+  "tasksFromText": {
+    "nothingToRead": "Type or paste some text, or add a photo, first.",
+    "textTooLong": "That text is too long. Find tasks reads up to {{max}} characters at a time.",
+    "photoNotAccepted": "Add a PNG, JPEG or HEIC photo of up to 10 MB.",
+    "photoUnreadable": "Windows can't read this photo. Save it as a PNG or JPEG and add it again.",
+    "modelCantReadPictures": "This model can't read pictures: type the list, or choose a model that reads images in Settings › AI.",
+    "visionOff": "Reading images is turned off in Settings › AI, so the photo wasn't sent. Type the list, or turn reading images on.",
+    "noTasks": "Choose at least one task to add.",
+    "tooManyTasks": "Add at most {{max}} tasks at a time.",
+    "badDraft": "These suggestions can't be added. Press Find tasks again."
+  },
   "aiLocalDetect": {
     "onlyLocalProviderCan": "Only a local provider can be found.",
     "somethingAnsweringButIsnt": "Something is answering at {{baseUrl}}, but it isn't {{presetLabel}}. Close the other program using that address, or choose \"Other OpenAI-compatible server\" and enter {{presetLabel}}'s address.",
@@ -351,7 +362,8 @@
       "decisionDraft": "The AI's decision draft was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
       "masterPlan": "The AI's master plan was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
       "taskSplit": "The AI's task split was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
-      "taskStatusReview": "The AI's task status review was cut off before it finished. Raise \"Max tokens\" in AI settings and try again."
+      "taskStatusReview": "The AI's task status review was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "tasksFromText": "The AI's list of tasks was cut off before it finished. Raise \"Max tokens\" in AI settings and try again."
     },
     "notJson": {
       "goalProposal": "The goal proposal was not valid JSON.",
@@ -361,7 +373,8 @@
       "decisionDraft": "The decision draft was not valid JSON.",
       "masterPlan": "The master plan was not valid JSON.",
       "taskSplit": "The task split was not valid JSON.",
-      "taskStatusReview": "The task status review was not valid JSON."
+      "taskStatusReview": "The task status review was not valid JSON.",
+      "tasksFromText": "The list of tasks was not valid JSON."
     }
   },
   "planningReminders": {

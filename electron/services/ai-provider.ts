@@ -118,6 +118,12 @@ function toGoogleParts(content: AIChatMessage['content']): unknown[] {
 const IMAGE_REJECTION =
   /image|vision|multimodal|multi-modal|image_url|input_image|inline_?data|media[_ ]type|unsupported content/i
 
+/** Whether a provider error says the request's images were refused (a 4xx naming images). */
+export function isImageRefusal(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /API error: 4\d\d/.test(message) && IMAGE_REJECTION.test(message)
+}
+
 /**
  * Sends a chat that may carry images, honouring the vision setting. When
  * vision is off, or the provider rejects the request because of an image
@@ -147,10 +153,7 @@ export async function* chatWithImageFallback(
     }
     return
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    if (yielded || !/API error: 4\d\d/.test(message) || !IMAGE_REJECTION.test(message)) {
-      throw error
-    }
+    if (yielded || !isImageRefusal(error)) throw error
   }
   onWarning?.(imagesAsDescriptionsWarning())
   yield* provider.chat(imagesAsDescriptions(messages), options)
