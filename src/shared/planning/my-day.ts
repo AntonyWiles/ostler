@@ -11,12 +11,7 @@ import { dailyCapacityHours } from './reschedule'
 export const MY_DAY_HIGH_PRIORITY_LIMIT = 8
 
 export type PlanSectionId =
-  | 'leftOver'
-  | 'overdue'
-  | 'today'
-  | 'inProgress'
-  | 'newToday'
-  | 'highPriority'
+  'leftOver' | 'overdue' | 'today' | 'inProgress' | 'newToday' | 'highPriority'
 
 export interface PlanSection {
   id: PlanSectionId
@@ -56,9 +51,7 @@ export function planSections(candidates: PlanMyDayCandidates): PlanSection[] {
     'newToday',
     'highPriority'
   ]
-  return order
-    .filter((id) => sections.has(id))
-    .map((id) => ({ id, tasks: sections.get(id)! }))
+  return order.filter((id) => sections.has(id)).map((id) => ({ id, tasks: sections.get(id)! }))
 }
 
 /** What the picked tasks add up to. */

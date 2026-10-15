@@ -10,6 +10,7 @@ import {
   Eye,
   Flag,
   Lightbulb,
+  ListPlus,
   PanelRightOpen,
   Play,
   Sparkles,
@@ -153,6 +154,17 @@ export function taskMenuItems(
     },
     ...(agentItems.length > 0 ? [{ type: 'separator' as const }, ...agentItems] : []),
     { type: 'separator' },
+    // My day (N1.4): picked for today, with undo in its toast.
+    ...(!item.archivedAt && !item.deletedAt
+      ? [
+          {
+            label: t('views:myDay.add'),
+            icon: ListPlus,
+            hint: t('views:myDay.addHint'),
+            onSelect: () => void ws.addToMyDay(item)
+          }
+        ]
+      : []),
     // Someday (N1.1a): a flag, not a status, with undo in its toast.
     item.someday
       ? {

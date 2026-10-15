@@ -3,6 +3,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'activeNow',
   'addAiSuggestions',
   'addMilestoneSuccessCriterion',
+  'addToMyDay',
   'agentPillOf',
   'agentPlanGoal',
   'agentPlanSourceIds',

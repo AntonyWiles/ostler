@@ -25,6 +25,7 @@ import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/ti
 import { predictOrderKey } from '@shared/planning/board'
 import { t } from '@shared/i18n'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
+import { useAddToMyDay } from '../useMyDay'
 import { undoChanges, type RescheduleChange } from '@shared/planning/reschedule'
 import {
   taskDateMove,
@@ -83,6 +84,8 @@ export function useWorkItemActions(
   const noticeRepeat = useRepeatNotice(loadPlanning)
   const { offer: offerMoveDependents } = useMoveDependents()
   const reload = () => void loadPlanning()
+  // Add to My day (N1.4): a hidden task comes back, so the lists read again.
+  const addToMyDay = useAddToMyDay(reload)
 
   const replaceItem = (updated: PlanningWorkItem) =>
     setWorkItems((current) =>
@@ -784,6 +787,7 @@ export function useWorkItemActions(
     closeAsWontDo,
     reopenWorkItem,
     setSomeday,
+    addToMyDay,
     assignWorkItemMilestone,
     internal: { moveLinkedWorkItem, moveWorkItemToMilestone }
   }

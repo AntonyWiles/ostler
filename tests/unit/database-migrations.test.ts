@@ -865,9 +865,7 @@ describe('migrateNexusDatabase', () => {
       insert.run('2026-10-16', 't1', 'p1', 'V')
       insert.run('2026-10-17', 't1', 'p1', 'V')
       expect(() => insert.run('2026-10-16', 't1', 'p1', 'W')).toThrow(/UNIQUE/)
-      expect(
-        db.prepare('SELECT day, released_at FROM my_day_entries ORDER BY day').all()
-      ).toEqual([
+      expect(db.prepare('SELECT day, released_at FROM my_day_entries ORDER BY day').all()).toEqual([
         { day: '2026-10-16', released_at: null },
         { day: '2026-10-17', released_at: null }
       ])

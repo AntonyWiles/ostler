@@ -916,9 +916,9 @@ describe('automation-http-server.ts planning routes', () => {
     )
     expect(removed.value.removed).toBe(true)
     expect(await titles()).toEqual(['B'])
-    expect(
-      planning.database.prepare('SELECT COUNT(*) AS n FROM my_day_entries').get()
-    ).toEqual({ n: 2 })
+    expect(planning.database.prepare('SELECT COUNT(*) AS n FROM my_day_entries').get()).toEqual({
+      n: 2
+    })
   })
 
   it('rejects a blocker report for a work item that belongs to another project', async () => {

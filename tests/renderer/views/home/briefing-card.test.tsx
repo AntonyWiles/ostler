@@ -146,7 +146,10 @@ describe('BriefingCard (N1.6)', () => {
     }))
     installNexusApi({
       getBriefing,
-      getMyWork: async () => ({ ok: true, value: { today: [], upcoming: [] } }),
+      getMyWork: async () => ({
+        ok: true,
+        value: { today: [], upcoming: [], myDay: [], leftOver: null }
+      }),
       getNeedsYou: async () => ({ ok: true, value: [] }),
       getPlanningLabels: async () => ({ ok: true, value: [] })
     })
@@ -181,7 +184,10 @@ describe('BriefingCard (N1.6)', () => {
     }))
     installNexusApi({
       getBriefing,
-      getMyWork: async () => ({ ok: true, value: { today: [], upcoming: [] } }),
+      getMyWork: async () => ({
+        ok: true,
+        value: { today: [], upcoming: [], myDay: [], leftOver: null }
+      }),
       getNeedsYou: async () => ({ ok: true, value: [] }),
       getPlanningLabels: async () => ({ ok: true, value: [] })
     })

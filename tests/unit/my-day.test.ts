@@ -151,9 +151,9 @@ describe('My day (N1.4)', () => {
     day.add(add('Mine').id, { date: TODAY }, human)
     day.add(add('Theirs', {}, 'p2').id, { date: TODAY }, human)
     deleteProjectRows(planning.database, 'p1')
-    expect(
-      planning.database.prepare('SELECT project_id FROM my_day_entries').all()
-    ).toEqual([{ project_id: 'p2' }])
+    expect(planning.database.prepare('SELECT project_id FROM my_day_entries').all()).toEqual([
+      { project_id: 'p2' }
+    ])
   })
 
   it('Start my day saves exactly the picked tasks, in order', () => {
