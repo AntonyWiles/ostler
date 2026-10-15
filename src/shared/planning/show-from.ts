@@ -1,4 +1,6 @@
 import type { PlanningWorkItem } from '../nexus-api'
+import { formatIsoDate } from '../dates'
+import { t } from '../i18n'
 
 /**
  * Show-from dates and Someday (N1.1a, N9): the one rule for "available now".
@@ -44,4 +46,19 @@ export function countHidden(
     else if (reason) later++
   }
   return { later, someday }
+}
+
+/**
+ * Why an agent may not take `task` on `today`, in plain words, or null when
+ * it may: "Bring it back from Someday first", "It is hidden until 1 March".
+ * Queueing by hand refuses with this (`queueWorkItemForHarness`), and the app
+ * offers to bring the task back and queue it in one step.
+ */
+export function hiddenQueueRefusal(task: ShowFromTask, today: string): string | null {
+  const reason = hiddenReason(task, today)
+  if (!reason) return null
+  if (reason.kind === 'someday') return t('errors:showFrom.inSomeday')
+  return t('errors:showFrom.hiddenUntil', {
+    date: formatIsoDate(reason.showFrom, { day: 'numeric', month: 'long' })
+  })
 }

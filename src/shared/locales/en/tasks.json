@@ -1583,6 +1583,10 @@
     "viewCount_other": "{{count}} tasks in Someday",
     "actions": "Actions",
     "bringBackTask": "Bring back “{{title}}”",
-    "wontDoTask": "Won’t do: “{{title}}”"
+    "wontDoTask": "Won’t do: “{{title}}”",
+    "queueHiddenTitle": "Queue “{{title}}” for an agent?",
+    "queueBringBackSomeday": "Bring it back from Someday and queue it now?",
+    "queueBringBackLater": "Clear its show-from date and queue it now?",
+    "queueBringBack": "Bring back and queue"
   }
 }

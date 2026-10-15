@@ -310,6 +310,37 @@ describe('exportProjectAsPackage', () => {
     expect(titles(copy.id)).toEqual(moved)
   })
 
+  it('carries show-from dates and Someday through export, import and templates (N1.1a)', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const items = planning.listWorkItems(project.id)
+    const hall = items.find((item) => item.title === 'Book the hall')!
+    const invites = items.find((item) => item.title === 'Send invites')!
+    planning.updateWorkItem(hall.id, { showFrom: '2026-10-12' }, planning.humanActor())
+    planning.updateWorkItem(invites.id, { someday: true }, planning.humanActor())
+
+    const exported = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    const byTitle = (title: string) => exported.tasks.find((task) => task.title === title)!
+    expect(byTitle('Book the hall').showFrom).toBe('2026-10-12')
+    expect(byTitle('Send invites').someday).toBe(true)
+    expect(byTitle('Plan the food')).not.toHaveProperty('showFrom')
+    expect(byTitle('Plan the food')).not.toHaveProperty('someday')
+
+    const { project: copy } = await service.createProjectFromPackage(exported, {}, TODAY)
+    const copied = planning.listWorkItems(copy.id)
+    expect(copied.find((item) => item.title === 'Book the hall')!.showFrom).toBe('2026-10-12')
+    expect(copied.find((item) => item.title === 'Send invites')!.someday).toBe(true)
+
+    const template = service.exportProjectAsPackage(project.id, {
+      kind: 'template',
+      relativeDates: true
+    })
+    expect(template.tasks.find((task) => task.title === 'Book the hall')!.showFrom).toBe('+3d')
+    expect(template.tasks.find((task) => task.title === 'Send invites')!.someday).toBe(true)
+  })
+
   it('makes a template: relative dates, no completed state, no comments', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
     const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!

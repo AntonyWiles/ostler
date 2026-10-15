@@ -115,6 +115,33 @@ describe('Home and the Inbox (P5.6)', () => {
     ).not.toContain('Due today, nobody')
   })
 
+  it('leaves hidden tasks out of Today and Upcoming, and adds one shown from today (N1.1a)', () => {
+    const add = (title: string, extra: object) =>
+      planning.createWorkItem('p1', { title, ...extra }, human)
+    add('Overdue but later', { targetDate: '2026-10-01', showFrom: '2026-10-08' })
+    add('Active in Someday', { status: 'active', someday: true })
+    add('Tomorrow, later', { targetDate: '2026-10-08', assigneeId: meId, showFrom: '2026-10-09' })
+    add('Tomorrow in Someday', { targetDate: '2026-10-08', assigneeId: meId, someday: true })
+    add('New today', { showFrom: '2026-10-07' })
+    add('Shown since yesterday', { showFrom: '2026-10-06', targetDate: '2026-10-07' })
+    add('New today, Someday', { showFrom: '2026-10-07', someday: true })
+    add('New today, Bob', { showFrom: '2026-10-07', assigneeId: bobId })
+
+    const work = home().getMyWork({ today: '2026-10-07' })
+    expect(work.today.map((task) => [task.title, task.reason])).toEqual([
+      ['Shown since yesterday', 'today'],
+      ['New today', 'new-today']
+    ])
+    expect(work.upcoming).toEqual([])
+
+    // The next day the show-from date has come: it is back, overdue.
+    expect(
+      home()
+        .getMyWork({ today: '2026-10-08' })
+        .today.map((task) => task.title)
+    ).toContain('Overdue but later')
+  })
+
   it('getNeedsYou lists blocked tasks, and agent questions and reviews only while agents are on', () => {
     planning.createWorkItem('p1', { title: 'Stuck', status: 'blocked' }, human)
     expect(

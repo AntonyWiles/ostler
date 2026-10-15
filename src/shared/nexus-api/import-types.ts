@@ -47,6 +47,10 @@ export type CsvField =
   | 'milestone'
   /** An iteration of the project, by name (R6.1); one that is not there is left out. */
   | 'iteration'
+  /** Hidden until this date (N1.1a). */
+  | 'showFrom'
+  /** In Someday (N1.1a): a filled cell other than "no", "false" or "0". */
+  | 'someday'
   | 'checklist'
   /** The other tool's id for the row, which parents and dependencies name (R4.2). */
   | 'key'

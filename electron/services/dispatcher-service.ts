@@ -6,6 +6,8 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
+import { isHiddenNow } from '@shared/planning/show-from'
+import { todayIsoDate } from '@shared/dates'
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from './harness-service'
 import type { OpenCodeRunnerService } from './opencode-runner-service'
@@ -178,12 +180,15 @@ export class DispatcherService {
     } catch {
       return
     }
+    const today = todayIsoDate()
     const hasChildren = new Set(
       items.map((item) => item.parentWorkItemId).filter((id): id is string => Boolean(id))
     )
     for (const item of items) {
       if (item.status !== 'ready' || item.linkedHarnessTaskId) continue
       if (hasChildren.has(item.id)) continue
+      // Someday and hidden-until-later tasks wait for the person (N1.1a).
+      if (isHiddenNow(item, today)) continue
       try {
         if (
           this.planningService

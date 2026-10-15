@@ -38,6 +38,10 @@ export type TaskCsvColumn =
   | 'timeLogged'
   /** The task's iteration (R6.1), once the project has any. */
   | 'iteration'
+  /** Hidden until this date (N1.1a), `YYYY-MM-DD`. */
+  | 'showFrom'
+  /** In Someday (N1.1a): "Yes" or empty. */
+  | 'someday'
 
 export const TASK_CSV_COLUMNS: readonly TaskCsvColumn[] = [
   'title',
@@ -55,6 +59,8 @@ export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
     (TASK_CSV_COLUMNS as readonly unknown[]).includes(value) ||
     value === 'timeLogged' ||
     value === 'iteration' ||
+    value === 'showFrom' ||
+    value === 'someday' ||
     (typeof value === 'string' && fieldIdOf(value) !== null)
   )
 }
@@ -62,6 +68,7 @@ export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
 /**
  * Every column, a project's custom fields included: what "Export all tasks"
  * writes. Iteration follows Milestone once the project has an iteration (R6.1).
+ * Show from and Someday (N1.1a) come before the custom fields.
  */
 export function allTaskCsvColumns(
   fields: readonly PlanningFieldDefinition[],
@@ -69,7 +76,7 @@ export function allTaskCsvColumns(
 ): TaskCsvColumn[] {
   const columns: TaskCsvColumn[] = [...TASK_CSV_COLUMNS]
   if (iterations) columns.splice(columns.indexOf('milestone') + 1, 0, 'iteration')
-  return [...columns, ...fields.map((field) => fieldColumnId(field.id))]
+  return [...columns, 'showFrom', 'someday', ...fields.map((field) => fieldColumnId(field.id))]
 }
 
 /** A column's header: its label, or a custom field's own name. Empty for a field that is gone. */
@@ -81,6 +88,8 @@ export function taskCsvHeader(
   if (fieldId !== null) return context.fields?.find((field) => field.id === fieldId)?.name ?? ''
   if (column === 'timeLogged') return 'Time logged (hours)'
   if (column === 'iteration') return 'Iteration'
+  if (column === 'showFrom') return 'Show from'
+  if (column === 'someday') return 'Someday'
   if (column === 'estimate') return `${TASK_CSV_LABELS.estimate} (${context.estimateUnit})`
   return TASK_CSV_LABELS[column as ListColumnId | 'description']
 }
@@ -123,6 +132,8 @@ export function taskCellText(
   }
   if (column === 'iteration')
     return task.iterationId ? (context.iterationName?.(task.iterationId) ?? '') : ''
+  if (column === 'showFrom') return task.showFrom ?? ''
+  if (column === 'someday') return task.someday ? 'Yes' : ''
   if (column === 'timeLogged') {
     const seconds = context.timeLogged?.(task.id) ?? 0
     return seconds > 0 ? csvHours(seconds) : ''

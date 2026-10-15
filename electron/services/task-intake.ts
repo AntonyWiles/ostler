@@ -10,6 +10,8 @@ import type {
 import { doneWhenSection } from '@shared/agent-plan-briefing'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { requireProjectFolder } from '@shared/project-folder'
+import { hiddenQueueRefusal } from '@shared/planning/show-from'
+import { todayIsoDate } from '@shared/dates'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 
@@ -39,6 +41,10 @@ export function queueWorkItemForHarness(
   requireProjectFolder(project, 'Queuing a task for an agent')
   if (sourceItem.deletedAt) throw new Error('This item is in the recycle bin; restore it first')
   if (sourceItem.archivedAt) throw new Error('This item is archived; restore it first')
+  // A task in Someday or hidden until later is not for now (N1.1a). Today is
+  // this PC's local date, the same day the person sees.
+  const hidden = hiddenQueueRefusal(sourceItem, todayIsoDate())
+  if (hidden) throw new Error(hidden)
   const workItem = planning.prepareHarnessHandoff(project.id, workItemId, {
     allowUnmetDependencies: options.allowUnmetDependencies
   })

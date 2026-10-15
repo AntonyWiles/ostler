@@ -204,6 +204,8 @@
     "waitsOnNotSibling": "A subtask waits only on tasks under the same parent, so the link with “{{title}}” is left out",
     "waitsOnLoop": "Waiting on “{{title}}” would go round in a loop, so that link is left out",
     "iteration": "Iteration",
+    "showFrom": "Show from",
+    "someday": "Someday",
     "noSuchIteration": "The project has no iteration named “{{name}}”, so this task is left out of any iteration."
   },
   "trelloImport": {
@@ -238,6 +240,7 @@
     "doesNotMatchAny": "{{path}} '{{value}}' does not match any {{what}}",
     "colorMissing": "{{path}}.color is missing",
     "checkedMustTrueFalse": "{{itemPath}}.checked must be true or false",
+    "somedayMustTrueFalse": "{{path}}.someday must be true or false",
     "checklistTextListedTwice": "{{path}}.checklist[{{index}}].text '{{itemText}}' is listed twice",
     "estimateMustNumber": "{{path}}.estimate must be a number",
     "estimateMust01000": "{{path}}.estimate must be from 0 to 1000",

@@ -23,6 +23,9 @@ import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
 import type { WorkItemDrawer } from './useWorkItemDrawer'
 import { t } from '@shared/i18n'
+import { hiddenQueueRefusal, hiddenReason } from '@shared/planning/show-from'
+import { todayIsoDate } from '@shared/dates'
+import { useConfirm } from '../../ui/Confirm'
 
 /**
  * Planning's view of the agent harness: the queue and where each item sits
@@ -44,6 +47,7 @@ export function useAgentQueue(
   const { setWorkItems, setHarnessState } = records.internal
   const { harnessTaskFor } = selectors
   const { selectedWorkItem, openWorkItem } = drawer
+  const confirm = useConfirm()
 
   // Which session's transcript is open. Held here rather than in PlanningView
   // so a board card, the toolbar and the harness dialog can all raise the same
@@ -127,9 +131,36 @@ export function useAgentQueue(
     // This button is already an explicit human queue action. Using a native
     // confirm dialog made it appear unresponsive when that popup failed to
     // surface on Windows.
+    // A hidden task (N1.1a) is refused by the main process; offer to bring it
+    // back (out of Someday, or its show-from date cleared) and queue it in one step.
+    const today = todayIsoDate()
+    const refusal = hiddenQueueRefusal(item, today)
+    const hidden = hiddenReason(item, today)
+    if (refusal && hidden) {
+      const bringBack = await confirm({
+        title: t('tasks:someday.queueHiddenTitle', { title: item.title }),
+        body: `${refusal}. ${
+          hidden.kind === 'someday'
+            ? t('tasks:someday.queueBringBackSomeday')
+            : t('tasks:someday.queueBringBackLater')
+        }`,
+        confirmLabel: t('tasks:someday.queueBringBack')
+      }).catch(() => false)
+      if (!bringBack) return
+    }
     await runBusy(
       t('tasks:useAgentQueue.couldntQueueTaskTry'),
       async () => {
+        if (hidden) {
+          const shown = await window.nexusAPI.updatePlanningWorkItem(
+            item.id,
+            hidden.kind === 'someday' ? { someday: false } : { showFrom: null }
+          )
+          assertResult(shown)
+          setWorkItems((current) =>
+            current.map((candidate) => (candidate.id === item.id ? shown.value : candidate))
+          )
+        }
         const result = await window.nexusAPI.queuePlanningWorkItem(
           item.projectId,
           item.id,

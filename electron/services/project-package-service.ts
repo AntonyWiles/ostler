@@ -343,6 +343,8 @@ export class ProjectPackageService {
           dependencyIds: task.dependsOnRefs.map((ref) => taskIds.get(ref)!),
           targetDate: day(task.dueDate),
           startDate: day(task.startDate),
+          showFrom: task.showFrom === undefined ? null : day(task.showFrom),
+          someday: task.someday === true,
           assigneeId: task.assigneeRef ? personIds.get(task.assigneeRef)! : null,
           estimate: task.estimate,
           milestoneId: task.milestoneRef ? milestoneIds.get(task.milestoneRef)! : null,
@@ -934,6 +936,8 @@ export class ProjectPackageService {
             remaining: recurrence.remaining
           }
         : null,
+      ...(item.showFrom ? { showFrom: context.day(item.showFrom)! } : {}),
+      ...(item.someday ? { someday: true } : {}),
       ...(item.resolution
         ? {
             resolution: item.resolution,

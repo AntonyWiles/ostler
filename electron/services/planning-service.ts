@@ -984,7 +984,7 @@ export class PlanningService {
       targetDate: this.targetDate(input.targetDate),
       startDate: this.calendarDate(input.startDate, 'Start date'),
       showFrom: this.calendarDate(input.showFrom, 'Show from date'),
-      someday: Boolean(input.someday),
+      someday: this.flag(input.someday, 'Someday') ?? false,
       assigneeId: this.assigneeId(input.assigneeId),
       estimate: this.estimate(input.estimate),
       checkedCriteria: [],
@@ -1270,7 +1270,7 @@ export class PlanningService {
         updates.showFrom === undefined
           ? (current.showFrom ?? null)
           : this.calendarDate(updates.showFrom, 'Show from date'),
-      someday: updates.someday === undefined ? Boolean(current.someday) : Boolean(updates.someday),
+      someday: this.flag(updates.someday, 'Someday') ?? Boolean(current.someday),
       assigneeId:
         updates.assigneeId === undefined ? current.assigneeId : this.assigneeId(updates.assigneeId),
       estimate: updates.estimate === undefined ? current.estimate : this.estimate(updates.estimate),
@@ -2892,6 +2892,13 @@ export class PlanningService {
   }
 
   /** A calendar day, `YYYY-MM-DD` (`@shared/dates`), or null when empty. */
+  /** A true-or-false field from untrusted input, or undefined when it was not sent. */
+  private flag(value: unknown, label: string): boolean | undefined {
+    if (value === undefined) return undefined
+    if (typeof value !== 'boolean') throw new Refusal(`${label} must be true or false`)
+    return value
+  }
+
   private calendarDate(value: unknown, label: string): string | null {
     if (value === undefined || value === null || value === '') return null
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {

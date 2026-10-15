@@ -61,6 +61,14 @@ describe('My work: the assigned tasks query (R3.1)', () => {
       .map((task) => task.title)
       .sort()
 
+  it('leaves out tasks in Someday and tasks shown from a later day (N1.1a)', () => {
+    add('p1', 'Shown')
+    add('p1', 'Shown from today', { showFrom: TODAY })
+    add('p1', 'Later', { showFrom: '2026-10-15' })
+    add('p1', 'Someday', { someday: true })
+    expect(titles({})).toEqual(['Shown', 'Shown from today'])
+  })
+
   it('lists the person’s live tasks in enabled projects, with project and milestone', () => {
     const milestone = planning.createMilestone('p1', { name: 'Launch' })
     add('p1', 'Mine', { milestoneId: milestone.id, estimate: 3 })

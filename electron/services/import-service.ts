@@ -680,6 +680,8 @@ export class ImportService {
           acceptanceCriteria: task.checklist.map((entry) => entry.text),
           targetDate: task.dueDate,
           startDate: task.startDate,
+          showFrom: task.showFrom ?? null,
+          someday: task.someday ?? false,
           assigneeId: task.assigneeName ? people.resolve(task.assigneeName) : null,
           estimate: task.estimate,
           milestoneId: task.milestoneName ? milestoneId(task.milestoneName) : null,
