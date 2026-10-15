@@ -536,8 +536,9 @@ export async function keepDiscardedWork(
 
 export async function refExists(git: SimpleGit, ref: string): Promise<boolean> {
   try {
-    await git.raw(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
-    return true
+    // --quiet prints nothing and exits non-zero for a missing ref, which
+    // simple-git does not turn into an error: read the output.
+    return (await git.raw(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])).trim() !== ''
   } catch {
     return false
   }

@@ -305,6 +305,22 @@ export function setTaskPriority(
  * written and rewriting the record would misdescribe what it was asked.
  * Returns null when the task is not queued-and-free.
  */
+/** How a send-back reason is added to the task details its next agent is handed. */
+export function sendBackNote(count: number, reason: string): string {
+  return `
+
+[Sent back ${count}] ${reason}`
+}
+
+/** The details of a task: its own text, then every reason it was sent back for. */
+export function withSendBackNotes(
+  details: string,
+  rejections: StoredTask['rejections'] = []
+): string {
+  const notes = rejections.map((rejection, index) => sendBackNote(index + 1, rejection.reason))
+  return `${details}${notes.join('')}`.slice(0, 8000)
+}
+
 export function syncPendingTaskText(
   ctx: HarnessContext,
   project: WatchedProject,
@@ -316,9 +332,12 @@ export function syncPendingTaskText(
   ctx.mutate(project, (state) => {
     const task = state.tasks.find((candidate) => candidate.id === taskId)
     if (!task || task.status !== 'pending' || task.claimedBy) return
-    if (task.title === title && task.details === details) return
+    // The work item's text is the source; the reasons it was sent back for stay
+    // on it, or the next agent would never hear why (simplify pass §3.3).
+    const composed = withSendBackNotes(details, task.rejections)
+    if (task.title === title && task.details === composed) return
     task.title = title
-    task.details = details
+    task.details = composed
     updated = task
   })
   return updated ?? null

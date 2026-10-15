@@ -449,6 +449,44 @@ describe('harness-service.ts copies, Apply and History', { timeout: 30_000 }, ()
     expect(read(path.join(task.copy!.worktreePath, 'src', 'app.ts'))).toBe('not quite\n')
   })
 
+  it('applies work its agent brought up to date after a clash, and keeps the note for it', async () => {
+    const first = await runTask('Header A', 'src/app.ts', 'from A\n')
+    const second = await runTask('Header B', 'src/app.ts', 'from B\n')
+    await service.applyTaskWork(project, first.id)
+
+    // The same line changed in the folder meanwhile: the task goes back to its agent.
+    const clash = await service.applyTaskWork(project, second.id)
+    expect(clash.outcome).toBe('sent_back')
+    // The clash leaves no half-finished merge behind in the copy.
+    expect(fs.existsSync(path.join(projectDir, '.git', 'worktrees', path.basename(second.workspace!.worktreePath), 'MERGE_HEAD'))).toBe(false)
+    expect((await simpleGit(second.workspace!.worktreePath).status()).isClean()).toBe(true)
+    const queued = () =>
+      service.getState(project).taskQueue.find((item) => item.title === 'Header B')!
+    expect(queued().details).toContain('bring your work up to date')
+
+    // Re-copying the work item's text keeps the reason it was sent back for.
+    service.syncPendingTaskText(project, queued().id, 'Header B', 'The header, from the work item')
+    expect(queued().details).toContain('The header, from the work item')
+    expect(queued().details).toContain('[Sent back 1]')
+    expect(queued().details).toContain('bring your work up to date')
+
+    // The agent brings its work up to date in the same copy, settling the clash.
+    const again = await service.startSessionForTask(project, queued().id)
+    const copy = again.workspace!.worktreePath
+    expect(copy).toBe(second.workspace!.worktreePath)
+    const folderHead = (await simpleGit(projectDir).raw(['rev-parse', 'HEAD'])).trim()
+    const copyGit = simpleGit(copy)
+    await copyGit.raw(['merge', '--no-edit', folderHead]).catch(() => undefined)
+    fs.writeFileSync(path.join(copy, 'src', 'app.ts'), 'from A and B\n')
+    await copyGit.add('.')
+    await copyGit.commit('Bring the header up to date')
+    await service.completeSessionWithAutoContinuation(project, again.id, 'Done', queued().id)
+
+    const result = await service.applyTaskWork(project, again.id)
+    expect(result.outcome).toBe('applied')
+    expect(read(path.join(projectDir, 'src', 'app.ts'))).toBe('from A and B\n')
+  })
+
   it('asks before applying when the folder switched versions mid-task', async () => {
     const task = service.addTask(project, 'On main', '')
     const session = await service.startSessionForTask(project, task.id)

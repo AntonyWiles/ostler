@@ -23,6 +23,7 @@ import {
 import type { HarnessContext } from './context'
 import { emptyState, requireSession, toSession, type StoredSession } from './types'
 import { settleSessionTasks } from './sessions'
+import { sendBackNote } from './task-queue'
 import {
   commitCopyLeftovers,
   copyPathFor,
@@ -79,10 +80,27 @@ async function copyTip(git: SimpleGit, workspace: HarnessWorkspace, title: strin
   return (await git.raw(['rev-parse', workspace.branchName])).trim()
 }
 
+/**
+ * Whether `ancestor` is in `descendant`'s history. Read from Git's output, not
+ * its exit code: simple-git only throws when Git writes to stderr, and
+ * `merge-base --is-ancestor` answers with its exit code alone.
+ */
 async function isAncestor(git: SimpleGit, ancestor: string, descendant: string): Promise<boolean> {
   try {
-    await git.raw(['merge-base', '--is-ancestor', ancestor, descendant])
-    return true
+    const [base, sha] = await Promise.all([
+      git.raw(['merge-base', ancestor, descendant]),
+      git.raw(['rev-parse', '--verify', `${ancestor}^{commit}`])
+    ])
+    return base.trim() !== '' && base.trim() === sha.trim()
+  } catch {
+    return false
+  }
+}
+
+/** Whether a merge stopped part-way in `git`'s folder, with clashes to settle. */
+async function mergeInProgress(git: SimpleGit): Promise<boolean> {
+  try {
+    return (await git.raw(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'])).trim() !== ''
   } catch {
     return false
   }
@@ -139,6 +157,10 @@ export async function applyTaskWork(
         folderHead
       ])
     } catch {
+      // Reported below: a clash leaves the merge in progress.
+    }
+    // A clash does not always throw (Git reports it on stdout), so ask Git.
+    if (await mergeInProgress(copyGit)) {
       try {
         await copyGit.raw(['merge', '--abort'])
       } catch {
@@ -146,11 +168,18 @@ export async function applyTaskWork(
       }
       return sendBackForUpdate(ctx, project, sessionId)
     }
+    if (!(await isAncestor(git, folderHead, workspace.branchName))) {
+      return sendBackForUpdate(ctx, project, sessionId)
+    }
   }
   const tip = (await git.raw(['rev-parse', workspace.branchName])).trim()
 
   // 3 and 4. Restore point, then one entry per task.
-  const segments = taskSegments(ctx, project, session, workspace, tip)
+  const segments = await fromFolderVersion(
+    git,
+    taskSegments(ctx, project, session, workspace, tip),
+    folderHead
+  )
   const { entries, conflicts } = await applyTaskSegments(folder, git, segments, history)
   if (conflicts.length > 0) return sendBackForUpdate(ctx, project, sessionId)
 
@@ -209,6 +238,26 @@ function taskSegments(
     end: tip
   })
   return segments
+}
+
+/**
+ * A segment that holds the folder's current version (the copy was brought up
+ * to date, by its agent or by Apply) starts from that version, not from where
+ * the copy began: its changes are then the task's work on top of the folder,
+ * including how the agent settled any clash, and they never clash again.
+ */
+async function fromFolderVersion(
+  git: SimpleGit,
+  segments: TaskSegment[],
+  folderHead: string
+): Promise<TaskSegment[]> {
+  const result: TaskSegment[] = []
+  for (const segment of segments) {
+    const holdsFolder = await isAncestor(git, folderHead, segment.end)
+    const startHolds = holdsFolder && (await isAncestor(git, folderHead, segment.start))
+    result.push(holdsFolder && !startHolds ? { ...segment, start: folderHead } : segment)
+  }
+  return result
 }
 
 async function identity(git: SimpleGit): Promise<string[]> {
@@ -393,9 +442,10 @@ export async function sendBack(
     ]
     // The note has to reach whoever works on this next, and for an agent that
     // means the task details it is handed.
-    task.details = `${task.details}
-
-[Sent back ${task.rejections.length}] ${trimmedReason}`.slice(0, 8000)
+    task.details = `${task.details}${sendBackNote(task.rejections.length, trimmedReason)}`.slice(
+      0,
+      8000
+    )
     task.hold = disposition === 'hold'
     if (disposition === 'retry' && runAgainWith) {
       if (runAgainWith.model) task.model = runAgainWith.model

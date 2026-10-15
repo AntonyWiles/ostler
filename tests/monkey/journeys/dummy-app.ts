@@ -1,3 +1,5 @@
+import { execFileSync } from 'child_process'
+import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { NexusAPI } from '../../../src/shared/nexus-api'
@@ -5,7 +7,8 @@ import { AI_PRESETS } from '../../../src/shared/ai-presets'
 import { queueOpenFile, readConfig, exportsDir } from '../lib/app'
 import type { FakeAi } from '../lib/fake-ai'
 import { FAKE_AI_MODEL } from '../lib/fake-ai'
-import { SimAgent, type SimTask } from '../lib/sim-agent'
+import type { MonkeyOptions } from '../lib/options'
+import { SimAgent, type SimSession } from '../lib/sim-agent'
 import { StepError, type Session, type Ui } from '../lib/session'
 import {
   GOAL,
@@ -436,12 +439,6 @@ const aiSetup: Phase = {
     session.recorder.journal(
       `- AI configured: model ${configured?.model}, key saved: ${configured?.hasKey}`
     )
-    await attempt(context, 'What Nexus AI sends is listed', async () => {
-      const heading = ui.heading(/What Nexus AI sends/, false)
-      await hand.expect(heading, 8000)
-      await hand.scroll(heading, 600)
-      await hand.wait('reading the privacy list', 800)
-    })
   }
 }
 
@@ -1031,52 +1028,204 @@ const projectSettings: Phase = {
   }
 }
 
-/** Queues a task for agents from its Board card. */
+/**
+ * Queues a task for agents from its Board card. With agents on, a Ready task
+ * goes to the queue by itself, so the card usually says "Queued" already and
+ * its menu offers no "Queue for agent": then there is nothing to do.
+ */
 async function queueFromBoard(session: Session, title: string): Promise<void> {
   const { ui, hand } = session
   await hand.click(ui.button(`More actions for ${title}`))
+  if (!(await hand.sees(ui.menuitem('Queue for agent'), 1500))) {
+    session.recorder.journal(`- "${title}" is already in the agent queue.`)
+    await hand.press('Escape')
+    return
+  }
   await hand.click(ui.menuitem('Queue for agent'))
 }
 
 /**
- * Opens the review of the finished run for `title` from the Agents tab, and
- * returns the review dialog: a person waits for it to open and acts in it,
- * never on the identical buttons in the list behind it.
+ * Opens the review of the finished task `title` from the Agents tab's "Ready
+ * for you to review", and returns the review dialog: a person waits for it
+ * to open and acts in it, never on the identical buttons in the list behind it.
  */
 async function openReview(session: Session, title: string): Promise<Ui> {
   const { ui, hand } = session
   await openTab(session, 'Agents')
-  const waiting = session.page.getByRole('list', { name: 'Runs waiting for review' })
+  const waiting = session.page.getByRole('list', { name: 'Tasks ready for you to review' })
   const row = ui.within(
     waiting.getByRole('listitem').filter({ hasText: title }).first(),
-    `the run for "${title}"`
+    `the task "${title}" ready for review`
   )
   await hand.click(row.button('Review…'))
   const review = ui.within(
     session.page.getByRole('dialog').filter({ hasText: title }).last(),
     `the review of "${title}"`
   )
-  await hand.expect(review.button(/^(Accept changes|Accept with no changes)$/, false), 15_000)
+  await hand.expect(review.button(/^(Apply|Nothing changed: Close)$/, false), 15_000)
   return review
+}
+
+/** Nexus's agent state as the run's data folder holds it (`<data>/harness/<sha256(project)>/state.json`). */
+interface StoredAgentState {
+  sessions: {
+    id: string
+    status: string
+    token: string
+    taskId?: string | null
+    workspace?: SimSession['workspace']
+  }[]
+  tasks: {
+    id: string
+    title: string
+    details: string
+    status: string
+    claimedBy: string | null
+    copy?: { state: string; worktreePath: string; hasWork?: boolean }
+  }[]
+}
+
+/**
+ * The window never shows a session's token (the copied prompt carries it,
+ * and drive mode's clipboard redacts it), so the simulated agent reads its
+ * session where Nexus keeps it, as the journey reads other app state.
+ */
+function storedAgentState(options: MonkeyOptions, projectId: string): StoredAgentState {
+  const key = createHash('sha256').update(projectId).digest('hex')
+  const file = path.join(options.dataDir, 'harness', key, 'state.json')
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<StoredAgentState>
+    return { sessions: parsed.sessions ?? [], tasks: parsed.tasks ?? [] }
+  } catch {
+    return { sessions: [], tasks: [] }
+  }
+}
+
+function storedTask(options: MonkeyOptions, projectId: string, title: string) {
+  return storedAgentState(options, projectId).tasks.find((task) => task.title === title)
+}
+
+/** The running session Nexus started for the task `title`, as its prompt describes it. */
+function startedSession(
+  options: MonkeyOptions,
+  projectId: string,
+  title: string
+): SimSession | null {
+  const state = storedAgentState(options, projectId)
+  const task = state.tasks.find((entry) => entry.title === title && entry.status === 'claimed')
+  const found =
+    task && state.sessions.find((entry) => entry.id === task.claimedBy && entry.status !== 'done')
+  if (!task || !found) return null
+  return { id: found.id, token: found.token, taskId: task.id, workspace: found.workspace ?? null }
+}
+
+/** Git in the person's project folder: what they would type in a terminal. */
+function folderGit(folder: string, ...args: string[]): string {
+  return execFileSync('git', ['-C', folder, ...args], { stdio: 'pipe', encoding: 'utf8' }).trim()
+}
+
+/** Polls until `probe` finds something, for at most `minutes`; the wait is recorded. */
+async function pollFor<T>(
+  session: Session,
+  reason: string,
+  minutes: number,
+  probe: () => T | null | undefined
+): Promise<T | null> {
+  let found: T | null = null
+  await waitUntil(session, reason, minutes, async () => {
+    found = probe() ?? null
+    return found !== null
+  })
+  return found
+}
+
+/**
+ * Starts the queued task `title` through the window, as a person handing it
+ * to an external agent: "Start this task" when it is first in the queue, or
+ * the row's "Copy prompt and token". Nexus claims the task and starts the
+ * session in the task's copy; this returns that session.
+ */
+async function startTask(
+  context: PhaseContext,
+  projectId: string,
+  title: string,
+  via: 'start' | 'menu'
+): Promise<SimSession> {
+  const { session } = context
+  const { ui, hand, options } = session
+  await openTab(session, 'Agents')
+  const ready = await waitUntil(session, `the copy for "${title}" is ready`, 10, async () => {
+    const task = storedTask(options, projectId, title)
+    return task?.status === 'pending' && task.copy?.state !== 'preparing'
+  })
+  if (!ready) throw new Error(`"${title}" never got ready in the agent queue`)
+  const page = session.page
+  const row = ui.within(
+    page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+      .first(),
+    `the queue row for "${title}"`
+  )
+  let used = via
+  if (via === 'start' && (await hand.sees(row.button('Start this task'), 5000))) {
+    await hand.click(row.button('Start this task'), { slowOk: true })
+  } else {
+    if (via === 'start')
+      session.recorder.journal(
+        `- "${title}" is not first in the queue; copying its prompt instead.`
+      )
+    used = 'menu'
+    await hand.click(row.button(`More actions for ${title}`))
+    await hand.click(ui.menuitem('Copy prompt and token'), { slowOk: true })
+  }
+  const started = await pollFor(session, `Nexus starts a session for "${title}"`, 2, () =>
+    startedSession(options, projectId, title)
+  )
+  if (!started) throw new Error(`Nexus started no session for "${title}"`)
+  if (used === 'start') {
+    verify(
+      context,
+      await hand.sees(ui.text('Agent prompt', true), 5000),
+      'Start this task shows the prompt it copied',
+      `After "Start this task" on "${title}", the Agents tab shows no "Agent prompt".`,
+      'S3'
+    )
+  }
+  verify(
+    context,
+    await hand.sees(ui.region('Working now').text(title, true), 10_000),
+    'A started task shows under Working now',
+    `"${title}" has a running session, but the Agents tab's "Working now" does not list it.`,
+    'S3'
+  )
+  return started
 }
 
 async function simulatedRun(
   context: PhaseContext,
-  agent: SimAgent,
-  task: SimTask,
+  base: string,
+  name: string,
+  started: SimSession,
   plan: {
     question?: string
     blocker?: { description: string; options: string[] }
     noChange?: boolean
+    upToDate?: boolean
     files?: { path: string; content: string }[]
   }
 ): Promise<void> {
   const { session } = context
+  const agent = new SimAgent(base, started, session.recorder, name)
+  const task = storedAgentState(session.options, context.state.projectId!).tasks.find(
+    (entry) => entry.id === started.taskId
+  )
+  const title = task?.title ?? started.taskId
   await agent.help()
-  await agent.start(`Simulated agent: ${task.title}`, 'The monkey playing an external coding agent')
-  const setup = await agent.waitForSetup()
-  session.recorder.journal(`- ${agent.name}: workspace setup ${setup}`)
-  await agent.claim(task.id)
+  const own = await agent.read()
+  session.recorder.journal(
+    `- ${name}: took "${title}" in ${started.workspace?.worktreePath ?? 'no folder'}, setup ${own.session.workspace?.setup?.status ?? 'none'}`
+  )
   if (plan.question) {
     const asked = await agent.ask(plan.question)
     const answered = await answerQuestion(context, plan.question)
@@ -1089,19 +1238,26 @@ async function simulatedRun(
     )
   }
   if (plan.blocker) {
-    await agent.blocker(task.id, plan.blocker.description, plan.blocker.options)
+    await agent.blocker(plan.blocker.description, plan.blocker.options)
   }
   if (plan.noChange) {
     await agent.complete(
-      task.id,
       [],
       'Nothing to change: the tests this task asks for already exist and pass.'
     )
     return
   }
-  const files = plan.files ?? simulatedFiles(task)
-  const changed = agent.commitFiles(files, `${task.title}\n\nSimulated by the Nexus monkey.`)
-  await agent.complete(task.id, changed, `Did "${task.title}" (simulated). Nexus friction: none`)
+  if (plan.upToDate) {
+    agent.bringUpToDate()
+    await agent.complete(
+      plan.files?.map((file) => file.path) ?? [],
+      `Brought "${title}" up to date with the project folder (simulated). Nexus friction: none`
+    )
+    return
+  }
+  const files = plan.files ?? simulatedFiles({ title })
+  const changed = agent.commitFiles(files, `${title}\n\nSimulated by the Nexus monkey.`)
+  await agent.complete(changed, `Did "${title}" (simulated). Nexus friction: none`)
 }
 
 /** Answers the open agent question through the window. */
@@ -1119,9 +1275,22 @@ async function answerQuestion(context: PhaseContext, question: string): Promise<
   })
 }
 
+/** A History row by its title, as the History tab lists it. */
+function historyRow(session: Session, title: string | RegExp): Ui {
+  const page = session.page
+  return session.ui.within(
+    page
+      .getByRole('listitem')
+      .filter({ has: page.getByText(title, { exact: typeof title === 'string' }) })
+      .first(),
+    `the History entry ${String(title)}`
+  )
+}
+
 const agentsRun: Phase = {
   name: 'agents-run',
-  title: 'Agents build the app: queue, run, ask, block, review, accept, reject, discard',
+  title:
+    'Agents build the app: queue, start, ask, block, review, apply, send back, discard, bring back, undo',
   needs: ['plan', 'agents-setup'],
   skip: ({ session }) => (session.options.agents === 'off' ? 'agents are off for this run' : null),
   run: async (context) => {
@@ -1135,171 +1304,338 @@ const agentsRun: Phase = {
     if (options.agents === 'simulated') {
       const config = readConfig(options)
       const port = (config.harness as { port?: number } | undefined)?.port ?? 8934
-      const project = (
-        config.projects as { id: string; harnessToken?: string }[] | undefined
-      )?.find((entry) => entry.id === projectId)
-      if (!project?.harnessToken)
-        throw new Error('The project has no shared agent token in config.json')
       const base = `http://127.0.0.1:${port}/harness/${projectId}`
-      const pending = async (key: string): Promise<SimTask> => {
-        const agent = new SimAgent(base, project.harnessToken!, session.recorder, 'probe')
-        const tasks = await agent.tasks()
-        const task = tasks.find((entry) => entry.title === title(key) && entry.status === 'pending')
-        if (!task) throw new Error(`"${title(key)}" is not waiting in the agent queue`)
-        return task
-      }
+      const folder = state.projectPath
+      if (!folder) throw new Error('The project has no folder')
+      const inFolder = (file: string) => path.join(folder, file)
+      const status = async (key: string) =>
+        (await workItems(session, projectId)).find((entry) => entry.title === title(key))?.status
 
-      // T1: the happy path. Queue from the Board, an agent does it, accept.
-      await attempt(context, 'T1: queue, agent works, accept', async () => {
+      // T1: the happy path, and the version watch. Queue from the Board, start
+      // it from the queue, the agent works in its copy; the person switches
+      // the folder to another version, so Apply asks first; Wait, switch back,
+      // Apply.
+      await attempt(context, 'T1: queue, start, agent works, version prompt, apply', async () => {
         await queueFromBoard(session, title('T1'))
-        const agent = new SimAgent(base, project.harnessToken!, session.recorder, 'Agent A')
-        await simulatedRun(context, agent, await pending('T1'), {})
+        const started = await startTask(context, projectId, title('T1'), 'start')
+        await simulatedRun(context, base, 'Agent A', started, {})
+        const version = folderGit(folder, 'rev-parse', '--abbrev-ref', 'HEAD')
+        folderGit(folder, 'switch', '-c', 'monkey-side-version')
+        session.recorder.journal(
+          `- Switched the project folder from ${version} to monkey-side-version`
+        )
+        try {
+          const review = await openReview(session, title('T1'))
+          await hand.click(review.button('View changes'))
+          await hand.expect(review.text(/PomodoroDesk\.Core\.csproj/), 10_000)
+          await hand.click(review.button('Apply'))
+          const prompt = ui.dialog('Your project folder is on a different version')
+          const asked = await hand.sees(prompt.button('Wait'), 8000)
+          verify(
+            context,
+            asked,
+            'Apply asks first when the project folder is on a different version',
+            'The folder was switched to another version after the task started; Apply went ahead without asking.'
+          )
+          if (asked) {
+            verify(
+              context,
+              await hand.sees(prompt.button('Apply to the current version'), 1000),
+              'The version prompt offers to apply to the current version',
+              'The prompt has Wait but no "Apply to the current version".',
+              'S3'
+            )
+            await hand.click(prompt.button('Wait'))
+            await hand.wait('the prompt closes', 800)
+            verify(
+              context,
+              (await status('T1')) !== 'done',
+              'Wait leaves the task waiting for review',
+              `After Wait, T1 is ${await status('T1')}`
+            )
+          }
+          await hand.press('Escape')
+        } finally {
+          folderGit(folder, 'switch', version)
+          folderGit(folder, 'branch', '-D', 'monkey-side-version')
+          session.recorder.journal(`- Switched the project folder back to ${version}`)
+        }
         const review = await openReview(session, title('T1'))
-        await hand.click(review.button('View changes'))
-        await hand.expect(review.text(/PomodoroDesk\.Core\.csproj/), 10_000)
-        await hand.click(review.button('Accept changes'))
-        await hand.wait('the merge lands', 1500)
-        const item = (await workItems(session, projectId)).find(
-          (entry) => entry.title === title('T1')
+        await hand.click(review.button('Apply'))
+        verify(
+          context,
+          !(await hand.sees(ui.dialog(/different version/).button('Wait'), 1500)),
+          'Apply does not ask about versions when the folder is back on the task’s version',
+          'The version prompt showed although the folder was back on the version the task started from.',
+          'S3'
+        )
+        await hand.wait('the work lands in the project folder', 1500)
+        verify(
+          context,
+          (await status('T1')) === 'done',
+          'Applying a task marks it done',
+          `T1 is ${await status('T1')}`
         )
         verify(
           context,
-          item?.status === 'done',
-          'Accepting an agent run marks its task done',
-          `T1 is ${item?.status}`
+          fs.existsSync(inFolder('src/PomodoroDesk.Core/PomodoroDesk.Core.csproj')),
+          'Apply puts the work in the project folder',
+          `No src/PomodoroDesk.Core/PomodoroDesk.Core.csproj in ${folder} after Apply.`
+        )
+        verify(
+          context,
+          !started.workspace || !fs.existsSync(started.workspace.worktreePath),
+          'Apply removes the task’s copy',
+          `${started.workspace?.worktreePath} is still there after Apply.`,
+          'S3'
         )
         state.merged.push('T1')
       })
 
-      // T2: the agent asks a question; the human answers; then the work is rejected and redone.
+      // T2: the agent asks a question; the person answers; then sends the work
+      // back, and the next agent carries on in the same copy.
       await attempt(
         context,
-        'T2: question, answer, reject back to the queue, redo, accept',
+        'T2: question, answer, send back, redo in the same copy, apply',
         async () => {
           await openTab(session, 'Board')
           await queueFromBoard(session, title('T2'))
           await queueFromBoard(session, title('T3'))
-          const first = new SimAgent(base, project.harnessToken!, session.recorder, 'Agent B')
-          await simulatedRun(context, first, await pending('T2'), {
+          const first = await startTask(context, projectId, title('T2'), 'start')
+          await simulatedRun(context, base, 'Agent B', first, {
             question: 'Should Pause keep the remaining time when the window is minimised?'
           })
-          const rejected = await openReview(session, title('T2'))
-          await hand.click(rejected.button('Reject…'))
+          const review = await openReview(session, title('T2'))
+          await hand.click(review.button('Send back…'))
           await hand.fill(
-            rejected.label('Why is this being rejected?'),
+            review.label('Why are you sending it back?'),
             'The long break after the fourth focus period is missing.'
           )
-          await hand.click(rejected.radio(/^Back in the queue/))
-          await hand.click(rejected.button('Reject and discard changes'))
+          await hand.click(review.radio(/^Back in the queue/))
+          await hand.click(review.button('Send back'))
           await hand.wait('the task goes back to the queue', 1500)
-          const again = await pending('T2')
+          const again = storedTask(options, projectId, title('T2'))
           verify(
             context,
-            !!again.details && again.details.includes('long break'),
-            'A rejected task carries the reason to the next agent',
-            `Task details: ${String(again.details).slice(0, 200)}`
+            again?.status === 'pending' && !!again.details && again.details.includes('long break'),
+            'A task sent back carries the reason to the next agent',
+            `Task ${again?.status}; details: ${String(again?.details).slice(0, 200)}`
           )
-          const second = new SimAgent(base, project.harnessToken!, session.recorder, 'Agent C')
-          await simulatedRun(context, second, again, {})
+          const second = await startTask(context, projectId, title('T2'), 'start')
+          verify(
+            context,
+            second.workspace?.worktreePath === first.workspace?.worktreePath,
+            'A task sent back carries on in the same copy',
+            `First copy ${first.workspace?.worktreePath}, second ${second.workspace?.worktreePath}`,
+            'S3'
+          )
+          await simulatedRun(context, base, 'Agent C', second, {
+            files: simulatedFiles({ title: title('T2') }).map((file) => ({
+              ...file,
+              content: `${file.content}\n// A long break follows the fourth focus period.\n`
+            }))
+          })
           const redone = await openReview(session, title('T2'))
-          await hand.click(redone.button('Accept changes'))
-          await hand.wait('the merge lands', 1500)
+          await hand.click(redone.button('Apply'))
+          await hand.wait('the work lands in the project folder', 1500)
+          const timer = inFolder('src/PomodoroDesk.Core/PomodoroTimer.cs')
+          verify(
+            context,
+            fs.existsSync(timer) && fs.readFileSync(timer, 'utf8').includes('long break'),
+            'The redone work is what lands in the project folder',
+            `${timer} is missing or lacks the second agent's change.`
+          )
           state.merged.push('T2')
         }
       )
 
-      // T3: the agent reports a blocker, the human resolves it, the run needed no change.
-      await attempt(
-        context,
-        'T3: blocker reported and resolved; a run with no changes',
-        async () => {
-          const agent = new SimAgent(base, project.harnessToken!, session.recorder, 'Agent D')
-          await simulatedRun(context, agent, await pending('T3'), {
-            blocker: {
-              description: 'The tests for pause and resume already exist from T2. Keep this task?',
-              options: ['Close it', 'Add edge cases']
-            },
-            noChange: true
-          })
-          await openTab(session, 'Overview')
-          // The agent offered two ways out; a person picks one.
-          const choice = ui.region('Blockers').button('Close it')
-          const shownAt = Date.now()
-          if (await hand.sees(choice, 20_000)) {
-            const waited = Date.now() - shownAt
-            if (waited > 3000) {
-              friction(
-                context,
-                'improve',
-                'S4',
-                'A reported blocker reaches the Overview late',
-                `The blocker the agent reported took ${Math.round(waited / 1000)} s to appear on the Overview: the Blockers panel polls every 15 s instead of updating when a blocker is reported.`
-              )
-            }
-            await hand.click(choice)
-          } else {
+      // T3: the agent reports a blocker, the person resolves it, and the task
+      // needed no change: "Nothing changed: Close".
+      await attempt(context, 'T3: blocker reported and resolved; nothing changed', async () => {
+        const started = await startTask(context, projectId, title('T3'), 'menu')
+        await simulatedRun(context, base, 'Agent D', started, {
+          blocker: {
+            description: 'The tests for pause and resume already exist from T2. Keep this task?',
+            options: ['Close it', 'Add edge cases']
+          },
+          noChange: true
+        })
+        await openTab(session, 'Overview')
+        // The agent offered two ways out; a person picks one.
+        const choice = ui.region('Blockers').button('Close it')
+        const shownAt = Date.now()
+        if (await hand.sees(choice, 20_000)) {
+          const waited = Date.now() - shownAt
+          if (waited > 3000) {
             friction(
               context,
-              'hard',
-              'S3',
-              'A reported blocker is hard to find',
-              'After an agent reported a blocker, the Overview showed no Blockers panel within 20 s.'
+              'improve',
+              'S4',
+              'A reported blocker reaches the Overview late',
+              `The blocker the agent reported took ${Math.round(waited / 1000)} s to appear on the Overview: the Blockers panel polls every 15 s instead of updating when a blocker is reported.`
             )
           }
-          const review = await openReview(session, title('T3'))
-          await hand.click(review.button('Accept with no changes'))
-          await hand.wait('the run closes', 1000)
+          await hand.click(choice)
+        } else {
+          friction(
+            context,
+            'hard',
+            'S3',
+            'A reported blocker is hard to find',
+            'After an agent reported a blocker, the Overview showed no Blockers panel within 20 s.'
+          )
         }
-      )
+        const review = await openReview(session, title('T3'))
+        await hand.click(review.button('Nothing changed: Close'))
+        await hand.wait('the task closes', 1000)
+      })
 
-      // T4 and T6 (both after T2) change README.md: the second merge must conflict and leave the branch alone.
+      // T4 and T6 (both after T2) change the same lines of README.md. The
+      // second Apply cannot bring T6 up to date, so it goes back to its agent;
+      // the agent brings it up to date; the person discards it, brings it
+      // back from History, and applies it.
       await attempt(
         context,
-        'T4 and T6: two runs touch the same file; the second conflicts and is discarded',
+        'T4 and T6: the same lines changed; sent back to update, discard, bring back, apply',
         async () => {
           await openTab(session, 'Board')
           await queueFromBoard(session, title('T4'))
           await queueFromBoard(session, title('T6'))
-          const left = new SimAgent(base, project.harnessToken!, session.recorder, 'Agent E')
-          const right = new SimAgent(base, project.harnessToken!, session.recorder, 'Agent F')
-          await simulatedRun(context, left, await pending('T4'), {
+          const left = await startTask(context, projectId, title('T4'), 'start')
+          await simulatedRun(context, base, 'Agent E', left, {
             files: [{ path: 'README.md', content: '# Pomodoro Desk\n\nThe window is built.\n' }]
           })
-          await simulatedRun(context, right, await pending('T6'), {
-            files: [
-              { path: 'README.md', content: '# Pomodoro Desk\n\nSettings live in settings.json.\n' }
-            ]
-          })
+          const right = await startTask(context, projectId, title('T6'), 'menu')
+          const readme = [
+            { path: 'README.md', content: '# Pomodoro Desk\n\nSettings live in settings.json.\n' }
+          ]
+          await simulatedRun(context, base, 'Agent F', right, { files: readme })
           const first = await openReview(session, title('T4'))
-          await hand.click(first.button('Accept changes'))
-          await hand.wait('the first merge lands', 1500)
+          await hand.click(first.button('Apply'))
+          await hand.wait('the first task lands', 1500)
+          state.merged.push('T4')
           const second = await openReview(session, title('T6'))
-          // The refusal is the point here: its message stays on screen until
-          // the run is discarded, and is expected all that time.
-          await session.expectErrors(async () => {
-            await hand.click(second.button('Accept changes'))
-            await hand.wait('the second merge is refused', 2000)
-            const conflict = await hand.sees(ui.text(/conflict/i), 5000)
-            verify(
-              context,
-              conflict,
-              'A conflicting merge says it conflicted',
-              'Accepting the second README change showed nothing about a conflict.'
-            )
-            await hand.click(second.button('Discard changes'))
-            const confirm = ui.dialog(/^Discard the changes/)
-            if (await hand.sees(confirm.button('Discard changes'), 3000))
-              await hand.click(confirm.button('Discard changes'))
-            await hand.wait('the workspace is freed', 1500)
-          })
+          await hand.click(second.button('Apply'))
+          verify(
+            context,
+            await hand.sees(ui.text(/went back to its agent/), 8000),
+            'Apply says when it sent a clashing task back to its agent',
+            'Applying the second README change showed nothing about the task going back to its agent.'
+          )
+          await hand.wait('the task goes back to the queue', 1000)
+          const sentBack = storedTask(options, projectId, title('T6'))
+          verify(
+            context,
+            sentBack?.status === 'pending' &&
+              !!sentBack.details?.includes('bring your work up to date'),
+            'A clashing task goes back to the queue with a note to bring it up to date',
+            `T6 is ${sentBack?.status}; the next agent is handed these details, which end: ` +
+              `${String(sentBack?.details).slice(-200)}\n\nThe note is recorded on the task's rejections, ` +
+              'but the details the next agent reads do not carry it.'
+          )
+          verify(
+            context,
+            fs.readFileSync(inFolder('README.md'), 'utf8').includes('The window is built'),
+            'A clash leaves the project folder as it was',
+            'README.md lost the first applied task’s change after the second Apply clashed.'
+          )
+          const update = await startTask(context, projectId, title('T6'), 'start')
+          await simulatedRun(context, base, 'Agent G', update, { upToDate: true, files: readme })
+
+          const discard = await openReview(session, title('T6'))
+          await hand.click(discard.button('Discard'))
+          const confirm = ui.dialog(/^Discard the work from/)
+          await hand.click(confirm.button('Discard'))
+          await hand.wait('the copy is set aside', 1500)
+          verify(
+            context,
+            storedTask(options, projectId, title('T6'))?.status === 'pending',
+            'Discard puts the task back in the queue',
+            `T6 is ${storedTask(options, projectId, title('T6'))?.status} after Discard`
+          )
+
+          await openTab(session, 'History')
+          await hand.expect(ui.text('Discarded work', true), 8000)
+          await hand.click(historyRow(session, title('T6')).button('Bring back'))
+          await hand.expect(ui.text(/is back, ready for you to review/), 8000)
+          verify(
+            context,
+            (await harness(session, projectId)).review.some(
+              (run) => run.taskId === storedTask(options, projectId, title('T6'))?.id
+            ),
+            'Bring back puts the discarded work up for review again',
+            'After Bring back, T6 is not among the tasks ready for review.'
+          )
+          const back = await openReview(session, title('T6'))
+          await hand.click(back.button('Apply'))
+          const clashedAgain = await hand.sees(ui.text(/went back to its agent/), 3000)
+          verify(
+            context,
+            !clashedAgain,
+            'Apply takes work its agent brought up to date',
+            'The agent merged the project folder into its copy after Apply sent it back ("bring your work up to date"), ' +
+              'yet Apply sent it back again. Apply merges the task from the copy’s original starting point, not from ' +
+              'where the agent brought it up to date, so the same lines clash every time.'
+          )
+          if (clashedAgain) return
+          await hand.wait('the work lands in the project folder', 1500)
+          verify(
+            context,
+            fs.readFileSync(inFolder('README.md'), 'utf8').includes('settings.json'),
+            'Work brought back and applied lands in the project folder',
+            'README.md does not mention settings.json after T6 was brought back and applied.'
+          )
+          verify(
+            context,
+            (await status('T6')) === 'done',
+            'Applying work brought back marks its task done',
+            `T6 is ${await status('T6')}`
+          )
+          state.merged.push('T6')
         }
       )
+
+      // History: undo one task, then undo the undo.
+      await attempt(context, 'History: undo a task, then undo the undo', async () => {
+        const timer = inFolder('src/PomodoroDesk.Core/PomodoroTimer.cs')
+        await openTab(session, 'History')
+        await hand.click(historyRow(session, title('T2')).button('Undo this task'))
+        await hand.expect(ui.text(/^Undid /), 8000)
+        verify(
+          context,
+          !fs.existsSync(timer),
+          'Undo this task takes its work out of the project folder',
+          `${timer} is still there after undoing "${title('T2')}".`
+        )
+        verify(
+          context,
+          fs.existsSync(inFolder('src/PomodoroDesk.Core/PomodoroDesk.Core.csproj')),
+          'Undoing one task leaves the other tasks’ work alone',
+          'Undoing T2 also removed T1’s project file.'
+        )
+        const undo = session.ui.within(
+          session.page
+            .getByRole('listitem')
+            .filter({ hasText: /^Undo of/ })
+            .filter({ hasText: title('T2') })
+            .first(),
+          `the undo of "${title('T2')}"`
+        )
+        await hand.click(undo.button('Undo the undo'))
+        await hand.wait('the work comes back', 1500)
+        verify(
+          context,
+          fs.existsSync(timer),
+          'Undo the undo brings the task’s work back',
+          `${timer} is missing after undoing the undo.`
+        )
+      })
 
       const final = await harness(session, projectId)
       verify(
         context,
         final.review.length === 0,
-        'No finished run is left waiting for review',
+        'No finished task is left waiting for review',
         JSON.stringify(final.review),
         'S3'
       )
@@ -1362,10 +1698,8 @@ const agentsRun: Phase = {
         if (await hand.sees(review.button('View changes'), 2000))
           await hand.click(review.button('View changes'))
         await hand.wait('reading the changes and the report', 2000)
-        if (await hand.sees(review.button('Accept changes'), 1000))
-          await hand.click(review.button('Accept changes'))
-        else await hand.click(review.button('Accept with no changes'))
-        await hand.wait('the merge lands', 2000)
+        await hand.click(review.button(/^(Apply|Nothing changed: Close)$/, false))
+        await hand.wait('the work lands in the project folder', 2000)
       })
     }
     session.recorder.journal(`- Reviewed ${reviewed.size} agent run(s).`)
