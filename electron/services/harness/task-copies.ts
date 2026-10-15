@@ -15,6 +15,7 @@ import { labelPathLowIntegrity } from '../sandbox-service'
 import {
   currentVersion,
   ensureRepository,
+  refExists,
   saveYourEdits,
   type HistoryOptions
 } from '../project-history'
@@ -450,8 +451,34 @@ export async function getSessionDiff(
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, sessionId)
   if (!session.workspace) throw new Refusal(t('errors:gitWorktree.agentHasNoAgent'))
-  const { branchName, baseBranch, baseCommit, worktreePath } = session.workspace
-  const live = hasWorktreeLink(worktreePath)
+  const workspace = session.workspace
+  if (hasWorktreeLink(workspace.worktreePath)) {
+    try {
+      return await readSessionDiff(project, workspace, true)
+    } catch (error) {
+      // Apply or Discard can remove the copy while this reads it; its version
+      // still holds the work, read below.
+      if (hasWorktreeLink(workspace.worktreePath)) throw error
+    }
+  }
+  try {
+    return await readSessionDiff(project, workspace, false)
+  } catch (error) {
+    // Apply and Discard delete the version too, once the work is safe.
+    if (await refExists(repositoryGit(project), workspace.branchName)) throw error
+    return noSessionChanges(project, workspace)
+  }
+}
+
+type DiffWorkspace = Pick<HarnessWorkspace, 'branchName' | 'baseBranch' | 'baseCommit' | 'worktreePath'>
+
+/** The changes read from the copy itself (`live`) or, when it is gone, from its version. */
+async function readSessionDiff(
+  project: WatchedProject,
+  workspace: DiffWorkspace,
+  live: boolean
+): Promise<HarnessSessionDiff> {
+  const { branchName, baseCommit, worktreePath } = workspace
   const git = live ? simpleGit(worktreePath) : repositoryGit(project)
   const head = live ? 'HEAD' : branchName
   const folderHead = await folderCommit(project)
@@ -471,12 +498,7 @@ export async function getSessionDiff(
       : ['diff', '--no-ext-diff', '--unified=3', mergeBase, head]
   )
   const patchTruncated = rawPatch.length > patchLimit
-  const dirty = !!workspaceStatus && !workspaceStatus.isClean()
-  const hasChanges = summary.files.length > 0
-  const folderVersion = (await safeVersion(project)) ?? baseBranch
-  return {
-    branchName,
-    baseBranch,
+  return sessionDiff(project, workspace, {
     filesChanged: summary.files.length,
     insertions: summary.insertions,
     deletions: summary.deletions,
@@ -490,8 +512,48 @@ export async function getSessionDiff(
     committedFilesChanged: committedSummary.files.length,
     committedInsertions: committedSummary.insertions,
     committedDeletions: committedSummary.deletions,
-    hasUncommittedChanges: dirty,
-    uncommittedFiles: workspaceStatus?.files.map((file) => file.path) ?? [],
+    hasUncommittedChanges: !!workspaceStatus && !workspaceStatus.isClean(),
+    uncommittedFiles: workspaceStatus?.files.map((file) => file.path) ?? []
+  })
+}
+
+/** A task whose copy and version are both gone: nothing left to review. */
+function noSessionChanges(project: WatchedProject, workspace: DiffWorkspace): Promise<HarnessSessionDiff> {
+  return sessionDiff(project, workspace, {
+    filesChanged: 0,
+    insertions: 0,
+    deletions: 0,
+    files: [],
+    patch: '',
+    patchTruncated: false,
+    committedFilesChanged: 0,
+    committedInsertions: 0,
+    committedDeletions: 0,
+    hasUncommittedChanges: false,
+    uncommittedFiles: []
+  })
+}
+
+async function sessionDiff(
+  project: WatchedProject,
+  { branchName, baseBranch }: DiffWorkspace,
+  changes: Omit<
+    HarnessSessionDiff,
+    | 'branchName'
+    | 'baseBranch'
+    | 'mergeReadiness'
+    | 'mergeReadinessReason'
+    | 'taskVersion'
+    | 'folderVersion'
+    | 'versionChanged'
+  >
+): Promise<HarnessSessionDiff> {
+  const hasChanges = changes.filesChanged > 0
+  const folderVersion = (await safeVersion(project)) ?? baseBranch
+  return {
+    branchName,
+    baseBranch,
+    ...changes,
     mergeReadiness: hasChanges ? 'ready' : 'no_changes',
     mergeReadinessReason: hasChanges
       ? t('errors:gitWorktree.sessionBranchHasCommitted')

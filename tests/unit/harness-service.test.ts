@@ -300,6 +300,35 @@ describe('harness-service.ts copies, Apply and History', { timeout: 30_000 }, ()
     expect(service.getState(project).reviewSessions).toHaveLength(0)
   })
 
+  it('reads a task\'s changes without failing when Apply removes its copy mid-read', async () => {
+    const session = await runTask('Change app', 'src/app.ts', 'agent edit\n')
+    const { worktreePath, branchName } = session.workspace!
+
+    // The copy is still there when the read starts; Apply removes it (folder
+    // link and version) before the read reaches Git.
+    const reading = service.getSessionDiff(project, session.id)
+    fs.rmSync(path.join(worktreePath, '.git'), { force: true })
+    const git = simpleGit(projectDir)
+    await git.raw(['worktree', 'prune'])
+    await git.raw(['branch', '-D', branchName])
+
+    const diff = await reading
+    expect(diff).toMatchObject({ filesChanged: 0, hasUncommittedChanges: false, mergeReadiness: 'no_changes' })
+  })
+
+  it('reads a task\'s changes from its version when its copy folder is gone mid-read', async () => {
+    const other = await runTask('Change other', 'src/other.ts', 'other agent edit\n')
+    const { worktreePath } = other.workspace!
+    await simpleGit(worktreePath).raw(['add', '-A'])
+    await simpleGit(worktreePath).raw(['-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-m', 'work'])
+
+    const reading = service.getSessionDiff(project, other.id)
+    fs.rmSync(path.join(worktreePath, '.git'), { force: true })
+
+    const diff = await reading
+    expect(diff.files.map((file) => file.path)).toEqual(['src/other.ts'])
+  })
+
   it('closes a task that changed nothing without adding an entry', async () => {
     const task = service.addTask(project, 'Look only', '')
     const session = await service.startSessionForTask(project, task.id)
