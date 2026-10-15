@@ -1248,7 +1248,7 @@ async function simulatedRun(
     return
   }
   if (plan.upToDate) {
-    agent.bringUpToDate()
+    agent.bringUpToDate(plan.files)
     await agent.complete(
       plan.files?.map((file) => file.path) ?? [],
       `Brought "${title}" up to date with the project folder (simulated). Nexus friction: none`
@@ -1492,8 +1492,9 @@ const agentsRun: Phase = {
 
       // T4 and T6 (both after T2) change the same lines of README.md. The
       // second Apply cannot bring T6 up to date, so it goes back to its agent;
-      // the agent brings it up to date; the person discards it, brings it
-      // back from History, and applies it.
+      // the agent brings it up to date in the same copy, keeping both
+      // changes; the person discards it, brings it back from History, and
+      // applies it, and both changes land in the project folder.
       await attempt(
         context,
         'T4 and T6: the same lines changed; sent back to update, discard, bring back, apply',
@@ -1540,7 +1541,29 @@ const agentsRun: Phase = {
             'README.md lost the first applied task’s change after the second Apply clashed.'
           )
           const update = await startTask(context, projectId, title('T6'), 'start')
-          await simulatedRun(context, base, 'Agent G', update, { upToDate: true, files: readme })
+          verify(
+            context,
+            !!update.workspace && update.workspace.worktreePath === right.workspace?.worktreePath,
+            'A task sent back to update goes on in its own copy',
+            `T6 first ran in ${right.workspace?.worktreePath ?? 'no copy'}, but its update run got ` +
+              `${update.workspace?.worktreePath ?? 'no copy'}.`
+          )
+          verify(
+            context,
+            !!storedTask(options, projectId, title('T6'))?.details?.includes(
+              'bring your work up to date'
+            ),
+            'The agent that updates the task is handed the note to bring it up to date',
+            'When T6 started again, its details no longer carried the send-back note.'
+          )
+          const both = [
+            {
+              path: 'README.md',
+              content:
+                '# Pomodoro Desk\n\nThe window is built.\n\nSettings live in settings.json.\n'
+            }
+          ]
+          await simulatedRun(context, base, 'Agent G', update, { upToDate: true, files: both })
 
           const discard = await openReview(session, title('T6'))
           await hand.click(discard.button('Discard'))
@@ -1573,17 +1596,32 @@ const agentsRun: Phase = {
             context,
             !clashedAgain,
             'Apply takes work its agent brought up to date',
-            'The agent merged the project folder into its copy after Apply sent it back ("bring your work up to date"), ' +
-              'yet Apply sent it back again. Apply merges the task from the copy’s original starting point, not from ' +
-              'where the agent brought it up to date, so the same lines clash every time.'
+            'The agent merged the project folder into its copy after Apply sent it back ("bring your work up to date") ' +
+              'and settled the clash, yet Apply sent it back again.'
           )
           if (clashedAgain) return
           await hand.wait('the work lands in the project folder', 1500)
+          const landed = fs.readFileSync(inFolder('README.md'), 'utf8')
           verify(
             context,
-            fs.readFileSync(inFolder('README.md'), 'utf8').includes('settings.json'),
-            'Work brought back and applied lands in the project folder',
-            'README.md does not mention settings.json after T6 was brought back and applied.'
+            landed.includes('settings.json') && landed.includes('The window is built'),
+            'Work brought up to date lands with both changes',
+            `After T6 was brought up to date and applied, README.md reads:\n${landed}\n` +
+              'It should hold T4’s line and T6’s line, as the agent settled them.'
+          )
+          verify(
+            context,
+            folderGit(folder, 'status', '--porcelain') === '',
+            'Applying work brought up to date leaves the project folder tidy',
+            `The project folder has loose changes after the Apply:\n${folderGit(folder, 'status', '--porcelain')}`
+          )
+          await openTab(session, 'History')
+          verify(
+            context,
+            await hand.sees(historyRow(session, title('T6')).button('Undo this task'), 8000),
+            'Work brought up to date shows in History as one task to undo',
+            'After T6 was applied, History lists no entry for it that can be undone.',
+            'S3'
           )
           verify(
             context,

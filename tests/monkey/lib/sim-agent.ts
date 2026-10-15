@@ -175,9 +175,10 @@ export class SimAgent {
   /**
    * What an agent does when Nexus sends its work back because the project
    * changed under it: merges the project folder's latest work into its copy,
-   * keeping its own side where both changed the same lines.
+   * keeping its own side where both changed the same lines, then commits
+   * `settled` (the files as it settled them, with both sides) on top.
    */
-  bringUpToDate(): void {
+  bringUpToDate(settled: { path: string; content: string }[] = []): void {
     const workspace = this.folder()
     this.git(
       ...this.identity(),
@@ -195,6 +196,8 @@ export class SimAgent {
       durationMs: 0,
       ok: true
     })
+    if (settled.length > 0)
+      this.commitFiles(settled, 'Keep both changes after bringing the work up to date')
   }
 
   /** Reports the task done with the agent's own report, as GET /help asks. */
