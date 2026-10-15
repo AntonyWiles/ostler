@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { RECYCLE_BIN_RETENTION_DAYS, type PlanningWorkItem } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import {
+  Badge,
   Button,
   Checkbox,
   EmptyState,
   InlineAlert,
   SearchField,
+  Select,
   StatusBadge,
   Toolbar,
   useConfirm,
@@ -17,10 +19,23 @@ import { Archive, RotateCcw, Trash2 } from '../../ui/icons'
 import './ArchiveView.css'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
+import { matchesFilter, type TaskFilter } from '@shared/task-filter'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 type Result = { ok: boolean; error?: string }
+
+/** Which archived tasks the Archive shows (N1.2). */
+export type ArchiveShow = 'all' | 'finished' | 'wontDo'
+
+/** The Archive's "Show" choice as the one task filter (the Resolution field). */
+export function archiveShowFilter(show: ArchiveShow): TaskFilter {
+  if (show === 'all') return { match: 'all', conditions: [] }
+  return {
+    match: 'all',
+    conditions: [{ field: 'resolution', op: show === 'wontDo' ? 'is' : 'isNot', value: 'wont-do' }]
+  }
+}
 
 /** Days until a binned item is deleted for good. */
 export function purgeDaysLeft(deletedAt: number | null | undefined, now = Date.now()): number {
@@ -39,6 +54,7 @@ export function purgeDaysLeft(deletedAt: number | null | undefined, now = Date.n
 export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archive' | 'bin' }) {
   const [items, setItems] = useState<PlanningWorkItem[]>([])
   const [query, setQuery] = useState('')
+  const [show, setShow] = useState<ArchiveShow>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -121,7 +137,12 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
         for (const item of done)
           await (isBin
             ? window.nexusAPI.deletePlanningWorkItem(item.id)
-            : window.nexusAPI.archivePlanningWorkItem(item.id))
+            : item.resolution === 'wont-do'
+              ? // Undoing a reopen closes it again, with its reason.
+                window.nexusAPI.closePlanningWorkItemAsWontDo(item.id, {
+                  reason: item.resolutionReason ?? ''
+                })
+              : window.nexusAPI.archivePlanningWorkItem(item.id))
         await after()
       }
     )
@@ -159,15 +180,18 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
   }
 
   const needle = query.trim().toLowerCase()
+  const showFilter = archiveShowFilter(isBin ? 'all' : show)
+  const shown = items.filter((item) => matchesFilter(item, showFilter, { today: '', meId: null }))
   const visible = (
     needle
-      ? items.filter(
+      ? shown.filter(
           (item) =>
             item.title.toLowerCase().includes(needle) ||
             item.description.toLowerCase().includes(needle) ||
-            item.labels.some((label) => label.toLowerCase().includes(needle))
+            item.labels.some((label) => label.toLowerCase().includes(needle)) ||
+            (item.resolutionReason ?? '').toLowerCase().includes(needle)
         )
-      : items
+      : shown
   )
     .slice()
     .sort(
@@ -230,16 +254,33 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
             </Button>
           </>
         ) : (
-          <SearchField
-            label={
-              isBin ? t('tasks:archiveView.searchRecycleBin') : t('tasks:archiveView.searchArchive')
-            }
-            hideLabel
-            placeholder={t('tasks:archiveView.search')}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onClear={() => setQuery('')}
-          />
+          <>
+            {!isBin && (
+              <Select
+                label={t('tasks:archiveView.show')}
+                size="sm"
+                value={show}
+                onChange={(event) => setShow(event.target.value as ArchiveShow)}
+                options={[
+                  { value: 'all', label: t('tasks:archiveView.showAll') },
+                  { value: 'finished', label: t('tasks:archiveView.showFinished') },
+                  { value: 'wontDo', label: t('tasks:archiveView.showWontDo') }
+                ]}
+              />
+            )}
+            <SearchField
+              label={
+                isBin
+                  ? t('tasks:archiveView.searchRecycleBin')
+                  : t('tasks:archiveView.searchArchive')
+              }
+              hideLabel
+              placeholder={t('tasks:archiveView.search')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onClear={() => setQuery('')}
+            />
+          </>
         )}
       </Toolbar>
 
@@ -253,14 +294,14 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
         <EmptyState
           icon={isBin ? Trash2 : Archive}
           title={
-            needle
+            needle || show !== 'all'
               ? t('tasks:archiveView.nothingMatchesSearch')
               : isBin
                 ? t('tasks:archiveView.recycleBinEmpty')
                 : t('tasks:archiveView.nothingArchivedYet')
           }
           description={
-            needle
+            needle || show !== 'all'
               ? t('tasks:archiveView.tryFewerDifferentWords')
               : isBin
                 ? t('tasks:archiveView.tasksDeleteWaitHere')
@@ -301,6 +342,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
           </div>
           {visible.map((item) => {
             const when = isBin ? item.deletedAt : item.archivedAt
+            const wontDo = item.resolution === 'wont-do'
             return (
               <div key={item.id} className="archive-table__row" role="row">
                 <span role="cell">
@@ -312,7 +354,28 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                   />
                 </span>
                 <span role="cell" className="archive-table__title">
-                  <span title={item.title}>{item.title}</span>
+                  {isBin ? (
+                    <span title={item.title}>{item.title}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="archive-table__open"
+                      title={item.title}
+                      onClick={() => ws.openClosedWorkItem(item)}
+                    >
+                      {item.title}
+                    </button>
+                  )}
+                  {wontDo && (
+                    <span className="archive-table__resolution">
+                      <Badge tone="neutral">{t('tasks:wontDo.mark')}</Badge>
+                      {item.resolutionReason && (
+                        <span className="archive-table__reason" title={item.resolutionReason}>
+                          {item.resolutionReason}
+                        </span>
+                      )}
+                    </span>
+                  )}
                   <span className="archive-table__muted">
                     {item.taskCode ? `${item.taskCode} · ` : ''}
                     {ws.milestoneNames.get(item.milestoneId ?? '') ??
@@ -335,7 +398,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                 )}
                 <span role="cell" className="archive-table__actions">
                   <Button size="sm" disabled={busy} onClick={() => void restore([item])}>
-                    {t('tasks:archiveView.restore2')}
+                    {wontDo && !isBin ? t('tasks:wontDo.reopen') : t('tasks:archiveView.restore2')}
                   </Button>
                   {isBin ? (
                     <Button

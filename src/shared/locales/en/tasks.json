@@ -64,7 +64,11 @@
     "archived": "Archived",
     "noMilestone": "No milestone",
     "theyRemovedRecycleBin_one": "It is removed from the recycle bin and can't be restored.",
-    "theyRemovedRecycleBin_other": "They are removed from the recycle bin and can't be restored."
+    "theyRemovedRecycleBin_other": "They are removed from the recycle bin and can't be restored.",
+    "show": "Show",
+    "showAll": "All archived tasks",
+    "showFinished": "Finished only",
+    "showWontDo": "Won’t do only"
   },
   "assigneeField": {
     "unassigned": "Unassigned",
@@ -1054,6 +1058,9 @@
     "markedCheck": "{{who}} marked the check as {{status}}",
     "archivedTask": "{{who}} archived the task",
     "tookTaskOutArchive": "{{who}} took the task out of the archive",
+    "closedWontDo": "{{who}} closed the task as won’t do",
+    "closedWontDoReason": "{{who}} closed the task as won’t do: {{reason}}",
+    "reopenedTask": "{{who}} reopened the task",
     "movedTaskRecycleBin": "{{who}} moved the task to the recycle bin",
     "restoredTaskRecycleBin": "{{who}} restored the task from the recycle bin",
     "stoppedTaskRepeating": "{{who}} stopped the task repeating",
@@ -1195,6 +1202,8 @@
     "ordinalDay_comment": "An ordinal day of the month, with the language's ordinal plural forms (Intl.PluralRules, type ordinal)."
   },
   "taskFilter": {
+    "resolution": "Resolution",
+    "wontDo": "won’t do",
     "before": "is before",
     "after": "is after",
     "text": "Text",
@@ -1506,5 +1515,31 @@
     "optionWithStatus": "{{name}} ({{status}})",
     "field": "Iteration",
     "laneNoneSubtitle": "Tasks not in any iteration"
+  },
+  "wontDo": {
+    "menu": "Won’t do…",
+    "menuHint": "Close the task without doing it, with a reason. It never counts as done.",
+    "mark": "Won’t do",
+    "reopen": "Reopen",
+    "noReason": "No reason given.",
+    "dialogTitle": "Won’t do: {{title}}",
+    "dialogTitleMany_one": "Close {{count}} task as won’t do",
+    "dialogTitleMany_other": "Close {{count}} tasks as won’t do",
+    "explain": "The task moves to the Archive marked “Won’t do”, keeps its status, and never counts as done. You can reopen it from the Archive.",
+    "reason": "Reason (optional)",
+    "reasonHint": "One line, such as “No longer needed”.",
+    "alsoSubtasks_one": "Also close its {{count}} open subtask",
+    "alsoSubtasks_other": "Also close its {{count}} open subtasks",
+    "queuedWarning_one": "{{count}} task is queued for an agent. Its queued work will be cancelled.",
+    "queuedWarning_other": "{{count}} tasks are queued for an agent. Their queued work will be cancelled.",
+    "blocked": "“{{title}}” can’t be closed now: {{reason}}",
+    "close": "Close as won’t do",
+    "closeAndCancel": "Cancel queued work and close",
+    "closed": "Closed “{{title}}” as won’t do",
+    "closedTasks_one": "Closed {{count}} task as won’t do",
+    "closedTasks_other": "Closed {{count}} tasks as won’t do",
+    "couldntClose": "Couldn’t close “{{title}}” as won’t do. Try again.",
+    "couldntReopen": "Couldn’t reopen the task. Try again.",
+    "reopened": "Reopened “{{title}}”"
   }
 }

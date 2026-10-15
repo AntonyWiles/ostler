@@ -19,7 +19,8 @@ import {
   TextField,
   isEditable
 } from '../../ui'
-import { Archive, Icon, Plus, Sparkles, Trash2 } from '../../ui/icons'
+import { Archive, Ban, Icon, Plus, Sparkles, Trash2 } from '../../ui/icons'
+import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { useFeatures } from '../../navigation/features'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
@@ -235,6 +236,17 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
       label={t('tasks:workItemDrawer.taskActions')}
       placement="bottom-end"
       items={[
+        ...(canCloseAsWontDo(item, ws.projectedStatus(item))
+          ? [
+              {
+                label: t('tasks:wontDo.menu'),
+                icon: Ban,
+                disabled: ws.busy || ws.wontDoBlocker(item) !== null,
+                hint: ws.wontDoBlocker(item) ?? t('tasks:wontDo.menuHint'),
+                onSelect: () => ws.openWontDo([item])
+              }
+            ]
+          : []),
         {
           label: t('tasks:workItemDrawer.archive'),
           icon: Archive,
@@ -314,6 +326,15 @@ function DrawerBody({
           <Button size="sm" variant="secondary" onClick={ws.retrySaves}>
             {t('tasks:workItemDrawer.retry')}
           </Button>
+        </InlineAlert>
+      )}
+      {item.resolution === 'wont-do' && (
+        <InlineAlert
+          tone="info"
+          title={t('tasks:wontDo.mark')}
+          action={{ label: t('tasks:wontDo.reopen'), onClick: () => void ws.reopenWorkItem(item) }}
+        >
+          {item.resolutionReason || t('tasks:wontDo.noReason')}
         </InlineAlert>
       )}
       <ImprovementDraft ws={ws} item={item} />

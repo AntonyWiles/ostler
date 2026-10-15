@@ -100,6 +100,7 @@ const AiBreakdownDialog = lazyNamed(
   'AiBreakdownDialog'
 )
 const AiDecisionDialog = lazyNamed(() => import('../planning/AiDecisionDialog'), 'AiDecisionDialog')
+const WontDoDialog = lazyNamed(() => import('../planning/WontDoDialog'), 'WontDoDialog')
 const CreateRecordModal = lazyNamed(
   () => import('../planning/CreateRecordModal'),
   'CreateRecordModal'
@@ -453,6 +454,7 @@ function Workspace({
         {ws.aiDecisionDraft && <AiDecisionDialog ws={ws} />}
         {planAndSplit && ws.agentPlanGoal && <AgentPlanWizard ws={ws} />}
         {drawerWanted && <WorkItemDrawer ws={ws} />}
+        {ws.wontDoTargets && <WontDoDialog ws={ws} targets={ws.wontDoTargets} />}
       </Suspense>
       <Suspense fallback={null}>
         {nextTasks.nextTasksDraft && (

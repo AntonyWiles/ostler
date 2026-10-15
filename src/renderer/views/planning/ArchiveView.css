@@ -129,3 +129,42 @@
     border-color: CanvasText;
   }
 }
+
+/* A won't-do task (N1.2): its mark and reason under the title. */
+.archive-table__resolution {
+  display: flex;
+  align-items: center;
+  gap: var(--space-150);
+  min-width: 0;
+}
+
+.archive-table__reason {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An archived task's title opens it in the drawer. */
+.archive-table__open {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.archive-table__open:hover {
+  text-decoration: underline;
+}
+
+.archive-table__open:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}

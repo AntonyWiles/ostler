@@ -358,6 +358,9 @@ export class ProjectPackageService {
       for (const entry of task.checklist) {
         if (entry.checked) planning.setChecklistItemChecked(item.id, entry.text, true, actor)
       }
+      // Closed before its repeat is set, so it makes no next occurrence here.
+      if (task.resolution === 'wont-do')
+        planning.closeWorkItemsAsWontDo([item.id], task.resolutionReason ?? '', actor)
       if (task.recurrence) {
         planning.setRecurrence(
           item.id,
@@ -645,8 +648,14 @@ export class ProjectPackageService {
       : []
 
     const items = include.tasks
-      ? // In the manual order (D31), which the file keeps.
-        planning.listWorkItems(projectId)
+      ? // In the manual order (D31), which the file keeps. Won't-do tasks
+        // (N1.2) are records too: they travel, marked, after the live ones.
+        [
+          ...planning.listWorkItems(projectId),
+          ...planning
+            .listWorkItems(projectId, 'archived')
+            .filter((item) => item.resolution === 'wont-do')
+        ]
       : []
     const taskRefs = new Map(items.map((item, index) => [item.id, `t${index + 1}`]))
 
@@ -924,7 +933,13 @@ export class ProjectPackageService {
             endsOn: context.day(recurrence.endsOn),
             remaining: recurrence.remaining
           }
-        : null
+        : null,
+      ...(item.resolution
+        ? {
+            resolution: item.resolution,
+            ...(item.resolutionReason ? { resolutionReason: item.resolutionReason } : {})
+          }
+        : {})
     }
   }
 

@@ -319,6 +319,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, workItemId),
   unarchivePlanningWorkItem: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.UNARCHIVE_PLANNING_WORK_ITEM, workItemId),
+  closePlanningWorkItemAsWontDo: (workItemId, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WONT_DO_PLANNING_WORK_ITEM, workItemId, options),
   restorePlanningWorkItem: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_WORK_ITEM, workItemId),
   deletePlanningWorkItemForever: (workItemId) =>

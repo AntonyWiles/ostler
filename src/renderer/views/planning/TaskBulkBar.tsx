@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, DateField, Popover, Select, TextField, Toolbar, useToast } from '../../ui'
-import { Bot, CalendarDays, Tag, Trash2, X } from '../../ui/icons'
+import { Ban, Bot, CalendarDays, Tag, Trash2, X } from '../../ui/icons'
+import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { useFeatures } from '../../navigation/features'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions, PRIORITY_OPTIONS } from './task-options'
@@ -40,6 +41,9 @@ export function TaskBulkBar({
   // work whose dependencies are still open waits in the queue and releases
   // itself, which is the whole point of queuing a column at once.
   const queueable = selected.filter((item) => item.status === 'ready' && !item.linkedHarnessTaskId)
+
+  // Won't do (N1.2) is offered for the unfinished ones; done tasks are left out.
+  const closable = selected.filter((item) => canCloseAsWontDo(item, ws.projectedStatus(item)))
 
   const finish = () => onClear()
 
@@ -251,6 +255,18 @@ export function TaskBulkBar({
           {t('tasks:taskBulkBar.queueAgent', { queueableCount: queueable.length })}
         </Button>
       )}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={Ban}
+        disabled={ws.busy || closable.length === 0}
+        onClick={() => {
+          ws.openWontDo(closable)
+          finish()
+        }}
+      >
+        {t('tasks:wontDo.menu')}
+      </Button>
       <Button
         size="sm"
         variant="ghost"
