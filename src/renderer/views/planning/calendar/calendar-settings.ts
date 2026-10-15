@@ -2,7 +2,7 @@ import type { TaskViewSpec } from '../../../hooks/task-view-spec'
 import type { CalendarMode } from '../../../ui'
 
 /**
- * The Calendar view's own settings per project: month or week, and whether
+ * The Calendar view's own settings per project: month, week, year or agenda, and whether
  * the Unscheduled panel is open. A per-viewer convenience in localStorage,
  * stored like the List's (`list-settings.ts`), all projects under one key.
  */
@@ -18,6 +18,9 @@ export interface StoredCalendarSettings {
   projects: Record<string, CalendarViewSettings>
 }
 
+/** Every mode a saved view may hold; anything else falls back to Month. */
+export const CALENDAR_MODES: readonly CalendarMode[] = ['month', 'week', 'year', 'agenda']
+
 export const CALENDAR_SETTINGS_KEY = 'nexus.viewSettings.calendar'
 
 export function defaultCalendarSettings(): CalendarViewSettings {
@@ -30,7 +33,9 @@ export function normalizeCalendarSettings(value: unknown): CalendarViewSettings 
   if (!value || typeof value !== 'object') return fallback
   const raw = value as Partial<Record<keyof CalendarViewSettings, unknown>>
   return {
-    mode: raw.mode === 'week' || raw.mode === 'month' ? raw.mode : fallback.mode,
+    mode: CALENDAR_MODES.includes(raw.mode as CalendarMode)
+      ? (raw.mode as CalendarMode)
+      : fallback.mode,
     unscheduledOpen:
       typeof raw.unscheduledOpen === 'boolean' ? raw.unscheduledOpen : fallback.unscheduledOpen
   }

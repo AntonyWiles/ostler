@@ -8,7 +8,8 @@ import { formatLocale } from '@shared/i18n'
  * shift a day.
  */
 
-export type CalendarMode = 'month' | 'week'
+/** Month and Week draw `CalendarGrid`; Year and Agenda (N3.1a) draw their own. */
+export type CalendarMode = 'month' | 'week' | 'year' | 'agenda'
 
 /** Weekday numbers: 0 is Sunday, 6 is Saturday. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
@@ -55,7 +56,7 @@ export function monthOf(date: string): string {
 }
 
 /** The number of days in a date's month. */
-function daysInMonth(date: string): number {
+export function daysInMonth(date: string): number {
   const [y, m] = date.split('-').map(Number)
   const first = `${monthOf(date)}-01`
   const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
@@ -77,13 +78,15 @@ export function calendarWeeks(anchor: string, mode: CalendarMode, weekStart: Wee
 }
 
 /**
- * `anchor` moved by whole periods: a month keeps its day of the month where it
- * can (31 January plus one month is 28 or 29 February), a week moves 7 days.
+ * `anchor` moved by whole periods: a month (Month and Agenda) keeps its day of
+ * the month where it can (31 January plus one month is 28 or 29 February), a
+ * year moves twelve months the same way, and a week moves 7 days.
  */
 export function shiftPeriod(anchor: string, mode: CalendarMode, step: number): string {
   if (mode === 'week') return shiftIsoDate(anchor, step * 7)
+  const months = mode === 'year' ? step * 12 : step
   const [y, m, d] = anchor.split('-').map(Number)
-  const index = y * 12 + (m - 1) + step
+  const index = y * 12 + (m - 1) + months
   const year = Math.floor(index / 12)
   const month = (index % 12) + 1
   const first = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`
@@ -209,6 +212,97 @@ export function layoutWeek<T extends CalendarSpan>(
   for (const list of hidden.values()) list.sort((a, b) => items.indexOf(a) - items.indexOf(b))
   segments.sort((a, b) => a.column - b.column || a.lane - b.lane)
   return { segments, hidden }
+}
+
+/** One small month in Year: its first day, and its weeks with `null` outside the month. */
+export interface YearMonth {
+  first: string
+  weeks: (string | null)[][]
+}
+
+/** The twelve months of `anchor`'s year, each in weeks from `weekStart`. */
+export function yearMonths(anchor: string, weekStart: Weekday): YearMonth[] {
+  const year = anchor.slice(0, 4)
+  return Array.from({ length: 12 }, (_, index) => {
+    const first = `${year}-${String(index + 1).padStart(2, '0')}-01`
+    const month = monthOf(first)
+    const weeks = calendarWeeks(first, 'month', weekStart).map((week) =>
+      week.map((date) => (monthOf(date) === month ? date : null))
+    )
+    return { first, weeks }
+  })
+}
+
+/** How much work a day holds in Year. */
+export interface DayWork {
+  tasks: number
+  milestones: number
+}
+
+/**
+ * Per day of `anchor`'s year, how many tasks run over it and how many
+ * milestones fall on it: one pass over the items, counting into arrays by day
+ * index, so a year of 5,000 tasks stays cheap. Days with nothing are absent.
+ */
+export function yearWork<T extends CalendarSpan>(
+  items: readonly T[],
+  anchor: string,
+  isMilestone: (item: T) => boolean
+): Map<string, DayWork> {
+  const first = `${anchor.slice(0, 4)}-01-01`
+  const last = `${anchor.slice(0, 4)}-12-31`
+  const length = isoDaysBetween(first, last) + 1
+  const tasks = new Array<number>(length).fill(0)
+  const milestones = new Array<number>(length).fill(0)
+  for (const item of items) {
+    const start = item.start <= item.end ? item.start : item.end
+    if (start > last || item.end < first) continue
+    const from = start < first ? 0 : isoDaysBetween(first, start)
+    const to = item.end > last ? length - 1 : isoDaysBetween(first, item.end)
+    const counts = isMilestone(item) ? milestones : tasks
+    for (let day = from; day <= to; day++) counts[day]++
+  }
+  const work = new Map<string, DayWork>()
+  for (let day = 0; day < length; day++)
+    if (tasks[day] || milestones[day])
+      work.set(shiftIsoDate(first, day), { tasks: tasks[day], milestones: milestones[day] })
+  return work
+}
+
+/** A day's mark in Year: 0 nothing, 1 one thing, 2 a few (up to four), 3 many. */
+export function workLevel(work: DayWork | undefined): 0 | 1 | 2 | 3 {
+  const count = work ? work.tasks + work.milestones : 0
+  if (count === 0) return 0
+  if (count === 1) return 1
+  return count <= 4 ? 2 : 3
+}
+
+/** A day in Agenda, with the items that show under it. */
+export interface AgendaDay<T> {
+  date: string
+  items: T[]
+}
+
+/**
+ * Agenda for `anchor`'s month: each item listed once, on its first day within
+ * the month, in the given order; days with nothing are left out.
+ */
+export function agendaDays<T extends CalendarSpan>(
+  items: readonly T[],
+  anchor: string
+): AgendaDay<T>[] {
+  const first = `${monthOf(anchor)}-01`
+  const last = shiftIsoDate(first, daysInMonth(anchor) - 1)
+  const byDay = new Map<string, T[]>()
+  for (const item of items) {
+    const start = item.start <= item.end ? item.start : item.end
+    if (start > last || item.end < first) continue
+    const day = start < first ? first : start
+    const list = byDay.get(day)
+    if (list) list.push(item)
+    else byDay.set(day, [item])
+  }
+  return [...byDay.keys()].sort().map((date) => ({ date, items: byDay.get(date)! }))
 }
 
 /** All the items covering a day, in the given order. */
