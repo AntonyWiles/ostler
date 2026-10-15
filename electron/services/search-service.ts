@@ -250,6 +250,7 @@ export class SearchService {
             snippet:
               entry.snippet === null ? likeSnippet(entry.text, terms) : toParts(entry.snippet),
             workItemId: null,
+            ...(entry.location ? { location: entry.location } : {}),
             score: entry.score
           })
         }

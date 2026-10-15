@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import { nativeImage, type NativeImage } from 'electron'
-import { PDFParse } from 'pdf-parse'
 import {
   DEFAULT_AI_ACCESS,
   LIBRARY_CONTEXT_BUDGET_CHARS,
@@ -13,6 +12,7 @@ import {
   LIBRARY_MAX_FILE_BYTES,
   LIBRARY_MAX_IMAGES_PER_REQUEST,
   LIBRARY_MAX_TASK_ATTACHMENTS,
+  LIBRARY_TEXT_READER_VERSION,
   LIBRARY_VISION_MAX_EDGE
 } from '@shared/nexus-api'
 import type {
@@ -42,6 +42,8 @@ import {
   validateProjectId
 } from './storage-paths'
 import { t } from '@shared/i18n'
+import { readFileText, textSourceFor, type TextSource } from './library-file-text'
+import { OFFICE_MIME, officeKind } from './office-text'
 
 const STORAGE_LABEL = 'Library storage'
 const THUMBNAIL_MAX_EDGE = 480
@@ -88,7 +90,7 @@ const OTHER_MIME: Record<string, string> = {
 type FileClass =
   | { kind: 'image'; raster: RasterType; extension: string; mimeType: string }
   | { kind: 'image'; raster: null; extension: 'svg'; mimeType: string }
-  | { kind: 'document'; text: 'pdf' | 'utf8' | null; extension: string; mimeType: string }
+  | { kind: 'document'; text: TextSource | null; extension: string; mimeType: string }
 
 /**
  * Creates a brief, guide, note or link through `repository`, inside the
@@ -462,23 +464,9 @@ export class LibraryService {
       // and AI gets its summary and caption only.
       if (fileClass.kind === 'image' && fileClass.raster) {
         Object.assign(info, this.writeImageCopies(directory, buffer, fileClass.raster))
-      } else if (fileClass.kind === 'document' && fileClass.text === 'pdf') {
-        const parser = new PDFParse({ data: new Uint8Array(buffer) })
-        try {
-          const result = await parser.getText()
-          extractedText = result.text.slice(0, LIBRARY_MAX_EXTRACTED_CHARS)
-          info.pageCount = result.total
-        } finally {
-          await parser.destroy()
-        }
-      } else if (fileClass.kind === 'document' && fileClass.text === 'utf8') {
-        extractedText = buffer.toString('utf8').slice(0, LIBRARY_MAX_EXTRACTED_CHARS)
+      } else if (fileClass.kind === 'document' && fileClass.text) {
+        extractedText = await this.readText(directory, info, buffer, fileClass.text, true)
       }
-      if (fileClass.kind === 'document' && fileClass.text) {
-        this.writeAtomic(directory, 'extracted.txt', Buffer.from(extractedText, 'utf8'))
-        info.extractedChars = extractedText.length
-      }
-
       const now = new Date().toISOString()
       const item: LibraryItem = {
         id: itemId,
@@ -507,6 +495,98 @@ export class LibraryService {
       fs.rmSync(directory, { recursive: true, force: true })
       throw error
     }
+  }
+
+  /**
+   * Reads a document's text, writes `extracted.txt` and records what was read
+   * in `info`. An Office file whose text cannot be read is kept with no text
+   * and marked `textUnreadable`; a PDF that cannot be read still fails its
+   * import, as it always has, but only when `strictPdf`.
+   */
+  private async readText(
+    directory: string,
+    info: LibraryFileInfo,
+    buffer: Buffer,
+    source: TextSource,
+    strictPdf: boolean
+  ): Promise<string> {
+    let extractedText = ''
+    delete info.textSections
+    delete info.textUnreadable
+    try {
+      const read = await readFileText(buffer, source)
+      extractedText = read.text
+      if (read.sections) info.textSections = read.sections
+      if (read.pageCount !== undefined) info.pageCount = read.pageCount
+    } catch (error) {
+      if (source === 'pdf' && strictPdf) throw error
+      console.error(`Could not read the text of ${info.fileName}:`, error)
+      info.textUnreadable = true
+    }
+    this.writeAtomic(directory, 'extracted.txt', Buffer.from(extractedText, 'utf8'))
+    info.extractedChars = extractedText.length
+    info.textReader = LIBRARY_TEXT_READER_VERSION
+    return extractedText
+  }
+
+  /**
+   * Documents whose text the current reader has not read (N4.5): Word,
+   * PowerPoint and Excel files imported before it, and PDFs read before page
+   * breaks. Every project, oldest first.
+   */
+  listUnreadDocuments(): { projectId: string; itemId: string }[] {
+    return this.repository
+      .listDocumentFiles()
+      .filter((item) => item.file && item.file.textReader !== LIBRARY_TEXT_READER_VERSION)
+      .filter((item) => this.textSourceOf(item) !== null)
+      .map((item) => ({ projectId: item.projectId, itemId: item.id }))
+  }
+
+  /**
+   * Reads one stored document's text again with the current reader and
+   * updates only its own row and search entry. Its revision and updated time
+   * stay as they are: the file did not change. False when there was nothing
+   * to read (the item is gone, or has no readable kind of file).
+   */
+  async readStoredText(projectId: string, itemId: string): Promise<boolean> {
+    const item = this.repository.getItem(itemId)
+    if (!item || item.projectId !== projectId || !item.file) return false
+    const source = this.textSourceOf(item)
+    if (!source) return false
+    let buffer: Buffer
+    try {
+      buffer = fs.readFileSync(this.originalFilePath(projectId, itemId))
+    } catch {
+      // The stored original is missing: note the pass reached it, so it is not tried again.
+      this.repository.saveFileInfo(itemId, {
+        ...item.file,
+        textReader: LIBRARY_TEXT_READER_VERSION
+      })
+      return true
+    }
+    const info: LibraryFileInfo = { ...item.file }
+    const kind = officeKind(extensionOf(info.fileName))
+    if (kind) info.mimeType = OFFICE_MIME[kind]
+    const text = await this.readText(
+      this.itemDirectoryPath(projectId, itemId),
+      info,
+      buffer,
+      source,
+      false
+    )
+    // The item may have been deleted while its file was being read.
+    const current = this.repository.getItem(itemId)
+    if (!current) return false
+    this.db.transaction(() => {
+      this.repository.saveFileInfo(itemId, info)
+      this.index({ ...current, file: info }, text)
+    })()
+    return true
+  }
+
+  private textSourceOf(item: LibraryItem): TextSource | null {
+    if (item.kind !== 'document' || !item.file) return null
+    return textSourceFor(extensionOf(item.file.fileName), item.file.mimeType === OTHER_MIME.pdf)
   }
 
   /** Records size and writes thumb.png and the vision copy, when Electron can decode the image. */
@@ -1169,6 +1249,10 @@ function classifyFile(fileName: string, buffer: Buffer): FileClass {
   }
   if (TEXT_EXTENSIONS.has(extension)) {
     return { kind: 'document', text: 'utf8', extension, mimeType: OTHER_MIME[extension] }
+  }
+  const office = officeKind(extension)
+  if (office) {
+    return { kind: 'document', text: office, extension, mimeType: OFFICE_MIME[office] }
   }
   return {
     kind: 'document',
