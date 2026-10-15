@@ -15,13 +15,16 @@ export function useTaskReview({
   projectId,
   session,
   runHarnessAction,
-  onDone
+  onDone,
+  draftCount = session.reviewDrafts?.length ?? 0
 }: {
   projectId: string
   session: HarnessSession
   runHarnessAction: RunAction
   /** After a verdict that ends the review, e.g. to close a dialog. */
   onDone?: () => void
+  /** Draft line comments Apply would leave unsent (N9.2a); the session's own by default. */
+  draftCount?: number
 }) {
   const confirm = useConfirm()
   const { toast } = useToast()
@@ -44,6 +47,16 @@ export function useTaskReview({
   const nothingChanged = diff?.mergeReadiness === 'no_changes'
 
   const apply = async () => {
+    // Draft line comments go only with Send back: Apply asks before leaving them.
+    if (draftCount > 0) {
+      const ok = await confirm({
+        title: t('agents:lineComments.applyTitle'),
+        body: t('agents:lineComments.applyBody', { count: draftCount }),
+        confirmLabel: t('agents:lineComments.applyAnyway'),
+        cancelLabel: t('agents:lineComments.keepReviewing')
+      })
+      if (!ok) return
+    }
     let onCurrentVersion = false
     if (diff?.versionChanged) {
       const ok = await confirm({

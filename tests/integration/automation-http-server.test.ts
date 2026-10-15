@@ -1746,6 +1746,54 @@ describe('automation-http-server.ts task queue routes', () => {
     expect(fs.readFileSync(path.join(project.path!, 'app.txt'), 'utf8')).toBe('agent\n')
   }, 30_000)
 
+  it('sends work back with line comments, and lists drafts and earlier comments with sessions (N9.2a)', async () => {
+    const task = harness.addTask(project, 'Commented change', '')
+    const session = await harness.startSessionForTask(project, task.id)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'app.txt'), 'agent\n')
+    await harness.completeSessionWithAutoContinuation(project, session.id, 'Done', task.id)
+    harness.saveReviewDrafts(project, session.id, [
+      { id: 'draft-1', file: 'app.txt', side: 'new', firstLine: 1, lastLine: 1, comment: 'Draft' }
+    ])
+    const sessions = `/automation/${project.id}/sessions`
+
+    type Listed = {
+      value: {
+        review: { id: string; reviewDrafts?: { id: string }[]; lastReviewComments: unknown[] }[]
+      }
+    }
+    const listed = (await json<Listed>(await call('GET', sessions))).value.review
+    expect(listed.find((item) => item.id === session.id)?.reviewDrafts).toEqual([
+      expect.objectContaining({ id: 'draft-1', comment: 'Draft' })
+    ])
+
+    const notShown = await call('POST', `${sessions}/${session.id}/send-back`, {
+      comments: [{ file: 'app.txt', firstLine: 9, comment: 'Nowhere' }]
+    })
+    expect(notShown.status).toBe(400)
+    expect((await json<{ error: string }>(notShown)).error).toMatch(/does not show/)
+
+    const sent = await call('POST', `${sessions}/${session.id}/send-back`, {
+      comments: [{ file: 'app.txt', side: 'new', firstLine: 1, lastLine: 1, comment: 'Say more' }]
+    })
+    expect(sent.status).toBe(200)
+    const queued = harness.getState(project).taskQueue.find((item) => item.id === task.id)!
+    expect(queued.details).toContain('[Sent back 1] See the line comments (1 line comment)')
+    expect(queued.rejections?.at(-1)?.comments).toEqual([
+      expect.objectContaining({ comment: 'Say more', excerpt: expect.stringContaining('+agent') })
+    ])
+
+    // The next attempt's session lists them as the last review's comments.
+    const next = await harness.startSessionForTask(project, task.id)
+    const active = (
+      await json<{ value: { active: { id: string; lastReviewComments: unknown[] }[] } }>(
+        await call('GET', sessions)
+      )
+    ).value.active
+    expect(active.find((item) => item.id === next.id)?.lastReviewComments).toEqual([
+      expect.objectContaining({ file: 'app.txt', comment: 'Say more' })
+    ])
+  }, 30_000)
+
   it('returns read-only status, report, and project directory data without credentials', async () => {
     planning.createGoal(project.id, { title: 'Active goal' })
     const achievedGoal = planning.createGoal(project.id, { title: 'Achieved goal' })

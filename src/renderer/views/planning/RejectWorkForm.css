@@ -10,6 +10,12 @@
   border-radius: var(--radius-md);
 }
 
+/* "4 line comments will be sent" (N9.2a). */
+.reject-work-form__comments {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
 .reject-work-form__actions {
   display: flex;
   justify-content: flex-end;

@@ -27,6 +27,7 @@ export function RejectWorkForm({
   busy,
   runAgain = false,
   initialChoice = { model: '', effort: '' },
+  commentCount = 0,
   onReject
 }: {
   projectId: string
@@ -35,6 +36,8 @@ export function RejectWorkForm({
   runAgain?: boolean
   /** The model the task had for its last run. */
   initialChoice?: AgentRunChoice
+  /** Draft line comments Send back carries (N9.2a); with any, the reason may be empty. */
+  commentCount?: number
   onReject: (
     reason: string,
     disposition: HarnessTaskRejection['disposition'],
@@ -46,12 +49,21 @@ export function RejectWorkForm({
   const [choice, setChoice] = useState<AgentRunChoice>(initialChoice)
   const settings = useAgentModelSettings(projectId)
 
-  const missing = reason.trim().length === 0
+  const missing = reason.trim().length === 0 && commentCount === 0
   return (
     <div className="reject-work-form">
+      {commentCount > 0 && (
+        <p className="reject-work-form__comments" role="status">
+          {t('agents:lineComments.willBeSent', { count: commentCount })}
+        </p>
+      )}
       <TextArea
         label={t('agents:rejectWorkForm.whyBeingRejected')}
-        hint={t('agents:rejectWorkForm.sayWhatWrongWork')}
+        hint={
+          commentCount > 0
+            ? `${t('agents:rejectWorkForm.sayWhatWrongWork')} ${t('agents:lineComments.reasonOptional')}`
+            : t('agents:rejectWorkForm.sayWhatWrongWork')
+        }
         rows={3}
         autoFocus
         value={reason}

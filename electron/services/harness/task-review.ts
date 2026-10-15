@@ -1,7 +1,10 @@
+import { randomUUID } from 'crypto'
 import simpleGit, { type SimpleGit } from 'simple-git'
 import type {
   DiscardedTaskWork,
   HarnessApplyResult,
+  HarnessReviewComment,
+  HarnessSentReviewComment,
   HarnessSession,
   HarnessTaskRejection,
   HarnessWorkspace,
@@ -11,6 +14,13 @@ import type { AgentRunChoice } from '@shared/agent-model'
 import { requireProjectFolder } from '@shared/project-folder'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
+import { parseUnifiedDiff } from '@shared/diff/unified-diff'
+import {
+  normalizeReviewComments,
+  pruneRejectionComments,
+  SEE_LINE_COMMENTS,
+  withExcerpts
+} from '@shared/review-comments'
 import {
   applyTaskSegments,
   currentVersion,
@@ -29,6 +39,7 @@ import {
   copyPathFor,
   hasWorktreeLink,
   recordSessionWork,
+  getSessionDiff,
   removeCopy,
   repositoryGit
 } from './task-copies'
@@ -199,6 +210,7 @@ export async function applyTaskWork(
     updated = requireSession(next, sessionId)
     updated.status = 'done'
     updated.statusNote = entries.length > 0 ? 'Applied to the project folder' : 'Nothing changed'
+    delete updated.reviewDrafts
     updated.lastUpdate = new Date().toISOString()
     if (updated.workspace) updated.workspace.closed = true
     settleSessionTasks(next, sessionId, 'complete')
@@ -283,7 +295,16 @@ async function sendBackForUpdate(
   project: WatchedProject,
   sessionId: string
 ): Promise<HarnessApplyResult> {
-  const session = await sendBack(ctx, project, sessionId, BRING_UP_TO_DATE_NOTE, 'retry')
+  // The person chose Apply, so draft line comments are not sent (they were told).
+  const session = await sendBack(
+    ctx,
+    project,
+    sessionId,
+    BRING_UP_TO_DATE_NOTE,
+    'retry',
+    undefined,
+    []
+  )
   return { session, outcome: 'sent_back', entries: 0 }
 }
 
@@ -328,6 +349,7 @@ export async function discardTaskWork(
     updated = requireSession(next, sessionId)
     updated.status = 'done'
     updated.statusNote = 'Discarded'
+    delete updated.reviewDrafts
     updated.lastUpdate = new Date().toISOString()
     if (updated.workspace) updated.workspace.closed = true
     if (ref) {
@@ -381,6 +403,7 @@ export async function stopSession(
     if (handedBack) delete next.tasks.find((task) => task.id === handedBack.id)?.copy
     updated.status = 'done'
     updated.statusNote = 'Stopped'
+    delete updated.reviewDrafts
     updated.endedAs = 'stopped'
     updated.lastUpdate = new Date().toISOString()
     if (updated.workspace) updated.workspace.closed = true
@@ -408,12 +431,24 @@ export async function sendBack(
   reason: string,
   disposition: HarnessTaskRejection['disposition'],
   /** "Run again with…" (D42): the next run's model and effort, already validated. Retry only. */
-  runAgainWith?: AgentRunChoice
+  runAgainWith?: AgentRunChoice,
+  /**
+   * Line comments (N9.2a), unchecked. Absent: the session's draft comments,
+   * the ones the person wrote in Review changes.
+   */
+  comments?: unknown
 ): Promise<HarnessSession> {
-  const trimmedReason = reason.trim()
-  if (!trimmedReason) throw new Refusal(t('errors:gitWorktree.reasonRequiredRejectAgents'))
   const { session, workspace } = requireReviewable(ctx, project, sessionId)
+  const anchors =
+    comments === undefined
+      ? (session.reviewDrafts ?? [])
+      : normalizeReviewComments(comments, () => randomUUID())
+  // Comments may stand in for the reason: they say what was wrong.
+  const trimmedReason = reason.trim() || (anchors.length > 0 ? SEE_LINE_COMMENTS : '')
+  if (!trimmedReason) throw new Refusal(t('errors:gitWorktree.reasonRequiredRejectAgents'))
   if (session.status !== 'done') throw new Refusal(t('errors:history.stillWorking'))
+  // The excerpts come from the diff now, before a rework removes the copy.
+  const sentComments = await commentsWithExcerpts(ctx, project, sessionId, anchors)
   const before = ctx.loadState(project.id) ?? emptyState()
   // A session that ended blocked or failed has already handed its task back,
   // so its own task id is the fallback.
@@ -434,6 +469,7 @@ export async function sendBack(
     updated.status = 'done'
     updated.statusNote = `Sent back: ${trimmedReason}`
     updated.lastUpdate = new Date().toISOString()
+    delete updated.reviewDrafts
     if (updated.workspace) updated.workspace.closed = true
     if (ref) {
       updated.discardedRef = ref
@@ -442,16 +478,26 @@ export async function sendBack(
     reopenTasks(next.tasks, sessionId)
     const task = taskId ? next.tasks.find((candidate) => candidate.id === taskId) : undefined
     if (!task) return
-    task.rejections = [
+    task.rejections = pruneRejectionComments([
       ...(task.rejections ?? []),
-      { reason: trimmedReason, rejectedAt: new Date().toISOString(), disposition, sessionId }
-    ]
+      {
+        reason: trimmedReason,
+        rejectedAt: new Date().toISOString(),
+        disposition,
+        sessionId,
+        ...(sentComments.length > 0
+          ? { comments: sentComments, commentCount: sentComments.length }
+          : {})
+      }
+    ])
     // The note has to reach whoever works on this next, and for an agent that
-    // means the task details it is handed.
-    task.details = `${task.details}${sendBackNote(task.rejections.length, trimmedReason)}`.slice(
-      0,
-      8000
-    )
+    // means the task details it is handed. The comments themselves go in its
+    // prompt (embedded) or as reviewComments (harness API).
+    task.details = `${task.details}${sendBackNote(
+      task.rejections.length,
+      trimmedReason,
+      sentComments.length
+    )}`.slice(0, 8000)
     task.hold = disposition === 'hold'
     if (disposition === 'retry' && runAgainWith) {
       if (runAgainWith.model) task.model = runAgainWith.model
@@ -480,8 +526,45 @@ export async function sendBack(
     project,
     'session_end',
     updated,
-    `Sent back "${updated.title}" (${disposition}): ${trimmedReason}`
+    `Sent back "${updated.title}" (${disposition}): ${trimmedReason}${
+      sentComments.length > 0 ? ` (${sentComments.length} line comments)` : ''
+    }`
   )
+  return toSession(updated)
+}
+
+/** Line comments with the code they are about, read from the session's diff. */
+async function commentsWithExcerpts(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  comments: HarnessReviewComment[]
+): Promise<HarnessSentReviewComment[]> {
+  if (comments.length === 0) return []
+  const diff = await getSessionDiff(ctx, project, sessionId)
+  return withExcerpts(parseUnifiedDiff(diff.patch), comments)
+}
+
+/**
+ * Keeps the person's draft line comments with the session (N9.2a), so closing
+ * Review changes loses nothing. Replaces the whole list; an empty list clears it.
+ */
+export function saveReviewDrafts(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  drafts: unknown
+): HarnessSession {
+  const checked = normalizeReviewComments(drafts, () => randomUUID())
+  const { session } = requireReviewable(ctx, project, sessionId)
+  if (session.status !== 'done') throw new Refusal(t('errors:history.stillWorking'))
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (next) => {
+    updated = requireSession(next, sessionId)
+    if (checked.length > 0) updated.reviewDrafts = checked
+    else delete updated.reviewDrafts
+  })
+  if (!updated) throw new Error('Session update failed')
   return toSession(updated)
 }
 

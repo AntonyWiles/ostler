@@ -71,6 +71,7 @@ import {
   buildTimeEntriesCsv
 } from './export-service'
 import { parseDuration } from '@shared/time/duration'
+import { latestReviewComments } from '@shared/review-comments'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import { planChanges } from '@shared/planning/reschedule'
 import { RescheduleService, rescheduleOptions } from './reschedule-service'
@@ -331,8 +332,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/send-back',
     description:
-      'Send a finished task back with a reason recorded on the task. disposition: "retry" returns it to its agent in the same copy, "rework" cancels the queue entry and keeps the work aside, "hold" keeps it queued but held. Defaults to "retry".',
-    request: `JSON body: { reason: string, disposition?: "retry" | "rework" | "hold", model?, effort? }. model and effort are the app's "Run again with…": with "retry" only, they set the next run's model. ${RUN_CHOICE_RULE}`,
+      'Send a finished task back with a reason recorded on the task. disposition: "retry" returns it to its agent in the same copy, "rework" cancels the queue entry and keeps the work aside, "hold" keeps it queued but held. Defaults to "retry". comments are line comments on the change, as Review changes in the app makes them: each { file, side?: "new" | "old" (default new; old is for removed lines, numbered in the old version), firstLine, lastLine?, comment (up to 2,000 characters) }, at most 50. Nexus takes an excerpt of the diff for each (the lines with three around them, at most 40 lines) and refuses a comment on lines the change does not show. The details of the task get "[Sent back N] reason (K line comments)", and the next agent gets the comments: an embedded run in its opening prompt, an external agent as reviewComments in its claim and GET /session/:sessionId. With comments, reason may be empty ("See the line comments" is recorded). Without comments, the draft comments of the session (reviewDrafts on GET /sessions) are sent.',
+    request: `JSON body: { reason?: string, comments?: { file, side?, firstLine, lastLine?, comment }[], disposition?: "retry" | "rework" | "hold", model?, effort? }; reason is required unless there are comments. model and effort are the app's "Run again with…": with "retry" only, they set the next run's model. ${RUN_CHOICE_RULE}`,
     response: '{ ok: true, value: HarnessSession }',
     exampleBody: { reason: 'Tests for the parser are missing.', disposition: 'retry' }
   },
@@ -372,9 +373,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/sessions',
     description:
-      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file.',
+      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file. Line comments (N9.2a): reviewDrafts, on a session in review, are the comments the person has written in Review changes and not yet sent, each { id, file, side, firstLine, lastLine, comment }; lastReviewComments are the comments its task was last sent back with, each with the excerpt of the diff they were about.',
     response:
-      '{ ok: true, value: { active: (HarnessSession & { report: HarnessTaskReport | null })[], review: (HarnessSession & { report: HarnessTaskReport | null })[] } }'
+      '{ ok: true, value: { active: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[] })[], review: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[] })[] } }'
   },
   {
     method: 'GET',
@@ -2065,11 +2066,16 @@ export class AutomationHttpServer {
         if (req.method === 'GET' && !id && !action) {
           const state = this.harness.getState(project)
           // A session's report is on the last task it completed (N9.1).
+          // Drafts ride on the session (reviewDrafts); the comments its task was
+          // last sent back with are lastReviewComments (N9.2a).
           const withReport = (session: HarnessSession) => ({
             ...session,
             report:
               state.taskQueue.filter((task) => task.claimedBy === session.id && task.report).at(-1)
-                ?.report ?? null
+                ?.report ?? null,
+            lastReviewComments: latestReviewComments(
+              state.taskQueue.find((task) => task.id === session.taskId)?.rejections
+            )
           })
           const value = {
             active: state.activeSessions.map(withReport),
@@ -2138,7 +2144,10 @@ export class AutomationHttpServer {
             }
           } else {
             const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
-            if (!reason) throw new Refusal('reason is required')
+            const comments: unknown = body?.comments
+            const hasComments = Array.isArray(comments) && comments.length > 0
+            if (!reason && !hasComments)
+              throw new Refusal('reason is required unless there are comments')
             const disposition = body?.disposition ?? 'retry'
             if (disposition !== 'retry' && disposition !== 'rework' && disposition !== 'hold')
               throw new Refusal('disposition must be "retry", "rework", or "hold"')
@@ -2149,12 +2158,14 @@ export class AutomationHttpServer {
                     effort: body.effort
                   })
                 : undefined
+            // Comments are checked, and their excerpts taken, by Send back itself.
             value = await this.harness.sendBackTaskWork(
               project,
               id,
               reason,
               disposition,
-              runAgainWith
+              runAgainWith,
+              comments
             )
           }
           this.recordMutation(

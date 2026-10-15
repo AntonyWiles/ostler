@@ -304,10 +304,12 @@ export function setTaskPriority(
  * Returns null when the task is not queued-and-free.
  */
 /** How a send-back reason is added to the task details its next agent is handed. */
-export function sendBackNote(count: number, reason: string): string {
+export function sendBackNote(count: number, reason: string, commentCount = 0): string {
+  const comments =
+    commentCount > 0 ? ` (${commentCount} line comment${commentCount === 1 ? '' : 's'})` : ''
   return `
 
-[Sent back ${count}] ${reason}`
+[Sent back ${count}] ${reason}${comments}`
 }
 
 /** The details of a task: its own text, then every reason it was sent back for. */
@@ -315,7 +317,13 @@ export function withSendBackNotes(
   details: string,
   rejections: StoredTask['rejections'] = []
 ): string {
-  const notes = rejections.map((rejection, index) => sendBackNote(index + 1, rejection.reason))
+  const notes = rejections.map((rejection, index) =>
+    sendBackNote(
+      index + 1,
+      rejection.reason,
+      rejection.commentCount ?? rejection.comments?.length ?? 0
+    )
+  )
   return `${details}${notes.join('')}`.slice(0, 8000)
 }
 

@@ -3,8 +3,23 @@ import { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../project-detail/types'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
-import { DiffPatch, DiffStat, highlightedIndexes } from '../../components/DiffPatch'
+import {
+  DiffPatch,
+  DiffStat,
+  highlightedIndexes,
+  type DiffHighlight,
+  type DiffLineSelection
+} from '../../components/DiffPatch'
 import { parseUnifiedDiff } from '@shared/diff/unified-diff'
+import { commentedLines, latestReviewComments, sideOfLine } from '@shared/review-comments'
+import {
+  DraftsError,
+  InlineComment,
+  LastReviewComments,
+  LineCommentForm,
+  LineCommentsList,
+  useReviewDrafts
+} from './LineComments'
 import { ReportPictures } from './ReportPictures'
 import { WalkthroughBar } from './WalkthroughBar'
 import { AgentReportModal } from './AgentReportModal'
@@ -50,11 +65,14 @@ export function SessionReviewModal({
   returnFocusTo
 }: SessionReviewModalProps) {
   const confirm = useConfirm()
+  // Line comments (N9.2a): drafts kept with the session until Send back takes them.
+  const comments = useReviewDrafts(id, s.id, s.reviewDrafts ?? [])
   const { diff, diffError, nothingChanged, apply, discard } = useTaskReview({
     projectId: id,
     session: s,
     runHarnessAction,
-    onDone: onClose
+    onDone: onClose,
+    draftCount: comments.drafts.length
   })
   const [diffPanelOpen, setDiffPanelOpen] = useState(false)
   const [showTranscript, setShowTranscript] = useState(false)
@@ -71,6 +89,18 @@ export function SessionReviewModal({
     () => Boolean(stop && parsedPatch && highlightedIndexes(parsedPatch, stop).size > 0),
     [stop, parsedPatch]
   )
+  // The lines picked for a new comment, where the pick started, and whether its form is open.
+  const [selection, setSelection] = useState<DiffLineSelection | null>(null)
+  const [anchorLine, setAnchorLine] = useState(0)
+  const [composing, setComposing] = useState(false)
+  const [jumpTo, setJumpTo] = useState<DiffHighlight | null>(null)
+  // The comments this task was last sent back with, when that was another session's work.
+  const lastRejection = task?.rejections?.at(-1)
+  const lastReview =
+    lastRejection && lastRejection.sessionId !== s.id ? latestReviewComments(task?.rejections) : []
+  /** The patch line each comment ends on, and the selection's, to put them under. */
+  const endIndex = (lines: DiffLineSelection) =>
+    parsedPatch ? (commentedLines(parsedPatch, lines).at(-1)?.index ?? -1) : -1
 
   // Current revisions of the attachments this session was given, for "changed since".
   const [currentRevisions, setCurrentRevisions] = useState<Record<string, number | null>>({})
@@ -90,6 +120,68 @@ export function SessionReviewModal({
       live = false
     }
   }, [id, s.id, s.attachmentsGiven])
+
+  const finishedForComments = s.status === 'done' && Boolean(s.workspace) && !s.workspace?.closed
+  const selectionEnd = selection && composing ? endIndex(selection) : -1
+  const commentEnds = new Map<number, typeof comments.drafts>()
+  for (const draft of comments.drafts) {
+    const end = endIndex(draft)
+    commentEnds.set(end, [...(commentEnds.get(end) ?? []), draft])
+  }
+  const commenting = finishedForComments
+    ? {
+        selection,
+        onPick: (
+          file: { path: string },
+          line: Parameters<typeof sideOfLine>[0],
+          extend: boolean
+        ) => {
+          const side = sideOfLine(line)
+          const number = side === 'old' ? line.oldLine : line.newLine
+          if (!side || number === null) return
+          setJumpTo(null)
+          if (extend && selection && selection.file === file.path && selection.side === side) {
+            setSelection({
+              file: file.path,
+              side,
+              firstLine: Math.min(anchorLine, number),
+              lastLine: Math.max(anchorLine, number)
+            })
+          } else {
+            setAnchorLine(number)
+            setSelection({ file: file.path, side, firstLine: number, lastLine: number })
+          }
+          setComposing(true)
+        },
+        after: (index: number) => {
+          const here = commentEnds.get(index) ?? []
+          const form = index === selectionEnd && selection
+          if (here.length === 0 && !form) return null
+          return (
+            <div className="diff-patch__after">
+              {here.map((draft) => (
+                <InlineComment key={draft.id} comment={draft} />
+              ))}
+              {form && (
+                <LineCommentForm
+                  key={`${selection.file}:${selection.side}:${selection.firstLine}:${selection.lastLine}`}
+                  lines={selection}
+                  onCancel={() => {
+                    setComposing(false)
+                    setSelection(null)
+                  }}
+                  onSave={(text) => {
+                    void comments.add(selection, text)
+                    setComposing(false)
+                    setSelection(null)
+                  }}
+                />
+              )}
+            </div>
+          )
+        }
+      }
+    : undefined
 
   const runAndClose = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
     const succeeded = await runHarnessAction(action)
@@ -338,7 +430,43 @@ export function SessionReviewModal({
                   ) : (
                     <p className="dialog-muted">{t('agents:sessionReviewModal.noChangesYet')}</p>
                   )}
-                  {diff.patch && <DiffPatch patch={diff.patch} highlight={stop} />}
+                  {diff.patch && commenting && (
+                    <p className="dialog-muted">{t('agents:lineComments.help')}</p>
+                  )}
+                  {diff.patch && commenting && comments.full && (
+                    <p className="dialog-muted">
+                      {t('agents:lineComments.tooMany', { count: comments.drafts.length })}
+                    </p>
+                  )}
+                  <DraftsError error={comments.error} />
+                  {diff.patch && (
+                    <div className="line-comments__layout">
+                      <DiffPatch
+                        patch={diff.patch}
+                        highlight={stop ?? jumpTo}
+                        commenting={
+                          commenting && comments.full
+                            ? { ...commenting, onPick: () => undefined }
+                            : commenting
+                        }
+                      />
+                      {commenting && (
+                        <LineCommentsList
+                          drafts={comments.drafts}
+                          onJump={(comment) =>
+                            setJumpTo({
+                              path: comment.file,
+                              side: comment.side,
+                              startLine: comment.firstLine,
+                              endLine: comment.lastLine
+                            })
+                          }
+                          onEdit={(commentId, text) => void comments.edit(commentId, text)}
+                          onDelete={comments.remove}
+                        />
+                      )}
+                    </div>
+                  )}
                   {diff.patch && diff.patchTruncated && (
                     <p className="dialog-muted">
                       {t('agents:sessionReviewModal.showingOnlyStartChanges')}
@@ -358,6 +486,8 @@ export function SessionReviewModal({
               )}
             </section>
           )}
+
+          {lastReview.length > 0 && <LastReviewComments comments={lastReview} />}
 
           {s.attachmentsGiven && s.attachmentsGiven.length > 0 && (
             <section
@@ -454,6 +584,7 @@ export function SessionReviewModal({
               projectId={id}
               busy={harnessBusy}
               initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
+              commentCount={comments.drafts.length}
               onReject={(reason, disposition, runAgainWith) =>
                 void runAndClose(() =>
                   window.nexusAPI.sendBackHarnessTaskWork(

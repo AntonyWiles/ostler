@@ -286,6 +286,46 @@ describe('harness-http-server.ts', () => {
     expect(state.reviewSessions.map((item) => item.id)).toEqual([agent.id])
   })
 
+  it('hands the next attempt the line comments it was sent back with (N9.2a)', async () => {
+    await saveWork(agent)
+    await call('POST', `/harness/${project.id}/session/${agent.id}/update`, {
+      done: true,
+      report: { filesChanged: ['README.md'], summary: 'Rewrote the README.' }
+    })
+    const taskId = agent.taskId!
+    await harnessService.sendBackTaskWork(project, agent.id, 'Close', 'retry', undefined, [
+      { file: 'README.md', firstLine: 1, comment: 'Say what the project is' }
+    ])
+
+    // The next session for the task reads them with its session.
+    const next = await harnessService.startSessionForTask(project, taskId)
+    const res = await call(
+      'GET',
+      `/harness/${project.id}/session/${next.id}`,
+      undefined,
+      next.token
+    )
+    const body = (await res.json()) as {
+      value: { reviewComments?: { file: string; comment: string; excerpt: string }[] }
+    }
+    expect(body.value.reviewComments).toEqual([
+      expect.objectContaining({
+        file: 'README.md',
+        side: 'new',
+        firstLine: 1,
+        lastLine: 1,
+        comment: 'Say what the project is',
+        excerpt: expect.stringContaining('+# Agent work')
+      })
+    ])
+    const help = (await (
+      await call('GET', `/harness/${project.id}/help`, undefined, next.token)
+    ).json()) as {
+      value: { instructions: string }
+    }
+    expect(help.value.instructions).toContain('the attempt that was sent back')
+  })
+
   it('turns a direct task-complete call into a review, keeping its copy', async () => {
     await saveWork(agent)
     const taskId = harnessService.getState(project).taskQueue[0].id

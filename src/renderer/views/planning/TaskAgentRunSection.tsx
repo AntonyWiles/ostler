@@ -283,6 +283,7 @@ function DrawerReviewActions({
           busy={ws.busy}
           runAgain={sendingBack === 'runAgain'}
           initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
+          commentCount={session.reviewDrafts?.length ?? 0}
           onReject={(reason, disposition, runAgainWith) => {
             setSendingBack(null)
             void runHarnessAction(() =>

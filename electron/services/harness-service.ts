@@ -522,9 +522,24 @@ export class HarnessService {
     sessionId: string,
     reason: string,
     disposition: HarnessTaskRejection['disposition'],
-    runAgainWith?: AgentRunChoice
+    runAgainWith?: AgentRunChoice,
+    /** Line comments (N9.2a), unchecked; absent sends the session's drafts. */
+    comments?: unknown
   ): Promise<HarnessSession> {
-    return taskReview.sendBack(this.ctx, project, sessionId, reason, disposition, runAgainWith)
+    return taskReview.sendBack(
+      this.ctx,
+      project,
+      sessionId,
+      reason,
+      disposition,
+      runAgainWith,
+      comments
+    )
+  }
+
+  /** Keeps the person's draft line comments with the session (N9.2a). */
+  saveReviewDrafts(project: WatchedProject, sessionId: string, drafts: unknown): HarnessSession {
+    return taskReview.saveReviewDrafts(this.ctx, project, sessionId, drafts)
   }
 
   /**
