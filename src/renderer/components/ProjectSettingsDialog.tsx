@@ -29,6 +29,8 @@ import {
 } from '../ui'
 import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
+import { ProjectIconPicker } from './ProjectIconPicker'
+import type { ProjectIcon } from '@shared/project-icons'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectColumnsManager } from './ProjectColumnsManager'
@@ -64,7 +66,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
   const features = useFeatures()
   const { toastUndo } = useToast()
   const [current, setCurrent] = useState(project)
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const [name, setName] = useState(project.name)
   const [nameError, setNameError] = useState<string | null>(null)
   const [colors, setColors] = useState<string[]>([])
@@ -113,6 +115,13 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
 
   const saveColour = async (color: string) => {
     const result = await window.nexusAPI.updateProject(current.id, { color })
+    if (result.ok) done(result.value)
+    else setError(result.error)
+  }
+
+  // Area and icon (N5.1) save as they are chosen, like the colour.
+  const saveAppearance = async (updates: { areaId?: string | null; icon?: ProjectIcon | null }) => {
+    const result = await window.nexusAPI.updateProject(current.id, updates)
     if (result.ok) done(result.value)
     else setError(result.error)
   }
@@ -231,6 +240,23 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
               value={current.color}
               onChange={(color) => void saveColour(color)}
               name={`project-settings-colour-${current.id}`}
+            />
+          )}
+          <ProjectIconPicker
+            value={current.icon ?? null}
+            onChange={(icon) => void saveAppearance({ icon })}
+            name={`project-settings-icon-${current.id}`}
+            color={current.color}
+          />
+          {(areas ?? []).length > 0 && (
+            <Select
+              label={t('projects:areas.area')}
+              value={current.areaId ?? ''}
+              onChange={(event) => void saveAppearance({ areaId: event.target.value || null })}
+              options={[
+                ...(areas ?? []).map((area) => ({ value: area.id, label: area.name })),
+                { value: '', label: t('projects:areas.noArea') }
+              ]}
             />
           )}
         </Group>

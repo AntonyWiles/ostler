@@ -24,6 +24,9 @@ import {
 import { projectFolder } from '@shared/project-folder'
 import './NewProjectWizard.css'
 import { ProjectColorPicker } from './ProjectColorPicker'
+import { ProjectIconPicker } from './ProjectIconPicker'
+import { ProjectMark } from './ProjectMark'
+import type { ProjectIcon } from '@shared/project-icons'
 import { TemplatePicker } from './TemplatePicker'
 import { WizardSteps } from './WizardSteps'
 import { ImportFlow } from './import/useImportDialog'
@@ -140,6 +143,7 @@ export function NewProjectWizard({
   const [description, setDescription] = useState('')
   const [tagsText, setTagsText] = useState('')
   const [color, setColor] = useState('')
+  const [icon, setIcon] = useState<ProjectIcon | null>(null)
 
   const [initGit, setInitGit] = useState(true)
   const [initialCommit, setInitialCommit] = useState(true)
@@ -270,6 +274,7 @@ export function NewProjectWizard({
       const res = await window.nexusAPI.createProject({
         name: trimmedName,
         color,
+        icon,
         tags,
         notes: description,
         folder: folderRequest(),
@@ -514,6 +519,12 @@ export function NewProjectWizard({
               onChange={setColor}
               name="new-project-color"
             />
+            <ProjectIconPicker
+              value={icon}
+              onChange={setIcon}
+              name="new-project-icon"
+              color={color}
+            />
             <TextArea
               label={t('projects:newProjectWizard.description')}
               hint={
@@ -581,7 +592,14 @@ export function NewProjectWizard({
                 <tr>
                   <th>{t('projects:newProjectWizard.name')}</th>
                   <td>
-                    <span className="nexus-newproject-swatch" style={{ backgroundColor: color }} />
+                    {icon ? (
+                      <ProjectMark project={{ color, icon }} />
+                    ) : (
+                      <span
+                        className="nexus-newproject-swatch"
+                        style={{ backgroundColor: color }}
+                      />
+                    )}
                     {trimmedName}
                   </td>
                 </tr>

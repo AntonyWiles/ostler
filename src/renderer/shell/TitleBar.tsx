@@ -7,6 +7,7 @@ import { AppMenu } from '../ui/icons'
 import type { WhereAmI } from './useWhereAmI'
 import './TitleBar.css'
 import { t } from '@shared/i18n'
+import { ProjectMark } from '../components/ProjectMark'
 
 /**
  * Whether this window draws its own title bar (Settings › General: "Use the
@@ -76,6 +77,7 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
       <p className="nexus-titlebar-title">
         {place ? (
           <>
+            {where.project?.icon && <ProjectMark project={where.project} />}
             <span className="nexus-titlebar-place">{place}</span>
             <span className="nexus-titlebar-app"> · {BRAND.name}</span>
           </>

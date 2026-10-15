@@ -24,10 +24,14 @@ import { useHomeFeed } from '../hooks/useHomeFeed'
 import { useProjectActions } from './ProjectActions'
 import { HelpMenu } from './help/HelpMenu'
 import { dropProject, moveProject } from './sidebar-order'
+import { ProjectMark } from './ProjectMark'
+import { useAreaActions } from './areas/useAreaActions'
+import { groupProjectsByArea, type ProjectArea, type ProjectAreaGroup } from '@shared/project-areas'
 import {
   ContextMenu,
   IconButton,
   Kbd,
+  Menu,
   Tooltip,
   VisuallyHidden,
   useToast,
@@ -36,12 +40,17 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
+  ChevronRight,
   Hexagon,
   Icon,
+  Layers,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Plus,
   Search,
+  Trash2,
   type LucideIcon
 } from '../ui/icons'
 import './Sidebar.css'
@@ -58,7 +67,10 @@ interface SidebarProps {
  * The app's sidebar: Home
  * and Inbox, the Projects list, then Agents and Settings, all from the view
  * registry. Projects reorder by dragging or Alt+↑/↓, saved as the order of
- * `config.projects`; right-click (or Shift+F10) opens their actions.
+ * `config.projects`; right-click (or Shift+F10) opens their actions. With
+ * areas (N5.1) the projects group under headings that fold, in the one
+ * grouping (`groupProjectsByArea`); a project drags between areas, and an
+ * area's heading drags, or moves with Alt+↑/↓, to reorder the areas.
  */
 export function Sidebar({
   collapsed,
@@ -67,7 +79,7 @@ export function Sidebar({
   onNewProject
 }: SidebarProps) {
   const location = useLocation()
-  const { projects, refreshProjects } = useNexus()
+  const { projects, areas, refreshProjects } = useNexus()
   const features = useFeatures()
   const activity = useAgentActivity()
   const views = globalViews(viewContext(features))
@@ -170,6 +182,7 @@ export function Sidebar({
 
       <ProjectList
         projects={projects}
+        areas={areas ?? []}
         collapsed={collapsed}
         currentProjectId={currentProjectId}
         onNewProject={onNewProject}
@@ -242,14 +255,30 @@ function SidebarLink({
   )
 }
 
+/** Where the sidebar remembers which areas are folded: a viewer convenience, not config (N5.1). */
+export const FOLDED_AREAS_KEY = 'nexus.sidebar.foldedAreas'
+/** The fold key of "No area". */
+const NO_AREA_KEY = ':none'
+
+function readFolded(): Set<string> {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(FOLDED_AREAS_KEY) ?? '[]')
+    return new Set(Array.isArray(raw) ? raw.filter((id) => typeof id === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
 function ProjectList({
   projects,
+  areas,
   collapsed,
   currentProjectId,
   onNewProject,
   onReordered
 }: {
   projects: RendererProject[]
+  areas: ProjectArea[]
   collapsed: boolean
   currentProjectId: string | null
   onNewProject: () => void
@@ -257,18 +286,39 @@ function ProjectList({
 }) {
   const { toast } = useToast()
   const actions = useProjectActions()
+  const areaActions = useAreaActions(areas)
   // Shown at once while the save is in flight; dropped when the pushed
   // project list arrives (or the save fails).
-  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null)
+  const [pending, setPending] = useState<{
+    order: string[]
+    areaOf: Record<string, string | null>
+  } | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
+  const [draggingArea, setDraggingArea] = useState<string | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
+  const [folded, setFolded] = useState<Set<string>>(readFolded)
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>())
 
   const savedIds = projects.map((project) => project.id)
-  useEffect(() => setPendingOrder(null), [savedIds.join('\n')])
-  const ids = pendingOrder ?? savedIds
+  const savedKey = projects.map((project) => `${project.id}:${project.areaId ?? ''}`).join('\n')
+  useEffect(() => setPending(null), [savedKey])
   const byId = new Map(projects.map((project) => [project.id, project]))
-  const ordered = ids.map((id) => byId.get(id)).filter((p): p is RendererProject => Boolean(p))
+  const shown = (pending?.order ?? savedIds)
+    .map((id) => byId.get(id))
+    .filter((p): p is RendererProject => Boolean(p))
+    .map((project) =>
+      pending && project.id in pending.areaOf
+        ? { ...project, areaId: pending.areaOf[project.id] }
+        : project
+    )
+  // "No area" with nothing in it shows only while a project is dragged, as a place to drop it.
+  const groups = groupProjectsByArea(shown, areas).filter(
+    (group) => group.area !== null || group.projects.length > 0 || dragging !== null
+  )
+  const ids = groups.flatMap((group) => group.projects.map((project) => project.id))
+  const areaOf = new Map(shown.map((project) => [project.id, project.areaId ?? null]))
+  const groupOf = (id: string) =>
+    groups.find((group) => group.projects.some((project) => project.id === id))!
 
   useEffect(() => {
     if (!focusId) return
@@ -276,13 +326,29 @@ function ProjectList({
     setFocusId(null)
   }, [focusId, ids.join('\n')])
 
-  const save = async (next: string[], keepFocusOn?: string) => {
-    if (next.join('\n') === ids.join('\n')) return
-    setPendingOrder(next)
+  const save = async (
+    order: string[],
+    keepFocusOn?: string,
+    moved: Record<string, string | null> = {}
+  ) => {
+    const changes = Object.entries(moved).filter(([id, areaId]) => areaOf.get(id) !== areaId)
+    if (order.join('\n') === ids.join('\n') && changes.length === 0) return
+    setPending({ order, areaOf: Object.fromEntries(changes) })
     if (keepFocusOn) setFocusId(keepFocusOn)
-    const result = await window.nexusAPI.reorderProjects(next)
+    for (const [id, areaId] of changes) {
+      const moveResult = await window.nexusAPI.updateProject(id, { areaId })
+      if (!moveResult.ok) {
+        setPending(null)
+        toast({ title: t('projects:areas.couldntMove'), body: moveResult.error, tone: 'danger' })
+        return
+      }
+    }
+    const result =
+      order.join('\n') === savedIds.join('\n')
+        ? ({ ok: true } as const)
+        : await window.nexusAPI.reorderProjects(order)
     if (!result.ok) {
-      setPendingOrder(null)
+      setPending(null)
       toast({
         title: t('navigation:sidebar.couldnTSaveProject'),
         body: result.error,
@@ -293,38 +359,271 @@ function ProjectList({
     onReordered()
   }
 
+  /** The order with `id` moved within its own area. */
+  const movedWithinArea = (id: string, delta: number): string[] =>
+    groups.flatMap((group) => {
+      const groupIds = group.projects.map((project) => project.id)
+      return groupIds.includes(id) ? moveProject(groupIds, id, delta) : groupIds
+    })
+
+  /** The order with `id` at the end of `areaId`'s group. */
+  const movedToArea = (id: string, areaId: string | null): string[] =>
+    groups.flatMap((group) => {
+      const groupIds = group.projects.map((project) => project.id).filter((entry) => entry !== id)
+      return (group.area?.id ?? null) === areaId ? [...groupIds, id] : groupIds
+    })
+
+  const toArea = (id: string, areaId: string | null) =>
+    void save(movedToArea(id, areaId), id, { [id]: areaId })
+
   const onKeyDown = (event: KeyboardEvent<HTMLAnchorElement>, id: string) => {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
     event.preventDefault()
-    void save(moveProject(ids, id, event.key === 'ArrowUp' ? -1 : 1), id)
+    void save(movedWithinArea(id, event.key === 'ArrowUp' ? -1 : 1), id)
   }
 
   // The pointer's way to reorder without dragging (P9.2, WCAG 2.5.7), as
   // Alt+Up and Alt+Down are the keyboard's.
   const orderItems = (id: string): MenuEntry[] => {
-    const index = ids.indexOf(id)
+    const groupIds = groupOf(id).projects.map((project) => project.id)
+    const index = groupIds.indexOf(id)
+    const current = areaOf.get(id) ?? null
     return [
       { type: 'separator' },
       {
         label: t('navigation:sidebar.moveUp'),
         icon: ArrowUp,
         disabled: index <= 0,
-        onSelect: () => void save(moveProject(ids, id, -1), id)
+        onSelect: () => void save(movedWithinArea(id, -1), id)
       },
       {
         label: t('navigation:sidebar.moveDown'),
         icon: ArrowDown,
-        disabled: index === -1 || index >= ids.length - 1,
-        onSelect: () => void save(moveProject(ids, id, 1), id)
+        disabled: index === -1 || index >= groupIds.length - 1,
+        onSelect: () => void save(movedWithinArea(id, 1), id)
+      },
+      ...(areas.length > 0
+        ? ([
+            {
+              type: 'group',
+              label: t('projects:areas.moveToArea'),
+              items: [
+                ...areas.map((area) => ({
+                  label: area.name,
+                  icon: Layers,
+                  disabled: current === area.id,
+                  onSelect: () => toArea(id, area.id)
+                })),
+                {
+                  label: t('projects:areas.noArea'),
+                  disabled: current === null,
+                  onSelect: () => toArea(id, null)
+                }
+              ]
+            }
+          ] satisfies MenuEntry[])
+        : []),
+      { type: 'separator' },
+      {
+        label: t('projects:areas.newArea'),
+        icon: Plus,
+        onSelect: areaActions.newArea
       }
     ]
   }
 
   const onDrop = (event: DragEvent, targetId: string) => {
     event.preventDefault()
+    event.stopPropagation()
     const draggedId = event.dataTransfer.getData('text/x-nexus-project') || dragging
     setDragging(null)
-    if (draggedId) void save(dropProject(ids, draggedId, targetId))
+    if (!draggedId || !byId.has(draggedId)) return
+    const targetArea = areaOf.get(targetId) ?? null
+    void save(dropProject(ids, draggedId, targetId), undefined, { [draggedId]: targetArea })
+  }
+
+  const onDropOnArea = (event: DragEvent, area: ProjectArea | null) => {
+    event.preventDefault()
+    const draggedArea = event.dataTransfer.getData('text/x-nexus-area') || draggingArea
+    const draggedId = event.dataTransfer.getData('text/x-nexus-project') || dragging
+    setDragging(null)
+    setDraggingArea(null)
+    if (draggedArea) {
+      if (!area || area.id === draggedArea) return
+      const from = areas.findIndex((entry) => entry.id === draggedArea)
+      const to = areas.findIndex((entry) => entry.id === area.id)
+      const moving = areas[from]
+      if (moving) void areaActions.move(moving, to - from)
+      return
+    }
+    if (draggedId && byId.has(draggedId)) toArea(draggedId, area?.id ?? null)
+  }
+
+  const toggleFold = (key: string) => {
+    setFolded((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      try {
+        window.localStorage.setItem(FOLDED_AREAS_KEY, JSON.stringify([...next]))
+      } catch {
+        // Storage full or off: folding still works for this session.
+      }
+      return next
+    })
+  }
+
+  const areaItems = (area: ProjectArea): MenuEntry[] => {
+    const index = areas.findIndex((entry) => entry.id === area.id)
+    return [
+      {
+        label: t('projects:areas.rename'),
+        icon: Pencil,
+        onSelect: () => areaActions.rename(area)
+      },
+      {
+        label: t('navigation:sidebar.moveUp'),
+        icon: ArrowUp,
+        disabled: index <= 0,
+        onSelect: () => void areaActions.move(area, -1)
+      },
+      {
+        label: t('navigation:sidebar.moveDown'),
+        icon: ArrowDown,
+        disabled: index >= areas.length - 1,
+        onSelect: () => void areaActions.move(area, 1)
+      },
+      { type: 'separator' },
+      {
+        label: t('projects:areas.newArea'),
+        icon: Plus,
+        onSelect: areaActions.newArea
+      },
+      {
+        label: t('projects:areas.remove'),
+        icon: Trash2,
+        tone: 'danger',
+        onSelect: () => void areaActions.remove(area)
+      }
+    ]
+  }
+
+  const renderProject = (project: RendererProject) => {
+    const active = project.id === currentProjectId
+    return (
+      <li
+        key={project.id}
+        className={dragging === project.id ? 'is-dragging' : undefined}
+        onDragOver={(event) => {
+          if (dragging) event.preventDefault()
+        }}
+        onDrop={(event) => onDrop(event, project.id)}
+      >
+        <ContextMenu
+          label={t('navigation:sidebar.actions', { projectName: project.name })}
+          items={() => [...actions.items(project), ...orderItems(project.id)]}
+        >
+          <Link
+            ref={(node) => {
+              if (node) linkRefs.current.set(project.id, node)
+              else linkRefs.current.delete(project.id)
+            }}
+            to={projectPath(project.id)}
+            className={`nexus-sidebar-link project-link${active ? ' active' : ''}`}
+            aria-current={active ? 'page' : undefined}
+            aria-label={collapsed ? project.name : undefined}
+            title={collapsed ? project.name : undefined}
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.setData('text/x-nexus-project', project.id)
+              event.dataTransfer.effectAllowed = 'move'
+              setDragging(project.id)
+            }}
+            onDragEnd={() => setDragging(null)}
+            onKeyDown={(event) => onKeyDown(event, project.id)}
+          >
+            <ProjectMark project={project} className="project-color" />
+            {!collapsed && <span className="project-name">{project.name}</span>}
+          </Link>
+        </ContextMenu>
+      </li>
+    )
+  }
+
+  const renderGroup = (group: ProjectAreaGroup<RendererProject>, index: number) => {
+    const { area } = group
+    const key = area?.id ?? NO_AREA_KEY
+    const name = area?.name ?? t('projects:areas.noArea')
+    const isFolded = !collapsed && folded.has(key)
+    const headingId = `nexus-sidebar-area-${index}`
+    if (collapsed) {
+      return (
+        <li key={key} className="projects-area projects-area--collapsed">
+          <VisuallyHidden>
+            <h3 id={headingId}>{name}</h3>
+          </VisuallyHidden>
+          <ul className="projects-list" aria-labelledby={headingId}>
+            {group.projects.map(renderProject)}
+          </ul>
+        </li>
+      )
+    }
+    const heading = (
+      <button
+        type="button"
+        className={`projects-area-heading${draggingArea === area?.id ? ' is-dragging' : ''}`}
+        aria-expanded={!isFolded}
+        aria-keyshortcuts={area ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+        draggable={Boolean(area)}
+        onClick={() => toggleFold(key)}
+        onKeyDown={(event) => {
+          if (!area || !event.altKey) return
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+          event.preventDefault()
+          void areaActions.move(area, event.key === 'ArrowUp' ? -1 : 1)
+        }}
+        onDragStart={(event) => {
+          if (!area) return
+          event.dataTransfer.setData('text/x-nexus-area', area.id)
+          event.dataTransfer.effectAllowed = 'move'
+          setDraggingArea(area.id)
+        }}
+        onDragEnd={() => setDraggingArea(null)}
+        onDragOver={(event) => {
+          if (dragging || (draggingArea && area)) event.preventDefault()
+        }}
+        onDrop={(event) => onDropOnArea(event, area)}
+      >
+        <Icon icon={isFolded ? ChevronRight : ChevronDown} />
+        <span id={headingId} className="projects-area-name">
+          {name}
+        </span>
+        {isFolded && (
+          <span className="projects-area-count">
+            {t('projects:areas.projectCount', { count: group.projects.length })}
+          </span>
+        )}
+      </button>
+    )
+    return (
+      <li key={key} className="projects-area">
+        <h3 className="projects-area-title">
+          {area ? (
+            <ContextMenu label={t('projects:areas.actions', { name })} items={areaItems(area)}>
+              {heading}
+            </ContextMenu>
+          ) : (
+            heading
+          )}
+        </h3>
+        {!isFolded && (
+          <ul className="projects-list" aria-labelledby={headingId}>
+            {group.projects.map(renderProject)}
+          </ul>
+        )}
+      </li>
+    )
   }
 
   return (
@@ -339,62 +638,31 @@ function ProjectList({
             {t('navigation:sidebar.projects')}
           </h2>
         )}
-        <IconButton
-          label={t('navigation:sidebar.newProject')}
-          icon={Plus}
-          size="sm"
-          onClick={onNewProject}
-        />
+        <div className="nexus-sidebar-projects-actions">
+          {!collapsed && (
+            <Menu
+              label={t('projects:areas.listActions')}
+              items={[
+                { label: t('navigation:sidebar.newProject'), icon: Plus, onSelect: onNewProject },
+                { label: t('projects:areas.newArea'), icon: Layers, onSelect: areaActions.newArea }
+              ]}
+            />
+          )}
+          <IconButton
+            label={t('navigation:sidebar.newProject')}
+            icon={Plus}
+            size="sm"
+            onClick={onNewProject}
+          />
+        </div>
       </div>
-      <ul className="projects-list">
-        {ordered.map((project) => {
-          const active = project.id === currentProjectId
-          return (
-            <li
-              key={project.id}
-              className={dragging === project.id ? 'is-dragging' : undefined}
-              onDragOver={(event) => {
-                if (dragging) event.preventDefault()
-              }}
-              onDrop={(event) => onDrop(event, project.id)}
-            >
-              <ContextMenu
-                label={t('navigation:sidebar.actions', { projectName: project.name })}
-                items={[...actions.items(project), ...orderItems(project.id)]}
-              >
-                <Link
-                  ref={(node) => {
-                    if (node) linkRefs.current.set(project.id, node)
-                    else linkRefs.current.delete(project.id)
-                  }}
-                  to={projectPath(project.id)}
-                  className={`nexus-sidebar-link project-link${active ? ' active' : ''}`}
-                  aria-current={active ? 'page' : undefined}
-                  aria-label={collapsed ? project.name : undefined}
-                  title={collapsed ? project.name : undefined}
-                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                  draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData('text/x-nexus-project', project.id)
-                    event.dataTransfer.effectAllowed = 'move'
-                    setDragging(project.id)
-                  }}
-                  onDragEnd={() => setDragging(null)}
-                  onKeyDown={(event) => onKeyDown(event, project.id)}
-                >
-                  <span
-                    className="project-color"
-                    style={{ backgroundColor: project.color || 'var(--color-text-muted)' }}
-                    aria-hidden="true"
-                  />
-                  {!collapsed && <span className="project-name">{project.name}</span>}
-                </Link>
-              </ContextMenu>
-            </li>
-          )
-        })}
-      </ul>
+      {areas.length === 0 ? (
+        <ul className="projects-list">{(groups[0]?.projects ?? []).map(renderProject)}</ul>
+      ) : (
+        <ul className="projects-areas">{groups.map(renderGroup)}</ul>
+      )}
       {actions.dialogs}
+      {areaActions.dialogs}
     </section>
   )
 }

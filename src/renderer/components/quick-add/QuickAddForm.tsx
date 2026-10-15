@@ -14,6 +14,7 @@ import { TaskTemplateSelect } from '../../task-templates/TaskTemplateSelect'
 import { droppedText, useTaskTemplates } from '../../task-templates/useTaskTemplates'
 import './QuickAdd.css'
 import { t } from '@shared/i18n'
+import { projectSelectOptions } from '../areas/project-options'
 
 const TOKEN_WORDS: Record<QuickAddToken['kind'], string> = {
   get date() {
@@ -78,7 +79,7 @@ export function QuickAddForm({
   autoFocus,
   variant = 'inline'
 }: QuickAddFormProps) {
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const people = usePeople()
   const features = useFeatures()
   const navigate = useNavigate()
@@ -244,7 +245,7 @@ export function QuickAddForm({
           options={
             open.length === 0
               ? [{ value: '', label: t('tasks:quickAddForm.noProjects') }]
-              : open.map((project) => ({ value: project.id, label: project.name }))
+              : projectSelectOptions(open, areas)
           }
         />
         <TaskTemplateSelect

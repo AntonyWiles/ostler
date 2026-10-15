@@ -992,4 +992,57 @@ describe('config migrations', () => {
       })
     })
   })
+
+  describe('23 areas-and-project-icons', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 23)!
+
+    it('adds no areas, and no area or icon to any project', () => {
+      const raw: Record<string, unknown> = { projects: [{ id: 'a', color: '#3b82f6' }, 'junk'] }
+      migration().up(raw, { newInstall: false })
+      expect(raw.areas).toEqual([])
+      expect(raw.projects).toEqual([
+        { id: 'a', color: '#3b82f6', areaId: null, icon: null },
+        'junk'
+      ])
+    })
+
+    it('keeps areas, areas of projects and icons already set', () => {
+      const raw: Record<string, unknown> = {
+        areas: [{ id: 'home', name: 'Home' }],
+        projects: [{ id: 'a', areaId: 'home', icon: 'house' }]
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.areas).toEqual([{ id: 'home', name: 'Home' }])
+      expect(raw.projects).toEqual([{ id: 'a', areaId: 'home', icon: 'house' }])
+    })
+
+    it('upgrades a version 22 config on load: an unknown area or icon reads as none', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 22,
+          areas: [
+            { id: 'work', name: '  Work  ' },
+            { id: 'work', name: 'Again' },
+            { name: 'No id' }
+          ],
+          projects: [
+            { id: 'a', name: 'A', path: null, color: '#3b82f6', areaId: 'gone', icon: 'unicorn' },
+            { id: 'b', name: 'B', path: null, color: '#3b82f6', areaId: 'work', icon: 'plane' }
+          ]
+        })
+      )
+      const config = new ConfigStore(configPath).get()
+      expect(config.configVersion).toBe(LATEST_CONFIG_VERSION)
+      expect(config.areas).toEqual([{ id: 'work', name: 'Work' }])
+      expect(config.projects.map(({ areaId, icon }) => ({ areaId, icon }))).toEqual([
+        { areaId: null, icon: null },
+        { areaId: 'work', icon: 'plane' }
+      ])
+    })
+
+    it('gives a fresh config no areas', () => {
+      expect(new ConfigStore(configPath).get().areas).toEqual([])
+    })
+  })
 })

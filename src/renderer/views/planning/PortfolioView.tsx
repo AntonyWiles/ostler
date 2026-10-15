@@ -14,12 +14,22 @@ import { aggregatePortfolio, type PortfolioSummary } from './portfolio-aggregati
 import { HealthBadge } from './HealthBadge'
 import './PortfolioView.css'
 import { t } from '@shared/i18n'
+import { groupProjectsByArea, type ProjectArea } from '@shared/project-areas'
+import { ProjectMark } from '../../components/ProjectMark'
 
 /**
- * Home's project cards: the colour dot, health, progress across the project's
- * tasks, and the counts in words. A card opens the project.
+ * Home's project cards: the colour dot (or the project's icon), health,
+ * progress across the project's tasks, and the counts in words. A card opens
+ * the project. With areas (N5.1) the cards group under area headings, in the
+ * sidebar's grouping.
  */
-export function PortfolioView({ projects }: { projects: RendererProject[] }) {
+export function PortfolioView({
+  projects,
+  areas = []
+}: {
+  projects: RendererProject[]
+  areas?: ProjectArea[]
+}) {
   const navigate = useNavigate()
   const features = useFeatures()
   const [summary, setSummary] = useState<PortfolioSummary | null>(null)
@@ -94,10 +104,16 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
   }, [projects, version])
   if (error) return <InlineAlert tone="danger">{error}</InlineAlert>
   if (!summary) return <Skeleton lines={3} />
-  const colorOf = new Map(projects.map((project) => [project.id, project.color]))
-  return (
-    <ul className="portfolio" aria-label={t('tasks:portfolioView.projects')}>
-      {summary.projects.map((project) => {
+  const byId = new Map(projects.map((project) => [project.id, project]))
+  const grouped = areas.length > 0
+  const CardHeading = grouped ? 'h4' : 'h3'
+  const groups = groupProjectsByArea(
+    summary.projects.map((entry) => ({ ...entry, areaId: byId.get(entry.projectId)?.areaId })),
+    areas
+  ).filter((group) => group.projects.length > 0)
+  const cards = (list: PortfolioSummary['projects'], label: string) => (
+    <ul className="portfolio" aria-label={label}>
+      {list.map((project) => {
         const health = projectHealth({ blockedCount: project.blockedCount, risks: project.risks })
         const open = project.taskCount - project.doneCount
         return (
@@ -110,14 +126,10 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
               onClick={() => navigate(projectPath(project.projectId, 'overview'))}
             >
               <div className="portfolio__head">
-                <span
-                  className="portfolio__dot"
-                  style={{ background: colorOf.get(project.projectId) }}
-                  aria-hidden="true"
-                />
-                <h3 className="portfolio__name" title={project.projectName}>
+                <ProjectMark project={byId.get(project.projectId)} className="portfolio__dot" />
+                <CardHeading className="portfolio__name" title={project.projectName}>
                   {project.projectName}
-                </h3>
+                </CardHeading>
                 <HealthBadge verdict={health} />
               </div>
               <ProgressBar
@@ -158,5 +170,19 @@ export function PortfolioView({ projects }: { projects: RendererProject[] }) {
         )
       })}
     </ul>
+  )
+  if (!grouped) return cards(summary.projects, t('tasks:portfolioView.projects'))
+  return (
+    <div className="portfolio-areas">
+      {groups.map((group) => {
+        const name = group.area?.name ?? t('projects:areas.noArea')
+        return (
+          <section key={group.area?.id ?? ''} className="portfolio-area">
+            <h3 className="portfolio-area__title">{name}</h3>
+            {cards(group.projects, name)}
+          </section>
+        )
+      })}
+    </div>
   )
 }

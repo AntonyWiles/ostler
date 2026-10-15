@@ -59,6 +59,9 @@ import {
 } from '../ui/icons'
 import { useTimer } from '../time/TimerProvider'
 import './CommandPalette.css'
+import { groupProjectsByArea } from '@shared/project-areas'
+import { isProjectIcon } from '@shared/project-icons'
+import { PROJECT_ICON_GLYPHS } from './project-icon-glyphs'
 import { keywordList, t } from '@shared/i18n'
 
 interface Command {
@@ -100,7 +103,7 @@ interface CommandPaletteProps {
  * the matching words marked, and "See all results" opens the search page.
  */
 export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPaletteProps) {
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const features = useFeatures()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
@@ -425,15 +428,23 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }
     }
 
-    for (const project of projects) {
-      list.push({
-        id: `project:${project.id}`,
-        group: t('navigation:commandPalette.projects'),
-        label: project.name,
-        icon: FolderKanban,
-        hint: projectFolder(project) ?? t('navigation:commandPalette.noFolder'),
-        run: go(projectPath(project.id))
-      })
+    // In the one grouping (N5.1): each area's projects under its own heading.
+    for (const group of groupProjectsByArea(projects, areas ?? [])) {
+      const areaName = group.area?.name ?? t('projects:areas.noArea')
+      for (const project of group.projects) {
+        list.push({
+          id: `project:${project.id}`,
+          group:
+            (areas ?? []).length > 0
+              ? t('navigation:commandPalette.projectsInArea', { area: areaName })
+              : t('navigation:commandPalette.projects'),
+          label: project.name,
+          icon: isProjectIcon(project.icon) ? PROJECT_ICON_GLYPHS[project.icon] : FolderKanban,
+          keywords: (areas ?? []).length > 0 ? [areaName] : undefined,
+          hint: projectFolder(project) ?? t('navigation:commandPalette.noFolder'),
+          run: go(projectPath(project.id))
+        })
+      }
     }
 
     for (const project of projects) {
@@ -511,6 +522,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     return list
   }, [
     projects,
+    areas,
     savedViews,
     navigate,
     features,

@@ -178,6 +178,81 @@
   opacity: 0.5;
 }
 
+/* Areas (N5.1): headings that fold, each over its own list. */
+.nexus-sidebar-projects-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-050);
+}
+
+.projects-areas {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 var(--space-200);
+  list-style: none;
+}
+
+.projects-area .projects-list {
+  padding-bottom: var(--space-100);
+}
+
+.projects-area--collapsed + .projects-area--collapsed {
+  margin-top: var(--space-100);
+  padding-top: var(--space-100);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.projects-area-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.projects-area-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  width: 100%;
+  padding: var(--space-100) var(--space-200);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.projects-area-heading:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.projects-area-heading:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
+}
+
+.projects-area-heading.is-dragging {
+  opacity: 0.5;
+}
+
+.projects-area-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projects-area-count {
+  flex: 0 0 auto;
+  font-weight: var(--weight-regular);
+}
+
 .project-color {
   width: var(--space-200);
   height: var(--space-200);

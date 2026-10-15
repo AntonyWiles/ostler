@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import type { ProjectIcon } from '@shared/project-icons'
 import path from 'node:path'
 import { v4 as uuidv4 } from 'uuid'
 import type {
@@ -66,6 +67,8 @@ const MAX_TEMPLATE_DESCRIPTION = 200
 export interface CreateFromPackageOptions {
   name?: string
   color?: string
+  /** The project's icon (N5.1); else the package's, if it has one. */
+  icon?: ProjectIcon | null
   notes?: string
   tags?: string[]
   folder?: NewProjectFolder
@@ -155,6 +158,7 @@ export class ProjectPackageService {
           options.name?.trim() ||
           freeProjectName(source.project.name, this.deps.projectNames?.() ?? []),
         color: options.color || source.project.color || '',
+        icon: options.icon || source.project.icon || null,
         notes: options.notes ?? '',
         tags: options.tags ?? [],
         folder: options.folder ?? null
@@ -972,7 +976,8 @@ export class ProjectPackageService {
       project: {
         name: project.name,
         color: project.color || null,
-        estimateUnit: project.estimateUnit ?? 'points'
+        estimateUnit: project.estimateUnit ?? 'points',
+        ...(project.icon ? { icon: project.icon } : {})
       },
       people,
       labels,

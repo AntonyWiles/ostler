@@ -1,4 +1,5 @@
 import * as fs from 'fs'
+import { normalizeProjectIcon, type ProjectIcon } from '@shared/project-icons'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import type {
@@ -246,6 +247,7 @@ export class ProjectScaffoldService {
       color: /^#[0-9a-f]{6}$/i.test(request.color ?? '') ? request.color : undefined,
       notes: typeof request.notes === 'string' ? request.notes.trim() : '',
       tags: normalizeTags(request.tags),
+      icon: normalizeProjectIcon(request.icon),
       ...fixed
     }
     const folder = request.folder ?? null
@@ -275,6 +277,7 @@ export class ProjectScaffoldService {
       tags: string[]
       id?: string
       estimateUnit?: EstimateUnit
+      icon?: ProjectIcon | null
     },
     request: NewProjectScaffold
   ): Promise<NewProjectResult<WatchedProject>> {

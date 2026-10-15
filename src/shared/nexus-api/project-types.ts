@@ -1,6 +1,7 @@
 import type { AgentUsageLimits, ProjectAutoDispatchConfig } from './harness-types'
 import type { AgentSetupSetting } from '../workspace-setup'
 import type { EstimateUnit } from './people-types'
+import type { ProjectIcon } from '../project-icons'
 
 // ─── Project Types ──────────────────────────────────────────────────────────
 
@@ -45,6 +46,13 @@ export interface WatchedProject {
    * migration 18 writes ''. Saved through `normalizeGithubRepositorySetting`.
    */
   githubRepository?: string
+  /**
+   * The area this project is in (N5.1, N36), an id in `config.areas`, or
+   * null for "No area". Config migration 23 writes null.
+   */
+  areaId?: string | null
+  /** An icon from the curated set beside the colour (N5.1), or null. Config migration 23 writes null. */
+  icon?: ProjectIcon | null
 }
 
 /** The longest project conventions text a project may hold (D25). */
@@ -112,6 +120,8 @@ export interface NewProjectRequest {
   folder: NewProjectFolder
   /** Start from this template (`ProjectTemplateSummary.id`); absent for a blank project (P5.8). */
   templateId?: string
+  /** An icon from the curated set (N5.1), or none. */
+  icon?: ProjectIcon | null
 }
 
 /** How a brand-new project folder is created (`folder.kind === 'new'`). */

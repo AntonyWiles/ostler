@@ -9,9 +9,12 @@ import React, {
 } from 'react'
 import type { EstimateUnit, RendererProject, WatchEvent, WatcherStatus } from '@shared/nexus-api'
 import { t } from '@shared/i18n'
+import type { ProjectArea } from '@shared/project-areas'
 
 interface NexusContextValue {
   projects: RendererProject[]
+  /** The areas (N5.1) in their order; group projects with `groupProjectsByArea`. */
+  areas: ProjectArea[]
   recentEvents: WatchEvent[]
   watcherStatus: WatcherStatus | null
   loading: boolean
@@ -24,6 +27,7 @@ const NexusContext = createContext<NexusContextValue | undefined>(undefined)
 
 export function NexusProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<RendererProject[]>([])
+  const [areas, setAreas] = useState<ProjectArea[]>([])
   const [recentEvents, setRecentEvents] = useState<WatchEvent[]>([])
   const [watcherStatus, setWatcherStatus] = useState<WatcherStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -39,7 +43,12 @@ export function NexusProvider({ children }: { children: ReactNode }) {
   const refreshProjects = useCallback(async () => {
     if (!hasLoadedOnce.current) setLoading(true)
     try {
-      const res = await window.nexusAPI.getProjects()
+      // Areas change with the project list (the same push), so they load together.
+      const [res, areasRes] = await Promise.all([
+        window.nexusAPI.getProjects(),
+        window.nexusAPI.getAreas()
+      ])
+      if (areasRes.ok && Array.isArray(areasRes.value)) setAreas(areasRes.value)
       if (res.ok) {
         // Settings obtains the full configuration separately so disabled
         // projects remain manageable there, but every operational surface
@@ -100,6 +109,7 @@ export function NexusProvider({ children }: { children: ReactNode }) {
     <NexusContext.Provider
       value={{
         projects,
+        areas,
         recentEvents,
         watcherStatus,
         loading,
@@ -134,4 +144,9 @@ export function useProjectEstimateUnit(projectId: string): EstimateUnit {
 export function useProjectGithubRepository(projectId: string): string {
   const context = useContext(NexusContext)
   return context?.getProjectById(projectId)?.githubRepository ?? ''
+}
+
+/** The areas (N5.1); none outside a NexusProvider. */
+export function useAreas(): ProjectArea[] {
+  return useContext(NexusContext)?.areas ?? []
 }

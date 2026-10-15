@@ -95,6 +95,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
         ? await projectPackageService.createProjectFromTemplate(templateId, {
             name: request.name,
             color: request.color,
+            icon: request.icon,
             notes: request.notes,
             tags: request.tags,
             folder: request.folder
@@ -215,6 +216,12 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     if (!Array.isArray(orderedIds)) throw new Error('Project order must be a list of project ids')
     return configStore.reorderProjects(orderedIds as string[]).map(toRendererProject)
   })
+
+  // Areas (N5.1): the whole list in one save, checked by the config store.
+  handleIpc(IPC_CHANNELS.GET_AREAS, () => configStore.getAreas())
+  handleIpc(IPC_CHANNELS.SAVE_AREAS, (_event, areas: unknown, assignments: unknown) =>
+    configStore.saveAreas(areas, (assignments ?? {}) as Record<string, string | null>)
+  )
 
   handleIpc(IPC_CHANNELS.BROWSE_FOR_FOLDER, async (_event, title?: string) => {
     const mainWindow = getMainWindow()

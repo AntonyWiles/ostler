@@ -61,3 +61,17 @@
     forced-color-adjust: none;
   }
 }
+
+/* Areas (N5.1): one heading and grid per area. */
+.portfolio-areas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-400);
+}
+
+.portfolio-area__title {
+  margin: 0 0 var(--space-200);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+}

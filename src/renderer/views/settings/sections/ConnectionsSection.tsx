@@ -8,6 +8,7 @@ import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-fo
 import { TokenControls } from '../TokenControls'
 import { GithubTokenGroup } from '../../../github/GithubTokenGroup'
 import { t } from '@shared/i18n'
+import { projectSelectOptions } from '../../../components/areas/project-options'
 
 /**
  * Settings › Connections (D38): the automation API's own switch, apart from
@@ -55,7 +56,7 @@ export function ConnectionsSection() {
 }
 
 function ProjectConnections({ port }: { port: number }) {
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
   const project = projects.find((candidate) => candidate.id === projectId) ?? projects[0]
   if (!project) return null
@@ -67,7 +68,7 @@ function ProjectConnections({ port }: { port: number }) {
       <Select
         label={t('settings:connectionsSection.project')}
         value={project.id}
-        options={projects.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+        options={projectSelectOptions(projects, areas)}
         onChange={(event) => setProjectId(event.target.value)}
       />
       <ProjectConnection key={project.id} project={project} port={port} />

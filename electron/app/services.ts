@@ -1719,6 +1719,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   automationHttpServer.mcpVersion = app.getVersion()
   automationHttpServer.agentsOn = () => configStore.get().harness.enabled
   automationHttpServer.getConfig = () => configStore.get()
+  automationHttpServer.appearance = {
+    areas: () => configStore.getAreas(),
+    // Validated by `configStore.updateProject`, as Project settings is.
+    update: (projectId, updates) => {
+      const project = configStore.updateProject(projectId, updates as Partial<WatchedProject>)
+      return { areaId: project.areaId ?? null, icon: project.icon ?? null }
+    }
+  }
   automationHttpServer.getBriefing = (project, since, until) =>
     briefingService.build({ since, until, projectIds: [project.id] }).projects[0] ?? null
   automationHttpServer.github = githubLinkService

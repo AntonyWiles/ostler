@@ -40,6 +40,7 @@ import {
 import './InboxView.css'
 import { joinSentences, t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
+import { ProjectMark } from '../../components/ProjectMark'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
   backupCopy: {
@@ -259,11 +260,7 @@ export function InboxView() {
                     <span className="nexus-inbox__meta">
                       {project && (
                         <span className="nexus-inbox__project">
-                          <span
-                            className="nexus-inbox__dot"
-                            style={{ background: project.color }}
-                            aria-hidden="true"
-                          />
+                          <ProjectMark project={project} className="nexus-inbox__dot" />
                           {project.name}
                         </span>
                       )}

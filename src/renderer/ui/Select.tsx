@@ -8,6 +8,24 @@ export interface SelectOption {
   value: string
   label: string
   disabled?: boolean
+  /**
+   * Shows the option under this heading (`<optgroup>`). Options of one group
+   * must sit together; options with no group stay outside any heading.
+   */
+  group?: string
+}
+
+/** Options in runs: each run is one group's options, in order. */
+function optionRuns(
+  options: readonly SelectOption[]
+): { group?: string; options: SelectOption[] }[] {
+  const runs: { group?: string; options: SelectOption[] }[] = []
+  for (const option of options) {
+    const last = runs[runs.length - 1]
+    if (last && last.group === option.group) last.options.push(option)
+    else runs.push({ group: option.group, options: [option] })
+  }
+  return runs
 }
 
 export interface SelectProps
@@ -54,11 +72,21 @@ export function Select({
           aria-invalid={ids.invalid || undefined}
           aria-describedby={ids.describedBy}
         >
-          {options?.map((option) => (
-            <option key={option.value} value={option.value} disabled={option.disabled}>
-              {option.label}
-            </option>
-          ))}
+          {options &&
+            optionRuns(options).map((run, index) => {
+              const items = run.options.map((option) => (
+                <option key={option.value} value={option.value} disabled={option.disabled}>
+                  {option.label}
+                </option>
+              ))
+              return run.group === undefined ? (
+                items
+              ) : (
+                <optgroup key={`group-${index}`} label={run.group}>
+                  {items}
+                </optgroup>
+              )
+            })}
           {children}
         </select>
         <span className="ui-select__chevron">

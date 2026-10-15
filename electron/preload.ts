@@ -104,6 +104,9 @@ const api: NexusAPI = {
     return ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT, id, updates)
   },
   reorderProjects: (orderedIds) => ipcRenderer.invoke(IPC_CHANNELS.REORDER_PROJECTS, orderedIds),
+  getAreas: () => ipcRenderer.invoke(IPC_CHANNELS.GET_AREAS),
+  saveAreas: (areas, assignments) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAVE_AREAS, areas, assignments),
   browseForFolder: (title) => ipcRenderer.invoke(IPC_CHANNELS.BROWSE_FOR_FOLDER, title),
 
   // --- Watcher ---
