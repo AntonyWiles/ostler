@@ -56,7 +56,8 @@ export function answerQuestion(
     updated.answeredAt = new Date().toISOString()
     updated.status = 'answered'
     const session = state.sessions.find((s) => s.id === updated!.sessionId)
-    if (session && session.status === 'blocked') {
+    // A plan waiting on the person (N9.3a) still holds the session.
+    if (session && session.status === 'blocked' && session.plan?.status !== 'pending') {
       session.status = 'active'
       session.lastUpdate = new Date().toISOString()
     }
