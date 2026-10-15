@@ -287,3 +287,120 @@ describe.each([
     )
   })
 })
+
+describe('TimelineView: Show critical path (N7.3)', () => {
+  withElementSize(1280, 600)
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 8, 12) })
+  })
+  afterEach(() => {
+    __resetDismissableStackForTests()
+    vi.useRealTimers()
+  })
+
+  // The project ends on 15 October with Build stage; Print badges can slip a day.
+  const plan = () => [
+    makeWorkItem('design', {
+      title: 'Design review',
+      milestoneId: 'm1',
+      startDate: '2026-10-05',
+      targetDate: '2026-10-12',
+      status: 'active'
+    }),
+    makeWorkItem('build', {
+      title: 'Build stage',
+      milestoneId: 'm1',
+      startDate: '2026-10-12',
+      targetDate: '2026-10-15',
+      status: 'ready',
+      dependencyIds: ['design']
+    }),
+    makeWorkItem('print', { title: 'Print badges', targetDate: '2026-10-14', status: 'ready' }),
+    makeWorkItem('someday', { title: 'Someday', status: 'backlog' })
+  ]
+
+  const turnOn = async () => {
+    await screen.findByRole('button', { name: /^Design review,/ })
+    act(() => screen.getByRole('checkbox', { name: 'Show critical path' }).click())
+  }
+
+  it('outlines the critical bars and says so in words, with heavier links between them', async () => {
+    const { saved } = renderView(plan())
+    await turnOn()
+    expect(bar('Design review').getAttribute('aria-label')).toContain('Critical')
+    expect(bar('Build stage').getAttribute('aria-label')).toContain('Critical')
+    expect(bar('Print badges').getAttribute('aria-label')).toContain('Can slip 1 day')
+    expect(bar('Print badges').getAttribute('aria-label')).not.toContain('Critical')
+    expect(bar('Build stage').querySelector('.timeline-bar__critical')).not.toBeNull()
+    expect(bar('Print badges').querySelector('.timeline-bar__critical')).toBeNull()
+    expect(bar('Print badges').querySelector('title')?.textContent).toContain('Can slip 1 day')
+    expect(
+      document
+        .querySelector('[data-arrow-id="design->build"]')
+        ?.classList.contains('ui-timeline__arrow--strong')
+    ).toBe(true)
+    await waitFor(() =>
+      expect(saved.defaultOf('p1', 'timeline')?.config.options).toMatchObject({
+        criticalPath: true,
+        criticalFor: null
+      })
+    )
+  })
+
+  it('lists the chain in order and the undated tasks apart, each opening its task', async () => {
+    renderView(plan())
+    await turnOn()
+    const panel = screen.getByRole('complementary', { name: 'Critical path' })
+    expect(panel).toHaveTextContent('The end: 15 Oct 2026')
+    const chain = within(panel).getAllByRole('list')[0]
+    expect(
+      within(chain)
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+    ).toEqual(['Design review5 Oct 2026 to 12 Oct 2026', 'Build stage12 Oct 2026 to 15 Oct 2026'])
+    expect(panel).toHaveTextContent('1 task has no dates and is not counted')
+    expect(within(panel).getByRole('button', { name: 'Someday' })).toBeInTheDocument()
+    act(() =>
+      within(panel)
+        .getByRole('button', { name: /^Build stage/ })
+        .click()
+    )
+    await waitFor(() =>
+      expect(bar('Build stage').querySelector('.timeline-bar')?.classList).toContain('is-active')
+    )
+  })
+
+  it('measures against a milestone chosen in For', async () => {
+    renderView(plan())
+    await turnOn()
+    fireEvent.change(screen.getByLabelText('For'), { target: { value: 'm1' } })
+    expect(bar('Build stage').getAttribute('aria-label')).toContain('Can slip 5 days')
+    const panel = screen.getByRole('complementary', { name: 'Critical path' })
+    expect(panel).toHaveTextContent('The end: 20 Oct 2026, the date of Launch')
+    expect(panel).toHaveTextContent('Nothing is critical')
+  })
+
+  it('says how late a task is against a milestone it cannot meet', async () => {
+    renderView(plan(), {
+      getPlanningMilestones: async () => ({
+        ok: true,
+        value: [{ ...milestone, targetDate: '2026-10-13' }]
+      })
+    })
+    await turnOn()
+    fireEvent.change(screen.getByLabelText('For'), { target: { value: 'm1' } })
+    const label = bar('Build stage').getAttribute('aria-label')!
+    expect(label).toContain('Critical')
+    expect(label).toContain('Late against the end by 2 days')
+  })
+
+  it('adds a Slack column to the table', async () => {
+    renderView(plan())
+    await turnOn()
+    act(() => screen.getByRole('button', { name: 'Show as table' }).click())
+    const table = await screen.findByRole('grid', { name: 'Timeline as a table' })
+    const row = within(table).getByText('Print badges').closest('[role="row"]') as HTMLElement
+    expect(row).toHaveTextContent('Can slip 1 day')
+  })
+})

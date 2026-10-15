@@ -2,8 +2,8 @@ import type { TaskViewSpec } from '../../../hooks/task-view-spec'
 import type { TimelineZoom } from '../../../ui/timeline-scale'
 
 /**
- * The Timeline view's own settings per project: zoom, grouping and the
- * collapsed groups. A per-viewer convenience in localStorage, stored like
+ * The Timeline view's own settings per project: zoom, grouping, the
+ * collapsed groups and Show critical path. A per-viewer convenience in localStorage, stored like
  * the Calendar's (`calendar-settings.ts`), all projects under one key.
  */
 
@@ -14,6 +14,10 @@ export interface TimelineViewSettings {
   groupBy: TimelineGroupBy
   /** Group keys (`timeline-rows.ts`) that are collapsed. */
   collapsed: string[]
+  /** Show critical path (N7.3). */
+  criticalPath: boolean
+  /** The milestone it is for, or null for the project's end. */
+  criticalFor: string | null
 }
 
 /** What is stored under `TIMELINE_SETTINGS_KEY`. */
@@ -25,7 +29,13 @@ export interface StoredTimelineSettings {
 export const TIMELINE_SETTINGS_KEY = 'nexus.viewSettings.timeline'
 
 export function defaultTimelineSettings(): TimelineViewSettings {
-  return { zoom: 'month', groupBy: 'milestone', collapsed: [] }
+  return {
+    zoom: 'month',
+    groupBy: 'milestone',
+    collapsed: [],
+    criticalPath: false,
+    criticalFor: null
+  }
 }
 
 /** Settings as stored, made safe: anything unknown falls back to the default. */
@@ -44,7 +54,12 @@ export function normalizeTimelineSettings(value: unknown): TimelineViewSettings 
         : fallback.groupBy,
     collapsed: Array.isArray(raw.collapsed)
       ? raw.collapsed.filter((key): key is string => typeof key === 'string').slice(0, 500)
-      : fallback.collapsed
+      : fallback.collapsed,
+    criticalPath: typeof raw.criticalPath === 'boolean' ? raw.criticalPath : fallback.criticalPath,
+    criticalFor:
+      typeof raw.criticalFor === 'string' && raw.criticalFor.length <= 200
+        ? raw.criticalFor
+        : fallback.criticalFor
   }
 }
 

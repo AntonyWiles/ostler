@@ -133,6 +133,10 @@
   stroke-width: 2;
 }
 
+.ui-timeline__arrow--strong {
+  stroke-width: 3;
+}
+
 .ui-timeline__arrowhead--default {
   fill: var(--color-text-muted);
 }
