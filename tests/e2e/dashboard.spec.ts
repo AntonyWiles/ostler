@@ -1857,6 +1857,67 @@ test('offers to move what waits on a task when its due date moves later on the T
   expect(moved.startDate!.slice(-2) >= '13').toBe(true)
 })
 
+test('shows the critical path on the Timeline, with what can slip and the chain in a panel', async () => {
+  await launchApp({
+    id: 'critical-project',
+    name: 'Venue plan',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    estimateUnit: 'points'
+  })
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const now = new Date()
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const create = async (input: Parameters<NexusAPI['createPlanningWorkItem']>[1]) => {
+      const result = await api.createPlanningWorkItem('critical-project', input)
+      if (!result.ok) throw new Error(result.error)
+      return result.value.id
+    }
+    const book = await create({
+      title: 'Book the hall',
+      status: 'ready',
+      startDate: `${month}-03`,
+      targetDate: `${month}-08`
+    })
+    await create({
+      title: 'Set up the hall',
+      status: 'ready',
+      startDate: `${month}-08`,
+      targetDate: `${month}-12`,
+      dependencyIds: [book]
+    })
+    await create({ title: 'Order flowers', status: 'ready', targetDate: `${month}-10` })
+    await create({ title: 'Find a band', status: 'backlog' })
+  })
+
+  await window.getByRole('link', { name: 'Venue plan' }).first().click()
+  await window.getByRole('tab', { name: 'Timeline' }).click()
+  await window.getByRole('checkbox', { name: 'Show critical path' }).check()
+  const timeline = window.getByRole('group', { name: 'Timeline' })
+  await expect(timeline.getByRole('button', { name: /^Set up the hall,/ })).toHaveAccessibleName(
+    /Critical/
+  )
+  await expect(timeline.getByRole('button', { name: /^Order flowers,/ })).toHaveAccessibleName(
+    /Can slip 2 days/
+  )
+  const panel = window.getByRole('complementary', { name: 'Critical path' })
+  await expect(panel.getByRole('listitem')).toHaveText([
+    /Book the hall/,
+    /Set up the hall/,
+    /Find a band/
+  ])
+  await expect(panel).toContainText('1 task has no dates and is not counted')
+  await panel.getByRole('button', { name: /^Set up the hall/ }).click()
+  await expect(window.locator('.task-drawer').getByLabel('Title')).toHaveValue('Set up the hall')
+})
+
 test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under Upcoming', async () => {
   await launchApp({
     id: 'quick-add-project',

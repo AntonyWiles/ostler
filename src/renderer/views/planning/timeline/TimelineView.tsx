@@ -10,6 +10,7 @@ import {
   type DependencyConflict,
   type TimelineEdit
 } from '@shared/planning/timeline'
+import { criticalPath, type CriticalPathTask } from '@shared/planning/critical-path'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
@@ -47,6 +48,7 @@ import {
   TriangleAlert
 } from '../../../ui/icons'
 import { TaskFilterFields } from '../TaskFilterFields'
+import { CriticalPathPanel } from './CriticalPathPanel'
 import { buildTimelineRows, UNSCHEDULED_GROUP, type TimelineRow } from './timeline-rows'
 import {
   TIMELINE_VIEW_SPEC,
@@ -124,6 +126,17 @@ function progressOf(item: PlanningWorkItem, done: boolean): number {
 /** What a conflict says, in words: the tooltip, the bar's name and the table. */
 export function conflictText(dependencyTitle: string): string {
   return t('views:timelineView.startsBeforeDue', { dependencyTitle })
+}
+
+/**
+ * What Show critical path says about a task, in words: "Critical", how far
+ * it can slip, or how late it is against the end. Colour is never the only sign.
+ */
+export function criticalPathWords(entry: CriticalPathTask): string[] {
+  if (entry.slackDays > 0) return [t('views:timelineView.canSlip', { count: entry.slackDays })]
+  const words = [t('views:timelineView.critical')]
+  if (entry.slackDays < 0) words.push(t('views:timelineView.lateBy', { count: -entry.slackDays }))
+  return words
 }
 
 /**
@@ -213,6 +226,25 @@ export function TimelineView({
       conflictText(byId.get(conflict.dependencyId)?.title ?? t('views:timelineView.dependency'))
     )
 
+  // Show critical path (N7.3): judged on every task, like conflicts, and
+  // worked out again whenever the tasks the Timeline holds change.
+  const criticalMilestone = settings.criticalFor
+    ? (ws.milestones.find((milestone) => milestone.id === settings.criticalFor) ?? null)
+    : null
+  const critical = useMemo(() => {
+    if (!settings.criticalPath) return null
+    const tasks = ws.workItems.map((item) => ({ ...item, status: ws.projectedStatus(item) }))
+    return criticalPath(tasks, criticalMilestone)
+  }, [settings.criticalPath, ws.workItems, ws.projectedStatus, criticalMilestone])
+  const slackById = useMemo(
+    () => new Map((critical?.tasks ?? []).map((entry) => [entry.taskId, entry])),
+    [critical]
+  )
+  const slackWords = (item: PlanningWorkItem): string[] => {
+    const entry = slackById.get(item.id)
+    return entry ? criticalPathWords(entry) : []
+  }
+
   const barsByRow = useMemo(() => {
     const map = new Map<string, TimelineEntryBar[]>()
     for (const row of rows) {
@@ -269,6 +301,9 @@ export function TimelineView({
             from: dependencyId,
             to: row.item.id,
             tone: conflict ? ('warning' as const) : ('default' as const),
+            strong:
+              slackById.get(dependencyId)?.critical === true &&
+              slackById.get(row.item.id)?.critical === true,
             title: conflict
               ? `${row.item.title}: ${conflictText(dependency.title)}`
               : t('views:timelineView.depends', {
@@ -278,7 +313,7 @@ export function TimelineView({
           }
         })
     })
-  }, [rows, conflicts, byId])
+  }, [rows, conflicts, byId, slackById])
 
   const range = useMemo(() => {
     const dates: string[] = []
@@ -338,7 +373,14 @@ export function TimelineView({
             total
           })
         : null
-    return [item.title, ws.statusWords.label(status), when, progress, ...conflictWords(item)]
+    return [
+      item.title,
+      ws.statusWords.label(status),
+      when,
+      progress,
+      ...slackWords(item),
+      ...conflictWords(item)
+    ]
       .filter(Boolean)
       .join(', ')
   }
@@ -360,12 +402,18 @@ export function TimelineView({
     const status = ws.projectedStatus(bar.item)
     const done = status === 'done'
     const conflict = conflicts.has(bar.item.id)
+    const isCritical = slackById.get(bar.item.id)?.critical === true
+    // With Show critical path on, the tooltip says how far the task can slip.
+    const tooltip = critical && slackById.has(bar.item.id) && <title>{barLabel(bar)}</title>
     const top = 8
     const height = box.height - 16
     if (bar.shape === 'start') {
       const gradient = `timeline-fade-${bar.item.id}`
       return (
-        <g className={`timeline-bar timeline-bar--${status}${done ? ' is-done' : ''}`}>
+        <g
+          className={`timeline-bar timeline-bar--${status}${done ? ' is-done' : ''}${isCritical ? ' is-critical' : ''}`}
+        >
+          {tooltip}
           <defs>
             <linearGradient id={gradient}>
               <stop offset="0" className="timeline-bar__fade-from" />
@@ -388,6 +436,16 @@ export function TimelineView({
             height={height + 4}
             rx={1}
           />
+          {isCritical && (
+            <rect
+              className="timeline-bar__critical"
+              x={-2}
+              y={top - 3}
+              width={7}
+              height={height + 6}
+              rx={2}
+            />
+          )}
         </g>
       )
     }
@@ -399,11 +457,13 @@ export function TimelineView({
           `timeline-bar--${status}`,
           done && 'is-done',
           conflict && 'has-conflict',
+          isCritical && 'is-critical',
           ws.selectedWorkItemId === bar.item.id && 'is-active'
         ]
           .filter(Boolean)
           .join(' ')}
       >
+        {tooltip}
         <rect
           className="timeline-bar__track"
           x={0}
@@ -420,6 +480,16 @@ export function TimelineView({
             width={box.width * progress}
             height={height}
             rx={4}
+          />
+        )}
+        {isCritical && (
+          <rect
+            className="timeline-bar__critical"
+            x={-2}
+            y={top - 2}
+            width={box.width + 4}
+            height={height + 4}
+            rx={5}
           />
         )}
       </g>
@@ -535,7 +605,17 @@ export function TimelineView({
       header: t('views:timelineView.conflicts'),
       width: 320,
       cell: (item) => conflictWords(item).join('; ') || '—'
-    }
+    },
+    ...(critical
+      ? [
+          {
+            id: 'slack',
+            header: t('views:timelineView.slackColumn'),
+            width: 260,
+            cell: (item: PlanningWorkItem) => slackWords(item).join(', ') || '—'
+          }
+        ]
+      : [])
   ]
   const tableEntries: DataTableEntry<PlanningWorkItem>[] = rows.map((row) =>
     row.kind === 'group'
@@ -605,7 +685,34 @@ export function TimelineView({
         value={settings.groupBy}
         onChange={(event) => update({ groupBy: event.target.value as TimelineGroupBy })}
       />
+      <Checkbox
+        label={t('views:timelineView.showCriticalPath')}
+        checked={settings.criticalPath}
+        onChange={(event) => update({ criticalPath: event.target.checked })}
+      />
+      {settings.criticalPath && (
+        <Select
+          label={t('views:timelineView.criticalFor')}
+          size="sm"
+          className="timeline-view__critical-for"
+          options={[
+            { value: '', label: t('views:timelineView.projectEnd') },
+            ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
+          ]}
+          value={criticalMilestone?.id ?? ''}
+          onChange={(event) => update({ criticalFor: event.target.value || null })}
+        />
+      )}
     </div>
+  )
+
+  const criticalPanel = critical && !showTable && (
+    <CriticalPathPanel
+      result={critical}
+      milestoneName={criticalMilestone?.name ?? null}
+      byId={byId}
+      onOpen={(item) => ws.openWorkItem(item)}
+    />
   )
 
   const datedCount = rows.filter((row) => row.kind === 'task' && row.bar).length
@@ -670,40 +777,43 @@ export function TimelineView({
               : t('views:timelineView.tasksShowHereOnce')}
           </InlineAlert>
         )}
-        <TimelineGrid<TimelineRow, TimelineEntryBar>
-          ref={gridRef}
-          label={t('views:timelineView.timeline')}
-          className="timeline-view__grid"
-          labelHeader={t('views:timelineView.taskHeader')}
-          rows={rows}
-          getRowId={(row) => row.id}
-          rowClassName={(row) =>
-            row.kind === 'group'
-              ? `timeline-row--group${row.key === UNSCHEDULED_GROUP ? ' timeline-row--unscheduled' : ''}`
-              : undefined
-          }
-          renderLabel={renderLabel}
-          barsFor={barsFor}
-          renderBar={renderBar}
-          barLabel={barLabel}
-          arrows={arrows}
-          range={range}
-          today={today}
-          zoom={settings.zoom}
-          onZoomChange={(zoom) => update({ zoom })}
-          onBarEdit={(bar, kind, days) => {
-            if (bar.kind === 'task') edit(bar.item, kind === 'end' ? 'due' : kind, days)
-          }}
-          onBarActivate={(bar) => {
-            if (bar.kind === 'task') ws.openWorkItem(bar.item)
-          }}
-          onBarKeyDown={onBarKeyDown}
-          onExternalDrop={(date, id) => {
-            const item = byId.get(id)
-            if (item && taskTimelineBar(item) === null)
-              void ws.rescheduleWorkItem(item, scheduleTaskOn(date))
-          }}
-        />
+        <div className="timeline-view__body">
+          <TimelineGrid<TimelineRow, TimelineEntryBar>
+            ref={gridRef}
+            label={t('views:timelineView.timeline')}
+            className="timeline-view__grid"
+            labelHeader={t('views:timelineView.taskHeader')}
+            rows={rows}
+            getRowId={(row) => row.id}
+            rowClassName={(row) =>
+              row.kind === 'group'
+                ? `timeline-row--group${row.key === UNSCHEDULED_GROUP ? ' timeline-row--unscheduled' : ''}`
+                : undefined
+            }
+            renderLabel={renderLabel}
+            barsFor={barsFor}
+            renderBar={renderBar}
+            barLabel={barLabel}
+            arrows={arrows}
+            range={range}
+            today={today}
+            zoom={settings.zoom}
+            onZoomChange={(zoom) => update({ zoom })}
+            onBarEdit={(bar, kind, days) => {
+              if (bar.kind === 'task') edit(bar.item, kind === 'end' ? 'due' : kind, days)
+            }}
+            onBarActivate={(bar) => {
+              if (bar.kind === 'task') ws.openWorkItem(bar.item)
+            }}
+            onBarKeyDown={onBarKeyDown}
+            onExternalDrop={(date, id) => {
+              const item = byId.get(id)
+              if (item && taskTimelineBar(item) === null)
+                void ws.rescheduleWorkItem(item, scheduleTaskOn(date))
+            }}
+          />
+          {criticalPanel}
+        </div>
       </>
     )
   }

@@ -47,6 +47,8 @@ export interface TimelineArrowSpec {
   from: string
   to: string
   tone?: 'default' | 'warning'
+  /** Drawn heavier, for example a link between critical tasks. */
+  strong?: boolean
   /** The tooltip, for example why it is a warning. */
   title?: string
 }
@@ -467,7 +469,8 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                   key={arrow.id}
                   className={cx(
                     'ui-timeline__arrow',
-                    arrow.tone === 'warning' && 'ui-timeline__arrow--warning'
+                    arrow.tone === 'warning' && 'ui-timeline__arrow--warning',
+                    arrow.strong && 'ui-timeline__arrow--strong'
                   )}
                   d={arrow.d}
                   data-arrow-id={arrow.id}
