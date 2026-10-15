@@ -271,6 +271,7 @@ export function SessionReviewModal({
             <section className="dialog-section" aria-label={t('agents:sessionReviewModal.changes')}>
               <div className="session-review__section-head">
                 <h3 className="dialog-section__title">{t('agents:sessionReviewModal.changes')}</h3>
+                <span className="session-review__spacer" />
                 {stops.length > 0 && (
                   <Button
                     variant="secondary"
