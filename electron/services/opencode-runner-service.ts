@@ -1,4 +1,5 @@
 import { parseReportExtras } from '@shared/agent-report-extras'
+import { formatReviewCommentsForAgent, latestReviewComments } from '@shared/review-comments'
 import { createServer as createNetServer } from 'net'
 import {
   createServer as createHttpServer,
@@ -681,13 +682,18 @@ interface PendingQuestion {
  * AGENTS.md is explicit that durable behavior belongs in the harness rather
  * than in the prompt.
  */
-function buildTaskPrompt(
+/**
+ * The opening prompt of an embedded run: the task, its details, then the line
+ * comments the person left when they last sent it back (N9.2a).
+ */
+export function buildTaskPrompt(
   task: HarnessTask,
   workspace: { baseBranch: string; baseCommit: string } | null
 ): string {
   return [
     `Task: ${task.title}`,
     task.details ? `Details:\n${task.details}` : '',
+    formatReviewCommentsForAgent(latestReviewComments(task.rejections)),
     '',
     'This is a Nexus-embedded agent session. Your operating instructions are loaded as context (NEXUS_AGENT_INSTRUCTIONS.md) -- follow them.',
     workspace

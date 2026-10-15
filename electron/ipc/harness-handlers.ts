@@ -289,6 +289,11 @@ export function registerHarnessHandlers({
         await validateRunAgainChoice(configStore.get(), project, disposition, runAgainWith)
       )
   )
+  mutatingIpc(
+    IPC_CHANNELS.HARNESS_SAVE_REVIEW_DRAFTS,
+    (project, sessionId: string, drafts: unknown) =>
+      harnessService.saveReviewDrafts(project, sessionId, drafts)
+  )
   mutatingIpc(IPC_CHANNELS.HARNESS_BRING_BACK_TASK_WORK, async (project, sessionId: string) => {
     const session = await harnessService.bringBackTaskWork(project, sessionId)
     if (session.taskId) syncLinkedWorkItem(project.id, session.taskId, 'review')

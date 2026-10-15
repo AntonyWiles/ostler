@@ -490,6 +490,61 @@ describe('harness-service.ts copies, Apply and History', { timeout: 30_000 }, ()
     expect(read(path.join(task.copy!.worktreePath, 'src', 'app.ts'))).toBe('not quite\n')
   })
 
+  it('keeps draft line comments with the session, and Send back carries them with excerpts', async () => {
+    const session = await runTask('Comment me', 'src/app.ts', 'not quite\n')
+    const draft = {
+      id: 'draft-1',
+      file: 'src/app.ts',
+      side: 'new' as const,
+      firstLine: 1,
+      lastLine: 1,
+      comment: 'This line is backwards'
+    }
+    service.saveReviewDrafts(project, session.id, [draft])
+    const reviewing = () =>
+      service.getState(project).reviewSessions.find((item) => item.id === session.id)
+    expect(reviewing()?.reviewDrafts).toEqual([draft])
+
+    // An empty reason is fine with comments: they say what was wrong.
+    await service.sendBackTaskWork(project, session.id, '', 'retry')
+
+    const task = service.getState(project).taskQueue.find((item) => item.title === 'Comment me')!
+    const rejection = task.rejections!.at(-1)!
+    expect(rejection.reason).toBe('See the line comments')
+    expect(rejection.comments).toEqual([
+      { ...draft, excerpt: ['@@ -1 +1 @@', '-original', '+not quite'].join('\n') }
+    ])
+    expect(task.details).toContain('[Sent back 1] See the line comments (1 line comment)')
+    // The drafts went with the session.
+    const stored = service
+      .getState(project)
+      .reviewSessions.concat(service.getState(project).activeSessions)
+      .find((item) => item.id === session.id)
+    expect(stored?.reviewDrafts).toBeUndefined()
+  })
+
+  it('refuses an empty reason without comments, and comments on lines the change does not show', async () => {
+    const session = await runTask('No reason', 'src/app.ts', 'changed\n')
+    await expect(service.sendBackTaskWork(project, session.id, '  ', 'retry')).rejects.toThrow()
+    await expect(
+      service.sendBackTaskWork(project, session.id, '', 'retry', undefined, [
+        { file: 'src/app.ts', firstLine: 30, comment: 'Not here' }
+      ])
+    ).rejects.toThrow(/does not show/)
+  })
+
+  it('drops draft line comments when the work is applied', async () => {
+    const session = await runTask('Apply me', 'src/app.ts', 'good\n')
+    service.saveReviewDrafts(project, session.id, [
+      { id: 'd', file: 'src/app.ts', side: 'new', firstLine: 1, lastLine: 1, comment: 'nit' }
+    ])
+    await service.applyTaskWork(project, session.id)
+    const state = service.getState(project)
+    expect(
+      [...state.reviewSessions, ...state.activeSessions].some((item) => item.reviewDrafts)
+    ).toBe(false)
+  })
+
   it('applies work its agent brought up to date after a clash, and keeps the note for it', async () => {
     const first = await runTask('Header A', 'src/app.ts', 'from A\n')
     const second = await runTask('Header B', 'src/app.ts', 'from B\n')

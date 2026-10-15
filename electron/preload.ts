@@ -169,6 +169,8 @@ const api: NexusAPI = {
       disposition,
       runAgainWith
     ),
+  saveHarnessReviewDrafts: (projectId, sessionId, drafts) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SAVE_REVIEW_DRAFTS, projectId, sessionId, drafts),
   bringBackHarnessTaskWork: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_BRING_BACK_TASK_WORK, projectId, sessionId),
   getProjectHistory: (projectId, filter) =>

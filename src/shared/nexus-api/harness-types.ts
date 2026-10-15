@@ -227,6 +227,11 @@ export interface HarnessSession {
   attachmentsGiven?: HarnessAttachmentGiven[]
   /** Each time an external session downloaded one of its attachments, oldest first. */
   attachmentFetches?: HarnessAttachmentFetch[]
+  /**
+   * Draft line comments the person has written in Review changes (N9.2a),
+   * kept until Send back carries them or the session ends.
+   */
+  reviewDrafts?: HarnessReviewComment[]
 }
 
 /**
@@ -462,6 +467,35 @@ export interface HarnessTaskRejection {
   disposition: 'retry' | 'rework' | 'hold'
   /** The session whose work was rejected. */
   sessionId: string
+  /**
+   * The person's comments on lines of the change (N9.2a), with the code each
+   * was about. Only the latest three rejections keep them.
+   */
+  comments?: HarnessSentReviewComment[]
+  /** How many line comments it carried, kept when older comments are dropped. */
+  commentCount?: number
+}
+
+/**
+ * A person's comment on a line or lines of an agent's change, made in Review
+ * changes (N9.2a). Anchored to the parsed diff: the file, and the line numbers
+ * on its new side, or on its old side for removed lines.
+ */
+export interface HarnessReviewComment {
+  id: string
+  /** The file's path as the diff names it (its old path for a deleted file). */
+  file: string
+  side: 'new' | 'old'
+  firstLine: number
+  lastLine: number
+  /** Plain text, up to 2,000 characters. */
+  comment: string
+}
+
+/** A line comment as Send back carried it: with an excerpt of the diff it was about. */
+export interface HarnessSentReviewComment extends HarnessReviewComment {
+  /** The commented lines with three around them, as diff lines, from the attempt sent back. */
+  excerpt: string
 }
 
 export interface HarnessTask {

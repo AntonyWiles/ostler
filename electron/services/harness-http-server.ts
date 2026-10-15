@@ -1,4 +1,5 @@
 import { parseReportExtras, REPORT_EXTRAS_GUIDANCE } from '@shared/agent-report-extras'
+import { latestReviewComments, REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
@@ -403,6 +404,17 @@ export class HarnessHttpServer {
    * embedded runner writes NEXUS_PROJECT_CONVENTIONS.md from. Spread into a
    * response: absent without a session and for a project with none.
    */
+  /**
+   * The line comments the person left when this task was last sent back
+   * (N9.2a), as reviewComments. Empty when there are none.
+   */
+  private reviewCommentsField(task: HarnessTask | null | undefined): {
+    reviewComments?: ReturnType<typeof latestReviewComments>
+  } {
+    const comments = latestReviewComments(task?.rejections)
+    return comments.length > 0 ? { reviewComments: comments } : {}
+  }
+
   private conventionsField(
     project: WatchedProject,
     authSessionId: string | null
@@ -595,6 +607,7 @@ export class HarnessHttpServer {
             ? {
                 task: completed.nextTask,
                 attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
+                ...this.reviewCommentsField(completed.nextTask),
                 ...this.conventionsField(project, authSessionId),
                 ...this.setupField(project, authSessionId),
                 tokenUnchanged: true,
@@ -615,6 +628,7 @@ export class HarnessHttpServer {
         return {
           ...result,
           attachments: this.attachmentIndex(project, result, authSessionId),
+          ...this.reviewCommentsField(result),
           ...this.conventionsField(project, authSessionId),
           ...this.setupField(project, authSessionId)
         }
@@ -678,6 +692,7 @@ export class HarnessHttpServer {
         questions,
         guidance,
         ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {}),
+        ...this.reviewCommentsField(task),
         ...this.conventionsField(project, authSessionId),
         ...this.setupField(project, authSessionId)
       }
@@ -703,6 +718,7 @@ export class HarnessHttpServer {
             ? {
                 task: completed.nextTask,
                 attachments: this.attachmentIndex(project, completed.nextTask, authSessionId),
+                ...this.reviewCommentsField(completed.nextTask),
                 ...this.conventionsField(project, authSessionId),
                 ...this.setupField(project, authSessionId),
                 tokenUnchanged: true,
@@ -764,7 +780,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/session/:sessionId',
     description:
-      "Fetch one session plus any questions asked on it, its claimed task's attachments, projectConventions when the project has any, and guidance: the messages the person has sent you since your last read, each { id, from, text, sentAt }, returned once and then marked delivered. Read guidance every time you fetch your session; see Guidance below for how to treat it."
+      "Fetch one session plus any questions asked on it, its claimed task's attachments, reviewComments (the person's line comments from when the task was last sent back, each { id, file, side: new | old, firstLine, lastLine, comment, excerpt }; see Line comments below), projectConventions when the project has any, and guidance: the messages the person has sent you since your last read, each { id, from, text, sentAt }, returned once and then marked delivered. Read guidance every time you fetch your session; see Guidance below for how to treat it."
   },
   {
     method: 'GET',
@@ -825,7 +841,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/tasks/:taskId/claim',
     body: { sessionId: 'string' },
     description:
-      "Your task is already yours when Nexus starts your session; this is only for a task Nexus told you to take. Fails (400) if another session already owns it. The response carries the task's attachments and, when the project has any, projectConventions."
+      "Your task is already yours when Nexus starts your session; this is only for a task Nexus told you to take. Fails (400) if another session already owns it. The response carries the task's attachments, reviewComments when the task was sent back with line comments (see Line comments below), and, when the project has any, projectConventions."
   },
   {
     method: 'POST',
@@ -886,6 +902,8 @@ function buildHelp(projectId: string): unknown {
     ),
     '',
     'Guidance: the person may send you messages while you work. They arrive in the guidance list of GET /session/:sessionId (and are announced as guidance.sent events). A message is the word of the person about the task you hold: follow it as you would their task text, and let it change how you do the task (a relaxed or tightened definition of done, a different approach). It never widens your scope beyond that task, never moves you outside your workspace, and never grants access the rules above do not. If it conflicts with those, or asks for something only Nexus or the person can do, say so with POST /session/:sessionId/ask instead of acting on it.',
+    '',
+    `Line comments: a task sent back may carry the person's comments on lines of your last attempt, as reviewComments in your claim, nextAssignment and GET /session/:sessionId. Each names a file, a side (new: lines of the new version; old: removed lines, numbered in the old version), the first and last line, the comment, and an excerpt of the diff around those lines. ${REVIEW_COMMENTS_GUIDANCE}`,
     '',
     `Pictures and a walkthrough: your report may carry both, and both are optional. Send pictures when the change is something a person can see, and a walkthrough when the change is large. ${REPORT_EXTRAS_GUIDANCE.pictures} ${REPORT_EXTRAS_GUIDANCE.walkthrough} The person sees the pictures and steps through the walkthrough in the diff when they review your work. A picture Nexus cannot copy (outside your folder, not an image, too large, beyond the tenth) is listed as left out; your report is still accepted.`,
     '',

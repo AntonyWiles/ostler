@@ -132,7 +132,8 @@ export function toSession(session: StoredSession): HarnessSession {
     provenance: session.provenance ?? 'external',
     embeddedRuntime: session.embeddedRuntime,
     ...(session.attachmentsGiven ? { attachmentsGiven: session.attachmentsGiven } : {}),
-    ...(session.attachmentFetches ? { attachmentFetches: session.attachmentFetches } : {})
+    ...(session.attachmentFetches ? { attachmentFetches: session.attachmentFetches } : {}),
+    ...(session.reviewDrafts?.length ? { reviewDrafts: session.reviewDrafts } : {})
   }
 }
 

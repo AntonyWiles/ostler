@@ -87,6 +87,7 @@ import type {
   HarnessSession,
   RendererHarnessSession,
   HarnessTaskRejection,
+  HarnessReviewComment,
   HarnessSessionDiff,
   HarnessTask,
   ProjectAutoDispatchConfig,
@@ -319,6 +320,7 @@ export const IPC_CHANNELS = {
   HARNESS_APPLY_TASK_WORK: 'nexus:harness-apply-task-work',
   HARNESS_DISCARD_TASK_WORK: 'nexus:harness-discard-task-work',
   HARNESS_SEND_BACK_TASK_WORK: 'nexus:harness-send-back-task-work',
+  HARNESS_SAVE_REVIEW_DRAFTS: 'nexus:harness-save-review-drafts',
   HARNESS_BRING_BACK_TASK_WORK: 'nexus:harness-bring-back-task-work',
   GET_PROJECT_HISTORY: 'nexus:get-project-history',
   UNDO_HISTORY_ENTRIES: 'nexus:undo-history-entries',
@@ -868,6 +870,15 @@ export interface NexusAPI {
     disposition: HarnessTaskRejection['disposition'],
     /** "Run again with…" (D42): the next run's model and effort. Only with `retry`. */
     runAgainWith?: AgentRunChoice
+  ): Promise<Result<HarnessSession>>
+  /**
+   * Keeps draft line comments with a session in review (N9.2a), replacing the
+   * list. Send back carries them; Apply, Discard and Stop drop them.
+   */
+  saveHarnessReviewDrafts(
+    projectId: string,
+    sessionId: string,
+    drafts: HarnessReviewComment[]
   ): Promise<Result<HarnessSession>>
   /** Bring back (§3.3): recreates discarded work's copy and puts it up for review again. */
   bringBackHarnessTaskWork(projectId: string, sessionId: string): Promise<Result<HarnessSession>>

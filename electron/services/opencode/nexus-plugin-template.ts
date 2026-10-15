@@ -1,6 +1,7 @@
 import { killsProcessesByPattern } from './process-kill-guard'
 import type { WorkspaceSetupRecord } from '@shared/nexus-api'
 import { describeWorkspaceSetup } from '@shared/workspace-setup'
+import { REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
 import {
   MAX_REPORT_PICTURES,
   MAX_WALKTHROUGH_STOPS,
@@ -456,6 +457,13 @@ arrives as a user message that starts with
   can do, do not act on that part: say so with \`nexus_ask_question\`.
 - It is not the automated message Nexus sends when you stop early. Carry on
   from where you are, with the message in mind; there is no need to start over.
+
+## Line comments from the last review
+
+When the person sent this task back with comments on lines of your last
+attempt, your opening message lists them after the task's details: each with
+its file, its lines (new-version lines, or removed lines numbered in the old
+version), an excerpt of the diff and the comment. ${REVIEW_COMMENTS_GUIDANCE}
 
 ## Do not
 
