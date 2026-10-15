@@ -26,7 +26,8 @@ import {
   relativeDateText,
   useToast
 } from '../../ui'
-import { FolderKanban, Plus } from '../../ui/icons'
+import { CalendarClock, FolderKanban, Plus } from '../../ui/icons'
+import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
 import { GettingStartedCard } from './GettingStartedCard'
@@ -48,11 +49,13 @@ export function HomeView() {
   const navigate = useNavigate()
   const openSampleProject = useOpenSampleProject()
   const [creatingProject, setCreatingProject] = useState(false)
+  const [rescheduling, setRescheduling] = useState(false)
   const people = usePeople()
   const today = useToday()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   const name = people.me?.name.split(/\s+/)[0]
+  const hasOverdue = work.value?.today.some((task) => task.reason === 'overdue') ?? false
   const empty = !loading && projects.length === 0
   useRenderedMark(
     PERF_MARKS.homeRendered,
@@ -97,7 +100,16 @@ export function HomeView() {
           <div className="nexus-home-columns">
             <Section
               title={t('views:homeView.today')}
-              actions={<Link to={myWorkPath()}>{t('views:homeView.seeAllMyWork')}</Link>}
+              actions={
+                <>
+                  {hasOverdue && (
+                    <Button size="sm" icon={CalendarClock} onClick={() => setRescheduling(true)}>
+                      {t('views:reschedule.open')}
+                    </Button>
+                  )}
+                  <Link to={myWorkPath()}>{t('views:homeView.seeAllMyWork')}</Link>
+                </>
+              }
             >
               {work.value === null ? (
                 <Skeleton lines={3} />
@@ -142,6 +154,11 @@ export function HomeView() {
           </Section>
         </>
       )}
+      <RescheduleDialog
+        open={rescheduling}
+        onClose={() => setRescheduling(false)}
+        onChanged={() => void work.reload()}
+      />
       {creatingProject && (
         <NewProjectWizard
           onClose={() => setCreatingProject(false)}

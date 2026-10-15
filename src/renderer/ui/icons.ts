@@ -72,6 +72,7 @@ export {
   Ban,
   Gauge,
   Bot,
+  CalendarClock,
   CalendarDays,
   CalendarX2,
   ChartGantt,
