@@ -49,6 +49,7 @@ import {
   LayoutTemplate,
   Plus,
   Printer,
+  Replace,
   Search,
   Settings,
   Sparkles,
@@ -230,6 +231,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         icon: Plus,
         keywords: keywordList('navigation:commandPalette.keywords.create'),
         run: go(projectPath(currentProject.id, undefined, { planTasks: '1' }))
+      })
+      list.push({
+        id: 'current:find-replace',
+        group: currentProject.name,
+        label: t('navigation:commandPalette.findReplace'),
+        icon: Replace,
+        keywords: keywordList('navigation:commandPalette.keywords.findReplace'),
+        keys: shortcut('find-replace').keys,
+        run: go(projectPath(currentProject.id, undefined, { findReplace: '1' }))
       })
       list.push({
         id: 'current:export-calendar-file',

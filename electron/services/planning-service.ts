@@ -1239,9 +1239,7 @@ export class PlanningService {
     // A renamed checklist item keeps its tick (N2.5): `renamedCriteria` maps
     // an old text to its new one, and the tick moves with it in this update.
     const renamed = options.renamedCriteria ?? new Map<string, string>()
-    const wasChecked = new Set(
-      current.checkedCriteria.map((text) => renamed.get(text) ?? text)
-    )
+    const wasChecked = new Set(current.checkedCriteria.map((text) => renamed.get(text) ?? text))
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
     if (updates?.undoRuleRun !== undefined) {

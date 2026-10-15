@@ -48,6 +48,7 @@ import {
   Lightbulb,
   List,
   Plus,
+  Replace,
   SlidersHorizontal,
   Undo2,
   X
@@ -685,6 +686,13 @@ export function ListView({
               hideDone={filters.hideDone}
               onHideDone={filters.setHideDone}
               fields={ws.fields}
+            />
+            <IconButton
+              icon={Replace}
+              variant="secondary"
+              label={t('navigation:projectWorkspace.findReplace')}
+              shortcut={shortcut('find-replace').keys}
+              onClick={() => ws.setFindReplaceOpen(true)}
             />
             {toolbarEnd}
           </>

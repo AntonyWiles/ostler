@@ -174,7 +174,8 @@
     "library-search": "Search the Library",
     "zoom-in": "Zoom in",
     "zoom-out": "Zoom out",
-    "zoom-reset": "Reset zoom"
+    "zoom-reset": "Reset zoom",
+    "find-replace": "Find and replace in the current project"
   },
   "app": {
     "loading": "Loading"
@@ -247,7 +248,8 @@
       "savedView": "saved view, filter",
       "calendarFile": "ics, calendar, outlook, google calendar, export, due dates",
       "printMyWeek": "print, paper, pdf, week, agenda, today, upcoming",
-      "taskTemplate": "template, pattern, new task, repeat, checklist"
+      "taskTemplate": "template, pattern, new task, repeat, checklist",
+      "findReplace": "rename, search, substitute, change text"
     },
     "newTaskFromTemplate": "New task from template…",
     "findTaskTemplate": "Find a task template",
@@ -257,7 +259,8 @@
     "close_comment": "Beside the Esc key in the palette's key legend: closes the palette.",
     "planTasks": "Plan several tasks",
     "exportCalendarFile": "Export to calendar file…",
-    "print": "Print"
+    "print": "Print",
+    "findReplace": "Find and replace…"
   },
   "statusBar": {
     "aiBusy": "AI busy",
@@ -310,7 +313,8 @@
     "print": "Print…",
     "savePdf": "Save as PDF…",
     "didnTWorkTry": "That didn't work. Try again.",
-    "planTasks": "Plan several tasks"
+    "planTasks": "Plan several tasks",
+    "findReplace": "Find and replace…"
   },
   "boardTab": {
     "generating": "Generating…",

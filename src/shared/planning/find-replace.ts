@@ -186,9 +186,11 @@ export function findMatches(
     const fields: [FindReplaceField, number | null, string][] = [
       ['title', null, task.title],
       ['description', null, task.description ?? ''],
-      ...task.acceptanceCriteria.map(
-        (item, index): [FindReplaceField, number | null, string] => ['checklist', index, item]
-      )
+      ...task.acceptanceCriteria.map((item, index): [FindReplaceField, number | null, string] => [
+        'checklist',
+        index,
+        item
+      ])
     ]
     for (const [field, itemIndex, text] of fields) {
       for (const start of findInText(text, find, options)) {
@@ -208,7 +210,12 @@ export function findMatches(
           after: text.slice(end, to),
           cutBefore: from > 0,
           cutAfter: to < text.length,
-          problem: problemFor(task, field, itemIndex, replaceAt(text, [start], find.length, replace))
+          problem: problemFor(
+            task,
+            field,
+            itemIndex,
+            replaceAt(text, [start], find.length, replace)
+          )
         })
       }
     }
@@ -248,10 +255,16 @@ export function applyMatches(
   replace: string
 ): FindReplaceChange | 'changed' | 'invalid' {
   const from = textFields(task)
-  const groups = new Map<string, { field: FindReplaceField; itemIndex: number | null; starts: number[]; length: number }>()
+  const groups = new Map<
+    string,
+    { field: FindReplaceField; itemIndex: number | null; starts: number[]; length: number }
+  >()
   for (const match of matches) {
     const text = fieldText(task, match.field, match.itemIndex)
-    if (text === undefined || text.slice(match.start, match.start + match.text.length) !== match.text)
+    if (
+      text === undefined ||
+      text.slice(match.start, match.start + match.text.length) !== match.text
+    )
       return 'changed'
     const key = `${match.field}:${match.itemIndex}`
     const group = groups.get(key) ?? {
@@ -282,7 +295,9 @@ export function applyMatches(
   if (!to.title || to.title.length > FIND_REPLACE_LIMITS.title) return 'invalid'
   if (to.description.length > FIND_REPLACE_LIMITS.description) return 'invalid'
   if (
-    to.acceptanceCriteria.some((item) => !item || item.length > FIND_REPLACE_LIMITS.checklistItem) ||
+    to.acceptanceCriteria.some(
+      (item) => !item || item.length > FIND_REPLACE_LIMITS.checklistItem
+    ) ||
     new Set(to.acceptanceCriteria).size !== to.acceptanceCriteria.length
   )
     return 'invalid'

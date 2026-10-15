@@ -16,13 +16,13 @@ import { availableProjectView, projectViews, type ProjectViewId } from '../../na
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
-import { projectViewKeys, useShortcuts } from '../../navigation/shortcuts'
+import { projectViewKeys, shortcut, useShortcuts } from '../../navigation/shortcuts'
 import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
 import { useQuickAdd } from '../../components/quick-add/QuickAddProvider'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Button, EmptyState, InlineAlert, Spinner, Tabs, useToast, type MenuEntry } from '../../ui'
-import { FileDown, FileSpreadsheet, FolderKanban, Plus, Printer } from '../../ui/icons'
+import { FileDown, FileSpreadsheet, FolderKanban, Plus, Printer, Replace } from '../../ui/icons'
 import type { ViewOutput } from '../../navigation/view-props'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
@@ -116,6 +116,10 @@ const LiveTranscriptModal = lazyNamed(
 const SessionReviewModal = lazyNamed(
   () => import('../planning/SessionReviewModal'),
   'SessionReviewModal'
+)
+const FindReplaceDialog = lazyNamed(
+  () => import('../../components/find-replace/FindReplaceDialog'),
+  'FindReplaceDialog'
 )
 const WorkItemDrawer = lazyNamed(() => import('../planning/WorkItemDrawer'), 'WorkItemDrawer')
 
@@ -323,8 +327,24 @@ function Workspace({
     )
   }, [requestedPlanTasks, routeView])
 
+  // ?findReplace=1 is how the command palette opens Find and replace in this project.
+  const requestedFindReplace = searchParams.get('findReplace')
+  useEffect(() => {
+    if (!requestedFindReplace || here?.kind !== 'project' || routeView === null) return
+    ws.setFindReplaceOpen(true)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('findReplace')
+        return next
+      },
+      { replace: true }
+    )
+  }, [requestedFindReplace, routeView])
+
   useShortcuts(
     {
+      'find-replace': () => ws.setFindReplaceOpen(true),
       'project-view': (index) => {
         const target = tabs[index]
         if (target) setView(target.id)
@@ -361,6 +381,12 @@ function Workspace({
       label: t('navigation:projectWorkspace.planTasks'),
       icon: Plus,
       onSelect: () => ws.setPlanGridOpen(true)
+    },
+    {
+      label: t('navigation:projectWorkspace.findReplace'),
+      icon: Replace,
+      shortcut: shortcut('find-replace').keys,
+      onSelect: () => ws.setFindReplaceOpen(true)
     },
     { type: 'separator' as const },
     ...actions.items(project, ['settings', 'template']),
@@ -472,6 +498,14 @@ function Workspace({
       <Suspense fallback={null}>
         {ws.createMode && <CreateRecordModal ws={ws} selectedProject={project} />}
         {ws.planGridOpen && <PlanGridDialog ws={ws} project={project} />}
+        {ws.findReplaceOpen && (
+          <FindReplaceDialog
+            open
+            projectId={project.id}
+            onClose={() => ws.setFindReplaceOpen(false)}
+            onChanged={() => void ws.loadPlanning()}
+          />
+        )}
         {ws.aiDraft && <AiBreakdownDialog ws={ws} />}
         {ws.aiDecisionDraft && <AiDecisionDialog ws={ws} />}
         {planAndSplit && ws.agentPlanGoal && <AgentPlanWizard ws={ws} />}

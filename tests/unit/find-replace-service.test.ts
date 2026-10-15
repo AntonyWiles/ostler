@@ -50,7 +50,11 @@ describe('FindReplaceService (N2.5)', () => {
     const archived = add('Acme archived')
     planning.archiveWorkItem(archived.id, human)
     add('Acme elsewhere', {}, 'p2')
-    expect(service().preview(query()).matches.map((m) => m.taskTitle)).toEqual(['Acme live'])
+    expect(
+      service()
+        .preview(query())
+        .matches.map((m) => m.taskTitle)
+    ).toEqual(['Acme live'])
     const all = service().preview(query({ includeArchived: true }))
     expect(all.matches.map((m) => [m.taskTitle, m.archived])).toEqual([
       ['Acme live', false],

@@ -3771,7 +3771,8 @@ export class AutomationHttpServer {
     if (!this.planning) throw new Error('Planning API unavailable')
     const service = new FindReplaceService(this.planning)
     const query = findReplaceQuery(project.id, body)
-    if (step === 'preview') return respondJson(res, 200, { ok: true, value: service.preview(query) })
+    if (step === 'preview')
+      return respondJson(res, 200, { ok: true, value: service.preview(query) })
     const ids = body.matchIds
     if (
       !Array.isArray(ids) ||

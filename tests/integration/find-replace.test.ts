@@ -38,7 +38,12 @@ describe('automation-http-server.ts find and replace routes (N2.5)', () => {
     projects = [watched('home-project', 'token-one'), watched('other-project', 'token-two')]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
-    server = new AutomationHttpServer(() => projects, path.join(root, 'runtime'), undefined, planning)
+    server = new AutomationHttpServer(
+      () => projects,
+      path.join(root, 'runtime'),
+      undefined,
+      planning
+    )
     server.start(PORT)
     await new Promise((resolve) => setTimeout(resolve, 50))
   })

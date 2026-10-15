@@ -93,6 +93,7 @@ export const SHORTCUTS = [
     group: 'anywhere'
   },
   { id: 'project-view', keys: 'Ctrl+1–9', group: 'project' },
+  { id: 'find-replace', keys: 'Ctrl+H', group: 'project', allowInText: true },
   { id: 'next-task', keys: 'J', group: 'tasks' },
   { id: 'open-task', keys: 'Enter', group: 'tasks' },
   {
