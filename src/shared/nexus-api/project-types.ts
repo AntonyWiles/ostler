@@ -60,9 +60,7 @@ export type RendererProject = Omit<WatchedProject, 'automationToken'> & {
 }
 
 /** What the renderer may change on a project: never its id, tokens or folder. */
-export type RendererProjectUpdate = Partial<
-  Omit<WatchedProject, 'id' | 'path' | 'automationToken'>
->
+export type RendererProjectUpdate = Partial<Omit<WatchedProject, 'id' | 'path' | 'automationToken'>>
 
 /** Which project token a reveal or copy call means: agents have per-task passwords (§2.3). */
 export type ProjectTokenKind = 'automation'

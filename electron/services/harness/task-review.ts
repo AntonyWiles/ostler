@@ -73,9 +73,16 @@ async function ensureCopyFolder(git: SimpleGit, workspace: HarnessWorkspace): Pr
 }
 
 /** The copy's latest state, after saving anything the agent left unsaved. */
-async function copyTip(git: SimpleGit, workspace: HarnessWorkspace, title: string): Promise<string> {
+async function copyTip(
+  git: SimpleGit,
+  workspace: HarnessWorkspace,
+  title: string
+): Promise<string> {
   if (hasWorktreeLink(workspace.worktreePath)) {
-    await commitCopyLeftovers(workspace.worktreePath, t('projects:history.agentLeftovers', { title }))
+    await commitCopyLeftovers(
+      workspace.worktreePath,
+      t('projects:history.agentLeftovers', { title })
+    )
   }
   return (await git.raw(['rev-parse', workspace.branchName])).trim()
 }
@@ -229,8 +236,9 @@ function taskSegments(
     start = mark.commit
   }
   const lastTask =
-    state.tasks.find((task) => task.claimedBy === session.id && !marks.some((m) => m.taskId === task.id)) ??
-    state.tasks.find((task) => task.id === session.taskId)
+    state.tasks.find(
+      (task) => task.claimedBy === session.id && !marks.some((m) => m.taskId === task.id)
+    ) ?? state.tasks.find((task) => task.id === session.taskId)
   segments.push({
     taskId: lastTask?.id ?? session.taskId ?? session.id,
     title: lastTask?.title ?? session.title,
@@ -361,9 +369,7 @@ export async function stopSession(
   // its task (failSession); Stop still keeps that work aside and starts over.
   const handedBack = state.tasks.find(
     (task) =>
-      task.status === 'pending' &&
-      !!workspace &&
-      task.copy?.worktreePath === workspace.worktreePath
+      task.status === 'pending' && !!workspace && task.copy?.worktreePath === workspace.worktreePath
   )
   let ref: string | null = null
   if (workspace && (!workspace.closed || handedBack)) {
@@ -557,4 +563,3 @@ export async function bringBackTaskWork(
   ctx.recordEvent(project, 'session_start', updated, `Brought back "${updated.title}" for review`)
   return toSession(updated)
 }
-

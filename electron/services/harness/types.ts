@@ -139,9 +139,7 @@ export function toSession(session: StoredSession): HarnessSession {
 export function reviewSessionsAwaitingDecision(state: StoredHarnessState): StoredSession[] {
   return state.sessions.filter(
     (session) =>
-      session.status === 'done' &&
-      session.workspace !== null &&
-      session.workspace.closed !== true
+      session.status === 'done' && session.workspace !== null && session.workspace.closed !== true
   )
 }
 

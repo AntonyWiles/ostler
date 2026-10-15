@@ -865,7 +865,7 @@ const HELP_ROUTES: HelpRoute[] = [
     },
     description:
       "Report a blocker on this task's linked planning work item — for something a human needs to resolve or decide, distinct from /session/:sessionId/ask (which pauses your session on a question). A blocker does not pause your session; it only marks the work item ineligible for (re-)dispatch until a human resolves it. Fails if the task has no linked planning work item."
-  },
+  }
 ]
 
 /** What a folder-dependent route does, for the 409 message; null for every other route. */
@@ -877,7 +877,7 @@ function folderRoutePurpose(segments: string[]): string | null {
 function buildHelp(projectId: string): unknown {
   const lines = [
     `Nexus harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
-    'Your token is your session\'s own password, handed to you by Nexus with your session id and your folder. It only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.',
+    "Your token is your session's own password, handed to you by Nexus with your session id and your folder. It only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.",
     '',
     ...HELP_ROUTES.map(
       (route) =>

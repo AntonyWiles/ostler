@@ -241,9 +241,7 @@ export function reorderPendingTasks(
   }
   let ordered: StoredTask[] = []
   ctx.mutate(project, (state) => {
-    const pending = state.tasks.filter(
-      (task) => task.status === 'pending'
-    )
+    const pending = state.tasks.filter((task) => task.status === 'pending')
     const currentIds = new Set(pending.map((task) => task.id))
     if (
       orderedTaskIds.length !== pending.length ||

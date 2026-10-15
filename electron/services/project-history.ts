@@ -114,7 +114,12 @@ export async function currentVersion(folder: string): Promise<FolderVersion> {
 
 /** Edits Git would save: changed tracked files and new files it is not told to ignore. */
 export async function unsavedFiles(folder: string): Promise<string[]> {
-  const status = await gitFor(folder).raw(['status', '--porcelain=v1', '-z', '--untracked-files=all'])
+  const status = await gitFor(folder).raw([
+    'status',
+    '--porcelain=v1',
+    '-z',
+    '--untracked-files=all'
+  ])
   const files: string[] = []
   const entries = status.split('\0')
   for (let index = 0; index < entries.length; index++) {
@@ -416,7 +421,14 @@ function markUndone(entries: ProjectHistoryEntry[]): ProjectHistoryEntry[] {
 }
 
 async function readEntry(git: SimpleGit, id: string): Promise<ProjectHistoryEntry> {
-  const output = await git.raw(['log', `--format=${RECORD}${LOG_FORMAT}`, '--name-only', '-n', '1', id])
+  const output = await git.raw([
+    'log',
+    `--format=${RECORD}${LOG_FORMAT}`,
+    '--name-only',
+    '-n',
+    '1',
+    id
+  ])
   const entry = parseLog(output)[0]
   if (!entry) throw new Refusal(t('errors:history.entryNotFound'))
   return entry
@@ -443,8 +455,7 @@ async function laterEntriesTouching(
 
 /** "Undo of …", or "Put back …" when what is undone is itself an undo. */
 async function undoTitle(git: SimpleGit, entries: ProjectHistoryEntry[]): Promise<string> {
-  const quoted = (list: ProjectHistoryEntry[]) =>
-    list.map((entry) => `"${entry.title}"`).join(', ')
+  const quoted = (list: ProjectHistoryEntry[]) => list.map((entry) => `"${entry.title}"`).join(', ')
   if (entries.every((entry) => entry.kind === 'undo')) {
     try {
       const putBack = await Promise.all(

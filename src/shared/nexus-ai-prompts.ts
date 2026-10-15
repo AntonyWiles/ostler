@@ -356,7 +356,6 @@ export function buildDecisionDraftUserPrompt(projectName: string, evidence: unkn
   ].join('\n\n')
 }
 
-
 export function buildMasterPlanUserPrompt(evidence: unknown): string {
   return [
     'Draft a master execution plan for the supplied project goal. Do not produce individual tasks yet — only a phase list.',

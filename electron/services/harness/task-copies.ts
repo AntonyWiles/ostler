@@ -91,9 +91,7 @@ function gitDirOf(worktreePath: string): string | null {
 export async function excludeNexusScratchPaths(worktreePath: string): Promise<void> {
   let excludePath: string
   try {
-    const common = (
-      await simpleGit(worktreePath).raw(['rev-parse', '--git-common-dir'])
-    ).trim()
+    const common = (await simpleGit(worktreePath).raw(['rev-parse', '--git-common-dir'])).trim()
     excludePath = path.join(path.resolve(worktreePath, common), 'info', 'exclude')
   } catch {
     const gitDir = gitDirOf(worktreePath)
@@ -277,13 +275,11 @@ async function runCopySetup(
     },
     planned.run,
     controller.signal
-  ).catch(
-    (error: unknown): WorkspaceSetupRecord => ({
-      status: 'failed',
-      failure: `Setup failed: ${error instanceof Error ? error.message : String(error)}`,
-      finishedAt: new Date().toISOString()
-    })
-  )
+  ).catch((error: unknown): WorkspaceSetupRecord => ({
+    status: 'failed',
+    failure: `Setup failed: ${error instanceof Error ? error.message : String(error)}`,
+    finishedAt: new Date().toISOString()
+  }))
   ctx.workspaceSetups.set(key, { controller, done })
   try {
     return await done
@@ -293,7 +289,11 @@ async function runCopySetup(
 }
 
 /** A folder left by an interrupted copy, cleared before a new one. `-B` resets its version. */
-async function removeLeftoverCopy(git: SimpleGit, worktreePath: string, branchName: string): Promise<void> {
+async function removeLeftoverCopy(
+  git: SimpleGit,
+  worktreePath: string,
+  branchName: string
+): Promise<void> {
   if (fs.existsSync(worktreePath)) {
     await removeCopy(git, { worktreePath, branchName }, { keepBranch: true })
   }
@@ -417,7 +417,11 @@ export async function commitCopyLeftovers(
     } catch {
       // The failure below is the one worth reporting.
     }
-    return { committed: false, files, error: error instanceof Error ? error.message : String(error) }
+    return {
+      committed: false,
+      files,
+      error: error instanceof Error ? error.message : String(error)
+    }
   }
 }
 
@@ -470,7 +474,10 @@ export async function getSessionDiff(
   }
 }
 
-type DiffWorkspace = Pick<HarnessWorkspace, 'branchName' | 'baseBranch' | 'baseCommit' | 'worktreePath'>
+type DiffWorkspace = Pick<
+  HarnessWorkspace,
+  'branchName' | 'baseBranch' | 'baseCommit' | 'worktreePath'
+>
 
 /** The changes read from the copy itself (`live`) or, when it is gone, from its version. */
 async function readSessionDiff(
@@ -518,7 +525,10 @@ async function readSessionDiff(
 }
 
 /** A task whose copy and version are both gone: nothing left to review. */
-function noSessionChanges(project: WatchedProject, workspace: DiffWorkspace): Promise<HarnessSessionDiff> {
+function noSessionChanges(
+  project: WatchedProject,
+  workspace: DiffWorkspace
+): Promise<HarnessSessionDiff> {
   return sessionDiff(project, workspace, {
     filesChanged: 0,
     insertions: 0,
@@ -585,7 +595,11 @@ export async function recordSessionWork(
     const git = repositoryGit(project)
     const range = `${workspace.baseCommit}..${workspace.branchName}`
     const commits = Number((await git.raw(['rev-list', '--count', '--no-merges', range])).trim())
-    const names = await git.raw(['diff', '--name-only', `${workspace.baseCommit}...${workspace.branchName}`])
+    const names = await git.raw([
+      'diff',
+      '--name-only',
+      `${workspace.baseCommit}...${workspace.branchName}`
+    ])
     repository.setWork(
       sessionId,
       Number.isFinite(commits) ? commits : 0,
@@ -627,7 +641,6 @@ export function folderSize(folder: string): number {
   }
   return total
 }
-
 
 /**
  * Prepares copies for the next few queued tasks (§2.2): as many as `limit`,
@@ -684,7 +697,11 @@ export async function tidyCopies(ctx: HarnessContext, project: WatchedProject): 
     try {
       if (copy.hasWork) {
         const tip = (await git.raw(['rev-parse', copy.branchName])).trim()
-        await git.raw(['update-ref', `refs/nexus/discarded/${copy.branchName.replace(/^nexus\//, '')}`, tip])
+        await git.raw([
+          'update-ref',
+          `refs/nexus/discarded/${copy.branchName.replace(/^nexus\//, '')}`,
+          tip
+        ])
       }
       await removeCopy(git, copy)
     } catch (error) {

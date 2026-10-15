@@ -8,10 +8,7 @@ import type {
   WatchedProject,
   WorkspaceSetupRecord
 } from '../../src/shared/nexus-api'
-import {
-  abortWorkspaceSetup,
-  type HarnessContext
-} from '../../electron/services/harness/context'
+import { abortWorkspaceSetup, type HarnessContext } from '../../electron/services/harness/context'
 import * as sessions from '../../electron/services/harness/sessions'
 import { copySetupKey } from '../../electron/services/harness/task-copies'
 import {
@@ -95,14 +92,10 @@ function run(
   signal = new AbortController().signal
 ): Promise<WorkspaceSetupRecord> {
   const { ctx, workspace } = harnessContext()
-  return runWorkspaceSetup(
-    ctx,
-    project,
-    target(workspace),
-    { command, source: 'custom' },
-    signal,
-    { spawnShell: shellCommand, ...options }
-  )
+  return runWorkspaceSetup(ctx, project, target(workspace), { command, source: 'custom' }, signal, {
+    spawnShell: shellCommand,
+    ...options
+  })
 }
 
 /**

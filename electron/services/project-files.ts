@@ -4,7 +4,11 @@ import simpleGit from 'simple-git'
 import { isWithinRoot } from '../paths'
 import { READ_FENCE_TAG } from '@shared/chat-proposals'
 import { matchesIgnorePattern } from './file-watcher'
-import { buildRepositoryOutline, SKIPPED_DIRECTORIES, type RepositoryOutline } from './repository-outline'
+import {
+  buildRepositoryOutline,
+  SKIPPED_DIRECTORIES,
+  type RepositoryOutline
+} from './repository-outline'
 
 /**
  * How Nexus AI reads a project's folder: the one module that lists and reads
@@ -26,7 +30,6 @@ const CHARS_PER_TOKEN = 4
 /** A single file larger than this is never read whole. */
 const MAX_FILE_BYTES = 512 * 1024
 const MAX_LISTED_PATH_LENGTH = 300
-
 
 /** How many characters of file text one request may carry. */
 export function projectFileBudgetChars(contextTokens: number | undefined): number {
@@ -147,7 +150,10 @@ export function readProjectPaths(
 ): ProjectFolderRead {
   const wanted: string[] = []
   for (const raw of requested) {
-    const request = raw.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/\/+$/, '')
+    const request = raw
+      .replace(/\\/g, '/')
+      .replace(/^\.?\//, '')
+      .replace(/\/+$/, '')
     if (!request) continue
     if (listing.includes(request)) {
       wanted.push(request)
@@ -249,7 +255,9 @@ export function parseReadRequests(reply: string): string[] {
       const parsed = JSON.parse(body) as unknown
       const list = Array.isArray(parsed)
         ? parsed
-        : parsed && typeof parsed === 'object' && Array.isArray((parsed as { paths?: unknown }).paths)
+        : parsed &&
+            typeof parsed === 'object' &&
+            Array.isArray((parsed as { paths?: unknown }).paths)
           ? (parsed as { paths: unknown[] }).paths
           : []
       requests.push(...list.filter((entry): entry is string => typeof entry === 'string'))

@@ -247,7 +247,7 @@ export function registerPlanningHandlers({
           git.workingTreeStatus.untracked +
           git.workingTreeStatus.staged >
         0,
-      gitConflicted: git.workingTreeStatus.conflicted,
+      gitConflicted: git.workingTreeStatus.conflicted
     })
   })
   projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, (project) =>
@@ -558,10 +558,15 @@ export function registerPlanningHandlers({
       syncAgentWorkItemStatus(planningService, projectId, task.id, 'active')
       notifyHarnessState(project)
       notifyPlanningChanged(project)
-      const prompt = buildHarnessSessionPrompt(configStore.get().harness.port, project.id, session, {
-        title: task.title,
-        details: task.details ?? null
-      })
+      const prompt = buildHarnessSessionPrompt(
+        configStore.get().harness.port,
+        project.id,
+        session,
+        {
+          title: task.title,
+          details: task.details ?? null
+        }
+      )
       return copyPromptWithSecrets(prompt, [session.token])
     }
   )
@@ -823,9 +828,7 @@ export function registerPlanningHandlers({
       const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
       const goals = planningService.listGoals(projectId).slice(0, 25)
       const milestones = planningService.listMilestones(projectId).slice(0, 25)
-      const workItems = planningService
-        .listWorkItems(projectId)
-        .slice(0, 100)
+      const workItems = planningService.listWorkItems(projectId).slice(0, 100)
       const watchEvents = database.getRecentEvents({ projectId, since, limit: 50 })
       const gitCommits = database
         .getGitEvents(projectId, 40)
@@ -1022,13 +1025,11 @@ export function registerPlanningHandlers({
           // An existing folder's history is the project before any planning
           // exists in Nexus: without it a newly added project reads as empty.
           projectNotes: project.notes || '',
-          recentCommits: database
-            .getGitEvents(projectId, 40)
-            .map((commit) => ({
-              hash: commit.abbreviatedHash,
-              date: commit.date,
-              message: commit.message
-            }))
+          recentCommits: database.getGitEvents(projectId, 40).map((commit) => ({
+            hash: commit.abbreviatedHash,
+            date: commit.date,
+            message: commit.message
+          }))
         },
         libraryItemIds(selectedItemIds)
       )

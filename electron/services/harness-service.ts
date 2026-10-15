@@ -569,7 +569,10 @@ export class HarnessService {
   }
 
   /** Undo one or more entries (§3.5), recorded as a new entry that can itself be undone. */
-  async undoHistoryEntries(project: WatchedProject, entryIds: string[]): Promise<ProjectUndoResult> {
+  async undoHistoryEntries(
+    project: WatchedProject,
+    entryIds: string[]
+  ): Promise<ProjectUndoResult> {
     const folder = requireProjectFolder(project, 'Undoing a change')
     return projectHistory.undoEntries(folder, entryIds, this.historyOptions())
   }

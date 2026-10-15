@@ -52,7 +52,9 @@ describe('AgentSetupDialog', () => {
   it('explains what agents do and how they are kept safe', () => {
     renderDialog(ALL_GOOD)
     expect(screen.getByText(/works on its own copy of the project/)).toBeInTheDocument()
-    expect(screen.getByText(/your folder stays as it is until you apply the work/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/your folder stays as it is until you apply the work/)
+    ).toBeInTheDocument()
     expect(screen.getByText(/Stop all AI in the status bar/)).toBeInTheDocument()
   })
 

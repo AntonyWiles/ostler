@@ -152,7 +152,12 @@ const api: NexusAPI = {
   stopHarnessSession: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_STOP_SESSION, projectId, sessionId),
   applyHarnessTaskWork: (projectId, sessionId, onCurrentVersion) =>
-    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_APPLY_TASK_WORK, projectId, sessionId, onCurrentVersion),
+    ipcRenderer.invoke(
+      IPC_CHANNELS.HARNESS_APPLY_TASK_WORK,
+      projectId,
+      sessionId,
+      onCurrentVersion
+    ),
   discardHarnessTaskWork: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_TASK_WORK, projectId, sessionId),
   sendBackHarnessTaskWork: (projectId, sessionId, reason, disposition, runAgainWith) =>

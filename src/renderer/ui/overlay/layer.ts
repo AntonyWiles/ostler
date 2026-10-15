@@ -63,6 +63,8 @@ const RETURN_WAIT_MS = 10_000
 const RETURN_POLL_MS = 50
 
 function focusIsLost(): boolean {
+  // A deferred check can outlive the page (a test environment torn down).
+  if (typeof document === 'undefined') return false
   const active = document.activeElement
   return !active || active === document.body || active === document.documentElement
 }
@@ -103,6 +105,7 @@ function returnFocus(
   const until = Date.now() + RETURN_WAIT_MS
   const check = () => {
     // Someone moved focus on, the control went, or it stayed busy too long.
+    if (typeof document === 'undefined') return
     if (!(focusIsLost() || document.activeElement === holder)) return
     if (!waiting.isConnected || Date.now() > until) return
     if (waiting.matches(':disabled')) window.setTimeout(check, RETURN_POLL_MS)

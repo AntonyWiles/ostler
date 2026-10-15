@@ -49,7 +49,6 @@ import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 
-
 interface ProjectSettingsDialogProps {
   project: RendererProject
   onClose: () => void
@@ -519,7 +518,6 @@ function AgentGroup({
 
       <WorkspaceSetupGroup project={project} onSaved={onSaved} setError={setError} />
       <LimitsGroup project={project} onSaved={onSaved} setError={setError} />
-
     </>
   )
 }

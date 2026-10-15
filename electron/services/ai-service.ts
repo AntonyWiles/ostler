@@ -200,7 +200,8 @@ export class AIService {
       const folder = notesProject ? this.getProjectFolder(notesProject.id) : null
       const budget = projectFileBudgetChars(config.ai.contextTokens)
       let listing: string[] = []
-      let files: { list: string[]; totalFiles: number; truncated: boolean; read: string } | undefined
+      let files:
+        { list: string[]; totalFiles: number; truncated: boolean; read: string } | undefined
       if (folder) {
         try {
           listing = await listProjectFiles(folder.root, folder.ignorePatterns)

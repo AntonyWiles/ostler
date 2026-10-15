@@ -11,7 +11,13 @@ import type {
 import { projectFolder } from '@shared/project-folder'
 import { backupTimestamp } from '../database/backup-timestamp'
 import { countKeptReferences, currentVersion, ensureRepository } from '../project-history'
-import { commitCopyLeftovers, copyPathFor, excludeNexusScratchPaths, folderSize, taskSlug } from './task-copies'
+import {
+  commitCopyLeftovers,
+  copyPathFor,
+  excludeNexusScratchPaths,
+  folderSize,
+  taskSlug
+} from './task-copies'
 import { generateSessionToken, type StoredHarnessState, type StoredSession } from './types'
 
 /**
@@ -203,7 +209,8 @@ export class LegacyAgentMigration {
     const state = this.readRawState(projectId)
     if (!state) return
     for (const session of state.sessions) {
-      if (session.workspace?.branchName.startsWith('nexus/session/')) session.workspace.closed = true
+      if (session.workspace?.branchName.startsWith('nexus/session/'))
+        session.workspace.closed = true
       if (session.status !== 'done') {
         session.status = 'done'
         session.endedAs = 'stopped'
@@ -211,7 +218,10 @@ export class LegacyAgentMigration {
       }
     }
     for (const task of state.tasks) {
-      if (task.status === 'claimed' && !state.sessions.some((s) => s.id === task.claimedBy && s.status !== 'done')) {
+      if (
+        task.status === 'claimed' &&
+        !state.sessions.some((s) => s.id === task.claimedBy && s.status !== 'done')
+      ) {
         task.status = 'pending'
         task.claimedBy = null
       }
@@ -225,7 +235,11 @@ export class LegacyAgentMigration {
    * that was running ends, and its task goes back to the queue holding that
    * copy, so the next run carries on from the work.
    */
-  private async rescueSessions(project: WatchedProject, folder: string, control: string): Promise<void> {
+  private async rescueSessions(
+    project: WatchedProject,
+    folder: string,
+    control: string
+  ): Promise<void> {
     const state = this.readRawState(project.id)
     if (!state) return
     const inReview = new Set(
@@ -233,7 +247,10 @@ export class LegacyAgentMigration {
     )
     const git = simpleGit(folder)
     const { version } = await currentVersion(folder)
-    if (!version) throw new Error('The project folder is not on a version (detached); switch to one and try again.')
+    if (!version)
+      throw new Error(
+        'The project folder is not on a version (detached); switch to one and try again.'
+      )
 
     for (const session of state.sessions) {
       const workspace = session.workspace
@@ -252,7 +269,12 @@ export class LegacyAgentMigration {
       const slug = taskSlug({ id: task?.id ?? session.id, title: task?.title ?? session.title })
       const branchName = `nexus/${slug}`
       // A reference only: no files in the folder change.
-      await git.raw(['fetch', '--no-tags', control, `+${workspace.branchName}:refs/heads/${branchName}`])
+      await git.raw([
+        'fetch',
+        '--no-tags',
+        control,
+        `+${workspace.branchName}:refs/heads/${branchName}`
+      ])
       const worktreePath = copyPathFor(
         { dataDir: this.dataDir } as Parameters<typeof copyPathFor>[0],
         project.id,
@@ -275,7 +297,8 @@ export class LegacyAgentMigration {
         // Running: it stops, and its task returns to the queue with the work.
         session.status = 'done'
         session.endedAs = 'stopped'
-        session.statusNote = 'Stopped: Nexus moved to the new agent setup. Its work went back to the queue with its task.'
+        session.statusNote =
+          'Stopped: Nexus moved to the new agent setup. Its work went back to the queue with its task.'
         session.workspace = { ...rescued, closed: true }
         if (task && task.status === 'claimed' && task.claimedBy === session.id) {
           task.status = 'pending'
@@ -294,7 +317,8 @@ export class LegacyAgentMigration {
       }
     }
     for (const session of state.sessions) {
-      if (session.workspace?.branchName.startsWith('nexus/session/')) session.workspace.closed = true
+      if (session.workspace?.branchName.startsWith('nexus/session/'))
+        session.workspace.closed = true
     }
     delete state.workspaceSlots
     this.writeRawState(project.id, state)
@@ -305,7 +329,11 @@ export class LegacyAgentMigration {
    * `nexus/<date>-earlier-agent-work` and put up for review like any finished
    * task: "Agent work from before the update".
    */
-  private async rescueUnexportedWork(project: WatchedProject, folder: string, control: string): Promise<void> {
+  private async rescueUnexportedWork(
+    project: WatchedProject,
+    folder: string,
+    control: string
+  ): Promise<void> {
     const git = simpleGit(folder)
     const date = new Date().toISOString().slice(0, 10)
     const branchName = `nexus/${date}-earlier-agent-work`

@@ -1266,7 +1266,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     return { retentionDays, saveMyEdits }
   })
   legacyMigration = new LegacyAgentMigration(dataDir, () => configStore.getProjects())
-  harnessService.setLegacyMigrationProblem((projectId) => legacyMigration.attentionNeeded(projectId))
+  harnessService.setLegacyMigrationProblem((projectId) =>
+    legacyMigration.attentionNeeded(projectId)
+  )
   reportService = new ReportService({
     planning: planningService,
     listPeople: () => peopleService.list({ includeArchived: true }),
@@ -1460,7 +1462,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
               git.workingTreeStatus.untracked +
               git.workingTreeStatus.staged >
             0,
-          gitConflicted: git.workingTreeStatus.conflicted,
+          gitConflicted: git.workingTreeStatus.conflicted
         })
       })
     },

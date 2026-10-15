@@ -476,8 +476,7 @@ export function failSession(
     if (!workspace || workspace.closed) return
     const task = state.tasks.find(
       (candidate) =>
-        released.includes(candidate.id) &&
-        workspace.branchName === `nexus/${taskSlug(candidate)}`
+        released.includes(candidate.id) && workspace.branchName === `nexus/${taskSlug(candidate)}`
     )
     if (!task) return
     const { taskMarks, closed, ...copy } = workspace

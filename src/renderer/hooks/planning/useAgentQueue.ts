@@ -198,8 +198,7 @@ export function useAgentQueue(
    * workspace slot is free. Both rules are enforced here so the board offers
    * Start exactly when the dialog would.
    */
-  const canStartAgent = (item: PlanningWorkItem) =>
-    queuePositionOf(item) === 0 && !busy
+  const canStartAgent = (item: PlanningWorkItem) => queuePositionOf(item) === 0 && !busy
 
   const startWorkItemAgent = async (item: PlanningWorkItem) => {
     const task = harnessTaskFor(item)

@@ -249,7 +249,11 @@ export function registerHarnessHandlers({
     IPC_CHANNELS.HARNESS_APPLY_TASK_WORK,
     async (project, sessionId: string, onCurrentVersion?: boolean) => {
       const taskIds = sessionTaskIds(project, sessionId)
-      const result = await harnessService.applyTaskWork(project, sessionId, onCurrentVersion === true)
+      const result = await harnessService.applyTaskWork(
+        project,
+        sessionId,
+        onCurrentVersion === true
+      )
       for (const taskId of taskIds) {
         const status = harnessService.workItemStatusForTask(project, taskId)
         if (status) syncLinkedWorkItem(project.id, taskId, status)

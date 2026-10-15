@@ -35,10 +35,7 @@ function renderDialog(ai: boolean) {
     profile: 'general'
   }
   const updateProjectAISettings = vi.fn(
-    async (
-      _id: string,
-      updates: { profileSetting?: 'auto' | 'software' | 'general' }
-    ) => {
+    async (_id: string, updates: { profileSetting?: 'auto' | 'software' | 'general' }) => {
       settings = { ...settings, ...updates }
       return { ok: true as const, value: settings }
     }
