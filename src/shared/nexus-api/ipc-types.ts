@@ -73,7 +73,12 @@ import type {
   ShareReportOptions,
   TaskCsvExportRequest,
   TrelloImportOptions,
-  TrelloImportPreview
+  TrelloImportPreview,
+  EditInExcelFile,
+  BringBackPreview,
+  CsvUpdateApplyRequest,
+  CsvUpdateResult,
+  TaskValuesRestore
 } from './import-types'
 import type {
   GithubImportPreview,
@@ -292,6 +297,10 @@ export const IPC_CHANNELS = {
   CLEAR_GITHUB_TOKEN: 'nexus:clear-github-token',
   EXPORT_PROJECT: 'nexus:export-project',
   EXPORT_TASKS_CSV: 'nexus:export-tasks-csv',
+  EDIT_IN_EXCEL: 'nexus:edit-in-excel',
+  PREVIEW_BRING_BACK: 'nexus:preview-bring-back',
+  APPLY_BRING_BACK: 'nexus:apply-bring-back',
+  RESTORE_TASK_VALUES: 'nexus:restore-task-values',
   EXPORT_CALENDAR_FILE: 'nexus:export-calendar-file',
   EXPORT_SHARE_REPORT: 'nexus:export-share-report',
   PRINT_PROJECT_VIEW: 'nexus:print-project-view',
@@ -757,6 +766,31 @@ export interface NexusAPI {
   exportProject(projectId: string, options: ProjectExportOptions): Promise<Result<string | null>>
   /** Tasks as CSV (UTF-8 with a BOM) to a file the person names; its path, or null. */
   exportTasksCsv(projectId: string, request: TaskCsvExportRequest): Promise<Result<string | null>>
+  /**
+   * Edit in Excel (N2.8): the tasks as CSV with their IDs, saved where the
+   * person picks (Documents by default) and opened in the default app; null
+   * when the save was cancelled.
+   */
+  editInExcel(
+    projectId: string,
+    request: TaskCsvExportRequest
+  ): Promise<Result<EditInExcelFile | null>>
+  /**
+   * Bring changes back's preview: the file Edit in Excel wrote (`editId`), or
+   * another the person picks (`null`; null back when they cancel). Writes nothing.
+   */
+  previewBringBack(
+    projectId: string,
+    editId: string | null
+  ): Promise<Result<BringBackPreview | null>>
+  /** Applies the ticked changes and new rows of a previewed file. */
+  applyBringBack(
+    projectId: string,
+    fileId: string,
+    request: CsvUpdateApplyRequest
+  ): Promise<Result<CsvUpdateResult>>
+  /** Bring changes back's undo: puts every task's old values back. */
+  restoreTaskValues(projectId: string, restores: TaskValuesRestore[]): Promise<Result<number>>
   /** Due dates as an iCalendar `.ics` file the person names (D37); its path, or null. */
   exportCalendarFile(
     projectId: string,

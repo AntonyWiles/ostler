@@ -1,4 +1,8 @@
-import type { PlanningPriority, PlanningWorkItemStatus } from './planning-types'
+import type {
+  PlanningPriority,
+  PlanningWorkItemStatus,
+  UpdatePlanningWorkItemInput
+} from './planning-types'
 import type { PlanningFieldType } from './field-types'
 import type { SavedViewConfig } from './search-types'
 
@@ -252,6 +256,108 @@ export interface TaskCsvExportRequest {
   columns?: string[]
   /** "Website relaunch - List" */
   fileName?: string
+  /** The ID column first (N2.8): what Edit in Excel writes. */
+  withIds?: boolean
+}
+
+// ─── Edit in Excel (N2.8, N23) ─────────────────────────────────────────────
+
+/** Edit in Excel's file: the CSV export with the ID column first, opened in the default app. */
+export interface EditInExcelFile {
+  /** Main's handle on the file's path; the renderer never holds the path itself. */
+  editId: string
+  fileName: string
+  taskCount: number
+}
+
+/** A file read for Bring changes back: held by main until it is applied or let go. */
+export interface BringBackPreview {
+  fileId: string
+  preview: CsvUpdatePreview
+}
+
+/** One field a row changes: the column, its header, and the old and new text as the sheet writes it. */
+export interface CsvUpdateFieldChange {
+  column: string
+  label: string
+  from: string
+  to: string
+}
+
+/** A cell that could not be read: shown, and its field left as it is. */
+export interface CsvUpdateProblem {
+  column: string
+  label: string
+  text: string
+  message: string
+}
+
+/** A row whose ID is a live task of the project, with what it changes. */
+export interface CsvUpdateTask {
+  line: number
+  taskId: string
+  title: string
+  changes: CsvUpdateFieldChange[]
+  problems: CsvUpdateProblem[]
+}
+
+/** Why a row with an ID was left out. */
+export type CsvUpdateSkipReason = 'unknown' | 'archived' | 'otherProject' | 'duplicate'
+
+export interface CsvUpdateSkippedRow {
+  line: number
+  id: string
+  title: string
+  reason: CsvUpdateSkipReason
+}
+
+/** A row without an ID: a new task, as an ordinary CSV import makes one. */
+export interface CsvUpdateNewRow {
+  line: number
+  title: string
+  /** Why the row cannot become a task (no title); empty when it can. */
+  errors: string[]
+  warnings: string[]
+}
+
+/** Bring changes back's preview: nothing is written until Apply. */
+export interface CsvUpdatePreview {
+  fileName: string
+  encoding: CsvEncoding
+  delimiter: CsvDelimiter
+  dateFormat: CsvDateFormat
+  /** False when the file has no ID column: every row is then a new task. */
+  hasIdColumn: boolean
+  /** Rows that change a task, or have a cell that cannot be read. */
+  changed: CsvUpdateTask[]
+  /** Rows matching a task with nothing different. */
+  unchangedCount: number
+  newRows: CsvUpdateNewRow[]
+  /** People and milestones new rows would add, as an ordinary import does. */
+  newPeople: string[]
+  newMilestones: string[]
+  skipped: CsvUpdateSkippedRow[]
+}
+
+/** What to apply: the ticked tasks and new rows (by line). Left out: all of them. */
+export interface CsvUpdateApplyRequest {
+  taskIds?: string[]
+  newLines?: number[]
+}
+
+/** A task's fields as they were before an apply: sending these back undoes it. */
+export interface TaskValuesRestore {
+  id: string
+  values: UpdatePlanningWorkItemInput
+}
+
+export interface CsvUpdateResult {
+  /** The tasks changed, with the columns that changed. */
+  changed: { taskId: string; title: string; columns: string[] }[]
+  /** Puts every changed task back (one undo for all). */
+  undo: TaskValuesRestore[]
+  /** The import batch of the new tasks; null when there were none. */
+  batch: ImportBatch | null
 }
 
 export interface ProjectExportOptions {

@@ -3,7 +3,11 @@ import path from 'node:path'
 import { v4 as uuidv4 } from 'uuid'
 import type {
   CsvImportOptions,
+  CsvEncoding,
   CsvImportPreview,
+  CsvUpdateApplyRequest,
+  CsvUpdatePreview,
+  CsvUpdateResult,
   GithubImportPreview,
   GithubIssueQuery,
   ImportBatch,
@@ -15,14 +19,22 @@ import type {
   ImportUndoCheck,
   ImportUndoResult,
   PlanningActor,
+  PlanningWorkItem,
+  TaskValuesRestore,
   TrelloImportOptions,
   TrelloImportPreview,
   UpdateLibraryItemInput,
+  UpdatePlanningWorkItemInput,
   WatchedProject
 } from '@shared/nexus-api'
 import { LIBRARY_MAX_FILE_BYTES, type PlanningFieldValuesInput } from '@shared/nexus-api'
 import { parseFieldValueText } from '@shared/planning/custom-fields'
 import { analyzeCsv, decodeCsv } from '@shared/import/csv-import'
+import {
+  analyzeCsvUpdate,
+  type CsvUpdateAnalysis,
+  type CsvUpdateContext
+} from '@shared/import/csv-update'
 import {
   MAX_IMPORT_FILE_BYTES,
   type ImportKnownRecords,
@@ -745,6 +757,182 @@ export class ImportService {
     return { batch, projectId: batch.projectId, projectName, skipped, warnings }
   }
 
+  // ─── Edit in Excel (N2.8, N23) ────────────────────────────────────────────
+
+  /**
+   * Reads the file Edit in Excel wrote (or another the person picked) for
+   * Bring changes back. Excel holds a lock on a file it has open; when that
+   * stops the read, the person is told to close it.
+   */
+  readEditFile(filePath: string): ImportFileInfo {
+    let bytes: Uint8Array
+    try {
+      const stat = fs.statSync(filePath)
+      if (!stat.isFile()) throw new Error(t('errors:importService.chooseFile'))
+      if (stat.size > MAX_IMPORT_FILE_BYTES)
+        throw new Error(t('errors:importService.fileLargerThan50'))
+      bytes = new Uint8Array(fs.readFileSync(filePath))
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES')
+        throw new Refusal(t('errors:importService.closeInExcel'))
+      if (code === 'ENOENT') throw new Refusal(t('errors:importService.editFileGone'))
+      throw error
+    }
+    if (bytes.byteLength === 0) throw new Error(`${path.basename(filePath)} is empty`)
+    return this.hold({ fileName: path.basename(filePath), kind: 'csv', bytes })
+  }
+
+  /** What the matcher knows about a project: its live tasks, people, milestones and fields. */
+  private updateContext(projectId: string): CsvUpdateContext {
+    const project = this.requireProject(projectId)
+    const planning = this.deps.planning
+    return {
+      tasks: planning.listWorkItems(projectId),
+      lookup: (id) => {
+        try {
+          const item = planning.getWorkItem(id)
+          if (item.projectId !== projectId) return 'otherProject'
+          return 'archived'
+        } catch {
+          return null
+        }
+      },
+      people: new PeopleRepository(planning.database).list(true),
+      milestones: planning.listMilestones(projectId),
+      iterations: planning.iterations.list(projectId),
+      fields: planning.listFields(projectId),
+      columns: planning.columns.get(projectId),
+      estimateUnit: project.estimateUnit ?? 'points'
+    }
+  }
+
+  private analyzeUpdate(
+    projectId: string,
+    file: { text: string; encoding: CsvEncoding },
+    fileName: string
+  ) {
+    return analyzeCsvUpdate(
+      file,
+      fileName,
+      this.updateContext(projectId),
+      this.known(projectId),
+      this.deps.locale()
+    )
+  }
+
+  /** Bring changes back's preview of a held file: nothing is written. */
+  previewCsvUpdate(fileId: string, projectId: string): CsvUpdatePreview {
+    const file = this.held(fileId, 'csv')
+    return this.analyzeUpdate(projectId, decodeCsv(file.bytes!), file.fileName).preview
+  }
+
+  /** Applies a held file's changes (the ticked ones), then lets the file go. */
+  applyCsvUpdate(
+    fileId: string,
+    projectId: string,
+    request: CsvUpdateApplyRequest,
+    actor: PlanningActor
+  ): CsvUpdateResult {
+    const file = this.held(fileId, 'csv')
+    const analysis = this.analyzeUpdate(projectId, decodeCsv(file.bytes!), file.fileName)
+    const result = this.writeCsvUpdate(projectId, analysis, request, file.fileName, actor)
+    this.files.delete(fileId)
+    return result
+  }
+
+  /**
+   * `POST /import/csv` with `updateById` (N2.8): the same matching as Bring
+   * changes back. `dryRun` returns the preview and writes nothing.
+   */
+  updateCsvText(
+    projectId: string,
+    text: string,
+    fileName: string,
+    request: CsvUpdateApplyRequest,
+    dryRun: boolean,
+    actor: PlanningActor
+  ): CsvUpdatePreview | CsvUpdateResult {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('Send the CSV text as csv')
+    if (Buffer.byteLength(text, 'utf8') > MAX_IMPORT_FILE_BYTES)
+      throw new Error(t('errors:importService.csvLargerThan50'))
+    const analysis = this.analyzeUpdate(
+      projectId,
+      { text: text.replace(/^\ufeff/, ''), encoding: 'utf-8' },
+      fileName
+    )
+    if (dryRun) return analysis.preview
+    return this.writeCsvUpdate(projectId, analysis, request, fileName, actor)
+  }
+
+  /**
+   * One transaction: every ticked task through `updateWorkItem` (so
+   * activity, reminders, search and rules see each change), then the ticked
+   * new rows as an import batch. Returns the old values, for one undo.
+   */
+  private writeCsvUpdate(
+    projectId: string,
+    analysis: CsvUpdateAnalysis,
+    request: CsvUpdateApplyRequest,
+    fileName: string,
+    actor: PlanningActor
+  ): CsvUpdateResult {
+    const taskIds = Array.isArray(request?.taskIds) ? new Set(request.taskIds) : null
+    const newLines = Array.isArray(request?.newLines) ? new Set(request.newLines) : null
+    const updates = analysis.updates.filter((update) => !taskIds || taskIds.has(update.taskId))
+    const plan: ImportPlan = {
+      ...analysis.plan,
+      tasks: analysis.plan.tasks.filter((task) => !newLines || newLines.has(task.line))
+    }
+    if (updates.length === 0 && plan.tasks.length === 0)
+      throw new Refusal(t('errors:importService.nothingToBringBack'))
+    const planning = this.deps.planning
+    const batchId = plan.tasks.length > 0 ? uuidv4() : null
+    const undo = planning.runInTransaction(() => {
+      const restores = updates.map((update) => {
+        const before = planning.getWorkItem(update.taskId)
+        const values = previousValues(before, update.updates)
+        try {
+          planning.updateWorkItem(update.taskId, update.updates, actor)
+        } catch (error) {
+          throw new Error(
+            `${update.title}: ${error instanceof Error ? error.message : String(error)}`
+          )
+        }
+        return { id: update.taskId, values }
+      })
+      if (batchId) this.writePlan(projectId, plan, { id: batchId, source: 'csv', fileName }, actor)
+      return restores
+    })
+    return {
+      changed: updates.map(({ taskId, title, columns }) => ({ taskId, title, columns })),
+      undo,
+      batch: batchId ? this.batches.get(batchId)! : null
+    }
+  }
+
+  /** Bring changes back's undo: every task's old values back, in one transaction. */
+  restoreTaskValues(
+    projectId: string,
+    restores: TaskValuesRestore[],
+    actor: PlanningActor
+  ): number {
+    this.requireProject(projectId)
+    if (!Array.isArray(restores)) throw new Error('Send the values to put back')
+    const planning = this.deps.planning
+    return planning.runInTransaction(() => {
+      let count = 0
+      for (const restore of restores) {
+        const id = typeof restore?.id === 'string' ? restore.id : ''
+        const item = planning.getWorkItem(id)
+        if (item.projectId !== projectId) throw new Refusal('That task is in another project')
+        planning.updateWorkItem(id, restorableValues(restore.values), actor)
+        count += 1
+      }
+      return count
+    })
+  }
+
   // ─── History and undo ─────────────────────────────────────────────────────
 
   /** Every import into a registered project, newest first. */
@@ -850,6 +1038,51 @@ export class ImportService {
     if (!project) throw new Error('Project not found')
     return project
   }
+}
+
+/** The fields an Edit in Excel update may change, and so the ones its undo puts back. */
+const RESTORABLE_KEYS = [
+  'title',
+  'description',
+  'status',
+  'priority',
+  'assigneeId',
+  'startDate',
+  'targetDate',
+  'showFrom',
+  'someday',
+  'estimate',
+  'milestoneId',
+  'iterationId',
+  'labels',
+  'acceptanceCriteria',
+  'fieldValues'
+] as const satisfies readonly (keyof UpdatePlanningWorkItemInput)[]
+
+/** A task's values, before an update, for the fields the update changes. */
+function previousValues(
+  task: PlanningWorkItem,
+  updates: UpdatePlanningWorkItemInput
+): UpdatePlanningWorkItemInput {
+  const values: Record<string, unknown> = {}
+  for (const key of RESTORABLE_KEYS) {
+    if (!(key in updates)) continue
+    if (key === 'fieldValues') {
+      values.fieldValues = Object.fromEntries(
+        Object.keys(updates.fieldValues ?? {}).map((id) => [id, task.fieldValues?.[id] ?? null])
+      )
+    } else values[key] = task[key] ?? null
+  }
+  return values as UpdatePlanningWorkItemInput
+}
+
+/** Only the fields an update may change come back through an undo. */
+function restorableValues(values: unknown): UpdatePlanningWorkItemInput {
+  if (!values || typeof values !== 'object') throw new Error('Send the values to put back')
+  const result: Record<string, unknown> = {}
+  for (const key of RESTORABLE_KEYS)
+    if (key in values) result[key] = (values as Record<string, unknown>)[key]
+  return result as UpdatePlanningWorkItemInput
 }
 
 function parseJson(bytes: Uint8Array): unknown {

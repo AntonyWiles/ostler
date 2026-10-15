@@ -59,6 +59,12 @@ export function buildTasksCsv(
   const totals = planning.time.totals(project.id)
   // Export all tasks carries the time logged once the project has any (R2.3).
   if (!Array.isArray(request?.columns) && Object.keys(totals).length > 0) columns.push('timeLogged')
+  // Edit in Excel (N2.8): the ID column first, so Bring changes back can match rows.
+  if (request?.withIds === true) {
+    const at = columns.indexOf('id')
+    if (at >= 0) columns.splice(at, 1)
+    columns.unshift('id')
+  }
   if (columns.length === 0) throw new Error('Choose at least one column to export')
 
   const people = peopleNames(planning)

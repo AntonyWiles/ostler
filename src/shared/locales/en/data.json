@@ -347,5 +347,20 @@
     "oneAssignee": "A task has one assignee: {{person}}",
     "open": "Open",
     "closed": "Closed"
+  },
+  "editInExcel": {
+    "notDate": "\"{{text}}\" is not a date",
+    "notFieldValue": "\"{{text}}\" is not a value for {{name}}",
+    "titleEmpty": "A task needs a title",
+    "tooLong": "Longer than a task takes",
+    "noSuchStatus": "\"{{text}}\" is not one of the project's statuses",
+    "noSuchPriority": "\"{{text}}\" is not a priority",
+    "noSuchPerson": "Nobody called \"{{text}}\" (a changed row never adds a person)",
+    "noSuchMilestone": "No milestone called \"{{text}}\" (a changed row never adds one)",
+    "noSuchIteration": "No iteration called \"{{text}}\"",
+    "notYesNo": "\"{{text}}\" is not Yes or No",
+    "notEstimate": "\"{{text}}\" is not an estimate",
+    "startAfterDue": "The start would be after the due date",
+    "cannotImport": "This row cannot become a task"
   }
 }
