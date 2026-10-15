@@ -2327,7 +2327,9 @@ test('prints my week to a PDF from Home', async () => {
   try {
     await window.getByRole('button', { name: 'Home options' }).click()
     await window.getByRole('menuitem', { name: 'Save my week as PDF' }).click()
-    await expect(window.getByText('Saved your week as a PDF')).toBeVisible({ timeout: 30_000 })
+    await expect(window.getByText('Saved your week as a PDF', { exact: true })).toBeVisible({
+      timeout: 30_000
+    })
     const pdf = fs.readFileSync(pdfPath)
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     expect(pdf.length).toBeGreaterThan(1000)

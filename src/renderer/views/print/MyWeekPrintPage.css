@@ -82,3 +82,7 @@
   height: var(--space-600);
   border-bottom: var(--border-width) solid var(--color-border-strong);
 }
+
+.my-week__empty td {
+  border-bottom: 0;
+}
