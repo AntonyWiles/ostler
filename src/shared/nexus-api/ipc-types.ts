@@ -6,6 +6,7 @@ import type {
   UpdatePlanningRuleInput
 } from './rule-types'
 import type { AgentRunChoice } from '../agent-model'
+import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
 import type { ResolvedSetup } from '../workspace-setup'
 import type {
   AIConnectionDraft,
@@ -130,6 +131,7 @@ import type {
   AssignedTask,
   AssignedTasksQuery,
   WorkloadTasksQuery,
+  RescheduleQuery,
   NavigateRequest,
   NeedsYouEntry,
   PlanningRecurrence,
@@ -431,6 +433,8 @@ export const IPC_CHANNELS = {
   GET_MY_WORK: 'nexus:get-my-work',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
   GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
+  PREVIEW_RESCHEDULE: 'nexus:preview-reschedule',
+  APPLY_RESCHEDULE: 'nexus:apply-reschedule',
   GET_NEEDS_YOU: 'nexus:get-needs-you',
   GET_GETTING_STARTED: 'nexus:get-getting-started',
   RECORD_GETTING_STARTED: 'nexus:record-getting-started',
@@ -1168,6 +1172,13 @@ export interface NexusAPI {
   getAssignedTasks(query: AssignedTasksQuery): Promise<Result<AssignedTask[]>>
   /** Workload (R3.2): every unfinished task that can count in the weeks shown, in one call. */
   getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
+  /** Reschedule (N1.3): the new dates for overdue tasks, changing nothing. */
+  previewReschedule(query: RescheduleQuery): Promise<Result<ReschedulePlan>>
+  /**
+   * Applies a plan's changes in one transaction; a task whose dates changed
+   * since the preview is skipped. Undo sends `undoChanges(result.changed)`.
+   */
+  applyReschedule(changes: RescheduleChange[]): Promise<Result<RescheduleResult>>
   /** Blocked tasks, and while agents are on, their questions and reviews. */
   getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
   /** Home's getting-started checklist (P8.1), worked out from real state in main. */

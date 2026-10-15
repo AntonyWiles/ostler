@@ -89,6 +89,23 @@ export interface WorkloadTasksQuery {
   through: string
 }
 
+/**
+ * What Reschedule plans (N1.3, `previewReschedule`): the overdue tasks named,
+ * or, when none are, the person's overdue tasks as Home's Today counts them.
+ */
+export interface RescheduleQuery {
+  /** The renderer's local date, `YYYY-MM-DD`. */
+  today: string
+  mode: 'today' | 'tomorrow' | 'date' | 'spread'
+  /** The day for `date`. */
+  date?: string
+  /** Working days for `spread`, 1 to 30; 5 by default. */
+  days?: number
+  workItemIds?: string[]
+  /** Whose capacity and working days count; Me when left out. */
+  personId?: string | null
+}
+
 export type NeedsYouKind = 'blocked' | 'question' | 'review'
 
 /** Something waiting for the person (`getNeedsYou`). */

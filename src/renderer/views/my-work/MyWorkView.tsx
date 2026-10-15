@@ -62,7 +62,8 @@ import {
   type MenuEntry,
   type RowComparer
 } from '../../ui'
-import { ListTodo, X } from '../../ui/icons'
+import { CalendarClock, ListTodo, X } from '../../ui/icons'
+import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
 import { AssigneeField, PersonAvatar } from '../planning/AssigneeField'
 import { DateEditor, EditableCell, dateText, muted } from '../planning/list/ListCells'
 import { readMyWorkSettings, writeMyWorkSettings, type MyWorkSettings } from './my-work-settings'
@@ -149,6 +150,7 @@ export function MyWorkView() {
   const [focusRowId, setFocusRowId] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [milestones, setMilestones] = useState<PlanningMilestone[]>([])
+  const [rescheduling, setRescheduling] = useState<string[] | null>(null)
 
   const update = (next: Partial<MyWorkSettings>) =>
     setSettings((current) => {
@@ -498,6 +500,32 @@ export function MyWorkView() {
         ]
       : []
     if (shut) return head
+    // The overdue group offers Reschedule (N1.3) for its unfinished tasks.
+    const overdueIds =
+      settings.groupBy === 'due' && group.key === 'overdue'
+        ? group.tasks.filter((task) => task.status !== 'done').map((task) => task.id)
+        : []
+    const reschedule: DataTableEntry<AssignedTask>[] =
+      overdueIds.length > 0
+        ? [
+            {
+              kind: 'extra',
+              id: 'reschedule-overdue',
+              onActivate: () => setRescheduling(overdueIds),
+              render: () => (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={CalendarClock}
+                  tabIndex={-1}
+                  onClick={() => setRescheduling(overdueIds)}
+                >
+                  {t('views:reschedule.openOverdue')}
+                </Button>
+              )
+            }
+          ]
+        : []
     return [
       ...head,
       ...sortRows(group.tasks, settings.sort, comparers).map((task) => ({
@@ -505,7 +533,8 @@ export function MyWorkView() {
         id: task.id,
         row: task,
         label: task.title
-      }))
+      })),
+      ...reschedule
     ]
   })
 
@@ -713,6 +742,13 @@ export function MyWorkView() {
           {body}
         </div>
       </div>
+      <RescheduleDialog
+        open={rescheduling !== null}
+        onClose={() => setRescheduling(null)}
+        workItemIds={rescheduling ?? undefined}
+        personId={personId}
+        onChanged={() => void work.reload()}
+      />
     </div>
   )
 }
