@@ -47,10 +47,19 @@ export function MyDaySection({
   )
 
   const setDone = async (task: MyDayTask, done: boolean) => {
+    // The tick shows at once; the reload brings the saved status (or puts it back).
+    setOrder((current) =>
+      current.map((entry) =>
+        entry.id === task.id ? { ...entry, status: done ? 'done' : 'ready' } : entry
+      )
+    )
     const result = await window.nexusAPI.updatePlanningWorkItem(task.id, {
       status: done ? 'done' : 'ready'
     })
-    if (!result.ok) return failed(result.error)
+    if (!result.ok) {
+      setOrder(tasks)
+      return failed(result.error)
+    }
     noticeRepeat(result.value)
     onChanged()
   }

@@ -285,3 +285,13 @@
   align-items: center;
   gap: var(--space-200);
 }
+
+@media (width < 1000px) {
+  .nexus-my-day__task {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .nexus-my-day__task .nexus-home-task__meta {
+    grid-column: 3;
+  }
+}
