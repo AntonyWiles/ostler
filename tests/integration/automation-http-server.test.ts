@@ -869,6 +869,58 @@ describe('automation-http-server.ts planning routes', () => {
     expect(emptyList.value).toEqual([])
   })
 
+  it('reads, adds, moves and removes My day entries for its own project only (N1.4)', async () => {
+    const human = { kind: 'human' as const }
+    const a = planning.createWorkItem(project.id, { title: 'A' }, human)
+    const b = planning.createWorkItem(project.id, { title: 'B', someday: true }, human)
+    const other = planning.createWorkItem('other-project', { title: 'Theirs' }, human)
+    planning.database
+      .prepare(
+        "INSERT INTO my_day_entries (day, work_item_id, project_id, order_key, added_at) VALUES ('2026-10-16', ?, 'other-project', 'A', 1)"
+      )
+      .run(other.id)
+    const base = `/automation/${project.id}/my-day`
+    const titles = async () =>
+      (
+        await json<{ value: { title: string }[] }>(await call('GET', `${base}?date=2026-10-16`))
+      ).value.map((task) => task.title)
+
+    const added = await json<{ value: { broughtBack: string | null; already: boolean } }>(
+      await call('POST', base, { workItemId: a.id, date: '2026-10-16' })
+    )
+    expect(added.value).toMatchObject({ broughtBack: null, already: false })
+    const back = await json<{ value: { broughtBack: string | null } }>(
+      await call('POST', base, { workItemId: b.id, date: '2026-10-16', beforeId: a.id })
+    )
+    expect(back.value.broughtBack).toBe('someday')
+    expect(planning.getWorkItem(b.id).someday).toBe(false)
+    expect(await titles()).toEqual(['B', 'A'])
+
+    await call('POST', base, { workItemId: b.id, date: '2026-10-16', afterId: a.id, move: true })
+    expect(await titles()).toEqual(['A', 'B'])
+
+    // Another project's task and entries are out of reach.
+    expect(
+      (await call('POST', base, { workItemId: other.id, date: '2026-10-16' })).status
+    ).toBeGreaterThanOrEqual(400)
+    expect(
+      (
+        await json<{ value: { removed: boolean } }>(
+          await call('DELETE', `${base}/${other.id}?date=2026-10-16`)
+        )
+      ).value.removed
+    ).toBe(false)
+
+    const removed = await json<{ value: { removed: boolean } }>(
+      await call('DELETE', `${base}/${a.id}?date=2026-10-16`)
+    )
+    expect(removed.value.removed).toBe(true)
+    expect(await titles()).toEqual(['B'])
+    expect(planning.database.prepare('SELECT COUNT(*) AS n FROM my_day_entries').get()).toEqual({
+      n: 2
+    })
+  })
+
   it('rejects a blocker report for a work item that belongs to another project', async () => {
     const other = planning.createWorkItem(
       'other-project',

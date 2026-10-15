@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { HomeTask, NeedsYouEntry, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  HomeTask,
+  MyDayLeftOver,
+  NeedsYouEntry,
+  PlanningWorkItemStatus
+} from '@shared/nexus-api'
+import { withoutMyDay } from '@shared/planning/my-day'
 import { daysFromToday, formatIsoDate, formatIsoDateShort } from '@shared/dates'
 import { taskStatusLabel } from '@shared/task-labels'
 import { visibleStatuses } from '@shared/board-columns'
@@ -21,6 +27,7 @@ import {
   Button,
   EmptyState,
   IconButton,
+  InlineAlert,
   Menu,
   STATUS_ICONS,
   Section,
@@ -34,10 +41,16 @@ import {
   FileDown,
   FolderKanban,
   History,
+  ListPlus,
   Plus,
-  Printer
+  Printer,
+  Sunrise
 } from '../../ui/icons'
 import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
+import { PlanMyDayDialog } from '../../components/my-day/PlanMyDayDialog'
+import { useAddToMyDay } from '../../hooks/useMyDay'
+import { MyDaySection } from './MyDaySection'
+import { listDayName } from './my-day-text'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
 import { GettingStartedCard } from './GettingStartedCard'
@@ -62,6 +75,7 @@ export function HomeView() {
   const openSampleProject = useOpenSampleProject()
   const [creatingProject, setCreatingProject] = useState(false)
   const [rescheduling, setRescheduling] = useState(false)
+  const [planning, setPlanning] = useState(false)
   const people = usePeople()
   const today = useToday()
   const printMyWeek = usePrintMyWeek()
@@ -69,6 +83,13 @@ export function HomeView() {
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   const name = people.me?.name.split(/\s+/)[0]
   const hasOverdue = work.value?.today.some((task) => task.reason === 'overdue') ?? false
+  const myDay = work.value?.myDay ?? []
+  const myDayIds = new Set(myDay.map((task) => task.id))
+  const planButton = (
+    <Button size="sm" icon={Sunrise} onClick={() => setPlanning(true)}>
+      {myDay.length > 0 ? t('views:myDay.replan') : t('views:myDay.plan')}
+    </Button>
+  )
   // Read once, when Home opens: the span to brief, or none (N1.6).
   const [briefing, setBriefing] = useState<{ since: number; away: boolean } | null>(() => {
     const since = openHome(Date.now())
@@ -153,11 +174,30 @@ export function HomeView() {
           <GettingStartedCard />
           <QuickAddForm />
 
+          {work.value?.leftOver && (
+            <LeftOverNotice
+              leftOver={work.value.leftOver}
+              today={today}
+              onChanged={() => void work.reload()}
+            />
+          )}
+
+          {myDay.length > 0 && (
+            <Section
+              title={t('views:myDay.title')}
+              description={t('views:myDay.description')}
+              actions={planButton}
+            >
+              <MyDaySection tasks={myDay} today={today} onChanged={() => void work.reload()} />
+            </Section>
+          )}
+
           <div className="nexus-home-columns">
             <Section
               title={t('views:homeView.today')}
               actions={
                 <>
+                  {myDay.length === 0 && planButton}
                   {hasOverdue && (
                     <Button size="sm" icon={CalendarClock} onClick={() => setRescheduling(true)}>
                       {t('views:reschedule.open')}
@@ -172,7 +212,11 @@ export function HomeView() {
               ) : work.value.today.length === 0 ? (
                 <p className="nexus-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
               ) : (
-                <TaskRows tasks={work.value.today} onChanged={() => void work.reload()} />
+                <TaskRows
+                  tasks={withoutMyDay(work.value.today, myDay)}
+                  myDayIds={myDayIds}
+                  onChanged={() => void work.reload()}
+                />
               )}
             </Section>
 
@@ -188,7 +232,11 @@ export function HomeView() {
                 work.value.upcoming.map((day) => (
                   <section key={day.date} className="nexus-home-day" aria-label={dayName(day.date)}>
                     <h3>{dayName(day.date)}</h3>
-                    <TaskRows tasks={day.tasks} onChanged={() => void work.reload()} />
+                    <TaskRows
+                      tasks={day.tasks}
+                      myDayIds={myDayIds}
+                      onChanged={() => void work.reload()}
+                    />
                   </section>
                 ))
               )}
@@ -210,6 +258,12 @@ export function HomeView() {
           </Section>
         </>
       )}
+      <PlanMyDayDialog
+        open={planning}
+        onClose={() => setPlanning(false)}
+        today={today}
+        onChanged={() => void work.reload()}
+      />
       <RescheduleDialog
         open={rescheduling}
         onClose={() => setRescheduling(false)}
@@ -283,7 +337,16 @@ const REASON_TEXT: Record<NonNullable<HomeTask['reason']>, string> = {
 }
 
 /** Task rows: status (changed in place), title, project, due and assignee. */
-function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => void }) {
+function TaskRows({
+  tasks,
+  myDayIds,
+  onChanged
+}: {
+  tasks: HomeTask[]
+  myDayIds: ReadonlySet<string>
+  onChanged: () => void
+}) {
+  const addToMyDay = useAddToMyDay(onChanged)
   const people = usePeople()
   const { byProject } = useAllProjectColumns()
   const { toast } = useToast()
@@ -374,10 +437,83 @@ function TaskRows({ tasks, onChanged }: { tasks: HomeTask[]; onChanged: () => vo
               ) : (
                 <span className="nexus-home-task__nobody">{t('views:homeView.unassigned')}</span>
               )}
+              {!myDayIds.has(task.id) && (
+                <IconButton
+                  size="sm"
+                  icon={ListPlus}
+                  label={t('views:myDay.add')}
+                  onClick={() => void addToMyDay(task)}
+                />
+              )}
             </span>
           </li>
         )
       })}
     </ul>
+  )
+}
+
+/**
+ * The next morning (N1.4): the unfinished tasks of the last day that had a
+ * list, offered again. Nothing moves until the person chooses.
+ */
+function LeftOverNotice({
+  leftOver,
+  today,
+  onChanged
+}: {
+  leftOver: MyDayLeftOver
+  today: string
+  onChanged: () => void
+}) {
+  const { toast, toastUndo } = useToast()
+  const [busy, setBusy] = useState(false)
+  const count = leftOver.tasks.length
+
+  const addToToday = async () => {
+    setBusy(true)
+    const added: string[] = []
+    for (const task of leftOver.tasks) {
+      const result = await window.nexusAPI.addToMyDay(task.id, { date: today })
+      if (result.ok && !result.value.already) added.push(task.id)
+    }
+    setBusy(false)
+    onChanged()
+    toastUndo(t('views:myDay.addedToToday', { count: added.length }), async () => {
+      for (const id of added) await window.nexusAPI.removeFromMyDay(id, today)
+      onChanged()
+    })
+  }
+
+  const letGo = async () => {
+    setBusy(true)
+    const result = await window.nexusAPI.letGoMyDay(
+      leftOver.date,
+      leftOver.tasks.map((task) => task.id)
+    )
+    setBusy(false)
+    if (!result.ok) {
+      toast({ title: t('views:myDay.couldntChange'), body: result.error, tone: 'danger' })
+      return
+    }
+    onChanged()
+    toast({ title: t('views:myDay.letGoDone', { count }) })
+  }
+
+  return (
+    <InlineAlert
+      tone="info"
+      title={t('views:myDay.leftOver', { count, day: listDayName(leftOver.date, today) })}
+    >
+      <div className="nexus-my-day-left">
+        <span>{t('views:myDay.leftOverHint')}</span>
+        <Button size="sm" variant="primary" disabled={busy} onClick={() => void addToToday()}>
+          {t('views:myDay.addToToday')}
+        </Button>
+        <Button size="sm" disabled={busy} onClick={() => void letGo()}>
+          {t('views:myDay.letGo')}
+        </Button>
+      </div>
+    </InlineAlert>
   )
 }

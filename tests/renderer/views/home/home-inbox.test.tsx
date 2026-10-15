@@ -221,7 +221,9 @@ describe('HomeView', () => {
           }
         ]
       }
-    ]
+    ],
+    myDay: [],
+    leftOver: null
   }
 
   it('shows Today and Upcoming by day, and changes a status in place', async () => {
@@ -255,7 +257,10 @@ describe('HomeView', () => {
 
   it('teaches with empty states', async () => {
     installNexusApi({
-      getMyWork: async () => ({ ok: true, value: { today: [], upcoming: [] } }),
+      getMyWork: async () => ({
+        ok: true,
+        value: { today: [], upcoming: [], myDay: [], leftOver: null }
+      }),
       getNeedsYou: async () => ({ ok: true, value: [] }),
       getPlanningLabels: async () => ({ ok: true, value: [] })
     })
@@ -263,5 +268,40 @@ describe('HomeView', () => {
     expect(
       await screen.findByText('Nothing due today. Tasks with due dates show up here.')
     ).toBeInTheDocument()
+  })
+
+  it('shows My day first, keeps its tasks out of Today, and offers what was left (N1.4)', async () => {
+    const [footer] = work.today
+    const left = {
+      ...footer,
+      id: 't9',
+      title: 'Paint the fence',
+      estimate: null,
+      estimateUnit: 'hours' as const
+    }
+    const letGoMyDay = vi.fn(async () => ({ ok: true as const, value: 1 }))
+    installNexusApi({
+      getMyWork: async () => ({
+        ok: true,
+        value: {
+          ...work,
+          myDay: [{ ...footer, estimate: 1, estimateUnit: 'hours' }],
+          leftOver: { date: shiftIsoDate(today, -1), tasks: [left] }
+        }
+      }),
+      getNeedsYou: async () => ({ ok: true, value: [] }),
+      getPlanningLabels: async () => ({ ok: true, value: [] }),
+      letGoMyDay
+    })
+    renderAt(<HomeView />)
+    const myDay = await screen.findByRole('list', { name: 'My day tasks' })
+    expect(within(myDay).getByRole('link', { name: 'Fix the footer' })).toBeInTheDocument()
+    // Only once on Home: Today leaves it out.
+    expect(screen.getAllByRole('link', { name: 'Fix the footer' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Change my day' })).toBeInTheDocument()
+
+    expect(screen.getByText(/1 unfinished from/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Let them go' }))
+    await waitFor(() => expect(letGoMyDay).toHaveBeenCalledWith(shiftIsoDate(today, -1), ['t9']))
   })
 })

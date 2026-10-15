@@ -251,3 +251,47 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* My day (N1.4): a grip, the done tick, the title and its details. Done reads as words too. */
+.nexus-my-day__task {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  cursor: grab;
+}
+
+.nexus-my-day__grip {
+  color: var(--color-text-muted);
+}
+
+.nexus-my-day__task.is-done .nexus-home-task__title {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+
+.nexus-my-day__task.is-dragging {
+  opacity: 0.5;
+}
+
+.nexus-my-day__task.is-drop-before {
+  box-shadow: inset 0 var(--space-050) 0 var(--color-accent);
+}
+
+.nexus-my-day__task.is-drop-after {
+  box-shadow: inset 0 calc(var(--space-050) * -1) 0 var(--color-accent);
+}
+
+.nexus-my-day-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-200);
+}
+
+@media (width < 1000px) {
+  .nexus-my-day__task {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .nexus-my-day__task .nexus-home-task__meta {
+    grid-column: 3;
+  }
+}

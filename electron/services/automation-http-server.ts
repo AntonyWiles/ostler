@@ -82,6 +82,7 @@ import {
   MAX_FIND_REPLACE_MATCHES,
   findReplaceQuery
 } from './find-replace-service'
+import { MyDayService, myDayPlacement } from './my-day-service'
 import { dayRange } from '@shared/time/timesheet'
 import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
@@ -881,6 +882,34 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       '{ ok: true, value: { changed: Array<{ id, fromDue, toDue, fromStart, toStart }>, skipped: Array<{ id, title, reason: "changed" | "missing" }> } }',
     exampleBody: { mode: 'tomorrow' }
+  },
+  {
+    method: 'GET',
+    path: '/my-day',
+    description:
+      "List this project's tasks in the person's My day for a date, in their order: the short list they picked to work on that day with Plan my day. My day is personal and spans projects; this token sees only this project's entries. Done tasks stay in the list until the day ends; archived, deleted (in the bin), Won't do and hidden (Someday, or shown from a later date) tasks are left out. date (YYYY-MM-DD, the person's local date) defaults to the computer's local date.",
+    request: 'Query: date?: YYYY-MM-DD',
+    response:
+      '{ ok: true, value: Array<{ id, projectId, projectName, projectColor, title, status, priority, targetDate, assigneeId, linked, estimate, estimateUnit }> }'
+  },
+  {
+    method: 'POST',
+    path: '/my-day',
+    description:
+      "Add a task of this project to My day for a date, as Add to My day does in the app: at the end, or before or after another of this project's tasks already in that day's list. A task is in a day's list at most once: adding it again changes nothing (already: true). To move a task already there, send beforeId or afterId with move: true. A hidden task (in Someday, or shown from a later date) is brought back first, through the same update as PATCH /work-items/:workItemId, and broughtBack says which. Moving a task in My day never changes its place in the project's manual order. date defaults to the computer's local date.",
+    request:
+      'JSON body: { workItemId: string, date?: "YYYY-MM-DD", beforeId?: string, afterId?: string (not both), move?: boolean }',
+    response:
+      '{ ok: true, value: { workItemId, date, broughtBack: "someday" | "later" | null, already: boolean } }',
+    exampleBody: { workItemId: '<work-item-id>', date: '2026-10-16' }
+  },
+  {
+    method: 'DELETE',
+    path: '/my-day/:workItemId',
+    description:
+      "Take a task of this project out of My day for a date. The task itself does not change. removed is false when it was not in that day's list. date defaults to the computer's local date.",
+    request: 'Query: date?: YYYY-MM-DD',
+    response: '{ ok: true, value: { removed: boolean } }'
   },
   {
     method: 'POST',
@@ -2002,6 +2031,9 @@ export class AutomationHttpServer {
         if (req.method !== 'POST')
           return respondJson(res, 404, { ok: false, error: 'Unknown route' })
         return this.handleFindReplace(res, project, id, body)
+      }
+      if (resource === 'my-day' && !action) {
+        return this.handleMyDay(req, res, project, id, body)
       }
       if (resource === 'templates') {
         return await this.handleTemplates(req, res, project, parts, body)
@@ -3789,6 +3821,59 @@ export class AutomationHttpServer {
     )
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * My day (N1.4): the same service the app's Plan my day and Add to My day
+   * use, kept to this token's project.
+   */
+  private handleMyDay(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    workItemId: string | undefined,
+    body: Record<string, unknown>
+  ): void {
+    if (!this.planning) throw new Error('Planning API unavailable')
+    const myDay = new MyDayService({
+      db: this.planning.database,
+      planning: this.planning,
+      getProjects: this.getProjects
+    })
+    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    const queryDate = params.get('date') ?? todayIsoDate()
+    if (req.method === 'GET' && !workItemId) {
+      return respondJson(res, 200, { ok: true, value: myDay.list(queryDate, project.id) })
+    }
+    if (req.method === 'POST' && !workItemId) {
+      if (typeof body.workItemId !== 'string' || !body.workItemId)
+        throw new Refusal('Send workItemId')
+      if (body.move !== undefined && typeof body.move !== 'boolean')
+        throw new Refusal('move must be true or false')
+      const placement = myDayPlacement({ ...body, date: body.date ?? todayIsoDate() })
+      if (body.move === true) {
+        myDay.move(body.workItemId, placement, project.id)
+        this.recordMutation(project, '/my-day', 'automation-api my day move')
+        return respondJson(res, 200, {
+          ok: true,
+          value: {
+            workItemId: body.workItemId,
+            date: placement.date,
+            broughtBack: null,
+            already: true
+          }
+        })
+      }
+      const value = myDay.add(body.workItemId, placement, AUTOMATION_ACTOR, project.id)
+      this.recordMutation(project, '/my-day', 'automation-api my day add')
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method === 'DELETE' && workItemId) {
+      const removed = myDay.remove(workItemId, queryDate, project.id)
+      this.recordMutation(project, '/my-day', 'automation-api my day remove')
+      return respondJson(res, 200, { ok: true, value: { removed } })
+    }
+    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
   }
 
   recordMutation(project: WatchedProject, route: string, summary: string): void {

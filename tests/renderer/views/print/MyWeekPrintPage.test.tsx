@@ -59,7 +59,9 @@ const work: MyWork = {
         task('sat', { title: 'Book the hall', priority: 'critical', targetDate: '2026-10-17' })
       ]
     }
-  ]
+  ],
+  myDay: [],
+  leftOver: null
 }
 
 const milestone = (id: string, projectId: string, targetDate: string, status = 'planned') =>

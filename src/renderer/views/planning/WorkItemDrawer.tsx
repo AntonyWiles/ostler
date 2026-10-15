@@ -25,6 +25,7 @@ import {
   Icon,
   LayoutTemplate,
   Lightbulb,
+  ListPlus,
   Plus,
   Sparkles,
   Trash2,
@@ -262,6 +263,17 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
             disabled: ws.busy,
             onSelect: () => setSavingTemplate(true)
           },
+          // My day (N1.4): picked for today, with undo in its toast.
+          ...(!item.archivedAt && !item.deletedAt
+            ? [
+                {
+                  label: t('views:myDay.add'),
+                  icon: ListPlus,
+                  hint: t('views:myDay.addHint'),
+                  onSelect: () => void ws.addToMyDay(item)
+                }
+              ]
+            : []),
           // Someday (N1.1a); Bring back is also in the banner above the fields.
           item.someday
             ? {

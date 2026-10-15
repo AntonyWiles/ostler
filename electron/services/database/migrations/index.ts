@@ -25,6 +25,7 @@ import { rules } from './0018-rules'
 import { wontDo } from './0019-wont-do'
 import { showFromAndSomeday } from './0020-show-from-and-someday'
 import { taskTemplates } from './0021-task-templates'
+import { myDay } from './0022-my-day'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -51,7 +52,8 @@ export const MIGRATIONS: readonly Migration[] = [
   rules,
   wontDo,
   showFromAndSomeday,
-  taskTemplates
+  taskTemplates,
+  myDay
 ]
 
 /** The schema version this build writes. */

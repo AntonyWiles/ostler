@@ -21,6 +21,50 @@ export interface HomeTask {
   linked: boolean
   /** Why it is in Today. Absent in Upcoming. */
   reason?: 'overdue' | 'today' | 'new-today' | 'in-progress'
+  /** In the project's `estimateUnit`, or null (N1.4: Plan my day's total). */
+  estimate?: number | null
+  estimateUnit?: EstimateUnit
+}
+
+/** A task in My day (N1.4), with its estimate for the day's total. */
+export interface MyDayTask extends HomeTask {
+  estimate: number | null
+  estimateUnit: EstimateUnit
+}
+
+/** The next morning's offer (N1.4): the unfinished tasks of the last day that had a list. */
+export interface MyDayLeftOver {
+  /** That day, `YYYY-MM-DD`: yesterday, or an earlier day when there was no list since. */
+  date: string
+  tasks: MyDayTask[]
+}
+
+/** What Plan my day offers to pick from (`getPlanMyDay`, N1.4). */
+export interface PlanMyDayCandidates {
+  /** Today's list as it is, in order; empty before the day is planned. */
+  myDay: MyDayTask[]
+  leftOver: MyDayLeftOver | null
+  /** Today's automatic list (`getMyWork`'s Today), with estimates. */
+  today: MyDayTask[]
+  /** Open high and critical tasks assigned to Me with no due date, a short list. */
+  highPriority: MyDayTask[]
+}
+
+/** Where to put a task in a day's list: at the end, or before or after another entry. */
+export interface MyDayPlacement {
+  /** The person's local date, `YYYY-MM-DD`. */
+  date: string
+  beforeId?: string | null
+  afterId?: string | null
+}
+
+/** What adding to My day did, and whether the task was brought back first (N1.1a). */
+export interface MyDayAddResult {
+  workItemId: string
+  date: string
+  broughtBack: 'someday' | 'later' | null
+  /** It was already in the day's list; nothing changed. */
+  already: boolean
 }
 
 /** How many days Upcoming covers, after today (Home and Print my week). */
@@ -40,6 +84,10 @@ export interface HomeDay {
 export interface MyWork {
   today: HomeTask[]
   upcoming: HomeDay[]
+  /** Today's My day (N1.4), in the person's order; empty when the day is not planned. */
+  myDay: MyDayTask[]
+  /** The unfinished tasks of the last day that had a list, until the person chooses. */
+  leftOver: MyDayLeftOver | null
 }
 
 /**

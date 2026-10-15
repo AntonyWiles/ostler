@@ -7,7 +7,8 @@ import { usePeople } from '../../context/PeopleContext'
 import { useFeatures } from '../../navigation/features'
 import { TasksFromTextButton } from '../tasks-from-text/TasksFromTextDialog'
 import { taskPath } from '../../navigation/paths'
-import { Button, Chip, Select, TextField, useToast } from '../../ui'
+import { Button, Checkbox, Chip, Select, TextField, useToast } from '../../ui'
+import { useAddToMyDay } from '../../hooks/useMyDay'
 import { Plus } from '../../ui/icons'
 import { TaskTemplateSelect } from '../../task-templates/TaskTemplateSelect'
 import { droppedText, useTaskTemplates } from '../../task-templates/useTaskTemplates'
@@ -93,6 +94,9 @@ export function QuickAddForm({
   const [labels, setLabels] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Add to My day (N1.4): kept ticked for the next task, until unticked.
+  const [forMyDay, setForMyDay] = useState(false)
+  const addToMyDay = useAddToMyDay()
 
   // A project chosen before the list had loaded, or one that went away.
   useEffect(() => {
@@ -194,6 +198,7 @@ export function QuickAddForm({
         onClick: () => navigate(taskPath(task.projectId, task.id))
       }
     })
+    if (forMyDay) await addToMyDay(task)
     setText('')
     setIgnored([])
     setTemplateId('')
@@ -248,6 +253,12 @@ export function QuickAddForm({
           onChange={setTemplateId}
           hideLabel
           className="quick-add__template"
+        />
+        <Checkbox
+          label={t('views:myDay.quickAdd')}
+          className="quick-add__my-day"
+          checked={forMyDay}
+          onChange={(event) => setForMyDay(event.target.checked)}
         />
         <Button type="submit" variant="primary" icon={Plus} loading={busy} disabled={busy}>
           {t('tasks:quickAddForm.addTask')}

@@ -4,18 +4,21 @@ import type {
   AssignedTasksQuery,
   WorkloadTasksQuery,
   HomeDay,
-  HomeTask,
+  MyDayTask,
   MyWork,
   NeedsYouEntry,
+  PlanMyDayCandidates,
   PlanningPriority,
-  PlanningWorkItemStatus,
   WatchedProject
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
 import { UPCOMING_DAYS } from '@shared/nexus-api'
-import { matchesFilter, type FilterableTask, type TaskFilter } from '@shared/task-filter'
+import { matchesFilter, type TaskFilter } from '@shared/task-filter'
 import { isNewToday } from '@shared/planning/show-from'
+import { MY_DAY_HIGH_PRIORITY_LIMIT } from '@shared/planning/my-day'
 import { queryAssignedTasks, queryWorkloadTasks } from './assigned-tasks'
+import { filterable, homeTaskColumns, toHomeTask, type HomeTaskRow } from './home-task-row'
+import { queryLeftOver, queryMyDay } from './my-day-service'
 
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
@@ -32,24 +35,6 @@ export interface HomeServiceDependencies {
   agentsOn(): boolean
   /** The harness's questions and reviews for a project with a folder, or null. */
   agentAttention(project: WatchedProject): AgentAttention | null
-}
-
-interface HomeTaskRow {
-  id: string
-  project_id: string
-  title: string
-  status: PlanningWorkItemStatus
-  priority: PlanningPriority
-  target_date: string | null
-  start_date: string | null
-  assignee_id: string | null
-  milestone_id: string | null
-  estimate: number | null
-  created_at: number
-  updated_at: number
-  linked_harness_task_id: string | null
-  show_from: string | null
-  someday: number
 }
 
 /**
@@ -82,29 +67,6 @@ export const HOME_UPCOMING_FILTER: TaskFilter = {
   ]
 }
 
-/** Only the columns Home's filters read; the rest are empty. */
-function filterable(row: HomeTaskRow): FilterableTask {
-  return {
-    id: row.id,
-    title: row.title,
-    description: '',
-    status: row.status,
-    priority: row.priority,
-    labels: [],
-    acceptanceCriteria: [],
-    checkedCriteria: [],
-    milestoneId: row.milestone_id,
-    targetDate: row.target_date,
-    startDate: row.start_date,
-    assigneeId: row.assignee_id,
-    estimate: row.estimate,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    showFrom: row.show_from,
-    someday: Boolean(row.someday)
-  }
-}
-
 const PRIORITY_ORDER: Record<PlanningPriority, number> = {
   critical: 0,
   high: 1,
@@ -132,15 +94,62 @@ export class HomeService {
   getMyWork({ today }: { today: string }): MyWork {
     if (!isIsoDate(today)) throw new Error('today must use YYYY-MM-DD')
     const projects = this.enabledProjects()
-    if (projects.length === 0) return { today: [], upcoming: [] }
+    if (projects.length === 0) return { today: [], upcoming: [], myDay: [], leftOver: null }
+    return {
+      ...this.todayAndUpcoming(projects, today),
+      myDay: queryMyDay(this.deps.db, projects, today),
+      leftOver: queryLeftOver(this.deps.db, projects, today)
+    }
+  }
+
+  /**
+   * What Plan my day offers (N1.4): today's list as it is, what was left from
+   * the last list, Today's tasks, and a short list of open high and critical
+   * tasks assigned to Me with no due date.
+   */
+  getPlanMyDay({ today }: { today: string }): PlanMyDayCandidates {
+    if (!isIsoDate(today)) throw new Error('today must use YYYY-MM-DD')
+    const projects = this.enabledProjects()
+    const meId = this.deps.getMeId()
+    if (projects.length === 0) return { myDay: [], leftOver: null, today: [], highPriority: [] }
+    const byId = new Map(projects.map((project) => [project.id, project]))
+    const high =
+      meId === null
+        ? []
+        : (this.deps.db
+            .prepare(
+              `SELECT ${homeTaskColumns()} FROM planning_work_items
+               WHERE project_id IN (${projects.map(() => '?').join(', ')})
+                 AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done'
+                 AND someday = 0 AND (show_from IS NULL OR show_from <= ?)
+                 AND target_date IS NULL AND priority IN ('critical', 'high') AND assignee_id = ?
+               ORDER BY CASE priority WHEN 'critical' THEN 0 ELSE 1 END, updated_at DESC
+               LIMIT ?`
+            )
+            .all(
+              ...projects.map((project) => project.id),
+              today,
+              meId,
+              MY_DAY_HIGH_PRIORITY_LIMIT
+            ) as HomeTaskRow[])
+    return {
+      myDay: queryMyDay(this.deps.db, projects, today),
+      leftOver: queryLeftOver(this.deps.db, projects, today),
+      today: this.todayAndUpcoming(projects, today).today,
+      highPriority: high.map((row) => toHomeTask(row, byId.get(row.project_id)!))
+    }
+  }
+
+  private todayAndUpcoming(
+    projects: WatchedProject[],
+    today: string
+  ): { today: MyDayTask[]; upcoming: HomeDay[] } {
     const byId = new Map(projects.map((project) => [project.id, project]))
     const context = { today, meId: this.deps.getMeId() }
     // SQL narrows to open work that could be in either list; the filters decide.
     const rows = this.deps.db
       .prepare(
-        `SELECT id, project_id, title, status, priority, target_date, start_date, assignee_id,
-                milestone_id, estimate, created_at, updated_at, linked_harness_task_id,
-                show_from, someday
+        `SELECT ${homeTaskColumns()}
          FROM planning_work_items
          WHERE project_id IN (${projects.map(() => '?').join(', ')})
            AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done' AND someday = 0
@@ -153,8 +162,8 @@ export class HomeService {
         today
       ) as HomeTaskRow[]
 
-    const todayTasks: HomeTask[] = []
-    const upcoming = new Map<string, HomeTask[]>()
+    const todayTasks: MyDayTask[] = []
+    const upcoming = new Map<string, MyDayTask[]>()
     for (const row of rows) {
       const candidate = filterable(row)
       const task = toHomeTask(row, byId.get(row.project_id)!)
@@ -256,20 +265,5 @@ export class HomeService {
       }
     }
     return entries
-  }
-}
-
-function toHomeTask(row: HomeTaskRow, project: WatchedProject): HomeTask {
-  return {
-    id: row.id,
-    projectId: row.project_id,
-    projectName: project.name,
-    projectColor: project.color,
-    title: row.title,
-    status: row.status,
-    priority: row.priority,
-    targetDate: row.target_date,
-    assigneeId: row.assignee_id,
-    linked: row.linked_harness_task_id !== null
   }
 }

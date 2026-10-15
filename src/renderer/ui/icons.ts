@@ -141,7 +141,9 @@ export {
   Undo2,
   X,
   Zap,
-  Lightbulb
+  Lightbulb,
+  ListPlus,
+  Sunrise
 } from 'lucide-react'
 export type { LucideIcon } from 'lucide-react'
 

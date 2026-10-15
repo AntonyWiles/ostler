@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { MyDayTask } from '@shared/nexus-api'
+import { formatIsoDateShort } from '@shared/dates'
+import { t } from '@shared/i18n'
+import { taskPath } from '../../navigation/paths'
+import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
+import { useReorderableList } from '../../hooks/useMyDay'
+import { Checkbox, IconButton, relativeDateText, useToast } from '../../ui'
+import { GripVertical, X } from '../../ui/icons'
+import { estimateText } from './my-day-text'
+
+/**
+ * My day on Home (N1.4): the tasks picked for today, in the person's order.
+ * A tick marks a task done through the normal update path (repeats,
+ * reminders, activity and rules see it); done tasks stay, ticked, until the
+ * day ends. Drag or Alt+Up/Down reorders, and Remove from My day has undo.
+ */
+export function MyDaySection({
+  tasks,
+  today,
+  onChanged
+}: {
+  tasks: MyDayTask[]
+  today: string
+  onChanged: () => void
+}) {
+  const { toast, toastUndo } = useToast()
+  const noticeRepeat = useRepeatNotice(async () => {})
+  // The order shown at once on a move; the reload brings the saved one.
+  const [order, setOrder] = useState(tasks)
+  useEffect(() => setOrder(tasks), [tasks])
+
+  const failed = (error: string) =>
+    toast({ title: t('views:myDay.couldntChange'), body: error, tone: 'danger' })
+
+  const { rowProps, onKeyDown } = useReorderableList(
+    order,
+    (task, placement, next) => {
+      setOrder(next)
+      void window.nexusAPI.moveInMyDay(task.id, { date: today, ...placement }).then((result) => {
+        if (!result.ok) failed(result.error)
+        onChanged()
+      })
+    },
+    (id) => `[data-my-day-id="${id}"]`
+  )
+
+  const setDone = async (task: MyDayTask, done: boolean) => {
+    // The tick shows at once; the reload brings the saved status (or puts it back).
+    setOrder((current) =>
+      current.map((entry) =>
+        entry.id === task.id ? { ...entry, status: done ? 'done' : 'ready' } : entry
+      )
+    )
+    const result = await window.nexusAPI.updatePlanningWorkItem(task.id, {
+      status: done ? 'done' : 'ready'
+    })
+    if (!result.ok) {
+      setOrder(tasks)
+      return failed(result.error)
+    }
+    noticeRepeat(result.value)
+    onChanged()
+  }
+
+  const remove = async (task: MyDayTask) => {
+    const index = order.findIndex((candidate) => candidate.id === task.id)
+    const previous = order[index - 1]
+    const next = order[index + 1]
+    const result = await window.nexusAPI.removeFromMyDay(task.id, today)
+    if (!result.ok) return failed(result.error)
+    onChanged()
+    toastUndo(t('views:myDay.removed', { title: task.title }), async () => {
+      await window.nexusAPI.addToMyDay(task.id, {
+        date: today,
+        ...(previous ? { afterId: previous.id } : next ? { beforeId: next.id } : {})
+      })
+      onChanged()
+    })
+  }
+
+  if (order.length === 0) return <p className="nexus-home-quiet">{t('views:myDay.empty')}</p>
+
+  return (
+    <ul className="nexus-home-tasks nexus-my-day" aria-label={t('views:myDay.tasks')}>
+      {order.map((task) => {
+        const row = rowProps(task)
+        const done = task.status === 'done'
+        const due = task.targetDate
+          ? relativeDateText(task.targetDate) || formatIsoDateShort(task.targetDate)
+          : null
+        const estimate = estimateText(task)
+        return (
+          <li
+            key={task.id}
+            {...row}
+            className={['nexus-home-task', 'nexus-my-day__task', done && 'is-done', row.className]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <GripVertical className="nexus-my-day__grip" aria-hidden="true" />
+            <Checkbox
+              label={null}
+              aria-label={t(done ? 'views:myDay.markNotDone' : 'views:myDay.markDone', {
+                title: task.title
+              })}
+              checked={done}
+              disabled={task.linked}
+              onChange={(event) => void setDone(task, event.target.checked)}
+            />
+            <Link
+              className="nexus-home-task__title"
+              to={taskPath(task.projectId, task.id)}
+              data-my-day-id={task.id}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              title={t('views:myDay.move')}
+              onKeyDown={(event) => onKeyDown(event, task)}
+            >
+              {task.title}
+            </Link>
+            <span className="nexus-home-task__meta">
+              <span className="nexus-home-task__project">
+                <span
+                  className="nexus-home-task__dot"
+                  style={{ background: task.projectColor }}
+                  aria-hidden="true"
+                />
+                {task.projectName}
+              </span>
+              {due && (
+                <span className={task.targetDate! < today && !done ? 'is-overdue' : undefined}>
+                  {due}
+                </span>
+              )}
+              {estimate && <span>{estimate}</span>}
+              <IconButton
+                size="sm"
+                icon={X}
+                label={t('views:myDay.removeTask', { title: task.title })}
+                onClick={() => void remove(task)}
+              />
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

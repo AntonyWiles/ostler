@@ -68,3 +68,10 @@
     flex: 1 1 auto;
   }
 }
+
+/* Add to My day (N1.4): sits on the row, level with the fields. */
+.quick-add__my-day {
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
+}
