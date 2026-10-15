@@ -381,9 +381,7 @@ describe('harness-http-server.ts', () => {
     fs.mkdirSync(path.join(copy, '.nexus-pictures'), { recursive: true })
     fs.writeFileSync(path.join(copy, '.nexus-pictures', 'home.png'), png)
     fs.writeFileSync(path.join(copy, 'notes.txt'), 'not a picture')
-    const help = (await (
-      await call('GET', `/harness/${project.id}/help`, undefined, next.token)
-    ).json()) as {
+    const help = (await (await call('GET', `/harness/${project.id}/help`)).json()) as {
       value: { instructions: string }
     }
     expect(help.value.instructions).toContain('Pictures and a walkthrough')
@@ -550,9 +548,7 @@ describe('harness-http-server.ts', () => {
 
     expect((await call('GET', `/harness/${project.id}/status`)).status).toBe(200)
     expect((await call('GET', `/harness/${project.id}/tasks`)).status).toBe(200)
-    const help = (await (
-      await call('GET', `/harness/${project.id}/help`, undefined, next.token)
-    ).json()) as {
+    const help = (await (await call('GET', `/harness/${project.id}/help`)).json()) as {
       value: { instructions: string }
     }
     expect(help.value.instructions).toContain('HTTP 409')

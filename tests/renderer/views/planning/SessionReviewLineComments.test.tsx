@@ -86,13 +86,15 @@ function renderModal(
   options: { drafts?: HarnessReviewComment[]; task?: HarnessTask } = {},
   api: Record<string, unknown> = {}
 ) {
-  const saveHarnessReviewDrafts = vi.fn(async (_p: string, _s: string, drafts: unknown) => ({
-    ok: true as const,
-    value: { ...session(), reviewDrafts: drafts }
-  }))
+  const saveHarnessReviewDrafts = vi.fn(
+    async (_p: string, _s: string, drafts: HarnessReviewComment[]) => ({
+      ok: true as const,
+      value: { ...session(), reviewDrafts: drafts }
+    })
+  )
   const applyHarnessTaskWork = vi.fn(async () => ({
     ok: true as const,
-    value: { session: session(), outcome: 'applied', entries: 1 }
+    value: { session: session(), outcome: 'applied' as const, entries: 1 }
   }))
   installNexusApi({
     getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }),

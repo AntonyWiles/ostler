@@ -170,7 +170,8 @@ export function pruneRejectionComments(rejections: HarnessTaskRejection[]): Harn
   const keepFrom = rejections.length - REJECTIONS_KEEPING_COMMENTS
   return rejections.map((rejection, index) => {
     if (index >= keepFrom || !rejection.comments) return rejection
-    const { comments: _dropped, ...rest } = rejection
+    const rest = { ...rejection }
+    delete rest.comments
     return rest
   })
 }
