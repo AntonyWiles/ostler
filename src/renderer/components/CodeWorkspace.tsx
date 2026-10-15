@@ -199,7 +199,6 @@ export function CodeWorkspace({
     setPendingLine(openAtLine)
     void openFile(openAtPath)
     // openFile reads only rootPath and projectId, which this already follows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rootPath, openAtPath, openAtLine])
 
   useEffect(() => {

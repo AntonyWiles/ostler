@@ -1,7 +1,7 @@
 {
   "askNexus": {
-    "title": "Ask Nexus",
-    "description": "Ask a question about your projects. Nexus finds the tasks, comments, decisions and notes that answer it, and Nexus AI answers from them.",
+    "title": "Ask {{brand}}",
+    "description": "Ask a question about your projects. {{brand}} finds the tasks, comments, decisions and notes that answer it, and {{aiName}} answers from them.",
     "question": "Question",
     "placeholder": "What did we decide about the tiles?",
     "ask": "Ask",
@@ -17,17 +17,17 @@
     "stopped": "Stopped. Ask again when you're ready.",
     "answer": "Answer",
     "sources": "Sources",
-    "noSources": "Nexus found nothing that matches this question.",
+    "noSources": "{{brand}} found nothing that matches this question.",
     "sourcesCut": "Some sources were shortened or left out to keep the request small, so the answer may be incomplete.",
     "filesCutShort": "The file search stopped early in at least one project (it looks at 5,000 files or 3 seconds per project), so some files were not searched.",
     "openSource": "Open source {{number}}: {{title}}",
     "fileLines": "{{path}}, lines {{start}} to {{end}}",
     "file": "File",
     "commentOn": "Comment on {{title}}",
-    "paletteAsk": "Ask Nexus…",
-    "paletteAskAbout": "Ask Nexus: {{question}}",
+    "paletteAsk": "Ask {{brand}}…",
+    "paletteAskAbout": "Ask {{brand}}: {{question}}",
     "keywords": "ask, question, answer, ai, find out",
-    "searchButton": "Ask Nexus"
+    "searchButton": "Ask {{brand}}"
   },
   "aiSetupDialog": {
     "setUp": "Set up {{aiName}}",

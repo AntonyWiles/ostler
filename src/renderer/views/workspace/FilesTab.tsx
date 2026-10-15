@@ -74,7 +74,6 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
   useEffect(() => {
     if (requestedFile && roots[0] && projectFolder(project)) setSelectedRoot(roots[0])
     // Only when the link changes, not whenever a copy comes or goes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedFile, requestedLine])
 
   return (
