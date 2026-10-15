@@ -23,6 +23,7 @@ const EXPECTED_TABLES = [
   'library_search',
   'library_work_item_attachments',
   'library_work_item_sources',
+  'my_day_entries',
   'people',
   'planning_blockers',
   'planning_checklist_checks',
@@ -844,6 +845,31 @@ describe('migrateNexusDatabase', () => {
       ).toEqual([
         { id: 'a', project_id: 'p1' },
         { id: 'b', project_id: null }
+      ])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds My day entries to a version 21 database, one per task and day (N1.4)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 21))
+
+    const result = await migrate()
+
+    expect(result.from).toBe(21)
+    const db = new Database(dbPath)
+    try {
+      const insert = db.prepare(
+        'INSERT INTO my_day_entries (day, work_item_id, project_id, order_key, added_at) VALUES (?, ?, ?, ?, 1)'
+      )
+      insert.run('2026-10-16', 't1', 'p1', 'V')
+      insert.run('2026-10-17', 't1', 'p1', 'V')
+      expect(() => insert.run('2026-10-16', 't1', 'p1', 'W')).toThrow(/UNIQUE/)
+      expect(
+        db.prepare('SELECT day, released_at FROM my_day_entries ORDER BY day').all()
+      ).toEqual([
+        { day: '2026-10-16', released_at: null },
+        { day: '2026-10-17', released_at: null }
       ])
     } finally {
       db.close()
