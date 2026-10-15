@@ -8,6 +8,7 @@ import type { WorkspaceSetupRecord } from '@shared/nexus-api'
 import { describeWorkspaceSetup } from '@shared/workspace-setup'
 import { REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
 import { COMMENT_ANSWERS_GUIDANCE } from '@shared/comment-answers'
+import { REVIEWER_GUIDANCE, REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
 import {
   MAX_REPORT_PICTURES,
   MAX_WALKTHROUGH_STOPS,
@@ -194,13 +195,18 @@ export const NexusPlugin = async (ctx) => {
             if (data.refused) {
               throw new Error('Nexus plan first: ' + data.refused);
             }
+            // A review run (N9.5a): a file-editing tool, refused.
+            if (data.reviewRefused) {
+              throw new Error('Nexus review run: ' + data.reviewRefused);
+            }
           }
         } catch (e) {
           if (
             e.message &&
             (e.message.startsWith('Nexus cost limit:') ||
               e.message.startsWith('Nexus guidance:') ||
-              e.message.startsWith('Nexus plan first:'))
+              e.message.startsWith('Nexus plan first:') ||
+              e.message.startsWith('Nexus review run:'))
           ) {
             throw e;
           }
@@ -368,7 +374,7 @@ export default tool({
     )} },
     commentAnswers: { type: "array", items: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["done", "not-done"] }, note: { type: "string" }, path: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["id", "status", "note"] }, description: ${JSON.stringify(
       `Optional; an empty list when your task was not sent back with line comments. ${COMMENT_ANSWERS_GUIDANCE}`
-    )} }
+    )} }${REVIEWER_RUNS_AVAILABLE ? FINDINGS_ARG : ''}
   },
   async execute(args) {
     const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};
@@ -379,7 +385,7 @@ export default tool({
       const res = await fetch("http://127.0.0.1:" + bridgePort + "/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + bridgeSecret },
-        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough, commentAnswers: args.commentAnswers })
+        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough, commentAnswers: args.commentAnswers${REVIEWER_RUNS_AVAILABLE ? ', findings: args.findings' : ''} })
       });
       if (!res.ok) return "Error submitting completion report: HTTP " + res.status;
       return "Nexus completion report submitted.";
@@ -390,6 +396,24 @@ export default tool({
 });
 `
 }
+
+/** `nexus_complete_task`'s findings argument (N9.5a), there only while reviewer runs are available. */
+const FINDINGS_ARG = `,
+    findings: { type: "array", items: { type: "object", properties: { file: { type: "string" }, side: { type: "string", enum: ["new", "old"] }, firstLine: { type: "number" }, lastLine: { type: "number" }, comment: { type: "string" }, severity: { type: "string", enum: ["must-fix", "should-fix", "nit"] } }, required: ["file", "side", "firstLine", "lastLine", "comment", "severity"] }, description: ${JSON.stringify(
+      'Only in a review run; an empty list otherwise, and when there is nothing to fix. Each finding is on the file and lines of the change it is about, with a severity.'
+    )} }`
+
+/** The standing instructions' section on review runs (N9.5a), there only while they are available. */
+const REVIEW_RUN_SECTION = `
+## Review runs
+
+When your opening message says this is a review run, you review another
+agent's change instead of making one. ${REVIEWER_GUIDANCE}
+
+- Nexus refuses file-editing tools in a review run with "Nexus review run".
+- Send your findings in \`nexus_complete_task\`'s \`findings\`, with an empty
+  \`filesChanged\`.
+`
 
 /** The standing instructions' section on plans (N9.3a), there only while plans are available. */
 const PLAN_FIRST_SECTION = `
@@ -547,7 +571,7 @@ version), an excerpt of the diff and the comment. ${REVIEW_COMMENTS_GUIDANCE}
 Answer every comment by its id in \`nexus_complete_task\`'s \`commentAnswers\`:
 done (with where the change now is, if it helps), or not done and why.
 ${COMMENT_ANSWERS_GUIDANCE}
-${PLAN_FIRST_AVAILABLE ? PLAN_FIRST_SECTION : ''}
+${PLAN_FIRST_AVAILABLE ? PLAN_FIRST_SECTION : ''}${REVIEWER_RUNS_AVAILABLE ? REVIEW_RUN_SECTION : ''}
 ## Do not
 
 - Do not wait for permission to start. The task is assigned to you; begin${

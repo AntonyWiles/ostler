@@ -184,7 +184,9 @@ async function prepare(
   if (!task) throw new Error(`Task ${taskId} not found`)
   const slug = taskSlug(task)
   const worktreePath = copyPathFor(ctx, project.id, slug)
-  const branchName = `nexus/${slug}`
+  // A reviewer's copy (N9.5a) has no version of its own: nothing in it is applied.
+  const review = task.reviewOf
+  const branchName = review ? '' : `nexus/${slug}`
   const now = new Date().toISOString()
   const preparing: HarnessTaskCopy = {
     state: 'preparing',
@@ -193,7 +195,8 @@ async function prepare(
     baseBranch: '',
     baseCommit: '',
     preparedAt: now,
-    hasWork: from?.hasWork ?? false
+    hasWork: from?.hasWork ?? false,
+    ...(review ? { detached: true } : {})
   }
   ctx.mutate(project, (state) => {
     const stored = state.tasks.find((item) => item.id === taskId)
@@ -212,13 +215,22 @@ async function prepare(
   let commit: string | null
   try {
     await ensureRepository(folder)
-    if (history.saveMyEdits && !from) await saveYourEdits(folder)
+    if (history.saveMyEdits && !from && !review) await saveYourEdits(folder)
     ;({ version, commit } = await currentVersion(folder))
-    if (!version || !commit) return fail(t('errors:history.folderDetached'))
+    if (review) {
+      // Measured from the reviewed change, whatever the folder is on now.
+      version = version ?? ''
+      commit = review.baseCommit
+    }
+    if (version === null || !commit) return fail(t('errors:history.folderDetached'))
     const git = simpleGit(folder)
     await removeLeftoverCopy(git, worktreePath, branchName)
     fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
-    await git.raw(['worktree', 'add', worktreePath, '-B', branchName, from?.commit ?? commit])
+    await git.raw(
+      review
+        ? ['worktree', 'add', '--detach', worktreePath, review.headCommit]
+        : ['worktree', 'add', worktreePath, '-B', branchName, from?.commit ?? commit]
+    )
     await excludeNexusScratchPaths(worktreePath)
   } catch (error) {
     return fail(
@@ -315,7 +327,8 @@ export async function refreshCopyForStart(
   taskId: string,
   copy: HarnessTaskCopy
 ): Promise<HarnessTaskCopy> {
-  if (copy.hasWork) return copy
+  // A reviewer's copy stays at the change it reviews (N9.5a).
+  if (copy.hasWork || copy.detached) return copy
   const folder = requireProjectFolder(project, 'Starting an agent')
   const { version, commit } = await currentVersion(folder)
   if (!version || !commit) return copy
@@ -379,7 +392,8 @@ export async function removeCopy(
   } catch {
     // Tidy-up only.
   }
-  if (options.keepBranch) return
+  // A reviewer's detached copy has no version to delete.
+  if (options.keepBranch || !branchName) return
   try {
     await git.raw(['branch', '-D', branchName])
   } catch {
