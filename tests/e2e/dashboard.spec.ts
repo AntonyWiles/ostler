@@ -1724,6 +1724,68 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
   await expect(drawer.getByLabel('Due date')).toHaveValue(later)
 })
 
+test('offers to move what waits on a task when its due date moves later on the Timeline', async () => {
+  await launchApp({
+    id: 'waits-project',
+    name: 'Stage plan',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    estimateUnit: 'points'
+  })
+  const { waitingId } = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const now = new Date()
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const first = await api.createPlanningWorkItem('waits-project', {
+      title: 'Build the stage',
+      status: 'ready',
+      startDate: `${month}-10`,
+      targetDate: `${month}-12`
+    })
+    if (!first.ok) throw new Error(first.error)
+    const waiting = await api.createPlanningWorkItem('waits-project', {
+      title: 'Light the stage',
+      status: 'ready',
+      startDate: `${month}-12`,
+      targetDate: `${month}-14`,
+      dependencyIds: [first.value.id]
+    })
+    if (!waiting.ok) throw new Error(waiting.error)
+    return { waitingId: waiting.value.id }
+  })
+
+  await window.getByRole('link', { name: 'Stage plan' }).first().click()
+  await window.getByRole('tab', { name: 'Timeline' }).click()
+  const timeline = window.getByRole('group', { name: 'Timeline' })
+  const bar = timeline.getByRole('button', { name: /^Build the stage,/ })
+  await bar.focus()
+  await window.keyboard.press('Alt+Shift+ArrowRight')
+  const offer = notifications().locator('.ui-toast', {
+    hasText: '1 task that waits on this now starts too early'
+  })
+  await expect(offer).toBeVisible()
+  await offer.getByRole('button', { name: 'Preview' }).click()
+  const dialog = window.getByRole('dialog', { name: 'Move what waits on it' })
+  await expect(dialog.getByRole('table', { name: 'New dates' })).toContainText('Light the stage')
+  await dialog.getByRole('button', { name: 'Move 1 task' }).click()
+  await expect(notifications().getByText('Moved 1 task that waits on it')).toBeVisible()
+  const moved = await window.evaluate(async (id) => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const items = await api.getPlanningWorkItems('waits-project')
+    if (!items.ok) throw new Error(items.error)
+    return items.value.find((item) => item.id === id)!
+  }, waitingId)
+  // One day later at least, more when that lands on a day off.
+  expect(moved.targetDate! > moved.startDate!).toBe(true)
+  expect(moved.startDate!.slice(-2) >= '13').toBe(true)
+})
+
 test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under Upcoming', async () => {
   await launchApp({
     id: 'quick-add-project',
