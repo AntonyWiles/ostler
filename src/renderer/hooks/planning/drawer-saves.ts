@@ -26,6 +26,7 @@ export type DrawerField =
   | 'iterationId'
   | 'targetDate'
   | 'startDate'
+  | 'showFrom'
   | 'assigneeId'
   | 'estimate'
   | 'labels'
@@ -63,6 +64,7 @@ export const DRAWER_FIELDS: readonly DrawerField[] = [
   'iterationId',
   'targetDate',
   'startDate',
+  'showFrom',
   'assigneeId',
   'estimate',
   'labels',
@@ -122,6 +124,7 @@ export function normalizeSavedValue(field: DrawerField, value: unknown): unknown
     case 'iterationId':
     case 'targetDate':
     case 'startDate':
+    case 'showFrom':
     case 'assigneeId': {
       const text = typeof value === 'string' ? value.trim() : value
       return text === '' || text === undefined ? null : text
@@ -176,6 +179,8 @@ export function savedValueOf(
       return item.targetDate
     case 'startDate':
       return item.startDate
+    case 'showFrom':
+      return item.showFrom ?? null
     case 'assigneeId':
       return item.assigneeId
     case 'acceptanceCriteria':

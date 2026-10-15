@@ -173,3 +173,16 @@
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
 }
+
+.list-cell__hidden {
+  flex: none;
+}
+
+.list-cell__title:has(.list-cell__hidden) .list-cell__title-text {
+  color: var(--color-text-muted);
+}
+
+.list-cell__actions {
+  display: inline-flex;
+  gap: var(--space-100);
+}

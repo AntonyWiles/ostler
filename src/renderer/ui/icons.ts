@@ -138,7 +138,8 @@ export {
   TriangleAlert,
   Undo2,
   X,
-  Zap
+  Zap,
+  Lightbulb
 } from 'lucide-react'
 export type { LucideIcon } from 'lucide-react'
 

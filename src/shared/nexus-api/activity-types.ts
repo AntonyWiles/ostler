@@ -35,6 +35,8 @@ export type PlanningChangeField =
   | 'assignee'
   | 'startDate'
   | 'dueDate'
+  | 'showFrom'
+  | 'someday'
   | 'estimate'
   | 'milestone'
   | 'iteration'

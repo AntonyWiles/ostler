@@ -11,6 +11,7 @@ import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } fr
 import { t } from './i18n'
 import { ITERATION_CURRENT } from './planning/iterations'
 import { PLANNING_RESOLUTIONS } from './nexus-api/planning-types'
+import { isHiddenNow } from './planning/show-from'
 
 /**
  * One filter model for every task view and the automation API (P5.7): a list
@@ -40,6 +41,13 @@ export type TaskFilterField =
   | 'recurring'
   /** How a closed task ended (N1.2): "wont-do". For the Archive and `?scope=archived`. */
   | 'resolution'
+  /**
+   * The show-from date (N1.1a): "hidden" or "shown" (through `isHiddenNow`,
+   * so a Someday task is hidden too), "today", "none", "any", before or after.
+   */
+  | 'showFrom'
+  /** In Someday (N1.1a): true or false. */
+  | 'someday'
   | 'created'
   | 'updated'
   /** A project's custom field (R2.2): the condition's `fieldId` says which. */
@@ -80,7 +88,17 @@ export const EMPTY_TASK_FILTER: TaskFilter = { match: 'all', conditions: [] }
 
 /** Relative date values. `next7Days` is the seven days after today, as Home's Upcoming. */
 export type RelativeDate =
-  'today' | 'overdue' | 'thisWeek' | 'next7Days' | 'last7Days' | 'none' | 'any'
+  | 'today'
+  | 'overdue'
+  | 'thisWeek'
+  | 'next7Days'
+  | 'last7Days'
+  | 'none'
+  | 'any'
+  /** Show from only (N1.1a): hidden today, by `isHiddenNow`. */
+  | 'hidden'
+  /** Show from only (N1.1a): not hidden today. */
+  | 'shown'
 
 /** Special values in an assignee list. */
 export const ASSIGNEE_ME = 'me'
@@ -137,6 +155,7 @@ const DUE_RELATIVE: readonly RelativeDate[] = [
   'any'
 ]
 const RECORDED_RELATIVE: readonly RelativeDate[] = ['today', 'thisWeek', 'last7Days']
+const SHOW_FROM_RELATIVE: readonly RelativeDate[] = ['hidden', 'shown', 'today', 'none', 'any']
 
 const dateOps = (relative: readonly RelativeDate[]): FilterOpSpec[] => [
   { op: 'is', label: 'is', kind: 'relativeDate', relative },
@@ -362,6 +381,20 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
     ]
   },
   {
+    field: 'showFrom',
+    get label() {
+      return t('tasks:taskFilter.showFrom')
+    },
+    ops: dateOps(SHOW_FROM_RELATIVE)
+  },
+  {
+    field: 'someday',
+    get label() {
+      return t('tasks:taskFilter.someday')
+    },
+    ops: [{ op: 'is', label: 'is', kind: 'boolean' }]
+  },
+  {
     field: 'created',
     get label() {
       return t('tasks:taskFilter.created')
@@ -511,7 +544,13 @@ export const RELATIVE_DATE_LABELS: Record<RelativeDate, string> = {
   get none() {
     return t('tasks:taskFilter.notSet')
   },
-  any: 'set'
+  any: 'set',
+  get hidden() {
+    return t('tasks:taskFilter.hiddenNow')
+  },
+  get shown() {
+    return t('tasks:taskFilter.shownNow')
+  }
 }
 
 export const CHECKLIST_VALUES = ['complete', 'incomplete'] as const
@@ -545,6 +584,8 @@ export type FilterableTask = Pick<
   | 'updatedAt'
   | 'iterationId'
   | 'resolution'
+  | 'showFrom'
+  | 'someday'
 > & { recurring?: boolean; fieldValues?: PlanningWorkItem['fieldValues'] }
 
 export interface TaskFilterContext {
@@ -694,6 +735,12 @@ function matchesCondition(
     }
     case 'recurring':
       return Boolean(task.recurring) === value
+    case 'showFrom':
+      if (value === 'hidden' || value === 'shown')
+        return isHiddenNow(task, ctx.today) === (value === 'hidden')
+      return matchesDate(task.showFrom ?? null, op, value, ctx, false)
+    case 'someday':
+      return Boolean(task.someday) === value
     case 'resolution': {
       const is = (task.resolution ?? null) === value
       return op === 'isNot' ? !is : is

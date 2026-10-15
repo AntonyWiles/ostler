@@ -14,6 +14,7 @@ import {
   type TaskFilter,
   type TaskFilterCondition
 } from '@shared/task-filter'
+import { isHiddenNow } from '@shared/planning/show-from'
 
 interface AssignedTaskRow {
   id: string
@@ -33,6 +34,8 @@ interface AssignedTaskRow {
   linked_harness_task_id: string | null
   created_at: number
   updated_at: number
+  show_from?: string | null
+  someday?: number
 }
 
 function jsonList(text: string): string[] {
@@ -62,7 +65,8 @@ function sqlCondition(condition: TaskFilterCondition): { sql: string; params: st
 /**
  * My work's one query (R3.1): every live task (not archived, not in the
  * recycle bin) assigned to `personId` in the enabled `projects`, with its
- * milestone's name. The person, project, Hide done and status and priority
+ * milestone's name, leaving out tasks hidden today (N1.1a: in Someday or
+ * shown from a later day). The person, project, Hide done and status and priority
  * conditions are answered in SQL; the rest of the filter and the search words
  * through `matchesFilter`, the one filter rule every view uses.
  */
@@ -101,7 +105,7 @@ export function queryAssignedTasks(
       `SELECT w.id, w.project_id, w.title, w.description, w.status, w.priority, w.labels,
               w.acceptance_criteria, w.target_date, w.start_date, w.assignee_id, w.milestone_id,
               m.name AS milestone_name, w.estimate, w.linked_harness_task_id, w.created_at,
-              w.updated_at
+              w.updated_at, w.show_from, w.someday
        FROM planning_work_items w
        LEFT JOIN planning_milestones m ON m.id = w.milestone_id
        WHERE ${where.join(' AND ')}
@@ -118,6 +122,8 @@ export function queryAssignedTasks(
   const context = { today: query.today, meId }
   const result: AssignedTask[] = []
   for (const row of rows) {
+    const shown = { showFrom: row.show_from ?? null, someday: Boolean(row.someday) }
+    if (isHiddenNow(shown, query.today)) continue
     const labels = jsonList(row.labels)
     if (remaining.conditions.length > 0 || search.conditions.length > 0) {
       const candidate: FilterableTask = {
@@ -135,7 +141,8 @@ export function queryAssignedTasks(
         assigneeId: row.assignee_id,
         estimate: row.estimate,
         createdAt: row.created_at,
-        updatedAt: row.updated_at
+        updatedAt: row.updated_at,
+        ...shown
       }
       if (!matchesFilter(candidate, remaining, context)) continue
       if (!matchesFilter(candidate, search, context)) continue

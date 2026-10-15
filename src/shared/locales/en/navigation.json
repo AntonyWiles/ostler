@@ -82,6 +82,10 @@
       "label": "Agents",
       "keywords": "queue, tasks, review, apply"
     },
+    "someday": {
+      "label": "Someday",
+      "keywords": "ideas, later, maybe, parked, hidden"
+    },
     "archive": {
       "label": "Archive",
       "keywords": "archived tasks"

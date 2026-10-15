@@ -19,7 +19,7 @@ import {
   TextField,
   isEditable
 } from '../../ui'
-import { Archive, Ban, Icon, Plus, Sparkles, Trash2 } from '../../ui/icons'
+import { Archive, Ban, Icon, Lightbulb, Plus, Sparkles, Trash2, Undo2 } from '../../ui/icons'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { useFeatures } from '../../navigation/features'
@@ -27,7 +27,12 @@ import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { TaskChecklistEditor } from './TaskChecklistEditor'
-import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
+import {
+  TaskDueDateField,
+  TaskEstimateField,
+  TaskShowFromField,
+  TaskStartDateField
+} from './TaskScheduleFields'
 import { TaskDependencies } from './TaskDependencies'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
@@ -236,6 +241,21 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
       label={t('tasks:workItemDrawer.taskActions')}
       placement="bottom-end"
       items={[
+        // Someday (N1.1a); Bring back is also in the banner above the fields.
+        item.someday
+          ? {
+              label: t('tasks:someday.bringBack'),
+              icon: Undo2,
+              disabled: ws.busy,
+              onSelect: () => void ws.setSomeday([item], false)
+            }
+          : {
+              label: t('tasks:someday.moveTo'),
+              icon: Lightbulb,
+              disabled: ws.busy,
+              hint: t('tasks:someday.moveToHint'),
+              onSelect: () => void ws.setSomeday([item], true)
+            },
         ...(canCloseAsWontDo(item, ws.projectedStatus(item))
           ? [
               {
@@ -337,6 +357,18 @@ function DrawerBody({
           {item.resolutionReason || t('tasks:wontDo.noReason')}
         </InlineAlert>
       )}
+      {item.someday && (
+        <InlineAlert
+          tone="info"
+          title={t('tasks:someday.badge')}
+          action={{
+            label: t('tasks:someday.bringBack'),
+            onClick: () => void ws.setSomeday([item], false)
+          }}
+        >
+          {t('tasks:someday.inSomeday')}
+        </InlineAlert>
+      )}
       <ImprovementDraft ws={ws} item={item} />
 
       <div className="task-drawer__fields">
@@ -386,6 +418,13 @@ function DrawerBody({
           saveError={saveErrorOf(ws, 'targetDate')}
           onFocus={() => ws.beginEdit('targetDate')}
           onBlur={() => ws.endEdit('targetDate')}
+        />
+        <TaskShowFromField
+          value={ws.editShowFrom}
+          onChange={ws.setEditShowFrom}
+          saveError={saveErrorOf(ws, 'showFrom')}
+          onFocus={() => ws.beginEdit('showFrom')}
+          onBlur={() => ws.endEdit('showFrom')}
         />
         <TaskEstimateField
           projectId={item.projectId}

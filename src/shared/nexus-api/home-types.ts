@@ -20,7 +20,7 @@ export interface HomeTask {
   /** Queued for an agent: its status follows the agent run. */
   linked: boolean
   /** Why it is in Today. Absent in Upcoming. */
-  reason?: 'overdue' | 'today' | 'in-progress'
+  reason?: 'overdue' | 'today' | 'new-today' | 'in-progress'
 }
 
 /** One day of Upcoming. */

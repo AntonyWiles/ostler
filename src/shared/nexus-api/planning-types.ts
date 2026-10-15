@@ -164,6 +164,14 @@ export interface PlanningWorkItem {
   /** Why it was closed as won't do; empty when no reason was given. */
   resolutionReason?: string
   /**
+   * The first day the task can be acted on, `YYYY-MM-DD` (N1.1a, N9): until
+   * then it is hidden from Today, Upcoming, My work, the Board and the List.
+   * Optional only for records built outside the database (tests, drafts).
+   */
+  showFrom?: string | null
+  /** Parked for one day, maybe (N9): a flag, not a status. Hidden like a future show-from date. */
+  someday?: boolean
+  /**
    * Only on the item an update returns, when that update made it Done and it
    * repeats (P5.6): the next occurrence's id, or why it could not be made.
    */
@@ -348,6 +356,10 @@ export interface CreatePlanningWorkItemInput {
   dependencyIds?: string[]
   targetDate?: string | null
   startDate?: string | null
+  /** Hidden until this day, `YYYY-MM-DD` (N9). */
+  showFrom?: string | null
+  /** In Someday (N9). */
+  someday?: boolean
   assigneeId?: string | null
   estimate?: number | null
   autoQueue?: boolean
@@ -401,6 +413,8 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'dependencyIds'
     | 'targetDate'
     | 'startDate'
+    | 'showFrom'
+    | 'someday'
     | 'assigneeId'
     | 'estimate'
     | 'autoQueue'

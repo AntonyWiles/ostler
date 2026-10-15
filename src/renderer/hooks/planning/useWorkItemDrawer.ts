@@ -47,6 +47,7 @@ export function useWorkItemDrawer(
   const [iterationValue, setIterationValue] = useState('')
   const [targetDateValue, setTargetDateValue] = useState('')
   const [startDateValue, setStartDateValue] = useState('')
+  const [showFromValue, setShowFromValue] = useState('')
   const [assigneeValue, setAssigneeValue] = useState<string | null>(null)
   const [estimateValue, setEstimateValue] = useState<number | null>(null)
   const [labelsValue, setLabelsValue] = useState<string[]>([])
@@ -111,6 +112,9 @@ export function useWorkItemDrawer(
       case 'startDate':
         setStartDateValue((value as string | null) ?? '')
         return
+      case 'showFrom':
+        setShowFromValue((value as string | null) ?? '')
+        return
       case 'assigneeId':
         setAssigneeValue(value as string | null)
         return
@@ -161,6 +165,7 @@ export function useWorkItemDrawer(
     setIterationValue(item.iterationId ?? '')
     setTargetDateValue(item.targetDate ?? '')
     setStartDateValue(item.startDate ?? '')
+    setShowFromValue(item.showFrom ?? '')
     setAssigneeValue(item.assigneeId)
     setEstimateValue(item.estimate)
     setLabelsValue(item.labels)
@@ -329,6 +334,10 @@ export function useWorkItemDrawer(
     setStartDateValue(value)
     saves.change('startDate', value, 'pause')
   }
+  const setEditShowFrom = (value: string) => {
+    setShowFromValue(value)
+    saves.change('showFrom', value, 'pause')
+  }
   const setEditAssigneeId = (value: string | null) => {
     setAssigneeValue(value)
     saves.change('assigneeId', value, 'now')
@@ -400,6 +409,8 @@ export function useWorkItemDrawer(
     setEditTargetDate,
     editStartDate: startDateValue,
     setEditStartDate,
+    editShowFrom: showFromValue,
+    setEditShowFrom,
     editAssigneeId: assigneeValue,
     setEditAssigneeId,
     editEstimate: estimateValue,

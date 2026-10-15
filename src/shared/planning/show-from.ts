@@ -1,0 +1,47 @@
+import type { PlanningWorkItem } from '../nexus-api'
+
+/**
+ * Show-from dates and Someday (N1.1a, N9): the one rule for "available now".
+ * Home, My work, the Board, the List, the filters, auto-queue and queueing
+ * by hand all ask these, so a task is hidden in the same places everywhere.
+ */
+
+export type ShowFromTask = Pick<PlanningWorkItem, 'showFrom' | 'someday'>
+
+/** Why a task is hidden today, or null when it is available. */
+export type HiddenReason = { kind: 'someday' } | { kind: 'later'; showFrom: string }
+
+/**
+ * Whether `task` is hidden on `today` (the person's local date, `YYYY-MM-DD`):
+ * it is in Someday, or its show-from date is after today.
+ */
+export function isHiddenNow(task: ShowFromTask, today: string): boolean {
+  return hiddenReason(task, today) !== null
+}
+
+/** Why `task` is hidden on `today`; Someday wins over a show-from date. */
+export function hiddenReason(task: ShowFromTask, today: string): HiddenReason | null {
+  if (task.someday) return { kind: 'someday' }
+  if (task.showFrom && task.showFrom > today) return { kind: 'later', showFrom: task.showFrom }
+  return null
+}
+
+/** Whether a task becomes available on `today`: its show-from date is today and it is not in Someday. */
+export function isNewToday(task: ShowFromTask, today: string): boolean {
+  return !task.someday && task.showFrom === today
+}
+
+/** How many of `tasks` are hidden on `today`, split by reason, for "12 hidden until later". */
+export function countHidden(
+  tasks: readonly ShowFromTask[],
+  today: string
+): { later: number; someday: number } {
+  let later = 0
+  let someday = 0
+  for (const task of tasks) {
+    const reason = hiddenReason(task, today)
+    if (reason?.kind === 'someday') someday++
+    else if (reason) later++
+  }
+  return { later, someday }
+}

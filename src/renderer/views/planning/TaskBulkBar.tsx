@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, DateField, Popover, Select, TextField, Toolbar, useToast } from '../../ui'
-import { Ban, Bot, CalendarDays, Tag, Trash2, X } from '../../ui/icons'
+import { Ban, Bot, CalendarDays, Lightbulb, Tag, Trash2, Undo2, X } from '../../ui/icons'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { useFeatures } from '../../navigation/features'
 import { usePeople } from '../../context/PeopleContext'
@@ -267,6 +267,32 @@ export function TaskBulkBar({
       >
         {t('tasks:wontDo.menu')}
       </Button>
+      {selected.some((item) => !item.someday) && (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Lightbulb}
+          disabled={ws.busy}
+          onClick={() => {
+            void ws.setSomeday(selected, true).then(finish)
+          }}
+        >
+          {t('tasks:someday.moveTo')}
+        </Button>
+      )}
+      {selected.some((item) => item.someday) && (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Undo2}
+          disabled={ws.busy}
+          onClick={() => {
+            void ws.setSomeday(selected, false).then(finish)
+          }}
+        >
+          {t('tasks:someday.bringBack')}
+        </Button>
+      )}
       <Button
         size="sm"
         variant="ghost"

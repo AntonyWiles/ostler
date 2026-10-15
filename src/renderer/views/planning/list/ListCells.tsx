@@ -4,9 +4,11 @@ import type {
   PlanningFieldDefinition,
   PlanningFieldValue,
   PlanningPriority,
+  PlanningWorkItem,
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
-import { formatIsoDate } from '@shared/dates'
+import { formatIsoDate, formatIsoDateShort, todayIsoDate } from '@shared/dates'
+import { hiddenReason } from '@shared/planning/show-from'
 import {
   fieldColumnId,
   fieldComparer,
@@ -19,6 +21,7 @@ import { ESTIMATE_UNIT_SHORT, TASK_PRIORITIES, taskPriorityLabel } from '@shared
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { PeopleState } from '../../../context/PeopleContext'
 import {
+  Badge,
   Button,
   Chip,
   DateField,
@@ -66,6 +69,8 @@ export interface ListCellContext {
   collapsedParents: ReadonlySet<string>
   toggleParent: (id: string) => void
   knownLabels: string[]
+  /** Mark hidden tasks (N1.1a) shown in place: greyed, with why in words. Off in the Someday view. */
+  markHidden?: boolean
 }
 
 /** The columns that can be edited in place, and how they open. */
@@ -512,6 +517,7 @@ export function listColumns(
                 {row.item.title}
               </span>
             )}
+            {context.markHidden && <HiddenMark item={row.item} />}
           </span>
         )
       }
@@ -808,3 +814,16 @@ export function listColumns(
 
 /** Column headers as words, for the column picker. */
 export { LIST_COLUMN_LABELS } from '@shared/planning/list'
+
+/** A hidden task shown in place (N1.1a): "Someday" or "From 3 Mar", the row's title greyed. */
+function HiddenMark({ item }: { item: PlanningWorkItem }) {
+  const hidden = hiddenReason(item, todayIsoDate())
+  if (!hidden) return null
+  return (
+    <Badge className="list-cell__hidden">
+      {hidden.kind === 'someday'
+        ? t('tasks:someday.badge')
+        : t('tasks:someday.fromDate', { date: formatIsoDateShort(hidden.showFrom) })}
+    </Badge>
+  )
+}

@@ -23,6 +23,7 @@ import { githubLinks } from './0016-github-links'
 import { iterations } from './0017-iterations'
 import { rules } from './0018-rules'
 import { wontDo } from './0019-wont-do'
+import { showFromAndSomeday } from './0020-show-from-and-someday'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -47,7 +48,8 @@ export const MIGRATIONS: readonly Migration[] = [
   githubLinks,
   iterations,
   rules,
-  wontDo
+  wontDo,
+  showFromAndSomeday
 ]
 
 /** The schema version this build writes. */

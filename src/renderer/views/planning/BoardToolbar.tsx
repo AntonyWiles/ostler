@@ -3,6 +3,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Checkbox, Popover, SegmentedControl, Select, Toolbar } from '../../ui'
 import { SlidersHorizontal } from '../../ui/icons'
 import { TaskFilterFields } from './TaskFilterFields'
+import { HiddenTasksNote } from './HiddenTasksNote'
 import { fieldColumnId, isGroupableField } from '@shared/planning/list'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
@@ -32,6 +33,7 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
                 workItemCount: ws.workItems.length
               })}
             </span>
+            <HiddenTasksNote hidden={ws.boardHidden} />
             <Button
               ref={viewButtonRef}
               size="sm"
