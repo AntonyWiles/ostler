@@ -11,6 +11,12 @@ import type {
   TasksFromTextDraft,
   TasksFromTextRequest
 } from '../tasks-from-text'
+import type {
+  AddNoteActionsInput,
+  AddNoteActionsResult,
+  NoteActionsDraft,
+  NoteActionsRequest
+} from '../note-actions'
 import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
 import type { DependentMovePlan, TaskDateMove } from '../planning/move-dependents'
 import type { ResolvedSetup } from '../workspace-setup'
@@ -492,6 +498,8 @@ export const IPC_CHANNELS = {
   APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
   FIND_TASKS_FROM_TEXT: 'nexus:find-tasks-from-text',
   ADD_TASKS_FROM_TEXT: 'nexus:add-tasks-from-text',
+  FIND_NOTE_ACTIONS: 'nexus:find-note-actions',
+  ADD_NOTE_ACTIONS: 'nexus:add-note-actions',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
   GET_AI_PROJECT_BRIEF: 'nexus:get-ai-project-brief',
   REVIEW_AI_PROJECT_BRIEF_ACTION: 'nexus:review-ai-project-brief-action',
@@ -1343,6 +1351,13 @@ export interface NexusAPI {
     projectId: string,
     input: AddTasksFromTextInput
   ): Promise<Result<PlanningWorkItem[]>>
+  /** Find actions and decisions (N4.1b): sends one AI-readable Library note to Nexus AI; creates nothing. */
+  findNoteActions(projectId: string, request: NoteActionsRequest): Promise<Result<NoteActionsDraft>>
+  /** Adds the ticked tasks and decisions, each linked back to the note. */
+  addNoteActions(
+    projectId: string,
+    input: AddNoteActionsInput
+  ): Promise<Result<AddNoteActionsResult>>
   generateAIProjectBrief(
     projectId: string,
     selectedItemIds?: string[]

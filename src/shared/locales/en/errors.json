@@ -367,7 +367,8 @@
       "masterPlan": "The AI's master plan was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
       "taskSplit": "The AI's task split was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
       "taskStatusReview": "The AI's task status review was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
-      "tasksFromText": "The AI's list of tasks was cut off before it finished. Raise \"Max tokens\" in AI settings and try again."
+      "tasksFromText": "The AI's list of tasks was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "noteActions": "The AI's list of actions and decisions was cut off before it finished. Raise \"Max tokens\" in AI settings and try again."
     },
     "notJson": {
       "goalProposal": "The goal proposal was not valid JSON.",
@@ -378,7 +379,8 @@
       "masterPlan": "The master plan was not valid JSON.",
       "taskSplit": "The task split was not valid JSON.",
       "taskStatusReview": "The task status review was not valid JSON.",
-      "tasksFromText": "The list of tasks was not valid JSON."
+      "tasksFromText": "The list of tasks was not valid JSON.",
+      "noteActions": "The list of actions and decisions was not valid JSON."
     }
   },
   "planningReminders": {
@@ -560,5 +562,13 @@
     "versionChanged": "This task started from {{task}}, and the project folder is now on {{folder}}. Apply it to the current version, or wait until the folder is back on {{task}}.",
     "nothingToBringBack": "There is no discarded work to bring back for this task.",
     "taskHasNewerWork": "\"{{title}}\" has newer work in the queue or in progress, so this older work cannot be brought back now."
+  },
+  "noteActions": {
+    "notReadable": "{{aiName}} can't read this note: it is set to Human only, archived, or no longer in this project.",
+    "notANote": "Find actions and decisions reads notes, briefs and guides.",
+    "empty": "This note has no text to read yet.",
+    "tooLong": "This note is too long to send whole: {{aiName}} reads up to {{max}} characters at a time. Split it into shorter notes and try each one.",
+    "nothingTicked": "Tick at least one task or decision first.",
+    "tooMany": "Add at most {{tasks}} tasks and {{decisions}} decisions at a time."
   }
 }

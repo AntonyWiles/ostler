@@ -44,6 +44,8 @@ import {
   NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
   NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
   NEXUS_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT,
+  NEXUS_AI_NOTE_ACTIONS_SYSTEM_PROMPT,
+  buildNoteActionsUserPrompt,
   PROMPT_VERSIONS,
   visionEnabled
 } from '@shared/nexus-api'
@@ -55,6 +57,11 @@ import {
   type AIProviderInterface
 } from './ai-provider'
 import { readTextTaskSuggestions, type TasksFromTextDraft } from '@shared/tasks-from-text'
+import {
+  NOTE_ACTIONS_MAX_CHARS,
+  readNoteDecisions,
+  type NoteActionsDraft
+} from '@shared/note-actions'
 import { AIStorageService } from './ai-storage-service'
 import {
   contentWithImages,
@@ -170,6 +177,7 @@ type DraftKind =
   | 'taskSplit'
   | 'taskStatusReview'
   | 'tasksFromText'
+  | 'noteActions'
 
 function parseDraft(response: string, kind: DraftKind): Record<string, unknown> {
   const json = extractJsonObject(response)
@@ -511,6 +519,70 @@ export class AIPlanningService {
       model,
       generatedAt: Date.now(),
       ...readTextTaskSuggestions(parsed, people)
+    }
+  }
+
+  /**
+   * Find actions and decisions (N4.1b): one Library note, read through the
+   * Library's own AI gate (`aiVisibleItem`), so a human-only, archived or
+   * foreign note is refused before anything is sent. Only the note's title
+   * and text go out, whole; a note too long to send whole is refused rather
+   * than cut. Creates nothing.
+   */
+  async findNoteActions(
+    projectId: string,
+    itemId: string,
+    input: { today: string; weekStart: number },
+    people: Array<{ id: string; name: string; initials?: string; isMe?: boolean }>
+  ): Promise<Omit<NoteActionsDraft, 'suggestions'> & Pick<TasksFromTextDraft, 'suggestions'>> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    const item = this.getLibrary()?.aiVisibleItem(projectId, itemId) ?? null
+    if (!item) throw new FriendlyAiError(t('errors:noteActions.notReadable'))
+    if (item.kind !== 'note' && item.kind !== 'brief' && item.kind !== 'guide') {
+      throw new FriendlyAiError(t('errors:noteActions.notANote'))
+    }
+    if (!item.body.trim()) throw new FriendlyAiError(t('errors:noteActions.empty'))
+    if (item.body.length > NOTE_ACTIONS_MAX_CHARS) {
+      throw new FriendlyAiError(t('errors:noteActions.tooLong', { max: NOTE_ACTIONS_MAX_CHARS }))
+    }
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_NOTE_ACTIONS_SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content: buildNoteActionsUserPrompt({
+            title: item.title,
+            text: item.body,
+            today: input.today,
+            weekStart: input.weekStart
+          })
+        }
+      ],
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 4096),
+        temperature: 0.1,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const parsed = parseDraft(response, 'noteActions')
+    const tasks = readTextTaskSuggestions(parsed, people)
+    const decisions = readNoteDecisions(parsed)
+    return {
+      draftId: randomUUID(),
+      projectId,
+      model,
+      generatedAt: Date.now(),
+      itemId: item.id,
+      noteTitle: item.title,
+      revision: item.revision,
+      ...tasks,
+      decisions: decisions.decisions,
+      dropped: tasks.dropped + decisions.dropped
     }
   }
 

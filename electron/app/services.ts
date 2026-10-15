@@ -74,6 +74,7 @@ import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handl
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
+import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
@@ -727,6 +728,25 @@ function registerHandlers(): void {
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId: project.id,
         field: 'planning',
+        data: null
+      })
+  })
+  registerNoteActionsHandlers({
+    aiPlanningService,
+    planningService,
+    peopleService,
+    libraryService,
+    getProject,
+    notifyPlanningChanged: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'planning',
+        data: null
+      }),
+    notifyLibraryChanged: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'library',
         data: null
       })
   })

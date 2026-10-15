@@ -1649,5 +1649,32 @@
     "queueBringBackSomeday": "Bring it back from Someday and queue it now?",
     "queueBringBackLater": "Clear its show-from date and queue it now?",
     "queueBringBack": "Bring back and queue"
+  },
+  "noteActions": {
+    "open": "Find actions and decisions",
+    "humanOnly": "This note is Human only, so {{aiName}} never reads it. Change its access to find actions and decisions in it.",
+    "sent": "Sends this note's title and text to your AI provider.",
+    "title": "Actions and decisions in “{{title}}”",
+    "description": "Tick and edit each task and decision. Nothing is added until you press Add.",
+    "finding": "Reading the note…",
+    "tasksHeading": "Tasks",
+    "decisionsHeading": "Decisions",
+    "noTasks": "No tasks found in this note.",
+    "noDecisions": "No decisions found in this note.",
+    "alreadyTask": "Already a task",
+    "decisionName": "Decision {{number}}",
+    "decisionContext": "Context, {{name}}",
+    "taskCount_one": "{{count}} task",
+    "taskCount_other": "{{count}} tasks",
+    "decisionCount_one": "{{count}} decision",
+    "decisionCount_other": "{{count}} decisions",
+    "addBoth": "Add {{tasks}} and {{decisions}}",
+    "addOne": "Add {{what}}",
+    "tickOne": "Tick at least one task or decision.",
+    "missingText": "Every ticked task needs a title, and every ticked decision a title and what was decided.",
+    "added": "Added {{what}} from the note",
+    "addedBoth": "Added {{tasks}} and {{decisions}} from the note",
+    "cancel": "Cancel",
+    "fromNote": "From the note “{{title}}”"
   }
 }
