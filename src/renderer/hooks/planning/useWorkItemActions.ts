@@ -18,6 +18,7 @@ import type { WorkItemDrawer } from './useWorkItemDrawer'
 import type { PlanningCreateForm } from './usePlanningCreateForm'
 import type { PlanningAiDrafts } from './usePlanningAiDrafts'
 import { useToast } from '../../ui'
+import { droppedText } from '../../task-templates/useTaskTemplates'
 import { formatIsoDate } from '@shared/dates'
 import { formatList } from '@shared/format'
 import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/timeline'
@@ -139,7 +140,7 @@ export function useWorkItemActions(
         })
         assertResult(result)
       } else {
-        const result = await window.nexusAPI.createPlanningWorkItem(projectId, {
+        const input = {
           title: createForm.itemTitle,
           description: createForm.itemDescription,
           status: createForm.itemStatus,
@@ -155,8 +156,22 @@ export function useWorkItemActions(
           estimate: createForm.itemEstimate,
           dependencyIds: createForm.itemDependencyIds,
           fieldValues: createForm.itemFieldValues
-        })
-        assertResult(result)
+        }
+        if (createForm.itemTemplateId) {
+          // From a task template (N2.1): the form wins, and its subtasks come too.
+          const result = await window.nexusAPI.useTaskTemplate(
+            projectId,
+            createForm.itemTemplateId,
+            input
+          )
+          assertResult(result)
+          const dropped = droppedText(result.value.dropped)
+          if (dropped)
+            toast({ title: t('tasks:taskTemplates.someLeftOut'), body: dropped, tone: 'warning' })
+        } else {
+          const result = await window.nexusAPI.createPlanningWorkItem(projectId, input)
+          assertResult(result)
+        }
       }
       createForm.closeCreate()
       await loadPlanning()

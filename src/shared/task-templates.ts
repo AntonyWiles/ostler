@@ -272,6 +272,32 @@ export function taskInputFromTemplate(
   }
 }
 
+/**
+ * What New task's form shows when a template is chosen (N2.1): the template's
+ * task on `today`, with what this project cannot take left empty, as using it
+ * would. The person can still change any of it before Create.
+ */
+export function templateFormValues(
+  body: TaskTemplateBody,
+  today: string,
+  project: { personIds: ReadonlySet<string>; fields: { id: string; type: string }[] }
+): CreatePlanningWorkItemInput {
+  const dateFieldIds = new Set(
+    project.fields.filter((field) => field.type === 'date').map((field) => field.id)
+  )
+  const known = new Set(project.fields.map((field) => field.id))
+  const input = taskInputFromTemplate(body, today, {}, dateFieldIds)
+  const fieldValues: NonNullable<CreatePlanningWorkItemInput['fieldValues']> = {}
+  for (const [fieldId, value] of Object.entries(input.fieldValues ?? {}))
+    if (known.has(fieldId) && value !== null) fieldValues[fieldId] = value
+  return {
+    ...input,
+    assigneeId:
+      input.assigneeId && project.personIds.has(input.assigneeId) ? input.assigneeId : null,
+    fieldValues
+  }
+}
+
 /** The days a template's dates fall on when used `today`, for a preview. */
 export function templateDatesOn(
   body: Pick<TaskTemplateBody, 'startDate' | 'dueDate'>,

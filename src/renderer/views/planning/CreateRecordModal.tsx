@@ -14,6 +14,11 @@ import { CustomFieldInput } from './CustomFieldInput'
 import { TasksFromTextButton } from '../../components/tasks-from-text/TasksFromTextDialog'
 import { waitsOnChoices } from './TaskDependencies'
 import { dependencyCandidates } from '@shared/planning/dependencies'
+import { usePeople } from '../../context/PeopleContext'
+import { TaskTemplateSelect } from '../../task-templates/TaskTemplateSelect'
+import { useTaskTemplates } from '../../task-templates/useTaskTemplates'
+import { templateFormValues } from '@shared/task-templates'
+import { todayIsoDate } from '@shared/dates'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
 
@@ -78,7 +83,23 @@ export function CreateRecordModal({
   selectedProject: RendererProject | undefined
 }) {
   const features = useFeatures()
+  const people = usePeople()
+  const taskTemplates = useTaskTemplates(ws.createMode === 'work-item' ? ws.projectId : null)
   if (!ws.createMode) return null
+
+  // A task template (N2.1) fills the form; the person can still edit it before Create.
+  const chooseTemplate = (templateId: string) => {
+    const template = taskTemplates.templates.find((entry) => entry.id === templateId)
+    ws.applyTaskTemplate(
+      template ? templateId : '',
+      template
+        ? templateFormValues(template.body, todayIsoDate(), {
+            personIds: new Set(people.all.map((person) => person.id)),
+            fields: ws.fields
+          })
+        : null
+    )
+  }
   const copy = COPY[ws.createMode]
 
   const decision: DecisionDraftFields = {
@@ -196,6 +217,11 @@ export function CreateRecordModal({
         )}
         {ws.createMode === 'work-item' && (
           <>
+            <TaskTemplateSelect
+              templates={taskTemplates.templates}
+              value={ws.itemTemplateId}
+              onChange={chooseTemplate}
+            />
             <div className="create-task__title-row">
               <TextField
                 label={t('tasks:createRecordModal.title')}

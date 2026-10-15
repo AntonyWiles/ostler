@@ -9,6 +9,8 @@ import { TasksFromTextButton } from '../tasks-from-text/TasksFromTextDialog'
 import { taskPath } from '../../navigation/paths'
 import { Button, Chip, Select, TextField, useToast } from '../../ui'
 import { Plus } from '../../ui/icons'
+import { TaskTemplateSelect } from '../../task-templates/TaskTemplateSelect'
+import { droppedText, useTaskTemplates } from '../../task-templates/useTaskTemplates'
 import './QuickAdd.css'
 import { t } from '@shared/i18n'
 
@@ -118,6 +120,10 @@ export function QuickAddForm({
     [text, people.active, labels, open.length, liveIgnored.map((entry) => entry.start).join(',')]
   )
   const projectId = parsed.projectId ?? chosenProjectId
+  // A task template (N2.1) the line is made from, if any; the project's own or every project's.
+  const { templates } = useTaskTemplates(projectId || null)
+  const [templateId, setTemplateId] = useState('')
+  const template = templates.find((entry) => entry.id === templateId) ?? null
 
   // The chosen project's labels, so #Admin reuses "admin" as it is spelled.
   useEffect(() => {
@@ -134,7 +140,7 @@ export function QuickAddForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (busy) return
-    if (!parsed.title) {
+    if (!parsed.title && !template) {
       setError(t('tasks:quickAddForm.typeWhatTask'))
       return
     }
@@ -144,17 +150,28 @@ export function QuickAddForm({
     }
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.createPlanningWorkItem(projectId, {
-      title: parsed.title,
-      labels: parsed.labels,
-      ...(parsed.priority ? { priority: parsed.priority } : {}),
-      // What you capture is yours unless you name someone: so it shows in
-      // your Upcoming on Home, which lists only tasks assigned to you.
-      ...((parsed.assigneeId ?? people.me?.id)
-        ? { assigneeId: parsed.assigneeId ?? people.me?.id }
-        : {}),
-      ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {})
-    })
+    // What you capture is yours unless you name someone (or the template
+    // does): so it shows in your Upcoming on Home, which lists only tasks
+    // assigned to you.
+    const assigneeId =
+      parsed.assigneeId ?? (template?.body.assigneeId ? null : (people.me?.id ?? null))
+    // With a task template (N2.1), the line's words fill only what they
+    // name: a date or #label typed in the line wins over the template's.
+    const result = template
+      ? await window.nexusAPI.useTaskTemplate(projectId, template.id, {
+          ...(parsed.title ? { title: parsed.title } : {}),
+          ...(parsed.labels.length > 0 ? { labels: parsed.labels } : {}),
+          ...(parsed.priority ? { priority: parsed.priority } : {}),
+          ...(assigneeId ? { assigneeId } : {}),
+          ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {})
+        })
+      : await window.nexusAPI.createPlanningWorkItem(projectId, {
+          title: parsed.title,
+          labels: parsed.labels,
+          ...(parsed.priority ? { priority: parsed.priority } : {}),
+          ...(assigneeId ? { assigneeId } : {}),
+          ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {})
+        })
     setBusy(false)
     if (!result.ok) {
       setError(t('tasks:quickAddForm.couldntAddTask', { error: result.error }))
@@ -162,7 +179,10 @@ export function QuickAddForm({
     }
     writeLastProject(projectId)
     const project = open.find((entry) => entry.id === projectId)
-    const task = result.value
+    const task = 'workItem' in result.value ? result.value.workItem : result.value
+    const dropped = 'dropped' in result.value ? droppedText(result.value.dropped) : null
+    if (dropped)
+      toast({ title: t('tasks:taskTemplates.someLeftOut'), body: dropped, tone: 'warning' })
     toast({
       title: project
         ? t('tasks:quickAddForm.taskAddedTo', { project: project.name })
@@ -176,6 +196,7 @@ export function QuickAddForm({
     })
     setText('')
     setIgnored([])
+    setTemplateId('')
     onCreated?.()
     inputRef.current?.focus()
   }
@@ -195,7 +216,11 @@ export function QuickAddForm({
           hideLabel
           className="quick-add__input"
           autoFocus={autoFocus}
-          placeholder={t('tasks:quickAddForm.addTaskLikePay')}
+          placeholder={
+            template
+              ? t('tasks:taskTemplates.quickAddPlaceholder', { name: template.name })
+              : t('tasks:quickAddForm.addTaskLikePay')
+          }
           value={text}
           error={error ?? undefined}
           onChange={(event) => {
@@ -216,6 +241,13 @@ export function QuickAddForm({
               ? [{ value: '', label: t('tasks:quickAddForm.noProjects') }]
               : open.map((project) => ({ value: project.id, label: project.name }))
           }
+        />
+        <TaskTemplateSelect
+          templates={templates}
+          value={template ? template.id : ''}
+          onChange={setTemplateId}
+          hideLabel
+          className="quick-add__template"
         />
         <Button type="submit" variant="primary" icon={Plus} loading={busy} disabled={busy}>
           {t('tasks:quickAddForm.addTask')}

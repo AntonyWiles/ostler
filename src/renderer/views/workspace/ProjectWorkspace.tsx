@@ -29,6 +29,9 @@ import { useRenderedMark } from '../../lib/perf-marks'
 import { ProjectHeader } from './ProjectHeader'
 import { RunModelDialog } from '../planning/RunModelDialog'
 import { lazyNamed, useLatch } from '../../lib/lazy-named'
+import { usePeople } from '../../context/PeopleContext'
+import { templateFormValues } from '@shared/task-templates'
+import { todayIsoDate } from '@shared/dates'
 import './ProjectWorkspace.css'
 import { t } from '@shared/i18n'
 
@@ -256,15 +259,34 @@ function Workspace({
     )
   }, [requestedPlanGoalId, requestedSources, ws.goals, planAndSplit, features.aiProfile])
 
-  // ?newTask=1 is how the command palette starts a task in this project.
+  // ?newTask=1 is how the command palette starts a task in this project;
+  // with &taskTemplate=<id> (N2.1) the form starts filled from that template.
   const requestedNewTask = searchParams.get('newTask')
+  const requestedTemplate = searchParams.get('taskTemplate')
+  const people = usePeople()
   useEffect(() => {
     if (!requestedNewTask || here?.kind !== 'project' || routeView === null) return
     ws.openWorkItemCreate()
+    if (requestedTemplate && projectId) {
+      void window.nexusAPI.getTaskTemplates(projectId).then((result) => {
+        const template = result.ok
+          ? result.value.find((entry) => entry.id === requestedTemplate)
+          : undefined
+        if (!template) return
+        ws.applyTaskTemplate(
+          template.id,
+          templateFormValues(template.body, todayIsoDate(), {
+            personIds: new Set(people.all.map((person) => person.id)),
+            fields: ws.fields
+          })
+        )
+      })
+    }
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
         next.delete('newTask')
+        next.delete('taskTemplate')
         return next
       },
       { replace: true }

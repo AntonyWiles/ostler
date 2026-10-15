@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { SavedView, SearchResult, SearchSnippetPart } from '@shared/nexus-api'
+import type { SavedView, SearchResult, SearchSnippetPart, TaskTemplate } from '@shared/nexus-api'
 import { SAVED_VIEW_TYPE_LABELS } from '@shared/saved-views'
 import { useNexus } from '../context/NexusContext'
 import { projectFolder } from '@shared/project-folder'
@@ -45,6 +45,7 @@ import {
   Icon,
   Keyboard,
   Layers,
+  LayoutTemplate,
   Plus,
   Printer,
   Search,
@@ -113,7 +114,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   }, [open])
   const [query, setQuery] = useState('')
   // "Start timer on…" (R2.3) turns the palette into a task picker.
-  const [mode, setMode] = useState<'all' | 'timer'>('all')
+  // "New task from template…" (N2.1) turns it into a task template picker.
+  const [mode, setMode] = useState<'all' | 'timer' | 'template'>('all')
+  const [taskTemplates, setTaskTemplates] = useState<TaskTemplate[]>([])
   const timer = useTimer()
   const [activeIndex, setActiveIndex] = useState(0)
   const [savedViews, setSavedViews] = useState<SavedView[]>([])
@@ -146,7 +149,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   // Content search, once typing settles.
   const trimmed = query.trim()
   useEffect(() => {
-    if (!open || !trimmed) return
+    if (!open || !trimmed || mode === 'template') return
     let cancelled = false
     const timer = setTimeout(() => {
       markPerf(PERF_MARKS.searchStarted, { key: trimmed })
@@ -199,6 +202,24 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         icon: Plus,
         keywords: keywordList('navigation:commandPalette.keywords.create'),
         run: go(projectPath(currentProject.id, undefined, { newTask: '1' }))
+      })
+      list.push({
+        id: 'current:new-task-from-template',
+        group: currentProject.name,
+        label: t('navigation:commandPalette.newTaskFromTemplate'),
+        icon: LayoutTemplate,
+        keywords: keywordList('navigation:commandPalette.keywords.taskTemplate'),
+        run: () => {
+          const projectId = currentProject.id
+          setMode('template')
+          setQuery('')
+          setActiveIndex(0)
+          setTaskTemplates([])
+          void window.nexusAPI.getTaskTemplates(projectId).then((result) => {
+            setTaskTemplates(result.ok ? result.value : [])
+          })
+          inputRef.current?.focus()
+        }
       })
       list.push({
         id: 'current:plan-tasks',
@@ -533,8 +554,31 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }))
   }, [mode, trimmed, found, projects, setOpen, timer])
 
+  /** The task template picker (N2.1): choosing one opens New task, filled from it. */
+  const templateCommands = useMemo<Command[]>(() => {
+    if (mode !== 'template' || !currentProject) return []
+    const needle = trimmed.toLowerCase()
+    return taskTemplates
+      .filter((template) => !needle || template.name.toLowerCase().includes(needle))
+      .map((template) => ({
+        id: `task-template:${template.id}`,
+        group: t('navigation:commandPalette.newTaskFromTemplate'),
+        label: template.name,
+        icon: LayoutTemplate,
+        hint:
+          template.projectId === null ? t('tasks:taskTemplates.everyProject') : currentProject.name,
+        run: () => {
+          navigate(
+            projectPath(currentProject.id, undefined, { newTask: '1', taskTemplate: template.id })
+          )
+          setOpen(false)
+        }
+      }))
+  }, [mode, trimmed, taskTemplates, currentProject, navigate, setOpen])
+
   const results = useMemo(() => {
     if (mode === 'timer') return timerCommands
+    if (mode === 'template') return templateCommands
     const needle = query.trim().toLowerCase()
     // No query: navigation only; records and every project's views would
     // otherwise bury it.
@@ -546,7 +590,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         .includes(needle)
     )
     return [...matches.slice(0, 25), ...contentCommands]
-  }, [commands, contentCommands, query, mode, timerCommands])
+  }, [commands, contentCommands, query, mode, timerCommands, templateCommands])
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest' })
@@ -598,7 +642,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         placeholder={
           mode === 'timer'
             ? t('tasks:time.findTaskToTime')
-            : t('navigation:commandPalette.goProjectViewSetting')
+            : mode === 'template'
+              ? t('navigation:commandPalette.findTaskTemplate')
+              : t('navigation:commandPalette.goProjectViewSetting')
         }
         value={query}
         role="combobox"
@@ -621,7 +667,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           <li className="palette__empty" role="presentation">
             {mode === 'timer' && !trimmed
               ? t('tasks:time.typeTaskName')
-              : t('navigation:commandPalette.noMatches')}
+              : mode === 'template' && !trimmed
+                ? t('navigation:commandPalette.noTaskTemplates')
+                : t('navigation:commandPalette.noMatches')}
           </li>
         )}
         {results.map((command, index) => {

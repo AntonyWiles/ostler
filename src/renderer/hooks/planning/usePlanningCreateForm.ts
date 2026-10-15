@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type {
+  CreatePlanningWorkItemInput,
   PlanningFieldValuesInput,
   PlanningPriority,
   PlanningWorkItemStatus
@@ -40,6 +41,8 @@ export function usePlanningCreateForm() {
   const [itemDependencyIds, setItemDependencyIds] = useState<string[]>([])
   /** Custom field values for the new task (R2.2), by field id. */
   const [itemFieldValues, setItemFieldValues] = useState<PlanningFieldValuesInput>({})
+  /** The task template (N2.1) the form was filled from; Create makes its subtasks too. */
+  const [itemTemplateId, setItemTemplateId] = useState('')
   /** The success criteria a milestone is created with, as the checklist holds them. */
   const [milestoneCriteria, setMilestoneCriteria] = useState<string[]>([])
   /** The plan grid (several tasks at once) is open. */
@@ -79,6 +82,7 @@ export function usePlanningCreateForm() {
     setItemEstimate(null)
     setItemDependencyIds([])
     setItemFieldValues({})
+    setItemTemplateId('')
     setMilestoneCriteria([])
     setDecisionTitle('')
     setDecisionContext('')
@@ -99,6 +103,25 @@ export function usePlanningCreateForm() {
     setItemStatus(status)
     setItemMilestoneId(milestoneId)
     setCreateMode('work-item')
+  }
+
+  /**
+   * Fills New task's form from a task template (N2.1), or clears what it
+   * filled when `templateId` is empty. Status, milestone, iteration and what
+   * the task waits on stay as the person set them.
+   */
+  const applyTaskTemplate = (templateId: string, values: CreatePlanningWorkItemInput | null) => {
+    setItemTemplateId(templateId)
+    setItemTitle(values?.title ?? '')
+    setItemDescription(values?.description ?? '')
+    setItemPriority(values?.priority ?? 'medium')
+    setItemLabels((values?.labels ?? []).join(', '))
+    setItemCriteria((values?.acceptanceCriteria ?? []).join('\n'))
+    setItemAssigneeId(values?.assigneeId ?? null)
+    setItemStartDate(values?.startDate ?? '')
+    setItemTargetDate(values?.targetDate ?? '')
+    setItemEstimate(values?.estimate ?? null)
+    setItemFieldValues(values?.fieldValues ?? {})
   }
 
   return {
@@ -148,6 +171,8 @@ export function usePlanningCreateForm() {
     setItemDependencyIds,
     itemFieldValues,
     setItemFieldValues,
+    itemTemplateId,
+    applyTaskTemplate,
     milestoneCriteria,
     setMilestoneCriteria,
     planGridOpen,
