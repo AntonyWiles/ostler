@@ -106,8 +106,8 @@ describe('navigation registry', () => {
   it.each(cases)('offers the right views for %o', (ctx, tabs, global) => {
     expect(ids(projectViews(ctx, 'tab'))).toEqual(tabs)
     // Archive and the recycle bin are always reached from the More menu.
-    expect(ids(projectViews(ctx, 'more'))).toEqual(['someday', 'archive', 'bin'])
-    expect(ids(allProjectViews(ctx))).toEqual([...tabs, 'someday', 'archive', 'bin'])
+    expect(ids(projectViews(ctx, 'more'))).toEqual(['matrix', 'someday', 'archive', 'bin'])
+    expect(ids(allProjectViews(ctx))).toEqual([...tabs, 'matrix', 'someday', 'archive', 'bin'])
     // Inbox is registered but hidden until P5.6 builds it.
     expect(ids(globalViews(ctx))).toEqual(global)
   })

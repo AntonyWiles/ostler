@@ -82,6 +82,10 @@
       "label": "Agents",
       "keywords": "queue, tasks, review, apply"
     },
+    "matrix": {
+      "label": "Matrix",
+      "keywords": "priority, urgent, important, eisenhower, quadrants, what first"
+    },
     "someday": {
       "label": "Someday",
       "keywords": "ideas, later, maybe, parked, hidden"
@@ -164,6 +168,7 @@
     "open-task": "Open the focused task",
     "move-task-order": "Move the focused task up or down, in Manual order (Board, List, a task's subtasks)",
     "move-task-column": "Move the focused card to the previous or next column, in Manual order (Board)",
+    "move-task-matrix": "Move the focused card up or down a box, changing its priority (Matrix)",
     "select-task": "Select or deselect the focused task",
     "edit-title": "Edit the title inline",
     "delete-task": "Move to the recycle bin",
