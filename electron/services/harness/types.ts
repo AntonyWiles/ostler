@@ -48,6 +48,8 @@ export interface StoredTask {
   effort?: AIEffortSetting
   /** The task's copy while it waits in the queue (§2.1). */
   copy?: HarnessTaskCopy
+  /** Plan first (N9.3a): set only through `setTaskPlanFirst` (`plans.ts`). */
+  planFirst?: boolean
 }
 
 export interface StoredHarnessState {
@@ -133,7 +135,8 @@ export function toSession(session: StoredSession): HarnessSession {
     embeddedRuntime: session.embeddedRuntime,
     ...(session.attachmentsGiven ? { attachmentsGiven: session.attachmentsGiven } : {}),
     ...(session.attachmentFetches ? { attachmentFetches: session.attachmentFetches } : {}),
-    ...(session.reviewDrafts?.length ? { reviewDrafts: session.reviewDrafts } : {})
+    ...(session.reviewDrafts?.length ? { reviewDrafts: session.reviewDrafts } : {}),
+    ...(session.plan ? { plan: session.plan } : {})
   }
 }
 

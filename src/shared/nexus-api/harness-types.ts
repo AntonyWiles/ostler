@@ -219,6 +219,8 @@ export interface HarnessSession {
   provenance: HarnessSessionProvenance
   /** Present only when `provenance === 'embedded'`. */
   embeddedRuntime?: HarnessEmbeddedRuntime
+  /** The run's plan, for a plan-first task, once the agent has sent one (N9.3a). */
+  plan?: HarnessPlan
   /**
    * The task's library attachments as this session was given them: copied
    * into an embedded session's attachments folder at start, or listed to an
@@ -306,6 +308,10 @@ export type AgentEventType =
   | 'blocker.resolved'
   | 'guidance.sent'
   | 'guidance.delivered'
+  /** Plan first (N9.3a): an agent sent a plan, or a new version of one. */
+  | 'plan.submitted'
+  /** The person approved a plan, asked for changes or cancelled the run. */
+  | 'plan.decided'
 
 /** One entry of the harness and automation APIs' `GET /events` (D41). */
 export interface AgentEvent {
@@ -556,6 +562,40 @@ export interface HarnessTask {
   effort?: AIEffortSetting
   /** The task's prepared copy, while it waits in the queue. Absent: "Waiting" (§2.2). */
   copy?: HarnessTaskCopy
+  /**
+   * Plan first (N9.3a): the agent sends a plan and waits for the person
+   * before changing anything. Absent or false: it starts at once.
+   */
+  planFirst?: boolean
+}
+
+/**
+ * Where a plan stands (N9.3a): waiting on the person, approved, sent back for
+ * changes (the agent sends a new version), or cancelled with its run.
+ */
+export type HarnessPlanStatus = 'pending' | 'approved' | 'changes-requested' | 'cancelled'
+
+/**
+ * An agent's plan for a plan-first task (N9.3a), kept on its session. The
+ * steps, files and risks are the agent's own text: plain text, capped.
+ */
+export interface HarnessPlan {
+  /** 1 for the first plan, one more for each new version. */
+  version: number
+  steps: string[]
+  /** Paths relative to the project. */
+  files: string[]
+  risks: string
+  status: HarnessPlanStatus
+  submittedAt: string
+  decidedAt: string | null
+  /** The person's note when they asked for changes. */
+  changesNote: string | null
+  /**
+   * Files the task's copy had already changed, committed or not, when the plan
+   * was approved. Absent when there were none.
+   */
+  changedBeforeApproval?: { files: string[] }
 }
 
 /** What Apply did (§3.2). */
@@ -668,6 +708,10 @@ export type HarnessEventType =
   | 'task_report_submitted'
   /** A person chose the model and effort for a queued task's run (R5.2). */
   | 'task_model_changed'
+  /** Plan first (N9.3a): an agent sent a plan for the person to decide on. */
+  | 'plan_submitted'
+  /** The person approved a plan, asked for changes or cancelled the run (N9.3a). */
+  | 'plan_decided'
 
 /** What the guided agent setup checks before agents go on (P7.2). */
 export interface AgentRequirements {

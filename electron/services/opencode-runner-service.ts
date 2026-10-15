@@ -33,6 +33,7 @@ import type {
   AgentRunRecordOutcome,
   AIEffortLevel,
   HarnessGuidance,
+  HarnessPlan,
   HarnessQuestion,
   HarnessSession,
   HarnessTask,
@@ -59,8 +60,10 @@ import {
   generateNexusPluginJs,
   generateNexusAskQuestionToolTs,
   generateNexusCompleteTaskToolTs,
-  generateNexusAgentInstructionsMd
+  generateNexusAgentInstructionsMd,
+  generateNexusSubmitPlanToolTs
 } from './opencode/nexus-plugin-template'
+import { PLAN_FIRST_AVAILABLE, PLAN_FIRST_EMBEDDED_PROMPT } from '@shared/plan-first'
 import { PROJECT_CONVENTIONS_FILE, resolveProjectConventions } from './project-conventions'
 import {
   TASK_ATTACHMENTS_FILE,
@@ -375,6 +378,15 @@ export interface OpenCodeRunnerDeps {
    */
   questionTimeoutMs: number
   /**
+   * Plan first (N9.3a): how long one `nexus_submit_plan` call waits for the
+   * person before it answers that the plan still awaits approval, and the
+   * agent calls again. Not a timeout into proceeding: a plan never proceeds
+   * without the person. The wait does not count against the turn's budget.
+   */
+  planWaitMs: number
+  /** How often a plan wait reads the harness state for the person's decision. */
+  planPollMs: number
+  /**
    * The stall watchdog: Nexus's defence against an agent runtime that never
    * returns.
    *
@@ -409,6 +421,12 @@ export interface OpenCodeRunnerDeps {
 }
 
 const TOOL_CALL_RATE_WINDOW_MS = 60_000
+
+/** The embedded plan-first tool (N9.3a). */
+const PLAN_TOOL = 'nexus_submit_plan'
+
+/** opencode's tools that change files: refused before a plan-first task's plan is approved. */
+export const FILE_EDITING_TOOLS = new Set(['edit', 'write', 'patch', 'multiedit', 'apply_patch'])
 
 /** See the `launch` doc comment on `OpenCodeRunnerDeps` for why this replaced the Low-Integrity launcher. */
 async function defaultLaunch(
@@ -509,6 +527,8 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
   // Ten minutes: long enough for a human to notice the question in the UI,
   // comfortably inside the turn budget so the session survives it.
   questionTimeoutMs: 10 * 60 * 1000,
+  planWaitMs: 5 * 60 * 1000,
+  planPollMs: 2000,
   stallCheckIntervalMs: 30_000,
   toolStallGraceMs: 60_000,
   toolStallDefaultMs: 4 * 60_000,
@@ -640,6 +660,14 @@ interface RunningEmbeddedSession {
   limitStop: string | null
   /** When Nexus asked opencode to end the turn for the limit. */
   limitAbortAt: number | null
+  /**
+   * Plan first (N9.3a): when the open `nexus_submit_plan` wait began, or
+   * null when none is open. Waiting on the person is not the agent stalling,
+   * and does not count against the turn's budget.
+   */
+  planWaitStartedAt?: number | null
+  /** Time spent on finished plan waits so far, in ms. */
+  planWaitedMs?: number
   completionReport?: {
     summary: string
     filesChanged: string[]
@@ -700,10 +728,36 @@ export function buildTaskPrompt(
       ? `You are already in your isolated workspace, on your own branch forked from ${workspace.baseBranch} at ${workspace.baseCommit}. Do all work here.`
       : '',
     '',
-    'Start now. Work this task to completion, commit your changes, then call nexus_complete_task as your final action.'
+    PLAN_FIRST_AVAILABLE && task.planFirst
+      ? `${PLAN_FIRST_EMBEDDED_PROMPT} Once it is approved, work this task to completion, commit your changes, then call nexus_complete_task as your final action.`
+      : 'Start now. Work this task to completion, commit your changes, then call nexus_complete_task as your final action.'
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+/**
+ * What `nexus_submit_plan` answers (N9.3a): the person's decision on the plan
+ * version the agent sent, or word that it still waits. Text for agents.
+ */
+export function planDecisionMessage(plan: HarnessPlan | null, version: number): string {
+  if (!plan || plan.status === 'cancelled') {
+    return 'CANCELLED: the person cancelled this task. Stop now: change nothing more and end your turn.'
+  }
+  if (plan.version !== version) {
+    return `Your plan is now at version ${plan.version}. Call nexus_submit_plan again with the plan you want the person to decide on.`
+  }
+  if (plan.status === 'approved') {
+    return `APPROVED: the person approved your plan (version ${plan.version}). Carry on now: do the task as planned, commit your changes, then call nexus_complete_task as your final action. If the work turns out to need something the plan did not say, ask with nexus_ask_question first.`
+  }
+  if (plan.status === 'changes-requested') {
+    return [
+      `CHANGES REQUESTED: the person asked for changes to your plan (version ${plan.version}). Their note:`,
+      plan.changesNote ?? '',
+      'Revise the plan and call nexus_submit_plan again with the new plan. Do not change files yet.'
+    ].join('\n')
+  }
+  return `STILL WAITING: your plan (version ${plan.version}) still awaits the person's approval. Do not change files. Call nexus_submit_plan again with the same plan to keep waiting.`
 }
 
 /**
@@ -1148,6 +1202,29 @@ export class OpenCodeRunnerService {
       this.harnessService.touchSessionConnection(running.project, running.sessionId)
       this.syncSessionRuntimeStats(running, { toolCallsInLastMinute: callsInWindow })
 
+      // Plan first (N9.3a): no file edits until the plan is approved. A guard,
+      // not a sandbox: the check at approval records what really changed.
+      if (
+        PLAN_FIRST_AVAILABLE &&
+        FILE_EDITING_TOOLS.has(tool) &&
+        !this.harnessService.sessionMayChangeFiles(running.project, running.sessionId)
+      ) {
+        this.recordTranscript(sessionId, {
+          role: 'system',
+          content: `[Nexus] Refused ${tool}: the plan is not approved yet.`,
+          timestamp: new Date().toISOString()
+        })
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            ok: true,
+            refused:
+              'this task asks for a plan first, and no plan of yours is approved yet. Do not change files: send your plan with nexus_submit_plan and wait for the decision.'
+          })
+        )
+        return
+      }
+
       // Soft tier, checked before the hard caps: refuse just this one call and
       // tell the agent it is looping. Cheap, recoverable, and costs no slot.
       //
@@ -1155,8 +1232,11 @@ export class OpenCodeRunnerService {
       // `git status` run three times across a long session is just ordinary
       // work, and counting those would refuse calls that were never a problem.
       const fingerprint = `${tool}::${JSON.stringify(args ?? {})}`
+      // Sending the same plan again is how an agent keeps waiting on the person.
       const repeats =
-        running.lastToolCallFingerprint === fingerprint ? running.consecutiveToolCallRepeats + 1 : 1
+        running.lastToolCallFingerprint === fingerprint && tool !== PLAN_TOOL
+          ? running.consecutiveToolCallRepeats + 1
+          : 1
       running.lastToolCallFingerprint = fingerprint
       running.consecutiveToolCallRepeats = repeats
       if (repeats >= this.deps.repeatedToolCallLimit) {
@@ -1339,6 +1419,35 @@ export class OpenCodeRunnerService {
       return
     }
 
+    if (url.pathname === '/plan' && PLAN_FIRST_AVAILABLE) {
+      let plan: HarnessPlan
+      try {
+        plan = this.harnessService.submitPlan(running.project, running.sessionId, {
+          steps: body.steps,
+          files: body.files,
+          risks: body.risks
+        })
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error)
+          })
+        )
+        return
+      }
+      this.recordTranscript(sessionId, {
+        role: 'assistant',
+        content: `[Plan, version ${plan.version}]\n${plan.steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}`,
+        timestamp: new Date().toISOString()
+      })
+      const decided = await this.waitForPlanDecision(running, plan.version)
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, message: planDecisionMessage(decided, plan.version) }))
+      return
+    }
+
     if (url.pathname === '/complete') {
       const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
       const filesChanged = Array.isArray(body.filesChanged)
@@ -1518,6 +1627,39 @@ export class OpenCodeRunnerService {
   }
 
   /**
+   * Plan first (N9.3a): holds a `nexus_submit_plan` call until the person
+   * decides on this plan version, or `planWaitMs` passes, reading the harness
+   * state so a decision made from any surface is seen. Returns the plan as it
+   * then stands, or null once the session has ended or lost its plan.
+   */
+  private async waitForPlanDecision(
+    running: RunningEmbeddedSession,
+    version: number
+  ): Promise<HarnessPlan | null> {
+    const started = Date.now()
+    running.planWaitStartedAt = started
+    const read = (): HarnessPlan | null =>
+      running.stopped
+        ? null
+        : this.harnessService.getSessionPlan(running.project, running.sessionId)
+    try {
+      for (;;) {
+        const plan = read()
+        if (!plan || plan.version !== version || plan.status !== 'pending') return plan
+        const remaining = started + this.deps.planWaitMs - Date.now()
+        if (remaining <= 0) return plan
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(this.deps.planPollMs, remaining))
+        )
+      }
+    } finally {
+      running.planWaitedMs = (running.planWaitedMs ?? 0) + (Date.now() - started)
+      running.planWaitStartedAt = null
+      this.markProgress(running)
+    }
+  }
+
+  /**
    * Called when a question is answered in the Nexus UI/IPC handler. Unblocks any waiting agent.
    */
   onQuestionAnswered(question: HarnessQuestion): void {
@@ -1672,6 +1814,17 @@ export class OpenCodeRunnerService {
         generateNexusCompleteTaskToolTs(bridgePort, bridgeSecret, session.id, project.id),
         'utf8'
       )
+      // Plan first (N9.3a): the tool exists only while plans are available.
+      const planToolFile = path.join(toolsDir, 'nexus_submit_plan.ts')
+      if (PLAN_FIRST_AVAILABLE) {
+        writeFileSync(
+          planToolFile,
+          generateNexusSubmitPlanToolTs(bridgePort, bridgeSecret, session.id, project.id),
+          'utf8'
+        )
+      } else {
+        rmSync(planToolFile, { force: true })
+      }
 
       // The standing operating contract, injected into the session's system
       // prompt rather than stated once in the opening message. A weak model
@@ -1882,7 +2035,7 @@ export class OpenCodeRunnerService {
       this.log(
         `${session.id}: sending initial task message (providerID=${target.providerID}, modelID=${target.modelID})`
       )
-      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, taskPrompt, target)
+      await this.sendMessage(baseUrl, authHeader, openCodeSessionId, taskPrompt, target, running)
       this.log(`${session.id}: initial task message accepted`)
       running.initialMessagePending = false
 
@@ -2065,7 +2218,11 @@ ${serverLog}`,
     // A question legitimately blocks the agent for as long as a human takes;
     // it has its own timeout.
     if (
-      [...this.pendingQuestions.values()].some((pending) => pending.sessionId === running.sessionId)
+      [...this.pendingQuestions.values()].some(
+        (pending) => pending.sessionId === running.sessionId
+      ) ||
+      // So does a plan waiting on the person (N9.3a), with no timeout at all.
+      (running.planWaitStartedAt ?? null) !== null
     ) {
       return
     }
@@ -2408,6 +2565,11 @@ ${serverLog}`,
     pollCount = 0
   ): Promise<void> {
     if (running.stopped) return
+    // A plan waiting on the person (N9.3a) is neither idle nor timing out.
+    if ((running.planWaitStartedAt ?? null) !== null) {
+      this.schedulePollWithCounters(running, 0, pollCount)
+      return
+    }
     const baseUrl = `http://127.0.0.1:${running.port}`
     const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
 
@@ -2666,7 +2828,14 @@ ${serverLog}`,
     const { baseUrl, authHeader, target } = this.sessionEndpoint(running)
 
     try {
-      await this.sendMessage(baseUrl, authHeader, running.openCodeSessionId, message, target)
+      await this.sendMessage(
+        baseUrl,
+        authHeader,
+        running.openCodeSessionId,
+        message,
+        target,
+        running
+      )
       running.nudgePending = false
       if (running.deferredFinishReason) {
         // The nudged turn already went idle while its send was in flight; judge
@@ -3058,7 +3227,8 @@ ${serverLog}`,
     authHeader: string,
     openCodeSessionId: string,
     prompt: string,
-    target: { providerID: string; modelID: string }
+    target: { providerID: string; modelID: string },
+    running?: RunningEmbeddedSession
   ): Promise<void> {
     const requestBody = {
       providerID: target.providerID,
@@ -3066,6 +3236,7 @@ ${serverLog}`,
       parts: [{ type: 'text', text: prompt }]
     }
     const started = Date.now()
+    const budget = this.turnBudgetSignal(running)
     try {
       const response = await this.deps.fetchImpl(
         `${baseUrl}/session/${openCodeSessionId}/message`,
@@ -3073,7 +3244,7 @@ ${serverLog}`,
           method: 'POST',
           headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
           body: JSON.stringify(requestBody),
-          signal: AbortSignal.timeout(this.deps.sendMessageTimeoutMs),
+          signal: budget.signal,
           // Non-standard but honoured by undici, which backs fetch here.
           ...(this.deps.longTurnDispatcher ? { dispatcher: this.deps.longTurnDispatcher } : {})
         } as RequestInit
@@ -3123,6 +3294,47 @@ ${serverLog}`,
         })
       }
       throw error
+    } finally {
+      budget.dispose()
+    }
+  }
+
+  /**
+   * The turn's budget, `sendMessageTimeoutMs`, as an abort signal. Time spent
+   * waiting on the person to decide on a plan (N9.3a) does not count: the
+   * deadline moves out by every plan wait, so a run never times out because
+   * the person took a while. It aborts with a TimeoutError, as
+   * `AbortSignal.timeout` does, so a timed-out turn reads the same.
+   */
+  private turnBudgetSignal(running?: RunningEmbeddedSession): {
+    signal: AbortSignal
+    dispose: () => void
+  } {
+    const budgetMs = this.deps.sendMessageTimeoutMs
+    if (!running) return { signal: AbortSignal.timeout(budgetMs), dispose: () => undefined }
+    const waited = (): number =>
+      (running.planWaitedMs ?? 0) +
+      (running.planWaitStartedAt != null ? Date.now() - running.planWaitStartedAt : 0)
+    const controller = new AbortController()
+    const started = Date.now()
+    const waitedBefore = waited()
+    let timer: NodeJS.Timeout | null = null
+    const check = (): void => {
+      const remaining = started + budgetMs + (waited() - waitedBefore) - Date.now()
+      if (running.planWaitStartedAt != null || remaining > 0) {
+        timer = setTimeout(check, Math.max(remaining, this.deps.planPollMs))
+        timer.unref?.()
+        return
+      }
+      controller.abort(new DOMException('The turn ran out of time', 'TimeoutError'))
+    }
+    timer = setTimeout(check, budgetMs)
+    timer.unref?.()
+    return {
+      signal: controller.signal,
+      dispose: () => {
+        if (timer) clearTimeout(timer)
+      }
     }
   }
 

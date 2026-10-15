@@ -11,6 +11,7 @@ import type {
   HarnessAttachmentGiven,
   HarnessEmbeddedRuntime,
   HarnessGuidance,
+  HarnessPlan,
   HarnessProjectState,
   HarnessQuestion,
   HarnessReport,
@@ -37,6 +38,7 @@ import * as taskCopies from './harness/task-copies'
 import * as taskReview from './harness/task-review'
 import * as projectHistory from './project-history'
 import * as questions from './harness/questions'
+import * as plans from './harness/plans'
 import * as guidance from './harness/guidance'
 import type { AgentEventStream } from './agent-events'
 import * as reporting from './harness/reporting'
@@ -56,7 +58,7 @@ import {
 import { Refusal } from '@shared/refusal'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import type { HarnessAutomationOptions, HarnessTaskAction } from './harness/types'
-import { reviewSessionsAwaitingDecision, storedTaskWorkComplete } from './harness/types'
+import { emptyState, reviewSessionsAwaitingDecision, storedTaskWorkComplete } from './harness/types'
 import type { HistoryOptions } from './project-history'
 
 export type { HarnessTaskAction, HarnessAutomationOptions, GitWorktreeEntry } from './harness/types'
@@ -830,6 +832,56 @@ export class HarnessService {
   /** An agent session blocks itself pending human input. Surfaced as a report alert until answered. */
   askQuestion(project: WatchedProject, sessionId: string, question: string): HarnessQuestion {
     return questions.askQuestion(this.ctx, project, sessionId, question)
+  }
+
+  /** Plan first (N9.3a): asks a queued task for a plan first. Refused while plans are unavailable. */
+  setTaskPlanFirst(project: WatchedProject, taskId: string, planFirst: boolean): HarnessTask {
+    return plans.setTaskPlanFirst(this.ctx, project, taskId, planFirst)
+  }
+
+  /** An agent sends its plan; the session waits on the person. See `plans.submitPlan`. */
+  submitPlan(
+    project: WatchedProject,
+    sessionId: string,
+    plan: { steps?: unknown; files?: unknown; risks?: unknown }
+  ): HarnessPlan {
+    return plans.submitPlan(this.ctx, project, sessionId, plan)
+  }
+
+  /** The person approves a session's pending plan, recording what changed before approval. */
+  async approvePlan(project: WatchedProject, sessionId: string): Promise<HarnessPlan> {
+    return plans.approvePlan(this.ctx, project, sessionId)
+  }
+
+  /** The person asks for changes to a session's pending plan; the agent sends a new version. */
+  requestPlanChanges(project: WatchedProject, sessionId: string, note: string): HarnessPlan {
+    return plans.requestPlanChanges(this.ctx, project, sessionId, note)
+  }
+
+  /**
+   * The person cancels at the plan: the run ends as Stop ends one. The caller
+   * stops an embedded agent's process first, as for `stopSession`.
+   */
+  async cancelPlan(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    return plans.cancelPlan(this.ctx, project, sessionId)
+  }
+
+  /** Whether a session must still send a plan, or wait for one, before it changes files. */
+  sessionMayChangeFiles(project: WatchedProject, sessionId: string): boolean {
+    return plans.sessionMayChangeFiles(this.ctx.loadState(project.id) ?? emptyState(), sessionId)
+  }
+
+  /** Whether a session's task asks for a plan first. */
+  sessionPlanFirst(project: WatchedProject, sessionId: string): boolean {
+    return plans.sessionPlanFirst(this.ctx.loadState(project.id) ?? emptyState(), sessionId)
+  }
+
+  /** A session's plan as it stands, or null when it has sent none. */
+  getSessionPlan(project: WatchedProject, sessionId: string): HarnessPlan | null {
+    return (
+      this.ctx.loadState(project.id)?.sessions.find((session) => session.id === sessionId)?.plan ??
+      null
+    )
   }
 
   /**
