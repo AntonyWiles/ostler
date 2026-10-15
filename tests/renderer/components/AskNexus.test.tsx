@@ -169,12 +169,14 @@ describe('Ask Nexus', () => {
   })
 
   it('shows the progress line, and Stop cancels the ask', async () => {
-    const askNexus = vi.fn(() => new Promise<never>(() => {}))
+    const askNexus = vi.fn(
+      (_id: string, _question: string, _options: AskNexusOptions) => new Promise<never>(() => {})
+    )
     const { cancelAskNexus } = setup({ view: 'search', entry: '/search?q=tiles', askNexus })
     fireEvent.click(screen.getByRole('button', { name: 'Ask Nexus' }))
     const dialog = await screen.findByRole('dialog', { name: 'Ask Nexus' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ask' }))
-    const askId = askNexus.mock.calls[0]?.[0] as unknown as string
+    const askId = askNexus.mock.calls[0][0]
 
     act(() => progressListener?.({ askId, stage: 'searching', projectCount: 4 }))
     expect(within(dialog).getByRole('status').textContent).toBe('Searching 4 projects…')
