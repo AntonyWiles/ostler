@@ -235,7 +235,9 @@ describe('bringing changes back', () => {
     const after = planning.getWorkItem(task.id)
     expect(after).toMatchObject({ title: 'Plan it', targetDate: '2026-10-20', estimate: 3 })
     // A changed row never adds a person.
-    expect(people.list({ includeArchived: true }).some((person) => person.name === 'Nobody Known')).toBe(false)
+    expect(
+      people.list({ includeArchived: true }).some((person) => person.name === 'Nobody Known')
+    ).toBe(false)
   })
 })
 
