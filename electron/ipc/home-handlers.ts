@@ -4,6 +4,8 @@ import type {
   WorkloadTasksQuery,
   InboxSnooze,
   PlanningRecurrenceInput,
+  Briefing,
+  BriefingWriteUp,
   WatchedProject
 } from '@shared/nexus-api'
 import { parseTaskFilter } from '@shared/task-filter'
@@ -11,6 +13,7 @@ import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { localInstant } from '@shared/reminder-settings'
 import type { GettingStartedActivity } from '@shared/getting-started'
 import type { HomeService } from '../services/home-service'
+import type { BriefingService } from '../services/briefing-service'
 import type { GettingStartedService } from '../services/getting-started-service'
 import type { InboxService } from '../services/inbox-service'
 import type { PlanningService } from '../services/planning-service'
@@ -24,6 +27,10 @@ import { handleIpc } from './handle-ipc'
 
 export interface HomeHandlerDependencies {
   homeService: HomeService
+  /** Since you were last here (N1.6). */
+  briefingService: BriefingService
+  /** Write it up: Nexus AI's paragraph, through `requireAi`. */
+  writeBriefing(briefing: Briefing): Promise<BriefingWriteUp>
   gettingStartedService: GettingStartedService
   inboxService: InboxService
   planningService: PlanningService
@@ -32,6 +39,13 @@ export interface HomeHandlerDependencies {
   getProject(projectId: string): WatchedProject
   /** Something Home, the Inbox or the reminder timer reads changed. */
   notifyHomeChanged(): void
+}
+
+/** A briefing's bound from the renderer: a whole number of milliseconds. */
+export function briefingTime(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    throw new Error('since must be a time in milliseconds')
+  return value
 }
 
 const SNOOZES: readonly InboxSnooze[] = ['hour', 'tomorrow']
@@ -124,6 +138,8 @@ export function rescheduleQuery(raw: unknown): RescheduleRequest {
  */
 export function registerHomeHandlers({
   homeService,
+  briefingService,
+  writeBriefing,
   gettingStartedService,
   inboxService,
   planningService,
@@ -164,6 +180,13 @@ export function registerHomeHandlers({
     return result
   })
   handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
+  handleIpc(IPC_CHANNELS.GET_BRIEFING, async (_event, since: unknown) =>
+    briefingService.build({ since: briefingTime(since), until: Date.now() })
+  )
+  handleIpc(IPC_CHANNELS.WRITE_BRIEFING, async (_event, since: unknown, until: unknown) => {
+    const end = Math.min(briefingTime(until), Date.now())
+    return writeBriefing(briefingService.build({ since: briefingTime(since), until: end }))
+  })
   handleIpc(IPC_CHANNELS.GET_GETTING_STARTED, async () => gettingStartedService.read())
   handleIpc(IPC_CHANNELS.RECORD_GETTING_STARTED, async (_event, activity: unknown) =>
     gettingStartedService.record(activity as GettingStartedActivity)

@@ -7,6 +7,7 @@ import { AutomationHttpServer } from '../../electron/services/automation-http-se
 import { HarnessService } from '../../electron/services/harness-service'
 import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
+import { BriefingService } from '../../electron/services/briefing-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
@@ -2560,6 +2561,45 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
     expect(await call('POST', `/work-items/${other.id}/comments`, { body: 'x' })).toMatchObject({
       status: 400
     })
+  })
+
+  it('GET /briefing returns this project’s part of Since you were last here (N1.6)', async () => {
+    const briefing = new BriefingService({
+      db: planning.database,
+      getProjects: () => [project, { ...project, id: 'other-project', name: 'Other' }],
+      agentsOn: () => false,
+      agentAttention: () => null
+    })
+    server.getBriefing = (target, since, until) =>
+      briefing.build({ since, until, projectIds: [target.id] }).projects[0] ?? null
+    const since = Date.now() - 1000
+    const mine = planning.createWorkItem(project.id, { title: 'Mine' }, { kind: 'human' })
+    planning.createWorkItem('other-project', { title: 'Not yours' }, { kind: 'agent' })
+
+    const help = await call<{ routes: Array<{ method: string; path: string }> }>('GET', '/help')
+    expect(help.value.routes).toContainEqual(
+      expect.objectContaining({ method: 'GET', path: '/briefing' })
+    )
+    const read = await call<{
+      since: number
+      until: number
+      project: {
+        projectName: string
+        added: Array<{ actor: string; count: number; tasks: unknown[] }>
+      }
+    }>('GET', `/briefing?since=${since}`)
+    expect(read.status).toBe(200)
+    expect(read.value.since).toBe(since)
+    expect(read.value.project.projectName).toBe('Activity')
+    expect(read.value.project.added).toEqual([
+      { actor: 'person', name: null, count: 1, tasks: [{ id: mine.id, title: 'Mine' }] }
+    ])
+    expect((await call('GET', `/briefing?since=${Date.now() + 60_000}`)).value).toMatchObject({
+      project: null
+    })
+    expect(await call('GET', '/briefing')).toMatchObject({ status: 400 })
+    expect(await call('GET', '/briefing?since=yesterday')).toMatchObject({ status: 400 })
+    expect(await call('POST', '/briefing?since=1')).toMatchObject({ status: 405 })
   })
 })
 

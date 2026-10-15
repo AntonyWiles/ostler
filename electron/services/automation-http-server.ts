@@ -5,6 +5,7 @@ import { pipeline } from 'stream/promises'
 import { join } from 'path'
 import type {
   NexusConfig,
+  BriefingProject,
   UpdatePlanningColumnSettingsInput,
   CreateLibraryItemInput,
   CreatePlanningGoalInput,
@@ -1105,6 +1106,14 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/briefing',
+    description:
+      'Since you were last here: what happened in this project from ?since=<ms> (required, a Unix time in milliseconds) until now, from Nexus’s own records, as Home’s card shows it. Tasks finished and added, each counted by who did it (actor: person | agent | rule | import | automation | nexus-ai | system, with name for a person or rule) with up to five titles; comments and the tasks they were on; due dates that passed in the span and are still open; reminders that went off; and, while AI agents are on, agent runs that ended, runs waiting for review and the number of agent questions waiting. value is null when nothing happened. Read only.',
+    response:
+      '{ ok: true, value: { since, until, project: { projectId, projectName, projectColor, finished: Array<{ actor, name, count, tasks: Array<{ id, title }> }>, added: same, comments: { count, tasks }, overdue: { count, tasks }, reminders: { count, tasks }, runsFinished: { count, tasks }, runsInReview: { count, tasks }, questions: number } | null } }'
+  },
+  {
+    method: 'GET',
     path: '/activity',
     description:
       'The same history across every task in the project, newest first. Page with ?limit= and ?before=<nextBefore>.',
@@ -1519,6 +1528,13 @@ export class AutomationHttpServer {
    * token saved in Nexus, which is never returned.
    */
   github: GithubLinkService | null = null
+  /**
+   * Since you were last here (N1.6): one project's part of the briefing, from
+   * the app's own `BriefingService`; main sets it.
+   */
+  getBriefing:
+    ((project: WatchedProject, since: number, until: number) => BriefingProject | null) | null =
+    null
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
@@ -2113,6 +2129,20 @@ export class AutomationHttpServer {
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value })
         }
+      }
+      if (resource === 'briefing' && !id && !action) {
+        if (req.method !== 'GET')
+          return respondJson(res, 405, { ok: false, error: 'The briefing is read only.' })
+        if (!this.getBriefing) throw new Error('Briefing unavailable')
+        const raw = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('since')
+        const since = raw !== null && /^\d{1,16}$/.test(raw) ? Number(raw) : NaN
+        if (!Number.isSafeInteger(since))
+          throw new Refusal('since must be a time in milliseconds, such as ?since=1760000000000')
+        const until = Date.now()
+        return respondJson(res, 200, {
+          ok: true,
+          value: { since, until, project: this.getBriefing(project, since, until) }
+        })
       }
       if (!this.planning)
         return respondJson(res, 500, { ok: false, error: 'Planning API unavailable' })
