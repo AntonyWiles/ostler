@@ -41,6 +41,7 @@ import {
 import { ChevronLeft, ChevronRight, UsersRound } from '../../ui/icons'
 import { AssigneeField, PersonAvatar } from '../planning/AssigneeField'
 import './WorkloadView.css'
+import { projectSelectOptions } from '../../components/areas/project-options'
 
 /** This week and the next five (R3.2). */
 const WEEK_COUNT = 6
@@ -78,7 +79,7 @@ function number(hours: number): string {
 export function WorkloadView() {
   const navigate = useNavigate()
   const people = usePeople()
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
   const today = useToday()
@@ -395,7 +396,7 @@ export function WorkloadView() {
             onChange={(event) => setProjectId(event.target.value)}
             options={[
               { value: '', label: t('views:workload.allProjects') },
-              ...enabledProjects.map((project) => ({ value: project.id, label: project.name }))
+              ...projectSelectOptions(enabledProjects, areas)
             ]}
           />
         </div>

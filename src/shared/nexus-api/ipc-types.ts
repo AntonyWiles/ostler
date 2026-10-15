@@ -14,6 +14,7 @@ import type {
   UpdateTaskTemplateInput
 } from './task-template-types'
 import type { AgentRunChoice } from '../agent-model'
+import type { ProjectArea } from '../project-areas'
 import type {
   AddTasksFromTextInput,
   TasksFromTextDraft,
@@ -326,6 +327,8 @@ export const IPC_CHANNELS = {
   PURGE_PROJECT_DATA: 'nexus:purge-project-data',
   UPDATE_PROJECT: 'nexus:update-project',
   REORDER_PROJECTS: 'nexus:reorder-projects',
+  GET_AREAS: 'nexus:get-areas',
+  SAVE_AREAS: 'nexus:save-areas',
   BROWSE_FOR_FOLDER: 'nexus:browse-for-folder',
 
   // Watcher
@@ -847,6 +850,17 @@ export interface NexusAPI {
    * config.projects; projects left out keep their places.
    */
   reorderProjects(orderedIds: string[]): Promise<Result<RendererProject[]>>
+  /** The areas (N5.1) in their order. */
+  getAreas(): Promise<Result<ProjectArea[]>>
+  /**
+   * Saves every area, in order (new ones may leave out `id`). A project in an
+   * area that is left out moves to "No area"; `assignments` sets projects'
+   * areas in the same save (Undo of a removal).
+   */
+  saveAreas(
+    areas: Array<{ id?: string; name: string }>,
+    assignments?: Record<string, string | null>
+  ): Promise<Result<ProjectArea[]>>
   browseForFolder(title?: string): Promise<Result<string | null>>
 
   // --- Watcher ---

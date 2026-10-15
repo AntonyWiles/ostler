@@ -9,6 +9,7 @@ import { projectNameHint } from '../../components/project-name-hint'
 import { useNexus } from '../../context/NexusContext'
 import { shortcut } from '../../navigation/shortcuts'
 import { t } from '@shared/i18n'
+import { ProjectMark } from '../../components/ProjectMark'
 
 interface ProjectHeaderProps {
   project: RendererProject
@@ -28,10 +29,9 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
 
   return (
     <header className="nexus-workspace-header">
-      <span
+      <ProjectMark
+        project={{ color: project.color || 'var(--color-accent)', icon: project.icon }}
         className="nexus-workspace-dot"
-        style={{ background: project.color || 'var(--color-accent)' }}
-        aria-hidden="true"
       />
       <InlineName project={project} onRenamed={onRenamed} />
       {folder !== null && (

@@ -42,6 +42,8 @@ import { parseAgentSetup } from '@shared/workspace-setup'
 import { normalizeGithubRepositorySetting } from '@shared/github/github-reference'
 import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
+import { normalizeAreaName, normalizeAreas, type ProjectArea } from '@shared/project-areas'
+import { normalizeProjectIcon } from '@shared/project-icons'
 import { normalizeNotificationSettings } from '@shared/reminder-settings'
 import { normalizeZoomLevel } from '@shared/zoom'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
@@ -448,6 +450,21 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (typeof backups.copyFailedAt !== 'number') backups.copyFailedAt = null
       config.backups = backups
     }
+  },
+  {
+    // Areas and project icons (N5.1, N36): no areas, so the sidebar stays one
+    // list, and no project has an area or an icon until the person sets one.
+    version: 23,
+    name: 'areas-and-project-icons',
+    up: (config) => {
+      config.areas = normalizeAreas(config.areas)
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        if (typeof project.areaId !== 'string') project.areaId = null
+        if (typeof project.icon !== 'string') project.icon = null
+      }
+    }
   }
 ]
 
@@ -577,8 +594,18 @@ export class ConfigStore {
       merged.backups = normalizeBackupSettings(merged.backups)
       merged.desktop = normalizeDesktopSettings(merged.desktop)
       merged.updates = normalizeUpdateSettings(merged.updates)
+      merged.areas = normalizeAreas(merged.areas)
+      const areaIds = new Set(merged.areas.map((area) => area.id))
 
       for (const project of merged.projects) {
+        // An area that went away, or an icon this version does not know,
+        // reads as none rather than breaking the sidebar.
+        if (project.areaId && !areaIds.has(project.areaId)) project.areaId = null
+        try {
+          project.icon = normalizeProjectIcon(project.icon)
+        } catch {
+          project.icon = null
+        }
         // Configs written before folders were optional always hold a string;
         // an empty one means "no folder" (D4). No migration: a real path stays.
         if (projectFolder(project) === null && project.path !== null) {
@@ -778,6 +805,7 @@ export class ConfigStore {
     /** Chosen in advance when the project's records are written first (P5.8). */
     id?: string
     estimateUnit?: EstimateUnit
+    icon?: WatchedProject['icon']
   }): WatchedProject {
     if (details.id !== undefined && this.config.projects.some((p) => p.id === details.id))
       throw new Error('A project with that id already exists')
@@ -799,7 +827,9 @@ export class ConfigStore {
       aiProfile: 'auto',
       agentConventions: '',
       agentLimits: { tokensPerDay: null, tokensPerMonth: null },
-      githubRepository: ''
+      githubRepository: '',
+      areaId: null,
+      icon: details.icon ?? null
     }
 
     this.config.projects.push(newProject)
@@ -986,10 +1016,65 @@ export class ConfigStore {
         githubRepository: normalizeGithubRepositorySetting(updates.githubRepository)
       }
     }
+    if (updates.icon !== undefined) {
+      updates = { ...updates, icon: normalizeProjectIcon(updates.icon) }
+    }
+    if (updates.areaId !== undefined) {
+      updates = { ...updates, areaId: this.checkAreaId(updates.areaId) }
+    }
     Object.assign(project, updates)
     this.save()
     this.projectsChanged(project.id)
     return project
+  }
+
+  /** An area id a project may be put in: a saved area's, or null for "No area". */
+  private checkAreaId(areaId: unknown): string | null {
+    if (areaId === null || areaId === '') return null
+    if (typeof areaId !== 'string' || !this.config.areas.some((area) => area.id === areaId)) {
+      throw new Error(`Area with ID ${String(areaId)} not found`)
+    }
+    return areaId
+  }
+
+  /** The areas (N5.1) in their order. */
+  public getAreas(): ProjectArea[] {
+    return this.config.areas
+  }
+
+  /**
+   * Saves the whole list of areas, in its order: the one way areas are made,
+   * renamed, reordered and removed. A project whose area is no longer in the
+   * list moves to "No area"; nothing else about it changes. `assignments`
+   * puts projects back in areas in the same save, which is how Undo of a
+   * removal restores it in one step.
+   */
+  public saveAreas(areas: unknown, assignments: Record<string, string | null> = {}): ProjectArea[] {
+    if (!Array.isArray(areas)) throw new Error('Areas must be a list')
+    const checked: ProjectArea[] = areas.map((entry) => {
+      const record = isRecord(entry) ? entry : {}
+      const id = typeof record.id === 'string' && record.id.trim() ? record.id : uuidv4()
+      return { id, name: normalizeAreaName(record.name) }
+    })
+    if (new Set(checked.map((area) => area.id)).size !== checked.length) {
+      throw new Error('Areas list an area twice')
+    }
+    const ids = new Set(checked.map((area) => area.id))
+    if (!isRecord(assignments)) throw new Error('Area assignments must be an object')
+    for (const [projectId, areaId] of Object.entries(assignments)) {
+      if (!this.config.projects.some((project) => project.id === projectId)) {
+        throw new Error(`Project with ID ${projectId} not found`)
+      }
+      if (areaId !== null && !ids.has(areaId)) throw new Error(`Area with ID ${areaId} not found`)
+    }
+    this.config.areas = checked
+    for (const project of this.config.projects) {
+      if (project.id in assignments) project.areaId = assignments[project.id]
+      else if (project.areaId && !ids.has(project.areaId)) project.areaId = null
+    }
+    this.save()
+    this.projectsChanged(this.config.projects[0]?.id ?? '')
+    return this.config.areas
   }
 
   public getProjectAutoDispatchConfig(projectId: string): ProjectAutoDispatchConfig {

@@ -11,8 +11,10 @@ import { Badge, Button, EmptyState, useToast } from '../../../ui'
 import { FolderKanban } from '../../../ui/icons'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { TemplatesGroup } from './TemplatesGroup'
+import { AreasGroup } from './AreasGroup'
 import { TaskTemplatesGroup } from '../../../task-templates/TaskTemplatesGroup'
 import { t } from '@shared/i18n'
+import { ProjectMark } from '../../../components/ProjectMark'
 
 /** Settings › Projects: every project, archived ones too, and how to add one. */
 export function ProjectsSection() {
@@ -79,11 +81,7 @@ export function ProjectsSection() {
               const folder = projectFolder(project)
               return (
                 <li key={project.id} className="nexus-settings-project">
-                  <span
-                    className="nexus-settings-project-dot"
-                    style={{ backgroundColor: project.color }}
-                    aria-hidden="true"
-                  />
+                  <ProjectMark project={project} className="nexus-settings-project-dot" />
                   <div className="nexus-settings-project-text">
                     <span className="nexus-settings-project-name">
                       {project.name}
@@ -142,6 +140,8 @@ export function ProjectsSection() {
           </ul>
         )}
       </SettingsGroup>
+
+      <AreasGroup projects={projects} />
 
       <TemplatesGroup />
 

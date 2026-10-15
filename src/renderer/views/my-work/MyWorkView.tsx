@@ -70,6 +70,7 @@ import { readMyWorkSettings, writeMyWorkSettings, type MyWorkSettings } from './
 import '../planning/TaskToolbar.css'
 import '../planning/list/ListView.css'
 import './MyWorkView.css'
+import { projectSelectOptions } from '../../components/areas/project-options'
 
 /** The filter fields that mean the same in every project. */
 const SHARED_FIELDS: readonly TaskFilterField[] = [
@@ -136,7 +137,7 @@ function useSettled<T>(value: T, delay: number): T {
  */
 export function MyWorkView() {
   const people = usePeople()
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const navigate = useNavigate()
   const { toast } = useToast()
   // The list is read again after every change, so the notice needs no reload of its own.
@@ -625,7 +626,7 @@ export function MyWorkView() {
         onChange={(event) => update({ projectId: event.target.value || null })}
         options={[
           { value: '', label: t('views:myWork.allProjects') },
-          ...enabledProjects.map((project) => ({ value: project.id, label: project.name }))
+          ...projectSelectOptions(enabledProjects, areas)
         ]}
       />
       <SearchField

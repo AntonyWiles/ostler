@@ -1,4 +1,6 @@
 import { commentAnswerAlerts } from '@shared/comment-answers'
+import type { ProjectArea } from '@shared/project-areas'
+import { isProjectIcon, PROJECT_ICONS } from '@shared/project-icons'
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
 import { appendFileSync, createReadStream, mkdirSync, rmSync, statSync } from 'fs'
 import { Readable, Writable } from 'stream'
@@ -213,9 +215,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/projects',
     mcp: { excluded: 'It lists every project; an MCP connection reaches one project only.' },
     description:
-      'List all registered watched projects without filesystem paths or credential values. hasFolder is false for a project that lives only in Nexus. Requires any valid automation token.',
+      'List all registered watched projects, in the sidebar order, without filesystem paths or credential values. hasFolder is false for a project that lives only in Nexus. areaId is the area the project is in (GET /areas), or null for "No area"; icon is its icon id, or null. Requires any valid automation token.',
     response:
-      '{ ok: true, value: Array<{ id, name, enabled, hasFolder, automationTokenConfigured }> }'
+      '{ ok: true, value: Array<{ id, name, enabled, hasFolder, automationTokenConfigured, areaId, icon }> }'
+  },
+  {
+    method: 'GET',
+    path: '/areas',
+    mcp: { excluded: 'Areas group every project; an MCP connection reaches one project only.' },
+    description:
+      'List the areas that group projects in the sidebar, on Home and in project pickers, in their order. Areas are made, renamed, reordered and removed in the app only. Requires any valid automation token.',
+    response: '{ ok: true, value: Array<{ id, name }> }'
   },
   {
     method: 'GET',
@@ -252,6 +262,22 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: `JSON body with any of { ${AUTO_DISPATCH_FIELDS.join(', ')} }. defaultEffort is "" (the provider default) or an effort level.`,
     response: '{ ok: true, value: ProjectAutoDispatchConfig }',
     exampleBody: { enabled: true, maxConcurrentEmbeddedSessions: 1 }
+  },
+  {
+    method: 'GET',
+    path: '/appearance',
+    description:
+      'Read the area and icon of this project: areaId (an id from GET /areas, or null for "No area") and icon (an id from the curated set, or null for none).',
+    response: '{ ok: true, value: { areaId, icon } }'
+  },
+  {
+    method: 'PATCH',
+    path: '/appearance',
+    description:
+      'Put this project in an area and give it an icon, as Project settings does. A field left out keeps its value. An unknown area or icon is HTTP 400.',
+    request: `JSON body with any of { areaId: string | null, icon: string | null }. icon is one of: ${PROJECT_ICONS.join(', ')}.`,
+    response: '{ ok: true, value: { areaId, icon } }',
+    exampleBody: { areaId: null, icon: 'house' }
   },
   {
     method: 'GET',
@@ -1675,6 +1701,17 @@ export class AutomationHttpServer {
    */
   getConfig: (() => NexusConfig) | null = null
   /**
+   * Areas and project icons (N5.1): the areas, and saving the area and icon
+   * of a project through the config store, as Project settings does. Main sets it.
+   */
+  appearance: {
+    areas(): ProjectArea[]
+    update(
+      projectId: string,
+      updates: { areaId?: string | null; icon?: string | null }
+    ): { areaId: string | null; icon: string | null }
+  } | null = null
+  /**
    * GitHub links on tasks (R4.4, D40), the app's own service; main sets it.
    * Requests go to GitHub only when a caller asks for them here, with the
    * token saved in Nexus, which is never returned.
@@ -1892,9 +1929,18 @@ export class AutomationHttpServer {
           name: entry.name,
           enabled: entry.enabled,
           hasFolder: projectFolder(entry) !== null,
-          automationTokenConfigured: Boolean(entry.automationToken)
+          automationTokenConfigured: Boolean(entry.automationToken),
+          areaId: entry.areaId ?? null,
+          icon: entry.icon ?? null
         }))
       })
+    }
+    if (req.method === 'GET' && parts[1] === 'areas' && parts.length === 2) {
+      const token = bearerToken(req)
+      if (!token || !projects.some((project) => project.automationToken === token)) {
+        return respondJson(res, 401, { ok: false, error: 'Invalid or missing automation token' })
+      }
+      return respondJson(res, 200, { ok: true, value: this.appearance?.areas() ?? [] })
     }
     const project = projects.find((p) => p.id === parts[1])
     if (!project) return respondJson(res, 404, { ok: false, error: 'Unknown project' })
@@ -1966,6 +2012,34 @@ export class AutomationHttpServer {
           // Same as saving from Settings: re-evaluate dispatch now, so turning
           // it on starts queued work without waiting for the next state change.
           this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value })
+        }
+      }
+      if (resource === 'appearance' && !id && !action) {
+        if (req.method === 'GET') {
+          return respondJson(res, 200, {
+            ok: true,
+            value: { areaId: project.areaId ?? null, icon: project.icon ?? null }
+          })
+        }
+        if (req.method === 'PATCH') {
+          if (!this.appearance) throw new Error('Project appearance unavailable')
+          const updates: { areaId?: string | null; icon?: string | null } = {}
+          if (body.areaId !== undefined) updates.areaId = body.areaId as string | null
+          if (body.icon !== undefined) updates.icon = body.icon as string | null
+          if (Object.keys(updates).length === 0) throw new Refusal('Send areaId, icon or both')
+          if (updates.icon !== undefined && updates.icon !== null && !isProjectIcon(updates.icon)) {
+            throw new Refusal(`Unknown icon. Use one of: ${PROJECT_ICONS.join(', ')}, or null`)
+          }
+          if (
+            updates.areaId !== undefined &&
+            updates.areaId !== null &&
+            !this.appearance.areas().some((area) => area.id === updates.areaId)
+          ) {
+            throw new Refusal('Unknown area. GET /automation/areas lists them; null is "No area"')
+          }
+          const value = this.appearance.update(project.id, updates)
+          this.recordMutation(project, '/appearance', 'automation-api appearance update')
           return respondJson(res, 200, { ok: true, value })
         }
       }

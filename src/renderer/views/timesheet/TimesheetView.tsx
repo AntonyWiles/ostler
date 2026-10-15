@@ -29,6 +29,7 @@ import { TimeEntryEditor } from '../../time/TimeEntryEditor'
 import { useNow, useTimer } from '../../time/TimerProvider'
 import './TimesheetView.css'
 import { t } from '@shared/i18n'
+import { projectSelectOptions } from '../../components/areas/project-options'
 
 const EVERYONE = ''
 const NOBODY = 'nobody'
@@ -42,7 +43,7 @@ const NOBODY = 'nobody'
  */
 export function TimesheetView() {
   const navigate = useNavigate()
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const people = usePeople()
   const timer = useTimer()
   const [params, setParams] = useSearchParams()
@@ -137,7 +138,7 @@ export function TimesheetView() {
             onChange={(event) => setProjectId(event.target.value)}
             options={[
               { value: '', label: t('views:timesheet.allProjects') },
-              ...projects.map((project) => ({ value: project.id, label: project.name }))
+              ...projectSelectOptions(projects, areas)
             ]}
           />
           <Select

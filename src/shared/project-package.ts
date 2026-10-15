@@ -1,4 +1,5 @@
 import type { Result } from './nexus-api/common-types'
+import { isProjectIcon, type ProjectIcon } from './project-icons'
 import {
   MAX_COLUMN_NAME_LENGTH,
   MAX_RESOLUTION_REASON_LENGTH,
@@ -276,7 +277,8 @@ export interface ProjectPackage {
   exportedAt: string | null
   app: { name: string; version: string } | null
   template: PackageTemplateInfo | null
-  project: { name: string; color: string | null; estimateUnit: EstimateUnit }
+  /** `icon` (N5.1) is left out when the project has none. */
+  project: { name: string; color: string | null; estimateUnit: EstimateUnit; icon?: ProjectIcon }
   people: PackagePerson[]
   labels: PackageLabel[]
   /** Custom field definitions (R2.2); left out when the project has none. */
@@ -1078,8 +1080,11 @@ function parsePackage(json: unknown): ProjectPackage {
     }
   }
   const projectInput = record(root.project, 'package.project')
-  fields(projectInput, 'package.project', ['name'], ['color', 'estimateUnit'])
+  fields(projectInput, 'package.project', ['name'], ['color', 'estimateUnit', 'icon'])
+  // An icon this version does not know is left out rather than refusing the file.
+  const projectIcon = isProjectIcon(projectInput.icon) ? projectInput.icon : undefined
   const project = {
+    ...(projectIcon ? { icon: projectIcon } : {}),
     name: text(projectInput.name, 'package.project.name', 80, true),
     color: color(projectInput.color, 'package.project.color'),
     estimateUnit: oneOf(

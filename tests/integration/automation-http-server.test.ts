@@ -2085,7 +2085,9 @@ describe('automation-http-server.ts task queue routes', () => {
         name: project.name,
         enabled: true,
         hasFolder: true,
-        automationTokenConfigured: true
+        automationTokenConfigured: true,
+        areaId: null,
+        icon: null
       }
     ])
     const serialized = JSON.stringify({ status, report, projectsBody })

@@ -6,6 +6,7 @@ import { Button, Dialog, EmptyState, Select, TextField, useToast } from '../ui'
 import { LayoutTemplate } from '../ui/icons'
 import { SettingsGroup } from '../views/settings/settings-form'
 import { t } from '@shared/i18n'
+import { projectSelectOptions } from '../components/areas/project-options'
 
 const EVERY = ''
 
@@ -123,7 +124,7 @@ function EditTaskTemplateDialog({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const [name, setName] = useState(template.name)
   const [scope, setScope] = useState(template.projectId ?? EVERY)
   const [error, setError] = useState<string | null>(null)
@@ -185,7 +186,7 @@ function EditTaskTemplateDialog({
           }}
           options={[
             { value: EVERY, label: t('tasks:taskTemplates.everyProject') },
-            ...projects.map((project) => ({ value: project.id, label: project.name }))
+            ...projectSelectOptions(projects, areas)
           ]}
         />
       </form>

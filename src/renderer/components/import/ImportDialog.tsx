@@ -58,6 +58,7 @@ import './ImportDialog.css'
 import { t } from '@shared/i18n'
 import { formatList } from '@shared/format'
 import { Trans } from '../../i18n/Trans'
+import { projectSelectOptions } from '../areas/project-options'
 
 /** Where the import goes: a given project, a new project, or the person chooses. */
 export type ImportDialogTarget = ImportTarget | { kind: 'choose' }
@@ -503,7 +504,7 @@ function FileStep({
   github: boolean
   onGithub: () => void
 }) {
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   return (
     <>
       <p>{t('data:importDialog.bringSpreadsheetSavedCsv')}</p>
@@ -550,9 +551,10 @@ function FileStep({
           onChange={(event) => onDestination(event.target.value)}
           options={[
             { value: NEW_PROJECT, label: t('data:importDialog.newProject') },
-            ...projects
-              .filter((project) => project.enabled)
-              .map((project) => ({ value: project.id, label: project.name }))
+            ...projectSelectOptions(
+              projects.filter((project) => project.enabled),
+              areas
+            )
           ]}
         />
       )}

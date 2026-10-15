@@ -44,6 +44,12 @@
   color: var(--color-text);
 }
 
+/* A project's icon (N5.1) before its name. */
+.nexus-titlebar-title .project-mark {
+  margin-right: var(--space-100);
+  vertical-align: middle;
+}
+
 .nexus-titlebar-app {
   color: var(--color-text-muted);
 }

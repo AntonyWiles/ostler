@@ -10,6 +10,7 @@ import { todayIsoDate } from '@shared/dates'
 import { useNexus } from '../../context/NexusContext'
 import { Button, Dialog, InlineAlert, Select, TextField } from '../../ui'
 import { t } from '@shared/i18n'
+import { projectSelectOptions } from '../areas/project-options'
 
 /**
  * Save as a note (N8.3b): which project's Library, and the title, then one
@@ -25,7 +26,7 @@ export function AskNexusSaveDialog({
   onClose: () => void
   onSaved: (item: LibraryItem) => void
 }) {
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const [projectId, setProjectId] = useState(() => {
     const preferred = askNoteDefaultProject(turns)
     return projects.some((project) => project.id === preferred)
@@ -79,7 +80,7 @@ export function AskNexusSaveDialog({
           label={t('ai:askNexus.saveProject')}
           value={projectId}
           onChange={(event) => setProjectId(event.target.value)}
-          options={projects.map((project) => ({ value: project.id, label: project.name }))}
+          options={projectSelectOptions(projects, areas)}
         />
         <TextField
           label={t('ai:askNexus.saveNoteTitle')}

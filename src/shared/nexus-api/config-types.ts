@@ -6,6 +6,7 @@ import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-types'
 import type { LanguageSetting } from './locale-types'
 import type { DueReminderMode } from './home-types'
+import type { ProjectArea } from '../project-areas'
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
 import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
 
@@ -32,6 +33,11 @@ export interface NexusConfig {
   /** Which config migrations (`CONFIG_MIGRATIONS` in config-store.ts) this file has had. */
   configVersion: number
   projects: WatchedProject[]
+  /**
+   * Areas (N5.1, N36) in their order. Change them with `saveAreas`, never
+   * `updateConfig`. Config migration 23 writes [].
+   */
+  areas: ProjectArea[]
   ai: {
     provider: AIProvider
     apiKey: string
@@ -213,7 +219,7 @@ export interface RendererConfig extends Omit<NexusConfig, 'projects' | 'ai' | 'g
  * own calls, never here. A missing or empty `ai.apiKey` keeps the saved key;
  * `clearAiApiKey` removes it.
  */
-export type RendererConfigUpdate = Omit<NexusConfigUpdate, 'projects' | 'github'>
+export type RendererConfigUpdate = Omit<NexusConfigUpdate, 'projects' | 'github' | 'areas'>
 
 // ─── Notification Types ─────────────────────────────────────────────────────
 
@@ -246,6 +252,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
   // when existing users must keep their behaviour.
   configVersion: 0,
   projects: [],
+  areas: [],
   ai: {
     provider: 'openai',
     apiKey: '',

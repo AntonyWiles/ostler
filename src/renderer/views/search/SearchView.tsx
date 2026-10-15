@@ -25,6 +25,8 @@ import './SearchView.css'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../../lib/perf-marks'
 import { joinSentences, t } from '@shared/i18n'
+import { projectSelectOptions } from '../../components/areas/project-options'
+import { ProjectMark } from '../../components/ProjectMark'
 
 /** How long typing settles before searching. */
 const SEARCH_DELAY_MS = 150
@@ -38,7 +40,7 @@ const SEARCH_DELAY_MS = 150
  */
 export function SearchView() {
   const navigate = useNavigate()
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const askNexus = useAskNexus()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
@@ -180,7 +182,7 @@ export function SearchView() {
             onChange={(event) => setParam('project', event.target.value || null)}
             options={[
               { value: '', label: t('views:searchView.allProjects') },
-              ...projects.map((project) => ({ value: project.id, label: project.name }))
+              ...projectSelectOptions(projects, areas)
             ]}
           />
         </div>
@@ -245,11 +247,7 @@ export function SearchView() {
                     <span>{kind.label}</span>
                     {project && (
                       <span className="nexus-search__project">
-                        <span
-                          className="nexus-search__dot"
-                          style={{ background: project.color }}
-                          aria-hidden="true"
-                        />
+                        <ProjectMark project={project} className="nexus-search__dot" />
                         {project.name}
                       </span>
                     )}

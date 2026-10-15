@@ -70,7 +70,7 @@ import { formatDate } from '@shared/format'
  * call and pushes `home` when any of it may have changed.
  */
 export function HomeView() {
-  const { projects, loading, refreshProjects } = useNexus()
+  const { projects, areas, loading, refreshProjects } = useNexus()
   const navigate = useNavigate()
   const openSampleProject = useOpenSampleProject()
   const [creatingProject, setCreatingProject] = useState(false)
@@ -254,7 +254,7 @@ export function HomeView() {
           </Section>
 
           <Section title={t('views:homeView.projects')}>
-            <PortfolioView projects={projects} />
+            <PortfolioView projects={projects} areas={areas} />
           </Section>
         </>
       )}

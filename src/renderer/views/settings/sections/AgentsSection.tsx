@@ -18,6 +18,7 @@ import { UsagePricesGroup } from '../UsagePricesGroup'
 import { AGENT_DEFAULT_MODELS, AGENT_PROVIDER_OPTIONS } from '../agent-model-options'
 import { t } from '@shared/i18n'
 import { formatRelativeTime } from '@shared/format'
+import { projectSelectOptions } from '../../../components/areas/project-options'
 
 const HEALTH: Record<HarnessReport['healthStatus'], { label: string; tone: BadgeTone }> = {
   healthy: {
@@ -284,7 +285,7 @@ function AgentDetails() {
 
 /** Each project's agent health, one project at a time. */
 function ProjectAgentSettings() {
-  const { projects } = useNexus()
+  const { projects, areas } = useNexus()
   const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
   const project = projects.find((candidate) => candidate.id === projectId) ?? projects[0]
 
@@ -298,7 +299,7 @@ function ProjectAgentSettings() {
       <Select
         label={t('agents:agentsSection.project')}
         value={project.id}
-        options={projects.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+        options={projectSelectOptions(projects, areas)}
         onChange={(event) => setProjectId(event.target.value)}
       />
       <ProjectAgentHealth key={project.id} project={project} />

@@ -260,7 +260,8 @@
     "planTasks": "Plan several tasks",
     "exportCalendarFile": "Export to calendar file…",
     "print": "Print",
-    "findReplace": "Find and replace…"
+    "findReplace": "Find and replace…",
+    "projectsInArea": "Projects · {{area}}"
   },
   "statusBar": {
     "aiBusy": "AI busy",
