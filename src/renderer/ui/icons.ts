@@ -24,6 +24,7 @@ export {
   FileSpreadsheet,
   FolderOutput,
   Printer,
+  Replace,
   Megaphone,
   PenLine,
   Rocket,

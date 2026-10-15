@@ -77,6 +77,11 @@ import { latestReviewComments } from '@shared/review-comments'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import { planChanges } from '@shared/planning/reschedule'
 import { RescheduleService, rescheduleOptions } from './reschedule-service'
+import {
+  FindReplaceService,
+  MAX_FIND_REPLACE_MATCHES,
+  findReplaceQuery
+} from './find-replace-service'
 import { dayRange } from '@shared/time/timesheet'
 import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
@@ -876,6 +881,27 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       '{ ok: true, value: { changed: Array<{ id, fromDue, toDue, fromStart, toStart }>, skipped: Array<{ id, title, reason: "changed" | "missing" }> } }',
     exampleBody: { mode: 'tomorrow' }
+  },
+  {
+    method: 'POST',
+    path: '/find-replace/preview',
+    description:
+      "Find a plain text (never a pattern) in this project's task titles, descriptions and checklist items without changing anything, as the app's Find and replace does. Comments, the Library, decisions, milestones and goals are never searched. matchCase and wholeWords default to false; includeArchived adds archived tasks. Each match has an id for POST /find-replace/apply, the field it is in (title, description or checklist, with itemIndex), where it starts, the text it matched and the text around it. A match whose replacement would break a rule has a problem (titleEmpty, titleTooLong, descriptionTooLong, checklistEmpty, checklistTooLong, or checklistDuplicate: two checklist items alike would merge, as ticks are keyed by an item's text) and cannot be applied. At most 5000 matches come back; truncated says there were more.",
+    request:
+      'JSON body: { find: string, replace: string, matchCase?: boolean, wholeWords?: boolean, includeArchived?: boolean }',
+    response:
+      '{ ok: true, value: { matches: Array<{ id, taskId, taskTitle, archived, field: "title" | "description" | "checklist", itemIndex: number | null, start, text, before, after, cutBefore, cutAfter, problem: string | null }>, taskCount, truncated } }',
+    exampleBody: { find: 'Acme', replace: 'Apex', wholeWords: true }
+  },
+  {
+    method: 'POST',
+    path: '/find-replace/apply',
+    description:
+      "Find as POST /find-replace/preview does with the same body, and replace the matches matchIds names in one transaction, each task through the same update as PATCH /work-items/:workItemId (activity, search, reminders and rules see every change). A renamed checklist item keeps its tick. A match id no longer found (the task changed since the preview), or a task whose new text would break a rule, is skipped and reported, never overwritten. To undo, PATCH each changed task's title, description and acceptanceCriteria back to its from values.",
+    request: 'JSON body: the same as POST /find-replace/preview, plus matchIds: string[].',
+    response:
+      '{ ok: true, value: { changed: Array<{ id, from: { title, description, acceptanceCriteria }, to: { title, description, acceptanceCriteria }, renamed: Array<[string, string]> }>, skipped: Array<{ id, title, reason: "changed" | "missing" | "invalid" }> } }',
+    exampleBody: { find: 'Acme', replace: 'Apex', wholeWords: true, matchIds: ['<match-id>'] }
   },
   {
     method: 'POST',
@@ -1971,6 +1997,11 @@ export class AutomationHttpServer {
         if (req.method !== 'POST')
           return respondJson(res, 404, { ok: false, error: 'Unknown route' })
         return this.handleReschedule(res, project, id, body)
+      }
+      if (resource === 'find-replace' && (id === 'preview' || id === 'apply') && !action) {
+        if (req.method !== 'POST')
+          return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+        return this.handleFindReplace(res, project, id, body)
       }
       if (resource === 'templates') {
         return await this.handleTemplates(req, res, project, parts, body)
@@ -3725,6 +3756,36 @@ export class AutomationHttpServer {
       project,
       '/reschedule/apply',
       `automation-api reschedule ${value.changed.length} tasks`
+    )
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** Find and replace (N2.5): the same service as the app's, for this token's project only. */
+  private handleFindReplace(
+    res: ServerResponse,
+    project: WatchedProject,
+    step: 'preview' | 'apply',
+    body: Record<string, unknown>
+  ): void {
+    if (!this.planning) throw new Error('Planning API unavailable')
+    const service = new FindReplaceService(this.planning)
+    const query = findReplaceQuery(project.id, body)
+    if (step === 'preview')
+      return respondJson(res, 200, { ok: true, value: service.preview(query) })
+    const ids = body.matchIds
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > MAX_FIND_REPLACE_MATCHES ||
+      !ids.every((matchId) => typeof matchId === 'string' && matchId.length <= 300)
+    )
+      throw new Refusal(`matchIds must list 1 to ${MAX_FIND_REPLACE_MATCHES} match ids`)
+    const value = service.applyIds(query, ids as string[], AUTOMATION_ACTOR)
+    this.recordMutation(
+      project,
+      '/find-replace/apply',
+      `automation-api find and replace in ${value.changed.length} tasks`
     )
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })

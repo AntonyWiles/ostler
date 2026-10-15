@@ -1232,9 +1232,14 @@ export class PlanningService {
   updateWorkItem(
     workItemId: string,
     updates: UpdatePlanningWorkItemInput,
-    actor: PlanningActor
+    actor: PlanningActor,
+    options: { renamedCriteria?: ReadonlyMap<string, string> } = {}
   ): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
+    // A renamed checklist item keeps its tick (N2.5): `renamedCriteria` maps
+    // an old text to its new one, and the tick moves with it in this update.
+    const renamed = options.renamedCriteria ?? new Map<string, string>()
+    const wasChecked = new Set(current.checkedCriteria.map((text) => renamed.get(text) ?? text))
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
     if (updates?.undoRuleRun !== undefined) {
@@ -1339,9 +1344,7 @@ export class PlanningService {
     }
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     // Ticks belong to texts: a tick whose text left the list goes with it.
-    item.checkedCriteria = item.acceptanceCriteria.filter((text) =>
-      current.checkedCriteria.includes(text)
-    )
+    item.checkedCriteria = item.acceptanceCriteria.filter((text) => wasChecked.has(text))
     const update = this.db.transaction(() => {
       this.db
         .prepare(
@@ -1375,8 +1378,10 @@ export class PlanningService {
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(item.projectId, item.id, fieldValues)
-      if (updates.acceptanceCriteria !== undefined)
+      if (updates.acceptanceCriteria !== undefined) {
+        this.renameChecks(item, current, renamed)
         this.deleteChecksNotIn(item.id, item.acceptanceCriteria)
+      }
       this.activity.recordUpdate(current, item, who, item.updatedAt)
       // Only a real move is history: agent status sync runs often.
       if (item.status !== current.status) {
@@ -2058,6 +2063,57 @@ export class PlanningService {
     if (ruleRun) this.changed(current.projectId)
     const item = this.requireWorkItem(workItemId)
     return ruleRun ? { ...item, ruleRun } : item
+  }
+
+  /**
+   * Renames one checklist item (N2.5) through the normal update, so activity,
+   * search and rules see it, and carries its tick to the new text.
+   */
+  renameChecklistItem(
+    workItemId: string,
+    from: string,
+    to: string,
+    actor: PlanningActor
+  ): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    if (typeof from !== 'string' || !current.acceptanceCriteria.includes(from))
+      throw new Refusal(t('errors:planningService.itemNotTasksChecklist'))
+    if (typeof to !== 'string') throw new Refusal('The new text must be text')
+    const next = to.trim()
+    if (next !== from && current.acceptanceCriteria.includes(next))
+      throw new Refusal('The checklist already has an item with that text')
+    return this.updateWorkItem(
+      workItemId,
+      {
+        acceptanceCriteria: current.acceptanceCriteria.map((text) => (text === from ? next : text))
+      },
+      actor,
+      { renamedCriteria: new Map([[from, next]]) }
+    )
+  }
+
+  /** Moves the ticks of renamed checklist items to their new text. */
+  private renameChecks(
+    item: PlanningWorkItem,
+    current: PlanningWorkItem,
+    renamed: ReadonlyMap<string, string>
+  ): void {
+    if (renamed.size === 0) return
+    const move = this.db.prepare(
+      `UPDATE OR IGNORE planning_checklist_checks SET criterion_text = ?
+       WHERE work_item_id = ? AND criterion_text = ?`
+    )
+    // Two passes through a placeholder, so a swap of two texts cannot collide.
+    const moves = [...renamed].filter(
+      ([from, to]) =>
+        from !== to &&
+        current.checkedCriteria.includes(from) &&
+        item.acceptanceCriteria.includes(to)
+    )
+    // A placeholder no item can hold: items are trimmed, never start with NUL.
+    const hold = (index: number) => `\u0000rename:${index}`
+    moves.forEach(([from], index) => move.run(hold(index), item.id, from))
+    moves.forEach(([, to], index) => move.run(to, item.id, hold(index)))
   }
 
   private deleteChecksNotIn(workItemId: string, criteria: string[]): void {

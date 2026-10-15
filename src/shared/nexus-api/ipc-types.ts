@@ -29,6 +29,13 @@ import type {
 import type { CommentSummary, ImprovedWriting, ImproveWritingRequest } from '../writing-help'
 import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
 import type { DependentMovePlan, TaskDateMove } from '../planning/move-dependents'
+import type {
+  FindReplaceChange,
+  FindReplaceChoice,
+  FindReplacePreview,
+  FindReplaceRequest,
+  FindReplaceResult
+} from '../planning/find-replace'
 import type { ResolvedSetup } from '../workspace-setup'
 import type { AskNexusAnswer, AskNexusOptions, AskNexusProgress } from './ask-types'
 import type {
@@ -474,6 +481,9 @@ export const IPC_CHANNELS = {
   PREVIEW_RESCHEDULE: 'nexus:preview-reschedule',
   APPLY_RESCHEDULE: 'nexus:apply-reschedule',
   PREVIEW_MOVE_DEPENDENTS: 'nexus:preview-move-dependents',
+  PREVIEW_FIND_REPLACE: 'nexus:preview-find-replace',
+  APPLY_FIND_REPLACE: 'nexus:apply-find-replace',
+  REVERT_FIND_REPLACE: 'nexus:revert-find-replace',
   GET_NEEDS_YOU: 'nexus:get-needs-you',
   GET_BRIEFING: 'nexus:get-briefing',
   WRITE_BRIEFING: 'nexus:write-briefing',
@@ -1280,6 +1290,29 @@ export interface NexusAPI {
    * Apply the entries with `applyReschedule` (one transaction, one undo).
    */
   previewMoveDependents(moves: TaskDateMove[]): Promise<Result<DependentMovePlan>>
+  /**
+   * Find and replace (N2.5): every match of a plain text in a project's task
+   * titles, descriptions and checklists, changing nothing.
+   */
+  previewFindReplace(
+    projectId: string,
+    request: FindReplaceRequest
+  ): Promise<Result<FindReplacePreview>>
+  /**
+   * Replaces the chosen matches in one transaction; a task changed since the
+   * preview is skipped. Undo sends `undoTextChanges(result.changed)` to
+   * `revertFindReplace`.
+   */
+  applyFindReplace(
+    projectId: string,
+    replace: string,
+    matches: FindReplaceChoice[]
+  ): Promise<Result<FindReplaceResult>>
+  /** Puts replaced text back; a task edited again since is skipped, never overwritten. */
+  revertFindReplace(
+    projectId: string,
+    changes: FindReplaceChange[]
+  ): Promise<Result<FindReplaceResult>>
   /** Blocked tasks, and while agents are on, their questions and reviews. */
   getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
   /**

@@ -47,6 +47,8 @@ export function usePlanningCreateForm() {
   const [milestoneCriteria, setMilestoneCriteria] = useState<string[]>([])
   /** The plan grid (several tasks at once) is open. */
   const [planGridOpen, setPlanGridOpen] = useState(false)
+  /** Find and replace (N2.5) is open. */
+  const [findReplaceOpen, setFindReplaceOpen] = useState(false)
   const [decisionTitle, setDecisionTitle] = useState('')
   const [decisionContext, setDecisionContext] = useState('')
   const [decisionBody, setDecisionBody] = useState('')
@@ -177,6 +179,8 @@ export function usePlanningCreateForm() {
     setMilestoneCriteria,
     planGridOpen,
     setPlanGridOpen,
+    findReplaceOpen,
+    setFindReplaceOpen,
     decisionTitle,
     setDecisionTitle,
     decisionContext,
