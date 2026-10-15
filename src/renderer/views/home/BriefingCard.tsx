@@ -81,6 +81,8 @@ export function BriefingCard({
             {t('views:briefing.span', {
               from: formatDateTime(new Date(since), {
                 weekday: 'long',
+                day: 'numeric',
+                month: 'long',
                 hour: 'numeric',
                 minute: '2-digit'
               })
