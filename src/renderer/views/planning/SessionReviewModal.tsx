@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../project-detail/types'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
-import { DiffPatch, DiffStat } from '../../components/DiffPatch'
+import { DiffPatch, DiffStat, highlightedIndexes } from '../../components/DiffPatch'
+import { parseUnifiedDiff } from '@shared/diff/unified-diff'
+import { ReportPictures } from './ReportPictures'
+import { WalkthroughBar } from './WalkthroughBar'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { ATTACHED_BY_LABEL } from './useWorkItemAttachments'
 import { Badge, Button, Dialog, InlineAlert, useConfirm } from '../../ui'
-import { Eye, FileDiff, FolderCode, ScrollText } from '../../ui/icons'
+import { Eye, FileDiff, FolderCode, ScrollText, Signpost } from '../../ui/icons'
 import { stopAgent } from '../workspace/agents/stop-agent'
 import { useTaskReview } from '../workspace/agents/useTaskReview'
 import './planning-dialogs.css'
@@ -57,6 +60,17 @@ export function SessionReviewModal({
   const [showTranscript, setShowTranscript] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
+  // Walk through (N9.1): the stop shown, or null while the walkthrough is closed.
+  const [stopIndex, setStopIndex] = useState<number | null>(null)
+  const stops = task?.report?.walkthrough ?? []
+  const pictures = task?.report?.pictures ?? []
+  const picturesLeftOut = task?.report?.picturesLeftOut ?? []
+  const stop = stopIndex === null ? null : (stops[stopIndex] ?? null)
+  const parsedPatch = useMemo(() => (diff?.patch ? parseUnifiedDiff(diff.patch) : null), [diff])
+  const stopInDiff = useMemo(
+    () => Boolean(stop && parsedPatch && highlightedIndexes(parsedPatch, stop).size > 0),
+    [stop, parsedPatch]
+  )
 
   // Current revisions of the attachments this session was given, for "changed since".
   const [currentRevisions, setCurrentRevisions] = useState<Record<string, number | null>>({})
@@ -244,16 +258,48 @@ export function SessionReviewModal({
             </section>
           )}
 
+          {(pictures.length > 0 || picturesLeftOut.length > 0) && (
+            <ReportPictures
+              projectId={id}
+              sessionId={task?.claimedBy ?? s.id}
+              pictures={pictures}
+              leftOut={picturesLeftOut}
+            />
+          )}
+
           {s.workspace && (
             <section className="dialog-section" aria-label={t('agents:sessionReviewModal.changes')}>
               <div className="session-review__section-head">
                 <h3 className="dialog-section__title">{t('agents:sessionReviewModal.changes')}</h3>
+                {stops.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={Signpost}
+                    disabled={harnessBusy || !diff}
+                    aria-pressed={stopIndex !== null}
+                    onClick={() => {
+                      if (stopIndex !== null) {
+                        setStopIndex(null)
+                        return
+                      }
+                      setDiffPanelOpen(true)
+                      setStopIndex(0)
+                    }}
+                  >
+                    {t('agents:walkthrough.walkThrough', { count: stops.length })}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
                   icon={FileDiff}
                   disabled={harnessBusy || !diff}
-                  onClick={() => setDiffPanelOpen((open) => !open)}
+                  onClick={() => {
+                    // Hiding the changes ends a walkthrough through them.
+                    if (diffPanelOpen) setStopIndex(null)
+                    setDiffPanelOpen((open) => !open)
+                  }}
                 >
                   {!diff
                     ? diffError
@@ -291,11 +337,21 @@ export function SessionReviewModal({
                   ) : (
                     <p className="dialog-muted">{t('agents:sessionReviewModal.noChangesYet')}</p>
                   )}
-                  {diff.patch && <DiffPatch patch={diff.patch} />}
+                  {diff.patch && <DiffPatch patch={diff.patch} highlight={stop} />}
                   {diff.patch && diff.patchTruncated && (
                     <p className="dialog-muted">
                       {t('agents:sessionReviewModal.showingOnlyStartChanges')}
                     </p>
+                  )}
+                  {stopIndex !== null && (
+                    <WalkthroughBar
+                      stops={stops}
+                      index={stopIndex}
+                      inDiff={stopInDiff}
+                      patchTruncated={diff.patchTruncated}
+                      onIndex={setStopIndex}
+                      onClose={() => setStopIndex(null)}
+                    />
                   )}
                 </>
               )}

@@ -9,6 +9,7 @@ import './icons.css'
 export {
   Menu as AppMenu,
   BookOpen,
+  Signpost,
   Bug,
   CircleHelp,
   Gift,
