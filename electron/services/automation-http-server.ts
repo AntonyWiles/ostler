@@ -1511,8 +1511,8 @@ export class AutomationHttpServer {
    * the app's own `BriefingService`; main sets it.
    */
   getBriefing:
-    | ((project: WatchedProject, since: number, until: number) => BriefingProject | null)
-    | null = null
+    ((project: WatchedProject, since: number, until: number) => BriefingProject | null) | null =
+    null
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
