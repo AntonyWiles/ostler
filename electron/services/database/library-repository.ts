@@ -484,8 +484,7 @@ export class LibraryRepository {
     const rows = this.db
       .prepare(
         `SELECT library_search.item_id AS item_id, library_search.project_id AS project_id,
-                item.title AS title, item.file_json AS file_json,
-                snippet(library_search, -1, ?, ?, '…', 16) AS snippet,
+                item.title AS title, item.file_json AS file_json, library_search.rowid AS row_id,
                 bm25(library_search, 0, 0, 10.0, 2.0, 1.0, 2.0, 1.0) AS score
          FROM library_search
          JOIN library_items item ON item.id = library_search.item_id
@@ -493,43 +492,48 @@ export class LibraryRepository {
            ${options.includeArchived ? '' : 'AND item.archived_at IS NULL'}
          ORDER BY score LIMIT ?`
       )
-      .all(
-        options.open,
-        options.close,
-        ftsMatchExpression(terms),
-        ...projectIds,
-        options.limit
-      ) as {
+      .all(ftsMatchExpression(terms), ...projectIds, options.limit) as {
       item_id: string
       project_id: string
       title: string
       file_json: string | null
-      snippet: string
+      row_id: number
       score: number
     }[]
+    // Snippets only for the rows kept: in the ranking query, FTS5 would make
+    // one for every match before sorting, which is slow over long file text.
+    const snippetOf = this.db.prepare(
+      `SELECT snippet(library_search, -1, ?, ?, '…', 16) AS snippet FROM library_search
+       WHERE library_search MATCH ? AND rowid = ?`
+    )
+    const snippet = (rowId: number) =>
+      (
+        snippetOf.get(options.open, options.close, ftsMatchExpression(terms), rowId) as
+          { snippet: string } | undefined
+      )?.snippet ?? ''
     return rows.map((row) => {
       const entry: LibrarySearchEntry = {
         itemId: row.item_id,
         projectId: row.project_id,
         title: row.title,
         text: '',
-        snippet: row.snippet,
+        snippet: null,
         score: row.score
       }
       const sections = row.file_json
         ? (JSON.parse(row.file_json) as LibraryFileInfo).textSections
         : undefined
-      if (!sections) return entry
+      if (!sections) return { ...entry, snippet: snippet(row.row_id) }
       // A file in pages, slides or sheets: the passage and its place both come
       // from the first match in the file's text, so they always agree.
       const text = (
         this.db
-          .prepare('SELECT extracted_text FROM library_search WHERE item_id = ?')
-          .get(row.item_id) as { extracted_text: string } | undefined
+          .prepare('SELECT extracted_text FROM library_search WHERE rowid = ?')
+          .get(row.row_id) as { extracted_text: string } | undefined
       )?.extracted_text
       const offset = text ? firstMatchOffset(text, terms) : -1
       const location = text && offset !== -1 ? locationAt(text, sections, offset) : null
-      if (!text || !location) return entry
+      if (!text || !location) return { ...entry, snippet: snippet(row.row_id) }
       return { ...entry, text, snippet: null, location }
     })
   }
