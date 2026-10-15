@@ -358,8 +358,16 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/sessions',
     description:
-      'List active and review-pending harness sessions. Completion reports live on the task, not the session: read them from GET /tasks (task.report, with report.missing set when the embedded agent never filed one).',
-    response: '{ ok: true, value: { active: HarnessSession[], review: HarnessSession[] } }'
+      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file.',
+    response:
+      '{ ok: true, value: { active: (HarnessSession & { report: HarnessTaskReport | null })[], review: (HarnessSession & { report: HarnessTaskReport | null })[] } }'
+  },
+  {
+    method: 'GET',
+    path: '/sessions/:sessionId/pictures/:name',
+    description:
+      "One picture from a session's report, by the name in report.pictures: the image itself (PNG, JPEG, GIF or WebP), read only. 404 for any other name. A session's pictures are deleted with its record, and a project's with the project.",
+    response: 'The image bytes, with Content-Type image/png, image/jpeg, image/gif or image/webp'
   },
   {
     method: 'GET',
@@ -1980,11 +1988,31 @@ export class AutomationHttpServer {
         if (!this.harness) throw new Error('Harness API unavailable')
         if (req.method === 'GET' && !id && !action) {
           const state = this.harness.getState(project)
-          const value: { active: HarnessSession[]; review: HarnessSession[] } = {
-            active: state.activeSessions,
-            review: state.reviewSessions
+          // A session's report is on the last task it completed (N9.1).
+          const withReport = (session: HarnessSession) => ({
+            ...session,
+            report:
+              state.taskQueue.filter((task) => task.claimedBy === session.id && task.report).at(-1)
+                ?.report ?? null
+          })
+          const value = {
+            active: state.activeSessions.map(withReport),
+            review: state.reviewSessions.map(withReport)
           }
           return respondJson(res, 200, { ok: true, value })
+        }
+        if (req.method === 'GET' && id && action === 'pictures' && parts.length === 6) {
+          const picture = this.harness.readReportPicture(project, id, parts[5])
+          if (!picture) {
+            return respondJson(res, 404, { ok: false, error: 'No such picture in this session' })
+          }
+          res.writeHead(200, {
+            'Content-Type': picture.mimeType,
+            'Content-Length': picture.bytes.length,
+            'X-Content-Type-Options': 'nosniff'
+          })
+          res.end(picture.bytes)
+          return
         }
         if (req.method === 'GET' && id && action === 'transcript') {
           if (!this.getSessionTranscript) throw new Error('Session transcripts unavailable')

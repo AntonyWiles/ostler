@@ -334,6 +334,64 @@ describe('harness-http-server.ts', () => {
     expect(history.totals.includesReportedUsage).toBe(true)
   })
 
+  it('copies the pictures out of the copy and keeps the walkthrough of a report (N9.1)', async () => {
+    await saveWork(agent)
+    const copy = agent.workspace!.worktreePath
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+    fs.mkdirSync(path.join(copy, '.nexus-pictures'), { recursive: true })
+    fs.writeFileSync(path.join(copy, '.nexus-pictures', 'home.png'), png)
+    fs.writeFileSync(path.join(copy, 'notes.txt'), 'not a picture')
+    const help = (await (await call('GET', `/harness/${project.id}/help`)).json()) as {
+      value: { instructions: string }
+    }
+    expect(help.value.instructions).toContain('Pictures and a walkthrough')
+    const taskId = harnessService.getState(project).taskQueue[0].id
+
+    const res = await call('POST', `/harness/${project.id}/session/${agent.id}/update`, {
+      done: true,
+      completedTaskId: taskId,
+      report: {
+        filesChanged: ['README.md'],
+        summary: 'Rewrote the README heading.',
+        pictures: [
+          { path: '.nexus-pictures/home.png', caption: 'The new heading' },
+          'notes.txt',
+          '../x.png'
+        ],
+        walkthrough: [
+          { path: 'README.md', startLine: 1, endLine: 1, note: 'Start here: the heading.' },
+          { path: '/etc/passwd', startLine: 1, endLine: 1, note: 'dropped' }
+        ]
+      }
+    })
+
+    expect(res.status).toBe(200)
+    const report = harnessService
+      .getState(project)
+      .taskQueue.find((item) => item.id === taskId)?.report
+    expect(report?.pictures).toEqual([
+      {
+        name: '1-home.png',
+        path: '.nexus-pictures/home.png',
+        caption: 'The new heading',
+        size: png.length
+      }
+    ])
+    expect(report?.picturesLeftOut).toEqual([
+      { path: 'notes.txt', reason: 'not-image' },
+      { path: '../x.png', reason: 'outside-copy' }
+    ])
+    expect(report?.walkthrough).toEqual([
+      { path: 'README.md', startLine: 1, endLine: 1, note: 'Start here: the heading.' }
+    ])
+    expect(report).not.toHaveProperty('pictureRequests')
+    // The copy goes with Discard; the picture stays until the session's record does.
+    await harnessService.discardTaskWork(project, agent.id)
+    expect(
+      harnessService.readReportPicture(project, agent.id, '1-home.png')?.bytes.equals(png)
+    ).toBe(true)
+  })
+
   it('records when a session last connected, keyed off its own password', async () => {
     expect(agent.lastSeenAt).toBeNull()
 

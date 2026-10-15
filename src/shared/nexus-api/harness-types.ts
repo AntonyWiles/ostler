@@ -392,6 +392,53 @@ export interface HarnessTaskReport {
    * Optional, and never checked: the app labels it as reported by the agent.
    */
   usage?: HarnessReportedUsage
+  /**
+   * Pictures the agent took of its work (N9.1), copied out of its copy when
+   * the report arrived: names under the session's picture folder, never bytes.
+   */
+  pictures?: HarnessReportPicture[]
+  /** Pictures the agent named that Nexus did not copy, and why. */
+  picturesLeftOut?: HarnessReportPictureLeftOut[]
+  /** Where to start reading a large change, stop by stop (N9.1). */
+  walkthrough?: HarnessWalkthroughStop[]
+  /**
+   * The pictures as the agent named them, before Nexus copies them out. Only
+   * between the report's arrival and the copy: never stored.
+   */
+  pictureRequests?: HarnessReportPictureRequest[]
+}
+
+/** A picture an agent names in its report: a path inside its copy. */
+export interface HarnessReportPictureRequest {
+  path: string
+  caption?: string
+}
+
+/** A picture Nexus copied out of a task's copy (N9.1). */
+export interface HarnessReportPicture {
+  /** The file's name in the session's picture folder, as the picture routes take it. */
+  name: string
+  /** The path the agent gave, inside its copy. */
+  path: string
+  caption?: string
+  size: number
+}
+
+export type HarnessReportPictureLeftOutReason =
+  'outside-copy' | 'not-found' | 'not-image' | 'too-large' | 'too-many'
+
+export interface HarnessReportPictureLeftOut {
+  path: string
+  reason: HarnessReportPictureLeftOutReason
+}
+
+/** One stop of a walkthrough: lines of a changed file and what they are for. */
+export interface HarnessWalkthroughStop {
+  path: string
+  /** First and last line in the changed file, from 1. */
+  startLine: number
+  endLine: number
+  note: string
 }
 
 /** Usage an agent reports in its completion report (R5.3, D43). */

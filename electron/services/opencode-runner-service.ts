@@ -1,3 +1,4 @@
+import { parseReportExtras } from '@shared/agent-report-extras'
 import { createServer as createNetServer } from 'net'
 import {
   createServer as createHttpServer,
@@ -643,6 +644,8 @@ interface RunningEmbeddedSession {
     filesChanged: string[]
     verification: string
     blockers: string
+    /** Pictures and a walkthrough (N9.1), read by the same rule as the harness API's. */
+    extras?: ReturnType<typeof parseReportExtras>
   }
   /**
    * The model provider's error on the latest turn (e.g. "The backend is
@@ -1373,7 +1376,13 @@ export class OpenCodeRunnerService {
           return
         }
       }
-      running.completionReport = { summary, filesChanged, verification, blockers }
+      running.completionReport = {
+        summary,
+        filesChanged,
+        verification,
+        blockers,
+        extras: parseReportExtras(body)
+      }
       this.log(`${sessionId}: structured completion report received`)
       this.recordTranscript(sessionId, {
         role: 'assistant',
@@ -2971,7 +2980,8 @@ ${serverLog}`,
             }
           : {}),
         blockers: structured.blockers.slice(0, 2000),
-        outcome: 'reported'
+        outcome: 'reported',
+        ...structured.extras
       }
     }
 

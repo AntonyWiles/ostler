@@ -16,6 +16,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
   let database: EventDatabase
   let planning: PlanningService
   let removal: ProjectRemovalService
+  let harness: HarnessService
   const project: WatchedProject = {
     id: 'folderless',
     name: 'Wedding',
@@ -36,7 +37,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
     const databasePath = await createMigratedDatabase(dataDir)
     database = new EventDatabase(databasePath)
     planning = new PlanningService(databasePath, () => [project.id])
-    const harness = new HarnessService(dataDir, database)
+    harness = new HarnessService(dataDir, database)
     removal = new ProjectRemovalService(databasePath, dataDir, planning, harness)
     planning.createWorkItem(
       project.id,
@@ -77,7 +78,12 @@ describe('ProjectRemovalService for a project without a folder', () => {
   })
 
   it('purges every record and Nexus folder the project had', async () => {
+    // Pictures from agents' reports (N9.1) live in the project's harness folder.
+    const pictures = path.join(harness.getProjectDataDir(project.id), 'report-pictures', 's1')
+    fs.mkdirSync(pictures, { recursive: true })
+    fs.writeFileSync(path.join(pictures, '1-a.png'), 'png')
     const purge = await removal.purge(project)
+    expect(fs.existsSync(pictures)).toBe(false)
     expect(purge.deletedRows).toContainEqual({ table: 'planning_work_items', rows: 1 })
     expect(purge.libraryDirRemoved).toBe(true)
     expect(purge.failedPaths).toEqual([])

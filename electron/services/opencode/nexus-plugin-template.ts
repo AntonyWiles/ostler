@@ -1,6 +1,12 @@
 import { killsProcessesByPattern } from './process-kill-guard'
 import type { WorkspaceSetupRecord } from '@shared/nexus-api'
 import { describeWorkspaceSetup } from '@shared/workspace-setup'
+import {
+  MAX_REPORT_PICTURES,
+  MAX_WALKTHROUGH_STOPS,
+  REPORT_EXTRAS_GUIDANCE,
+  REPORT_PICTURES_FOLDER
+} from '@shared/agent-report-extras'
 /**
  * Vendored template code for the Nexus OpenCode plugin.
  * This plugin is written into the session slot at `.opencode/plugins/nexus-plugin.js`
@@ -293,6 +299,12 @@ export default tool({
     )} },
     blockers: { type: "string", description: ${JSON.stringify(
       'Remaining blocker, unfinished work, or assumption a human should revisit. Use exactly "None" only if there is genuinely nothing outstanding.'
+    )} },
+    pictures: { type: "array", items: { type: "object", properties: { path: { type: "string" }, caption: { type: "string" } }, required: ["path"] }, description: ${JSON.stringify(
+      `Optional; an empty list when there are none. ${REPORT_EXTRAS_GUIDANCE.pictures}`
+    )} },
+    walkthrough: { type: "array", items: { type: "object", properties: { path: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" }, note: { type: "string" } }, required: ["path", "startLine", "endLine", "note"] }, description: ${JSON.stringify(
+      `Optional; an empty list when there is none. ${REPORT_EXTRAS_GUIDANCE.walkthrough}`
     )} }
   },
   async execute(args) {
@@ -304,7 +316,7 @@ export default tool({
       const res = await fetch("http://127.0.0.1:" + bridgePort + "/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + bridgeSecret },
-        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers })
+        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough })
       });
       if (!res.ok) return "Error submitting completion report: HTTP " + res.status;
       return "Nexus completion report submitted.";
@@ -396,6 +408,19 @@ the session as unfinished, and will message you to continue — so call it.
 Call it even when the outcome is bad: if the task cannot be completed, call
 \`nexus_complete_task\` anyway and put the reason in \`blockers\`. A reported
 failure is a useful result; silence is not.
+
+## Pictures and a walkthrough
+
+Both are optional parts of \`nexus_complete_task\`, shown to the person when
+they review your work:
+
+- **pictures**: when your change is something a person can see, take
+  screenshots of it and save them in \`${REPORT_PICTURES_FOLDER}/\` in your workspace
+  (Nexus keeps that folder out of your changes). Up to ${MAX_REPORT_PICTURES} PNG, JPEG, GIF or
+  WebP files of 5 MB at most, each a path and an optional caption.
+- **walkthrough**: when your change is large, where to start reading: up to
+  ${MAX_WALKTHROUGH_STOPS} stops in order, each a changed file, the first and last line in its
+  new version, and a note on what those lines do and why.
 
 ## When you are stuck
 

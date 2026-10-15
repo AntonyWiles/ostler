@@ -41,6 +41,7 @@ import type { AgentEventStream } from './agent-events'
 import * as reporting from './harness/reporting'
 import { recentAgentRuns } from './harness/recent-runs'
 import { changedRunRecords, runRecordFor } from './harness/run-records'
+import { readReportPicture, withCopiedPictures } from './harness/report-pictures'
 import {
   agentLimitMessage,
   agentLimitUsage,
@@ -636,7 +637,46 @@ export class HarnessService {
     report: HarnessTaskReport | null = null,
     endedAs?: AgentRunRecordOutcome
   ): HarnessSession {
-    return sessions.updateSession(this.ctx, project, sessionId, note, done, report, endedAs)
+    return sessions.updateSession(
+      this.ctx,
+      project,
+      sessionId,
+      note,
+      done,
+      this.reportWithPictures(project, sessionId, report),
+      endedAs
+    )
+  }
+
+  /**
+   * Copies a report's pictures out of the session's copy before anything can
+   * remove it, the one place both agent paths' reports pass through (N9.1).
+   */
+  private reportWithPictures(
+    project: WatchedProject,
+    sessionId: string,
+    report: HarnessTaskReport | null
+  ): HarnessTaskReport | null {
+    if (!report?.pictureRequests) return report
+    const workspace = this.ctx
+      .loadState(project.id)
+      ?.sessions.find((item) => item.id === sessionId)?.workspace
+    return withCopiedPictures(
+      report,
+      workspace && !workspace.closed ? workspace.worktreePath : null,
+      this.ctx.projectDir(project.id),
+      sessionId
+    )
+  }
+
+  /** One picture from a session's report, by its stored name; null for anything else. */
+  readReportPicture(
+    project: WatchedProject,
+    sessionId: string,
+    name: string
+  ): { bytes: Buffer; mimeType: string } | null {
+    const known = this.ctx.loadState(project.id)?.sessions.some((item) => item.id === sessionId)
+    return known ? readReportPicture(this.ctx.projectDir(project.id), sessionId, name) : null
   }
 
   failSession(
@@ -680,7 +720,7 @@ export class HarnessService {
       sessionId,
       note,
       completedTaskId,
-      report,
+      this.reportWithPictures(project, sessionId, report),
       finishedAt
     )
   }
