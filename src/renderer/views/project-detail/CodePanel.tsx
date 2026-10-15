@@ -7,9 +7,16 @@ interface CodePanelProps {
   roots: CodeWorkspaceRoot[]
   selectedRoot: CodeWorkspaceRoot | null
   onSelectRoot: (root: CodeWorkspaceRoot) => void
+  openAt?: { path: string; line: number | null }
 }
 
-export function CodePanel({ projectId, roots, selectedRoot, onSelectRoot }: CodePanelProps) {
+export function CodePanel({
+  projectId,
+  roots,
+  selectedRoot,
+  onSelectRoot,
+  openAt
+}: CodePanelProps) {
   const liveSelectedRoot =
     selectedRoot && roots.some((root) => root.path === selectedRoot.path) ? selectedRoot : roots[0]
   return (
@@ -18,6 +25,7 @@ export function CodePanel({ projectId, roots, selectedRoot, onSelectRoot }: Code
       roots={roots}
       selectedRoot={liveSelectedRoot}
       onSelectRoot={onSelectRoot}
+      openAt={openAt}
     />
   )
 }

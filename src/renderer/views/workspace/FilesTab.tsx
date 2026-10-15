@@ -11,7 +11,8 @@ import { t } from '@shared/i18n'
  * Files: the file browser, editor and command runner across the project
  * folder and one entry per task copy (simplify pass §7). The registry loads
  * it lazily, so Monaco loads only here. `?rootLabel=&rootPath=` opens a
- * specific copy (from Agents or a task's review).
+ * specific copy (from Agents or a task's review); `?file=&line=` opens a file
+ * in the project folder at a line (from Ask Nexus's sources, N8.3a).
  */
 export function FilesTab({ project, ws }: ProjectViewProps) {
   const projectId = project.id
@@ -20,6 +21,18 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
 
   const requestedLabel = searchParams.get('rootLabel')
   const requestedPath = searchParams.get('rootPath')
+  const requestedFile = searchParams.get('file')
+  const requestedLine = Number(searchParams.get('line'))
+  const openAt = useMemo(
+    () =>
+      requestedFile
+        ? {
+            path: requestedFile,
+            line: Number.isInteger(requestedLine) && requestedLine > 0 ? requestedLine : null
+          }
+        : undefined,
+    [requestedFile, requestedLine]
+  )
   const [selectedRoot, setSelectedRoot] = useState<CodeWorkspaceRoot | null>(() =>
     requestedLabel && requestedPath ? { label: requestedLabel, path: requestedPath } : null
   )
@@ -57,6 +70,12 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
     return list
   }, [harnessState?.activeSessions, harnessState?.reviewSessions, harnessState?.taskQueue, project])
 
+  // A file link names a file in the project folder, the first root.
+  useEffect(() => {
+    if (requestedFile && roots[0] && projectFolder(project)) setSelectedRoot(roots[0])
+    // Only when the link changes, not whenever a copy comes or goes.
+  }, [requestedFile, requestedLine])
+
   return (
     <div className="nexus-project-detail-grid nexus-project-detail-grid--code">
       <div className="nexus-project-detail-column">
@@ -65,6 +84,7 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
           roots={roots}
           selectedRoot={selectedRoot}
           onSelectRoot={setSelectedRoot}
+          openAt={openAt}
         />
       </div>
     </div>

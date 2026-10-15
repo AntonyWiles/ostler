@@ -17,6 +17,7 @@ import {
 } from '../navigation/paths'
 import { isProjectViewId } from '../navigation/registry'
 import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddProvider'
+import { AskNexusProvider } from '../components/ask-nexus/AskNexusProvider'
 import { useShortcuts } from '../navigation/shortcuts'
 import { readLastProject } from '../navigation/last-view'
 import { AgentActivityProvider } from './AgentActivity'
@@ -72,11 +73,13 @@ export function AppShell() {
   return (
     <AgentActivityProvider>
       <QuickAddProvider>
-        <HelpProvider>
-          <TimerProvider>
-            <Shell />
-          </TimerProvider>
-        </HelpProvider>
+        <AskNexusProvider>
+          <HelpProvider>
+            <TimerProvider>
+              <Shell />
+            </TimerProvider>
+          </HelpProvider>
+        </AskNexusProvider>
       </QuickAddProvider>
     </AgentActivityProvider>
   )
