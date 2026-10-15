@@ -9,16 +9,35 @@ import {
   launchUnderSlotIdentity
 } from '../../electron/services/sandbox-service'
 
+/** Whether the process `pid` is still running (EPERM: running, but not ours to signal). */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
 describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)', () => {
   let tempDir: string
+  let children: number[]
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-sandbox-'))
+    children = []
   })
 
-  afterEach(() => {
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-  })
+  afterEach(async () => {
+    // A launched child runs in the folder and holds its output file open, and
+    // Windows will not delete either while it runs. Under a full parallel test
+    // run it can outlive the test by seconds, so wait for it to exit first.
+    const deadline = Date.now() + 15_000
+    while (children.some(isRunning) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+  }, 30_000)
 
   it('reports Windows as supported', () => {
     expect(isSandboxSupported).toBe(true)
@@ -57,6 +76,7 @@ describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)
       { outputPath: resultPath }
     )
     expect(pid).toBeGreaterThan(0)
+    children.push(pid)
 
     // Under a full parallel test run the child can take seconds to start, and
     // a partly written file is not an answer, so wait for the line itself.
