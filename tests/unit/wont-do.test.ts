@@ -6,7 +6,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { closeAsWontDo, wontDoOptions } from '../../electron/services/planning-deletion'
 import { buildProjectReport } from '../../electron/services/report-builder'
 import { createMigratedDatabase } from '../helpers/database'
-import { matchesFilter, parseTaskFilter } from '../../src/shared/task-filter'
+import { matchesFilter, parseTaskFilter, type FilterableTask } from '../../src/shared/task-filter'
 import type { HarnessProjectState, PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
 
 const human = { kind: 'human' as const }
@@ -244,7 +244,7 @@ describe('the Resolution filter (N1.2)', () => {
     createdAt: 0,
     updatedAt: 0,
     iterationId: null
-  } as const
+  } satisfies FilterableTask
   const ctx = { today: '2026-10-07', meId: null }
   const wontDo = { ...base, resolution: 'wont-do' as const }
   const finished = { ...base, status: 'done' as const, resolution: null }
