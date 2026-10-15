@@ -209,7 +209,7 @@ describe('Plan my day rules (N1.4)', () => {
     projectName: 'Website',
     projectColor: '#000',
     title: id,
-    status: 'todo',
+    status: 'ready',
     priority: 'medium',
     targetDate: null,
     assigneeId: null,

@@ -1962,6 +1962,56 @@ test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under 
   await expect(window.getByRole('textbox', { name: 'Title' })).toHaveValue('Pay invoice')
 })
 
+test('plans the day from Home, then ticks a task done in My day (N1.4)', async () => {
+  await launchApp({
+    id: 'my-day-project',
+    name: 'Household',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    estimateUnit: 'hours'
+  })
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const now = new Date()
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    await api.createPlanningWorkItem('my-day-project', {
+      title: 'Pay the plumber',
+      targetDate: today,
+      estimate: 1
+    })
+    await api.createPlanningWorkItem('my-day-project', {
+      title: 'Book the van',
+      targetDate: today,
+      estimate: 2
+    })
+  })
+
+  await window.getByRole('button', { name: 'Plan my day' }).click()
+  const dialog = window.getByRole('dialog', { name: 'Plan my day' })
+  await dialog.getByRole('checkbox', { name: /^Book the van/ }).check()
+  await dialog.getByRole('checkbox', { name: /^Pay the plumber/ }).check()
+  await expect(dialog).toContainText('3 h picked')
+  await dialog.getByRole('button', { name: 'Start my day' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  const myDay = window.getByRole('list', { name: 'My day tasks' })
+  await expect(myDay.getByRole('link')).toHaveText(['Book the van', 'Pay the plumber'])
+  await myDay.getByRole('checkbox', { name: 'Mark Book the van done' }).check()
+  await expect(myDay.getByRole('checkbox', { name: 'Mark Book the van not done' })).toBeChecked()
+  const status = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const items = await api.getPlanningWorkItems('my-day-project')
+    return items.ok ? items.value.find((item) => item.title === 'Book the van')?.status : null
+  })
+  expect(status).toBe('done')
+})
+
 const viewsProject: WatchedProject = {
   id: 'views-project',
   name: 'Website relaunch',

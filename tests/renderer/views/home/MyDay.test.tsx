@@ -192,7 +192,7 @@ describe('Quick add to My day', () => {
     }))
     installNexusApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
-      listTaskTemplates: async () => ({ ok: true, value: [] }),
+      getTaskTemplates: async () => ({ ok: true, value: [] }),
       createPlanningWorkItem: async () => ({
         ok: true,
         value: { id: 'n1', projectId: 'web', title: 'Call the bank' } as never
