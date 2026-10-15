@@ -110,6 +110,7 @@ export {
   Inbox,
   Info,
   LayoutDashboard,
+  Grid2x2,
   Library,
   Milestone,
   Minus,

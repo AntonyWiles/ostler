@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChartGantt,
   FolderCode,
+  Grid2x2,
   History,
   House,
   Inbox,
@@ -416,6 +417,21 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: (ctx: ViewContext) => ctx.agents && ctx.hasFolder,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/AgentsTab'), 'AgentsTab')
+  },
+  {
+    id: 'matrix',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.matrix.label')
+    },
+    icon: Grid2x2,
+    order: 18,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:views.matrix.keywords')
+    },
+    isAvailable: always,
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/MatrixTab'), 'MatrixTab')
   },
   {
     id: 'someday',

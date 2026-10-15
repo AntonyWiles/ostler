@@ -83,6 +83,12 @@ import {
   findReplaceQuery
 } from './find-replace-service'
 import { MyDayService, myDayPlacement } from './my-day-service'
+import {
+  MATRIX_BOXES,
+  URGENT_WITHIN_DAYS,
+  matrixCandidates,
+  sortIntoMatrix
+} from '@shared/planning/matrix'
 import { dayRange } from '@shared/time/timesheet'
 import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
@@ -923,6 +929,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
       "Take a task of this project out of My day for a date. The task itself does not change. removed is false when it was not in that day's list. date defaults to the computer's local date.",
     request: 'Query: date?: YYYY-MM-DD',
     response: '{ ok: true, value: { removed: boolean } }'
+  },
+  {
+    method: 'GET',
+    path: '/matrix',
+    description:
+      "The project's priority matrix, as the app's Matrix view sorts it: the open tasks the Board shows (live, not done or Won't do, not in Someday or shown from a later date) in four boxes. Important is priority high or critical; urgent is overdue or due within three days of date (today plus three), and a task with no due date is never urgent. Each box lists task ids in the view's order: due date (undated last), then priority, then title. To move a task between the important and the other boxes, change its priority with PATCH /work-items/:workItemId (the app sets high when a card goes up and medium when it goes down); to move it between urgent and not urgent, change its due date (targetDate). date (YYYY-MM-DD, the person's local date) defaults to the computer's local date.",
+    request: 'Query: date?: YYYY-MM-DD',
+    response:
+      '{ ok: true, value: { date, urgentWithinDays: 3, boxes: { urgentImportant: string[], important: string[], urgent: string[], neither: string[] } } }'
   },
   {
     method: 'POST',
@@ -2045,6 +2060,9 @@ export class AutomationHttpServer {
         if (req.method !== 'POST')
           return respondJson(res, 404, { ok: false, error: 'Unknown route' })
         return this.handleFindReplace(res, project, id, body)
+      }
+      if (resource === 'matrix' && !id && !action && req.method === 'GET') {
+        return this.handleMatrix(req, res, project)
       }
       if (resource === 'my-day' && !action) {
         return this.handleMyDay(req, res, project, id, body)
@@ -3866,6 +3884,25 @@ export class AutomationHttpServer {
     )
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** The priority matrix (N7.5): the same rule as the app's Matrix view. */
+  private handleMatrix(req: IncomingMessage, res: ServerResponse, project: WatchedProject): void {
+    if (!this.planning) throw new Error('Planning API unavailable')
+    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    const date = params.get('date') ?? todayIsoDate()
+    if (!isIsoDate(date)) throw new Refusal('date must be a calendar date, YYYY-MM-DD')
+    const boxes = sortIntoMatrix(matrixCandidates(this.projectedWorkItems(project), date), date)
+    return respondJson(res, 200, {
+      ok: true,
+      value: {
+        date,
+        urgentWithinDays: URGENT_WITHIN_DAYS,
+        boxes: Object.fromEntries(
+          MATRIX_BOXES.map((box) => [box, boxes[box].map((item) => item.id)])
+        )
+      }
+    })
   }
 
   /**

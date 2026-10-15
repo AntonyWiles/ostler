@@ -1731,5 +1731,29 @@
     "addedBoth": "Added {{tasks}} and {{decisions}} from the note",
     "cancel": "Cancel",
     "fromNote": "From the note “{{title}}”"
+  },
+  "matrix": {
+    "label": "Priority matrix",
+    "filters": "Matrix filters",
+    "box": {
+      "urgentImportant": "Urgent and important",
+      "important": "Important, not urgent",
+      "urgent": "Urgent, not important",
+      "neither": "Neither"
+    },
+    "boxRegion_one": "{{box}}, {{count}} task",
+    "boxRegion_other": "{{box}}, {{count}} tasks",
+    "count_one": "{{count}} open task",
+    "count_other": "{{count}} open tasks",
+    "urgent": "Urgent",
+    "notUrgent": "Not urgent",
+    "empty": "No tasks",
+    "hint": "Important is high or critical priority; urgent is overdue or due within three days. Drag a card up or down to change its priority, or press {{keys}}.",
+    "acrossRefused": "Urgency comes from the due date: change the date to move it across",
+    "changeDueDate": "Change the due date of {{title}}",
+    "dismiss": "Dismiss",
+    "priorityChanged": "{{title}} · Priority: {{priority}}",
+    "movedTo": "{{title}} moved to {{box}}",
+    "cannotMoveFurther": "It cannot move further"
   }
 }
