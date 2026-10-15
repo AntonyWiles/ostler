@@ -16,11 +16,13 @@ import {
   Button,
   CalendarGrid,
   Checkbox,
+  Chip,
   EmptyState,
   Icon,
   IconButton,
   InlineAlert,
   Popover,
+  PriorityIcon,
   SegmentedControl,
   Skeleton,
   StatusBadge,
@@ -45,6 +47,8 @@ import {
 } from '../../../ui/icons'
 import { PersonAvatar } from '../AssigneeField'
 import { TaskFilterFields } from '../TaskFilterFields'
+import { CalendarAgenda, spanText } from './CalendarAgenda'
+import { CalendarYear } from './CalendarYear'
 import { CALENDAR_VIEW_SPEC, type CalendarViewSettings } from './calendar-settings'
 import '../TaskToolbar.css'
 import './CalendarView.css'
@@ -68,8 +72,31 @@ const MODES = [
     get label() {
       return t('views:calendarView.week')
     }
+  },
+  {
+    value: 'year',
+    get label() {
+      return t('views:calendarView.year')
+    }
+  },
+  {
+    value: 'agenda',
+    get label() {
+      return t('views:calendarView.agenda')
+    }
   }
 ] as const
+
+const isMilestoneEntry = (entry: CalendarEntry) => entry.kind === 'milestone'
+
+/** Previous and Next, named for the period they move by. */
+function stepLabel(mode: CalendarMode, step: -1 | 1): string {
+  if (mode === 'week')
+    return step < 0 ? t('views:calendarView.previousWeek') : t('views:calendarView.nextWeek')
+  if (mode === 'year')
+    return step < 0 ? t('views:calendarView.previousYear') : t('views:calendarView.nextYear')
+  return step < 0 ? t('views:calendarView.previousMonth') : t('views:calendarView.nextMonth')
+}
 
 function longDate(date: string): string {
   return formatIsoDate(date, {
@@ -80,11 +107,12 @@ function longDate(date: string): string {
   })
 }
 
-/** "October 2026", or "5 – 11 October 2026" for a week. */
+/** "October 2026" (Month and Agenda), "2026" (Year), or "5 – 11 October 2026" for a week. */
 function periodTitle(focused: string, mode: CalendarMode): string {
   const date = parseIsoDate(focused)
   if (!date) return focused
-  if (mode === 'month') return formatDate(date, { month: 'long', year: 'numeric' })
+  if (mode === 'year') return formatDate(date, { year: 'numeric' })
+  if (mode !== 'week') return formatDate(date, { month: 'long', year: 'numeric' })
   const first = parseIsoDate(startOfWeek(focused, localeWeekStart()))!
   const last = parseIsoDate(shiftIsoDate(startOfWeek(focused, localeWeekStart()), 6))!
   const format = new Intl.DateTimeFormat(undefined, {
@@ -108,8 +136,8 @@ const KEY_MOVES: Record<string, number> = {
  * from the start date when they have one, and its milestones as flags on
  * their target dates. Drag a task to another day, or press Alt with an arrow
  * key on it, to move its dates; drag one from the Unscheduled panel to give
- * it a due date. Every move is the normal update, with undo. Month or week
- * and the panel are remembered per project.
+ * it a due date. Every move is the normal update, with undo. Month, Week,
+ * Year or Agenda (N3.1a) and the panel are kept in the project's saved views.
  */
 export function CalendarView({
   ws,
@@ -270,6 +298,123 @@ export function CalendarView({
     )
   }
 
+  /** A row in Agenda: a milestone's flag, or a task with its usual row bits. */
+  const renderAgendaEntry = (entry: CalendarEntry) => {
+    if (entry.kind === 'milestone')
+      return (
+        <span className="calendar-agenda__milestone">
+          <Icon icon={Flag} />
+          {t('views:calendarView.agendaMilestone', { milestoneName: entry.milestone.name })}
+        </span>
+      )
+    const item = entry.item
+    const status = ws.projectedStatus(item)
+    const done = status === 'done'
+    const overdue = !done && compareIsoDates(entry.end, today) < 0
+    const person = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
+    return (
+      <button
+        type="button"
+        className={[
+          'calendar-chip',
+          'calendar-agenda__row',
+          `calendar-chip--${status}`,
+          done && 'is-done',
+          ws.selectedWorkItemId === item.id && 'is-active'
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={() => ws.openWorkItem(item)}
+      >
+        <StatusBadge status={status} iconOnly className="calendar-chip__status" />
+        <span className="calendar-chip__title">{item.title}</span>
+        {entry.start !== entry.end && (
+          <span className="calendar-agenda__span">{spanText(entry.start, entry.end)}</span>
+        )}
+        {overdue && (
+          <span className="calendar-agenda__span">
+            <Icon icon={CircleAlert} className="calendar-chip__overdue" />{' '}
+            {t('views:calendarView.overdue')}
+          </span>
+        )}
+        {item.priority !== 'medium' && <PriorityIcon priority={item.priority} />}
+        {item.labels.length > 0 && (
+          <span className="calendar-agenda__labels">
+            {item.labels.map((label) => (
+              <Chip key={label} color={ws.labelColor(label)}>
+                {label}
+              </Chip>
+            ))}
+          </span>
+        )}
+        {person && <PersonAvatar person={person} />}
+      </button>
+    )
+  }
+
+  /** A day in Year opens Week there, with focus on that day. */
+  const openWeekAt = (date: string) => {
+    setFocusedDate(date)
+    update({ mode: 'week' })
+    requestAnimationFrame(() =>
+      rootRef.current?.querySelector<HTMLElement>(`[role="gridcell"][data-date="${date}"]`)?.focus()
+    )
+  }
+
+  let period: ReactNode
+  if (settings.mode === 'year') {
+    period = (
+      <CalendarYear<CalendarEntry>
+        items={entries}
+        isMilestone={isMilestoneEntry}
+        focusedDate={focusedDate}
+        today={today}
+        onFocusedDateChange={setFocusedDate}
+        onOpenDay={openWeekAt}
+      />
+    )
+  } else if (settings.mode === 'agenda') {
+    period = (
+      <CalendarAgenda<CalendarEntry>
+        items={entries}
+        focusedDate={focusedDate}
+        today={today}
+        renderItem={renderAgendaEntry}
+      />
+    )
+  } else {
+    period = (
+      <CalendarGrid<CalendarEntry>
+        label={t('views:calendarView.calendar')}
+        className="calendar-view__grid"
+        mode={settings.mode}
+        focusedDate={focusedDate}
+        onFocusedDateChange={setFocusedDate}
+        today={today}
+        items={entries}
+        renderItem={renderEntry}
+        canDrag={(entry) => entry.kind === 'task'}
+        onDrop={onDrop}
+        onDayActivate={(date) => {
+          if (!entries.some((entry) => entry.start <= date && entry.end >= date)) setAdding(date)
+        }}
+        renderDayAction={(date, tabbable) => (
+          <IconButton
+            ref={(node) => {
+              addRefs.current.set(date, node)
+            }}
+            size="sm"
+            icon={Plus}
+            tabIndex={tabbable ? 0 : -1}
+            label={t('views:calendarView.addTask', { longDate: longDate(date) })}
+            className="calendar-view__add"
+            onClick={() => setAdding(date)}
+          />
+        )}
+      />
+    )
+  }
+
   const quickAddAnchor = adding
     ? (addRefs.current.get(adding) ??
       rootRef.current?.querySelector<HTMLElement>(`[data-date="${adding}"]`) ??
@@ -289,21 +434,13 @@ export function CalendarView({
       <IconButton
         size="sm"
         icon={ChevronLeft}
-        label={
-          settings.mode === 'month'
-            ? t('views:calendarView.previousMonth')
-            : t('views:calendarView.previousWeek')
-        }
+        label={stepLabel(settings.mode, -1)}
         onClick={() => setFocusedDate((date) => shiftPeriod(date, settings.mode, -1))}
       />
       <IconButton
         size="sm"
         icon={ChevronRight}
-        label={
-          settings.mode === 'month'
-            ? t('views:calendarView.nextMonth')
-            : t('views:calendarView.nextWeek')
-        }
+        label={stepLabel(settings.mode, 1)}
         onClick={() => setFocusedDate((date) => shiftPeriod(date, settings.mode, 1))}
       />
       <h2 className="calendar-view__title" aria-live="polite">
@@ -392,35 +529,7 @@ export function CalendarView({
               {t('views:calendarView.tasksShowTheirDue')}
             </InlineAlert>
           )}
-          <CalendarGrid<CalendarEntry>
-            label={t('views:calendarView.calendar')}
-            className="calendar-view__grid"
-            mode={settings.mode}
-            focusedDate={focusedDate}
-            onFocusedDateChange={setFocusedDate}
-            today={today}
-            items={entries}
-            renderItem={renderEntry}
-            canDrag={(entry) => entry.kind === 'task'}
-            onDrop={onDrop}
-            onDayActivate={(date) => {
-              if (!entries.some((entry) => entry.start <= date && entry.end >= date))
-                setAdding(date)
-            }}
-            renderDayAction={(date, tabbable) => (
-              <IconButton
-                ref={(node) => {
-                  addRefs.current.set(date, node)
-                }}
-                size="sm"
-                icon={Plus}
-                tabIndex={tabbable ? 0 : -1}
-                label={t('views:calendarView.addTask', { longDate: longDate(date) })}
-                className="calendar-view__add"
-                onClick={() => setAdding(date)}
-              />
-            )}
-          />
+          {period}
         </div>
         {settings.unscheduledOpen && (
           <aside

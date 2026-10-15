@@ -99,6 +99,8 @@ export {
   shiftPeriod,
   startOfWeek,
   agendaDays,
+  isWeekend,
+  weekFrom,
   workLevel,
   yearMonths,
   yearWork,
