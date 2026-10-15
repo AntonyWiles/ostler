@@ -29,6 +29,12 @@ export function harnessStateEvents(
   for (const session of after.sessions) {
     const run = { sessionId: session.id, taskId: sessionTaskId(session) }
     const previous = previousSessions.get(session.id)
+    // Plan first (N9.3a): a new plan version, then the person's decision on it.
+    if (session.plan && session.plan.version !== previous?.plan?.version) {
+      events.push({ type: 'plan.submitted', ...run })
+    } else if (previous?.plan?.status === 'pending' && session.plan?.status !== 'pending') {
+      events.push({ type: 'plan.decided', ...run })
+    }
     if (!previous) {
       events.push({ type: 'run.started', ...run })
       if (session.status === 'done') {

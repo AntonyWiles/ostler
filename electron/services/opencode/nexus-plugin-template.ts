@@ -1,4 +1,9 @@
 import { killsProcessesByPattern } from './process-kill-guard'
+import {
+  PLAN_CONTENT_GUIDANCE,
+  PLAN_FIRST_AVAILABLE,
+  PLAN_FIRST_GUIDANCE
+} from '@shared/plan-first'
 import type { WorkspaceSetupRecord } from '@shared/nexus-api'
 import { describeWorkspaceSetup } from '@shared/workspace-setup'
 import { REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
@@ -185,11 +190,17 @@ export const NexusPlugin = async (ctx) => {
             if (data.warn) {
               throw new Error('Nexus guidance: ' + data.warn);
             }
+            // Plan first (N9.3a): a file-editing tool before the plan is approved.
+            if (data.refused) {
+              throw new Error('Nexus plan first: ' + data.refused);
+            }
           }
         } catch (e) {
           if (
             e.message &&
-            (e.message.startsWith('Nexus cost limit:') || e.message.startsWith('Nexus guidance:'))
+            (e.message.startsWith('Nexus cost limit:') ||
+              e.message.startsWith('Nexus guidance:') ||
+              e.message.startsWith('Nexus plan first:'))
           ) {
             throw e;
           }
@@ -271,6 +282,53 @@ export default tool({
 `
 }
 
+/**
+ * Vendored template for the plan-first tool (N9.3a), written into the slot's
+ * tool folder only while plans are available. The bridge holds the call while
+ * the person decides and answers with the decision, or, when the wait runs
+ * out first, with word to call again with the same plan: a plan never
+ * proceeds without the person.
+ */
+export function generateNexusSubmitPlanToolTs(
+  bridgePort: number,
+  bridgeSecret: string,
+  sessionId: string,
+  projectId: string
+): string {
+  return `
+import { tool } from "@opencode-ai/plugin";
+
+export default tool({
+  description: ${JSON.stringify(
+    `Send your plan for a plan-first task and wait for the person to decide. Call it before you change anything. ${PLAN_CONTENT_GUIDANCE} The answer says whether the plan was approved (carry on), needs changes (revise it and call this again), or the task was cancelled (stop). If it says the plan still awaits approval, call this again with the same plan.`
+  )},
+  args: {
+    steps: { type: "array", items: { type: "string" }, description: "The steps, in the order you will do them." },
+    files: { type: "array", items: { type: "string" }, description: "The files you expect to change, relative to the project." },
+    risks: { type: "string", description: "What could go wrong, what you are unsure of, anything the person should know before approving." }
+  },
+  async execute(args) {
+    const bridgePort = process.env.NEXUS_BRIDGE_PORT || ${bridgePort};
+    const bridgeSecret = process.env.NEXUS_BRIDGE_SECRET || ${JSON.stringify(bridgeSecret)};
+    const sessionId = process.env.NEXUS_SESSION_ID || ${JSON.stringify(sessionId)};
+    const projectId = process.env.NEXUS_PROJECT_ID || ${JSON.stringify(projectId)};
+    try {
+      const res = await fetch("http://127.0.0.1:" + bridgePort + "/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + bridgeSecret },
+        body: JSON.stringify({ sessionId, projectId, steps: args.steps, files: args.files, risks: args.risks })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return "Error sending the plan: " + (body.error || ("HTTP " + res.status));
+      return body.message || "Error sending the plan: no answer";
+    } catch (error) {
+      return "Error sending the plan: " + (error instanceof Error ? error.message : String(error));
+    }
+  }
+});
+`
+}
+
 /** Vendored template for the agent's required structured completion report. */
 /**
  * Anything quoted inside a generated file goes through JSON.stringify rather
@@ -332,6 +390,23 @@ export default tool({
 });
 `
 }
+
+/** The standing instructions' section on plans (N9.3a), there only while plans are available. */
+const PLAN_FIRST_SECTION = `
+## Plan first
+
+When your opening message says the task asks for a plan first, call
+\`nexus_submit_plan\` before you change anything. ${PLAN_FIRST_GUIDANCE}
+
+${PLAN_CONTENT_GUIDANCE}
+
+- Until the plan is approved, Nexus refuses file-editing tools with
+  "Nexus plan first". Read, search and run read-only commands as you need.
+- When the tool says the plan still awaits approval, call it again with the
+  same plan. That is waiting, not repeating yourself.
+- When the plan is approved, Nexus checks your workspace and records anything
+  changed before approval for the person to see.
+`
 
 /**
  * The embedded agent's standing operating instructions, written into the slot
@@ -472,10 +547,12 @@ version), an excerpt of the diff and the comment. ${REVIEW_COMMENTS_GUIDANCE}
 Answer every comment by its id in \`nexus_complete_task\`'s \`commentAnswers\`:
 done (with where the change now is, if it helps), or not done and why.
 ${COMMENT_ANSWERS_GUIDANCE}
-
+${PLAN_FIRST_AVAILABLE ? PLAN_FIRST_SECTION : ''}
 ## Do not
 
-- Do not wait for permission to start. The task is assigned to you; begin.
+- Do not wait for permission to start. The task is assigned to you; begin${
+    PLAN_FIRST_AVAILABLE ? ' (with the plan, when your task asks for a plan first)' : ''
+  }.
 - Do not reply with only a plan or an explanation of what you would do. Take the
   action.
 - Do not try to merge your branch, switch branches, or touch another session's

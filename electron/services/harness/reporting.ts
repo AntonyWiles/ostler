@@ -224,6 +224,8 @@ export function createReport(
   const windowStart = now - 24 * 60 * 60 * 1000
   const activeSessions = stored.sessions.filter((session) => session.status !== 'done')
   const staleSessions = activeSessions.filter((session) => {
+    // Waiting on the person to decide on its plan (N9.3a) is waiting, not stale.
+    if (session.plan?.status === 'pending') return false
     const lastUpdate = Date.parse(session.lastUpdate)
     return Number.isFinite(lastUpdate) && now - lastUpdate >= options.staleSessionThresholdMs
   })

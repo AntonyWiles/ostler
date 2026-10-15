@@ -4,7 +4,14 @@ import { latestReviewComments, REVIEW_COMMENTS_GUIDANCE } from '@shared/review-c
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
+import {
+  PLAN_CONTENT_GUIDANCE,
+  PLAN_FIRST_AVAILABLE,
+  PLAN_FIRST_EXTERNAL_NOTE,
+  PLAN_FIRST_GUIDANCE
+} from '@shared/plan-first'
 import type {
+  HarnessPlan,
   HarnessTask,
   HarnessTaskReport,
   LibraryAttachedBy,
@@ -416,6 +423,24 @@ export class HarnessHttpServer {
     return comments.length > 0 ? { reviewComments: comments } : {}
   }
 
+  /**
+   * Plan first (N9.3a): for a session whose task asks for a plan, says so and
+   * carries its plan as it stands. Spread into the claim and GET
+   * /session/:sessionId. Empty while plans are unavailable, and for any other task.
+   */
+  private planField(
+    project: WatchedProject,
+    sessionId: string | null
+  ): { planFirst?: true; planFirstNote?: string; plan?: HarnessPlan | null } {
+    if (!PLAN_FIRST_AVAILABLE || !sessionId) return {}
+    if (!this.harnessService.sessionPlanFirst(project, sessionId)) return {}
+    return {
+      planFirst: true,
+      planFirstNote: PLAN_FIRST_EXTERNAL_NOTE,
+      plan: this.harnessService.getSessionPlan(project, sessionId)
+    }
+  }
+
   private conventionsField(
     project: WatchedProject,
     authSessionId: string | null
@@ -630,6 +655,7 @@ export class HarnessHttpServer {
           ...result,
           attachments: this.attachmentIndex(project, result, authSessionId),
           ...this.reviewCommentsField(result),
+          ...this.planField(project, sessionId),
           ...this.conventionsField(project, authSessionId),
           ...this.setupField(project, authSessionId)
         }
@@ -694,6 +720,7 @@ export class HarnessHttpServer {
         guidance,
         ...(task ? { attachments: this.attachmentIndex(project, task, authSessionId) } : {}),
         ...this.reviewCommentsField(task),
+        ...this.planField(project, sessionId),
         ...this.conventionsField(project, authSessionId),
         ...this.setupField(project, authSessionId)
       }
@@ -746,6 +773,18 @@ export class HarnessHttpServer {
       return result
     }
 
+    // POST /harness/:projectId/session/:sessionId/plan
+    if (PLAN_FIRST_AVAILABLE && at('POST', 'session', '*', 'plan')) {
+      service.touchSessionConnection(project, ownSession(segments[1]))
+      const plan = service.submitPlan(project, segments[1], {
+        steps: body.steps,
+        files: body.files,
+        risks: body.risks
+      })
+      this.onMutation(project)
+      return { plan }
+    }
+
     // POST /harness/:projectId/session/:sessionId/transcript
     if (at('POST', 'session', '*', 'transcript')) {
       service.touchSessionConnection(project, ownSession(segments[1]))
@@ -770,6 +809,16 @@ interface HelpRoute {
   description: string
 }
 
+/** Plan first (N9.3a): listed only while plans are available. */
+const PLAN_HELP_ROUTES: HelpRoute[] = [
+  {
+    method: 'POST',
+    path: '/session/:sessionId/plan',
+    body: { steps: 'string[]', files: 'string[] (relative paths)', risks: 'string' },
+    description: `Only when your task asks for a plan first (planFirst: true in your claim and GET /session/:sessionId). Send your plan before you change anything; Nexus keeps it with a version number and your session waits on the person. ${PLAN_CONTENT_GUIDANCE} Read the decision as plan.status in GET /session/:sessionId (pending, approved, changes-requested with plan.changesNote, or cancelled), or wait for a plan.decided event on GET /events. After changes-requested, send the revised plan here as the next version.`
+  }
+]
+
 const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
@@ -786,8 +835,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
     path: '/events?since=<cursor>&wait=<seconds>',
-    description:
-      'Wait for something to happen instead of polling. Returns { events, cursor } at once when there are events after since, otherwise waits up to wait seconds (0 to 60, default 0) for one and returns an empty list if none came. Pass the returned cursor as the next since; leave since out on your first call to start from now. Events: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent (with text), guidance.delivered; each has cursor, type, at and the ids it concerns (sessionId, taskId, questionId, guidanceId, blockerId, workItemId). A session token sees the events of its own session and the queue. { resync: true } means the cursor is older than the events Nexus keeps (or from before Nexus restarted): read state afresh with GET /status or GET /session/:sessionId, then continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that). A waiting request ends early, with what there is, when Nexus stops.'
+    description: `Wait for something to happen instead of polling. Returns { events, cursor } at once when there are events after since, otherwise waits up to wait seconds (0 to 60, default 0) for one and returns an empty list if none came. Pass the returned cursor as the next since; leave since out on your first call to start from now. Events: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent (with text), guidance.delivered${PLAN_FIRST_AVAILABLE ? ', plan.submitted, plan.decided' : ''}; each has cursor, type, at and the ids it concerns (sessionId, taskId, questionId, guidanceId, blockerId, workItemId). A session token sees the events of its own session and the queue. { resync: true } means the cursor is older than the events Nexus keeps (or from before Nexus restarted): read state afresh with GET /status or GET /session/:sessionId, then continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that). A waiting request ends early, with what there is, when Nexus stops.`
   },
   {
     method: 'GET',
@@ -873,6 +921,7 @@ const HELP_ROUTES: HelpRoute[] = [
     body: { sessionId: 'string' },
     description: 'Give up a task you claimed without completing it.'
   },
+  ...(PLAN_FIRST_AVAILABLE ? PLAN_HELP_ROUTES : []),
   {
     method: 'POST',
     path: '/tasks/:taskId/blocker',
@@ -892,7 +941,7 @@ function folderRoutePurpose(segments: string[]): string | null {
   return null
 }
 
-function buildHelp(projectId: string): unknown {
+export function buildHelp(projectId: string): unknown {
   const lines = [
     `Nexus harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
     "Your token is your session's own password, handed to you by Nexus with your session id and your folder. It only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.",
@@ -908,6 +957,12 @@ function buildHelp(projectId: string): unknown {
     '',
     `Pictures and a walkthrough: your report may carry both, and both are optional. Send pictures when the change is something a person can see, and a walkthrough when the change is large. ${REPORT_EXTRAS_GUIDANCE.pictures} ${REPORT_EXTRAS_GUIDANCE.walkthrough} The person sees the pictures and steps through the walkthrough in the diff when they review your work. A picture Nexus cannot copy (outside your folder, not an image, too large, beyond the tenth) is listed as left out; your report is still accepted.`,
     '',
+    ...(PLAN_FIRST_AVAILABLE
+      ? [
+          `Plan first: a task may ask for a plan first; your claim and GET /session/:sessionId then carry planFirst: true and your plan as it stands. ${PLAN_FIRST_GUIDANCE} Send the plan with POST /session/:sessionId/plan. Nexus checks your folder when the plan is approved, and records anything changed before then for the person to see.`,
+          ''
+        ]
+      : []),
     'Projects without a folder: a project can live only in Nexus, with no folder linked. Agents cannot work on it then: reporting work answers HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
     '',
     'Typical flow: use the session and folder Nexus gave you; your folder is ready, setup included. Work the assigned task in that folder, committing as you go, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, read GET /session/:id between steps (or wait on GET /events) so guidance from the person reaches you, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
