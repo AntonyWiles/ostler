@@ -89,6 +89,7 @@ import { PlanningGithubLinks } from './planning-github-links'
 import { PlanningColumns } from './planning-columns'
 import { PlanningIterations } from './planning-iterations'
 import { PlanningRules } from './planning-rules'
+import { TaskTemplates } from './task-templates'
 import type { RuleChange } from '@shared/planning/rules'
 import { currentIteration } from '@shared/planning/iterations'
 
@@ -275,6 +276,8 @@ export class PlanningService {
   readonly iterations: PlanningIterations
   /** Rules (R6.2, D45): applied in the transaction of the change that sets them off. */
   readonly rules: PlanningRules
+  /** Task templates (N2.1): a task and its subtasks, saved to make again. */
+  readonly taskTemplates: TaskTemplates
   /** Above zero while rules are off: imports, project files, templates and undo. */
   private rulesPaused = 0
   /** Content search (P5.7), kept at each write point below. */
@@ -342,6 +345,26 @@ export class PlanningService {
           .get(milestoneId, projectId) !== undefined,
       fieldInProject: (fieldId, projectId) =>
         this.fields.list(projectId).some((field) => field.id === fieldId)
+    })
+    this.taskTemplates = new TaskTemplates(this.db, {
+      requireProject: (projectId) => this.requireProject(projectId),
+      getWorkItem: (workItemId) => this.requireWorkItem(workItemId),
+      subtasksOf: (item) =>
+        this.listWorkItems(item.projectId).filter(
+          (candidate) => candidate.parentWorkItemId === item.id
+        ),
+      createWorkItem: (projectId, input, actor) => this.createWorkItem(projectId, input, actor),
+      runInTransaction: (operation) => this.runInTransaction(operation),
+      personExists: (personId) => this.people.get(personId) !== null,
+      listFields: (projectId) => this.fields.list(projectId),
+      fieldTakes: (projectId, fieldId, value) => {
+        try {
+          this.fields.validate(projectId, { [fieldId]: value })
+          return true
+        } catch {
+          return false
+        }
+      }
     })
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)

@@ -41,6 +41,10 @@ import type {
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
   PlanningWorkItemPlacement,
+  SaveTaskTemplateFromWorkItemInput,
+  TaskTemplateDeletion,
+  TaskTemplateOverrides,
+  UpdateTaskTemplateInput,
   WatchedProject
 } from '@shared/nexus-api'
 import type { ConfigStore } from '../config-store'
@@ -262,6 +266,34 @@ export function registerPlanningHandlers({
       const workItem = planningService.createWorkItem(project.id, input, human())
       notifyPlanningChanged(project)
       return workItem
+    }
+  )
+  // Task templates (N2.1): the service checks every id, scope and body.
+  const templates = planningService.taskTemplates
+  projectIpc(IPC_CHANNELS.GET_TASK_TEMPLATES, (project) => templates.listForProject(project.id))
+  handleIpc(IPC_CHANNELS.GET_ALL_TASK_TEMPLATES, () => templates.listAll())
+  handleIpc(
+    IPC_CHANNELS.SAVE_TASK_TEMPLATE_FROM_WORK_ITEM,
+    (_event, workItemId: string, input: SaveTaskTemplateFromWorkItemInput) =>
+      templates.saveFromWorkItem(workItemId, input)
+  )
+  handleIpc(
+    IPC_CHANNELS.UPDATE_TASK_TEMPLATE,
+    (_event, templateId: string, updates: UpdateTaskTemplateInput) =>
+      templates.update(templateId, updates)
+  )
+  handleIpc(IPC_CHANNELS.DELETE_TASK_TEMPLATE, (_event, templateId: string) =>
+    templates.delete(templateId)
+  )
+  handleIpc(IPC_CHANNELS.RESTORE_TASK_TEMPLATE, (_event, deletion: TaskTemplateDeletion) =>
+    templates.restore(deletion)
+  )
+  projectIpc(
+    IPC_CHANNELS.USE_TASK_TEMPLATE,
+    (project, templateId: string, overrides?: TaskTemplateOverrides) => {
+      const made = templates.use(project.id, templateId, human(), overrides ?? {})
+      notifyPlanningChanged(project)
+      return made
     }
   )
   // A whole plan from the plan grid: one transaction, refused as a whole.

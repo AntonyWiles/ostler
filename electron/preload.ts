@@ -288,6 +288,18 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_RULE, deletion),
   previewPlanningRule: (projectId, rule, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_PLANNING_RULE, projectId, rule, workItemId),
+  getTaskTemplates: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_TEMPLATES, projectId),
+  getAllTaskTemplates: () => ipcRenderer.invoke(IPC_CHANNELS.GET_ALL_TASK_TEMPLATES),
+  saveTaskTemplateFromWorkItem: (workItemId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SAVE_TASK_TEMPLATE_FROM_WORK_ITEM, workItemId, input),
+  updateTaskTemplate: (templateId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_TASK_TEMPLATE, templateId, updates),
+  deleteTaskTemplate: (templateId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_TASK_TEMPLATE, templateId),
+  restoreTaskTemplate: (deletion) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_TASK_TEMPLATE, deletion),
+  useTaskTemplate: (projectId, templateId, overrides) =>
+    ipcRenderer.invoke(IPC_CHANNELS.USE_TASK_TEMPLATE, projectId, templateId, overrides),
   getPlanningWorkItems: (projectId, scope) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId, scope),
   getPlanningWorkItemMetrics: (workItemId) =>
