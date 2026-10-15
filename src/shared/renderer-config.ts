@@ -52,6 +52,14 @@ export function fromRendererConfigUpdate(updates: RendererConfigUpdate): NexusCo
   const { projects, ai, github, ...rest } = updates as NexusConfigUpdate & { github?: unknown }
   void projects
   void github
+  // The second place changes only through chooseBackupCopyFolder and stopBackupCopy (N6.1).
+  if (rest.backups) {
+    const { copyTo, lastCopiedAt, copyFailedAt, ...backups } = rest.backups
+    void copyTo
+    void lastCopiedAt
+    void copyFailedAt
+    rest.backups = backups
+  }
   if (!ai) return rest
   const { apiKey, ...otherAi } = ai
   const keepKey = typeof apiKey !== 'string' || apiKey.trim() === ''

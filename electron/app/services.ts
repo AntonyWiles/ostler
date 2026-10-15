@@ -772,7 +772,13 @@ function registerHandlers(): void {
     mcpStdioLaunch: (projectId) => mcpStdioLaunch(projectId, dataDir)
   })
   registerDiagnosticsHandlers({ configStore })
-  registerBackupHandlers({ backupService })
+  registerBackupHandlers({
+    backupService,
+    configStore,
+    dataDir,
+    getMainWindow: () => mainWindow,
+    notifyHomeChanged
+  })
   registerUpdateHandlers(updateService)
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,
@@ -1366,7 +1372,16 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         app.quit()
       }, 250)
     },
+    saveCopyState: (state) => {
+      configStore.update({ backups: state })
+    },
+    onCopyStateChange: () => notifyHomeChanged(),
     logError: (message, error) => console.error(message, error)
+  })
+  // Backups that could not be copied to the second place (N6.1).
+  inboxService.registerSource('backupCopy', () => {
+    const item = backupService.inboxItem()
+    return item ? [item] : []
   })
   projectScaffoldService = new ProjectScaffoldService(configStore, () => app.getPath('documents'))
   projectPackageService = new ProjectPackageService({

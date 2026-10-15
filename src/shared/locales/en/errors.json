@@ -547,5 +547,14 @@
     "versionChanged": "This task started from {{task}}, and the project folder is now on {{folder}}. Apply it to the current version, or wait until the folder is back on {{task}}.",
     "nothingToBringBack": "There is no discarded work to bring back for this task.",
     "taskHasNewerWork": "\"{{title}}\" has newer work in the queue or in progress, so this older work cannot be brought back now."
+  },
+  "backupSecondPlace": {
+    "chooseFolder": "Also copy backups to",
+    "notAFolder": "Choose a folder that exists.",
+    "insideDataFolder": "Choose a folder outside {{brand}}'s data folder: a copy there would be lost with the data.",
+    "readOnly": "Windows reports this folder as read-only. Choose a folder {{brand}} can write to.",
+    "unreachable": "{{folder}} cannot be reached.",
+    "nameTaken": "{{id}} is already in the second place, and {{brand}} did not put it there.",
+    "noSecondPlace": "Backups are not copied anywhere else."
   }
 }

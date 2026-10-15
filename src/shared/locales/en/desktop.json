@@ -117,7 +117,9 @@
     "imported_other": "Imported {{count}} tasks into {{project}}",
     "agentLimitReached": "{{projectName}}: token limit reached",
     "ruleNotice": "Rule “{{name}}” · {{projectName}}",
-    "ruleNoticeMessage": "{{message}} · Rule “{{name}}” · {{projectName}}"
+    "ruleNoticeMessage": "{{message}} · Rule “{{name}}” · {{projectName}}",
+    "backupCopyFailed": "Backups could not be copied to {{folder}}",
+    "backupCopyRetry": "The drive or share may be unplugged or offline. {{brand}} tries again at the next backup."
   },
   "reminderService": {
     "openInboxSeeThem": "Open the Inbox to see them.",

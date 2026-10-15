@@ -607,6 +607,12 @@ const api: NexusAPI = {
   restoreBackup: (backupId) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_BACKUP, backupId),
   deleteBackup: (backupId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_BACKUP, backupId),
   openBackupsFolder: () => ipcRenderer.invoke(IPC_CHANNELS.OPEN_BACKUPS_FOLDER),
+  getBackupCopyStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_BACKUP_COPY_STATUS),
+  chooseBackupCopyFolder: () => ipcRenderer.invoke(IPC_CHANNELS.CHOOSE_BACKUP_COPY_FOLDER),
+  stopBackupCopy: () => ipcRenderer.invoke(IPC_CHANNELS.STOP_BACKUP_COPY),
+  listSecondPlaceBackups: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_SECOND_PLACE_BACKUPS),
+  restoreFromSecondPlace: (backupId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_FROM_SECOND_PLACE, backupId),
 
   // --- Code workspace ---
   listCodeDirectory: (projectId, rootPath, relativePath) =>

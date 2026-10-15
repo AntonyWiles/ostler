@@ -129,6 +129,8 @@ export type InboxItemKind =
   | 'agentLimit'
   /** A rule's "Notify me" (R6.2). */
   | 'rule'
+  /** Backups could not be copied to the second place (N6.1). */
+  | 'backupCopy'
 
 /**
  * One thing that happened and wants attention. Every source returns this
