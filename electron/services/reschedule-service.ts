@@ -13,7 +13,19 @@ import {
   type RescheduleResult,
   type RescheduleTask
 } from '@shared/planning/reschedule'
+import {
+  planDependentMoves,
+  type DependentMovePlan,
+  type DependentMoveSkip,
+  type TaskDateMove
+} from '@shared/planning/move-dependents'
 import type { PlanningService } from './planning-service'
+
+/** What moving what waits on a change did (N7.1). */
+export interface DependentMoveResult extends RescheduleResult {
+  /** Done and undated tasks the plan left where they are. */
+  left: DependentMoveSkip[]
+}
 
 /** The most tasks one plan or one apply may hold. */
 export const MAX_RESCHEDULE_TASKS = 1000
@@ -170,7 +182,7 @@ export class RescheduleService {
           continue
         }
         if (
-          current.targetDate !== change.fromDue ||
+          (current.targetDate ?? null) !== change.fromDue ||
           (current.startDate ?? null) !== change.fromStart
         ) {
           result.skipped.push({ id: change.id, title: current.title, reason: 'changed' })
@@ -189,6 +201,70 @@ export class RescheduleService {
     })
     return result
   }
+
+  /**
+   * Move what waits on it (N7.1): the plan for date changes made (or about to
+   * be made) to tasks, built from each task's project read once
+   * (`planDependentMoves`), on Me's working days. Changes nothing.
+   */
+  planDependents(moves: readonly TaskDateMove[], projectId?: string): DependentMovePlan {
+    const checked = dependentMoves(moves)
+    const allowed = new Set(this.projects(projectId).map((project) => project.id))
+    const projectIds = new Set<string>()
+    for (const move of checked) {
+      let item: PlanningWorkItem
+      try {
+        item = this.deps.planning.getWorkItem(move.id)
+      } catch {
+        throw new Refusal(`Task ${move.id} was not found`)
+      }
+      if (!allowed.has(item.projectId))
+        throw new Refusal(`Task ${move.id} was not found in an enabled project`)
+      projectIds.add(item.projectId)
+    }
+    const tasks = [...projectIds].flatMap((id) => this.deps.planning.listWorkItems(id))
+    return planDependentMoves(tasks, checked, this.deps.getMe()?.workingDays)
+  }
+
+  /** Plans and applies what waits on `moves` in one transaction (the API's `moveDependents`). */
+  moveDependents(
+    moves: readonly TaskDateMove[],
+    actor: PlanningActor,
+    projectId?: string
+  ): DependentMoveResult {
+    return this.deps.planning.runInTransaction(() => {
+      const plan = this.planDependents(moves, projectId)
+      return { ...this.apply(plan.entries, actor, projectId), left: plan.skipped }
+    })
+  }
+}
+
+/** Checks the date changes a plan for what waits on them is asked about. */
+export function dependentMoves(raw: unknown): TaskDateMove[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_RESCHEDULE_TASKS)
+    throw new Refusal(`Send 1 to ${MAX_RESCHEDULE_TASKS} date changes`)
+  const optionalDate = (value: unknown) => value === null || isIsoDate(value)
+  return raw.map((entry) => {
+    const move = entry as Partial<TaskDateMove> | null
+    if (
+      !move ||
+      typeof move.id !== 'string' ||
+      !move.id ||
+      move.id.length > 100 ||
+      !optionalDate(move.fromDue) ||
+      !optionalDate(move.toDue) ||
+      !optionalDate(move.fromStart) ||
+      !optionalDate(move.toStart)
+    )
+      throw new Refusal('Each date change needs id, fromDue, toDue, fromStart and toStart')
+    return {
+      id: move.id,
+      fromDue: move.fromDue ?? null,
+      toDue: move.toDue ?? null,
+      fromStart: move.fromStart ?? null,
+      toStart: move.toStart ?? null
+    }
+  })
 }
 
 function taskIds(raw: unknown): string[] {
@@ -239,16 +315,16 @@ export function rescheduleChanges(raw: unknown): RescheduleChange[] {
       !change ||
       typeof change.id !== 'string' ||
       !change.id ||
-      !isIsoDate(change.fromDue) ||
-      !isIsoDate(change.toDue) ||
+      !optionalDate(change.fromDue) ||
+      !optionalDate(change.toDue) ||
       !optionalDate(change.fromStart) ||
       !optionalDate(change.toStart)
     )
       throw new Refusal('Each change needs id, fromDue, toDue, fromStart and toStart')
     return {
       id: change.id,
-      fromDue: change.fromDue,
-      toDue: change.toDue,
+      fromDue: change.fromDue ?? null,
+      toDue: change.toDue ?? null,
       fromStart: change.fromStart ?? null,
       toStart: change.toStart ?? null
     }

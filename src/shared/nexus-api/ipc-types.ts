@@ -7,6 +7,7 @@ import type {
 } from './rule-types'
 import type { AgentRunChoice } from '../agent-model'
 import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
+import type { DependentMovePlan, TaskDateMove } from '../planning/move-dependents'
 import type { ResolvedSetup } from '../workspace-setup'
 import type {
   AIConnectionDraft,
@@ -435,6 +436,7 @@ export const IPC_CHANNELS = {
   GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
   PREVIEW_RESCHEDULE: 'nexus:preview-reschedule',
   APPLY_RESCHEDULE: 'nexus:apply-reschedule',
+  PREVIEW_MOVE_DEPENDENTS: 'nexus:preview-move-dependents',
   GET_NEEDS_YOU: 'nexus:get-needs-you',
   GET_GETTING_STARTED: 'nexus:get-getting-started',
   RECORD_GETTING_STARTED: 'nexus:record-getting-started',
@@ -1179,6 +1181,12 @@ export interface NexusAPI {
    * since the preview is skipped. Undo sends `undoChanges(result.changed)`.
    */
   applyReschedule(changes: RescheduleChange[]): Promise<Result<RescheduleResult>>
+  /**
+   * Move what waits on it (N7.1): after date changes, the tasks that wait on
+   * them and now start too early, with their new dates, changing nothing.
+   * Apply the entries with `applyReschedule` (one transaction, one undo).
+   */
+  previewMoveDependents(moves: TaskDateMove[]): Promise<Result<DependentMovePlan>>
   /** Blocked tasks, and while agents are on, their questions and reviews. */
   getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
   /** Home's getting-started checklist (P8.1), worked out from real state in main. */

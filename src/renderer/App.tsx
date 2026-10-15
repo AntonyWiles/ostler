@@ -9,6 +9,7 @@ import { ProjectWorkspace } from './views/workspace/ProjectWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
 import { AnnouncerProvider, ConfirmProvider, ToastProvider } from './ui'
+import { MoveDependentsProvider } from './components/move-dependents/MoveDependentsProvider'
 import { FeaturesProvider } from './navigation/features'
 import { homePath } from './navigation/paths'
 import { GLOBAL_VIEWS } from './navigation/registry'
@@ -70,115 +71,120 @@ export function App() {
           <AnnouncerProvider>
             <ToastProvider>
               <ConfirmProvider>
-                <NexusProvider>
-                  <FeaturesProvider>
-                    <ColumnsProvider>
-                      <PeopleProvider>
-                        <MemoryRouter initialEntries={[startPath()]}>
-                          <LanguageBoundary>
-                            <FirstRunGate>
-                              <Routes>
-                                <Route path="/" element={<AppShell />}>
-                                  {/* Paths from navigation/paths.ts. */}
-                                  <Route path="home" element={<HomeView />} />
-                                  <Route
-                                    path="inbox"
-                                    element={
-                                      <Page>
-                                        <InboxView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="my-work"
-                                    element={
-                                      <Page>
-                                        <MyWorkView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="search"
-                                    element={
-                                      <Page>
-                                        <SearchView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="timesheet"
-                                    element={
-                                      <Page>
-                                        <TimesheetView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="workload"
-                                    element={
-                                      <Page>
-                                        <WorkloadView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="projects/:projectId/*"
-                                    element={<ProjectWorkspace />}
-                                  />
-                                  <Route
-                                    path="help"
-                                    element={
-                                      <Page>
-                                        <HelpView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="help/:page"
-                                    element={
-                                      <Page>
-                                        <HelpView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="settings"
-                                    element={
-                                      <Page>
-                                        <SettingsView />
-                                      </Page>
-                                    }
-                                  />
-                                  <Route
-                                    path="settings/:section"
-                                    element={
-                                      <Page>
-                                        <SettingsView />
-                                      </Page>
-                                    }
-                                  />
-                                  {UiGallery && (
+                <MoveDependentsProvider>
+                  <NexusProvider>
+                    <FeaturesProvider>
+                      <ColumnsProvider>
+                        <PeopleProvider>
+                          <MemoryRouter initialEntries={[startPath()]}>
+                            <LanguageBoundary>
+                              <FirstRunGate>
+                                <Routes>
+                                  <Route path="/" element={<AppShell />}>
+                                    {/* Paths from navigation/paths.ts. */}
+                                    <Route path="home" element={<HomeView />} />
                                     <Route
-                                      path="dev/ui"
+                                      path="inbox"
                                       element={
-                                        <Suspense fallback={null}>
-                                          <UiGallery />
-                                        </Suspense>
+                                        <Page>
+                                          <InboxView />
+                                        </Page>
                                       }
                                     />
-                                  )}
-                                  {/* `/` and any unknown path open Home. */}
-                                  <Route index element={<Navigate to={homePath()} replace />} />
-                                  <Route path="*" element={<Navigate to={homePath()} replace />} />
-                                </Route>
-                              </Routes>
-                            </FirstRunGate>
-                          </LanguageBoundary>
-                        </MemoryRouter>
-                      </PeopleProvider>
-                    </ColumnsProvider>
-                  </FeaturesProvider>
-                </NexusProvider>
+                                    <Route
+                                      path="my-work"
+                                      element={
+                                        <Page>
+                                          <MyWorkView />
+                                        </Page>
+                                      }
+                                    />
+                                    <Route
+                                      path="search"
+                                      element={
+                                        <Page>
+                                          <SearchView />
+                                        </Page>
+                                      }
+                                    />
+                                    <Route
+                                      path="timesheet"
+                                      element={
+                                        <Page>
+                                          <TimesheetView />
+                                        </Page>
+                                      }
+                                    />
+                                    <Route
+                                      path="workload"
+                                      element={
+                                        <Page>
+                                          <WorkloadView />
+                                        </Page>
+                                      }
+                                    />
+                                    <Route
+                                      path="projects/:projectId/*"
+                                      element={<ProjectWorkspace />}
+                                    />
+                                    <Route
+                                      path="help"
+                                      element={
+                                        <Page>
+                                          <HelpView />
+                                        </Page>
+                                      }
+                                    />
+                                    <Route
+                                      path="help/:page"
+                                      element={
+                                        <Page>
+                                          <HelpView />
+                                        </Page>
+                                      }
+                                    />
+                                    <Route
+                                      path="settings"
+                                      element={
+                                        <Page>
+                                          <SettingsView />
+                                        </Page>
+                                      }
+                                    />
+                                    <Route
+                                      path="settings/:section"
+                                      element={
+                                        <Page>
+                                          <SettingsView />
+                                        </Page>
+                                      }
+                                    />
+                                    {UiGallery && (
+                                      <Route
+                                        path="dev/ui"
+                                        element={
+                                          <Suspense fallback={null}>
+                                            <UiGallery />
+                                          </Suspense>
+                                        }
+                                      />
+                                    )}
+                                    {/* `/` and any unknown path open Home. */}
+                                    <Route index element={<Navigate to={homePath()} replace />} />
+                                    <Route
+                                      path="*"
+                                      element={<Navigate to={homePath()} replace />}
+                                    />
+                                  </Route>
+                                </Routes>
+                              </FirstRunGate>
+                            </LanguageBoundary>
+                          </MemoryRouter>
+                        </PeopleProvider>
+                      </ColumnsProvider>
+                    </FeaturesProvider>
+                  </NexusProvider>
+                </MoveDependentsProvider>
               </ConfirmProvider>
             </ToastProvider>
           </AnnouncerProvider>

@@ -33,6 +33,8 @@ export interface ToastOptions {
   body?: ReactNode
   tone?: ToastTone
   action?: ToastAction
+  /** A second choice beside `action`, such as "Leave them"; it closes the toast too. */
+  secondaryAction?: ToastAction
 }
 
 interface ToastEntry extends ToastOptions {
@@ -198,6 +200,19 @@ function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => v
           </div>
         )}
       </div>
+      {entry.secondaryAction && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ui-toast__action"
+          onClick={() => {
+            onDismiss()
+            void entry.secondaryAction!.onClick()
+          }}
+        >
+          {entry.secondaryAction.label}
+        </Button>
+      )}
       {action && (
         <Button
           size="sm"

@@ -31,6 +31,8 @@ export interface TaskDateMove {
 
 /** A task the plan moves. */
 export interface DependentMoveEntry extends RescheduleChange {
+  fromDue: string
+  toDue: string
   title: string
   /** The moved task it waits on, which pushed it. */
   dependencyId: string

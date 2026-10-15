@@ -23,6 +23,11 @@ import { formatList } from '@shared/format'
 import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/timeline'
 import { predictOrderKey } from '@shared/planning/board'
 import { t } from '@shared/i18n'
+import { undoChanges, type RescheduleChange } from '@shared/planning/reschedule'
+import {
+  taskDateMove,
+  useMoveDependents
+} from '../../components/move-dependents/MoveDependentsProvider'
 
 type BulkUpdate = {
   milestoneId?: string | null
@@ -31,6 +36,10 @@ type BulkUpdate = {
   assigneeId?: string | null
   targetDate?: string | null
 }
+
+/** A bulk update that only sets the due date. */
+const isDateOnly = (updates: BulkUpdate & { status?: PlanningWorkItemStatus }) =>
+  Object.keys(updates).length === 1 && updates.targetDate !== undefined
 
 const splitList = (text: string, separator: string) =>
   text
@@ -70,6 +79,8 @@ export function useWorkItemActions(
   const { setWorkItems, setHarnessState } = records.internal
   const { projectedStatus, harnessTaskFor, deletionBlocker } = selectors
   const noticeRepeat = useRepeatNotice(loadPlanning)
+  const { offer: offerMoveDependents } = useMoveDependents()
+  const reload = () => void loadPlanning()
 
   const replaceItem = (updated: PlanningWorkItem) =>
     setWorkItems((current) =>
@@ -287,6 +298,10 @@ export function useWorkItemActions(
       (BulkUpdate & { status?: PlanningWorkItemStatus }) | ((item: PlanningWorkItem) => BulkUpdate)
   ) => {
     if (itemIds.length === 0) return
+    if (typeof updates !== 'function' && isDateOnly(updates)) {
+      await bulkSetDueDate(itemIds, updates.targetDate ?? null)
+      return
+    }
     await runBusy(t('tasks:useWorkItemActions.couldntUpdateSelectedTasks'), async () => {
       const succeeded: string[] = []
       const failed: string[] = []
@@ -317,6 +332,46 @@ export function useWorkItemActions(
           })
         )
       }
+    })
+  }
+
+  /**
+   * Bulk edit's due date (N7.1): every selected task in one call and one
+   * transaction (the same apply as Reschedule), with one undo for all, then
+   * the offer to move what waits on them. A start date stays where it is.
+   */
+  const bulkSetDueDate = async (itemIds: string[], targetDate: string | null) => {
+    const changes: RescheduleChange[] = []
+    for (const itemId of itemIds) {
+      const item = workItems.find((candidate) => candidate.id === itemId)
+      if (!item || (item.targetDate ?? null) === targetDate) continue
+      changes.push({
+        id: item.id,
+        fromDue: item.targetDate ?? null,
+        toDue: targetDate,
+        fromStart: item.startDate ?? null,
+        toStart: item.startDate ?? null
+      })
+    }
+    if (changes.length === 0) return
+    await runBusy(t('tasks:useWorkItemActions.couldntUpdateSelectedTasks'), async () => {
+      const result = await window.nexusAPI.applyReschedule(changes)
+      assertResult(result)
+      await loadPlanning()
+      const { changed, skipped } = result.value
+      if (changed.length === 0) return
+      toastUndo(
+        t('tasks:useWorkItemActions.bulkDatesChanged', { count: changed.length }),
+        async () => {
+          const undone = await window.nexusAPI.applyReschedule(undoChanges(changed))
+          if (!undone.ok) setError(undone.error)
+          await loadPlanning()
+        },
+        skipped.length > 0
+          ? t('tasks:moveDependents.changedMeanwhile', { count: skipped.length })
+          : undefined
+      )
+      void offerMoveDependents(changed, reload)
     })
   }
 
@@ -373,6 +428,7 @@ export function useWorkItemActions(
       ruleRun = result.ruleRun?.id
     })
     if (!saved) return false
+    void offerMoveDependents([taskDateMove(item, patch)], reload)
     const day = (date: string) =>
       formatIsoDate(date, { weekday: 'short', day: 'numeric', month: 'short' })
     const message = patch.targetDate

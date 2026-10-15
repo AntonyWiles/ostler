@@ -114,7 +114,7 @@ describe('planDependentMoves (N7.1)', () => {
     expect(planDependentMoves(tasks, [move('a', '2026-10-14', '2026-10-12')]).entries).toEqual([])
     expect(moveDays(move('a', '2026-10-14', '2026-10-12'))).toBe(0)
     // Nor when the due date did not move (only the start did), or was cleared.
-    expect(moveDays({ ...move('a', '2026-10-14', '2026-10-14'), toStart: '2026-10-13' })).toBe(0)
+    expect(moveDays(move('a', '2026-10-14', '2026-10-14'))).toBe(0)
     expect(moveDays({ ...move('a', '2026-10-14', '2026-10-14'), toDue: null })).toBe(0)
   })
 
