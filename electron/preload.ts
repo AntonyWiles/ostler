@@ -478,6 +478,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.APPROVE_AI_NEXT_TASKS, projectId, draftId, suggestions),
   findTasksFromText: (projectId, request) =>
     ipcRenderer.invoke(IPC_CHANNELS.FIND_TASKS_FROM_TEXT, projectId, request),
+  filterFromWords: (projectId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.FILTER_FROM_WORDS, projectId, request),
   addTasksFromText: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.ADD_TASKS_FROM_TEXT, projectId, input),
   findNoteActions: (projectId, request) =>

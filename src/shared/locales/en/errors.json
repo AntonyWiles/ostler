@@ -346,6 +346,10 @@
     "tooManyTasks": "Add at most {{max}} tasks at a time.",
     "badDraft": "These suggestions can't be added. Press Find tasks again."
   },
+  "filterFromWords": {
+    "nothingToRead": "Describe the tasks you want to see first.",
+    "textTooLong": "That description is too long. Describe it reads up to {{max}} characters."
+  },
   "aiLocalDetect": {
     "onlyLocalProviderCan": "Only a local provider can be found.",
     "somethingAnsweringButIsnt": "Something is answering at {{baseUrl}}, but it isn't {{presetLabel}}. Close the other program using that address, or choose \"Other OpenAI-compatible server\" and enter {{presetLabel}}'s address.",
@@ -374,7 +378,8 @@
       "taskSplit": "The AI's task split was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
       "taskStatusReview": "The AI's task status review was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
       "tasksFromText": "The AI's list of tasks was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
-      "noteActions": "The AI's list of actions and decisions was cut off before it finished. Raise \"Max tokens\" in AI settings and try again."
+      "noteActions": "The AI's list of actions and decisions was cut off before it finished. Raise \"Max tokens\" in AI settings and try again.",
+      "filterFromWords": "The AI's filter was cut off before it finished. Raise \"Max tokens\" in AI settings and try again."
     },
     "notJson": {
       "goalProposal": "The goal proposal was not valid JSON.",
@@ -386,7 +391,8 @@
       "taskSplit": "The task split was not valid JSON.",
       "taskStatusReview": "The task status review was not valid JSON.",
       "tasksFromText": "The list of tasks was not valid JSON.",
-      "noteActions": "The list of actions and decisions was not valid JSON."
+      "noteActions": "The list of actions and decisions was not valid JSON.",
+      "filterFromWords": "The filter was not valid JSON."
     }
   },
   "planningReminders": {

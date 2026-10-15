@@ -11,6 +11,7 @@ import type {
   TasksFromTextDraft,
   TasksFromTextRequest
 } from '../tasks-from-text'
+import type { FilterFromWordsRequest, FilterFromWordsResult } from '../filter-from-words'
 import type {
   AddNoteActionsInput,
   AddNoteActionsResult,
@@ -502,6 +503,7 @@ export const IPC_CHANNELS = {
   GET_AI_MILESTONE_ADVISORY: 'nexus:get-ai-milestone-advisory',
   APPROVE_AI_NEXT_TASKS: 'nexus:approve-ai-next-tasks',
   FIND_TASKS_FROM_TEXT: 'nexus:find-tasks-from-text',
+  FILTER_FROM_WORDS: 'nexus:filter-from-words',
   ADD_TASKS_FROM_TEXT: 'nexus:add-tasks-from-text',
   FIND_NOTE_ACTIONS: 'nexus:find-note-actions',
   ADD_NOTE_ACTIONS: 'nexus:add-note-actions',
@@ -1371,6 +1373,11 @@ export interface NexusAPI {
     projectId: string,
     request: TasksFromTextRequest
   ): Promise<Result<TasksFromTextDraft>>
+  /** Describe it (N8.1): sends the words and the project's names to Nexus AI; returns a filter. */
+  filterFromWords(
+    projectId: string,
+    request: FilterFromWordsRequest
+  ): Promise<Result<FilterFromWordsResult>>
   /** Adds the ticked suggestions as `ai-approved` tasks, keeping the photo when asked. */
   addTasksFromText(
     projectId: string,
