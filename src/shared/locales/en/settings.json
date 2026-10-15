@@ -88,7 +88,9 @@
     "secondPlaceBackups": "Backups in the second place",
     "secondPlaceBackupsHint": "Restoring one copies it into the backups folder here first, then restarts {{brand}} to restore it.",
     "noSecondPlaceBackups": "No backups there, or the folder cannot be reached.",
-    "close": "Close"
+    "close": "Close",
+    "todayAt": "today at {{time}}",
+    "yesterdayAt": "yesterday at {{time}}"
   },
   "aboutSection": {
     "updates": "Updates",

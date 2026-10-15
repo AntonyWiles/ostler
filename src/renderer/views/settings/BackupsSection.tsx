@@ -4,6 +4,7 @@ import { formatBytes } from '../../utils/format'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { Button, Switch, useConfirm, VisuallyHidden } from '../../ui'
 import { CommittedNumberField, SettingsGroup } from './settings-form'
+import { BackupSecondPlace } from './BackupSecondPlace'
 import { t } from '@shared/i18n'
 import { formatDateTime } from '@shared/format'
 
@@ -36,6 +37,10 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
   const confirm = useConfirm()
+  const showMessage = useCallback(
+    (next: { text: string; isError: boolean } | null) => setMessage(next),
+    []
+  )
 
   const load = useCallback(async () => {
     const result = await window.nexusAPI.listBackups()
@@ -119,6 +124,8 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
         disabled={!config.backups.enabled}
         onCommit={(keep) => void saveConfig({ backups: { keep } })}
       />
+
+      <BackupSecondPlace onMessage={showMessage} />
 
       {message && (
         <p

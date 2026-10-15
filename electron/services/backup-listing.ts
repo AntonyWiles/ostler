@@ -72,10 +72,7 @@ export function isBackupId(id: unknown): id is string {
  * past the newest `keepScheduled`, pre-migration ones past the newest five.
  * One rule for the main folder and the second place (N6.1).
  */
-export function backupsPastRetention(
-  backups: BackupEntry[],
-  keepScheduled: number
-): BackupEntry[] {
+export function backupsPastRetention(backups: BackupEntry[], keepScheduled: number): BackupEntry[] {
   const past = (reason: BackupReason, keep: number) =>
     backups.filter((backup) => backup.reason === reason).slice(keep)
   return [

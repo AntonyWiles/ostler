@@ -77,7 +77,10 @@ type SyncService = NonNullable<BackupCopyStatus['syncedBy']>
  * sets and the folder names OneDrive, Dropbox and Google Drive use by default
  * (`C:\Users\<name>\OneDrive - Contoso`, `...\Dropbox`, `G:\My Drive`).
  */
-export function syncedService(folder: string, env: NodeJS.ProcessEnv = process.env): SyncService | null {
+export function syncedService(
+  folder: string,
+  env: NodeJS.ProcessEnv = process.env
+): SyncService | null {
   const resolved = path.resolve(folder)
   for (const name of ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial']) {
     const root = env[name]
@@ -86,7 +89,9 @@ export function syncedService(folder: string, env: NodeJS.ProcessEnv = process.e
   const parts = resolved.split(/[\\/]+/).map((part) => part.toLowerCase())
   if (parts.some((part) => part === 'onedrive' || part.startsWith('onedrive - '))) return 'OneDrive'
   if (parts.some((part) => part === 'dropbox' || part.startsWith('dropbox ('))) return 'Dropbox'
-  if (parts.some((part) => part === 'google drive' || part === 'my drive' || part === 'googledrive')) {
+  if (
+    parts.some((part) => part === 'google drive' || part === 'my drive' || part === 'googledrive')
+  ) {
     return 'Google Drive'
   }
   return null

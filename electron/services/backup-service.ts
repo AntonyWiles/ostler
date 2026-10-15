@@ -78,15 +78,10 @@ function readConfigVersion(configPath: string): number | null {
   }
 }
 
-
-
 /** Every readable backup, newest first. Folders without a valid manifest are skipped. */
 export function listBackups(dataDir: string): BackupEntry[] {
   return listBackupsIn(backupsDirectory(dataDir))
 }
-
-
-
 
 /** Resolves a backup id to its folder, refusing anything that is not a direct child. */
 function backupFolder(dataDir: string, id: string): string {
