@@ -1307,6 +1307,94 @@ describe('automation-http-server.ts task queue routes', () => {
     )
   })
 
+  it('closes a task as won’t do, refuses what it must, and reopens it (N1.2)', async () => {
+    const base = `/automation/${project.id}/work-items`
+    const item = planning.createWorkItem(
+      project.id,
+      { title: 'Maybe never', status: 'active' },
+      { kind: 'human' }
+    )
+    const child = planning.createWorkItem(
+      project.id,
+      { title: 'Its part', parentWorkItemId: item.id },
+      { kind: 'human' }
+    )
+
+    const closed = await call('POST', `${base}/${item.id}/wont-do`, {
+      reason: 'Out of scope',
+      includeSubtasks: true
+    })
+    expect(closed.status).toBe(200)
+    const value = (
+      await json<{
+        value: {
+          workItem: { status: string; resolution: string; resolutionReason: string }
+          closedIds: string[]
+          cancelledTask: boolean
+        }
+      }>(closed)
+    ).value
+    expect(value.workItem).toMatchObject({
+      status: 'active',
+      resolution: 'wont-do',
+      resolutionReason: 'Out of scope'
+    })
+    expect(value.closedIds).toEqual([item.id, child.id])
+    expect(value.cancelledTask).toBe(false)
+
+    const archived = await call(
+      'GET',
+      `${base}?scope=archived&filter=${encodeURIComponent(
+        JSON.stringify({ conditions: [{ field: 'resolution', op: 'is', value: 'wont-do' }] })
+      )}`
+    )
+    const listed = (await json<{ value: Array<{ id: string; resolution: string }> }>(archived))
+      .value
+    expect(listed.map((entry) => entry.id).sort()).toEqual([item.id, child.id].sort())
+
+    // Already closed, and bad options, are refused.
+    expect((await call('POST', `${base}/${item.id}/wont-do`, {})).status).toBe(400)
+    const done = planning.createWorkItem(
+      project.id,
+      { title: 'Finished', status: 'done' },
+      { kind: 'human' }
+    )
+    expect((await call('POST', `${base}/${done.id}/wont-do`, {})).status).toBe(400)
+    expect(
+      (await call('POST', `${base}/${child.id}/wont-do`, { includeSubtasks: 'yes' })).status
+    ).toBe(400)
+
+    // Unarchive reopens it, with the status it had.
+    const reopened = await call('POST', `${base}/${item.id}/unarchive`)
+    expect(reopened.status).toBe(200)
+    expect(
+      (await json<{ value: { status: string; resolution: string | null } }>(reopened)).value
+    ).toMatchObject({ status: 'active', resolution: null })
+  })
+
+  it('refuses won’t do for queued agent work unless asked to cancel it (N1.2)', async () => {
+    const item = planning.createWorkItem(
+      project.id,
+      { title: 'Queued', status: 'ready' },
+      { kind: 'human' }
+    )
+    await call('POST', `/automation/${project.id}/tasks`, { workItemId: item.id })
+    const base = `/automation/${project.id}/work-items/${item.id}/wont-do`
+    const refused = await call('POST', base, {})
+    expect(refused.status).toBe(400)
+    expect((await json<{ error: string }>(refused)).error).toMatch(/cannot be archived/)
+
+    const closed = await call('POST', base, { cancelQueuedWork: true })
+    expect(closed.status).toBe(200)
+    const value = (
+      await json<{ value: { cancelledTask: boolean; workItem: { linkedHarnessTaskId: null } } }>(
+        closed
+      )
+    ).value
+    expect(value.cancelledTask).toBe(true)
+    expect(value.workItem.linkedHarnessTaskId).toBeNull()
+  })
+
   it('purges old recycle-bin entries and auto-archives done work when enabled', () => {
     const day = 24 * 60 * 60 * 1000
     const now = Date.now()
