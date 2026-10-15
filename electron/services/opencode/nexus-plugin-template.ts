@@ -2,6 +2,7 @@ import { killsProcessesByPattern } from './process-kill-guard'
 import type { WorkspaceSetupRecord } from '@shared/nexus-api'
 import { describeWorkspaceSetup } from '@shared/workspace-setup'
 import { REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
+import { COMMENT_ANSWERS_GUIDANCE } from '@shared/comment-answers'
 import {
   MAX_REPORT_PICTURES,
   MAX_WALKTHROUGH_STOPS,
@@ -306,6 +307,9 @@ export default tool({
     )} },
     walkthrough: { type: "array", items: { type: "object", properties: { path: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" }, note: { type: "string" } }, required: ["path", "startLine", "endLine", "note"] }, description: ${JSON.stringify(
       `Optional; an empty list when there is none. ${REPORT_EXTRAS_GUIDANCE.walkthrough}`
+    )} },
+    commentAnswers: { type: "array", items: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["done", "not-done"] }, note: { type: "string" }, path: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["id", "status", "note"] }, description: ${JSON.stringify(
+      `Optional; an empty list when your task was not sent back with line comments. ${COMMENT_ANSWERS_GUIDANCE}`
     )} }
   },
   async execute(args) {
@@ -317,7 +321,7 @@ export default tool({
       const res = await fetch("http://127.0.0.1:" + bridgePort + "/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + bridgeSecret },
-        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough })
+        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough, commentAnswers: args.commentAnswers })
       });
       if (!res.ok) return "Error submitting completion report: HTTP " + res.status;
       return "Nexus completion report submitted.";
@@ -462,8 +466,12 @@ arrives as a user message that starts with
 
 When the person sent this task back with comments on lines of your last
 attempt, your opening message lists them after the task's details: each with
-its file, its lines (new-version lines, or removed lines numbered in the old
+its id, its file, its lines (new-version lines, or removed lines numbered in the old
 version), an excerpt of the diff and the comment. ${REVIEW_COMMENTS_GUIDANCE}
+
+Answer every comment by its id in \`nexus_complete_task\`'s \`commentAnswers\`:
+done (with where the change now is, if it helps), or not done and why.
+${COMMENT_ANSWERS_GUIDANCE}
 
 ## Do not
 

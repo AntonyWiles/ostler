@@ -15,12 +15,18 @@ import { commentedLines, latestReviewComments, sideOfLine } from '@shared/review
 import {
   DraftsError,
   InlineComment,
-  LastReviewComments,
   LineCommentForm,
   LineCommentsList,
   useReviewDrafts
 } from './LineComments'
 import { ReportPictures } from './ReportPictures'
+import { answeredAlertText, CommentAnswersChecklist } from './CommentAnswers'
+import {
+  answerTarget,
+  countCommentAnswers,
+  pairCommentAnswers,
+  type CommentWithAnswer
+} from '@shared/comment-answers'
 import { WalkthroughBar } from './WalkthroughBar'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
@@ -98,6 +104,61 @@ export function SessionReviewModal({
   const lastRejection = task?.rejections?.at(-1)
   const lastReview =
     lastRejection && lastRejection.sessionId !== s.id ? latestReviewComments(task?.rejections) : []
+  // Each of those comments with the agent's answer (N9.2b), once this attempt has finished.
+  const answered = s.status === 'done'
+  const answerPairs = pairCommentAnswers(lastReview, answered ? task?.report : null)
+  const answerCounts = countCommentAnswers(answerPairs)
+  const answersAlert = answered && answerPairs.length > 0 ? answeredAlertText(answerCounts) : null
+  /** Where the agent says the change now is, checked against the new diff. */
+  const targetOf = (pair: CommentWithAnswer) =>
+    parsedPatch ? answerTarget(parsedPatch, pair.comment, pair.answer) : null
+  /** The lines a comment carried again goes on: the answer's, else the comment's own, if the diff shows them. */
+  const againLinesOf = (pair: CommentWithAnswer): DiffLineSelection | null => {
+    if (!parsedPatch) return null
+    const target = targetOf(pair)
+    if (target && 'startLine' in target) {
+      const lines = {
+        file: target.path,
+        side: 'new' as const,
+        firstLine: target.startLine,
+        lastLine: target.endLine
+      }
+      if (commentedLines(parsedPatch, lines).length > 0) return lines
+    }
+    const own = {
+      file: pair.comment.file,
+      side: pair.comment.side,
+      firstLine: pair.comment.firstLine,
+      lastLine: pair.comment.lastLine
+    }
+    return commentedLines(parsedPatch, own).length > 0 ? own : null
+  }
+  const showAnswer = (pair: CommentWithAnswer) => {
+    const target = targetOf(pair)
+    if (!target) return
+    setStopIndex(null)
+    setDiffPanelOpen(true)
+    // No lines given (or none the diff shows): the whole file.
+    setJumpTo(
+      'startLine' in target
+        ? { path: target.path, startLine: target.startLine, endLine: target.endLine }
+        : { path: target.path, startLine: 1, endLine: Number.MAX_SAFE_INTEGER }
+    )
+  }
+  const commentAgain = (pair: CommentWithAnswer) => {
+    const lines = againLinesOf(pair)
+    if (!lines) return
+    void comments.add(lines, pair.comment.comment)
+    setStopIndex(null)
+    setDiffPanelOpen(true)
+    setJumpTo({
+      path: lines.file,
+      side: lines.side,
+      startLine: lines.firstLine,
+      endLine: lines.lastLine
+    })
+  }
+
   /** The patch line each comment ends on, and the selection's, to put them under. */
   const endIndex = (lines: DiffLineSelection) =>
     parsedPatch ? (commentedLines(parsedPatch, lines).at(-1)?.index ?? -1) : -1
@@ -183,6 +244,20 @@ export function SessionReviewModal({
       }
     : undefined
 
+  const checklist =
+    lastReview.length > 0 ? (
+      <CommentAnswersChecklist
+        pairs={answerPairs}
+        counts={answerCounts}
+        answered={answered}
+        onShow={showAnswer}
+        canShow={(pair) => targetOf(pair) !== null}
+        onCommentAgain={commenting && !comments.full ? commentAgain : undefined}
+        canCommentAgain={(pair) => againLinesOf(pair) !== null}
+      />
+    ) : null
+  const checklistBesideDiff = Boolean(diffPanelOpen && diff?.patch)
+
   const runAndClose = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
     const succeeded = await runHarnessAction(action)
     if (succeeded) onClose()
@@ -233,6 +308,11 @@ export function SessionReviewModal({
         <Button variant="danger" disabled={harnessBusy} onClick={() => void discard()}>
           {t('agents:taskReview.discard')}
         </Button>
+      )}
+      {reviewable && answersAlert && (
+        <Badge tone="warning" className="session-review__answers-alert">
+          {answersAlert}
+        </Badge>
       )}
       {reviewable && (
         <Button
@@ -450,20 +530,25 @@ export function SessionReviewModal({
                             : commenting
                         }
                       />
-                      {commenting && (
-                        <LineCommentsList
-                          drafts={comments.drafts}
-                          onJump={(comment) =>
-                            setJumpTo({
-                              path: comment.file,
-                              side: comment.side,
-                              startLine: comment.firstLine,
-                              endLine: comment.lastLine
-                            })
-                          }
-                          onEdit={(commentId, text) => void comments.edit(commentId, text)}
-                          onDelete={comments.remove}
-                        />
+                      {(commenting || checklist) && (
+                        <div className="line-comments__side">
+                          {checklist}
+                          {commenting && (
+                            <LineCommentsList
+                              drafts={comments.drafts}
+                              onJump={(comment) =>
+                                setJumpTo({
+                                  path: comment.file,
+                                  side: comment.side,
+                                  startLine: comment.firstLine,
+                                  endLine: comment.lastLine
+                                })
+                              }
+                              onEdit={(commentId, text) => void comments.edit(commentId, text)}
+                              onDelete={comments.remove}
+                            />
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -487,7 +572,7 @@ export function SessionReviewModal({
             </section>
           )}
 
-          {lastReview.length > 0 && <LastReviewComments comments={lastReview} />}
+          {checklist && !checklistBesideDiff && <div className="dialog-section">{checklist}</div>}
 
           {s.attachmentsGiven && s.attachmentsGiven.length > 0 && (
             <section

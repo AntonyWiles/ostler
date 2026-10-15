@@ -326,6 +326,63 @@ describe('harness-http-server.ts', () => {
     expect(help.value.instructions).toContain('the attempt that was sent back')
   })
 
+  it('keeps an external agent answers to line comments by id (N9.2b)', async () => {
+    await saveWork(agent)
+    await call('POST', `/harness/${project.id}/session/${agent.id}/update`, {
+      done: true,
+      report: { filesChanged: ['README.md'], summary: 'Rewrote the README.' }
+    })
+    const taskId = agent.taskId!
+    await harnessService.sendBackTaskWork(project, agent.id, 'Close', 'retry', undefined, [
+      { id: 'c1', file: 'README.md', firstLine: 1, comment: 'Say what the project is' }
+    ])
+    const next = await harnessService.startSessionForTask(project, taskId)
+    const sent = (await (
+      await call('GET', `/harness/${project.id}/session/${next.id}`, undefined, next.token)
+    ).json()) as { value: { reviewComments: { id: string }[] } }
+    expect(sent.value.reviewComments.map((entry) => entry.id)).toEqual(['c1'])
+    const help = (await (
+      await call('GET', `/harness/${project.id}/help`, undefined, next.token)
+    ).json()) as { value: { instructions: string } }
+    expect(help.value.instructions).toContain('Answer every line comment by its id')
+
+    const copy = next.workspace!.worktreePath
+    fs.writeFileSync(path.join(copy, 'README.md'), '# Agent work\n\nA project manager.\n')
+    await simpleGit(copy).add('.')
+    await simpleGit(copy).commit('say what it is')
+    const res = await call(
+      'POST',
+      `/harness/${project.id}/session/${next.id}/update`,
+      {
+        done: true,
+        report: {
+          filesChanged: ['README.md'],
+          summary: 'Said what the project is.',
+          commentAnswers: [
+            { id: 'c1', status: 'done', note: 'Added a line', path: 'README.md', startLine: 3 },
+            { id: 'not-there', status: 'not-done', note: 'Old' }
+          ]
+        }
+      },
+      next.token
+    )
+    expect(res.status).toBe(200)
+    const report = harnessService
+      .getState(project)
+      .taskQueue.find((task) => task.id === taskId)?.report
+    expect(report?.commentAnswers).toEqual([
+      {
+        id: 'c1',
+        status: 'done',
+        note: 'Added a line',
+        path: 'README.md',
+        startLine: 3,
+        endLine: 3
+      }
+    ])
+    expect(report?.commentAnswersIgnored).toEqual(['not-there'])
+  })
+
   it('turns a direct task-complete call into a review, keeping its copy', async () => {
     await saveWork(agent)
     const taskId = harnessService.getState(project).taskQueue[0].id

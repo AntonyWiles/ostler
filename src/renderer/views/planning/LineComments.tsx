@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { HarnessReviewComment, HarnessSentReviewComment } from '@shared/nexus-api'
+import type { HarnessReviewComment } from '@shared/nexus-api'
 import { MAX_REVIEW_COMMENT_LENGTH, MAX_REVIEW_COMMENTS } from '@shared/review-comments'
 import { Button, InlineAlert, TextArea, useToast } from '../../ui'
 import { Pencil, Trash2 } from '../../ui/icons'
@@ -9,8 +9,8 @@ import './LineComments.css'
 
 /**
  * Comments on lines of an agent's change (N9.2a): the drafts kept with the
- * session, the form that writes one, the Comments list beside the diff, and
- * the comments the last review sent.
+ * session, the form that writes one, and the Comments list beside the diff.
+ * The comments the last review sent are in `CommentAnswers.tsx` (N9.2b).
  */
 
 type Lines = Pick<HarnessReviewComment, 'side' | 'firstLine' | 'lastLine'>
@@ -211,25 +211,6 @@ export function LineCommentsList({
           })}
         </ul>
       )}
-    </section>
-  )
-}
-
-/** The comments the task was last sent back with, read-only, from their stored excerpts. */
-export function LastReviewComments({ comments }: { comments: HarnessSentReviewComment[] }) {
-  return (
-    <section className="dialog-section" aria-label={t('agents:lineComments.lastReview')}>
-      <h3 className="dialog-section__title">{t('agents:lineComments.lastReview')}</h3>
-      <p className="dialog-muted">{t('agents:lineComments.lastReviewHint')}</p>
-      <ol className="line-comments__list">
-        {comments.map((comment) => (
-          <li key={comment.id} className="line-comments__item">
-            <code className="line-comments__where">{whereText(comment)}</code>
-            <pre className="line-comments__excerpt">{comment.excerpt}</pre>
-            <p className="line-comments__text">{comment.comment}</p>
-          </li>
-        ))}
-      </ol>
     </section>
   )
 }

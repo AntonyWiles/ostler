@@ -1832,6 +1832,51 @@ describe('automation-http-server.ts task queue routes', () => {
     ])
   }, 30_000)
 
+  it('returns the answers to line comments with each report, and the alert (N9.2b)', async () => {
+    const task = harness.addTask(project, 'Answered change', '')
+    const session = await harness.startSessionForTask(project, task.id)
+    fs.writeFileSync(path.join(session.workspace!.worktreePath, 'app.txt'), 'agent\n')
+    await harness.completeSessionWithAutoContinuation(project, session.id, 'Done', task.id)
+    const sessions = `/automation/${project.id}/sessions`
+    const sent = await call('POST', `${sessions}/${session.id}/send-back`, {
+      comments: [
+        { id: 'c1', file: 'app.txt', firstLine: 1, comment: 'Say more' },
+        { id: 'c2', file: 'app.txt', firstLine: 1, comment: 'And less' }
+      ]
+    })
+    expect(sent.status).toBe(200)
+
+    const next = await harness.startSessionForTask(project, task.id)
+    fs.writeFileSync(path.join(next.workspace!.worktreePath, 'app.txt'), 'agent, more\n')
+    await harness.completeSessionWithAutoContinuation(project, next.id, 'Done', task.id, {
+      filesChanged: ['app.txt'],
+      summary: 'Said more',
+      submittedAt: new Date().toISOString(),
+      outcome: 'reported',
+      commentAnswers: [{ id: 'c1', status: 'done', note: 'Said more', path: 'app.txt' }]
+    })
+
+    type Listed = {
+      value: {
+        review: {
+          id: string
+          report: { commentAnswers?: unknown[] } | null
+          commentAnswerAlerts: string[]
+        }[]
+      }
+    }
+    const listed = (await json<Listed>(await call('GET', sessions))).value.review.find(
+      (item) => item.id === next.id
+    )
+    expect(listed?.report?.commentAnswers).toEqual([
+      { id: 'c1', status: 'done', note: 'Said more', path: 'app.txt' }
+    ])
+    expect(listed?.commentAnswerAlerts).toEqual(['1 of 2 comments answered'])
+
+    const help = await call('GET', `/automation/${project.id}/help`, undefined, '')
+    expect(JSON.stringify(await help.json())).toContain('commentAnswerAlerts')
+  }, 30_000)
+
   it('returns read-only status, report, and project directory data without credentials', async () => {
     planning.createGoal(project.id, { title: 'Active goal' })
     const achievedGoal = planning.createGoal(project.id, { title: 'Achieved goal' })

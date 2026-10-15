@@ -92,3 +92,40 @@
   font-family: var(--font-mono);
   font-size: var(--text-caption);
 }
+
+/* Comments from the last review with the agent's answers (N9.2b). */
+.line-comments__side {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-300);
+  min-width: 0;
+}
+
+.line-comments__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-100);
+}
+
+.line-comments__counts {
+  margin: 0 0 var(--space-100);
+  font-weight: var(--weight-semibold);
+}
+
+.line-comments__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
+  padding: var(--space-150) var(--space-200);
+  border-left: var(--space-100) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+}
+
+.line-comments__answer-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}

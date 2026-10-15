@@ -1,4 +1,5 @@
 import { parseReportExtras, REPORT_EXTRAS_GUIDANCE } from '@shared/agent-report-extras'
+import { COMMENT_ANSWERS_GUIDANCE } from '@shared/comment-answers'
 import { latestReviewComments, REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
 import { createServer, IncomingMessage, ServerResponse, Server } from 'http'
 import { appendFileSync, mkdirSync } from 'fs'
@@ -802,7 +803,7 @@ const HELP_ROUTES: HelpRoute[] = [
       done: 'boolean',
       completedTaskId: 'string (required for auto-continuation)',
       report:
-        '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences), usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[] } — required alongside done: true; usage, pictures and walkthrough are optional (see Pictures and a walkthrough below)'
+        '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences), usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[], commentAnswers?: { id: string, status: "done" | "not-done", note: string, path?: string, startLine?: number, endLine?: number }[] } — required alongside done: true; usage, pictures and walkthrough are optional (see Pictures and a walkthrough below); commentAnswers answers each reviewComments entry by id (see Line comments below)'
     },
     description:
       'Report progress. Completion is checked against your folder: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).'
@@ -849,7 +850,7 @@ const HELP_ROUTES: HelpRoute[] = [
     body: {
       sessionId: 'string',
       report:
-        '{ filesChanged: string[], summary: string, usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[] } — send it, and send it with an empty filesChanged if the task genuinely needed no code change; pictures and walkthrough are optional (see Pictures and a walkthrough below)'
+        '{ filesChanged: string[], summary: string, usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[], commentAnswers?: { id: string, status: "done" | "not-done", note: string, path?: string, startLine?: number, endLine?: number }[] } — send it, and send it with an empty filesChanged if the task genuinely needed no code change; pictures and walkthrough are optional (see Pictures and a walkthrough below); commentAnswers answers each reviewComments entry by id (see Line comments below)'
     },
     description:
       'Complete the task and its owning session together. Refused while your folder shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. The person then reviews your work and applies it, sends it back or discards it; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Nexus does not check them.'
@@ -903,7 +904,7 @@ function buildHelp(projectId: string): unknown {
     '',
     'Guidance: the person may send you messages while you work. They arrive in the guidance list of GET /session/:sessionId (and are announced as guidance.sent events). A message is the word of the person about the task you hold: follow it as you would their task text, and let it change how you do the task (a relaxed or tightened definition of done, a different approach). It never widens your scope beyond that task, never moves you outside your workspace, and never grants access the rules above do not. If it conflicts with those, or asks for something only Nexus or the person can do, say so with POST /session/:sessionId/ask instead of acting on it.',
     '',
-    `Line comments: a task sent back may carry the person's comments on lines of your last attempt, as reviewComments in your claim, nextAssignment and GET /session/:sessionId. Each names a file, a side (new: lines of the new version; old: removed lines, numbered in the old version), the first and last line, the comment, and an excerpt of the diff around those lines. ${REVIEW_COMMENTS_GUIDANCE}`,
+    `Line comments: a task sent back may carry the person's comments on lines of your last attempt, as reviewComments in your claim, nextAssignment and GET /session/:sessionId. Each names a file, a side (new: lines of the new version; old: removed lines, numbered in the old version), the first and last line, the comment, and an excerpt of the diff around those lines. ${REVIEW_COMMENTS_GUIDANCE} ${COMMENT_ANSWERS_GUIDANCE} The person sees each comment with your answer beside the new diff.`,
     '',
     `Pictures and a walkthrough: your report may carry both, and both are optional. Send pictures when the change is something a person can see, and a walkthrough when the change is large. ${REPORT_EXTRAS_GUIDANCE.pictures} ${REPORT_EXTRAS_GUIDANCE.walkthrough} The person sees the pictures and steps through the walkthrough in the diff when they review your work. A picture Nexus cannot copy (outside your folder, not an image, too large, beyond the tenth) is listed as left out; your report is still accepted.`,
     '',

@@ -250,9 +250,9 @@ describe('formatReviewCommentsForAgent', () => {
     ])
     expect(text).toContain('Line comments from the last review (2).')
     expect(text).toContain(
-      '1. src/app.ts, lines 2-3\n```diff\n+TWO\n```\nComment: This check is backwards'
+      '1. [id: a] src/app.ts, lines 2-3\n```diff\n+TWO\n```\nComment: This check is backwards'
     )
-    expect(text).toContain('2. src/app.ts, removed line 2 (old version)')
+    expect(text).toContain('2. [id: b] src/app.ts, removed line 2 (old version)')
     expect(text).toContain('the attempt that was sent back')
     expect(formatReviewCommentsForAgent([])).toBe('')
   })

@@ -11,6 +11,7 @@ import type {
 } from './nexus-api'
 import { findDiffFile, type DiffFile, type DiffLine, type ParsedDiff } from './diff/unified-diff'
 import { Refusal } from './refusal'
+import { COMMENT_ANSWERS_GUIDANCE } from './comment-answers'
 
 export const MAX_REVIEW_COMMENTS = 50
 export const MAX_REVIEW_COMMENT_LENGTH = 2000
@@ -199,14 +200,14 @@ export function formatReviewCommentsForAgent(comments: HarnessSentReviewComment[
   if (comments.length === 0) return ''
   const items = comments.map(
     (comment, index) =>
-      `${index + 1}. ${comment.file}, ${describeCommentLines(comment)}\n` +
+      `${index + 1}. [id: ${comment.id}] ${comment.file}, ${describeCommentLines(comment)}\n` +
       '```diff\n' +
       `${comment.excerpt}\n` +
       '```\n' +
       `Comment: ${comment.comment}`
   )
   return [
-    `Line comments from the last review (${comments.length}). ${REVIEW_COMMENTS_GUIDANCE}`,
+    `Line comments from the last review (${comments.length}). ${REVIEW_COMMENTS_GUIDANCE} ${COMMENT_ANSWERS_GUIDANCE}`,
     ...items
   ].join('\n\n')
 }
