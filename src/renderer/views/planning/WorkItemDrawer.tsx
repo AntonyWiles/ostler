@@ -50,6 +50,7 @@ import {
 } from './TaskScheduleFields'
 import { TaskDependencies } from './TaskDependencies'
 import { TaskLinksSection } from './TaskLinksSection'
+import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
@@ -536,6 +537,12 @@ function DrawerBody({
               </Button>
             )}
             {mode === 'write' && writingHelp.button}
+            <DescriptionHistory
+              workItemId={item.id}
+              current={ws.editDescription}
+              updatedAt={item.updatedAt}
+              onRestore={ws.restoreDescriptionVersion}
+            />
             <SegmentedControl
               label={t('tasks:workItemDrawer.descriptionView')}
               size="sm"

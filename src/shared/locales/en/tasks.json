@@ -568,6 +568,28 @@
     "done": "Done",
     "taskNoLongerExists": "A task that no longer exists"
   },
+  "descriptionHistory": {
+    "open": "History",
+    "openTitle": "Earlier versions of this description",
+    "title": "Description history",
+    "description": "What the description said before each sitting of changes. The newest 50 are kept, on this PC only.",
+    "versions": "Versions",
+    "byWhen": "{{name}}, {{when}}",
+    "length_one": "{{count}} character",
+    "length_other": "{{count}} characters",
+    "comparing": "Comparing…",
+    "against": "This version compared with today’s text",
+    "summary": "{{added}} lines added since, {{removed}} removed",
+    "same": "Same as today’s text.",
+    "added": "Added",
+    "removed": "Removed",
+    "empty": "(empty)",
+    "restore": "Restore",
+    "close": "Close",
+    "restored": "Description restored",
+    "couldntLoad": "Couldn’t load the description history.",
+    "couldntRestore": "Couldn’t restore that version."
+  },
   "taskLinks": {
     "title": "Links",
     "description": "Other tasks this one is connected to. Links never move dates or hold work back: only Waits on does.",
