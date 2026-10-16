@@ -22,7 +22,16 @@ import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
 import { useQuickAdd } from '../../components/quick-add/QuickAddProvider'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
-import { Button, EmptyState, InlineAlert, Spinner, Tabs, useToast, type MenuEntry } from '../../ui'
+import {
+  Button,
+  EmptyState,
+  InlineAlert,
+  Spinner,
+  Tabs,
+  useToast,
+  type MenuEntry,
+  type MenuItem
+} from '../../ui'
 import {
   FileDown,
   FileSpreadsheet,
@@ -44,6 +53,7 @@ import { todayIsoDate } from '@shared/dates'
 import './ProjectWorkspace.css'
 import { useEditInExcel } from '../../components/excel/useEditInExcel'
 import { takePendingEventTask } from '../../hooks/event-task'
+import { usePins } from '../../pins/PinsProvider'
 import { t } from '@shared/i18n'
 
 /**
@@ -427,6 +437,8 @@ function Workspace({
     'project'
   )
 
+  const pins = usePins()
+  const onShow = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
   const moreItems: MenuEntry[] = [
     ...moreViews.map((entry) => ({
       label: entry.label,
@@ -445,6 +457,25 @@ function Workspace({
       shortcut: shortcut('find-replace').keys,
       onSelect: () => ws.setFindReplaceOpen(true)
     },
+    // Pins (N5.2a): the view on show, to the sidebar or this project's Overview.
+    ...(pins.available
+      ? [
+          {
+            type: 'group' as const,
+            label: t('common:pins.thisView', { view: onShow.label }),
+            items: pins
+              .menuItems({
+                kind: 'project-view',
+                targetId: onShow.id,
+                projectId: project.id,
+                title: onShow.label
+              })
+              .filter(
+                (entry): entry is MenuItem => entry.type !== 'separator' && entry.type !== 'group'
+              )
+          }
+        ]
+      : []),
     { type: 'separator' as const },
     ...actions.items(project, ['settings', 'template']),
     { type: 'separator' as const },

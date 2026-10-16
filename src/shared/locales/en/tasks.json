@@ -255,7 +255,8 @@
       "decision": "Decision",
       "alternatives": "Alternatives",
       "consequences": "Consequences"
-    }
+    },
+    "moreActions": "More actions for {{title}}"
   },
   "goalsMilestonesPanel": {
     "goalsMilestones": "Goals and milestones",

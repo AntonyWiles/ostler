@@ -73,6 +73,7 @@ import './WorkItemDrawer.css'
 import { useFlushOnQuit } from '../../shell/flush-on-quit'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
+import { pinEntries, usePins } from '../../pins/PinsProvider'
 
 const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   value: priority,
@@ -260,6 +261,7 @@ function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
 function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkItem }) {
   const blocker = ws.deletionBlocker(item)
   const [savingTemplate, setSavingTemplate] = useState(false)
+  const pins = usePins()
   return (
     <>
       <Menu
@@ -353,7 +355,16 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
             disabled: ws.busy || blocker !== null,
             hint: blocker ?? t('tasks:workItemDrawer.restorable30Days'),
             onSelect: () => void ws.deleteWorkItem(item)
-          }
+          },
+          // Pins (N5.2a).
+          ...(!item.deletedAt
+            ? pinEntries(pins, {
+                kind: 'task',
+                targetId: item.id,
+                projectId: item.projectId,
+                title: item.title
+              })
+            : [])
         ]}
       />
       {savingTemplate && (

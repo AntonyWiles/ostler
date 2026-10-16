@@ -4,6 +4,7 @@ import type { GitProjectState } from '@shared/nexus-api'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath, settingsPath } from '../../navigation/paths'
 import { OverviewStats } from '../planning/OverviewStats'
+import { OverviewShortcuts } from '../../pins/OverviewShortcuts'
 import { OverviewWork } from '../planning/OverviewWork'
 import { MilestonesGlance } from '../planning/MilestonesGlance'
 import { RecentActivity } from '../planning/RecentActivity'
@@ -40,7 +41,7 @@ function readAiTipDismissed(): boolean {
 }
 
 /**
- * Overview, a calm dashboard. Four numbers, then in order: Needs you, In
+ * Overview, a calm dashboard. Its Shortcuts (N5.2a), four numbers, then in order: Needs you, In
  * progress, Up next, Milestones at a glance, Recent activity, the project brief, the AI
  * summary (AI on) and the notes chat; then Insights, the charts (P6.2); with a
  * folder linked, its drift and Git status after them.
@@ -73,6 +74,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
 
   return (
     <div className="overview">
+      <OverviewShortcuts project={project} />
       <OverviewStats ws={ws} />
       {!features.hasFolder && (
         <InlineAlert

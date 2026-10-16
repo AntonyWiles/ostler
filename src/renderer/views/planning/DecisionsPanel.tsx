@@ -2,10 +2,11 @@ import { useState } from 'react'
 import type { PlanningDecision } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
-import { Badge, Button, Card, Dialog, EmptyState, StatusBadge } from '../../ui'
+import { Badge, Button, Card, Dialog, EmptyState, Menu, StatusBadge } from '../../ui'
 import { Pencil, Plus, Scale, Trash2 } from '../../ui/icons'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
 import { LinkedFrom } from '../../components/LinkedFrom'
+import { usePins } from '../../pins/PinsProvider'
 import './DecisionsPanel.css'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
@@ -105,6 +106,7 @@ export function DecisionsPanel({ ws }: { ws: PlanningWorkspace }) {
 }
 
 function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: PlanningDecision }) {
+  const pins = usePins()
   const linked = decision.linkedWorkItemIds
     .map((id) => ws.workItemsById.get(id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
@@ -147,6 +149,20 @@ function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: Pla
           >
             {t('tasks:decisionsPanel.delete')}
           </Button>
+          {pins.available && (
+            <Menu
+              label={t('tasks:decisionsPanel.moreActions', { title: decision.title })}
+              placement="bottom-end"
+              items={() =>
+                pins.menuItems({
+                  kind: 'decision',
+                  targetId: decision.id,
+                  projectId: decision.projectId,
+                  title: decision.title
+                })
+              }
+            />
+          )}
         </div>
       </header>
       {fields.map(([label, text]) => (

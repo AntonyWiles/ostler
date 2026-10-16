@@ -50,6 +50,7 @@ import {
   Keyboard,
   Layers,
   LayoutTemplate,
+  Pin,
   Plus,
   Printer,
   Replace,
@@ -61,6 +62,9 @@ import {
   type LucideIcon
 } from '../ui/icons'
 import { useTimer } from '../time/TimerProvider'
+import { usePins, type PinTarget } from '../pins/PinsProvider'
+import { useOpenPin } from '../pins/useOpenPin'
+import { pinExists, pinIcon, pinKindLabel, pinTitle } from '../pins/pin-display'
 import './CommandPalette.css'
 import { groupProjectsByArea } from '@shared/project-areas'
 import { isProjectIcon } from '@shared/project-icons'
@@ -101,7 +105,8 @@ interface CommandPaletteProps {
 /**
  * Ctrl+K: jump to any view, project, setting or saved view, find any task,
  * comment, decision, milestone, goal or Library item by its words (P5.7), or
- * start a new task or project. Its entries come from the navigation
+ * start a new task or project. Pins come first (N5.2a), and "Pin…" pins
+ * something to the sidebar. Its entries come from the navigation
  * registry; content results come from the search index, grouped by type with
  * the matching words marked, and "See all results" opens the search page.
  */
@@ -125,9 +130,12 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const [query, setQuery] = useState('')
   // "Start timer on…" (R2.3) turns the palette into a task picker.
   // "New task from template…" (N2.1) turns it into a task template picker.
-  const [mode, setMode] = useState<'all' | 'timer' | 'template'>('all')
+  // "Pin…" (N5.2a) turns it into a picker of things to pin to the sidebar.
+  const [mode, setMode] = useState<'all' | 'timer' | 'template' | 'pin'>('all')
   const [taskTemplates, setTaskTemplates] = useState<TaskTemplate[]>([])
   const timer = useTimer()
+  const pins = usePins()
+  const openPin = useOpenPin()
   const [activeIndex, setActiveIndex] = useState(0)
   const [savedViews, setSavedViews] = useState<SavedView[]>([])
   const [found, setFound] = useState<{ query: string; results: SearchResult[] }>({
@@ -166,7 +174,17 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       void window.nexusAPI
         .search(trimmed, {
           limit: CONTENT_LIMIT,
-          ...(mode === 'timer' ? { types: ['task' as const] } : {})
+          ...(mode === 'timer' ? { types: ['task' as const] } : {}),
+          ...(mode === 'pin'
+            ? {
+                types: [
+                  'task' as const,
+                  'milestone' as const,
+                  'decision' as const,
+                  'library' as const
+                ]
+              }
+            : {})
         })
         .then((result) => {
           if (!cancelled) setFound({ query: trimmed, results: result.ok ? result.value : [] })
@@ -190,6 +208,49 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       setOpen(false)
     }
     const list: Command[] = []
+
+    // Pins first (N5.2a): the sidebar's, then the current project's shortcuts.
+    const seen = new Set<string>()
+    const pinned = [
+      ...pins.sidebar,
+      ...(currentProject ? pins.overview(currentProject.id) : [])
+    ].filter((pin) => {
+      const key = `${pin.kind}:${pin.projectId}:${pin.targetId}`
+      if (seen.has(key) || !pinExists(pin)) return false
+      seen.add(key)
+      return projects.some((project) => project.id === pin.projectId)
+    })
+    for (const pin of pinned) {
+      list.push({
+        id: `pin:${pin.id}`,
+        group: t('common:pins.pinned'),
+        label: pinTitle(pin),
+        icon: pinIcon(pin),
+        hint: projects.find((project) => project.id === pin.projectId)?.name,
+        keywords: [pinKindLabel(pin.kind)],
+        run: () => {
+          setOpen(false)
+          void openPin(pin)
+        }
+      })
+    }
+    if (pins.available) {
+      list.push({
+        id: 'pin:pick',
+        group: t('navigation:commandPalette.create'),
+        label: t('common:pins.palettePin'),
+        icon: Pin,
+        hint: t('common:pins.palettePinHint'),
+        keywords: keywordList('common:pins.paletteKeywords'),
+        run: () => {
+          setMode('pin')
+          setQuery('')
+          setFound({ query: '', results: [] })
+          setActiveIndex(0)
+          inputRef.current?.focus()
+        }
+      })
+    }
 
     if (currentProject) {
       const ctx = viewContext(features, currentProject)
@@ -558,7 +619,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     printMyWeek,
     help,
     timer,
-    askNexus
+    askNexus,
+    pins,
+    openPin
   ])
 
   /** Content results, grouped by type in the order search ranks the types' best. */
@@ -655,7 +718,77 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }))
   }, [mode, trimmed, taskTemplates, currentProject, navigate, setOpen])
 
+  /** The "Pin…" picker (N5.2a): an item or view to pin to the sidebar. */
+  const pinPickCommands = useMemo<Command[]>(() => {
+    if (mode !== 'pin') return []
+    const needle = trimmed.toLowerCase()
+    const group = t('common:pins.pinToSidebar')
+    const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name
+    const pinIt = (target: PinTarget) => () => {
+      setOpen(false)
+      void pins.pin('sidebar', target)
+    }
+    const fromSearch: Command[] =
+      trimmed && found.query === trimmed
+        ? found.results.flatMap((result): Command[] =>
+            result.type === 'task' ||
+            result.type === 'milestone' ||
+            result.type === 'decision' ||
+            result.type === 'library'
+              ? [
+                  {
+                    id: `pin-pick:${result.type}:${result.id}`,
+                    group,
+                    label: result.title,
+                    icon: SEARCH_TYPES[result.type].icon,
+                    hint: projectName(result.projectId),
+                    run: pinIt({
+                      kind: result.type,
+                      targetId: result.id,
+                      projectId: result.projectId,
+                      title: result.title
+                    })
+                  }
+                ]
+              : []
+          )
+        : []
+    const views: Command[] = savedViews
+      .filter((view) => view.projectId && (!needle || view.name.toLowerCase().includes(needle)))
+      .map((view) => ({
+        id: `pin-pick:saved-view:${view.id}`,
+        group,
+        label: view.name,
+        icon: Layers,
+        hint: projectName(view.projectId),
+        run: pinIt({
+          kind: 'saved-view',
+          targetId: view.id,
+          projectId: view.projectId!,
+          title: view.name
+        })
+      }))
+    const tabs: Command[] = currentProject
+      ? allProjectViews(viewContext(features, currentProject))
+          .filter((view) => !needle || view.label.toLowerCase().includes(needle))
+          .map((view) => ({
+            id: `pin-pick:project-view:${view.id}`,
+            group,
+            label: `${currentProject.name}: ${view.label}`,
+            icon: view.icon,
+            run: pinIt({
+              kind: 'project-view',
+              targetId: view.id,
+              projectId: currentProject.id,
+              title: view.label
+            })
+          }))
+      : []
+    return [...fromSearch, ...views, ...tabs]
+  }, [mode, trimmed, found, savedViews, currentProject, features, projects, pins, setOpen])
+
   const results = useMemo(() => {
+    if (mode === 'pin') return pinPickCommands
     if (mode === 'timer') return timerCommands
     if (mode === 'template') return templateCommands
     const needle = query.trim().toLowerCase()
@@ -669,7 +802,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         .includes(needle)
     )
     return [...matches.slice(0, 25), ...contentCommands]
-  }, [commands, contentCommands, query, mode, timerCommands, templateCommands])
+  }, [commands, contentCommands, query, mode, timerCommands, templateCommands, pinPickCommands])
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest' })
@@ -723,7 +856,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
             ? t('tasks:time.findTaskToTime')
             : mode === 'template'
               ? t('navigation:commandPalette.findTaskTemplate')
-              : t('navigation:commandPalette.goProjectViewSetting')
+              : mode === 'pin'
+                ? t('common:pins.paletteFindToPin')
+                : t('navigation:commandPalette.goProjectViewSetting')
         }
         value={query}
         role="combobox"
