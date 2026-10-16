@@ -1858,6 +1858,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       return { areaId: project.areaId ?? null, icon: project.icon ?? null }
     }
   }
+  automationHttpServer.projectStage = {
+    // The same save as the board and Project settings (N5.3).
+    update: (projectId, stage) => configStore.updateProject(projectId, { stage }).stage ?? stage
+  }
   automationHttpServer.daysOff = { service: daysOffService, notify: notifyDaysOffChanged }
   automationHttpServer.calendars = {
     service: outsideCalendarService,

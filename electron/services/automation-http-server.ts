@@ -1,6 +1,12 @@
 import { commentAnswerAlerts } from '@shared/comment-answers'
 import type { ProjectArea } from '@shared/project-areas'
 import { isProjectIcon, PROJECT_ICONS } from '@shared/project-icons'
+import {
+  isProjectStage,
+  normalizeProjectStage,
+  PROJECT_STAGES,
+  type ProjectStage
+} from '@shared/project-stages'
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
 import { appendFileSync, createReadStream, mkdirSync, rmSync, statSync } from 'fs'
 import { Readable, Writable } from 'stream'
@@ -251,9 +257,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/projects',
     mcp: { excluded: 'It lists every project; an MCP connection reaches one project only.' },
     description:
-      'List all registered watched projects, in the sidebar order, without filesystem paths or credential values. hasFolder is false for a project that lives only in Nexus. areaId is the area the project is in (GET /areas), or null for "No area"; icon is its icon id, or null. Requires any valid automation token.',
+      'List all registered watched projects, in the sidebar order, without filesystem paths or credential values. hasFolder is false for a project that lives only in Nexus. areaId is the area the project is in (GET /areas), or null for "No area"; icon is its icon id, or null; stage is planning, active, on-hold or done (GET and PUT /stage). Requires any valid automation token.',
     response:
-      '{ ok: true, value: Array<{ id, name, enabled, hasFolder, automationTokenConfigured, areaId, icon }> }'
+      '{ ok: true, value: Array<{ id, name, enabled, hasFolder, automationTokenConfigured, areaId, icon, stage }> }'
   },
   {
     method: 'GET',
@@ -298,6 +304,22 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: `JSON body with any of { ${AUTO_DISPATCH_FIELDS.join(', ')} }. defaultEffort is "" (the provider default) or an effort level.`,
     response: '{ ok: true, value: ProjectAutoDispatchConfig }',
     exampleBody: { enabled: true, maxConcurrentEmbeddedSessions: 1 }
+  },
+  {
+    method: 'GET',
+    path: '/stage',
+    description:
+      "Read this project's stage on Home's board of projects: planning, active, on-hold or done. On hold and Done projects leave Home's Today and Upcoming, My work and the Inbox's blocker nudges; reminders, agents and auto-dispatch are not affected.",
+    response: '{ ok: true, value: { stage } }'
+  },
+  {
+    method: 'PUT',
+    path: '/stage',
+    description:
+      "Set this project's stage, as dragging its card on Home's board does. Moving it back to planning or active brings its tasks back into Today at once. An unknown stage is HTTP 400. Archiving a project is not a stage.",
+    request: `JSON body { stage: ${PROJECT_STAGES.map((stage) => `"${stage}"`).join(' | ')} }`,
+    response: '{ ok: true, value: { stage } }',
+    exampleBody: { stage: 'on-hold' }
   },
   {
     method: 'GET',
@@ -2098,6 +2120,11 @@ export class AutomationHttpServer {
     ): { areaId: string | null; icon: string | null }
   } | null = null
   /**
+   * A project's stage (N5.3): saved through the config store, as the board
+   * and Project settings do. Main sets it.
+   */
+  projectStage: { update(projectId: string, stage: ProjectStage): ProjectStage } | null = null
+  /**
    * GitHub links on tasks (R4.4, D40), the app's own service; main sets it.
    * Requests go to GitHub only when a caller asks for them here, with the
    * token saved in Nexus, which is never returned.
@@ -2327,7 +2354,8 @@ export class AutomationHttpServer {
           hasFolder: projectFolder(entry) !== null,
           automationTokenConfigured: Boolean(entry.automationToken),
           areaId: entry.areaId ?? null,
-          icon: entry.icon ?? null
+          icon: entry.icon ?? null,
+          stage: normalizeProjectStage(entry.stage)
         }))
       })
     }
@@ -2418,6 +2446,23 @@ export class AutomationHttpServer {
           // it on starts queued work without waiting for the next state change.
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value })
+        }
+      }
+      if (resource === 'stage' && !id && !action) {
+        if (req.method === 'GET') {
+          return respondJson(res, 200, {
+            ok: true,
+            value: { stage: normalizeProjectStage(project.stage) }
+          })
+        }
+        if (req.method === 'PUT') {
+          if (!this.projectStage) throw new Error('Project stage unavailable')
+          if (!isProjectStage(body.stage)) {
+            throw new Refusal(`Send stage: one of ${PROJECT_STAGES.join(', ')}`)
+          }
+          const stage = this.projectStage.update(project.id, body.stage)
+          this.recordMutation(project, '/stage', 'automation-api stage update')
+          return respondJson(res, 200, { ok: true, value: { stage } })
         }
       }
       if (resource === 'appearance' && !id && !action) {
