@@ -326,9 +326,7 @@ export function useWorkItemDrawer(
     saves.settle()
     await saves.idle()
     const replace = (updated: PlanningWorkItem) =>
-      setWorkItems((current) =>
-        current.map((item) => (item.id === updated.id ? updated : item))
-      )
+      setWorkItems((current) => current.map((item) => (item.id === updated.id ? updated : item)))
     const result = await window.nexusAPI.restorePlanningDescriptionVersion(workItemId, versionId)
     if (!result.ok) return { ok: false, error: result.error }
     replace(result.value)

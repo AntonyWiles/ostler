@@ -1275,9 +1275,7 @@ export interface NexusAPI {
   /** A task's links besides waits-on (N2.4), read from its end. */
   getPlanningWorkItemLinks(workItemId: string): Promise<Result<PlanningTaskLink[]>>
   /** A task's earlier descriptions (N2.6), newest first, with their text. */
-  getPlanningDescriptionVersions(
-    workItemId: string
-  ): Promise<Result<PlanningDescriptionVersion[]>>
+  getPlanningDescriptionVersions(workItemId: string): Promise<Result<PlanningDescriptionVersion[]>>
   /** Makes a version's text the description, as a change of its own (N2.6). */
   restorePlanningDescriptionVersion(
     workItemId: string,

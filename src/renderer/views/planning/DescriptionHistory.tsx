@@ -9,8 +9,7 @@ import { cx } from '../../ui/cx'
 import './DescriptionHistory.css'
 
 export type RestoreDescriptionResult =
-  | { ok: true; undo: () => Promise<boolean> }
-  | { ok: false; error: string }
+  { ok: true; undo: () => Promise<boolean> } | { ok: false; error: string }
 
 /**
  * Description history (N2.6, N21): **History** beside the description, shown
@@ -110,7 +109,10 @@ export function DescriptionHistory({
       >
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
         <div className="description-history">
-          <ul className="description-history__list" aria-label={t('tasks:descriptionHistory.versions')}>
+          <ul
+            className="description-history__list"
+            aria-label={t('tasks:descriptionHistory.versions')}
+          >
             {versions.map((version) => (
               <li key={version.id}>
                 <button

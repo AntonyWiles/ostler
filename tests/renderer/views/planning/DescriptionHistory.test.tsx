@@ -98,7 +98,9 @@ describe('DescriptionHistory (N2.6)', () => {
     }
     focusAndPress(open)
     const dialog = await screen.findByRole('dialog')
-    const [, older] = within(within(dialog).getByRole('list', { name: 'Versions' })).getAllByRole('button')
+    const [, older] = within(within(dialog).getByRole('list', { name: 'Versions' })).getAllByRole(
+      'button'
+    )
     focusAndPress(older)
     expect(older).toHaveAttribute('aria-pressed', 'true')
     fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' })
@@ -106,7 +108,9 @@ describe('DescriptionHistory (N2.6)', () => {
 
     focusAndPress(screen.getByRole('button', { name: 'History' }))
     const again = await screen.findByRole('dialog')
-    focusAndPress(within(within(again).getByRole('list', { name: 'Versions' })).getAllByRole('button')[1])
+    focusAndPress(
+      within(within(again).getByRole('list', { name: 'Versions' })).getAllByRole('button')[1]
+    )
     focusAndPress(within(again).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(onRestore).toHaveBeenCalledWith(1))
   })

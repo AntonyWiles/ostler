@@ -104,9 +104,9 @@ describe('Description history (N2.6)', () => {
     planning.deleteWorkItem(item.id, human)
     const db = new Database(databasePath, { readonly: true })
     try {
-      expect(
-        db.prepare('SELECT COUNT(*) AS n FROM planning_description_versions').get()
-      ).toEqual({ n: 0 })
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_description_versions').get()).toEqual({
+        n: 0
+      })
     } finally {
       db.close()
     }

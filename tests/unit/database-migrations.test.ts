@@ -1027,9 +1027,9 @@ describe('migrateNexusDatabase', () => {
     expect(result.from).toBe(26)
     const db = new Database(dbPath)
     try {
-      expect(
-        db.prepare('SELECT COUNT(*) AS n FROM planning_description_versions').get()
-      ).toEqual({ n: 0 })
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_description_versions').get()).toEqual({
+        n: 0
+      })
       const columns = (
         db.prepare('PRAGMA table_info(planning_description_versions)').all() as { name: string }[]
       ).map((column) => column.name)

@@ -2226,12 +2226,9 @@ export class PlanningService {
         : null
     if (!version || version.workItemId !== workItemId)
       throw new Error('Description version not found for this task')
-    return this.updateWorkItem(
-      workItemId,
-      { description: version.text },
-      actor,
-      { newDescriptionVersion: true }
-    )
+    return this.updateWorkItem(workItemId, { description: version.text }, actor, {
+      newDescriptionVersion: true
+    })
   }
 
   /** Every link in a project, as stored (the project file). */

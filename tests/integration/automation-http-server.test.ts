@@ -1761,9 +1761,9 @@ describe('automation-http-server.ts task queue routes', () => {
       ['human', 'The first text']
     ])
     expect((await call('POST', `${base}/${item.id}/description-versions`)).status).toBe(404)
-    expect((await call('GET', `${base}/missing/description-versions`)).status).toBeGreaterThanOrEqual(
-      400
-    )
+    expect(
+      (await call('GET', `${base}/missing/description-versions`)).status
+    ).toBeGreaterThanOrEqual(400)
   })
 
   it('refuses won’t do for queued agent work unless asked to cancel it (N1.2)', async () => {
