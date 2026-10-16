@@ -1,6 +1,10 @@
 import type { RecurrenceRule } from '../recurrence'
 import type { TaskFilter } from '../task-filter'
-import type { PlanningPriority, PlanningWorkItemStatus } from './planning-types'
+import type {
+  PlanningMilestoneStatus,
+  PlanningPriority,
+  PlanningWorkItemStatus
+} from './planning-types'
 import type { EstimateUnit } from './people-types'
 
 // ─── Home, Inbox, reminders and recurring tasks (P5.6) ──────────────────────
@@ -174,6 +178,25 @@ export interface WorkloadTasksQuery {
   projectIds?: string[] | null
   /** The last day shown, `YYYY-MM-DD`: tasks starting later are left out. */
   through: string
+}
+
+/** A dated milestone on the Timeline across projects (`getTimelineOverview`, N5.4). */
+export interface TimelineOverviewMilestone {
+  id: string
+  name: string
+  /** `YYYY-MM-DD`: milestones without a target date are left out. */
+  targetDate: string
+  status: PlanningMilestoneStatus
+}
+
+/** One enabled project's row on the Timeline across projects (N5.4). */
+export interface TimelineOverviewProject {
+  projectId: string
+  /** Its dated milestones, by date. */
+  milestones: TimelineOverviewMilestone[]
+  /** The first and last day of its dated live tasks, or null when none has a date. */
+  firstDate: string | null
+  lastDate: string | null
 }
 
 /**

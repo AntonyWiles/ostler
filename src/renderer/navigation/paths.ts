@@ -53,6 +53,11 @@ export function workloadPath(week?: string): string {
   return withQuery('/workload', { week })
 }
 
+/** The Timeline across projects (N5.4). */
+export function timelineOverviewPath(): string {
+  return '/timeline'
+}
+
 /** The weekly review (N1.5). */
 export function weeklyReviewPath(): string {
   return '/weekly-review'
@@ -91,6 +96,7 @@ export type AppLocation =
   | { kind: 'timesheet' }
   | { kind: 'workload' }
   | { kind: 'weekly-review' }
+  | { kind: 'timeline-overview' }
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
   | { kind: 'task'; projectId: string; taskId: string }
   | { kind: 'settings'; section: SettingsSectionId | null }
@@ -106,6 +112,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'timesheet') return { kind: 'timesheet' }
   if (parts.length === 1 && parts[0] === 'workload') return { kind: 'workload' }
   if (parts.length === 1 && parts[0] === 'weekly-review') return { kind: 'weekly-review' }
+  if (parts.length === 1 && parts[0] === 'timeline') return { kind: 'timeline-overview' }
   if (parts[0] === 'help' && parts.length <= 2) return { kind: 'help', page: parts[1] ?? null }
   if (parts[0] === 'settings' && parts.length <= 2) {
     const section = parts[1] ?? null

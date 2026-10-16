@@ -192,6 +192,7 @@ export function registerHomeHandlers({
   handleIpc(IPC_CHANNELS.GET_WORKLOAD_TASKS, async (_event, raw: unknown) =>
     homeService.getWorkloadTasks(workloadTasksQuery(raw, getProject))
   )
+  handleIpc(IPC_CHANNELS.GET_TIMELINE_OVERVIEW, async () => homeService.getTimelineOverview())
   const myDayChange = <T>(change: () => T): T => {
     const result = change()
     notifyHomeChanged()

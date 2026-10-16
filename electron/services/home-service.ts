@@ -11,6 +11,7 @@ import type {
   NeedsYouEntry,
   PlanMyDayCandidates,
   PlanningPriority,
+  TimelineOverviewProject,
   WatchedProject
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
@@ -22,6 +23,7 @@ import { queryAssignedTasks, queryWorkloadTasks } from './assigned-tasks'
 import { filterable, homeTaskColumns, toHomeTask, type HomeTaskRow } from './home-task-row'
 import { queryLeftOver, queryMyDay } from './my-day-service'
 import { queryChecklistItems } from './home-checklist-items'
+import { queryTimelineOverview } from './timeline-overview'
 
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
@@ -247,6 +249,11 @@ export class HomeService {
   getWorkloadTasks(query: WorkloadTasksQuery): AssignedTask[] {
     if (!isIsoDate(query.through)) throw new Error('through must use YYYY-MM-DD')
     return queryWorkloadTasks(this.deps.db, this.enabledProjects(), query)
+  }
+
+  /** The Timeline across projects (N5.4): milestones and date spans, in one query. */
+  getTimelineOverview(): TimelineOverviewProject[] {
+    return queryTimelineOverview(this.deps.db, this.enabledProjects())
   }
 
   /** Blocked tasks, and, while agents are on, agent questions and reviews waiting. */

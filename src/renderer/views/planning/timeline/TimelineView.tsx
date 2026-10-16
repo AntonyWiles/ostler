@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
-import {
-  formatIsoDate,
-  isoDaysBetween,
-  parseIsoDate,
-  shiftIsoDate,
-  todayIsoDate
-} from '@shared/dates'
+import { isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
 import {
   dependencyConflicts,
-  editTaskDates,
   scheduleTaskOn,
   taskTimelineBar,
-  timelineBarSpan,
   type DependencyConflict,
   type TimelineEdit
 } from '@shared/planning/timeline'
@@ -41,7 +33,6 @@ import {
   type DataTableColumn,
   type DataTableEntry,
   type TimelineArrowSpec,
-  type TimelineBarSpec,
   type TimelineGridHandle,
   type TimelineZoom,
   Tooltip
@@ -57,19 +48,28 @@ import {
 } from '../../../ui/icons'
 import { TaskFilterFields } from '../TaskFilterFields'
 import { CriticalPathPanel } from './CriticalPathPanel'
+import {
+  conflictText,
+  keyboardBarEdit,
+  longDate,
+  milestoneBarLabel,
+  MilestoneDiamond,
+  rescheduleOnTimeline,
+  TaskBar,
+  taskBarLabel,
+  timelineEntryBars,
+  type TimelineEntryBar
+} from './timeline-drawing'
 import { buildTimelineRows, UNSCHEDULED_GROUP, type TimelineRow } from './timeline-rows'
 import {
   TIMELINE_VIEW_SPEC,
   type TimelineGroupBy,
   type TimelineViewSettings
 } from './timeline-settings'
+export { conflictText } from './timeline-drawing'
 import '../TaskToolbar.css'
 import './TimelineView.css'
 import { t } from '@shared/i18n'
-
-/** A bar on the timeline: a task's dates, or a milestone's target date. */
-type TimelineEntryBar = TimelineBarSpec &
-  ({ kind: 'task'; item: PlanningWorkItem } | { kind: 'milestone'; name: string })
 
 const ZOOMS = [
   {
@@ -112,29 +112,6 @@ const GROUPINGS = [
     }
   }
 ]
-
-function longDate(date: string): string {
-  return formatIsoDate(date, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  })
-}
-
-/** Checklist progress from 0 to 1; a done task is full. */
-function progressOf(item: PlanningWorkItem, done: boolean): number {
-  if (done) return 1
-  const total = item.acceptanceCriteria.length
-  if (total === 0) return 0
-  const ticked = item.acceptanceCriteria.filter((text) => item.checkedCriteria.includes(text))
-  return ticked.length / total
-}
-
-/** What a conflict says, in words: the tooltip, the bar's name and the table. */
-export function conflictText(dependencyTitle: string): string {
-  return t('views:timelineView.startsBeforeDue', { dependencyTitle })
-}
 
 /**
  * What Show critical path says about a task, in words: "Critical", how far
@@ -240,39 +217,7 @@ export function TimelineView({
     return entry ? criticalPathWords(entry) : []
   }
 
-  const barsByRow = useMemo(() => {
-    const map = new Map<string, TimelineEntryBar[]>()
-    for (const row of rows) {
-      if (row.kind === 'group') {
-        const date = row.milestone?.targetDate
-        if (date && parseIsoDate(date))
-          map.set(row.id, [
-            {
-              id: `milestone:${row.milestone!.id}`,
-              start: date,
-              end: date,
-              shape: 'milestone',
-              kind: 'milestone',
-              name: row.milestone!.name
-            }
-          ])
-        continue
-      }
-      if (!row.bar) continue
-      const span = timelineBarSpan(row.bar)
-      map.set(row.id, [
-        {
-          id: row.item.id,
-          ...span,
-          shape: row.bar.kind === 'start' ? 'start' : 'bar',
-          editable: true,
-          kind: 'task',
-          item: row.item
-        }
-      ])
-    }
-    return map
-  }, [rows])
+  const barsByRow = useMemo(() => timelineEntryBars(rows), [rows])
   const barsFor = useMemo(() => {
     const empty: TimelineEntryBar[] = []
     return (row: TimelineRow) => barsByRow.get(row.id) ?? empty
@@ -356,166 +301,42 @@ export function TimelineView({
     }
   }, [refocusId, rows])
 
-  const edit = (item: PlanningWorkItem, kind: TimelineEdit, days: number) => {
-    const change = editTaskDates(item, kind, days)
-    if (!change) return
-    void ws.rescheduleWorkItem(item, change)
-  }
+  const edit = (item: PlanningWorkItem, kind: TimelineEdit, days: number) =>
+    void rescheduleOnTimeline(ws.rescheduleWorkItem, item, kind, days)
 
   const onBarKeyDown = (event: KeyboardEvent<SVGGElement>, bar: TimelineEntryBar) => {
-    if (bar.kind !== 'task' || !event.altKey || event.metaKey) return
-    const days = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
-    if (days === 0) return
+    if (bar.kind !== 'task') return
+    const keyEdit = keyboardBarEdit(event)
+    if (!keyEdit) return
     event.preventDefault()
     event.stopPropagation()
-    const kind: TimelineEdit = event.shiftKey ? 'due' : event.ctrlKey ? 'start' : 'move'
     setRefocusId(bar.item.id)
-    edit(bar.item, kind, days)
+    edit(bar.item, keyEdit.kind, keyEdit.days)
   }
 
   const barLabel = (bar: TimelineEntryBar): string => {
-    if (bar.kind === 'milestone')
-      return t('views:timelineView.milestone', { barName: bar.name, longDate: longDate(bar.start) })
-    const item = bar.item
-    const status = ws.projectedStatus(item)
-    const shape = taskTimelineBar(item)!
-    const when =
-      shape.kind === 'start'
-        ? t('views:timelineView.startsNoDueDate', { longDate: longDate(shape.start) })
-        : shape.hasStart
-          ? t('views:timelineView.to', {
-              longDate: longDate(shape.start),
-              longDate2: longDate(shape.end)
-            })
-          : t('views:timelineView.due', { longDate: longDate(shape.end) })
-    const total = item.acceptanceCriteria.length
-    const progress =
-      total > 0 && status !== 'done'
-        ? t('views:timelineView.checklistItemsDone', {
-            round: Math.round(progressOf(item, false) * total),
-            total
-          })
-        : null
-    return [
-      item.title,
-      ws.statusWords.label(status),
-      when,
-      progress,
-      ...slackWords(item),
-      ...conflictWords(item)
-    ]
-      .filter(Boolean)
-      .join(', ')
+    if (bar.kind === 'milestone') return milestoneBarLabel(bar.name, bar.start)
+    const status = ws.projectedStatus(bar.item)
+    return taskBarLabel(bar.item, ws.statusWords.label(status), status, [
+      ...slackWords(bar.item),
+      ...conflictWords(bar.item)
+    ])
   }
 
   const renderBar = (bar: TimelineEntryBar, box: { width: number; height: number }) => {
-    const mid = box.height / 2
-    if (bar.kind === 'milestone') {
-      const size = 7
-      const cx = box.width / 2
-      return (
-        <polygon
-          className="timeline-diamond"
-          points={`${cx},${mid - size} ${cx + size},${mid} ${cx},${mid + size} ${cx - size},${mid}`}
-        >
-          <title>{barLabel(bar)}</title>
-        </polygon>
-      )
-    }
-    const status = ws.projectedStatus(bar.item)
-    const done = status === 'done'
-    const conflict = conflicts.has(bar.item.id)
-    const isCritical = slackById.get(bar.item.id)?.critical === true
+    if (bar.kind === 'milestone') return <MilestoneDiamond box={box} label={barLabel(bar)} />
     // With Show critical path on, the tooltip says how far the task can slip.
     const tooltip = critical && slackById.has(bar.item.id) && <title>{barLabel(bar)}</title>
-    const top = 8
-    const height = box.height - 16
-    if (bar.shape === 'start') {
-      const gradient = `timeline-fade-${bar.item.id}`
-      return (
-        <g
-          className={`timeline-bar timeline-bar--${status}${done ? ' is-done' : ''}${isCritical ? ' is-critical' : ''}`}
-        >
-          {tooltip}
-          <defs>
-            <linearGradient id={gradient}>
-              <stop offset="0" className="timeline-bar__fade-from" />
-              <stop offset="1" className="timeline-bar__fade-to" />
-            </linearGradient>
-          </defs>
-          <rect
-            x={0}
-            y={top}
-            width={box.width * 6}
-            height={height}
-            fill={`url(#${gradient})`}
-            rx={4}
-          />
-          <rect
-            className="timeline-bar__marker"
-            x={0}
-            y={top - 2}
-            width={3}
-            height={height + 4}
-            rx={1}
-          />
-          {isCritical && (
-            <rect
-              className="timeline-bar__critical"
-              x={-2}
-              y={top - 3}
-              width={7}
-              height={height + 6}
-              rx={2}
-            />
-          )}
-        </g>
-      )
-    }
-    const progress = progressOf(bar.item, done)
     return (
-      <g
-        className={[
-          'timeline-bar',
-          `timeline-bar--${status}`,
-          done && 'is-done',
-          conflict && 'has-conflict',
-          isCritical && 'is-critical',
-          ws.selectedWorkItemId === bar.item.id && 'is-active'
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
-        {tooltip}
-        <rect
-          className="timeline-bar__track"
-          x={0}
-          y={top}
-          width={box.width}
-          height={height}
-          rx={4}
-        />
-        {progress > 0 && (
-          <rect
-            className="timeline-bar__progress"
-            x={0}
-            y={top}
-            width={box.width * progress}
-            height={height}
-            rx={4}
-          />
-        )}
-        {isCritical && (
-          <rect
-            className="timeline-bar__critical"
-            x={-2}
-            y={top - 2}
-            width={box.width + 4}
-            height={height + 4}
-            rx={5}
-          />
-        )}
-      </g>
+      <TaskBar
+        bar={bar}
+        box={box}
+        status={ws.projectedStatus(bar.item)}
+        conflict={conflicts.has(bar.item.id)}
+        critical={slackById.get(bar.item.id)?.critical === true}
+        active={ws.selectedWorkItemId === bar.item.id}
+        tooltip={tooltip || undefined}
+      />
     )
   }
 

@@ -427,6 +427,13 @@ export interface PrintRequest {
   output: 'pdf' | 'printer'
 }
 
+/** Print the Timeline across projects (N5.4): the projects shown, or every enabled one. */
+export interface TimelineOverviewPrintRequest {
+  /** The projects the filter shows; null or absent for every enabled project. */
+  projectIds?: string[] | null
+  output: 'pdf' | 'printer'
+}
+
 /** Print my week (N3.1b): Home's Today and Upcoming on one sheet. */
 export interface MyWeekPrintRequest {
   /** The renderer's local date, `YYYY-MM-DD`, as Home asks with. */

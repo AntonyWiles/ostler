@@ -123,6 +123,19 @@ body:has(.print-page),
   background: var(--status-done);
 }
 
+/* The Timeline across projects (N5.4): a milestone's line and its mark. */
+.print-timeline__milestone {
+  padding-inline-start: var(--space-400);
+}
+
+.print-timeline__milestone::before {
+  content: '◆ ';
+}
+
+.print-timeline__bar.is-milestone {
+  background: var(--color-accent);
+}
+
 .print-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

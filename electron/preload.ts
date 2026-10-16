@@ -95,6 +95,8 @@ const api: NexusAPI = {
   printProjectView: (projectId, request) =>
     ipcRenderer.invoke(IPC_CHANNELS.PRINT_PROJECT_VIEW, projectId, request),
   printMyWeek: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_MY_WEEK, request),
+  printTimelineOverview: (request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PRINT_TIMELINE_OVERVIEW, request),
   linkProjectFolder: (id, path) => ipcRenderer.invoke(IPC_CHANNELS.LINK_PROJECT_FOLDER, id, path),
   unlinkProjectFolder: (id) => ipcRenderer.invoke(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, id),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),
@@ -475,6 +477,7 @@ const api: NexusAPI = {
   getAssignedChecklistItems: (query) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_CHECKLIST_ITEMS, query),
   getWorkloadTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_WORKLOAD_TASKS, query),
+  getTimelineOverview: () => ipcRenderer.invoke(IPC_CHANNELS.GET_TIMELINE_OVERVIEW),
   getPlanMyDay: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLAN_MY_DAY, today),
   addToMyDay: (workItemId, placement) =>
     ipcRenderer.invoke(IPC_CHANNELS.ADD_TO_MY_DAY, workItemId, placement),

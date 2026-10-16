@@ -63,3 +63,35 @@ export function parseMyWeekHash(hash: string): MyWeekPrintRoute | null {
   const match = /^\/print\/my-week\?today=(\d{4}-\d{2}-\d{2})$/.exec(hash)
   return match && isIsoDate(match[1]) ? { today: match[1] } : null
 }
+
+/**
+ * The Timeline across projects (N5.4): `/print/timeline-overview`, with
+ * `?projects=<id>,<id>` when the filter shows only some projects.
+ */
+export interface TimelineOverviewPrintRoute {
+  /** The projects shown, or null for every enabled project. */
+  projectIds: string[] | null
+}
+
+export function timelineOverviewHashPath(projectIds: readonly string[] | null): string {
+  if (!projectIds) return '/print/timeline-overview'
+  return `/print/timeline-overview?projects=${projectIds.map(encodeURIComponent).join(',')}`
+}
+
+/** Reads a hash path (without the `#`); null when it is not the Timeline across projects' route. */
+export function parseTimelineOverviewHash(hash: string): TimelineOverviewPrintRoute | null {
+  const match = /^\/print\/timeline-overview(?:\?projects=([^&]*))?$/.exec(hash)
+  if (!match) return null
+  if (match[1] === undefined) return { projectIds: null }
+  const projectIds = match[1]
+    .split(',')
+    .filter(Boolean)
+    .map((id) => {
+      try {
+        return decodeURIComponent(id)
+      } catch {
+        return id
+      }
+    })
+  return { projectIds }
+}

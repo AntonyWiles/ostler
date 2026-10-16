@@ -43,6 +43,20 @@ export interface TimelineBarSpec {
 }
 
 /** An arrow from the end of one bar to the start of another. */
+/**
+ * A span of days marked on the scale (the Timeline across projects' weeks
+ * where milestones meet, N5.4): a button under the dates, named by `label`.
+ */
+export interface TimelineAxisMark {
+  id: string
+  start: string
+  end: string
+  /** The accessible name and tooltip. */
+  label: string
+  /** The short text shown, when it fits. */
+  text: string
+}
+
 export interface TimelineArrowSpec {
   id: string
   from: string
@@ -106,11 +120,17 @@ export interface TimelineGridProps<Row, Bar extends TimelineBarSpec> {
    * striped, and named in the day's title.
    */
   daysOff?: ReadonlyMap<string, string>
+  /** Spans marked on the scale, in a strip under the dates; shown only when given. */
+  axisMarks?: readonly TimelineAxisMark[]
+  /** A mark was pressed; `element` is its button, to anchor a popover to. */
+  onAxisMarkActivate?: (id: string, element: HTMLButtonElement) => void
   className?: string
   ref?: Ref<TimelineGridHandle>
 }
 
-const HEADER_HEIGHT = 48
+const SCALE_HEIGHT = 48
+/** The strip of axis marks under the scale. */
+const MARKS_HEIGHT = 28
 const HANDLE_WIDTH = 6
 /** Pixels a pointer moves before a press becomes a drag. */
 const DRAG_THRESHOLD = 4
@@ -155,9 +175,12 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
   rowHeight = 36,
   labelWidth = 260,
   daysOff,
+  axisMarks,
+  onAxisMarkActivate,
   className,
   ref
 }: TimelineGridProps<Row, Bar>) {
+  const HEADER_HEIGHT = SCALE_HEIGHT + (axisMarks ? MARKS_HEIGHT : 0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const dragRef = useRef<DragState | null>(null)
@@ -432,10 +455,38 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
           style={{ width: labelWidth + width, height: HEADER_HEIGHT + bodyHeight }}
         >
           <div className="ui-timeline__header" style={{ height: HEADER_HEIGHT }}>
+            {axisMarks && (
+              <div
+                className="ui-timeline__marks"
+                style={{ left: labelWidth, width, height: MARKS_HEIGHT }}
+              >
+                {axisMarks.map((mark) => (
+                  <button
+                    key={mark.id}
+                    type="button"
+                    className="ui-timeline__mark"
+                    data-mark-id={mark.id}
+                    aria-label={mark.label}
+                    title={mark.label}
+                    style={{
+                      left: dateToX(mark.start, range.start, zoom),
+                      width: Math.max((isoDaysBetween(mark.start, mark.end) + 1) * unit, 24)
+                    }}
+                    onClick={(event) => onAxisMarkActivate?.(mark.id, event.currentTarget)}
+                  >
+                    <span className="ui-timeline__mark-text">{mark.text}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="ui-timeline__corner" style={{ width: labelWidth }}>
               {labelHeader}
             </div>
-            <div className="ui-timeline__scale" style={{ width }} aria-hidden="true">
+            <div
+              className="ui-timeline__scale"
+              style={{ width, height: SCALE_HEIGHT }}
+              aria-hidden="true"
+            >
               {(['major', 'minor'] as const).map((tier) => (
                 <div key={tier} className={`ui-timeline__tier ui-timeline__tier--${tier}`}>
                   {ticks[tier].map((tick) => (

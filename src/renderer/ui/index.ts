@@ -120,6 +120,7 @@ export {
   type TimelineGridHandle,
   type TimelineBarSpec,
   type TimelineArrowSpec,
+  type TimelineAxisMark,
   type TimelineBarEdit,
   type TimelineBarGeometry
 } from './TimelineGrid'

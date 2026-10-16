@@ -39,6 +39,8 @@ const TimesheetView = lazyNamed(() => import('./views/timesheet/TimesheetView'),
 const WorkloadView = GLOBAL_VIEWS.find((view) => view.id === 'workload')!.element!
 // So is the weekly review's (N1.5).
 const WeeklyReviewView = GLOBAL_VIEWS.find((view) => view.id === 'weekly-review')!.element!
+// And the Timeline across projects' (N5.4).
+const TimelineOverviewView = GLOBAL_VIEWS.find((view) => view.id === 'timeline-overview')!.element!
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
 
 /** A page that loads on first use, with a spinner while it does. */
@@ -132,6 +134,14 @@ export function App() {
                                         element={
                                           <Page>
                                             <WeeklyReviewView />
+                                          </Page>
+                                        }
+                                      />
+                                      <Route
+                                        path="timeline"
+                                        element={
+                                          <Page>
+                                            <TimelineOverviewView />
                                           </Page>
                                         }
                                       />

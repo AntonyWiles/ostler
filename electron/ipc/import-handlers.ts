@@ -11,6 +11,7 @@ import type {
   ImportTarget,
   MyWeekPrintRequest,
   PrintRequest,
+  TimelineOverviewPrintRequest,
   ProjectExportOptions,
   ShareReportOptions,
   TaskCsvExportRequest,
@@ -20,7 +21,12 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
-import { isPrintableView, myWeekHashPath, printHashPath } from '@shared/print-route'
+import {
+  isPrintableView,
+  myWeekHashPath,
+  printHashPath,
+  timelineOverviewHashPath
+} from '@shared/print-route'
 import { formatIsoDate } from '@shared/dates'
 import type { ImportService } from '../services/import-service'
 import type { PlanningService } from '../services/planning-service'
@@ -388,6 +394,38 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     fs.writeFileSync(chosen, pdf)
     return chosen
   })
+
+  // Print the Timeline across projects (N5.4): every row of the projects shown.
+  handleIpc(
+    IPC_CHANNELS.PRINT_TIMELINE_OVERVIEW,
+    async (_event, request: TimelineOverviewPrintRequest) => {
+      if (!request || (request.output !== 'pdf' && request.output !== 'printer'))
+        throw new Error('Choose a printer or a PDF')
+      let projectIds: string[] | null = null
+      if (request.projectIds !== undefined && request.projectIds !== null) {
+        if (!Array.isArray(request.projectIds) || request.projectIds.length > 500)
+          throw new Error('Choose projects')
+        projectIds = request.projectIds.map((id) => {
+          if (typeof id !== 'string') throw new Error('Choose projects')
+          return getProject(id).id
+        })
+      }
+      const hash = timelineOverviewHashPath(projectIds)
+      if (request.output === 'printer') {
+        await renderPrintWindow(hash, printContents)
+        return null
+      }
+      const chosen = await saveTo(
+        t('errors:importHandlers.savePdf'),
+        `${safeFileName(t('errors:importHandlers.timelineOverviewFile'))}.pdf`,
+        [{ name: 'PDF', extensions: ['pdf'] }]
+      )
+      if (!chosen) return null
+      const pdf = await renderPrintWindow(hash, (contents) => pdfOf(contents, app.getLocale()))
+      fs.writeFileSync(chosen, pdf)
+      return chosen
+    }
+  )
 
   handleIpc(IPC_CHANNELS.IMPORT_TEMPLATE_FILE, async () => {
     const choice = await dialog.showOpenDialog(window(), {
