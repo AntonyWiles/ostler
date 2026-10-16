@@ -1,5 +1,15 @@
 import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate } from '../dates'
 import { t } from '../i18n'
+import { DAY_MS, parseRRule, parseWall, wallDate, wallKey } from '../calendar/ics-rrule'
+import {
+  parseOffset,
+  utcToWall,
+  wallToUtc,
+  type IcsObservance,
+  type IcsTimeZone,
+  type ZoneContext
+} from '../calendar/ics-time'
+import { MAX_EVENT_DESCRIPTION, type CalendarEventRecord } from '../nexus-api/calendar-types'
 
 /*
  * Reading a calendar file (N3.2): a small iCalendar (RFC 5545) reader of our
@@ -61,7 +71,7 @@ interface Property {
 }
 
 /** Lines with their folds joined (RFC 5545 §3.1: CRLF then a space or tab continues a line). */
-function unfold(text: string): string[] {
+function unfold(text: string, maxLine = MAX_ICS_LINE_LENGTH): string[] {
   const lines: string[] = []
   for (const raw of text.split(/\r\n|\n|\r/)) {
     if ((raw.startsWith(' ') || raw.startsWith('\t')) && lines.length > 0) {
@@ -69,7 +79,7 @@ function unfold(text: string): string[] {
     } else {
       lines.push(raw)
     }
-    if (lines.length > 0 && lines[lines.length - 1].length > MAX_ICS_LINE_LENGTH)
+    if (lines.length > 0 && lines[lines.length - 1].length > maxLine)
       throw new IcsReadError(t('errors:icsRead.lineTooLong'))
   }
   return lines
@@ -277,4 +287,279 @@ function readEvent(
     return
   }
   events.push(...expandYearly(event, rule, today))
+}
+
+// ─── Reading a whole calendar (N3.3a) ───────────────────────────────────────
+
+/** The biggest calendar file read as a calendar beside tasks, in bytes of text. */
+export const MAX_CALENDAR_BYTES = 25 * 1024 * 1024
+/** The most events one calendar file may hold. */
+export const MAX_CALENDAR_EVENTS = 50_000
+/** The longest unfolded line read in a calendar (a long description). */
+const MAX_CALENDAR_LINE_LENGTH = 100_000
+const MAX_TITLE = 200
+const MAX_LOCATION = 200
+const MAX_TIME_ZONES = 200
+
+/** An event read from a calendar file, before it belongs to a calendar. */
+export type IcsCalendarEvent = Omit<CalendarEventRecord, 'id' | 'calendarId'>
+
+export interface IcsCalendarRead {
+  events: IcsCalendarEvent[]
+  timeZones: IcsTimeZone[]
+  /** Events kept, events left out (no date, cancelled), repeats shown once. */
+  readCount: number
+  skippedCount: number
+  shownOnceCount: number
+}
+
+interface Component {
+  name: string
+  properties: Property[]
+  children: Component[]
+}
+
+/** TEXT unescaped, keeping line breaks (a description). */
+function unescapeLongText(value: string, max: number): string {
+  const text = value
+    .replace(/\\[nN]/g, '\n')
+    .replace(/\\([\\;,])/g, '$1')
+    .replace(/\r/g, '')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return [...text].slice(0, max).join('')
+}
+
+function oneLine(value: string, max: number): string {
+  return [...unescapeLongText(value, max * 2).replace(/\s+/g, ' ')].slice(0, max).join('')
+}
+
+/** The file's components, as a tree; counts events as it goes. */
+function components(lines: string[]): Component {
+  const root: Component = { name: 'ROOT', properties: [], children: [] }
+  const stack: Component[] = [root]
+  let events = 0
+  for (const line of lines) {
+    const upper = line.trim().toUpperCase()
+    if (upper.startsWith('BEGIN:')) {
+      const name = upper.slice(6)
+      if (name === 'VEVENT' && ++events > MAX_CALENDAR_EVENTS)
+        throw new IcsReadError(t('errors:icsRead.tooManyCalendarEvents'))
+      if (stack.length > 8) throw new IcsReadError(t('errors:icsRead.notCalendar'))
+      const child: Component = { name, properties: [], children: [] }
+      stack[stack.length - 1].children.push(child)
+      stack.push(child)
+      continue
+    }
+    if (upper.startsWith('END:')) {
+      if (stack.length > 1) stack.pop()
+      continue
+    }
+    const property = parseLine(line)
+    if (property && stack.length > 1) stack[stack.length - 1].properties.push(property)
+  }
+  if (stack.length > 1) throw new IcsReadError(t('errors:icsRead.unfinished'))
+  return root
+}
+
+function readTimeZone(component: Component): IcsTimeZone | null {
+  const id = component.properties.find((property) => property.name === 'TZID')?.value.trim()
+  if (!id) return null
+  const observances: IcsObservance[] = []
+  for (const part of component.children) {
+    if (part.name !== 'STANDARD' && part.name !== 'DAYLIGHT') continue
+    const find = (name: string) => part.properties.find((property) => property.name === name)
+    const offsetFrom = parseOffset(find('TZOFFSETFROM')?.value ?? '')
+    const offsetTo = parseOffset(find('TZOFFSETTO')?.value ?? '')
+    const start = parseWall(find('DTSTART')?.value ?? '')
+    if (offsetFrom === null || offsetTo === null || !start) continue
+    const rdates = part.properties
+      .filter((property) => property.name === 'RDATE')
+      .flatMap((property) => property.value.split(','))
+      .map((value) => parseWall(value))
+      .filter((value): value is NonNullable<typeof value> => value !== null)
+      .slice(0, 400)
+      .map((value) => wallKey(value.wall))
+    observances.push({
+      offsetFrom,
+      offsetTo,
+      start: wallKey(start.wall),
+      rrule: find('RRULE')?.value.trim() ?? null,
+      rdates
+    })
+  }
+  return observances.length > 0
+    ? { id: id.slice(0, 255), observances: observances.slice(0, 50) }
+    : null
+}
+
+/** An iCalendar DURATION (`P1D`, `PT1H30M`, `P2W`) in milliseconds, or null. */
+function durationMs(value: string): number | null {
+  const match = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
+    value.trim().toUpperCase()
+  )
+  if (!match) return null
+  const [, sign, w, d, h, m, s] = match
+  const total =
+    Number(w ?? 0) * 7 * DAY_MS +
+    Number(d ?? 0) * DAY_MS +
+    Number(h ?? 0) * 3_600_000 +
+    Number(m ?? 0) * 60_000 +
+    Number(s ?? 0) * 1000
+  return sign === '-' ? null : total
+}
+
+interface WallValue {
+  wall: number
+  utc: boolean
+  dateOnly: boolean
+  zone: string | null
+}
+
+function wallValue(property: Property | undefined): WallValue | null {
+  if (!property) return null
+  const parsed = parseWall(property.value)
+  if (!parsed) return null
+  const dateOnly = parsed.dateOnly || property.params.VALUE?.toUpperCase() === 'DATE'
+  return {
+    ...parsed,
+    dateOnly,
+    zone: parsed.utc ? 'UTC' : (property.params.TZID?.trim().slice(0, 255) ?? null)
+  }
+}
+
+/** A wall time written in one zone, as a key in another (the series' own). */
+function keyIn(
+  value: WallValue,
+  zone: string | null,
+  allDay: boolean,
+  context: ZoneContext
+): string {
+  if (allDay || value.dateOnly) return wallDate(value.wall)
+  if (value.zone === zone) return wallKey(value.wall)
+  return wallKey(utcToWall(wallToUtc(value.wall, value.zone, context), zone, context))
+}
+
+/**
+ * Reads a calendar file's events for showing beside tasks: timed and all-day
+ * events, their time zones (an IANA name, or the file's own VTIMEZONE), their
+ * repeat rules (expanded later by `expand-events.ts`), EXDATEs and overrides
+ * by RECURRENCE-ID. Cancelled events are left out; a cancelled override is
+ * kept so it hides its occurrence. A repeat whose rule uses anything this
+ * reader does not follow, or that has RDATEs, is kept as one event and
+ * counted in `shownOnceCount`. `timeZone` is the person's IANA zone, for
+ * floating times. Throws `IcsReadError` for a file that is too big, has
+ * too many events or long lines, or is not a calendar at all. Nothing in the
+ * file is followed: a URL or an attachment is only text.
+ */
+export function readIcsCalendar(text: string, options: { timeZone: string }): IcsCalendarRead {
+  if (typeof text !== 'string') throw new IcsReadError(t('errors:icsRead.notCalendar'))
+  if (text.length > MAX_CALENDAR_BYTES) throw new IcsReadError(t('errors:icsRead.calendarTooBig'))
+  const lines = unfold(text.replace(/^﻿/, ''), MAX_CALENDAR_LINE_LENGTH)
+  const root = components(lines)
+  const calendars = root.children.filter((component) => component.name === 'VCALENDAR')
+  if (calendars.length === 0) throw new IcsReadError(t('errors:icsRead.notCalendar'))
+
+  const zones = new Map<string, IcsTimeZone>()
+  for (const calendar of calendars)
+    for (const component of calendar.children)
+      if (component.name === 'VTIMEZONE' && zones.size < MAX_TIME_ZONES) {
+        const zone = readTimeZone(component)
+        if (zone) zones.set(zone.id, zone)
+      }
+  const context: ZoneContext = { zones, local: options.timeZone }
+
+  const events: IcsCalendarEvent[] = []
+  const recurrenceValues = new Map<IcsCalendarEvent, WallValue>()
+  let skippedCount = 0
+  let shownOnceCount = 0
+  for (const calendar of calendars) {
+    for (const component of calendar.children) {
+      if (component.name !== 'VEVENT') continue
+      const all = component.properties
+      const find = (name: string) => all.find((property) => property.name === name)
+      const start = wallValue(find('DTSTART'))
+      if (!start) {
+        skippedCount++
+        continue
+      }
+      const recurrence = wallValue(find('RECURRENCE-ID'))
+      const cancelled = find('STATUS')?.value.trim().toUpperCase() === 'CANCELLED'
+      if (cancelled && !recurrence) {
+        skippedCount++
+        continue
+      }
+      const allDay = start.dateOnly
+      const zone = allDay ? null : start.zone
+      let end = start.wall + (allDay ? DAY_MS : 0)
+      const dtend = wallValue(find('DTEND'))
+      const durationProperty = find('DURATION')
+      const duration = durationProperty ? durationMs(durationProperty.value) : null
+      if (dtend) {
+        const endWall =
+          dtend.zone === zone || allDay
+            ? dtend.wall
+            : utcToWall(wallToUtc(dtend.wall, dtend.zone, context), zone, context)
+        if (endWall > start.wall) end = allDay ? Math.floor(endWall / DAY_MS) * DAY_MS : endWall
+      } else if (duration !== null && duration > 0) {
+        end = start.wall + duration
+      }
+      if (allDay && end <= start.wall) end = start.wall + DAY_MS
+      let rrule = find('RRULE')?.value.trim() ?? null
+      const hasRdate = !!find('RDATE')
+      if (rrule && (hasRdate || !parseRRule(rrule))) {
+        shownOnceCount++
+        rrule = null
+      } else if (!rrule && hasRdate) {
+        shownOnceCount++
+      }
+      const exdates = rrule
+        ? all
+            .filter((property) => property.name === 'EXDATE')
+            .flatMap((property) =>
+              property.value.split(',').map((value) => wallValue({ ...property, value }))
+            )
+            .filter((value): value is WallValue => value !== null)
+            .slice(0, 5000)
+            .map((value) => keyIn(value, zone, allDay, context))
+        : []
+      const summary = find('SUMMARY')
+      const event: IcsCalendarEvent = {
+        uid: find('UID')?.value.trim().slice(0, 255) || null,
+        recurrenceId: null,
+        title: (summary && oneLine(summary.value, MAX_TITLE)) || t('errors:icsRead.untitled'),
+        location: oneLine(find('LOCATION')?.value ?? '', MAX_LOCATION),
+        description: unescapeLongText(find('DESCRIPTION')?.value ?? '', MAX_EVENT_DESCRIPTION),
+        start: allDay ? wallDate(start.wall) : wallKey(start.wall),
+        end: allDay ? wallDate(end) : wallKey(end),
+        allDay,
+        timeZone: zone,
+        rrule,
+        exdates,
+        cancelled
+      }
+      if (recurrence) recurrenceValues.set(event, recurrence)
+      events.push(event)
+    }
+  }
+
+  // An override names its occurrence in its own zone: key it in its series' zone.
+  const masters = new Map<string, IcsCalendarEvent>()
+  for (const event of events)
+    if (event.uid && !recurrenceValues.has(event)) masters.set(event.uid, event)
+  for (const [event, value] of recurrenceValues) {
+    const master = event.uid ? masters.get(event.uid) : undefined
+    event.recurrenceId = master
+      ? keyIn(value, master.timeZone, master.allDay, context)
+      : keyIn(value, event.timeZone, event.allDay, context)
+  }
+
+  return {
+    events,
+    timeZones: [...zones.values()],
+    readCount: events.filter((event) => !event.cancelled).length,
+    skippedCount,
+    shownOnceCount
+  }
 }

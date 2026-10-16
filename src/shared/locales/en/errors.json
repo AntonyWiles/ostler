@@ -266,7 +266,9 @@
     "lineTooLong": "This calendar file has a line too long to read. It may not be a calendar file.",
     "notCalendar": "This is not a calendar file. Choose an .ics file, such as one saved from Outlook, Google Calendar or gov.uk.",
     "unfinished": "This calendar file ends in the middle of an event. It may be cut short: save it again and try once more.",
-    "untitled": "Untitled"
+    "untitled": "Untitled",
+    "calendarTooBig": "This calendar file is too big. A calendar file can be at most 25 MB.",
+    "tooManyCalendarEvents": "This calendar file has more than 50,000 events, which is more than Nexus reads from one file."
   },
   "daysOffHandlers": {
     "chooseFile": "Import a holiday calendar",
