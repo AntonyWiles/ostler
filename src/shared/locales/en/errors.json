@@ -406,7 +406,9 @@
     "reminderNeedsTime": "A reminder needs a time",
     "chooseTimeFuture": "Choose a time in the future",
     "chooseTimeWithinTen": "Choose a time within ten years",
-    "finishedArchivedDeletedTask": "A finished, archived or deleted task cannot have reminders"
+    "finishedArchivedDeletedTask": "A finished, archived or deleted task cannot have reminders",
+    "chooseInterval": "Keep reminding every 5, 15, 30 or 60 minutes",
+    "doesNotKeepReminding": "This reminder does not keep reminding"
   },
   "gitWorktree": {
     "sessionBranchHasCommitted": "The session branch has committed changes ready to merge.",

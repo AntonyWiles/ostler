@@ -142,6 +142,7 @@ import type { ReportService } from './report-service'
 import type { ProjectAiSettingsService } from './project-ai-settings'
 import { EventWaitLimitError, parseEventQuery, type AgentEventStream } from './agent-events'
 import { GuidanceRefusal } from './harness/guidance'
+import { reminderOptions } from './planning-reminders'
 
 /**
  * One route of the automation API. This table is the API's one description:
@@ -1237,17 +1238,26 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/reminders',
     description:
-      'A task’s reminders still to come, soonest first. kind is due (planned from the due date by the reminder setting in Settings › Notifications, and kept in step with it) or custom. Reminders fire as Windows notifications and Inbox items, and only while Nexus is running.',
-    response: '{ ok: true, value: Array<{ id, workItemId, remindAt (ms), kind, deliveredAt }> }'
+      'A task’s reminders still to come, soonest first, then any delivered reminder that keeps reminding and has not stopped. kind is due (planned from the due date by the reminder setting in Settings › Notifications, and kept in step with it) or custom. Reminders fire as Windows notifications and Inbox items, and only while Nexus is running.',
+    response:
+      '{ ok: true, value: Array<{ id, workItemId, remindAt (ms), kind, deliveredAt, keepReminding, intervalMinutes, lastNudgedAt, stoppedAt }> }'
   },
   {
     method: 'POST',
     path: '/work-items/:workItemId/reminders',
     description:
-      'Add a custom reminder ("Remind me…"). remindAt is an ISO date and time with its offset, or milliseconds since 1970, and must be in the future. A done, archived or deleted task has no reminders; marking a task done cancels its reminders.',
-    request: 'JSON body: { remindAt: string | number }.',
+      'Add a custom reminder ("Remind me…"). remindAt is an ISO date and time with its offset, or milliseconds since 1970, and must be in the future. With keepReminding: true the notification comes back every intervalMinutes (5, 15, 30 or 60; the Settings › Notifications default when left out) after it fires, outside quiet hours, until the task is finished, the reminder is snoozed or stopped, or local midnight on the day it fired (the Inbox then says Missed). A done, archived or deleted task has no reminders; marking a task done cancels its reminders.',
+    request:
+      'JSON body: { remindAt: string | number, keepReminding?: boolean, intervalMinutes?: number }.',
     response: '{ ok: true, value: PlanningReminder }',
-    exampleBody: { remindAt: '2026-10-14T09:00:00+13:00' }
+    exampleBody: { remindAt: '2026-10-14T09:00:00+13:00', keepReminding: true, intervalMinutes: 15 }
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/reminders/:reminderId/stop',
+    description:
+      'Stop reminding: a reminder that keeps reminding does not come back. Its Inbox item stays. A reminder that does not keep reminding is refused.',
+    response: '{ ok: true, value: PlanningReminder }'
   },
   {
     method: 'DELETE',
@@ -2984,7 +2994,9 @@ export class AutomationHttpServer {
   ): void {
     const planning = this.planning!
     const [, , , id, action, extra] = parts
-    if (parts.length > 6) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const stopRoute = parts.length === 7 && action === 'reminders' && parts[6] === 'stop'
+    if (parts.length > 6 && !stopRoute)
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     if (planning.getWorkItem(id).projectId !== project.id)
       throw new Refusal('Planning work item belongs to another project')
     let value: unknown
@@ -3008,8 +3020,10 @@ export class AutomationHttpServer {
       const remindAt = typeof at === 'string' ? Date.parse(at) : at
       if (typeof remindAt !== 'number' || !Number.isFinite(remindAt))
         throw new Refusal('remindAt must be an ISO date and time, or milliseconds since 1970')
-      value = planning.addReminder(id, Math.round(remindAt))
-    } else if (action === 'reminders' && extra && req.method === 'DELETE') {
+      value = planning.addReminder(id, Math.round(remindAt), reminderOptions(body))
+    } else if (stopRoute && req.method === 'POST') {
+      value = planning.stopReminder(id, extra)
+    } else if (action === 'reminders' && extra && !stopRoute && req.method === 'DELETE') {
       planning.deleteReminder(id, extra)
       value = { id: extra, deleted: true }
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })

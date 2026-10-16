@@ -65,6 +65,34 @@ export function inQuietHours(
   return start < end ? minute >= start && minute < end : minute >= start || minute < end
 }
 
+/**
+ * The first instant at or after `at` outside quiet hours: `at` itself, or
+ * the moment quiet hours end (N1.7: a held nudge comes then).
+ */
+export function quietHoursEndAfter(
+  at: number,
+  settings: Pick<NotificationSettings, 'quietHoursEnabled' | 'quietHoursStart' | 'quietHoursEnd'>
+): number {
+  const moment = new Date(at)
+  if (!inQuietHours(moment, settings)) return at
+  const day = toIsoDate(moment)
+  const end = localInstant(day, settings.quietHoursEnd)
+  return end > at ? end : localInstant(shiftIsoDate(day, 1), settings.quietHoursEnd)
+}
+
+/** Local midnight at the end of the day `at` falls on. */
+export function nextLocalMidnight(at: number): number {
+  const moment = new Date(at)
+  return new Date(moment.getFullYear(), moment.getMonth(), moment.getDate() + 1).getTime()
+}
+
+/** How often a reminder that keeps reminding may come back, in minutes (N1.7). */
+export const KEEP_REMINDING_MINUTES = [5, 15, 30, 60] as const
+
+export function isKeepRemindingMinutes(value: unknown): value is number {
+  return KEEP_REMINDING_MINUTES.includes(value as (typeof KEEP_REMINDING_MINUTES)[number])
+}
+
 /** A weekday as the weekly review reminder stores it: 0 for Sunday to 6 for Saturday. */
 export function isWeekday(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 6
@@ -109,6 +137,9 @@ export function normalizeNotificationSettings(value: NotificationSettings): Noti
     weeklyReviewDay: isWeekday(value.weeklyReviewDay) ? value.weeklyReviewDay : null,
     weeklyReviewTime: isClockTime(value.weeklyReviewTime)
       ? value.weeklyReviewTime
-      : defaults.weeklyReviewTime
+      : defaults.weeklyReviewTime,
+    keepRemindingMinutes: isKeepRemindingMinutes(value.keepRemindingMinutes)
+      ? value.keepRemindingMinutes
+      : defaults.keepRemindingMinutes
   }
 }

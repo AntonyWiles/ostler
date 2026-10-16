@@ -182,7 +182,8 @@ import type {
   WeeklyReviewRecord,
   PlanningRecurrence,
   PlanningRecurrenceInput,
-  PlanningReminder
+  PlanningReminder,
+  PlanningReminderOptions
 } from './home-types'
 import type { Briefing, BriefingWriteUp } from './briefing-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
@@ -532,6 +533,7 @@ export const IPC_CHANNELS = {
   GET_PLANNING_REMINDERS: 'nexus:get-planning-reminders',
   ADD_PLANNING_REMINDER: 'nexus:add-planning-reminder',
   DELETE_PLANNING_REMINDER: 'nexus:delete-planning-reminder',
+  STOP_PLANNING_REMINDER: 'nexus:stop-planning-reminder',
   GET_PLANNING_DECISIONS: 'nexus:get-planning-decisions',
   CREATE_PLANNING_DECISION: 'nexus:create-planning-decision',
   UPDATE_PLANNING_DECISION: 'nexus:update-planning-decision',
@@ -1434,11 +1436,17 @@ export interface NexusAPI {
     workItemId: string,
     input: PlanningRecurrenceInput | null
   ): Promise<Result<PlanningRecurrence | null>>
-  /** A task's reminders still to come. */
+  /** A task's reminders still to come, and any that keeps reminding now (N1.7). */
   getPlanningReminders(workItemId: string): Promise<Result<PlanningReminder[]>>
-  /** "Remind me…": `remindAt` is the instant in ms. */
-  addPlanningReminder(workItemId: string, remindAt: number): Promise<Result<PlanningReminder>>
+  /** "Remind me…": `remindAt` is the instant in ms; it may keep reminding (N1.7). */
+  addPlanningReminder(
+    workItemId: string,
+    remindAt: number,
+    options?: PlanningReminderOptions
+  ): Promise<Result<PlanningReminder>>
   deletePlanningReminder(workItemId: string, reminderId: string): Promise<Result<void>>
+  /** Stop reminding (N1.7): a reminder that keeps reminding stops coming back. */
+  stopPlanningReminder(workItemId: string, reminderId: string): Promise<Result<PlanningReminder>>
   getPlanningDecisions(projectId: string): Promise<Result<PlanningDecision[]>>
   createPlanningDecision(
     projectId: string,

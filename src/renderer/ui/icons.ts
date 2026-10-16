@@ -32,6 +32,7 @@ export {
   Rocket,
   ArrowDownToLine,
   Bell,
+  BellOff,
   CheckCheck,
   Mail,
   MailOpen,

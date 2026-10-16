@@ -633,6 +633,11 @@
     "noReminders": "No reminders.",
     "dueDateReminder": "Due-date reminder",
     "reminder": "Your reminder",
+    "keepsRemindingEvery": "Your reminder, keeps reminding every {{count}} minutes",
+    "keepRemindingMe": "Keep reminding me",
+    "keepRemindingHint": "The notification comes back until you finish the task, snooze it or stop it, and never after midnight.",
+    "every": "Every",
+    "minutes": "{{count}} minutes",
     "until": "{{head}}, until {{until}}",
     "n1MoreTime": "{{head}}, 1 more time",
     "moreTimes2": "{{head}}, {{remaining}} more times",
@@ -1587,6 +1592,19 @@
     "optionWithStatus": "{{name}} ({{status}})",
     "field": "Iteration",
     "laneNoneSubtitle": "Tasks not in any iteration"
+  },
+  "keepReminding": {
+    "bar": "Reminder: {{time}}, keeps reminding",
+    "snooze": "Snooze",
+    "forAnHour": "For an hour",
+    "tomorrowAt": "Tomorrow at {{time}}",
+    "done": "Done",
+    "stop": "Stop reminding",
+    "snoozedHour": "Snoozed for an hour",
+    "snoozedTomorrow": "Snoozed until tomorrow at {{time}}",
+    "stopped": "It won’t remind you again",
+    "couldntSnooze": "Couldn’t snooze the reminder",
+    "couldntStop": "Couldn’t stop the reminder"
   },
   "wontDo": {
     "menu": "Won’t do…",

@@ -44,7 +44,12 @@ import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeAreaName, normalizeAreas, type ProjectArea } from '@shared/project-areas'
 import { normalizeProjectIcon } from '@shared/project-icons'
-import { isClockTime, isWeekday, normalizeNotificationSettings } from '@shared/reminder-settings'
+import {
+  isClockTime,
+  isKeepRemindingMinutes,
+  isWeekday,
+  normalizeNotificationSettings
+} from '@shared/reminder-settings'
 import { normalizeZoomLevel } from '@shared/zoom'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
@@ -477,6 +482,20 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         : {}
       if (!isWeekday(notifications.weeklyReviewDay)) notifications.weeklyReviewDay = null
       if (!isClockTime(notifications.weeklyReviewTime)) notifications.weeklyReviewTime = '16:00'
+      config.notifications = notifications
+    }
+  },
+  {
+    // Keep reminding (N1.7, N15): a reminder that keeps reminding comes back
+    // every 15 minutes unless the person chooses otherwise.
+    version: 25,
+    name: 'keep-reminding-interval',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (!isKeepRemindingMinutes(notifications.keepRemindingMinutes))
+        notifications.keepRemindingMinutes = 15
       config.notifications = notifications
     }
   }

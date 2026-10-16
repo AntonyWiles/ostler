@@ -274,6 +274,13 @@ describe('Home and the Inbox (P5.6)', () => {
     expect(snoozeUntil('hour', now)).toBe(new Date(2026, 9, 7, 17, 30).getTime())
     expect(snoozeUntil('tomorrow', now)).toBe(new Date(2026, 9, 8, 9, 0).getTime())
   })
+
+  it('snoozes a reminder that keeps reminding until tomorrow at its own time (N1.7)', () => {
+    const now = new Date(2026, 9, 7, 16, 30)
+    const remindAt = new Date(2026, 9, 7, 10, 45).getTime()
+    expect(snoozeUntil('tomorrow', now, remindAt)).toBe(new Date(2026, 9, 8, 10, 45).getTime())
+    expect(snoozeUntil('hour', now, remindAt)).toBe(new Date(2026, 9, 7, 17, 30).getTime())
+  })
 })
 
 describe('the notification gate', () => {

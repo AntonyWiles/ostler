@@ -605,3 +605,11 @@ button.task-library-list__open:hover .task-library-list__title {
 .task-reminders__row > :last-child:is(button) {
   margin-inline-start: auto;
 }
+
+/* The keep-reminding bar's actions (N1.7). */
+.task-drawer__nudge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-200);
+  margin-top: var(--space-200);
+}

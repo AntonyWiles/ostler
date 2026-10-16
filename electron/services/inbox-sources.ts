@@ -3,6 +3,7 @@ import type { AgentUsageStatus, InboxItem, WatchedProject } from '@shared/nexus-
 import { shiftIsoDate, toIsoDate } from '@shared/dates'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
+import { reminderMissed } from './planning-reminders'
 import { t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 import { agentLimitMessage, limitPeriods, reachedLimit } from '@shared/agent-run-history'
@@ -37,7 +38,7 @@ export function reminderSource(
     const rows = db
       .prepare(
         `SELECT reminder.id, reminder.project_id, reminder.work_item_id, reminder.delivered_at,
-                item.title, item.target_date
+                reminder.keep_reminding, reminder.stopped_at, item.title, item.target_date
          FROM reminders reminder
          JOIN planning_work_items item ON item.id = reminder.work_item_id
          WHERE reminder.delivered_at IS NOT NULL AND reminder.dismissed_at IS NULL
@@ -49,18 +50,35 @@ export function reminderSource(
       project_id: string
       work_item_id: string
       delivered_at: number
+      keep_reminding: number
+      stopped_at: number | null
       title: string
       target_date: string | null
     }[]
-    return rows.map((row): InboxItem => ({
-      key: `reminder:${row.id}`,
-      kind: 'reminder',
-      title: row.title,
-      body: reminderText(row.target_date, row.delivered_at, names.get(row.project_id) ?? ''),
-      projectId: row.project_id,
-      taskId: row.work_item_id,
-      createdAt: row.delivered_at
-    }))
+    return rows.map((row): InboxItem => {
+      const projectName = names.get(row.project_id) ?? ''
+      const keep = row.keep_reminding === 1
+      const nudging = keep && row.stopped_at === null
+      const missed = reminderMissed({
+        keepReminding: keep,
+        deliveredAt: row.delivered_at,
+        stoppedAt: row.stopped_at
+      })
+      return {
+        key: `reminder:${row.id}`,
+        kind: 'reminder',
+        title: row.title,
+        body: missed
+          ? t('desktop:inboxSources.missed', { projectName })
+          : nudging
+            ? t('desktop:inboxSources.keepsReminding', { projectName })
+            : reminderText(row.target_date, row.delivered_at, projectName),
+        projectId: row.project_id,
+        taskId: row.work_item_id,
+        createdAt: row.delivered_at,
+        ...(nudging ? { nudging: true } : {})
+      }
+    })
   }
 }
 

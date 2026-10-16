@@ -42,6 +42,7 @@ import type {
   PlanningRecurrence,
   PlanningRecurrenceInput,
   PlanningReminder,
+  PlanningReminderOptions,
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   PlanningFieldDeletion,
@@ -2520,17 +2521,34 @@ export class PlanningService {
     return next
   }
 
-  /** A task's reminders still to come. */
+  /** A task's reminders still to come, then any that keeps reminding now (N1.7). */
   listReminders(workItemId: string): PlanningReminder[] {
     return this.reminders.pendingForTask(this.getWorkItem(workItemId).id)
   }
 
-  /** "Remind me…" at a chosen instant (ms). */
-  addReminder(workItemId: string, remindAt: number): PlanningReminder {
+  /** "Remind me…" at a chosen instant (ms); it may keep reminding (N1.7). */
+  addReminder(
+    workItemId: string,
+    remindAt: number,
+    options: PlanningReminderOptions = {}
+  ): PlanningReminder {
     const item = this.getWorkItem(workItemId)
-    const reminder = this.reminders.addCustom(item, remindAt, Date.now())
+    const reminder = this.reminders.addCustom(item, remindAt, Date.now(), options)
     this.changed(item.projectId)
     return reminder
+  }
+
+  /** Stop reminding (N1.7): the reminder stays in the Inbox and does not come back. */
+  stopReminder(workItemId: string, reminderId: string): PlanningReminder {
+    const item = this.getWorkItem(workItemId)
+    const reminder = this.reminders.get(reminderId)
+    if (!reminder || reminder.workItemId !== item.id)
+      throw new Refusal(t('errors:planningService.reminderNotFound'))
+    if (!reminder.keepReminding)
+      throw new Refusal(t('errors:planningReminders.doesNotKeepReminding'))
+    const stopped = this.reminders.stop(reminderId, Date.now())
+    this.changed(item.projectId)
+    return stopped
   }
 
   deleteReminder(workItemId: string, reminderId: string): void {

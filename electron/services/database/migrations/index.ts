@@ -27,6 +27,7 @@ import { showFromAndSomeday } from './0020-show-from-and-someday'
 import { taskTemplates } from './0021-task-templates'
 import { myDay } from './0022-my-day'
 import { weeklyReviews } from './0023-weekly-reviews'
+import { keepReminding } from './0024-keep-reminding'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -55,7 +56,8 @@ export const MIGRATIONS: readonly Migration[] = [
   showFromAndSomeday,
   taskTemplates,
   myDay,
-  weeklyReviews
+  weeklyReviews,
+  keepReminding
 ]
 
 /** The schema version this build writes. */

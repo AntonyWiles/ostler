@@ -1,5 +1,5 @@
 import type { DueReminderMode } from '@shared/nexus-api'
-import { isClockTime } from '@shared/reminder-settings'
+import { isClockTime, KEEP_REMINDING_MINUTES } from '@shared/reminder-settings'
 import { formatIsoDate, shiftIsoDate } from '@shared/dates'
 import { Select, Switch, TextField } from '../../../ui'
 import { useFeatures } from '../../../navigation/features'
@@ -132,6 +132,20 @@ function RemindersGroup() {
         value={notifications.weeklyReviewTime}
         disabled={notifications.weeklyReviewDay === null}
         onCommit={(weeklyReviewTime) => void saveConfig({ notifications: { weeklyReviewTime } })}
+      />
+      <Select
+        label={t('settings:notificationsSection.keepRemindingEvery')}
+        hint={t('settings:notificationsSection.keepRemindingHint')}
+        value={String(notifications.keepRemindingMinutes)}
+        onChange={(event) =>
+          void saveConfig({
+            notifications: { keepRemindingMinutes: Number(event.target.value) }
+          })
+        }
+        options={KEEP_REMINDING_MINUTES.map((minutes) => ({
+          value: String(minutes),
+          label: t('settings:notificationsSection.minutes', { count: minutes })
+        }))}
       />
       <Switch
         label={t('settings:notificationsSection.quietHours')}
