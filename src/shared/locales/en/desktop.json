@@ -116,6 +116,7 @@
     "missed": "Missed · {{projectName}}",
     "keepsReminding": "Keeps reminding · {{projectName}}",
     "agentHasQuestion": "An agent has a question · {{projectName}}",
+    "planWaiting": "A plan is waiting for your approval · {{projectName}}",
     "runState": "{{state}} · {{projectName}}",
     "from": "From {{file_name}}",
     "imported_one": "Imported {{count}} task into {{project}}",

@@ -191,6 +191,7 @@
   },
   "inboxView": {
     "round": "Round started",
+    "plan": "Plan to approve",
     "inbox": "Inbox",
     "everythingRead": "Everything is read.",
     "unread": "{{unreadCount}} unread",
@@ -685,6 +686,7 @@
   "needsYouList": {
     "blockedTask": "Blocked task",
     "agentQuestion": "Agent question",
+    "planToApprove": "Plan to approve",
     "needs": "Needs you"
   },
   "useOpenSampleProject": {

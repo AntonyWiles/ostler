@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
@@ -10,6 +10,13 @@ import { generateNexusAgentInstructionsMd } from '../../electron/services/openco
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { PLAN_FIRST_AVAILABLE } from '../../src/shared/plan-first'
 import { createMigratedDatabase } from '../helpers/database'
+
+// N9.3b turned plans on; this file keeps checking the hidden state the
+// constant still guards, so it turns the constant off.
+vi.mock('../../src/shared/plan-first', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/shared/plan-first')>()),
+  PLAN_FIRST_AVAILABLE: false
+}))
 
 /**
  * Plan first (N9.3a) as it ships until N9.3b: hidden. Nothing tells agents

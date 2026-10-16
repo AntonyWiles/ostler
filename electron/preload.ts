@@ -158,6 +158,14 @@ const api: NexusAPI = {
   getHarnessReport: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_HARNESS_REPORT, projectId),
   answerHarnessQuestion: (projectId, questionId, answer) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_ANSWER_QUESTION, projectId, questionId, answer),
+  getHarnessSessionPlan: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_GET_SESSION_PLAN, projectId, sessionId),
+  approveHarnessPlan: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_APPROVE_PLAN, projectId, sessionId),
+  requestHarnessPlanChanges: (projectId, sessionId, note) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HARNESS_REQUEST_PLAN_CHANGES, projectId, sessionId, note),
+  listWorkItemPlans: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_WORK_ITEM_PLANS, workItemId),
   sendHarnessGuidance: (projectId, sessionId, text) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_SEND_GUIDANCE, projectId, sessionId, text),
   generateAutomationToken: (projectId) =>

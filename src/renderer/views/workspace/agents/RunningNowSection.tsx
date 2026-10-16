@@ -88,6 +88,9 @@ export function RunningNowSection({
                     session.workspace.baseBranch !== folderVersion && (
                       <small>{t('agents:runningNowSection.versionSwitched')}</small>
                     )}
+                  {session.plan?.status === 'pending' && (
+                    <small>{t('agents:planFirst.runWaits')}</small>
+                  )}
                   <small>
                     {session.statusNote
                       ? t('agents:runningNowSection.lastActivityNote', {

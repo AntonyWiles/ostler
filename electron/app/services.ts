@@ -95,6 +95,7 @@ import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-upd
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
+import { TaskPlansService } from '../services/task-plans-service'
 import { RescheduleService } from '../services/reschedule-service'
 import { MyDayService } from '../services/my-day-service'
 import { TimeBlockService } from '../services/time-block-service'
@@ -178,6 +179,7 @@ let automationHttpServer!: AutomationHttpServer
 /** Both APIs' GET /events (D41): one stream, in memory. */
 let agentEvents!: AgentEventStream
 let runGuidance!: RunGuidanceService
+let taskPlans!: TaskPlansService
 let planningService!: PlanningService
 let peopleService!: PeopleService
 let daysOffService!: DaysOffService
@@ -391,6 +393,8 @@ function notifyHomeChanged(): void {
 
 const INBOX_NOTIFICATION_TYPES: Partial<Record<InboxItemKind, NotificationType>> = {
   question: 'agent_question',
+  // A plan waiting for approval notifies like a question (N9.3b).
+  plan: 'agent_question',
   review: 'review_waiting',
   blocker: 'blocker',
   agentLimit: 'info',
@@ -466,7 +470,17 @@ function agentAttention(project: WatchedProject): AgentAttention | null {
         title: session.title,
         at: Date.parse(session.lastUpdate) || 0,
         taskId: taskOf(session.id)
-      }))
+      })),
+      // Plans waiting for approval (N9.3b): the run waits as long as they do.
+      plans: state.activeSessions
+        .filter((session) => session.plan?.status === 'pending')
+        .map((session) => ({
+          id: session.id,
+          title: session.title,
+          version: session.plan!.version,
+          at: Date.parse(session.plan!.submittedAt) || 0,
+          taskId: taskOf(session.id)
+        }))
     }
   } catch {
     return null
@@ -479,9 +493,13 @@ const attentionSeen = new Map<string, string>()
 function notifyHomeIfAttentionChanged(project: WatchedProject): void {
   const attention = agentAttention(project)
   const signature = attention
-    ? [...attention.questions.map((q) => q.id), '|', ...attention.reviews.map((r) => r.id)].join(
-        ','
-      )
+    ? [
+        ...attention.questions.map((q) => q.id),
+        '|',
+        ...attention.reviews.map((r) => r.id),
+        '|',
+        ...(attention.plans ?? []).map((p) => `${p.id}:${p.version}`)
+      ].join(',')
     : ''
   if (attentionSeen.get(project.id) === signature) return
   attentionSeen.set(project.id, signature)
@@ -767,7 +785,8 @@ function registerHandlers(): void {
     getProject,
     notifyHarnessState,
     runGuidance,
-    legacyMigration
+    legacyMigration,
+    taskPlans
   })
 
   registerAiHandlers({
@@ -1414,6 +1433,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   inboxService.registerSource('questions', agentInbox.questions)
   inboxService.registerSource('reviews', agentInbox.reviews)
+  inboxService.registerSource('plans', agentInbox.plans)
   inboxService.registerSource(
     'blockers',
     blockerSource(planningService.database, () => configStore.getProjects())
@@ -1596,6 +1616,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  // Every plan version and decision is kept with its task (N9.3b).
+  taskPlans = new TaskPlansService(planningService.database)
+  harnessService.setPlanListener((source, plan) => taskPlans.record(source, plan))
   // The run history's costs use the person's prices (R5.3, D43).
   harnessService.setModelPrices(() => normalizeModelPrices(configStore.get().harness.modelPrices))
   harnessService.setAgentEventStream(agentEvents)
@@ -1956,6 +1979,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   automationHttpServer.getBriefing = (project, since, until) =>
     briefingService.build({ since, until, projectIds: [project.id] }).projects[0] ?? null
   automationHttpServer.github = githubLinkService
+  automationHttpServer.taskPlans = taskPlans
 
   projectRuntimeController = new ProjectRuntimeController({
     getConfig: () => configStore.get(),

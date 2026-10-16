@@ -188,6 +188,8 @@
     "linkFolderLetAgents": "Link a folder to let agents work on this project.",
     "howAgentsPickUp": "How agents pick up this project's tasks. Every run works on its own copy, and nothing reaches your folder until you accept it.",
     "runQueuedTasksAutomatically": "Run queued tasks automatically",
+    "agentsPlanFirst": "Agents plan first",
+    "agentsPlanFirstHint": "Each task's agent sends a plan and waits for your approval before it changes anything, unless the task says otherwise. A run waits as long as its plan does, and its copy stays in use meanwhile, counting towards the copies {{brand}} prepares ahead.",
     "startsBuiltAgentsQueued": "Starts built-in agents on queued tasks by themselves, up to the limit below.",
     "agentsOnce": "Agents at once",
     "up4EachRun": "Up to 4: each run needs its own workspace.",

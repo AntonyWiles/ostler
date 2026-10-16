@@ -123,6 +123,7 @@ import type {
 } from './github-types'
 import type { ProjectPackage } from '../project-package'
 import type { InitialAppearance } from './appearance-types'
+import type { HarnessPlan, SessionPlanView, TaskPlanRecord } from './harness-types'
 import type { LocaleInfo } from './locale-types'
 import type {
   CreateLibraryItemInput,
@@ -438,6 +439,10 @@ export const IPC_CHANNELS = {
   GET_HARNESS_REPORT: 'nexus:get-harness-report',
   HARNESS_ANSWER_QUESTION: 'nexus:harness-answer-question',
   HARNESS_SEND_GUIDANCE: 'nexus:harness-send-guidance',
+  HARNESS_GET_SESSION_PLAN: 'nexus:harness-get-session-plan',
+  HARNESS_APPROVE_PLAN: 'nexus:harness-approve-plan',
+  HARNESS_REQUEST_PLAN_CHANGES: 'nexus:harness-request-plan-changes',
+  LIST_WORK_ITEM_PLANS: 'nexus:list-work-item-plans',
   AUTOMATION_GENERATE_TOKEN: 'nexus:automation-generate-token',
   AUTOMATION_REVOKE_TOKEN: 'nexus:automation-revoke-token',
   HARNESS_CANCEL_TASK: 'nexus:harness-cancel-task',
@@ -1144,6 +1149,18 @@ export interface NexusAPI {
     questionId: string,
     answer: string
   ): Promise<Result<HarnessQuestion>>
+  /** A run's plan as it stands, with every version kept for it (N9.3b). */
+  getHarnessSessionPlan(projectId: string, sessionId: string): Promise<Result<SessionPlanView>>
+  /** Approves a run's waiting plan; already decided, it returns the decision (N9.3b). */
+  approveHarnessPlan(projectId: string, sessionId: string): Promise<Result<HarnessPlan>>
+  /** Asks for changes to a run's waiting plan, with a note (N9.3b). */
+  requestHarnessPlanChanges(
+    projectId: string,
+    sessionId: string,
+    note: string
+  ): Promise<Result<HarnessPlan>>
+  /** Every plan kept with a task, oldest first (N9.3b). */
+  listWorkItemPlans(workItemId: string): Promise<Result<TaskPlanRecord[]>>
   /** Sends the person's message to a running run (D41), labelled as theirs. */
   sendHarnessGuidance(
     projectId: string,

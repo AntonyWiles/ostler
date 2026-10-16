@@ -8,6 +8,7 @@ import { isHarnessPort } from '@shared/harness-url'
 import { ExecutionQueueSection } from '../planning/ExecutionQueueSection'
 import { SessionReviewModal } from '../planning/SessionReviewModal'
 import { AgentQuestionsPanel } from '../planning/AgentQuestionsPanel'
+import { PendingPlansPanel, pendingPlanSessions } from '../planning/PendingPlansPanel'
 import { Badge, Button, InlineAlert, Select, Switch, useConfirm } from '../../ui'
 import { Eye } from '../../ui/icons'
 import { NeedsYouSection, reviewFocusFallback } from './agents/NeedsYouSection'
@@ -217,7 +218,19 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
           stay reachable here even once every task row has completed. */}
       <NeedsYouSection
         projectId={projectId}
-        questions={ws.pendingQuestions.length > 0 ? <AgentQuestionsPanel ws={ws} /> : null}
+        questions={
+          ws.pendingQuestions.length > 0 ||
+          pendingPlanSessions(harnessState?.activeSessions ?? []).length > 0 ? (
+            <>
+              <PendingPlansPanel
+                projectId={projectId}
+                sessions={harnessState?.activeSessions ?? []}
+                onDecided={() => void refresh()}
+              />
+              {ws.pendingQuestions.length > 0 && <AgentQuestionsPanel ws={ws} />}
+            </>
+          ) : null
+        }
         reviewSessions={reviewSessions}
         tasks={harnessState?.taskQueue}
         busy={busy}

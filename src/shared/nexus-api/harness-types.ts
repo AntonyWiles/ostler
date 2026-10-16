@@ -355,6 +355,12 @@ export interface ProjectAutoDispatchConfig {
    * for this many days. 0 turns it off.
    */
   autoArchiveDoneAfterDays: number
+  /**
+   * Agents plan first (N9.3b): a queued task whose own Plan first is "Project
+   * default" asks its agent for a plan before it changes anything. Off by
+   * default; always set by the config store.
+   */
+  agentsPlanFirst?: boolean
 }
 
 /**
@@ -652,6 +658,40 @@ export interface HarnessPlan {
    * was approved. Absent when there were none.
    */
   changedBeforeApproval?: { files: string[] }
+}
+
+/**
+ * One version of a plan as kept with its task (N9.3b, `task_plans`): every
+ * version an agent sent and the person's decision on it, kept after the run
+ * ends. `changedBeforeApproval` lists files the copy had changed before the
+ * plan was approved (empty when none).
+ */
+export interface TaskPlanRecord {
+  id: string
+  projectId: string
+  /** The task (planning work item) the run was for, when it had one. */
+  workItemId: string | null
+  sessionId: string
+  /** The harness task the run claimed. */
+  taskId: string | null
+  version: number
+  steps: string[]
+  files: string[]
+  risks: string
+  status: HarnessPlanStatus
+  changesNote: string | null
+  submittedAt: string
+  decidedAt: string | null
+  changedBeforeApproval: string[]
+}
+
+/** A session's plan as the Plan dialog shows it: the latest version and every earlier one. */
+export interface SessionPlanView {
+  sessionId: string
+  title: string
+  plan: HarnessPlan | null
+  /** Every version kept for this run, oldest first. */
+  history: TaskPlanRecord[]
 }
 
 /** What Apply did (§3.2). */

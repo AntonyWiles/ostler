@@ -227,6 +227,16 @@ function requirePendingPlan(state: StoredHarnessState, sessionId: string): Store
   return session
 }
 
+/**
+ * A plan already decided (N9.3b): approving or sending back twice, from the
+ * app and the API at once, gets the decision as it stands instead of a
+ * refusal. Null when there is a plan waiting, or none at all.
+ */
+function alreadyDecided(state: StoredHarnessState, sessionId: string): HarnessPlan | null {
+  const plan = state.sessions.find((item) => item.id === sessionId)?.plan
+  return plan && plan.status !== 'pending' ? plan : null
+}
+
 /** Back to work once nothing else holds the session: a pending question still does. */
 function resumeSession(state: StoredHarnessState, session: StoredSession, now: string): void {
   const questionPending = state.questions.some(
@@ -268,11 +278,17 @@ export async function approvePlan(
   project: WatchedProject,
   sessionId: string
 ): Promise<HarnessPlan> {
+  const decided = alreadyDecided(ctx.loadState(project.id) ?? emptyState(), sessionId)
+  if (decided) return decided
   requirePendingPlan(ctx.loadState(project.id) ?? emptyState(), sessionId)
   const changed = await filesChangedSoFar(ctx, project, sessionId)
   let plan: HarnessPlan | undefined
   let title = ''
+  let raced = null as HarnessPlan | null
   ctx.mutate(project, (state) => {
+    // Decided by another surface while the copy was being read.
+    raced = alreadyDecided(state, sessionId)
+    if (raced) return
     const session = requirePendingPlan(state, sessionId)
     const now = new Date().toISOString()
     title = session.title
@@ -281,6 +297,7 @@ export async function approvePlan(
     session.plan = plan
     resumeSession(state, session, now)
   })
+  if (raced) return raced
   if (!plan) throw new Error('Plan approval failed')
   const before = plan.changedBeforeApproval
     ? ` (${fileCount(plan.changedBeforeApproval.files.length)} changed before the plan was approved)`
@@ -305,7 +322,9 @@ export function requestPlanChanges(
   sessionId: string,
   note: string
 ): HarnessPlan {
-  const cleanNote = note.trim()
+  const decided = alreadyDecided(ctx.loadState(project.id) ?? emptyState(), sessionId)
+  if (decided) return decided
+  const cleanNote = (typeof note === 'string' ? note : '').trim()
   if (!cleanNote) throw new Refusal('Say what to change in the plan')
   if (cleanNote.length > MAX_PLAN_CHANGES_NOTE_LENGTH) {
     throw new Refusal(`The note may be at most ${MAX_PLAN_CHANGES_NOTE_LENGTH} characters`)

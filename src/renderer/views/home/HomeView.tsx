@@ -67,6 +67,7 @@ import { GettingStartedCard } from './GettingStartedCard'
 import { BriefingCard } from './BriefingCard'
 import { BRIEFING_SPANS, openHome, writeLastLooked, type BriefingSpan } from './last-looked'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
+import { PlanDialog } from '../planning/PlanDialog'
 import { QuickAddForm } from '../../components/quick-add/QuickAddForm'
 import './HomeView.css'
 import { t } from '@shared/i18n'
@@ -86,6 +87,8 @@ export function HomeView() {
   const [creatingProject, setCreatingProject] = useState(false)
   const [rescheduling, setRescheduling] = useState(false)
   const [planning, setPlanning] = useState(false)
+  // A plan waiting for approval opens here, in its dialog (N9.3b).
+  const [openPlan, setOpenPlan] = useState<{ projectId: string; sessionId: string } | null>(null)
   const [projectsLayout, setProjectsLayout] = useProjectsLayout()
   const people = usePeople()
   const today = useToday()
@@ -290,7 +293,9 @@ export function HomeView() {
             ) : needs.value.length === 0 ? (
               <p className="nexus-home-quiet">{t('views:homeView.nothingWaiting')}</p>
             ) : (
-              <NeedsYouList items={needs.value.map((entry) => needsYouItem(entry, projects))} />
+              <NeedsYouList
+                items={needs.value.map((entry) => needsYouItem(entry, projects, setOpenPlan))}
+              />
             )}
           </Section>
 
@@ -318,6 +323,14 @@ export function HomeView() {
         onClose={() => setRescheduling(false)}
         onChanged={() => void work.reload()}
       />
+      {openPlan && (
+        <PlanDialog
+          projectId={openPlan.projectId}
+          sessionId={openPlan.sessionId}
+          onClose={() => setOpenPlan(null)}
+          onDecided={() => void needs.reload()}
+        />
+      )}
       {creatingProject && (
         <NewProjectWizard
           onClose={() => setCreatingProject(false)}
@@ -354,9 +367,21 @@ function dayName(date: string): string {
 
 function needsYouItem(
   entry: NeedsYouEntry,
-  projects: ReturnType<typeof useNexus>['projects']
+  projects: ReturnType<typeof useNexus>['projects'],
+  openPlan: (plan: { projectId: string; sessionId: string }) => void
 ): NeedsYouItem {
   const project = projects.find((candidate) => candidate.id === entry.projectId)
+  const sessionId = entry.sessionId
+  if (entry.kind === 'plan' && sessionId) {
+    return {
+      id: entry.key,
+      kind: entry.kind,
+      title: entry.title,
+      context: project?.name,
+      color: project?.color,
+      onOpen: () => openPlan({ projectId: entry.projectId, sessionId })
+    }
+  }
   return {
     id: entry.key,
     kind: entry.kind,

@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, CircleAlert, Eye, Icon, type LucideIcon } from '../ui/icons'
+import { Ban, CircleAlert, ClipboardList, Eye, Icon, type LucideIcon } from '../ui/icons'
 import './NeedsYouList.css'
 import { t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 
-/** One thing waiting for the human: a blocked task, an agent question or a review. */
+/** One thing waiting for the human: a blocked task, an agent question, a plan or a review. */
 export interface NeedsYouItem {
   id: string
-  kind: 'blocked' | 'question' | 'review'
+  kind: 'blocked' | 'question' | 'review' | 'plan'
   title: string
   /** Shown with the kind's word: the project on Home, a hint on Overview. */
   context?: string
@@ -37,6 +37,12 @@ export const NEEDS_YOU_KIND: Record<NeedsYouItem['kind'], { label: string; icon:
       return agentRunStateLabel('inReview')
     },
     icon: Eye
+  },
+  plan: {
+    get label() {
+      return t('views:needsYouList.planToApprove')
+    },
+    icon: ClipboardList
   }
 }
 

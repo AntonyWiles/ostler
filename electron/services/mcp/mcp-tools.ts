@@ -150,6 +150,15 @@ function asksToQueue(value: unknown): boolean {
   )
 }
 
+/** Whether `value` sets, anywhere, whether a task plans first. */
+function namesPlanFirst(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(namesPlanFirst)
+  if (!isRecord(value)) return false
+  return Object.entries(value).some(
+    ([key, nested]) => key === 'planFirst' || namesPlanFirst(nested)
+  )
+}
+
 /**
  * The API request a tool call stands for. Arguments are checked for shape
  * only: the route's own handler validates what they say.
@@ -188,6 +197,10 @@ export function mcpRouteRequest(tool: McpToolDefinition, args: unknown): McpRout
   // agent work, which D39 keeps away from MCP.
   if (asksToQueue(body)) {
     throw new Refusal('Queuing tasks for agents is not available over MCP; leave autoQueue out')
+  }
+  // Plan first (N9.3b) is how agent work runs, which D39 also keeps away.
+  if (namesPlanFirst(body)) {
+    throw new Refusal('Plan first is not available over MCP; leave planFirst out')
   }
   return { method: tool.route.method, path, query, body }
 }

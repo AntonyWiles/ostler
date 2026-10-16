@@ -8,10 +8,52 @@
 /**
  * Whether plans exist for people and agents. While false, the standing
  * instructions and the harness help say nothing about plans, and nothing
- * outside tests can make a task plan-first. Tests turn it on with `vi.mock`.
- * N9.3b sets it to true.
+ * can make a task plan-first. N9.3b turned it on with the switch and the
+ * approval screens; tests of the hidden state turn it off with `vi.mock`.
  */
-export const PLAN_FIRST_AVAILABLE = false
+export const PLAN_FIRST_AVAILABLE = true
+
+/** A task's own choice (N9.3b): follow the project's "Agents plan first", or yes or no. */
+export type PlanFirstChoice = 'default' | 'yes' | 'no'
+
+export const PLAN_FIRST_CHOICES: readonly PlanFirstChoice[] = ['default', 'yes', 'no']
+
+/**
+ * Whether a task's run plans first: the task's own choice wins over the
+ * project's default. The one rule for the app, the dispatcher and the API.
+ */
+export function resolvePlanFirst(
+  choice: PlanFirstChoice | null | undefined,
+  projectDefault: boolean
+): boolean {
+  if (choice === 'yes') return true
+  if (choice === 'no') return false
+  return projectDefault
+}
+
+/** The project's "Agents plan first" (N9.3b): off unless the person turned it on. */
+export function projectAgentsPlanFirst(project: {
+  autoDispatch?: { agentsPlanFirst?: boolean }
+}): boolean {
+  return project.autoDispatch?.agentsPlanFirst === true
+}
+
+/**
+ * The plan's files beside what the run changed (N9.3b), for Review changes:
+ * both lists sorted, paths compared with forward slashes.
+ */
+export function comparePlanFiles(
+  planned: readonly string[],
+  changed: readonly string[]
+): { changedNotPlanned: string[]; plannedNotChanged: string[] } {
+  const norm = (file: string) => file.replace(/\\/g, '/').replace(/^\.\//, '')
+  const plannedSet = new Set(planned.map(norm))
+  const changedSet = new Set(changed.map(norm))
+  return {
+    changedNotPlanned: [...changedSet].filter((file) => !plannedSet.has(file)).sort(),
+    plannedNotChanged: [...plannedSet].filter((file) => !changedSet.has(file)).sort()
+  }
+}
 
 /** The most steps a plan may have. */
 export const MAX_PLAN_STEPS = 30

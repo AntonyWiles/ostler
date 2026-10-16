@@ -30,6 +30,11 @@ import { queryTimelineOverview } from './timeline-overview'
 export interface AgentAttention {
   questions: { id: string; text: string; at: number; taskId: string | null }[]
   reviews: { id: string; title: string; at: number; taskId: string | null }[]
+  /**
+   * Plans waiting for approval (N9.3b): one per run, `id` the run's session.
+   * Optional so callers that know of no plans can leave it out.
+   */
+  plans?: { id: string; title: string; version: number; at: number; taskId: string | null }[]
 }
 
 export interface HomeServiceDependencies {
@@ -300,6 +305,16 @@ export class HomeService {
           projectId: project.id,
           title: question.text,
           taskId: question.taskId
+        })
+      }
+      for (const plan of attention.plans ?? []) {
+        entries.push({
+          key: `plan:${project.id}:${plan.id}:${plan.version}`,
+          kind: 'plan',
+          projectId: project.id,
+          title: plan.title,
+          taskId: plan.taskId,
+          sessionId: plan.id
         })
       }
       for (const review of attention.reviews) {

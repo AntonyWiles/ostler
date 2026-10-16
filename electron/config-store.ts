@@ -66,6 +66,7 @@ import {
 import { normalizeZoomLevel } from '@shared/zoom'
 import { normalizeWorkingHours } from '@shared/planning/time-blocks'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
+import { projectAgentsPlanFirst } from '@shared/plan-first'
 
 /**
  * Deeply merges source into target.
@@ -568,6 +569,20 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       for (const project of config.projects) {
         if (!isRecord(project)) continue
         project.updateReminder = normalizeUpdateReminder(project.updateReminder)
+      }
+    }
+  },
+  {
+    // Approve the plan (N9.3b, N61): every project's Agents plan first starts
+    // off, so no run waits on a plan until the person asks for one.
+    version: 30,
+    name: 'agents-plan-first',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project) || !isRecord(project.autoDispatch)) continue
+        if (typeof project.autoDispatch.agentsPlanFirst !== 'boolean')
+          project.autoDispatch.agentsPlanFirst = false
       }
     }
   }
@@ -1224,7 +1239,8 @@ export class ConfigStore {
       defaultEffort: isAIEffortLevel(project.autoDispatch?.defaultEffort)
         ? project.autoDispatch.defaultEffort
         : '',
-      autoArchiveDoneAfterDays: project.autoDispatch?.autoArchiveDoneAfterDays ?? 0
+      autoArchiveDoneAfterDays: project.autoDispatch?.autoArchiveDoneAfterDays ?? 0,
+      agentsPlanFirst: projectAgentsPlanFirst(project)
     }
   }
 
@@ -1265,7 +1281,11 @@ export class ConfigStore {
       autoArchiveDoneAfterDays:
         updates.autoArchiveDoneAfterDays !== undefined
           ? Math.min(3650, Math.max(0, Math.floor(Number(updates.autoArchiveDoneAfterDays) || 0)))
-          : current.autoArchiveDoneAfterDays
+          : current.autoArchiveDoneAfterDays,
+      agentsPlanFirst:
+        updates.agentsPlanFirst !== undefined
+          ? updates.agentsPlanFirst === true
+          : current.agentsPlanFirst === true
     }
     project.autoDispatch = next
     this.save()

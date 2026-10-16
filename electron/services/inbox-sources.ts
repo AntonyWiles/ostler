@@ -125,7 +125,7 @@ export function agentSources(
   getProjects: () => WatchedProject[],
   agentsOn: () => boolean,
   attention: (project: WatchedProject) => AgentAttention | null
-): { questions: InboxSource; reviews: InboxSource } {
+): { questions: InboxSource; reviews: InboxSource; plans: InboxSource } {
   const each = (map: (project: WatchedProject, found: AgentAttention) => InboxItem[]) => () => {
     if (!agentsOn()) return []
     return getProjects()
@@ -145,6 +145,19 @@ export function agentSources(
         projectId: project.id,
         taskId: question.taskId,
         createdAt: question.at
+      }))
+    ),
+    // A new version is a new item, so it notifies again (N9.3b).
+    plans: each((project, found) =>
+      (found.plans ?? []).map((plan) => ({
+        key: `plan:${project.id}:${plan.id}:${plan.version}`,
+        kind: 'plan',
+        title: t('desktop:inboxSources.planWaiting', { projectName: project.name }),
+        body: plan.title,
+        projectId: project.id,
+        taskId: plan.taskId,
+        sessionId: plan.id,
+        createdAt: plan.at
       }))
     ),
     reviews: each((project, found) =>
