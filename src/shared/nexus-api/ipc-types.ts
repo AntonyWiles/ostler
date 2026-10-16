@@ -310,6 +310,7 @@ import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from 
 import type { LiveListResult } from '../live-list'
 import type { CreatePinInput, ListPinsQuery, MovePinInput, Pin, PinView } from './pin-types'
 import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../status-updates'
+import type { Cost, CostInput, CostQuery, MoneySummary, ProjectBudget } from '../money'
 import type { GoalCheckIn, GoalCheckInInput, GoalGlance } from '../goal-measures'
 import type { GoalCheckInResult } from './planning-types'
 import type {
@@ -674,6 +675,17 @@ export const IPC_CHANNELS = {
   RESTORE_STATUS_UPDATE: 'nexus:restore-status-update',
   REVERT_STATUS_UPDATE: 'nexus:revert-status-update',
   DRAFT_STATUS_UPDATE: 'nexus:draft-status-update',
+  GET_BUDGET: 'nexus:get-budget',
+  SET_BUDGET: 'nexus:set-budget',
+  GET_MONEY_SUMMARY: 'nexus:get-money-summary',
+  LIST_COSTS: 'nexus:list-costs',
+  LIST_COST_CATEGORIES: 'nexus:list-cost-categories',
+  CREATE_COST: 'nexus:create-cost',
+  UPDATE_COST: 'nexus:update-cost',
+  MARK_COST_PAID: 'nexus:mark-cost-paid',
+  DELETE_COST: 'nexus:delete-cost',
+  RESTORE_COST: 'nexus:restore-cost',
+  EXPORT_COSTS_CSV: 'nexus:export-costs-csv',
   LIST_GOAL_CHECK_INS: 'nexus:list-goal-check-ins',
   GOAL_GLANCES: 'nexus:goal-glances',
   RECORD_GOAL_CHECK_IN: 'nexus:record-goal-check-in',
@@ -1799,6 +1811,36 @@ export interface NexusAPI {
   revertStatusUpdate(updateId: string, before: StatusUpdate): Promise<Result<StatusUpdate>>
   /** Draft from activity: Nexus AI suggests a health and note. Nothing is posted. */
   draftStatusUpdate(projectId: string): Promise<Result<StatusUpdateDraft>>
+  /** A project's budget and currency (N6.3a); amounts are minor units. */
+  getBudget(projectId: string): Promise<Result<ProjectBudget>>
+  /** Sets the budget's amount (null for none) and currency; a field left out keeps its value. */
+  setBudget(
+    projectId: string,
+    input: { amount?: number | null; currency?: string }
+  ): Promise<Result<ProjectBudget>>
+  /** Budget, paid, planned and left, by category and milestone, in one call (the Overview). */
+  getMoneySummary(projectId: string): Promise<Result<MoneySummary>>
+  /** A project's costs, by date, filtered. */
+  listCosts(projectId: string, query?: CostQuery): Promise<Result<Cost[]>>
+  /** The categories the project's costs use, most used first. */
+  listCostCategories(projectId: string): Promise<Result<string[]>>
+  createCost(projectId: string, input: CostInput): Promise<Result<Cost>>
+  updateCost(
+    projectId: string,
+    costId: string,
+    input: CostInput
+  ): Promise<Result<{ before: Cost; after: Cost }>>
+  /** Mark as paid, with the paid date and amount when they differ from the plan. */
+  markCostPaid(
+    projectId: string,
+    costId: string,
+    input?: { date?: string; amount?: number }
+  ): Promise<Result<Cost>>
+  /** Deletes a cost; `restoreCost` with what it returns brings it back. */
+  deleteCost(projectId: string, costId: string): Promise<Result<Cost>>
+  restoreCost(projectId: string, cost: Cost): Promise<Result<Cost>>
+  /** Export costs to CSV: asks where to save; null when cancelled. */
+  exportCostsCsv(projectId: string, query?: CostQuery): Promise<Result<string | null>>
   /** Every check-in of a project's goals (N5.6a), by goal id, oldest first, in one call. */
   listGoalCheckIns(projectId: string): Promise<Result<Record<string, GoalCheckIn[]>>>
   /** Each project's active goals with a measure and their progress, by project id (Home's cards). */

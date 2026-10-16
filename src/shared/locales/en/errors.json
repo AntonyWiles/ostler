@@ -520,6 +520,10 @@
     "reorderNeedsEveryField": "Reordering needs every field of the project, each once",
     "valuesMustBeObject": "Field values are an object of field id to value"
   },
+  "costs": {
+    "exportTitle": "Export costs to CSV",
+    "exportFileName": "{{project}} costs"
+  },
   "timeTracking": {
     "entryNotFound": "That time entry no longer exists.",
     "taskNotFound": "That task no longer exists.",

@@ -90,6 +90,7 @@ import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { PinService } from './pin-service'
 import { StatusUpdateService } from './status-update-service'
+import { CostService } from './cost-service'
 import { GoalCheckInService } from './goal-check-in-service'
 import {
   goalProgress,
@@ -338,6 +339,8 @@ export class PlanningService {
   readonly goalCheckIns: GoalCheckInService
   /** Repeating rounds of milestones (N5.7a), on the same connection. */
   readonly rounds: MilestoneRounds
+  /** Budgets and costs (N6.3a), on the same connection. */
+  readonly costs: CostService
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -435,6 +438,7 @@ export class PlanningService {
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)
     this.pins = new PinService(this.db, getProjectIds, (projectId) => this.changed(projectId))
+    this.costs = new CostService(this.db, getProjectIds, (projectId) => this.changed(projectId))
     this.statusUpdates = new StatusUpdateService(
       this.db,
       getProjectIds,

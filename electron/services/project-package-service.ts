@@ -41,6 +41,8 @@ import {
   type PackageLinkIds,
   type PackagePin,
   type PackageStatusUpdate,
+  type PackageBudget,
+  type PackageCost,
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
@@ -689,6 +691,23 @@ export class ProjectPackageService {
         }))
       )
     }
+    // The budget and costs (N6.3a); a template brings planned costs only, dated from today.
+    if (pkg.budget) planning.costs.importBudget(projectId, pkg.budget)
+    const costs = (pkg.costs ?? []).filter((cost) => withTimeEntries || cost.state === 'planned')
+    if (costs.length > 0) {
+      planning.costs.importCosts(
+        projectId,
+        costs.map((cost) => ({
+          date: day(cost.date)!,
+          amount: cost.amount,
+          description: cost.description,
+          category: cost.category ?? '',
+          workItemId: cost.taskRef ? (taskIds.get(cost.taskRef) ?? null) : null,
+          milestoneId: cost.milestoneRef ? (milestoneIds.get(cost.milestoneRef) ?? null) : null,
+          state: cost.state
+        }))
+      )
+    }
     if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
     return people.created
   }
@@ -1099,6 +1118,26 @@ export class ProjectPackageService {
           ...(update.editedAt !== null ? { editedAt: new Date(update.editedAt).toISOString() } : {})
         }))
 
+    // The budget and costs (N6.3a); a template carries planned costs only, dates relative.
+    const budget: PackageBudget | null = planning.costs.hasBudget(projectId)
+      ? (({ amount, currency }) => ({ amount, currency }))(planning.costs.getBudget(projectId))
+      : null
+    const costs: PackageCost[] = planning.costs
+      .list(projectId, template ? { state: 'planned' } : {})
+      .map((cost) => ({
+        date: day(cost.date)!,
+        amount: cost.amount,
+        description: cost.description,
+        ...(cost.category ? { category: cost.category } : {}),
+        ...(cost.workItemId && taskRefs.has(cost.workItemId)
+          ? { taskRef: taskRefs.get(cost.workItemId) }
+          : {}),
+        ...(cost.milestoneId && milestoneRefs.has(cost.milestoneId)
+          ? { milestoneRef: milestoneRefs.get(cost.milestoneId) }
+          : {}),
+        state: cost.state
+      }))
+
     const peopleRepository = new PeopleRepository(db)
 
     // The project's own task templates (N2.1), the assignee and field values by
@@ -1288,7 +1327,9 @@ export class ProjectPackageService {
       ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
       ...(linkIds ? { linkIds } : {}),
       ...(pins.length > 0 ? { pins } : {}),
-      ...(statusUpdates.length > 0 ? { statusUpdates } : {})
+      ...(statusUpdates.length > 0 ? { statusUpdates } : {}),
+      ...(budget ? { budget } : {}),
+      ...(costs.length > 0 ? { costs } : {})
     }
     return { pkg, files }
   }

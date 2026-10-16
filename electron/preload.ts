@@ -607,6 +607,22 @@ const api: NexusAPI = {
   revertStatusUpdate: (updateId, before) =>
     ipcRenderer.invoke(IPC_CHANNELS.REVERT_STATUS_UPDATE, updateId, before),
   draftStatusUpdate: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.DRAFT_STATUS_UPDATE, projectId),
+  getBudget: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_BUDGET, projectId),
+  setBudget: (projectId, input) => ipcRenderer.invoke(IPC_CHANNELS.SET_BUDGET, projectId, input),
+  getMoneySummary: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_MONEY_SUMMARY, projectId),
+  listCosts: (projectId, query) => ipcRenderer.invoke(IPC_CHANNELS.LIST_COSTS, projectId, query),
+  listCostCategories: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_COST_CATEGORIES, projectId),
+  createCost: (projectId, input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_COST, projectId, input),
+  updateCost: (projectId, costId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_COST, projectId, costId, input),
+  markCostPaid: (projectId, costId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MARK_COST_PAID, projectId, costId, input),
+  deleteCost: (projectId, costId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_COST, projectId, costId),
+  restoreCost: (projectId, cost) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_COST, projectId, cost),
+  exportCostsCsv: (projectId, query) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_COSTS_CSV, projectId, query),
   listGoalCheckIns: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_GOAL_CHECK_INS, projectId),
   goalGlances: () => ipcRenderer.invoke(IPC_CHANNELS.GOAL_GLANCES),
   recordGoalCheckIn: (goalId, input) =>

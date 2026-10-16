@@ -85,9 +85,11 @@ import {
   buildProjectCalendarFile,
   buildProjectTimelineSlides,
   buildProjectShareReport,
+  buildCostsCsv,
   buildTasksCsv,
   buildTimeEntriesCsv
 } from './export-service'
+import { COST_STATES, type CostQuery, type CostState } from '@shared/money'
 import { parseDuration } from '@shared/time/duration'
 import { latestReviewComments } from '@shared/review-comments'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
@@ -1075,6 +1077,62 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: 'JSON body: { cadence?: "off" | "weekly" | "fortnightly", weekday?: 0-6 }',
     response: '{ ok: true, value: { cadence, weekday, since } }',
     exampleBody: { cadence: 'weekly', weekday: 5 }
+  },
+  {
+    method: 'GET',
+    path: '/budget',
+    description:
+      "Read this project's budget (N6.3a): amount in whole minor units of its currency (pence, cents; a JPY amount has no decimals and a KWD one three), or null when no budget is set, and currency, an ISO 4217 code (the person's region's currency until one is chosen). summary carries what the Overview's Budget card shows: paid, planned, total (paid plus planned), left (budget minus total, null without a budget; negative is over budget), over, byCategory [{ category, paid, planned, total }] ('' is no category) and byMilestone { milestoneId: { paid, planned, total } }. Every amount is in the project's currency: Nexus never converts.",
+    response:
+      '{ ok: true, value: { projectId, amount: number | null, currency, summary: MoneySummary } }'
+  },
+  {
+    method: 'PUT',
+    path: '/budget',
+    description:
+      'Set the budget, as Set a budget does in the app. A field left out keeps its value; amount null removes the budget (costs stay). Changing the currency relabels every amount; nothing is converted. A bad amount or currency is HTTP 400.',
+    request: 'JSON body: { amount?: number | null (minor units), currency?: "GBP" | "EUR" | … }',
+    response: '{ ok: true, value: { projectId, amount, currency, summary } }',
+    exampleBody: { amount: 500000, currency: 'GBP' }
+  },
+  {
+    method: 'GET',
+    path: '/costs',
+    description:
+      "List this project's costs, by date (then the order they were made). A cost is { id, projectId, date (YYYY-MM-DD), amount (minor units), description, category, workItemId, milestoneId, state: planned | paid, createdAt, updatedAt }. Filters: ?category= (exact; empty for no category), ?state=planned|paid, ?workItemId=, ?milestoneId=. ?format=csv returns the CSV the app's Export costs to CSV writes (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv): Date, Description, Category, Task, Milestone, State, Amount (a plain number with a dot), Currency, with the same filters.",
+    response: '{ ok: true, value: Cost[] } (format=csv: text/csv)'
+  },
+  {
+    method: 'POST',
+    path: '/costs',
+    description:
+      "Add a cost, as the Costs view does. description is required (trimmed, at most 200 characters); category is free text (at most 60); workItemId and milestoneId, when given, must be this project's; state defaults to planned. A deleted task or milestone keeps its costs and clears the link.",
+    request:
+      'JSON body: { date: "YYYY-MM-DD", amount: number (minor units), description: string, category?: string, workItemId?: string | null, milestoneId?: string | null, state?: "planned" | "paid" }',
+    response: '{ ok: true, value: Cost }',
+    exampleBody: {
+      date: '2026-11-02',
+      amount: 12000,
+      description: 'Venue deposit',
+      category: 'Venue',
+      state: 'planned'
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/costs/:costId',
+    description:
+      'Change a cost: only the fields given. Mark as paid is { state: "paid" }, with the paid date and amount when they differ from the plan.',
+    request: 'JSON body: any of the POST fields',
+    response: '{ ok: true, value: Cost }',
+    exampleBody: { state: 'paid', date: '2026-11-04', amount: 11500 }
+  },
+  {
+    method: 'DELETE',
+    path: '/costs/:costId',
+    description:
+      "Delete a cost. The app's Undo can bring it back; through the API it is gone from every list.",
+    response: '{ ok: true, value: Cost } (what was deleted)'
   },
   {
     method: 'POST',
@@ -3092,6 +3150,9 @@ export class AutomationHttpServer {
       if (resource === 'updates') {
         return this.handleStatusUpdates(req, res, project, parts, body)
       }
+      if (resource === 'budget' || resource === 'costs') {
+        return this.handleCosts(req, res, project, parts, body)
+      }
       if (resource === 'update-reminder' && !id && !action) {
         if (req.method === 'GET') {
           return respondJson(res, 200, {
@@ -3940,6 +4001,64 @@ export class AutomationHttpServer {
       value = updates.delete(id)
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} status update`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** The budget and costs (N6.3a), through the app's own service. */
+  private handleCosts(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const costs = this.planning!.costs
+    const [, , resource, id, action] = parts
+    if (parts.length > 4 || action || (resource === 'budget' && id))
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const withSummary = () => ({
+      ...costs.getBudget(project.id),
+      summary: costs.summary(project.id)
+    })
+    if (resource === 'budget') {
+      if (req.method === 'GET') return respondJson(res, 200, { ok: true, value: withSummary() })
+      if (req.method !== 'PUT') return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+      costs.setBudget(project.id, body)
+      this.recordMutation(project, '/budget', 'PUT budget')
+      this.onPlanningChange?.(project)
+      return respondJson(res, 200, { ok: true, value: withSummary() })
+    }
+    if (req.method === 'GET' && !id) {
+      const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+      const state = params.get('state')
+      if (state !== null && !COST_STATES.includes(state as CostState))
+        throw new Refusal('state must be planned or paid')
+      const query: CostQuery = {
+        ...(params.has('category') ? { category: params.get('category') ?? '' } : {}),
+        ...(state !== null ? { state: state as CostState } : {}),
+        ...(params.get('workItemId') ? { workItemId: params.get('workItemId')! } : {}),
+        ...(params.get('milestoneId') ? { milestoneId: params.get('milestoneId')! } : {})
+      }
+      if (params.get('format') === 'csv') {
+        const { text } = buildCostsCsv(this.planning!, project.id, query)
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Length': Buffer.byteLength(text)
+        })
+        res.end(text)
+        return
+      }
+      return respondJson(res, 200, { ok: true, value: costs.list(project.id, query) })
+    }
+    if (req.method === 'GET' && id)
+      return respondJson(res, 200, { ok: true, value: costs.get(project.id, id) })
+    let value: unknown
+    if (req.method === 'POST' && !id) value = costs.create(project.id, body)
+    else if (req.method === 'PATCH' && id) value = costs.update(project.id, id, body).after
+    else if (req.method === 'DELETE' && id) value = costs.delete(project.id, id)
+    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} cost`)
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }
