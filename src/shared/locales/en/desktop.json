@@ -108,6 +108,7 @@
     "filesChanged_other": "{{count}} files changed in \"{{message}}\" — {{projectName}}"
   },
   "inboxSources": {
+    "roundStarted": "{{name}} was started",
     "dueToday": "Due today · {{projectName}}",
     "dueTomorrow": "Due tomorrow · {{projectName}}",
     "overdue": "Overdue · {{projectName}}",

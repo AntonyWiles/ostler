@@ -282,6 +282,12 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_MILESTONE, milestoneId, updates),
   deletePlanningMilestone: (milestoneId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_MILESTONE, milestoneId),
+  setMilestoneRepeat: (milestoneId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_MILESTONE_REPEAT, milestoneId, input),
+  previewMilestoneRound: (milestoneId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_MILESTONE_ROUND, milestoneId, input),
+  startNextMilestoneRound: (milestoneId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.START_NEXT_MILESTONE_ROUND, milestoneId),
   getPlanningIterations: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_ITERATIONS, projectId),
   createPlanningIteration: (projectId, input) =>

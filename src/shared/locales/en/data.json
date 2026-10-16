@@ -238,6 +238,8 @@
     "items": "{{checklistCount}} items"
   },
   "projectPackage": {
+    "roundNextStartRequired": "{{path}}.nextStart needs a date.",
+    "roundOnMustTrueFalse": "{{path}}.on must be true or false.",
     "mustObject": "{{path}} must be an object",
     "notFieldFormatHas": "{{path}}.{{key}} is not a field this format has",
     "missing": "{{path}}.{{key}} is missing",

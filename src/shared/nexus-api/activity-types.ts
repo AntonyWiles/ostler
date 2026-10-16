@@ -60,6 +60,8 @@ export type PlanningChangeField =
   /** A link to another task added or removed (N2.4); the value is `{ role, id, title }`. */
   | 'linked'
   | 'unlinked'
+  /** Copied into a new round of its milestone (N5.7a); the value is `{ id, name }`. */
+  | 'round'
 
 /** Who wrote a comment. Nothing writes `agent` yet: agents cannot comment (P5.2). */
 export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation' | 'rule'

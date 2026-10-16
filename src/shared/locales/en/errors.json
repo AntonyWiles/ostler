@@ -718,5 +718,10 @@
   },
   "statusUpdates": {
     "emptyDraft": "{{aiName}}'s answer had no draft in it. Try again, or write the update yourself."
+  },
+  "rounds": {
+    "notLatest": "Only the latest round of a series can repeat. Open the latest round instead.",
+    "nextStartTooEarly": "The next round has to start after this round started.",
+    "notRepeating": "This milestone doesn’t repeat."
   }
 }

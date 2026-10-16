@@ -246,6 +246,8 @@ export type InboxItemKind =
   | 'weeklyReview'
   /** It is time for a project's status update (N5.5). */
   | 'statusUpdate'
+  /** A repeating milestone's next round was started on schedule (N5.7a). */
+  | 'round'
 
 /**
  * One thing that happened and wants attention. Every source returns this
@@ -261,6 +263,8 @@ export interface InboxItem {
   projectId: string | null
   taskId: string | null
   createdAt: number
+  /** The milestone it is about (a round, N5.7a), when there is one. */
+  milestoneId?: string
   /**
    * A reminder that keeps reminding and still is (N1.7): the Inbox offers
    * Done and Stop reminding as well as Snooze.

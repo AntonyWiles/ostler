@@ -41,6 +41,7 @@ import {
   type PackageDate
 } from './relative-dates'
 import { MAX_ROTATION_PEOPLE, normalizeRecurrence, type RecurrenceRule } from './recurrence'
+import { normalizeMilestoneRepeat } from './milestone-rounds'
 import { t } from './i18n'
 import {
   MAX_CHECK_IN_NOTE_LENGTH,
@@ -160,6 +161,22 @@ export interface PackageMilestone {
   targetDate: PackageDate | null
   successCriteria: string[]
   status: PlanningMilestoneStatus
+  /**
+   * Its round schedule (N5.7a): the rule, a round's length in days, the next
+   * round's start (relative in a template) and on or off. Left out when none.
+   */
+  repeat?: PackageMilestoneRepeat
+  /** The day this round started (N5.7a); left out when it is no round. */
+  roundStart?: PackageDate
+  /** The round it was made from, by ref (N5.7a); never in a template. */
+  previousRoundRef?: string
+}
+
+export interface PackageMilestoneRepeat {
+  rule: RecurrenceRule
+  lengthDays: number
+  nextStart: PackageDate
+  on: boolean
 }
 
 /**
@@ -262,6 +279,8 @@ export interface PackageTask {
   showFrom?: PackageDate
   /** In Someday (N1.1a); left out when not. */
   someday?: boolean
+  /** The task of the earlier round it was copied from (N5.7a), by ref; never in a template. */
+  roundSourceRef?: string
 }
 
 /**
@@ -721,8 +740,20 @@ function parseMilestone(value: unknown, path: string): PackageMilestone {
     input,
     path,
     ['ref', 'name'],
-    ['goalRef', 'outcome', 'targetDate', 'successCriteria', 'status']
+    [
+      'goalRef',
+      'outcome',
+      'targetDate',
+      'successCriteria',
+      'status',
+      'repeat',
+      'roundStart',
+      'previousRoundRef'
+    ]
   )
+  const roundStart = date(input.roundStart, `${path}.roundStart`)
+  const previousRoundRef = optionalRef(input.previousRoundRef, `${path}.previousRoundRef`)
+  const repeat = parseMilestoneRepeat(input.repeat, `${path}.repeat`)
   return {
     ref: ref(input.ref, `${path}.ref`),
     goalRef: optionalRef(input.goalRef, `${path}.goalRef`),
@@ -730,7 +761,36 @@ function parseMilestone(value: unknown, path: string): PackageMilestone {
     outcome: text(input.outcome, `${path}.outcome`, 4000),
     targetDate: date(input.targetDate, `${path}.targetDate`),
     successCriteria: textList(input.successCriteria, `${path}.successCriteria`, 25, 500),
-    status: oneOf(input.status, MILESTONE_STATUSES, `${path}.status`, 'planned')
+    status: oneOf(input.status, MILESTONE_STATUSES, `${path}.status`, 'planned'),
+    ...(repeat ? { repeat } : {}),
+    ...(roundStart !== null ? { roundStart } : {}),
+    ...(previousRoundRef !== null ? { previousRoundRef } : {})
+  }
+}
+
+/** A round schedule (N5.7a), checked by the one checker; a relative start as a placeholder day. */
+function parseMilestoneRepeat(value: unknown, path: string): PackageMilestoneRepeat | null {
+  if (value === undefined || value === null) return null
+  const input = record(value, path)
+  fields(input, path, ['rule', 'lengthDays', 'nextStart'], ['on'])
+  const nextStart = date(input.nextStart, `${path}.nextStart`)
+  if (nextStart === null) return fail(t('data:projectPackage.roundNextStartRequired', { path }))
+  if (input.on !== undefined && typeof input.on !== 'boolean')
+    return fail(t('data:projectPackage.roundOnMustTrueFalse', { path }))
+  try {
+    const checked = normalizeMilestoneRepeat({
+      rule: input.rule,
+      lengthDays: input.lengthDays,
+      nextStart: isRelativeDate(nextStart) ? '2000-01-01' : nextStart
+    })
+    return {
+      rule: checked.rule,
+      lengthDays: checked.lengthDays,
+      nextStart,
+      on: input.on !== false
+    }
+  } catch (error) {
+    return fail(`${path}: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -793,7 +853,8 @@ function parseTask(value: unknown, path: string): PackageTask {
       'resolution',
       'resolutionReason',
       'showFrom',
-      'someday'
+      'someday',
+      'roundSourceRef'
     ]
   )
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
@@ -855,6 +916,9 @@ function parseTask(value: unknown, path: string): PackageTask {
     ...(input.typeRef === undefined || input.typeRef === null
       ? {}
       : { typeRef: ref(input.typeRef, `${path}.typeRef`) }),
+    ...(input.roundSourceRef === undefined || input.roundSourceRef === null
+      ? {}
+      : { roundSourceRef: ref(input.roundSourceRef, `${path}.roundSourceRef`) }),
     ...(input.fieldValues === undefined || input.fieldValues === null
       ? {}
       : {
@@ -1462,9 +1526,15 @@ function parsePackage(json: unknown): ProjectPackage {
     fieldNames.add(field.name.toLowerCase())
   })
   const fieldsByRef = new Map(packageFields.map((field) => [field.ref, field]))
-  milestones.forEach((milestone, i) =>
+  milestones.forEach((milestone, i) => {
     resolves(milestone.goalRef, goalRefs, `milestones[${i}].goalRef`, 'goal')
-  )
+    resolves(
+      milestone.previousRoundRef ?? null,
+      milestoneRefs,
+      `milestones[${i}].previousRoundRef`,
+      'milestone'
+    )
+  })
   const packageNames: RefNames = {
     pathOf: (index) => `tasks[${index}]`,
     dependencyField: 'dependsOnRefs'
@@ -1473,6 +1543,7 @@ function parsePackage(json: unknown): ProjectPackage {
   tasks.forEach((task, i) => {
     const path = `tasks[${i}]`
     resolves(task.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
+    resolves(task.roundSourceRef ?? null, taskRefs, `${path}.roundSourceRef`, 'task')
     task.checklist.forEach((item, c) =>
       resolves(
         item.assigneeRef ?? null,

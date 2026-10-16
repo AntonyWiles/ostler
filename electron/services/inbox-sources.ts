@@ -250,6 +250,46 @@ export function importSource(
   }
 }
 
+/** How long a round started on schedule stays in the Inbox. */
+const ROUND_INBOX_DAYS = 30
+
+/**
+ * Repeating rounds (N5.7a): "Accounts · May 2027 was started" when the
+ * schedule made a round (never Start next round now, which the person saw),
+ * opening the new round, until archived or a month old.
+ */
+export function roundSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[],
+  now: () => number = Date.now
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    const rows = db
+      .prepare(
+        `SELECT id, project_id, name, round_started_by_schedule_at FROM planning_milestones
+         WHERE round_started_by_schedule_at IS NOT NULL AND round_started_by_schedule_at >= ?
+           AND project_id IN (${placeholders(projects)})`
+      )
+      .all(
+        now() - ROUND_INBOX_DAYS * 24 * 60 * 60 * 1000,
+        ...projects.map((project) => project.id)
+      ) as { id: string; project_id: string; name: string; round_started_by_schedule_at: number }[]
+    return rows.map((row): InboxItem => ({
+      key: `round:${row.id}`,
+      kind: 'round',
+      title: t('desktop:inboxSources.roundStarted', { name: row.name }),
+      body: names.get(row.project_id) ?? '',
+      projectId: row.project_id,
+      taskId: null,
+      milestoneId: row.id,
+      createdAt: row.round_started_by_schedule_at
+    }))
+  }
+}
+
 /** "Rule “Escalate” · Website", with the rule's message first when it has one. */
 export function ruleNoticeText(message: string, ruleName: string, projectName: string): string {
   return message

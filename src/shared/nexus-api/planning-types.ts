@@ -6,6 +6,7 @@ import type { AIDraftSource } from './library-types'
 import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-types'
 import type { PlanningRuleRunSummary } from './rule-types'
 import type { GoalCheckIn, GoalMeasure } from '../goal-measures'
+import type { MilestoneRepeat } from '../milestone-rounds'
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
 
@@ -106,6 +107,16 @@ export interface PlanningMilestone {
   status: PlanningMilestoneStatus
   createdAt: number
   updatedAt: number
+  /**
+   * Its round schedule (N5.7a, N42): when the next round starts and how long
+   * a round lasts. Left out when it has never repeated; `on: false` after
+   * Stop repeating.
+   */
+  repeat?: MilestoneRepeat | null
+  /** The round it was made from (N5.7a); left out for a milestone that is no later round. */
+  previousRoundId?: string | null
+  /** The day this round started, `YYYY-MM-DD` (N5.7a); left out when it is no round yet. */
+  roundStart?: string | null
 }
 
 /** A checklist item's due date and person (N2.2, N17), keyed by the item's text. */
@@ -314,6 +325,11 @@ export interface PlanningWorkItem {
    * Optional only for records built outside the database (tests, drafts).
    */
   typeId?: string | null
+  /**
+   * The task of the earlier round it was copied from (N5.7a), so a task can
+   * be followed across rounds. Left out for a task that is no such copy.
+   */
+  roundSourceId?: string | null
 }
 
 /**

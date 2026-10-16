@@ -100,6 +100,8 @@ import {
 } from '@shared/goal-measures'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
+import { MilestoneRounds, roundFields, type RoundColumns } from './milestone-rounds'
+import { taskCopyInput } from './task-copy'
 import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
 import { BRAND } from '@shared/brand'
 import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
@@ -147,7 +149,7 @@ interface GoalRow {
   updated_at: number
 }
 
-interface MilestoneRow {
+interface MilestoneRow extends Partial<RoundColumns> {
   id: string
   project_id: string
   goal_id: string | null
@@ -198,6 +200,7 @@ interface WorkItemRow {
   recurred_to_id?: string | null
   iteration_id?: string | null
   type_id?: string | null
+  round_source_id?: string | null
   resolution?: PlanningResolution | null
   resolution_reason?: string
   show_from?: string | null
@@ -333,6 +336,8 @@ export class PlanningService {
   readonly statusUpdates: StatusUpdateService
   /** Goals' check-ins (N5.6a), on the same connection. */
   readonly goalCheckIns: GoalCheckInService
+  /** Repeating rounds of milestones (N5.7a), on the same connection. */
+  readonly rounds: MilestoneRounds
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -441,6 +446,20 @@ export class PlanningService {
       (goalId) => this.getGoal(goalId),
       (projectId) => this.changed(projectId)
     )
+    this.rounds = new MilestoneRounds(this.db, {
+      requireMilestone: (milestoneId) => this.requireMilestone(milestoneId),
+      requireProject: (projectId) => this.requireProject(projectId),
+      keptTasks: (projectId) => this.listKeptWorkItems(projectId),
+      createMilestone: (projectId, input) => this.createMilestone(projectId, input),
+      createWorkItem: (projectId, input, actor) => this.createWorkItem(projectId, input, actor),
+      replaceDependencies: (workItemId, dependencyIds) =>
+        this.replaceDependencies(workItemId, dependencyIds),
+      recordChange: (item, field, from, to, actor, at) =>
+        this.activity.recordChange(item, field, from, to, actor, at),
+      requireActor: (actor) => this.activity.requireActor(actor),
+      changed: (projectId) => this.changed(projectId),
+      getProjectIds
+    })
   }
 
   /** The open database, for the read-only cross-project queries (Home, Inbox). */
@@ -987,6 +1006,12 @@ export class PlanningService {
     if (rule) throw new Refusal(t('errors:planningService.milestoneSetByRule', { name: rule.name }))
     this.db.transaction(() => {
       this.search.removeEntity('milestone', milestoneId)
+      // A later round made from it starts its own series (N5.7a).
+      this.db
+        .prepare(
+          'UPDATE planning_milestones SET previous_round_id = NULL WHERE previous_round_id = ?'
+        )
+        .run(milestoneId)
       this.db.prepare('DELETE FROM planning_milestones WHERE id = ?').run(milestoneId)
     })()
   }
@@ -2596,22 +2621,10 @@ export class PlanningService {
     this.requireProject(source.projectId)
     this.activity.requireActor(actor)
     if (source.deletedAt) throw new Refusal(t('errors:planningService.restoreItemRecycleBin'))
+    // The one copying path, shared with a new round's copies (N5.7a).
     const copy = this.createWorkItem(
       source.projectId,
-      {
-        title: copyTitle(source.title),
-        description: source.description,
-        status: 'backlog',
-        priority: source.priority,
-        labels: source.labels,
-        acceptanceCriteria: source.acceptanceCriteria,
-        assigneeId: source.assigneeId,
-        estimate: source.estimate,
-        startDate: source.startDate,
-        targetDate: source.targetDate,
-        showFrom: source.showFrom ?? null,
-        fieldValues: source.fieldValues ?? {}
-      },
+      taskCopyInput(source, { title: copyTitle(source.title) }),
       actor
     )
     const link = this.addWorkItemLink(copy.id, source.id, 'copied-from', actor)
@@ -3492,7 +3505,8 @@ export class PlanningService {
       successCriteria: this.jsonStringList(row.success_criteria),
       status: row.status,
       createdAt: row.created_at,
-      updatedAt: row.updated_at
+      updatedAt: row.updated_at,
+      ...roundFields(row)
     }
   }
 
@@ -3578,7 +3592,8 @@ export class PlanningService {
       resolution: row.resolution ?? null,
       resolutionReason: row.resolution_reason ?? '',
       showFrom: row.show_from ?? null,
-      someday: Boolean(row.someday)
+      someday: Boolean(row.someday),
+      ...(row.round_source_id ? { roundSourceId: row.round_source_id } : {})
     }
   }
 

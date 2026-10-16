@@ -36,7 +36,9 @@ import {
   Trash2
 } from '../../ui/icons'
 import { canPlanAndSplit, useFeatures } from '../../navigation/features'
-import { MilestoneCard } from './MilestoneCard'
+import { MilestoneCard, type RoundActions } from './MilestoneCard'
+import { RepeatRoundDialog } from './rounds/RepeatRoundDialog'
+import { groupRounds } from '@shared/milestone-rounds'
 import { ReleaseNotesDialog } from './ReleaseNotesDialog'
 import type { ReleaseNotesSource } from '@shared/release-notes'
 import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
@@ -192,8 +194,10 @@ const STATUS_RANK: Record<PlanningMilestoneStatus, number> = {
 export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const features = useFeatures()
   const confirm = useConfirm()
-  const { toastUndo } = useToast()
+  const { toast, toastUndo } = useToast()
   const [editing, setEditing] = useState<Editing | null>(null)
+  // Repeat this round (N5.7a): the milestone whose schedule is being set.
+  const [repeating, setRepeating] = useState<PlanningMilestone | null>(null)
   const [archiveOpen, setArchiveOpen] = useState(false)
   // Iterations (R6.1): the dialog's iteration (null for a new one), and the one finishing.
   const [iterationEditing, setIterationEditing] = useState<PlanningIteration | null | undefined>(
@@ -304,29 +308,98 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
     )
   }
 
+  // Rounds (N5.7a): a new round brings a milestone and tasks, so the plan reloads.
+  const startNextRound = async (milestone: PlanningMilestone) => {
+    const result = await window.nexusAPI.startNextMilestoneRound(milestone.id)
+    if (!result.ok) {
+      toast({ title: t('tasks:rounds.couldntStart'), body: result.error, tone: 'danger' })
+      return
+    }
+    await ws.loadPlanning()
+    toast({ title: t('tasks:rounds.started', { name: result.value.name }) })
+  }
+
+  // Stopping is reversible: it happens at once, and Undo turns the schedule back on.
+  const stopRepeating = async (milestone: PlanningMilestone) => {
+    const repeat = milestone.repeat
+    const result = await window.nexusAPI.setMilestoneRepeat(milestone.id, null)
+    if (!result.ok) {
+      toast({ title: t('tasks:rounds.couldntStop'), body: result.error, tone: 'danger' })
+      return
+    }
+    await ws.loadPlanning()
+    if (repeat)
+      toastUndo(t('tasks:rounds.stopped', { name: milestone.name }), async () => {
+        await window.nexusAPI.setMilestoneRepeat(milestone.id, {
+          rule: repeat.rule,
+          lengthDays: repeat.lengthDays,
+          nextStart: repeat.nextStart
+        })
+        await ws.loadPlanning()
+      })
+  }
+
+  /** What a milestone's menu offers for rounds: only the latest round of a series repeats. */
+  const roundActionsFor = (milestone: PlanningMilestone): RoundActions | undefined => {
+    if (ws.milestones.some((candidate) => candidate.previousRoundId === milestone.id))
+      return undefined
+    const hasTasks = ws.workItems.some((item) => item.milestoneId === milestone.id)
+    const on = milestone.repeat?.on === true
+    return {
+      ...(hasTasks || milestone.repeat ? { repeat: () => setRepeating(milestone) } : {}),
+      ...(on
+        ? {
+            startNow: () => void startNextRound(milestone),
+            stop: () => void stopRepeating(milestone)
+          }
+        : {})
+    }
+  }
+
   const newMilestone = (goalId = '') => {
     ws.setMilestoneGoalId(goalId)
     ws.setCreateMode('milestone')
   }
 
+  const milestoneCard = (milestone: PlanningMilestone) => (
+    <MilestoneCard
+      key={milestone.id}
+      ws={ws}
+      milestone={milestone}
+      progress={milestoneProgress(milestone, ws.workItems, ws.projectedStatus, today)}
+      advisory={advisories[milestone.id] ?? null}
+      reviewing={reviewingId === milestone.id}
+      reviewDisabled={reviewingId !== null && reviewingId !== milestone.id}
+      onReview={(selectedItemIds) => void review(milestone, selectedItemIds)}
+      onEdit={() => setEditing({ kind: 'milestone', record: milestone })}
+      onStatusChange={(status) => void changeMilestoneStatus(milestone, status)}
+      onDelete={() => void removeMilestone(milestone)}
+      onWriteReleaseNotes={() => setReleaseNotes({ kind: 'milestone', milestone })}
+      rounds={roundActionsFor(milestone)}
+    />
+  )
+
+  // A series of rounds (N5.7a) shows its latest round, with the earlier ones folded under it.
   const milestoneCards = (milestones: PlanningMilestone[]) => (
     <div className="milestones-view__grid">
-      {milestones.map((milestone) => (
-        <MilestoneCard
-          key={milestone.id}
-          ws={ws}
-          milestone={milestone}
-          progress={milestoneProgress(milestone, ws.workItems, ws.projectedStatus, today)}
-          advisory={advisories[milestone.id] ?? null}
-          reviewing={reviewingId === milestone.id}
-          reviewDisabled={reviewingId !== null && reviewingId !== milestone.id}
-          onReview={(selectedItemIds) => void review(milestone, selectedItemIds)}
-          onEdit={() => setEditing({ kind: 'milestone', record: milestone })}
-          onStatusChange={(status) => void changeMilestoneStatus(milestone, status)}
-          onDelete={() => void removeMilestone(milestone)}
-          onWriteReleaseNotes={() => setReleaseNotes({ kind: 'milestone', milestone })}
-        />
-      ))}
+      {groupRounds(milestones).map((series) =>
+        series.earlier.length === 0 ? (
+          milestoneCard(series.latest)
+        ) : (
+          <div
+            key={series.latest.id}
+            className="milestone-series"
+            role="group"
+            aria-label={t('tasks:rounds.series', { name: series.name })}
+          >
+            {milestoneCard(series.latest)}
+            <details className="milestone-series__earlier">
+              <summary>{t('tasks:rounds.earlierRounds', { count: series.earlier.length })}</summary>
+              <div className="milestone-series">{series.earlier.map(milestoneCard)}</div>
+            </details>
+          </div>
+        )
+      )}
     </div>
   )
 
@@ -557,6 +630,15 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
               ? ws.editGoalDetails(editing.record, { title: name, outcome })
               : ws.editMilestoneDetails(editing.record, { name, outcome, successCriteria })
           }
+        />
+      )}
+
+      {repeating && (
+        <RepeatRoundDialog
+          milestone={repeating}
+          tasks={ws.workItems.filter((item) => item.milestoneId === repeating.id)}
+          onClose={() => setRepeating(null)}
+          onSaved={() => void ws.loadPlanning()}
         />
       )}
 

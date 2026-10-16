@@ -1181,6 +1181,7 @@
     "deletedView": "Deleted the view \"{{deletedName}}\""
   },
   "activitySummary": {
+    "copiedIntoRound": "{{who}} copied this task into the new round {{quoted}}",
     "notChecked": "Not checked",
     "checking": "Checking",
     "passed": "Passed",
@@ -2058,5 +2059,38 @@
     "couldntRemoveCheckIn": "Couldn't remove the check-in. Try again.",
     "glance": "{{title}}: {{value}}",
     "glanceLabel": "Goals with numbers"
+  },
+  "rounds": {
+    "dialogTitle": "Repeat this round",
+    "dialogDescription": "When the next round of {{name}} comes round, {{brand}} makes a new milestone with a fresh copy of its tasks.",
+    "cancel": "Cancel",
+    "save": "Repeat",
+    "nextRoundStarts": "Next round starts",
+    "lasts": "Each round lasts",
+    "lastsHint": "This round started on {{start}}.",
+    "days": "days",
+    "nextStart": "Next round starts on",
+    "preview_one": "Next round: {{name}}, {{from}} to {{to}}, {{count}} task",
+    "preview_other": "Next round: {{name}}, {{from}} to {{to}}, {{count}} tasks",
+    "previewRepeating_one": "{{count}} repeating task isn’t copied: it repeats by itself",
+    "previewRepeating_other": "{{count}} repeating tasks aren’t copied: they repeat by themselves",
+    "stoppedRepeating": "Stopped repeating",
+    "repeatsNext": "{{rule}}. Next round: {{date}}",
+    "changeRepeat": "Change how it repeats…",
+    "repeatThisRound": "Repeat this round…",
+    "startNextRoundNow": "Start next round now",
+    "stopRepeating": "Stop repeating",
+    "couldntStart": "Couldn’t start the next round",
+    "started": "Started {{name}}",
+    "couldntStop": "Couldn’t stop repeating",
+    "stopped": "{{name}} stopped repeating",
+    "series": "Rounds of {{name}}",
+    "earlierRounds_one": "{{count}} earlier round",
+    "earlierRounds_other": "{{count}} earlier rounds",
+    "repeatRequired": "Say how the round repeats.",
+    "lengthInvalid": "A round lasts 1 to {{max}} days.",
+    "nextStartInvalid": "The next round needs a start date (YYYY-MM-DD).",
+    "quarter": "Q{{quarter}} {{year}}",
+    "name": "{{series}} · {{round}}"
   }
 }

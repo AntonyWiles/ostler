@@ -159,6 +159,22 @@ export function registerPlanningHandlers({
     planningService.deleteMilestone(milestoneId)
     return undefined
   })
+  // Repeating rounds (N5.7a): the service resolves the milestone and checks its project.
+  handleIpc(
+    IPC_CHANNELS.SET_MILESTONE_REPEAT,
+    async (_event, milestoneId: string, input: unknown) =>
+      input === null
+        ? planningService.rounds.stopRepeating(milestoneId)
+        : planningService.rounds.setRepeat(milestoneId, input)
+  )
+  handleIpc(
+    IPC_CHANNELS.PREVIEW_MILESTONE_ROUND,
+    async (_event, milestoneId: string, input: unknown) =>
+      planningService.rounds.preview(milestoneId, input)
+  )
+  handleIpc(IPC_CHANNELS.START_NEXT_MILESTONE_ROUND, async (_event, milestoneId: string) =>
+    planningService.rounds.startNextRound(milestoneId, human())
+  )
   // Iterations (R6.1): the service resolves each id and checks its project.
   projectIpc(IPC_CHANNELS.GET_PLANNING_ITERATIONS, (project) =>
     planningService.iterations.list(project.id)

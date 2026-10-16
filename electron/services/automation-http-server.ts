@@ -631,7 +631,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/milestones',
     description:
-      'List milestones for the project. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+      'List milestones for the project. A repeating milestone (N5.7a) has repeat: { rule, lengthDays, nextStart, on } and roundStart; a round made from an earlier one has previousRoundId (both left out otherwise). ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
     response:
       '{ ok: true, value: PlanningMilestone[] }; with ?include=linkedFrom, each also has linkedFrom: LinkedFromEntry[]'
   },
@@ -664,6 +664,35 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'Permanently delete a milestone. Refused while any work item still belongs to it; delete or reassign those first. To keep the record, PATCH status to "archived" instead.',
     response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'PUT',
+    path: '/milestones/:milestoneId/repeat',
+    description:
+      "Repeat this round, as the app's Repeat this round does (N5.7a): the milestone becomes a round of work that comes round again. rule is a repeat rule as a task's repeat takes it ({ every: day | week | month | year, interval?: 1-99, weekdays?: [0-6] for weekly rules, monthDay?: 1-31 for monthly and yearly rules }), anchored on the rounds' start days; lengthDays (1-366) is how many days a round lasts, its first and last day included; nextStart (YYYY-MM-DD) is when the next round starts, after this round started. On that day (checked when Nexus starts and every hour while it runs), or at once with POST /milestones/:milestoneId/next-round, Nexus makes the next round in one step: a milestone named after the series and the round (Accounts · May 2027: the month, Q2 2027 for every 3 months, the year, or the date for daily and weekly rounds) with the same outcome, success criteria and goal, its targetDate the round's last day, and a fresh copy of every task of the round that is not in the recycle bin and does not repeat by itself: in Backlog, checklists clear, dates moved on (by whole months for monthly and yearly rounds, the 31st landing on a shorter month's last day; by days otherwise), subtasks under their copied parents and waits-on links between the copies, each with roundSourceId naming the task it came from. Comments, time entries and the earlier tasks stay with the earlier round. The schedule then moves to the new round. If Nexus was closed through several start dates, only the latest round is made. Refused on a milestone that already has a later round. Setting it again changes the schedule and turns it on.",
+    request:
+      'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, lengthDays: number, nextStart: "YYYY-MM-DD" }',
+    response:
+      '{ ok: true, value: PlanningMilestone } with repeat: { rule, lengthDays, nextStart, on: true } and roundStart (the first day of this round)',
+    exampleBody: {
+      rule: { every: 'month', interval: 1, monthDay: 1 },
+      lengthDays: 10,
+      nextStart: '2027-05-01'
+    }
+  },
+  {
+    method: 'DELETE',
+    path: '/milestones/:milestoneId/repeat',
+    description:
+      'Stop repeating (N5.7a): the schedule turns off (repeat.on false) and stays; every earlier round stays as it is.',
+    response: '{ ok: true, value: PlanningMilestone }'
+  },
+  {
+    method: 'POST',
+    path: '/milestones/:milestoneId/next-round',
+    description:
+      'Start next round now (N5.7a): makes the next round at once, starting on repeat.nextStart even when that is still to come, exactly as the scheduled check does (see PUT /milestones/:milestoneId/repeat), and moves the schedule to it. Refused when the milestone does not repeat. The new round has previousRoundId set to this milestone; GET /milestones lists every round, so a series can be followed through previousRoundId.',
+    response: '{ ok: true, value: PlanningMilestone } (the new round)'
   },
   {
     method: 'GET',
@@ -3012,6 +3041,8 @@ export class AutomationHttpServer {
       }
       if (resource === 'goals' && id && action === 'check-ins')
         return this.handleGoalCheckIns(req, res, project, parts, body)
+      if (resource === 'milestones' && id && (action === 'repeat' || action === 'next-round'))
+        return this.handleRounds(req, res, project, parts, body)
       if (req.method === 'GET' && resource === 'goals')
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (
@@ -3934,6 +3965,37 @@ export class AutomationHttpServer {
     else if (req.method === 'DELETE' && date) value = checkIns.delete(goalId, date)
     else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} goal check-in`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** Repeating rounds (N5.7a): the schedule, and Start next round now. */
+  private handleRounds(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const rounds = this.planning!.rounds
+    const [, , , milestoneId, action] = parts
+    if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (
+      !this.planning!.listMilestones(project.id).some((milestone) => milestone.id === milestoneId)
+    )
+      throw new Refusal('Planning milestone not found')
+    let value: unknown
+    if (action === 'repeat' && req.method === 'PUT') value = rounds.setRepeat(milestoneId, body)
+    else if (action === 'repeat' && req.method === 'DELETE')
+      value = rounds.stopRepeating(milestoneId)
+    else if (action === 'next-round' && req.method === 'POST')
+      value = rounds.startNextRound(milestoneId, AUTOMATION_ACTOR)
+    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(
+      project,
+      `/${parts.slice(2).join('/')}`,
+      `${req.method} milestone ${action}`
+    )
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }

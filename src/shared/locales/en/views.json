@@ -190,6 +190,7 @@
     "problemChecklistDuplicate": "The checklist already has an item with this text: the two would merge into one."
   },
   "inboxView": {
+    "round": "Round started",
     "inbox": "Inbox",
     "everythingRead": "Everything is read.",
     "unread": "{{unreadCount}} unread",
@@ -376,6 +377,7 @@
     "ideal2": "Ideal"
   },
   "overviewInsights": {
+    "rounds": "Rounds of {{name}}",
     "insights": "Insights",
     "range": "Range",
     "measureWork": "Measure work in",

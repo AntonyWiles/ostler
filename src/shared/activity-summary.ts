@@ -343,6 +343,13 @@ function changeSummary(
         people: formatList(to.map((id) => context.personName(String(id))))
       })
     }
+    case 'round': {
+      const round = (to ?? {}) as { name?: unknown }
+      return t('tasks:activitySummary.copiedIntoRound', {
+        who,
+        quoted: quoted(String(round.name ?? ''))
+      })
+    }
     case 'linked':
     case 'unlinked': {
       const link = (to ?? from ?? {}) as { role?: unknown; title?: unknown }

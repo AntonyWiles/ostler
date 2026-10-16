@@ -5,12 +5,11 @@ import {
   type PlanningReminder,
   type PlanningWorkItem
 } from '@shared/nexus-api'
-import { isIsoDate, isoWeekday, todayIsoDate } from '@shared/dates'
-import { describeRecurrence, type RecurrenceRule, type RecurrenceUnit } from '@shared/recurrence'
+import { isIsoDate, todayIsoDate } from '@shared/dates'
+import { describeRecurrence } from '@shared/recurrence'
 import { isClockTime, KEEP_REMINDING_MINUTES, localInstant } from '@shared/reminder-settings'
 import {
   Button,
-  Checkbox,
   DateField,
   Dialog,
   IconButton,
@@ -26,6 +25,7 @@ import {
 import { Bell, Icon, Plus, Repeat, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { TakeTurnsEditor, takeTurnsSummary } from './TakeTurnsEditor'
+import { RecurrenceRuleFields, useRuleDraft } from './RecurrenceRuleFields'
 import { usePeople } from '../../context/PeopleContext'
 import { TYPING_PAUSE_MS } from '../../hooks/planning/drawer-saves'
 import { t } from '@shared/i18n'
@@ -197,76 +197,6 @@ export function repeatSummary(
   return head
 }
 
-type Preset = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom'
-
-const PRESETS: { value: Preset; label: string }[] = [
-  {
-    value: 'none',
-    get label() {
-      return t('tasks:taskRepeatSection.doesNotRepeat2')
-    }
-  },
-  {
-    value: 'daily',
-    get label() {
-      return t('tasks:taskRepeatSection.daily')
-    }
-  },
-  {
-    value: 'weekdays',
-    get label() {
-      return t('tasks:taskRepeatSection.everyWeekdayMondayFriday')
-    }
-  },
-  {
-    value: 'weekly',
-    get label() {
-      return t('tasks:taskRepeatSection.weeklyChosenDays')
-    }
-  },
-  {
-    value: 'monthly',
-    get label() {
-      return t('tasks:taskRepeatSection.monthlyDayMonth')
-    }
-  },
-  {
-    value: 'yearly',
-    get label() {
-      return t('tasks:taskRepeatSection.yearly')
-    }
-  },
-  {
-    value: 'custom',
-    get label() {
-      return t('tasks:taskRepeatSection.every2')
-    }
-  }
-]
-
-const UNITS: { value: RecurrenceUnit; label: string }[] = [
-  { value: 'day', label: 'days' },
-  { value: 'week', label: 'weeks' },
-  { value: 'month', label: 'months' },
-  { value: 'year', label: 'years' }
-]
-
-/** Monday first: how the week reads in most of the world. */
-const WEEK = [1, 2, 3, 4, 5, 6, 0]
-
-function weekdayName(day: number): string {
-  return new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(new Date(2026, 9, 4 + day))
-}
-
-function presetOf(rule: RecurrenceRule | undefined): Preset {
-  if (!rule) return 'none'
-  if (rule.interval !== 1) return 'custom'
-  if (rule.every === 'day') return 'daily'
-  if (rule.every === 'week') return rule.weekdays?.join(',') === '1,2,3,4,5' ? 'weekdays' : 'weekly'
-  if (rule.every === 'month') return 'monthly'
-  return 'yearly'
-}
-
 function RepeatDialog({
   item,
   current,
@@ -279,13 +209,9 @@ function RepeatDialog({
   onSaved: (next: PlanningRecurrence | null) => void
 }) {
   const anchor = item.targetDate && isIsoDate(item.targetDate) ? item.targetDate : todayIsoDate()
-  const anchorDay = Number(anchor.slice(8, 10))
   // A task that does not repeat opens on "Does not repeat"; one that does, on its own rule.
-  const [preset, setPreset] = useState<Preset>(presetOf(current?.rule))
-  const [weekdays, setWeekdays] = useState<number[]>(current?.rule.weekdays ?? [isoWeekday(anchor)])
-  const [monthDay, setMonthDay] = useState<number | null>(current?.rule.monthDay ?? anchorDay)
-  const [interval, setEvery] = useState<number | null>(current?.rule.interval ?? 2)
-  const [unit, setUnit] = useState<RecurrenceUnit>(current?.rule.every ?? 'week')
+  const draft = useRuleDraft(current?.rule, anchor)
+  const { preset } = draft
   const [ends, setEnds] = useState<'never' | 'on' | 'after'>(
     current?.endsOn ? 'on' : current?.remaining !== null && current ? 'after' : 'never'
   )
@@ -295,42 +221,8 @@ function RepeatDialog({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const rule = (): RecurrenceRule | null => {
-    switch (preset) {
-      case 'none':
-        return null
-      case 'daily':
-        return { every: 'day', interval: 1 }
-      case 'weekdays':
-        return { every: 'week', interval: 1, weekdays: [1, 2, 3, 4, 5] }
-      case 'weekly':
-        return { every: 'week', interval: 1, weekdays }
-      case 'monthly':
-        return { every: 'month', interval: 1, monthDay: monthDay ?? anchorDay }
-      case 'yearly':
-        return { every: 'year', interval: 1, monthDay: anchorDay }
-      case 'custom':
-        return {
-          every: unit,
-          interval: interval ?? 1,
-          ...(unit === 'week' ? { weekdays } : {}),
-          ...(unit === 'month' ? { monthDay: monthDay ?? anchorDay } : {})
-        }
-    }
-  }
-
   /** The rule's settings as one value: a change to any of them is a change to save. */
-  const draftKey = JSON.stringify([
-    preset,
-    weekdays,
-    monthDay,
-    interval,
-    unit,
-    ends,
-    endsOn,
-    remaining,
-    rotation
-  ])
+  const draftKey = JSON.stringify([...draft.parts, ends, endsOn, remaining, rotation])
   /** The settings the record holds, as of the last save (or as the dialog opened). */
   const savedKey = useRef(draftKey)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -344,7 +236,7 @@ function RepeatDialog({
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
     if (draftKey === savedKey.current) return true
-    const next = rule()
+    const next = draft.rule()
     if (next?.every === 'week' && next.weekdays?.length === 0) {
       setError(t('tasks:taskRepeatSection.chooseLeastOneDay'))
       return false
@@ -412,9 +304,6 @@ function RepeatDialog({
     })()
   }
 
-  const showWeekdays = preset === 'weekly' || (preset === 'custom' && unit === 'week')
-  const showMonthDay = preset === 'monthly' || (preset === 'custom' && unit === 'month')
-
   return (
     <Dialog
       open
@@ -440,58 +329,7 @@ function RepeatDialog({
     >
       <div className="task-repeat">
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
-        <Select
-          label={t('tasks:taskRepeatSection.repeats')}
-          value={preset}
-          onChange={(event) => setPreset(event.target.value as Preset)}
-          options={PRESETS}
-        />
-        {preset === 'custom' && (
-          <div className="task-repeat__every">
-            <NumberField
-              label={t('tasks:taskRepeatSection.every')}
-              min={1}
-              max={99}
-              step={1}
-              value={interval}
-              onChange={setEvery}
-            />
-            <Select
-              label={t('tasks:taskRepeatSection.unit')}
-              value={unit}
-              onChange={(event) => setUnit(event.target.value as RecurrenceUnit)}
-              options={UNITS}
-            />
-          </div>
-        )}
-        {showWeekdays && (
-          <fieldset className="task-repeat__days">
-            <legend>{t('tasks:taskRepeatSection.on')}</legend>
-            {WEEK.map((day) => (
-              <Checkbox
-                key={day}
-                label={weekdayName(day)}
-                checked={weekdays.includes(day)}
-                onChange={(event) =>
-                  setWeekdays((list) =>
-                    event.target.checked ? [...list, day] : list.filter((entry) => entry !== day)
-                  )
-                }
-              />
-            ))}
-          </fieldset>
-        )}
-        {showMonthDay && (
-          <NumberField
-            label={t('tasks:taskRepeatSection.day')}
-            hint={t('tasks:taskRepeatSection.shorterMonthLastDay')}
-            min={1}
-            max={31}
-            step={1}
-            value={monthDay}
-            onChange={setMonthDay}
-          />
-        )}
+        <RecurrenceRuleFields draft={draft} label={t('tasks:taskRepeatSection.repeats')} />
         {preset !== 'none' && (
           <RadioGroup legend={t('tasks:taskRepeatSection.ends')}>
             <Radio

@@ -36,6 +36,7 @@ import {
   summarizeProjectPackage,
   validateProjectPackage,
   type PackageDate,
+  type PackageMilestone,
   type PackageLibraryItem,
   type PackageLinkIds,
   type PackagePin,
@@ -298,6 +299,21 @@ export class ProjectPackageService {
         planning.updateMilestone(created.id, { status: milestone.status })
       milestoneIds.set(milestone.ref, created.id)
     }
+    // Rounds (N5.7a): each schedule, with its next start counted from today in
+    // a template, and the round each was made from.
+    for (const milestone of pkg.milestones) {
+      if (!milestone.repeat && !milestone.roundStart && !milestone.previousRoundRef) continue
+      const nextStart = milestone.repeat ? day(milestone.repeat.nextStart) : null
+      const previousRoundId = milestone.previousRoundRef
+        ? (milestoneIds.get(milestone.previousRoundRef) ?? null)
+        : null
+      const id = milestoneIds.get(milestone.ref)!
+      planning.rounds.importRound(id, {
+        repeat: milestone.repeat && nextStart ? { ...milestone.repeat, nextStart } : null,
+        previousRoundId: previousRoundId === id ? null : previousRoundId,
+        roundStart: milestone.roundStart ? day(milestone.roundStart) : null
+      })
+    }
 
     // Iterations (R6.1). One that overlaps an iteration the project has already
     // is left out, and its tasks join none.
@@ -443,6 +459,11 @@ export class ProjectPackageService {
         )
       }
     }
+
+    // The task of the earlier round each copy came from (N5.7a).
+    for (const task of pkg.tasks)
+      if (task.roundSourceRef && task.roundSourceRef !== task.ref)
+        planning.rounds.importRoundSource(taskIds.get(task.ref)!, taskIds.get(task.roundSourceRef)!)
 
     // Made parents and dependencies first; shown in the order the file lists them.
     planning.keepListedOrder(
@@ -827,25 +848,38 @@ export class ProjectPackageService {
             }
           })
       : []
+    // Rounds (N5.7a): a template carries one round of each series, its latest,
+    // with its tasks and its rule; earlier rounds and their tasks stay behind.
+    const allMilestones = include.milestones ? planning.listMilestones(projectId) : []
+    const earlierRounds = new Set(
+      template ? allMilestones.flatMap((milestone) => milestone.previousRoundId ?? []) : []
+    )
     const milestoneRefs = new Map<string, string>()
-    const milestones = include.milestones
-      ? planning
-          .listMilestones(projectId)
-          .sort(byOrder(idsInOrder('planning_milestones')))
-          .map((milestone, index) => {
-            const ref = `m${index + 1}`
-            milestoneRefs.set(milestone.id, ref)
-            return {
-              ref,
-              goalRef: milestone.goalId ? (goalRefs.get(milestone.goalId) ?? null) : null,
-              name: milestone.name,
-              outcome: milestone.outcome,
-              targetDate: day(milestone.targetDate),
-              successCriteria: milestone.successCriteria,
-              status: template ? 'planned' : milestone.status
-            }
-          })
-      : []
+    const keptMilestones = allMilestones
+      .filter((milestone) => !earlierRounds.has(milestone.id))
+      .sort(byOrder(idsInOrder('planning_milestones')))
+    keptMilestones.forEach((milestone, index) => milestoneRefs.set(milestone.id, `m${index + 1}`))
+    const milestones = keptMilestones.map((milestone): PackageMilestone => {
+      const previousRoundRef =
+        !template && milestone.previousRoundId
+          ? milestoneRefs.get(milestone.previousRoundId)
+          : undefined
+      const roundStart = milestone.roundStart ? day(milestone.roundStart) : null
+      return {
+        ref: milestoneRefs.get(milestone.id)!,
+        goalRef: milestone.goalId ? (goalRefs.get(milestone.goalId) ?? null) : null,
+        name: milestone.name,
+        outcome: milestone.outcome,
+        targetDate: day(milestone.targetDate),
+        successCriteria: milestone.successCriteria,
+        status: template ? 'planned' : milestone.status,
+        ...(milestone.repeat
+          ? { repeat: { ...milestone.repeat, nextStart: day(milestone.repeat.nextStart)! } }
+          : {}),
+        ...(roundStart ? { roundStart } : {}),
+        ...(previousRoundRef ? { previousRoundRef } : {})
+      }
+    })
 
     // Task types (N2.7a), in the project's order: a template keeps them all.
     const typeRefs = new Map<string, string>()
@@ -894,7 +928,7 @@ export class ProjectPackageService {
           ...planning
             .listWorkItems(projectId, 'archived')
             .filter((item) => item.resolution === 'wont-do')
-        ]
+        ].filter((item) => !item.milestoneId || !earlierRounds.has(item.milestoneId))
       : []
     const taskRefs = new Map(items.map((item, index) => [item.id, `t${index + 1}`]))
 
@@ -968,7 +1002,11 @@ export class ProjectPackageService {
       const withIteration = iterationRef ? { ...task, iterationRef } : task
       const typeRef = item.typeId ? typeRefs.get(item.typeId) : undefined
       const withType = typeRef ? { ...withIteration, typeRef } : withIteration
-      return fieldValues ? { ...withType, fieldValues } : withType
+      // The task of the earlier round it came from (N5.7a), when that is in the file too.
+      const roundSourceRef =
+        !template && item.roundSourceId ? taskRefs.get(item.roundSourceId) : undefined
+      const withRound = roundSourceRef ? { ...withType, roundSourceRef } : withType
+      return fieldValues ? { ...withRound, fieldValues } : withRound
     })
 
     const comments = include.comments
@@ -1191,12 +1229,7 @@ export class ProjectPackageService {
       ...decisions.flatMap((d) => [d.context, d.decision, d.alternatives, d.consequences]),
       ...library.flatMap((item) => [item.summary, item.body])
     ].some((text) => text.includes(scheme))
-    const milestoneIdList = include.milestones
-      ? planning
-          .listMilestones(projectId)
-          .sort(byOrder(idsInOrder('planning_milestones')))
-          .map((milestone) => milestone.id)
-      : []
+    const milestoneIdList = keptMilestones.map((milestone) => milestone.id)
     const linkIds: PackageLinkIds | null = linked
       ? {
           projectId,

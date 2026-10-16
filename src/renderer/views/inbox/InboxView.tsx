@@ -9,6 +9,7 @@ import {
   projectPath,
   settingsPath,
   taskPath,
+  itemPath,
   weeklyReviewPath,
   statusUpdatePath
 } from '../../navigation/paths'
@@ -44,6 +45,7 @@ import {
   Mail,
   MailOpen,
   Megaphone,
+  Repeat,
   Undo2,
   Zap,
   type LucideIcon
@@ -54,6 +56,12 @@ import { agentRunStateLabel } from '@shared/agent-run-state'
 import { ProjectMark } from '../../components/ProjectMark'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  round: {
+    get label() {
+      return t('views:inboxView.round')
+    },
+    icon: Repeat
+  },
   statusUpdate: {
     get label() {
       return t('views:inboxView.statusUpdate')
@@ -159,6 +167,8 @@ export function InboxView() {
     else if (item.kind === 'statusUpdate' && item.projectId)
       navigate(statusUpdatePath(item.projectId))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
+    else if (item.projectId && item.milestoneId)
+      navigate(itemPath('milestone', item.projectId, item.milestoneId))
     else if (
       item.projectId &&
       (item.kind === 'question' || item.kind === 'review' || item.kind === 'agentLimit')

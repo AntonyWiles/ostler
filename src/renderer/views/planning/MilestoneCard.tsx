@@ -28,8 +28,11 @@ import {
   CircleCheck,
   Ellipsis,
   Icon,
+  Pause,
   Pencil,
+  Repeat,
   ScrollText,
+  SkipForward,
   Trash2,
   TriangleAlert
 } from '../../ui/icons'
@@ -41,6 +44,27 @@ import { t } from '@shared/i18n'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { HEALTH_TONE } from '@shared/planning/health'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
+import { formatIsoDate } from '@shared/dates'
+import { describeRecurrence } from '@shared/recurrence'
+import './rounds/rounds.css'
+
+/** What a milestone's menu offers for its rounds (N5.7a); each left out when not offered. */
+export interface RoundActions {
+  repeat?: () => void
+  startNow?: () => void
+  stop?: () => void
+}
+
+/** "Repeats monthly on the 1st. Next round: 1 May 2027", or that it stopped. */
+function repeatText(milestone: PlanningMilestone): string | null {
+  const repeat = milestone.repeat
+  if (!repeat) return null
+  if (!repeat.on) return t('tasks:rounds.stoppedRepeating')
+  return t('tasks:rounds.repeatsNext', {
+    rule: describeRecurrence(repeat.rule),
+    date: formatIsoDate(repeat.nextStart)
+  })
+}
 
 export const MILESTONE_STATUS_OPTIONS: { value: PlanningMilestoneStatus; label: string }[] = [
   {
@@ -221,7 +245,8 @@ export function MilestoneCard({
   onEdit,
   onStatusChange,
   onDelete,
-  onWriteReleaseNotes
+  onWriteReleaseNotes,
+  rounds
 }: {
   ws: PlanningWorkspace
   milestone: PlanningMilestone
@@ -235,6 +260,8 @@ export function MilestoneCard({
   onDelete: () => void
   /** Write release notes (N9.9): opens the dialog for this milestone. */
   onWriteReleaseNotes: () => void
+  /** Repeat this round, Start next round now and Stop repeating (N5.7a). */
+  rounds?: RoundActions
 }) {
   const features = useFeatures()
   // Real counts: these checks used to be handed zeroes, so they passed on
@@ -258,6 +285,7 @@ export function MilestoneCard({
     )
   const done = progress.byStatus.done.length
   const pins = usePins()
+  const repeating = repeatText(milestone)
 
   return (
     <Card as="article" className="milestone-card" aria-label={milestone.name}>
@@ -271,6 +299,30 @@ export function MilestoneCard({
           placement="bottom-end"
           items={[
             { label: t('tasks:milestoneCard.edit'), icon: Pencil, onSelect: onEdit },
+            // Rounds (N5.7a).
+            ...(rounds?.repeat
+              ? [
+                  {
+                    label: milestone.repeat?.on
+                      ? t('tasks:rounds.changeRepeat')
+                      : t('tasks:rounds.repeatThisRound'),
+                    icon: Repeat,
+                    onSelect: rounds.repeat
+                  }
+                ]
+              : []),
+            ...(rounds?.startNow
+              ? [
+                  {
+                    label: t('tasks:rounds.startNextRoundNow'),
+                    icon: SkipForward,
+                    onSelect: rounds.startNow
+                  }
+                ]
+              : []),
+            ...(rounds?.stop
+              ? [{ label: t('tasks:rounds.stopRepeating'), icon: Pause, onSelect: rounds.stop }]
+              : []),
             {
               label: t('tasks:releaseNotes.write'),
               icon: ScrollText,
@@ -301,6 +353,12 @@ export function MilestoneCard({
         />
       </header>
       {milestone.outcome && <p className="milestone-card__outcome">{milestone.outcome}</p>}
+      {repeating && (
+        <p className="milestone-card__repeat">
+          <Icon icon={Repeat} />
+          {repeating}
+        </p>
+      )}
 
       <ProgressBar
         label={t('tasks:milestoneCard.progress')}

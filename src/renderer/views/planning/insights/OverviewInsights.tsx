@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ProjectReport, ReportRange } from '@shared/nexus-api'
 import { formatDays } from '@shared/planning/stats'
+import { groupRounds } from '@shared/milestone-rounds'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import { InlineAlert, Section, SegmentedControl, Select, Skeleton } from '../../../ui'
 import { AtRiskList } from './AtRiskList'
@@ -45,10 +46,16 @@ export function OverviewInsights({
   const rangeOptions = [
     { value: '30d', label: t('views:overviewInsights.last30Days') },
     { value: '90d', label: t('views:overviewInsights.last90Days') },
-    ...milestones.map((milestone) => ({
-      value: `milestone:${milestone.id}`,
-      label: t('views:overviewInsights.milestone', { milestoneName: milestone.name })
-    }))
+    // A series of rounds (N5.7a) under its own heading, latest round first.
+    ...groupRounds(milestones).flatMap((series) =>
+      [series.latest, ...series.earlier].map((milestone) => ({
+        value: `milestone:${milestone.id}`,
+        label: t('views:overviewInsights.milestone', { milestoneName: milestone.name }),
+        ...(series.earlier.length > 0
+          ? { group: t('views:overviewInsights.rounds', { name: series.name }) }
+          : {})
+      }))
+    )
   ]
   const anyEstimates = report?.burnUp.some((burn) => burn.defaultMeasure === 'estimate') ?? false
   const units = report ? unitWord(report.estimateUnit) : 'points'

@@ -1,0 +1,41 @@
+/* Repeating rounds (N5.7a). */
+.round-repeat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.round-repeat__preview {
+  margin: 0;
+  padding: var(--space-200) var(--space-300);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+}
+
+.milestone-card__repeat {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.milestone-series {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.milestone-series__earlier > summary {
+  width: fit-content;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.milestone-series__earlier[open] > summary {
+  margin-bottom: var(--space-200);
+}

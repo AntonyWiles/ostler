@@ -32,6 +32,8 @@ export interface ReminderServiceDependencies {
   replanDueReminders(): void
   /** Runs the rules whose trigger is a due date being reached (R6.2), on this schedule. */
   runDueRules?(): void
+  /** Makes the rounds whose start date has come (N5.7a), on this schedule. */
+  startDueRounds?(): void
   notify(
     type: NotificationType,
     title: string,
@@ -88,6 +90,7 @@ export class ReminderService {
   start(): void {
     this.zone = this.timeZone()
     this.runDueRules()
+    this.startDueRounds()
     this.deliverMissed()
     this.plan()
     this.hourly = setInterval(() => this.check(), REMINDER_CHECK_MS)
@@ -165,6 +168,7 @@ export class ReminderService {
       this.deps.replanDueReminders()
     }
     this.runDueRules()
+    this.startDueRounds()
     this.fire()
     this.plan()
   }
@@ -175,6 +179,15 @@ export class ReminderService {
       this.deps.runDueRules?.()
     } catch (error) {
       console.error('Due-date rules failed:', error)
+    }
+  }
+
+  /** Rounds due to start (N5.7a) start at start and with every hourly check; a failure waits for the next. */
+  private startDueRounds(): void {
+    try {
+      this.deps.startDueRounds?.()
+    } catch (error) {
+      console.error('Starting due rounds failed:', error)
     }
   }
 

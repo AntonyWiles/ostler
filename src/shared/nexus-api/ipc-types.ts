@@ -59,6 +59,7 @@ import type {
   FindReplaceResult
 } from '../planning/find-replace'
 import type { ResolvedSetup } from '../workspace-setup'
+import type { MilestoneRepeatInput, MilestoneRoundPreview } from '../milestone-rounds'
 import type { AskNexusAnswer, AskNexusOptions, AskNexusProgress } from './ask-types'
 import type {
   AIConnectionDraft,
@@ -478,6 +479,9 @@ export const IPC_CHANNELS = {
   CREATE_PLANNING_MILESTONE: 'nexus:create-planning-milestone',
   UPDATE_PLANNING_MILESTONE: 'nexus:update-planning-milestone',
   DELETE_PLANNING_MILESTONE: 'nexus:delete-planning-milestone',
+  SET_MILESTONE_REPEAT: 'nexus:set-milestone-repeat',
+  PREVIEW_MILESTONE_ROUND: 'nexus:preview-milestone-round',
+  START_NEXT_MILESTONE_ROUND: 'nexus:start-next-milestone-round',
   GET_PLANNING_ITERATIONS: 'nexus:get-planning-iterations',
   CREATE_PLANNING_ITERATION: 'nexus:create-planning-iteration',
   UPDATE_PLANNING_ITERATION: 'nexus:update-planning-iteration',
@@ -1268,6 +1272,18 @@ export interface NexusAPI {
     updates: UpdatePlanningMilestoneInput
   ): Promise<Result<PlanningMilestone>>
   deletePlanningMilestone(milestoneId: string): Promise<Result<void>>
+  /** Repeat this round (N5.7a): sets the schedule, or with null stops repeating. */
+  setMilestoneRepeat(
+    milestoneId: string,
+    input: MilestoneRepeatInput | null
+  ): Promise<Result<PlanningMilestone>>
+  /** What the next round would be with this schedule (N5.7a). */
+  previewMilestoneRound(
+    milestoneId: string,
+    input: MilestoneRepeatInput
+  ): Promise<Result<MilestoneRoundPreview>>
+  /** Start next round now (N5.7a): returns the new round. */
+  startNextMilestoneRound(milestoneId: string): Promise<Result<PlanningMilestone>>
   /** A project's iterations (R6.1, D44), oldest first. */
   getPlanningIterations(projectId: string): Promise<Result<PlanningIteration[]>>
   createPlanningIteration(

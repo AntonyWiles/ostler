@@ -110,6 +110,7 @@ import {
   agentLimitSource,
   reminderSource,
   ruleNoticeSource,
+  roundSource,
   ruleNoticeText
 } from '../services/inbox-sources'
 import { ImportService } from '../services/import-service'
@@ -391,7 +392,9 @@ const INBOX_NOTIFICATION_TYPES: Partial<Record<InboxItemKind, NotificationType>>
   blocker: 'blocker',
   agentLimit: 'info',
   // A status update reminder (N5.5) follows the reminders' notification setting.
-  statusUpdate: 'reminder'
+  statusUpdate: 'reminder',
+  // A round started on schedule (N5.7a) too.
+  round: 'reminder'
 }
 
 /** New questions, reviews and blockers as desktop notifications. Reminders notify as they fire. */
@@ -410,7 +413,9 @@ function notifyNewInboxItems(): number {
         ? { kind: 'task', projectId: item.projectId, taskId: item.taskId }
         : item.kind === 'statusUpdate' && item.projectId
           ? { kind: 'status-update', projectId: item.projectId }
-          : { kind: 'inbox' }
+          : item.milestoneId && item.projectId
+            ? { kind: 'milestone', projectId: item.projectId, id: item.milestoneId }
+            : { kind: 'inbox' }
     )
   }
   return arrived.length
@@ -1436,6 +1441,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     notifyHomeChanged()
   })
   inboxService.registerSource(
+    'rounds',
+    roundSource(planningService.database, () => configStore.getProjects())
+  )
+  inboxService.registerSource(
     'statusUpdates',
     statusUpdateReminderSource(planningService.statusUpdates, () => configStore.getProjects())
   )
@@ -1493,6 +1502,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         .filter((project) => project.enabled)
         .map((project) => project.id)
       if (planningService.rules.runDueDates(projectIds) > 0) notifyHomeChanged()
+    },
+    // Repeating rounds (N5.7a): a round whose start date has come is made.
+    startDueRounds: () => {
+      const projectIds = configStore
+        .getProjects()
+        .filter((project) => project.enabled)
+        .map((project) => project.id)
+      if (planningService.rounds.startDueRounds(projectIds).length > 0) notifyHomeChanged()
     },
     notify: (type, title, body, projectId, target) =>
       notificationService?.notify(type, title, body, projectId, target),
