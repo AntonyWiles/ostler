@@ -355,6 +355,7 @@
 }
 
 .task-dependencies__list,
+.task-links__list,
 .task-subtasks__list,
 .task-library-list {
   display: flex;
@@ -364,6 +365,7 @@
 }
 
 .task-dependencies__row,
+.task-links__row,
 .task-subtasks__row,
 .task-library-list__row {
   display: flex;
@@ -374,6 +376,7 @@
 }
 
 .task-dependencies__row + .task-dependencies__row,
+.task-links__row + .task-links__row,
 .task-subtasks__row + .task-subtasks__row,
 .task-library-list__row + .task-library-list__row {
   border-top: var(--border-width) solid var(--color-border);
@@ -393,6 +396,7 @@
 }
 
 .task-dependencies__open,
+.task-links__open,
 .task-subtasks__open,
 .task-library-list__open {
   display: flex;
@@ -407,6 +411,7 @@
 }
 
 button.task-dependencies__open:hover,
+button.task-links__open:hover,
 button.task-subtasks__open:hover,
 button.task-library-list__open:hover .task-library-list__title {
   color: var(--color-link);
@@ -414,6 +419,7 @@ button.task-library-list__open:hover .task-library-list__title {
 }
 
 .task-dependencies__open,
+.task-links__open,
 .task-subtasks__open,
 .task-library-list__title {
   overflow: hidden;
@@ -653,4 +659,44 @@ button.task-library-list__open:hover .task-library-list__title {
   flex-wrap: wrap;
   gap: var(--space-200);
   margin-top: var(--space-200);
+}
+
+/*
+ * Links (N2.4): kept apart from Waits on, so nobody reads "relates to" as
+ * holding work back. A dashed frame, and each row says how it is linked.
+ */
+.task-links__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-style: dashed;
+}
+
+.task-links__role {
+  flex: none;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+
+.task-links__closed,
+.task-links__empty {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+
+.task-links__empty {
+  margin: 0;
+}
+
+.task-links__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-200);
+  margin-top: var(--space-200);
+}
+
+.task-links__add > :nth-child(2) {
+  flex: 1;
+  min-width: 12rem;
 }

@@ -14,6 +14,7 @@ import { useAutoDispatchSettings } from './planning/useAutoDispatchSettings'
 import { useGoalsMilestones } from './planning/useGoalsMilestones'
 import { useDecisions } from './planning/useDecisions'
 import { useIterations } from './planning/useIterations'
+import { useTaskLinkActions } from './planning/useTaskLinkActions'
 
 export { COLUMNS } from './planning/columns'
 export type { CreateMode } from './planning/usePlanningCreateForm'
@@ -85,6 +86,14 @@ export function usePlanningWorkspace(
     createForm,
     aiDrafts
   )
+  const taskLinks = useTaskLinkActions({
+    setError: runner.setError,
+    loadPlanning: records.loadPlanning,
+    openWorkItem: drawer.openWorkItem,
+    closeDrawerIf: (workItemId) => {
+      if (drawer.selectedWorkItemId === workItemId) drawer.closeWorkItem()
+    }
+  })
   const board = useBoardInteraction(projectId, runner, records, selectors, actions)
   const agentQueue = useAgentQueue(projectId, navigate, runner, records, selectors, drawer)
   const autoDispatch = useAutoDispatchSettings(projectId, runner, records)
@@ -103,6 +112,7 @@ export function usePlanningWorkspace(
     ...withoutInternal(createForm),
     ...withoutInternal(aiDrafts),
     ...withoutInternal(actions),
+    ...taskLinks,
     ...board,
     ...agentQueue,
     ...autoDispatch,
