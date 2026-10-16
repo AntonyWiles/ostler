@@ -456,7 +456,7 @@ function keyIn(
 export function readIcsCalendar(text: string, options: { timeZone: string }): IcsCalendarRead {
   if (typeof text !== 'string') throw new IcsReadError(t('errors:icsRead.notCalendar'))
   if (text.length > MAX_CALENDAR_BYTES) throw new IcsReadError(t('errors:icsRead.calendarTooBig'))
-  const lines = unfold(text.replace(/^﻿/, ''), MAX_CALENDAR_LINE_LENGTH)
+  const lines = unfold(text.replace(/^\uFEFF/, ''), MAX_CALENDAR_LINE_LENGTH)
   const root = components(lines)
   const calendars = root.children.filter((component) => component.name === 'VCALENDAR')
   if (calendars.length === 0) throw new IcsReadError(t('errors:icsRead.notCalendar'))

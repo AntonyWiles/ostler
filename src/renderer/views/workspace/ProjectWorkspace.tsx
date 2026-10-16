@@ -43,6 +43,7 @@ import { templateFormValues } from '@shared/task-templates'
 import { todayIsoDate } from '@shared/dates'
 import './ProjectWorkspace.css'
 import { useEditInExcel } from '../../components/excel/useEditInExcel'
+import { takePendingEventTask } from '../../hooks/event-task'
 import { t } from '@shared/i18n'
 
 /**
@@ -320,6 +321,9 @@ function Workspace({
   useEffect(() => {
     if (!requestedNewTask || here?.kind !== 'project' || routeView === null) return
     ws.openWorkItemCreate()
+    // Make a task from a calendar event (N3.3a) hands its values over here.
+    const fromEvent = takePendingEventTask()
+    if (fromEvent) ws.applyTaskTemplate('', fromEvent)
     if (requestedTemplate && projectId) {
       void window.nexusAPI.getTaskTemplates(projectId).then((result) => {
         const template = result.ok

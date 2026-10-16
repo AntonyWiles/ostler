@@ -2,7 +2,6 @@ import type Database from 'better-sqlite3'
 import type {
   CalendarEventRecord,
   IcsTimeZone,
-  OutsideCalendar,
   StoredCalendar
 } from '@shared/nexus-api'
 

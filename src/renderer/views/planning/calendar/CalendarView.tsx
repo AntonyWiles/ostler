@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode
+} from 'react'
+import type { CalendarOccurrence, PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
 import {
   compareIsoDates,
   formatIsoDate,
@@ -15,9 +23,13 @@ import { usePeople } from '../../../context/PeopleContext'
 import { useDaysOff } from '../../../context/DaysOffContext'
 import { everyonesDayOffOn, peopleOffOn } from '@shared/planning/working-days'
 import { usePrintMyWeek } from '../../../hooks/usePrintMyWeek'
+import { useCalendars } from '../../../context/CalendarsContext'
+import { useCalendarEvents } from '../../../hooks/useCalendarEvents'
+import { EventCard, eventLabel } from '../../../components/calendar-events/EventCard'
 import {
   Button,
   CalendarGrid,
+  calendarWeeks,
   Checkbox,
   Chip,
   EmptyState,
@@ -30,6 +42,7 @@ import {
   SegmentedControl,
   Skeleton,
   StatusBadge,
+  Switch,
   TextField,
   Toolbar,
   localeWeekStart,
@@ -66,6 +79,7 @@ import { formatDate } from '@shared/format'
 type CalendarEntry =
   | { kind: 'task'; id: string; start: string; end: string; item: PlanningWorkItem }
   | { kind: 'milestone'; id: string; start: string; end: string; milestone: PlanningMilestone }
+  | { kind: 'event'; id: string; start: string; end: string; occurrence: CalendarOccurrence }
 
 const MODES = [
   {
@@ -95,6 +109,16 @@ const MODES = [
 ] as const
 
 const isMilestoneEntry = (entry: CalendarEntry) => entry.kind === 'milestone'
+
+/** The days a mode shows, for asking only that range's events (N3.3a). */
+function visibleRange(focused: string, mode: CalendarMode): { from: string; to: string } {
+  if (mode === 'month' || mode === 'week') {
+    const weeks = calendarWeeks(focused, mode, localeWeekStart())
+    return { from: weeks[0][0], to: weeks[weeks.length - 1][6] }
+  }
+  const first = `${focused.slice(0, 7)}-01`
+  return { from: first, to: shiftIsoDate(shiftPeriod(first, 'month', 1), -1) }
+}
 
 /** Previous and Next, named for the period they move by. */
 function stepLabel(mode: CalendarMode, step: -1 | 1): string {
@@ -156,6 +180,7 @@ export function CalendarView({
   const people = usePeople()
   const { daysOff } = useDaysOff()
   const printMyWeek = usePrintMyWeek()
+  const calendars = useCalendars()
   const filters = useTaskView(ws.projectId, 'calendar', CALENDAR_VIEW_SPEC)
   const settings = filters.options
   const today = todayIsoDate()
@@ -163,6 +188,10 @@ export function CalendarView({
   const [showDone, setShowDone] = useState(false)
   const [adding, setAdding] = useState<string | null>(null)
   const [refocusId, setRefocusId] = useState<string | null>(null)
+  const [openEvent, setOpenEvent] = useState<{
+    occurrence: CalendarOccurrence
+    anchor: HTMLElement
+  } | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const addRefs = useRef(new Map<string, HTMLElement | null>())
 
@@ -188,6 +217,10 @@ export function CalendarView({
     }
   )
   const unscheduled = filtered.filter((item) => taskCalendarRange(item) === null)
+  // Outside calendars' events (N3.3a): the range on screen only, never in Year.
+  const showEvents = settings.showCalendars && settings.mode !== 'year'
+  const range = visibleRange(focusedDate, settings.mode)
+  const occurrences = useCalendarEvents(range.from, range.to, showEvents)
   const dated = filtered.filter((item) => taskCalendarRange(item) !== null)
 
   const entries = useMemo<CalendarEntry[]>(() => {
@@ -208,8 +241,38 @@ export function CalendarView({
           compareIsoDates(a.end, b.end) ||
           a.item.title.localeCompare(b.item.title)
       )
-    return [...flags, ...tasks]
-  }, [ws.milestones, dated])
+    const events: CalendarEntry[] = occurrences.map((occurrence) => ({
+      kind: 'event',
+      id: `event:${occurrence.id}`,
+      start: occurrence.startDate,
+      end: occurrence.endDate,
+      occurrence
+    }))
+    return [...flags, ...events, ...tasks]
+  }, [ws.milestones, dated, occurrences])
+  const work = useMemo(() => entries.filter((entry) => entry.kind !== 'event'), [entries])
+
+  /** An event: outlined, its calendar's colour as a thin mark, the time first. */
+  const renderEvent = (occurrence: CalendarOccurrence, tabbable: boolean) => {
+    const calendar = calendars.byId.get(occurrence.calendarId)
+    return (
+      <button
+        type="button"
+        tabIndex={tabbable ? 0 : -1}
+        className="calendar-event"
+        style={{ '--event-color': calendar?.color } as CSSProperties}
+        aria-label={eventLabel(occurrence, calendar?.name)}
+        aria-haspopup="dialog"
+        title={occurrence.title}
+        onClick={(event) => setOpenEvent({ occurrence, anchor: event.currentTarget })}
+      >
+        {occurrence.startTime && (
+          <span className="calendar-event__time">{occurrence.startTime}</span>
+        )}
+        <span className="calendar-event__title">{occurrence.title}</span>
+      </button>
+    )
+  }
 
   // Days off (N3.2), by the one rule: everyone's are named; a person's leave
   // shows only when that person has tasks in this project.
@@ -255,6 +318,7 @@ export function CalendarView({
   }
 
   const renderEntry = (entry: CalendarEntry, place: CalendarItemPlace<CalendarEntry>) => {
+    if (entry.kind === 'event') return renderEvent(entry.occurrence, place.tabbable)
     if (entry.kind === 'milestone') {
       const label = t('views:calendarView.milestone', {
         milestoneName: entry.milestone.name,
@@ -325,6 +389,7 @@ export function CalendarView({
 
   /** A row in Agenda: a milestone's flag, or a task with its usual row bits. */
   const renderAgendaEntry = (entry: CalendarEntry) => {
+    if (entry.kind === 'event') return renderEvent(entry.occurrence, true)
     if (entry.kind === 'milestone')
       return (
         <span className="calendar-agenda__milestone">
@@ -390,7 +455,7 @@ export function CalendarView({
   if (settings.mode === 'year') {
     period = (
       <CalendarYear<CalendarEntry>
-        items={entries}
+        items={work}
         isMilestone={isMilestoneEntry}
         focusedDate={focusedDate}
         today={today}
@@ -424,7 +489,7 @@ export function CalendarView({
         onDrop={onDrop}
         dayOff={dayOff}
         onDayActivate={(date) => {
-          if (!entries.some((entry) => entry.start <= date && entry.end >= date)) setAdding(date)
+          if (!work.some((entry) => entry.start <= date && entry.end >= date)) setAdding(date)
         }}
         renderDayAction={(date, tabbable) => (
           <IconButton
@@ -491,6 +556,13 @@ export function CalendarView({
       className="task-toolbar"
       end={
         <>
+          {calendars.calendars.length > 0 && settings.mode !== 'year' && (
+            <Switch
+              label={t('views:calendarEvents.showMyCalendars')}
+              checked={settings.showCalendars}
+              onChange={(event) => update({ showCalendars: event.target.checked })}
+            />
+          )}
           <Checkbox
             label={t('views:calendarView.showDone')}
             checked={showDone}
@@ -630,6 +702,14 @@ export function CalendarView({
       {nav}
       {toolbar}
       {body}
+      {openEvent && (
+        <EventCard
+          occurrence={openEvent.occurrence}
+          anchor={openEvent.anchor}
+          projectId={ws.projectId}
+          onClose={() => setOpenEvent(null)}
+        />
+      )}
       {adding && quickAddAnchor && (
         <QuickAddPopover
           date={adding}
