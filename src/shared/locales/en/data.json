@@ -296,7 +296,10 @@
     "amountInvalid": "{{path}} must be a whole number of minor units (pence, cents), 0 or more",
     "currencyInvalid": "{{path}}.currency must be a currency code such as GBP, not {{describe}}",
     "checkInTimeInvalid": "{{path}}.recordedAt must be a date and time",
-    "checkInDuplicate": "{{path}}: a goal has one check-in a day"
+    "checkInDuplicate": "{{path}}: a goal has one check-in a day",
+    "mustTrueFalse": "{{path}} must be true or false",
+    "billingRangeInvalid": "{{path}}: from and to must be dates (YYYY-MM-DD), from on or before to",
+    "billingTimeInvalid": "{{path}}.markedAt must be a date and time"
   },
   "calendarFile": {
     "project": "Project: {{name}}",

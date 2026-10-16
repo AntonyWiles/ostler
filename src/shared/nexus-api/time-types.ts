@@ -21,6 +21,10 @@ export interface TimeEntry {
   durationSeconds: number | null
   note: string
   source: TimeEntrySource
+  /** Whether the time is charged for (N6.4, N47). */
+  billable: boolean
+  /** The billing it was marked billed in, or null. A billed entry is locked. */
+  billingId: string | null
   createdAt: number
   updatedAt: number
 }
@@ -32,6 +36,8 @@ export interface CreateTimeEntryInput {
   note?: string
   /** Defaults to Me. */
   personId?: string | null
+  /** Defaults to the project's "New time is billable" (N6.4). */
+  billable?: boolean
 }
 
 export interface UpdateTimeEntryInput {
@@ -39,6 +45,7 @@ export interface UpdateTimeEntryInput {
   durationSeconds?: number
   note?: string
   personId?: string | null
+  billable?: boolean
 }
 
 /** Entries that started in `[from, to)`, epoch milliseconds, across projects. */

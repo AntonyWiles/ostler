@@ -539,7 +539,19 @@
     "stopFirst": "Stop the timer before changing how long it ran.",
     "rangeInvalid": "Choose a date range.",
     "exportTitle": "Export time entries",
-    "exportFileName": "Time entries"
+    "exportFileName": "Time entries",
+    "billed": "This time was billed on {{date}}; unmark the billing to change it",
+    "billableInvalid": "Billable must be true or false."
+  },
+  "billing": {
+    "rateInvalid": "Enter an hourly rate of 0 or more, or leave it empty for none.",
+    "settingsInvalid": "Billing settings must be { hourlyRate, newTimeBillable }.",
+    "rangeInvalid": "Choose a date range: from and to as YYYY-MM-DD, from on or before to.",
+    "nothingToBill": "There is no unbilled billable time in these dates.",
+    "billingNotFound": "That billing no longer exists.",
+    "exportTitle": "Export the time report",
+    "exportFileName": "{{project}} time {{from}} to {{to}}",
+    "printFileName": "{{project}} time report {{from}} to {{to}}"
   },
   "agentRunModel": {
     "modelNotText": "The model must be text.",

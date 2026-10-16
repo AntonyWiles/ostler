@@ -84,7 +84,14 @@ describe('the budgets and costs migration (N6.3a)', () => {
     try {
       const columns = (table: string) =>
         (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name)
-      expect(columns('project_budgets')).toEqual(['project_id', 'amount', 'currency', 'updated_at'])
+      expect(columns('project_budgets')).toEqual([
+        'project_id',
+        'amount',
+        'currency',
+        'updated_at',
+        'hourly_rate',
+        'new_time_billable'
+      ])
       expect(columns('costs')).toEqual([
         'id',
         'project_id',

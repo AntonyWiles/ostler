@@ -51,6 +51,7 @@ import {
 import { MAX_ROTATION_PEOPLE, normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { normalizeMilestoneRepeat } from './milestone-rounds'
 import { t } from './i18n'
+import { MAX_HOURLY_RATE } from './time/billing'
 import {
   MAX_CHECK_IN_NOTE_LENGTH,
   parseGoalCheckInInput,
@@ -303,6 +304,32 @@ export interface PackageTimeEntry {
   durationSeconds: number
   note: string
   source: TimeEntrySource
+  /** Whether it is charged for (N6.4); left out when not. */
+  billable?: boolean
+  /** The billing it was marked billed in (N6.4), by ref; left out when unbilled. */
+  billingRef?: string
+}
+
+/** A project's hourly rate and default for new time (N6.4). Templates carry these. */
+export interface PackageBillingSettings {
+  /** Minor units of the budget's currency per hour, or null. */
+  hourlyRate: number | null
+  newTimeBillable: boolean
+}
+
+/** A billing (N6.4) with its totals as they were marked. Templates never carry these. */
+export interface PackageBilling {
+  ref: string
+  /** Local days, `YYYY-MM-DD`, inclusive. */
+  from: string
+  to: string
+  /** When it was marked, ISO 8601. */
+  markedAt: string
+  entryCount: number
+  billableSeconds: number
+  hourlyRate: number | null
+  amount: number | null
+  currency: string
 }
 
 /**
@@ -431,6 +458,10 @@ export interface ProjectPackage {
    * relative to the day it is used. Left out when there are none.
    */
   costs?: PackageCost[]
+  /** The hourly rate and default (N6.4); left out when neither was set. */
+  billingSettings?: PackageBillingSettings
+  /** Billings (N6.4); left out when there are none, and always from templates. */
+  billings?: PackageBilling[]
 }
 
 /** A project's budget in the file: minor units of its currency, or none. */
@@ -453,6 +484,9 @@ export interface PackageCost {
 
 /** At most this many costs travel. */
 const MAX_PACKAGE_COSTS = 20000
+
+/** At most this many billings travel. */
+const MAX_PACKAGE_BILLINGS = 20000
 
 /** A status update in the file: who posted it is a person by ref, or the automation API. */
 export interface PackageStatusUpdate {
@@ -1198,7 +1232,12 @@ function parseComment(value: unknown, path: string): PackageComment {
 
 function parseTimeEntry(value: unknown, path: string): PackageTimeEntry {
   const input = record(value, path)
-  fields(input, path, ['taskRef', 'startedAt', 'durationSeconds'], ['personRef', 'note', 'source'])
+  fields(
+    input,
+    path,
+    ['taskRef', 'startedAt', 'durationSeconds'],
+    ['personRef', 'note', 'source', 'billable', 'billingRef']
+  )
   const startedAt = text(input.startedAt, `${path}.startedAt`, 40, true)
   if (!Number.isFinite(Date.parse(startedAt)))
     fail(t('data:projectPackage.timeStartInvalid', { path }))
@@ -1216,7 +1255,75 @@ function parseTimeEntry(value: unknown, path: string): PackageTimeEntry {
     startedAt,
     durationSeconds: seconds as number,
     note: text(input.note, `${path}.note`, MAX_TIME_NOTE_LENGTH),
-    source: oneOf(input.source, ['timer', 'manual'], `${path}.source`, 'manual')
+    source: oneOf(input.source, ['timer', 'manual'], `${path}.source`, 'manual'),
+    ...(flag(input.billable, `${path}.billable`) ? { billable: true } : {}),
+    ...(input.billingRef === undefined || input.billingRef === null
+      ? {}
+      : { billingRef: ref(input.billingRef, `${path}.billingRef`) })
+  }
+}
+
+/** An optional true or false; anything else is refused. */
+function flag(value: unknown, path: string): boolean {
+  if (value === undefined || value === null) return false
+  if (typeof value !== 'boolean') fail(t('data:projectPackage.mustTrueFalse', { path }))
+  return value as boolean
+}
+
+/** The hourly rate and default (N6.4). */
+function parseBillingSettings(value: unknown, path: string): PackageBillingSettings {
+  const input = record(value, path)
+  fields(input, path, [], ['hourlyRate', 'newTimeBillable'])
+  const rate = input.hourlyRate
+  if (
+    rate !== undefined &&
+    rate !== null &&
+    (typeof rate !== 'number' || !Number.isSafeInteger(rate) || rate < 0 || rate > MAX_HOURLY_RATE)
+  )
+    fail(t('data:projectPackage.amountInvalid', { path: `${path}.hourlyRate` }))
+  return {
+    hourlyRate: rate === undefined || rate === null ? null : (rate as number),
+    newTimeBillable: flag(input.newTimeBillable, `${path}.newTimeBillable`)
+  }
+}
+
+/** A billing (N6.4): its range, when it was marked and the totals it kept. */
+function parseBilling(value: unknown, path: string): PackageBilling {
+  const input = record(value, path)
+  fields(
+    input,
+    path,
+    ['ref', 'from', 'to', 'markedAt', 'entryCount', 'billableSeconds', 'currency'],
+    ['hourlyRate', 'amount']
+  )
+  const from = text(input.from, `${path}.from`, 10, true)
+  const to = text(input.to, `${path}.to`, 10, true)
+  if (!isIsoDate(from) || !isIsoDate(to) || to < from)
+    fail(t('data:projectPackage.billingRangeInvalid', { path }))
+  const markedAt = text(input.markedAt, `${path}.markedAt`, 40, true)
+  if (!Number.isFinite(Date.parse(markedAt)))
+    fail(t('data:projectPackage.billingTimeInvalid', { path }))
+  const count = (raw: unknown, key: string): number => {
+    if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 0)
+      fail(t('data:projectPackage.mustCount', { path: `${path}.${key}` }))
+    return raw as number
+  }
+  if (!isCurrencyCode(input.currency))
+    fail(t('data:projectPackage.currencyInvalid', { path, describe: describe(input.currency) }))
+  const settings = parseBillingSettings({ hourlyRate: input.hourlyRate }, path)
+  return {
+    ref: ref(input.ref, `${path}.ref`),
+    from,
+    to,
+    markedAt,
+    entryCount: count(input.entryCount, 'entryCount'),
+    billableSeconds: count(input.billableSeconds, 'billableSeconds'),
+    hourlyRate: settings.hourlyRate,
+    amount:
+      input.amount === undefined || input.amount === null
+        ? null
+        : minorUnits(input.amount, `${path}.amount`),
+    currency: input.currency as string
   }
 }
 
@@ -1436,7 +1543,9 @@ function parsePackage(json: unknown): ProjectPackage {
       'pins',
       'statusUpdates',
       'budget',
-      'costs'
+      'costs',
+      'billingSettings',
+      'billings'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1637,6 +1746,17 @@ function parsePackage(json: unknown): ProjectPackage {
     resolves(cost.taskRef ?? null, taskRefs, `costs[${i}].taskRef`, 'task')
     resolves(cost.milestoneRef ?? null, milestoneRefs, `costs[${i}].milestoneRef`, 'milestone')
   })
+  const billingSettings =
+    root.billingSettings === undefined || root.billingSettings === null
+      ? null
+      : parseBillingSettings(root.billingSettings, 'billingSettings')
+  const billings = list(root.billings, 'billings', MAX_PACKAGE_BILLINGS).map((item, i) =>
+    parseBilling(item, `billings[${i}]`)
+  )
+  const billingRefs = uniqueRefs(billings, 'billings')
+  timeEntries.forEach((entry, i) =>
+    resolves(entry.billingRef ?? null, billingRefs, `timeEntries[${i}].billingRef`, 'billing')
+  )
   const pins = parsePins(root.pins, {
     task: tasks.length,
     milestone: milestones.length,
@@ -1690,7 +1810,9 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(pins.length > 0 ? { pins } : {}),
     ...(statusUpdates.length > 0 ? { statusUpdates } : {}),
     ...(budget ? { budget } : {}),
-    ...(costs.length > 0 ? { costs } : {})
+    ...(costs.length > 0 ? { costs } : {}),
+    ...(billingSettings ? { billingSettings } : {}),
+    ...(billings.length > 0 ? { billings } : {})
   }
 }
 

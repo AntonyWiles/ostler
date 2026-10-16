@@ -18,6 +18,8 @@ import { todayIsoDate } from '@shared/dates'
 import { buildShareReport, normalizeShareReportOptions } from '@shared/export/share-report'
 import { allTaskCsvColumns, isTaskCsvColumn, tasksToCsv } from '@shared/export/task-csv'
 import { timeEntriesToCsv } from '@shared/export/time-csv'
+import { timeReportToCsv } from '@shared/export/time-report-csv'
+import type { TimeReport } from '@shared/time/billing'
 import { costsToCsv } from '@shared/export/costs-csv'
 import type { CostQuery } from '@shared/money'
 import { fieldIdOf } from '@shared/planning/list'
@@ -121,6 +123,21 @@ export function buildTimeEntriesCsv(
     now
   })
   return { text, entryCount: entries.length }
+}
+
+/**
+ * A project's Time report as CSV (N6.4) for the report's Export CSV and
+ * `GET /time-report?format=csv`: the same report the view shows.
+ */
+export function buildTimeReportCsv(
+  planning: PlanningService,
+  projectId: string,
+  from: unknown,
+  to: unknown
+): { text: string; report: TimeReport } {
+  const report = planning.billing.report(projectId, from, to)
+  const people = peopleNames(planning)
+  return { text: timeReportToCsv(report, (id) => people.get(id) ?? null), report }
 }
 
 /**

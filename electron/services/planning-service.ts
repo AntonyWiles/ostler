@@ -91,6 +91,7 @@ import { SavedViewsService } from './saved-views-service'
 import { PinService } from './pin-service'
 import { StatusUpdateService } from './status-update-service'
 import { CostService } from './cost-service'
+import { BillingService } from './billing-service'
 import { GoalCheckInService } from './goal-check-in-service'
 import {
   goalProgress,
@@ -341,6 +342,8 @@ export class PlanningService {
   readonly rounds: MilestoneRounds
   /** Budgets and costs (N6.3a), on the same connection. */
   readonly costs: CostService
+  /** Billable time (N6.4): rates, the Time report and billings, on the same connection. */
+  readonly billing: BillingService
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -439,6 +442,12 @@ export class PlanningService {
     this.views = new SavedViewsService(this.db, getProjectIds)
     this.pins = new PinService(this.db, getProjectIds, (projectId) => this.changed(projectId))
     this.costs = new CostService(this.db, getProjectIds, (projectId) => this.changed(projectId))
+    this.billing = new BillingService(this.db, {
+      getProjectIds,
+      currency: (projectId) => this.costs.getBudget(projectId).currency,
+      time: this.time,
+      changed: (projectId) => this.changed(projectId)
+    })
     this.statusUpdates = new StatusUpdateService(
       this.db,
       getProjectIds,

@@ -126,3 +126,27 @@ export function parseRoundsHash(hash: string): RoundsPrintRoute | null {
     return null
   }
 }
+
+/** The Time report (N6.4): `/print/time-report/<projectId>?from=YYYY-MM-DD&to=YYYY-MM-DD`. */
+export interface TimeReportPrintRoute {
+  projectId: string
+  from: string
+  to: string
+}
+
+export function timeReportHashPath(route: TimeReportPrintRoute): string {
+  if (!isIsoDate(route.from) || !isIsoDate(route.to)) throw new Error('Dates must use YYYY-MM-DD')
+  return `/print/time-report/${encodeURIComponent(route.projectId)}?from=${route.from}&to=${route.to}`
+}
+
+/** Reads a hash path (without the `#`); null when it is not the Time report's route. */
+export function parseTimeReportHash(hash: string): TimeReportPrintRoute | null {
+  const match =
+    /^\/print\/time-report\/([^/?]+)\?from=(\d{4}-\d{2}-\d{2})&to=(\d{4}-\d{2}-\d{2})$/.exec(hash)
+  if (!match || !isIsoDate(match[2]) || !isIsoDate(match[3])) return null
+  try {
+    return { projectId: decodeURIComponent(match[1]), from: match[2], to: match[3] }
+  } catch {
+    return null
+  }
+}

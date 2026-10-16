@@ -75,6 +75,7 @@ import { registerAiHandlers } from '../ipc/ai-handlers'
 import { registerPlanningHandlers } from '../ipc/planning-handlers'
 import { registerTimeHandlers } from '../ipc/time-handlers'
 import { registerCostHandlers } from '../ipc/cost-handlers'
+import { registerBillingHandlers } from '../ipc/billing-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
@@ -802,6 +803,7 @@ function registerHandlers(): void {
     getMainWindow: () => mainWindow
   })
   registerCostHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
+  registerBillingHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
 
   registerPlanningWorkflowHandlers({
     aiPlanningService,

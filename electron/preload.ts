@@ -629,6 +629,19 @@ const api: NexusAPI = {
   restoreCost: (projectId, cost) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_COST, projectId, cost),
   exportCostsCsv: (projectId, query) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_COSTS_CSV, projectId, query),
+  getBillingSettings: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_BILLING_SETTINGS, projectId),
+  setBillingSettings: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_BILLING_SETTINGS, projectId, input),
+  getTimeReport: (projectId, from, to) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_TIME_REPORT, projectId, from, to),
+  markBilled: (projectId, range) => ipcRenderer.invoke(IPC_CHANNELS.MARK_BILLED, projectId, range),
+  unmarkBilling: (projectId, billingId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNMARK_BILLING, projectId, billingId),
+  restoreBilling: (projectId, unmarked) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_BILLING, projectId, unmarked),
+  exportTimeReportCsv: (projectId, from, to) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_TIME_REPORT_CSV, projectId, from, to),
+  printTimeReport: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_TIME_REPORT, request),
   listGoalCheckIns: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_GOAL_CHECK_INS, projectId),
   goalGlances: () => ipcRenderer.invoke(IPC_CHANNELS.GOAL_GLANCES),
   recordGoalCheckIn: (goalId, input) =>

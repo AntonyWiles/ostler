@@ -13,6 +13,7 @@ import type {
 import { MAX_TIME_ENTRY_SECONDS, MAX_TIME_NOTE_LENGTH } from '@shared/nexus-api'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
+import { formatDate } from '@shared/format'
 
 interface EntryRow {
   id: string
@@ -24,6 +25,8 @@ interface EntryRow {
   duration_seconds: number | null
   note: string
   source: TimeEntrySource
+  billable: number
+  billing_id: string | null
   heartbeat_at: number | null
   created_at: number
   updated_at: number
@@ -180,6 +183,9 @@ export class TimeTracking {
       durationSeconds: durationOf(input.durationSeconds),
       note: noteOf(input.note ?? ''),
       source: 'manual',
+      billable:
+        input.billable === undefined ? this.newTimeBillable(projectId) : billableOf(input.billable),
+      billingId: null,
       createdAt: now,
       updatedAt: now
     }
@@ -196,6 +202,7 @@ export class TimeTracking {
     now = Date.now()
   ): TimeEntry {
     const current = this.getForProject(projectId, entryId)
+    this.refuseBilled(current)
     const changes = input ?? {}
     if (current.durationSeconds === null && changes.durationSeconds !== undefined)
       throw new Refusal(t('errors:timeTracking.stopFirst'))
@@ -208,6 +215,7 @@ export class TimeTracking {
           : durationOf(changes.durationSeconds),
       note: changes.note === undefined ? current.note : noteOf(changes.note),
       personId: changes.personId === undefined ? current.personId : this.person(changes.personId),
+      billable: changes.billable === undefined ? current.billable : billableOf(changes.billable),
       updatedAt: now
     }
     if (next.durationSeconds === null && next.startedAt > now)
@@ -215,9 +223,17 @@ export class TimeTracking {
     this.db
       .prepare(
         `UPDATE planning_time_entries SET started_at = ?, duration_seconds = ?, note = ?,
-         person_id = ?, updated_at = ? WHERE id = ?`
+         person_id = ?, billable = ?, updated_at = ? WHERE id = ?`
       )
-      .run(next.startedAt, next.durationSeconds, next.note, next.personId, now, entryId)
+      .run(
+        next.startedAt,
+        next.durationSeconds,
+        next.note,
+        next.personId,
+        next.billable ? 1 : 0,
+        now,
+        entryId
+      )
     this.changed(projectId)
     return this.get(entryId)
   }
@@ -225,6 +241,7 @@ export class TimeTracking {
   /** Deletes an entry; the result is what `restore` puts back. A running timer stops with it. */
   delete(projectId: string, entryId: string): TimeEntry {
     const entry = this.getForProject(projectId, entryId)
+    this.refuseBilled(entry)
     this.db.prepare('DELETE FROM planning_time_entries WHERE id = ?').run(entryId)
     if (this.interrupted?.entryId === entryId) this.interrupted = null
     this.changed(projectId)
@@ -251,6 +268,9 @@ export class TimeTracking {
       durationSeconds,
       note: noteOf(entry.note ?? ''),
       source: entry.source === 'timer' ? 'timer' : 'manual',
+      billable: entry.billable === true,
+      // A deleted entry was never billed: billed time cannot be deleted.
+      billingId: null,
       updatedAt: now
     }
     this.insert(restored, durationSeconds === null ? now : null)
@@ -284,6 +304,8 @@ export class TimeTracking {
         durationSeconds: null,
         note: '',
         source: 'timer',
+        billable: this.newTimeBillable(projectId),
+        billingId: null,
         createdAt: now,
         updatedAt: now
       }
@@ -365,6 +387,38 @@ export class TimeTracking {
     insert()
   }
 
+  // ─── Billing (N6.4) ───────────────────────────────────────────────────────
+
+  /** The project's "New time is billable": new entries start with it, from the timer or by hand. */
+  newTimeBillable(projectId: string): boolean {
+    const row = this.db
+      .prepare('SELECT new_time_billable FROM project_budgets WHERE project_id = ?')
+      .get(projectId) as { new_time_billable: number } | undefined
+    return row?.new_time_billable === 1
+  }
+
+  /** A billing was marked, unmarked or restored: entries' locks changed, so every surface reloads. */
+  billingChanged(projectId: string): void {
+    this.changed(projectId)
+  }
+
+  /**
+   * Billed time is locked until its billing is unmarked: every surface that
+   * changes or deletes an entry comes through here.
+   */
+  refuseBilled(entry: Pick<TimeEntry, 'billingId'>): void {
+    if (entry.billingId === null) return
+    const billing = this.db
+      .prepare('SELECT marked_at FROM billings WHERE id = ?')
+      .get(entry.billingId) as { marked_at: number } | undefined
+    if (!billing) return
+    throw new Refusal(
+      t('errors:timeTracking.billed', {
+        date: formatDate(billing.marked_at, { day: 'numeric', month: 'long' })
+      })
+    )
+  }
+
   // ─── Internals ────────────────────────────────────────────────────────────
 
   private stopRunning(at: number): TimeEntry | null {
@@ -394,8 +448,9 @@ export class TimeTracking {
     this.db
       .prepare(
         `INSERT INTO planning_time_entries (id, project_id, work_item_id, person_id, started_at,
-          duration_seconds, note, source, heartbeat_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          duration_seconds, note, source, billable, billing_id, heartbeat_at, created_at,
+          updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         entry.id,
@@ -406,6 +461,8 @@ export class TimeTracking {
         entry.durationSeconds,
         entry.note,
         entry.source,
+        entry.billable ? 1 : 0,
+        entry.billingId ?? null,
         heartbeatAt,
         entry.createdAt,
         entry.updatedAt
@@ -458,6 +515,11 @@ function durationOf(value: unknown): number {
   return Math.round(value)
 }
 
+function billableOf(value: unknown): boolean {
+  if (typeof value !== 'boolean') throw new Refusal(t('errors:timeTracking.billableInvalid'))
+  return value
+}
+
 function noteOf(value: unknown): string {
   if (typeof value !== 'string') throw new Refusal(t('errors:timeTracking.noteInvalid'))
   const note = value.trim()
@@ -477,6 +539,8 @@ function toEntry(row: EntryRow): TimeEntry {
     durationSeconds: row.duration_seconds,
     note: row.note,
     source: row.source,
+    billable: row.billable === 1,
+    billingId: row.billing_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }

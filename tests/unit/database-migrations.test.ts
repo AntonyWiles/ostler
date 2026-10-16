@@ -14,6 +14,7 @@ import {
 const EXPECTED_TABLES = [
   'agent_runs',
   'ai_conversations',
+  'billings',
   'costs',
   'days_off',
   'git_events',

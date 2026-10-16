@@ -312,6 +312,7 @@ import type { LiveListResult } from '../live-list'
 import type { CreatePinInput, ListPinsQuery, MovePinInput, Pin, PinView } from './pin-types'
 import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../status-updates'
 import type { Cost, CostInput, CostQuery, MoneySummary, ProjectBudget } from '../money'
+import type { Billing, BillingSettings, TimeReport, UnmarkedBilling } from '../time/billing'
 import type { GoalCheckIn, GoalCheckInInput, GoalGlance } from '../goal-measures'
 import type { GoalCheckInResult } from './planning-types'
 import type {
@@ -690,6 +691,14 @@ export const IPC_CHANNELS = {
   DELETE_COST: 'nexus:delete-cost',
   RESTORE_COST: 'nexus:restore-cost',
   EXPORT_COSTS_CSV: 'nexus:export-costs-csv',
+  GET_BILLING_SETTINGS: 'nexus:get-billing-settings',
+  SET_BILLING_SETTINGS: 'nexus:set-billing-settings',
+  GET_TIME_REPORT: 'nexus:get-time-report',
+  MARK_BILLED: 'nexus:mark-billed',
+  UNMARK_BILLING: 'nexus:unmark-billing',
+  RESTORE_BILLING: 'nexus:restore-billing',
+  EXPORT_TIME_REPORT_CSV: 'nexus:export-time-report-csv',
+  PRINT_TIME_REPORT: 'nexus:print-time-report',
   LIST_GOAL_CHECK_INS: 'nexus:list-goal-check-ins',
   GOAL_GLANCES: 'nexus:goal-glances',
   RECORD_GOAL_CHECK_IN: 'nexus:record-goal-check-in',
@@ -1853,6 +1862,29 @@ export interface NexusAPI {
   restoreCost(projectId: string, cost: Cost): Promise<Result<Cost>>
   /** Export costs to CSV: asks where to save; null when cancelled. */
   exportCostsCsv(projectId: string, query?: CostQuery): Promise<Result<string | null>>
+  /** A project's hourly rate and "New time is billable" (N6.4). */
+  getBillingSettings(projectId: string): Promise<Result<BillingSettings>>
+  /** Sets the rate (minor units per hour, null for none) and the default; a field left out keeps its value. */
+  setBillingSettings(
+    projectId: string,
+    input: { hourlyRate?: number | null; newTimeBillable?: boolean }
+  ): Promise<Result<BillingSettings>>
+  /** The Time report for local days `from` to `to` (`YYYY-MM-DD`, inclusive), in one call. */
+  getTimeReport(projectId: string, from: string, to: string): Promise<Result<TimeReport>>
+  /** Mark as billed: the range's unbilled billable time joins a new billing and is locked. */
+  markBilled(projectId: string, range: { from: string; to: string }): Promise<Result<Billing>>
+  /** Unmark a billing; `restoreBilling` with what it returns undoes it. */
+  unmarkBilling(projectId: string, billingId: string): Promise<Result<UnmarkedBilling>>
+  restoreBilling(projectId: string, unmarked: UnmarkedBilling): Promise<Result<Billing>>
+  /** The Time report as CSV: asks where to save; null when cancelled. */
+  exportTimeReportCsv(projectId: string, from: string, to: string): Promise<Result<string | null>>
+  /** Prints the Time report (A4) or saves it as a PDF; the PDF's path, or null. */
+  printTimeReport(request: {
+    projectId: string
+    from: string
+    to: string
+    output: 'printer' | 'pdf'
+  }): Promise<Result<string | null>>
   /** Every check-in of a project's goals (N5.6a), by goal id, oldest first, in one call. */
   listGoalCheckIns(projectId: string): Promise<Result<Record<string, GoalCheckIn[]>>>
   /** Each project's active goals with a measure and their progress, by project id (Home's cards). */

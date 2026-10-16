@@ -86,6 +86,7 @@ import {
   buildProjectTimelineSlides,
   buildProjectShareReport,
   buildCostsCsv,
+  buildTimeReportCsv,
   buildTasksCsv,
   buildTimeEntriesCsv
 } from './export-service'
@@ -1143,6 +1144,62 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response: '{ ok: true, value: Cost } (what was deleted)'
   },
   {
+    method: 'GET',
+    path: '/billing-settings',
+    description:
+      "Read this project's billing settings (N6.4): hourlyRate in whole minor units of the project's currency per hour (see GET /budget), or null for no rate, and newTimeBillable, whether new time entries (timer or by hand) start billable.",
+    response:
+      '{ ok: true, value: { projectId, hourlyRate: number | null, newTimeBillable, currency } }'
+  },
+  {
+    method: 'PUT',
+    path: '/billing-settings',
+    description:
+      'Set the hourly rate and the default, as Project settings does. A field left out keeps its value; hourlyRate null removes the rate. Changing newTimeBillable changes no existing entry; changing the rate changes unbilled amounts only (billings keep the totals they were marked with).',
+    request:
+      'JSON body: { hourlyRate?: number | null (minor units per hour), newTimeBillable?: boolean }',
+    response: '{ ok: true, value: { projectId, hourlyRate, newTimeBillable, currency } }',
+    exampleBody: { hourlyRate: 6500, newTimeBillable: true }
+  },
+  {
+    method: 'GET',
+    path: '/time-report',
+    description:
+      "The Time report for local days from to to (inclusive, YYYY-MM-DD, both required); an entry counts on the day it started, as on the Timesheet. totals, unbilled and billed are { seconds, billableSeconds, amount } (amount in minor units: billable hours times the rate, rounded once at the end of each total, or null without a rate); unbilled and billed also have tasks [{ workItemId, title, seconds, billableSeconds, amount, entries: TimeEntry[] }]. Billed time is charged at its billing's rate. running lists a running timer's entry, never counted. billings lists every billing of the project, newest first. ?format=csv returns the report's CSV (UTF-8 with a BOM, Content-Type text/csv): Date, Task, Person, Note, Hours (a plain number), Billable (yes or no), Amount (a plain decimal with a dot), Billed (the day its billing was marked, or empty).",
+    response: '{ ok: true, value: TimeReport } (format=csv: text/csv)'
+  },
+  {
+    method: 'GET',
+    path: '/billings',
+    description:
+      "List this project's billings, newest first. A billing is { id, projectId, from, to (YYYY-MM-DD), markedAt (epoch ms), entryCount, billableSeconds, hourlyRate, amount (minor units or null), currency }: the totals when it was marked.",
+    response: '{ ok: true, value: Billing[] }'
+  },
+  {
+    method: 'POST',
+    path: '/billings',
+    description:
+      "Mark as billed: the range's finished, billable, unbilled entries join a new billing, which keeps their hours and amount at today's rate, and they are locked until it is unmarked. A running timer is not billed. No such time in the range is HTTP 400.",
+    request: 'JSON body: { from: "YYYY-MM-DD", to: "YYYY-MM-DD" }',
+    response: '{ ok: true, value: Billing }',
+    exampleBody: { from: '2026-10-01', to: '2026-10-31' }
+  },
+  {
+    method: 'DELETE',
+    path: '/billings/:billingId',
+    description:
+      'Unmark a billing: it goes, and its entries are unlocked. The response is { billing, entryIds }; POST it to /billings/restore to undo.',
+    response: '{ ok: true, value: { billing: Billing, entryIds: string[] } }'
+  },
+  {
+    method: 'POST',
+    path: '/billings/restore',
+    description:
+      'Undo an unmark: the same billing with its kept totals, and those of its entries that are still unbilled and billable.',
+    request: 'JSON body: the value DELETE /billings/:billingId returned.',
+    response: '{ ok: true, value: Billing }'
+  },
+  {
     method: 'POST',
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
@@ -1506,7 +1563,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/time-entries',
     description:
-      'List the project\'s time entries, in start order. An entry is { id, projectId, workItemId, workItemTitle, personId, startedAt (epoch ms), durationSeconds (null while its timer runs), note, source: "timer" | "manual", createdAt, updatedAt }. An entry belongs to the local day it started on. ?from=YYYY-MM-DD&to=YYYY-MM-DD keeps entries that started on those local days (inclusive); ?workItemId= keeps one task\'s; ?personId= keeps one person\'s ("nobody" for entries without one). ?format=csv returns the Timesheet\'s CSV instead (Content-Type text/csv): Date, Project, Task, Person, Duration (hours) as a plain number, Note.',
+      'List the project\'s time entries, in start order. An entry is { id, projectId, workItemId, workItemTitle, personId, startedAt (epoch ms), durationSeconds (null while its timer runs), note, source: "timer" | "manual", billable (whether it is charged for), billingId (the billing it was marked billed in, or null), createdAt, updatedAt }. An entry belongs to the local day it started on. ?from=YYYY-MM-DD&to=YYYY-MM-DD keeps entries that started on those local days (inclusive); ?workItemId= keeps one task\'s; ?personId= keeps one person\'s ("nobody" for entries without one). ?format=csv returns the Timesheet\'s CSV instead (Content-Type text/csv): Date, Project, Task, Person, Duration (hours) as a plain number, Note.',
     response: '{ ok: true, value: TimeEntry[] } (format=csv: text/csv)'
   },
   {
@@ -1519,9 +1576,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/time-entries',
     description:
-      'Log time on a task by hand (source "manual"). The task must be in this project and not archived or in the recycle bin. personId defaults to Me (see GET /people); null logs it to nobody. A duration is at most a week; a note at most 500 characters.',
+      'Log time on a task by hand (source "manual"). The task must be in this project and not archived or in the recycle bin. personId defaults to Me (see GET /people); null logs it to nobody. billable defaults to the project\'s newTimeBillable (GET /billing-settings), as a timer\'s entry does. A duration is at most a week; a note at most 500 characters.',
     request:
-      'JSON body: { workItemId: string, startedAt: epoch ms or "YYYY-MM-DDTHH:mm" (local time), durationSeconds?: number, duration?: "1h 30m" | "1.5h" | "90m", note?: string, personId?: string | null }. Send durationSeconds or duration.',
+      'JSON body: { workItemId: string, startedAt: epoch ms or "YYYY-MM-DDTHH:mm" (local time), durationSeconds?: number, duration?: "1h 30m" | "1.5h" | "90m", note?: string, personId?: string | null, billable?: boolean }. Send durationSeconds or duration.',
     response: '{ ok: true, value: TimeEntry }',
     exampleBody: {
       workItemId: '<work item id>',
@@ -1534,16 +1591,16 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/time-entries/:entryId',
     description:
-      "Change an entry's start, duration, note or person. A running timer's duration cannot be set: stop it first (POST /timer/stop).",
+      "Change an entry's start, duration, note, person or billable. A running timer's duration cannot be set: stop it first (POST /timer/stop). A billed entry (billingId set) is locked: HTTP 400 \"This time was billed on 3 March; unmark the billing to change it\" until DELETE /billings/:billingId unmarks it.",
     request:
-      'JSON body: { startedAt?, durationSeconds?, duration?, note?, personId? }, as POST /time-entries.',
+      'JSON body: { startedAt?, durationSeconds?, duration?, note?, personId?, billable? }, as POST /time-entries.',
     response: '{ ok: true, value: TimeEntry }'
   },
   {
     method: 'DELETE',
     path: '/time-entries/:entryId',
     description:
-      'Delete an entry (a running timer stops with it). The response is the entry; POST it to /time-entries/restore to undo.',
+      'Delete an entry (a running timer stops with it). The response is the entry; POST it to /time-entries/restore to undo. A billed entry cannot be deleted until its billing is unmarked (HTTP 400, the same words as PATCH).',
     response: '{ ok: true, value: TimeEntry }'
   },
   {
@@ -3187,6 +3244,9 @@ export class AutomationHttpServer {
       if (resource === 'budget' || resource === 'costs') {
         return this.handleCosts(req, res, project, parts, body)
       }
+      if (resource === 'billing-settings' || resource === 'time-report' || resource === 'billings') {
+        return this.handleBilling(req, res, project, parts, body)
+      }
       if (resource === 'update-reminder' && !id && !action) {
         if (req.method === 'GET') {
           return respondJson(res, 200, {
@@ -4097,6 +4157,57 @@ export class AutomationHttpServer {
     return respondJson(res, 200, { ok: true, value })
   }
 
+  /** Billable time (N6.4): the rate and default, the Time report and billings, through the app's own service. */
+  private handleBilling(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const billing = this.planning!.billing
+    const [, , resource, id, action] = parts
+    const unknown = () => respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (parts.length > 4 || action || (resource !== 'billings' && id)) return unknown()
+    if (resource === 'billing-settings') {
+      if (req.method === 'GET')
+        return respondJson(res, 200, { ok: true, value: billing.getSettings(project.id) })
+      if (req.method !== 'PUT') return unknown()
+      const value = billing.setSettings(project.id, body)
+      this.recordMutation(project, '/billing-settings', 'PUT billing settings')
+      this.onPlanningChange?.(project)
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (resource === 'time-report') {
+      if (req.method !== 'GET') return unknown()
+      const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+      const from = params.get('from')
+      const to = params.get('to')
+      if (params.get('format') === 'csv') {
+        const { text } = buildTimeReportCsv(this.planning!, project.id, from, to)
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Length': Buffer.byteLength(text)
+        })
+        res.end(text)
+        return
+      }
+      return respondJson(res, 200, { ok: true, value: billing.report(project.id, from, to) })
+    }
+    if (req.method === 'GET' && !id)
+      return respondJson(res, 200, { ok: true, value: billing.listBillings(project.id) })
+    if (req.method === 'GET' && id)
+      return respondJson(res, 200, { ok: true, value: billing.getBilling(project.id, id) })
+    let value: unknown
+    if (req.method === 'POST' && id === 'restore') value = billing.restore(project.id, body)
+    else if (req.method === 'POST' && !id) value = billing.markBilled(project.id, body)
+    else if (req.method === 'DELETE' && id) value = billing.unmark(project.id, id)
+    else return unknown()
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} billing`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
   /** Goals' check-ins (N5.6a), through the app's own service, recorded as the automation API. */
   private handleGoalCheckIns(
     req: IncomingMessage,
@@ -4320,7 +4431,8 @@ export class AutomationHttpServer {
         startedAt: apiMoment(body.startedAt),
         durationSeconds: apiDuration(body),
         ...(body.note === undefined ? {} : { note: body.note as string }),
-        ...(body.personId === undefined ? {} : { personId: body.personId as string | null })
+        ...(body.personId === undefined ? {} : { personId: body.personId as string | null }),
+        ...(body.billable === undefined ? {} : { billable: body.billable as boolean })
       })
     } else if (req.method === 'PATCH' && id) {
       value = time.update(project.id, id, {
@@ -4329,7 +4441,8 @@ export class AutomationHttpServer {
           ? {}
           : { durationSeconds: apiDuration(body) }),
         ...(body.note === undefined ? {} : { note: body.note as string }),
-        ...(body.personId === undefined ? {} : { personId: body.personId as string | null })
+        ...(body.personId === undefined ? {} : { personId: body.personId as string | null }),
+        ...(body.billable === undefined ? {} : { billable: body.billable as boolean })
       })
     } else if (req.method === 'DELETE' && id) {
       value = time.delete(project.id, id)

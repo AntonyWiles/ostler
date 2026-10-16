@@ -42,6 +42,8 @@ import {
   type PackagePin,
   type PackageStatusUpdate,
   type PackageBudget,
+  type PackageBilling,
+  type PackageBillingSettings,
   type PackageCost,
   type PackageField,
   type PackageFieldValue,
@@ -497,6 +499,26 @@ export class ProjectPackageService {
       )
     }
 
+    // Billings (N6.4) come with an exported project, never with a template,
+    // before the time entries that name them.
+    const billingIds = new Map<string, string>()
+    if (withTimeEntries && pkg.billings && pkg.billings.length > 0) {
+      const ids = planning.billing.importBillings(
+        projectId,
+        pkg.billings.map((billing) => ({
+          from: billing.from,
+          to: billing.to,
+          markedAt: Date.parse(billing.markedAt),
+          entryCount: billing.entryCount,
+          billableSeconds: billing.billableSeconds,
+          hourlyRate: billing.hourlyRate,
+          amount: billing.amount,
+          currency: billing.currency
+        }))
+      )
+      pkg.billings.forEach((billing, index) => billingIds.set(billing.ref, ids[index]))
+    }
+
     // Time entries (R2.3) come with an exported project, never with a template.
     if (withTimeEntries && pkg.timeEntries && pkg.timeEntries.length > 0) {
       const now = Date.now()
@@ -512,6 +534,8 @@ export class ProjectPackageService {
           durationSeconds: entry.durationSeconds,
           note: entry.note,
           source: entry.source,
+          billable: entry.billable === true,
+          billingId: entry.billingRef ? (billingIds.get(entry.billingRef) ?? null) : null,
           createdAt: now,
           updatedAt: now
         }))
@@ -693,6 +717,8 @@ export class ProjectPackageService {
     }
     // The budget and costs (N6.3a); a template brings planned costs only, dated from today.
     if (pkg.budget) planning.costs.importBudget(projectId, pkg.budget)
+    // The hourly rate and default (N6.4), after the budget row they sit beside.
+    if (pkg.billingSettings) planning.billing.importSettings(projectId, pkg.billingSettings)
     const costs = (pkg.costs ?? []).filter((cost) => withTimeEntries || cost.state === 'planned')
     if (costs.length > 0) {
       planning.costs.importCosts(
@@ -1041,6 +1067,34 @@ export class ProjectPackageService {
         )
       : []
 
+    // Billings (N6.4), by ref, with the totals they kept; a template carries none.
+    const billingRefs = new Map<string, string>()
+    const billings: PackageBilling[] = template
+      ? []
+      : planning.billing
+          .listBillings(projectId)
+          .reverse()
+          .map((billing, index) => {
+            const ref = `b${index + 1}`
+            billingRefs.set(billing.id, ref)
+            return {
+              ref,
+              from: billing.from,
+              to: billing.to,
+              markedAt: new Date(billing.markedAt).toISOString(),
+              entryCount: billing.entryCount,
+              billableSeconds: billing.billableSeconds,
+              hourlyRate: billing.hourlyRate,
+              amount: billing.amount,
+              currency: billing.currency
+            }
+          })
+    // The hourly rate and default (N6.4); a template carries these too.
+    const billingSettings: PackageBillingSettings | null = (({ hourlyRate, newTimeBillable }) =>
+      hourlyRate !== null || newTimeBillable ? { hourlyRate, newTimeBillable } : null)(
+      planning.billing.getSettings(projectId)
+    )
+
     // Finished time entries (R2.3); a template carries none.
     const timeEntries: PackageTimeEntry[] = template
       ? []
@@ -1053,7 +1107,11 @@ export class ProjectPackageService {
             startedAt: new Date(entry.startedAt).toISOString(),
             durationSeconds: entry.durationSeconds!,
             note: entry.note,
-            source: entry.source
+            source: entry.source,
+            ...(entry.billable ? { billable: true } : {}),
+            ...(entry.billingId && billingRefs.has(entry.billingId)
+              ? { billingRef: billingRefs.get(entry.billingId) }
+              : {})
           }))
 
     // GitHub links (R4.4), without their cached title and state; a template carries none.
@@ -1329,7 +1387,9 @@ export class ProjectPackageService {
       ...(pins.length > 0 ? { pins } : {}),
       ...(statusUpdates.length > 0 ? { statusUpdates } : {}),
       ...(budget ? { budget } : {}),
-      ...(costs.length > 0 ? { costs } : {})
+      ...(costs.length > 0 ? { costs } : {}),
+      ...(billingSettings ? { billingSettings } : {}),
+      ...(billings.length > 0 ? { billings } : {})
     }
     return { pkg, files }
   }
