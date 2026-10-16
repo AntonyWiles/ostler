@@ -104,7 +104,9 @@ export function TaskFilterFields({
   children?: ReactNode
 }) {
   const people = usePeople()
-  const { contacts } = useContacts()
+  // Read the contact list only when a task here names a contact (the scale budgets).
+  const namesContacts = Object.keys(ws.taskContacts ?? {}).length > 0
+  const { contacts } = useContacts(namesContacts)
   const contactName = useCallback(
     (id: string) => contacts?.find((contact) => contact.id === id)?.name,
     [contacts]

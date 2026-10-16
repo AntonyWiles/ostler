@@ -4,23 +4,30 @@ import type { Contact } from '@shared/contacts'
 /**
  * The contact list (N6.5), read in one call and again whenever any surface
  * changes it (the app, the automation API, an import). Null until loaded.
+ * With `enabled` false it reads nothing, so a view whose tasks name no
+ * contact (the filter bar) costs no call and no second render.
  */
-export function useContacts(): { contacts: Contact[] | null; reload: () => Promise<void> } {
+export function useContacts(enabled = true): {
+  contacts: Contact[] | null
+  reload: () => Promise<void>
+} {
   const [contacts, setContacts] = useState<Contact[] | null>(null)
   const reload = useCallback(async () => {
+    if (!enabled) return
     if (typeof window.nexusAPI.listContacts !== 'function') {
       setContacts([])
       return
     }
     const result = await window.nexusAPI.listContacts()
     setContacts(result.ok ? result.value : [])
-  }, [])
+  }, [enabled])
   useEffect(() => {
+    if (!enabled) return
     void reload()
     return window.nexusAPI.onProjectStateChange((update) => {
       if (update.field === 'contacts') void reload()
     })
-  }, [reload])
+  }, [enabled, reload])
   return { contacts, reload }
 }
 
