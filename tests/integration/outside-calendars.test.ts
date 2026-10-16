@@ -59,9 +59,13 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
       timeZone: () => 'Europe/London'
     })
     planning = new PlanningService(databasePath, () => [project.id])
-    server = new AutomationHttpServer(() => [project], path.join(root, 'runtime'))
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning
+    )
     server.calendars = { service: calendars, notify: () => notified++ }
-    server.planning = planning
     server.start(PORT)
     await new Promise((resolve) => setTimeout(resolve, 50))
   })
