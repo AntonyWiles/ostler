@@ -53,6 +53,15 @@
   background: var(--color-surface-sunken);
 }
 
+/* A day off (N3.2): striped apart from weekends, and named in the day's label. */
+.calendar-year__grid .is-day-off {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-sunken) 0 var(--space-050),
+    transparent var(--space-050) var(--space-100)
+  );
+}
+
 .calendar-year__day {
   display: inline-grid;
   place-items: center;

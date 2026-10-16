@@ -301,3 +301,24 @@ describe('changes and undo', () => {
     expect(performance.now() - started).toBeLessThan(200)
   })
 })
+
+describe('planReschedule: days off (N3.2)', () => {
+  it('spreads past everyone’s days off and the person’s own leave, not others’', () => {
+    const tasks = Array.from({ length: 6 }, (_, index) => task({ id: `d${index}` }))
+    const daysOff = [
+      { personId: null, firstDate: '2026-10-19', lastDate: '2026-10-19', name: 'Holiday' },
+      { personId: 'sam', firstDate: '2026-10-20', lastDate: '2026-10-20', name: 'Leave' },
+      { personId: 'alex', firstDate: '2026-10-16', lastDate: '2026-10-16', name: 'Leave' }
+    ]
+    const plan = planReschedule(
+      tasks,
+      { mode: 'spread', days: 3 },
+      context({ daysOff, personId: 'sam' })
+    )
+    expect(plan.days).toEqual(['2026-10-16', '2026-10-21', '2026-10-22'])
+    expect(nextWorkingDays(today, 2, undefined, daysOff, null)).toEqual([
+      '2026-10-16',
+      '2026-10-20'
+    ])
+  })
+})

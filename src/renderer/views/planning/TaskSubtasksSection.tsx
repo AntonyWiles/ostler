@@ -296,10 +296,12 @@ export function TaskSubtasksSection({
             />
             <TaskStartDateField
               value={details.startDate}
+              assigneeId={details.assigneeId}
               onChange={(startDate) => updateDetails({ startDate })}
             />
             <TaskDueDateField
               value={details.targetDate}
+              assigneeId={details.assigneeId}
               startDate={details.startDate}
               onChange={(targetDate) => updateDetails({ targetDate })}
             />

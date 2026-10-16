@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
-import { formatIsoDate, isoDaysBetween, parseIsoDate, todayIsoDate } from '@shared/dates'
+import {
+  formatIsoDate,
+  isoDaysBetween,
+  parseIsoDate,
+  shiftIsoDate,
+  todayIsoDate
+} from '@shared/dates'
 import {
   dependencyConflicts,
   editTaskDates,
@@ -16,6 +22,8 @@ import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { shortcut, useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
+import { useDaysOff } from '../../../context/DaysOffContext'
+import { everyonesDayOffOn } from '@shared/planning/working-days'
 import {
   Button,
   Checkbox,
@@ -307,6 +315,18 @@ export function TimelineView({
     for (const bars of barsByRow.values()) for (const bar of bars) dates.push(bar.start, bar.end)
     return timelineRange(dates, today, settings.zoom)
   }, [barsByRow, today, settings.zoom])
+
+  // Everyone's days off on screen (N3.2), by the one rule, shaded at Week zoom.
+  const { daysOff } = useDaysOff()
+  const offDays = useMemo(() => {
+    const map = new Map<string, string>()
+    if (daysOff.length === 0 || settings.zoom !== 'week') return map
+    for (let at = range.start; at <= range.end; at = shiftIsoDate(at, 1)) {
+      const off = everyonesDayOffOn(at, daysOff)
+      if (off) map.set(at, off.name)
+    }
+    return map
+  }, [daysOff, range, settings.zoom])
 
   const outputKey = JSON.stringify({
     config: {
@@ -799,6 +819,7 @@ export function TimelineView({
             barLabel={barLabel}
             arrows={arrows}
             range={range}
+            daysOff={offDays}
             today={today}
             zoom={settings.zoom}
             onZoomChange={(zoom) => update({ zoom })}

@@ -25,7 +25,8 @@ export interface ProjectStateUpdate {
    * means the people list changed (projectId is empty: people are global);
    * `home` means something Home or the Inbox shows may have changed, from
    * any project (projectId is empty; P5.6); `columns` means a project's
-   * column names or hidden columns changed (R2.4).
+   * column names or hidden columns changed (R2.4); `daysOff` means the days
+   * off changed (N3.2; projectId is empty: they are global).
    * Listeners reload only what the field names.
    */
   field:
@@ -41,6 +42,7 @@ export interface ProjectStateUpdate {
     | 'taskReview'
     | 'library'
     | 'people'
+    | 'daysOff'
     | 'home'
     | 'columns'
   data: unknown

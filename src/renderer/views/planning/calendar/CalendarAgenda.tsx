@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { parseIsoDate } from '@shared/dates'
 import { dateTimeFormat } from '@shared/format'
 import { t } from '@shared/i18n'
-import { agendaDays, Badge, type CalendarSpan } from '../../../ui'
+import { agendaDays, Badge, dayOffWords, type CalendarDayOff, type CalendarSpan } from '../../../ui'
 import { dayHeading } from './CalendarYear'
 import './CalendarAgenda.css'
 
@@ -24,12 +24,15 @@ export function CalendarAgenda<T extends CalendarSpan>({
   items,
   focusedDate,
   today,
-  renderItem
+  renderItem,
+  dayOff
 }: {
   items: readonly T[]
   focusedDate: string
   today: string
   renderItem: (item: T) => ReactNode
+  /** Days off (N3.2): named beside the day's heading. */
+  dayOff?: (date: string) => CalendarDayOff | null
 }) {
   const days = agendaDays(items, focusedDate)
   return (
@@ -46,6 +49,11 @@ export function CalendarAgenda<T extends CalendarSpan>({
                 {day.date === today && (
                   <Badge tone="info" className="calendar-agenda__today">
                     {t('views:calendarView.today')}
+                  </Badge>
+                )}
+                {dayOffWords(dayOff?.(day.date)).note && (
+                  <Badge className="calendar-agenda__today">
+                    {dayOffWords(dayOff?.(day.date)).note}
                   </Badge>
                 )}
               </h3>

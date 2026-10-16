@@ -26,6 +26,7 @@ import {
 } from './timeline-scale'
 import { cx } from './cx'
 import './TimelineGrid.css'
+import { t } from '@shared/i18n'
 
 /** A bar on the timeline, from its first to its last day. */
 export interface TimelineBarSpec {
@@ -100,6 +101,11 @@ export interface TimelineGridProps<Row, Bar extends TimelineBarSpec> {
   labelHeader?: ReactNode
   rowHeight?: number
   labelWidth?: number
+  /**
+   * Everyone's days off (N3.2), shaded at Week zoom as weekends are, but
+   * striped, and named in the day's title.
+   */
+  daysOff?: ReadonlyMap<string, string>
   className?: string
   ref?: Ref<TimelineGridHandle>
 }
@@ -148,6 +154,7 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
   labelHeader,
   rowHeight = 36,
   labelWidth = 260,
+  daysOff,
   className,
   ref
 }: TimelineGridProps<Row, Bar>) {
@@ -169,6 +176,13 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
 
   const ticks = useMemo(() => timelineTicks(range, zoom), [range, zoom])
   const weekends = useMemo(() => (zoom === 'week' ? weekendDays(range) : []), [range, zoom])
+  const offDays = useMemo(
+    () =>
+      zoom === 'week' && daysOff
+        ? [...daysOff.keys()].filter((date) => date >= range.start && date <= range.end)
+        : [],
+    [daysOff, range, zoom]
+  )
 
   // Every bar's row and place, for arrows between rows that may not be rendered.
   const places = useMemo(() => {
@@ -431,7 +445,11 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                         'ui-timeline__tick',
                         tier === 'minor' && zoom === 'week' && tick.date === today && 'is-today'
                       )}
-                      title={tick.title}
+                      title={
+                        tier === 'minor' && zoom === 'week' && daysOff?.has(tick.date)
+                          ? `${tick.title}, ${t('common:daysOff.dayOffLabel', { name: daysOff.get(tick.date) })}`
+                          : tick.title
+                      }
                       style={{
                         left: dateToX(tick.date, range.start, zoom),
                         width: tick.days * unit
@@ -458,6 +476,16 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                 <rect
                   key={date}
                   className="ui-timeline__weekend"
+                  x={dateToX(date, range.start, zoom)}
+                  y={0}
+                  width={unit}
+                  height={bodyHeight}
+                />
+              ))}
+              {offDays.map((date) => (
+                <rect
+                  key={`off:${date}`}
+                  className="ui-timeline__day-off"
                   x={dateToX(date, range.start, zoom)}
                   y={0}
                   width={unit}

@@ -65,6 +65,8 @@ import {
 import type { AgentSetupSetting } from '@shared/workspace-setup'
 import type { PlanningService } from './planning-service'
 import type { PeopleService } from './people-service'
+import type { DaysOffService } from './days-off-service'
+import { MAX_ICS_BYTES } from '@shared/import/ics-read'
 import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
@@ -1505,6 +1507,63 @@ export const HELP_ROUTES: AutomationRoute[] = [
     exampleBody: { archived: true }
   },
   {
+    method: 'GET',
+    path: '/days-off',
+    description:
+      "List days off (N3.2): days nobody works (bank holidays, personId null) and days one person is away (leave). Days off are shared by every project, as people are. Dates are local calendar dates (YYYY-MM-DD); a single day has the same firstDate and lastDate. ?from=YYYY-MM-DD&to=YYYY-MM-DD lists only the days off overlapping that range; ?personId= lists everyone's days off and that person's, the ones that count for them. Reschedule's spreading, Workload, the Calendar, the Timeline and the date fields treat a day off as not a working day. sourceFile names the calendar file a day off was imported from (null when added by hand).",
+    request: 'Query: from?, to?, personId?',
+    response:
+      '{ ok: true, value: Array<{ id, personId: string | null, firstDate, lastDate, name, sourceFile: string | null, createdAt, updatedAt }> }'
+  },
+  {
+    method: 'POST',
+    path: '/days-off',
+    description:
+      'Add a day off by hand: for everyone (personId left out or null) or for one person (a person id from GET /people). lastDate defaults to firstDate; a day off covers at most 366 days. name is up to 80 characters ("Christmas Day", "Leave").',
+    request:
+      'JSON body: { firstDate: "YYYY-MM-DD", lastDate?: "YYYY-MM-DD", name: string, personId?: string | null }',
+    response: '{ ok: true, value: DayOff }',
+    exampleBody: { firstDate: '2026-12-25', name: 'Christmas Day' }
+  },
+  {
+    method: 'PATCH',
+    path: '/days-off/:dayOffId',
+    description:
+      'Change a day off: its name, dates or person (null for everyone). Fields left out keep their values.',
+    request: 'JSON body: { firstDate?, lastDate?, name?, personId?: string | null }',
+    response: '{ ok: true, value: DayOff }',
+    exampleBody: { name: 'Boxing Day' }
+  },
+  {
+    method: 'DELETE',
+    path: '/days-off/:dayOffId',
+    description: 'Remove a day off. Returns it as it was, so it can be added again.',
+    request: 'No body.',
+    response: '{ ok: true, value: DayOff }'
+  },
+  {
+    method: 'DELETE',
+    path: '/days-off',
+    description:
+      'Remove every day off a calendar file brought, as Remove all from this file does in the app: ?sourceFile=<file name> (required). Returns the removed days.',
+    request: 'Query: sourceFile',
+    response: '{ ok: true, value: DayOff[] }'
+  },
+  {
+    method: 'POST',
+    path: '/days-off/import',
+    description:
+      'Import a holiday calendar file (iCalendar .ics text, as Outlook, Google Calendar and gov.uk give them), as Settings › People › Days off › Import a holiday calendar… does. Its all-day events become days off for everyone, or for one person with personId. DTEND is exclusive (the day after the last day). A yearly repeat on a fixed date (RRULE:FREQ=YEARLY with nothing but UNTIL, COUNT or INTERVAL) is expanded from this year to five years ahead; other repeats and timed events are listed under skipped and not added. Loading a file with the same fileName again replaces the days that came from it (replacedCount). Up to 5 MB and 10,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. ?dryRun=1 returns the preview and writes nothing.',
+    request:
+      'JSON body: { fileName: string, text: string, personId?: string | null }. Query: dryRun?=1',
+    response:
+      '{ ok: true, value: { fileName, personId, days: Array<{ firstDate, lastDate, name }>, replacedCount, skipped: Array<{ name, reason: "timed" | "repeat" | "no-date" }>, added: DayOff[], replaced: DayOff[] } } (added and replaced are empty with ?dryRun=1)',
+    exampleBody: {
+      fileName: 'bank-holidays.ics',
+      text: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:xmas\r\nSUMMARY:Christmas Day\r\nDTSTART;VALUE=DATE:20261225\r\nDTEND;VALUE=DATE:20261226\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+    }
+  },
+  {
     method: 'POST',
     path: '/work-items/:workItemId/archive',
     description:
@@ -1884,6 +1943,11 @@ export class AutomationHttpServer {
   getBriefing:
     ((project: WatchedProject, since: number, until: number) => BriefingProject | null) | null =
     null
+  /**
+   * Days off (N3.2): global, like people; main sets it. `notify` pushes
+   * ON_PROJECT_STATE_CHANGE with field 'daysOff'.
+   */
+  daysOff: { service: DaysOffService; notify(): void } | null = null
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
@@ -2132,6 +2196,8 @@ export class AutomationHttpServer {
       const isUpload = req.method === 'POST' && resource === 'library' && id === 'upload'
       // An import carries its CSV text (up to 50 MB, as from a file).
       const isImport = req.method === 'POST' && resource === 'import'
+      // A holiday calendar file's text (up to 5 MB).
+      const isDaysOffImport = req.method === 'POST' && resource === 'days-off' && id === 'import'
       // A project file is the request body itself, streamed to disk by the import.
       const isProjectFile = isImport && id === 'project'
       const body = isProjectFile
@@ -2142,7 +2208,9 @@ export class AutomationHttpServer {
               ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024
               : isImport
                 ? IMPORT_MAX_BODY_BYTES
-                : undefined
+                : isDaysOffImport
+                  ? Math.ceil(MAX_ICS_BYTES * 1.1) + 64 * 1024
+                  : undefined
           )
       if (resource === 'import' || resource === 'export') {
         return await this.handleImportExport(req, res, project, parts, body)
@@ -2255,6 +2323,9 @@ export class AutomationHttpServer {
       }
       if (resource === 'people') {
         return await this.handlePeople(req, res, project, parts, body)
+      }
+      if (resource === 'days-off') {
+        return this.handleDaysOff(req, res, project, parts, body)
       }
       if (resource === 'reschedule' && (id === 'preview' || id === 'apply') && !action) {
         if (req.method !== 'POST')
@@ -3888,6 +3959,78 @@ export class AutomationHttpServer {
     return respondJson(res, 200, { ok: true, value })
   }
 
+  /**
+   * Days off (N3.2): global, like people, so any project's token may read and
+   * change them; every change goes through `DaysOffService`, as the app's do.
+   */
+  private handleDaysOff(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    if (!this.daysOff) throw new Error('Days off API unavailable')
+    const service = this.daysOff.service
+    const [, , , id, action] = parts
+    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    const text = (key: string) => query.get(key) ?? undefined
+    if (req.method === 'GET' && !id) {
+      return respondJson(res, 200, {
+        ok: true,
+        value: service.list({ from: text('from'), to: text('to'), personId: text('personId') })
+      })
+    }
+    let value: unknown
+    if (req.method === 'POST' && id === 'import') {
+      const dryRun = query.get('dryRun') === '1' || query.get('dryRun') === 'true'
+      if (typeof body.text !== 'string') throw new Refusal('Send the calendar file as text')
+      value = service.importFile(
+        {
+          fileName: body.fileName as string,
+          text: body.text,
+          personId: body.personId as string | null | undefined
+        },
+        { dryRun }
+      )
+      if (dryRun) return respondJson(res, 200, { ok: true, value })
+    } else if (req.method === 'POST' && !id) {
+      value = service.create({
+        firstDate: body.firstDate as string,
+        lastDate: body.lastDate as string | undefined,
+        name: body.name as string,
+        personId: body.personId as string | null | undefined
+      })
+    } else if (req.method === 'PATCH' && id) {
+      const { firstDate, lastDate, name, personId } = body
+      if ([firstDate, lastDate, name, personId].every((field) => field === undefined))
+        throw new Refusal('Send at least one of: firstDate, lastDate, name, personId')
+      value = service.update(id, {
+        firstDate: firstDate as string | undefined,
+        lastDate: lastDate as string | undefined,
+        name: name as string | undefined,
+        personId: personId as string | null | undefined
+      })
+    } else if (req.method === 'DELETE' && id) {
+      value = service.remove(id)
+    } else if (req.method === 'DELETE' && !id) {
+      const sourceFile = query.get('sourceFile')
+      if (!sourceFile)
+        throw new Refusal('Send ?sourceFile=<file name>, or DELETE /days-off/:dayOffId')
+      value = service.removeFile(sourceFile)
+    } else {
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    }
+    this.recordMutation(
+      project,
+      `/${parts.slice(2).join('/')}`,
+      `automation-api ${(req.method ?? '').toLowerCase()} days off`
+    )
+    this.daysOff.notify()
+    return respondJson(res, 200, { ok: true, value })
+  }
+
   /** A work item's agent-visible attachments for its task text; queueing reports any bad id itself. */
   private requireConfig(): NexusConfig {
     if (!this.getConfig) throw new Error('Agent settings unavailable')
@@ -4167,7 +4310,8 @@ export class AutomationHttpServer {
       getProjects: this.getProjects,
       getPerson: (personId) =>
         people.list({ includeArchived: true }).find((person) => person.id === personId) ?? null,
-      getMe: () => people.getMe()
+      getMe: () => people.getMe(),
+      getDaysOff: () => this.daysOff?.service.list() ?? []
     })
   }
 

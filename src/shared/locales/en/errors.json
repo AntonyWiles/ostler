@@ -260,6 +260,29 @@
     "review_one": "{{count}} agent run waiting for review",
     "review_other": "{{count}} agent runs waiting for review"
   },
+  "icsRead": {
+    "tooBig": "This calendar file is too big. A holiday calendar file can be at most 5 MB.",
+    "tooManyEvents": "This calendar file has more than 10,000 events, which is more than a holiday calendar holds.",
+    "lineTooLong": "This calendar file has a line too long to read. It may not be a calendar file.",
+    "notCalendar": "This is not a calendar file. Choose an .ics file, such as one saved from Outlook, Google Calendar or gov.uk.",
+    "unfinished": "This calendar file ends in the middle of an event. It may be cut short: save it again and try once more.",
+    "untitled": "Untitled"
+  },
+  "daysOffHandlers": {
+    "chooseFile": "Import a holiday calendar",
+    "calendarFile": "Calendar file"
+  },
+  "daysOffService": {
+    "notFound": "Day off not found",
+    "needsName": "A day off needs a name",
+    "nameTooLong": "A name can be at most {{max}} characters",
+    "badDate": "Dates must look like 2026-12-25",
+    "lastBeforeFirst": "The last day can't be before the first",
+    "tooLong": "A day off can cover at most {{max}} days",
+    "personNotFound": "Person not found",
+    "needsFileName": "Say which file the days come from",
+    "nothingToImport": "This calendar file has no all-day events to add as days off"
+  },
   "peopleService": {
     "chooseSomeoneElseBefore": "Choose someone else as you before archiving yourself",
     "unarchivePersonFirst": "Unarchive this person first",

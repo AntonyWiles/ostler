@@ -1,7 +1,14 @@
 import type { EstimateUnit, PlanningWorkItemStatus, TimeEntry } from '../nexus-api'
 import { DEFAULT_WORKING_DAYS } from '../nexus-api'
-import { compareIsoDates, isoDaysBetween, isoWeekday, shiftIsoDate } from '../dates'
+import { compareIsoDates, isoWeekday, shiftIsoDate } from '../dates'
 import { entryDay, entrySeconds } from '../time/timesheet'
+import {
+  countWeekdays,
+  countWorkingDays as countPersonWorkingDays,
+  daysOffBetween,
+  isoWeekdayNumber,
+  type DayOffSpan
+} from './working-days'
 
 /**
  * How workload is counted (D36, R3.2): the one rule the Workload view and its
@@ -17,6 +24,8 @@ import { entryDay, entrySeconds } from '../time/timesheet'
  * - A task in a project that estimates in points counts as a task in points,
  *   never as hours. A task with no estimate counts as a task with no hours.
  * - A task counts as one task in every week it has working days in.
+ * - A day off (N3.2), everyone's or the assignee's, is not a working day: it
+ *   has no capacity and takes no share of an estimate (`working-days.ts`).
  */
 
 /** The row key for tasks nobody is assigned to. */
@@ -62,6 +71,8 @@ export interface WorkloadOptions {
   today: string
   /** A person's working days as ISO weekdays; Monday to Friday for nobody or someone unknown. */
   workingDays: (personId: string) => readonly number[] | undefined
+  /** Days off (N3.2) for everyone and for anyone; left out, none. */
+  daysOff?: readonly DayOffSpan[]
 }
 
 /** The Monday of the week holding `day`. */
@@ -75,23 +86,34 @@ export function workloadWeeks(day: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) => shiftIsoDate(first, index * 7))
 }
 
-/** 1 for Monday to 7 for Sunday. */
-function isoDay(day: string): number {
-  return isoWeekday(day) || 7
+/** How many of `days` (ISO weekdays) fall from `from` to `to`, inclusive, days off aside. */
+export function countWorkingDays(from: string, to: string, days: ReadonlySet<number>): number {
+  return countWeekdays(from, to, days)
 }
 
-/** How many of `days` fall from `from` to `to`, inclusive. */
-export function countWorkingDays(from: string, to: string, days: ReadonlySet<number>): number {
-  if (compareIsoDates(from, to) > 0) return 0
-  const length = isoDaysBetween(from, to) + 1
-  const fullWeeks = Math.floor(length / 7)
-  let count = fullWeeks * days.size
-  let day = shiftIsoDate(from, fullWeeks * 7)
-  for (let index = 0; index < length % 7; index++) {
-    if (days.has(isoDay(day))) count++
-    day = shiftIsoDate(day, 1)
+/**
+ * A person's capacity in one week (N3.2): their weekly hours less a day's
+ * share for each day off on one of their working days that week. Null
+ * without a capacity.
+ */
+export function weekCapacityHours(
+  weeklyCapacityHours: number | null,
+  week: string,
+  personId: string | null,
+  workingDays: readonly number[] | undefined,
+  daysOff: readonly DayOffSpan[] = []
+): { hours: number; daysOff: { date: string; name: string }[] } | null {
+  if (weeklyCapacityHours === null) return null
+  const days = workingDays && workingDays.length > 0 ? workingDays : DEFAULT_WORKING_DAYS
+  const off = daysOffBetween(week, shiftIsoDate(week, 6), personId, {
+    workingDays: days,
+    daysOff
+  })
+  const perDay = weeklyCapacityHours / new Set(days).size
+  return {
+    hours: Math.max(0, weeklyCapacityHours - perDay * off.length),
+    daysOff: off.map(({ date, dayOff }) => ({ date, name: dayOff.name }))
   }
-  return count
 }
 
 function emptyCell(): WorkloadCell {
@@ -123,16 +145,17 @@ export function computeWorkload(
     return row
   }
   const currentWeek = workloadWeekStart(options.today)
-  const dayCache = new Map<string, ReadonlySet<number>>()
-  const daysFor = (personId: string): ReadonlySet<number> => {
+  const dayCache = new Map<string, readonly number[]>()
+  const daysFor = (personId: string): readonly number[] => {
     let days = dayCache.get(personId)
     if (!days) {
       const chosen = personId === UNASSIGNED ? undefined : options.workingDays(personId)
-      days = new Set(chosen && chosen.length > 0 ? chosen : DEFAULT_WORKING_DAYS)
+      days = chosen && chosen.length > 0 ? chosen : DEFAULT_WORKING_DAYS
       dayCache.set(personId, days)
     }
     return days
   }
+  const daysOff = options.daysOff ?? []
 
   for (const task of tasks) {
     if (task.status === 'done') continue
@@ -148,29 +171,31 @@ export function computeWorkload(
     }
     let start = task.startDate && task.targetDate ? task.startDate : due
     if (compareIsoDates(start, due) > 0) start = due
-    const days = daysFor(personId)
-    let total = countWorkingDays(start, due, days)
+    const assignee = personId === UNASSIGNED ? null : personId
+    let context = { workingDays: daysFor(personId), daysOff }
+    let total = countPersonWorkingDays(start, due, assignee, context)
     // No working day in the span: everything on the due date.
-    const workingDays = total > 0 ? days : new Set([isoDay(due)])
     if (total === 0) {
+      context = { workingDays: [isoWeekdayNumber(due)], daysOff: [] }
       start = due
       total = 1
     }
+    const count = (from: string, to: string) => countPersonWorkingDays(from, to, assignee, context)
     const perDay = totalHours / total
 
     // Before the current week is overdue: it counts in the current week.
     const overdueDays =
       compareIsoDates(start, currentWeek) < 0
-        ? countWorkingDays(start, minDate(due, shiftIsoDate(currentWeek, -1)), workingDays)
+        ? count(start, minDate(due, shiftIsoDate(currentWeek, -1)))
         : 0
     for (const week of options.weeks) {
       if (compareIsoDates(week, currentWeek) < 0) continue
       const from = maxDate(start, week)
       const to = minDate(due, shiftIsoDate(week, 6))
-      let count = countWorkingDays(from, to, workingDays)
-      if (week === currentWeek) count += overdueDays
-      if (count === 0) continue
-      addTo(row.weeks[week], { taskId: task.id, hours: perDay * count, inPoints })
+      let shares = count(from, to)
+      if (week === currentWeek) shares += overdueDays
+      if (shares === 0) continue
+      addTo(row.weeks[week], { taskId: task.id, hours: perDay * shares, inPoints })
     }
   }
   return rows

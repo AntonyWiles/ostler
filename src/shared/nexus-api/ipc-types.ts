@@ -156,6 +156,16 @@ import type {
   UpdatePersonInput
 } from './people-types'
 import type {
+  CreateDayOffInput,
+  DayOff,
+  DaysOffFile,
+  DaysOffImportInput,
+  DaysOffImportPreview,
+  DaysOffImportResult,
+  DaysOffQuery,
+  UpdateDayOffInput
+} from './days-off-types'
+import type {
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   PlanningFieldDeletion,
@@ -527,6 +537,15 @@ export const IPC_CHANNELS = {
   ARCHIVE_PERSON: 'nexus:archive-person',
   UNARCHIVE_PERSON: 'nexus:unarchive-person',
   SET_ME: 'nexus:set-me',
+  GET_DAYS_OFF: 'nexus:get-days-off',
+  CREATE_DAY_OFF: 'nexus:create-day-off',
+  UPDATE_DAY_OFF: 'nexus:update-day-off',
+  REMOVE_DAY_OFF: 'nexus:remove-day-off',
+  RESTORE_DAYS_OFF: 'nexus:restore-days-off',
+  CHOOSE_DAYS_OFF_FILE: 'nexus:choose-days-off-file',
+  PREVIEW_DAYS_OFF_IMPORT: 'nexus:preview-days-off-import',
+  IMPORT_DAYS_OFF: 'nexus:import-days-off',
+  REMOVE_DAYS_OFF_FILE: 'nexus:remove-days-off-file',
   GET_MY_WORK: 'nexus:get-my-work',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
   GET_ASSIGNED_CHECKLIST_ITEMS: 'nexus:get-assigned-checklist-items',
@@ -1431,6 +1450,20 @@ export interface NexusAPI {
   unarchivePerson(personId: string): Promise<Result<Person>>
   /** Makes this person Me; whoever was Me before no longer is. */
   setMe(personId: string): Promise<Result<Person>>
+  /** Days off (N3.2, global): bank holidays for everyone and people's leave. */
+  getDaysOff(query?: DaysOffQuery): Promise<Result<DayOff[]>>
+  createDayOff(input: CreateDayOffInput): Promise<Result<DayOff>>
+  updateDayOff(dayOffId: string, updates: UpdateDayOffInput): Promise<Result<DayOff>>
+  /** Removes a day off and returns it; `restoreDaysOff` is the undo. */
+  removeDayOff(dayOffId: string): Promise<Result<DayOff>>
+  restoreDaysOff(days: DayOff[]): Promise<Result<DayOff[]>>
+  /** Shows the open dialog for a holiday calendar file (.ics); null when cancelled. */
+  chooseDaysOffFile(): Promise<Result<DaysOffFile | null>>
+  previewDaysOffImport(input: DaysOffImportInput): Promise<Result<DaysOffImportPreview>>
+  /** Adds the file's days off, replacing those from an earlier load of the same file. */
+  importDaysOff(input: DaysOffImportInput): Promise<Result<DaysOffImportResult>>
+  /** Removes every day off that came from this file and returns them, for the undo. */
+  removeDaysOffFile(fileName: string): Promise<Result<DayOff[]>>
   /** Home's Today and Upcoming across every enabled project; `today` is `YYYY-MM-DD`. */
   getMyWork(today: string): Promise<Result<MyWork>>
   /** My work (R3.1): every live task assigned to a person, across the enabled projects. */

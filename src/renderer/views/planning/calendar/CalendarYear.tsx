@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react'
 import { formatIsoDate, parseIsoDate, shiftIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import {
+  dayOffWords,
   isWeekend,
   localeWeekStart,
   shiftPeriod,
@@ -10,6 +11,7 @@ import {
   workLevel,
   yearMonths,
   yearWork,
+  type CalendarDayOff,
   type CalendarSpan,
   type DayWork
 } from '../../../ui'
@@ -29,7 +31,17 @@ export function dayHeading(date: string): string {
 }
 
 /** A day's accessible name: "Tuesday 14 March: 3 tasks, 1 milestone". */
-export function yearDayName(date: string, work: DayWork | undefined): string {
+export function yearDayName(
+  date: string,
+  work: DayWork | undefined,
+  dayOff: CalendarDayOff | null = null
+): string {
+  const name = yearWorkName(date, work)
+  const off = dayOffWords(dayOff).label
+  return off ? `${name}, ${off}` : name
+}
+
+function yearWorkName(date: string, work: DayWork | undefined): string {
   const longDate = dayHeading(date)
   const tasks = work?.tasks ? t('views:calendarView.taskCount', { count: work.tasks }) : null
   const milestones = work?.milestones
@@ -55,7 +67,8 @@ export function CalendarYear<T extends CalendarSpan>({
   focusedDate,
   today,
   onFocusedDateChange,
-  onOpenDay
+  onOpenDay,
+  dayOff
 }: {
   items: readonly T[]
   isMilestone: (item: T) => boolean
@@ -63,6 +76,8 @@ export function CalendarYear<T extends CalendarSpan>({
   today: string
   onFocusedDateChange: (date: string) => void
   onOpenDay: (date: string) => void
+  /** Days off (N3.2), shaded and named in each day's accessible name. */
+  dayOff?: (date: string) => CalendarDayOff | null
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const moved = useRef(false)
@@ -139,13 +154,17 @@ export function CalendarYear<T extends CalendarSpan>({
                         <td
                           key={date}
                           role="gridcell"
-                          className={isWeekend(date) ? 'is-weekend' : undefined}
+                          className={
+                            [isWeekend(date) && 'is-weekend', dayOff?.(date)?.name && 'is-day-off']
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
                         >
                           <button
                             type="button"
                             data-date={date}
                             tabIndex={date === focusedDate ? 0 : -1}
-                            aria-label={yearDayName(date, work.get(date))}
+                            aria-label={yearDayName(date, work.get(date), dayOff?.(date))}
                             aria-current={date === today ? 'date' : undefined}
                             className={[
                               'calendar-year__day',
