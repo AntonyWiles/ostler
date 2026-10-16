@@ -1,11 +1,11 @@
 import type { PlanningWorkItemStatus } from './nexus-api/planning-types'
 import {
-  matchesFilter,
   parseTaskFilter,
+  type FilterableTask,
   type TaskFilter,
   type TaskFilterContext
 } from './task-filter'
-import type { FilterableTask } from './task-filter'
+import { matchingTasks } from './task-view-filter'
 import { t } from './i18n'
 
 /**
@@ -222,9 +222,9 @@ export function rewriteLiveListWords(
 }
 
 /**
- * The tasks a live list shows: its filter and its search text, through the
- * one `matchesFilter`, as the List's `applyTaskFilters` does, so the note and
- * the List agree. Hide done, sort and columns are a view's own and not used.
+ * The tasks a live list shows: its filter and its search text, through
+ * `matchingTasks`, the List's own code, so the note and the List agree.
+ * Hide done, sort and columns are a view's own and not used.
  */
 export function liveListMatches<T extends FilterableTask>(
   items: readonly T[],
@@ -232,14 +232,7 @@ export function liveListMatches<T extends FilterableTask>(
   query: string,
   context: TaskFilterContext
 ): T[] {
-  const text = query.trim()
-  const extra: TaskFilter = {
-    match: 'all',
-    conditions: text ? [{ field: 'text', op: 'contains', value: text }] : []
-  }
-  return items.filter(
-    (item) => matchesFilter(item, filter, context) && matchesFilter(item, extra, context)
-  )
+  return matchingTasks(items, filter, query, context)
 }
 
 /** One task as a live list shows it. */

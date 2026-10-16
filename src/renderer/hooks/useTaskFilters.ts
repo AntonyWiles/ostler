@@ -10,13 +10,13 @@ import type {
 import {
   EMPTY_TASK_FILTER,
   effectiveFilter,
-  matchesFilter,
   normalizeTaskFilter,
   parseTaskFilter,
   type TaskFilter,
   type TaskFilterContext
 } from '@shared/task-filter'
 import { todayIsoDate } from '@shared/dates'
+import { matchingTasks } from '@shared/task-view-filter'
 import { unwrapResult } from '../utils/unwrap-result'
 import { useToast } from '../ui'
 import type { TaskViewSpec } from './task-view-spec'
@@ -405,19 +405,11 @@ export function applyTaskFilters(
   view: Pick<TaskView<object>, 'filter' | 'query' | 'hideDone'>,
   sources: TaskFilterSources
 ): PlanningWorkItem[] {
-  const context = taskFilterContext(sources)
-  const filter = effectiveFilter(view.filter)
-  const query = view.query.trim()
-  const extra: TaskFilter = {
-    match: 'all',
-    conditions: [
-      ...(query ? [{ field: 'text' as const, op: 'contains' as const, value: query }] : []),
-      ...(view.hideDone
-        ? [{ field: 'status' as const, op: 'isNot' as const, value: ['done'] }]
-        : [])
-    ]
-  }
-  return items.filter(
-    (item) => matchesFilter(item, filter, context) && matchesFilter(item, extra, context)
+  return matchingTasks(
+    items,
+    effectiveFilter(view.filter),
+    view.query,
+    taskFilterContext(sources),
+    view.hideDone
   )
 }

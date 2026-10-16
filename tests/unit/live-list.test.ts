@@ -14,7 +14,8 @@ import {
   rewriteLiveListWords,
   type LiveListResult
 } from '../../src/shared/live-list'
-import { applyTaskFilters } from '../../src/renderer/hooks/useTaskFilters'
+// The List's applyTaskFilters is this function with its view's filter, search and Hide done.
+import { matchingTasks } from '../../src/shared/task-view-filter'
 import type { TaskFilter } from '../../src/shared/task-filter'
 
 const ACTIVE: TaskFilter = {
@@ -156,16 +157,7 @@ describe('queryLiveLists (N4.4c)', () => {
     const list = ok(result)
     const items = planning.listWorkItems(P)
     const context = planning.taskFilterContext(P)
-    const expected = applyTaskFilters(
-      items,
-      { filter, query: '', hideDone: false },
-      {
-        projectedStatus: (item) => item.status,
-        goalIdForItem: (item) => (item.milestoneId ? context.goalIdForTask!(item) : null),
-        meId: context.meId,
-        currentIterationId: context.currentIterationId
-      }
-    )
+    const expected = matchingTasks(items, filter, '', context)
     expect(list.total).toBe(expected.length)
     expect(list.total).toBe(7)
     expect(list.tasks.map((task) => task.id)).toEqual(expected.slice(0, 3).map((item) => item.id))
