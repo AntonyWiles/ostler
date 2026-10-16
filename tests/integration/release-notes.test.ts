@@ -14,7 +14,7 @@ import type {
 import type { ReleaseNotes } from '../../src/shared/release-notes'
 import { createMigratedDatabase } from '../helpers/database'
 
-const PORT = 18961
+const PORT = 18963 // 18961 is agent-guidance-events.test.ts's harness port; files run in parallel
 
 function watched(id: string, token: string): WatchedProject {
   return {
