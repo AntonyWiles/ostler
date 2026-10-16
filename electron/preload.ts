@@ -629,7 +629,8 @@ const api: NexusAPI = {
   restoreCost: (projectId, cost) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_COST, projectId, cost),
   exportCostsCsv: (projectId, query) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_COSTS_CSV, projectId, query),
-  getBillingSettings: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_BILLING_SETTINGS, projectId),
+  getBillingSettings: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_BILLING_SETTINGS, projectId),
   setBillingSettings: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_BILLING_SETTINGS, projectId, input),
   getTimeReport: (projectId, from, to) =>

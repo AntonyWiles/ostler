@@ -25,6 +25,7 @@ import {
   SquareKanban,
   Trash2,
   Wallet,
+  Hourglass,
   type LucideIcon
 } from '../ui/icons'
 import { keywordList, t } from '@shared/i18n'
@@ -501,6 +502,24 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/costs/CostsView'), 'CostsView')
+  },
+  {
+    id: 'time-report',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.timeReport.label')
+    },
+    icon: Hourglass,
+    order: 19.6,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:views.timeReport.keywords')
+    },
+    isAvailable: always,
+    ...lazyView<ProjectViewProps>(
+      () => import('../views/time-report/TimeReportView'),
+      'TimeReportView'
+    )
   },
   {
     id: 'archive',

@@ -7,6 +7,7 @@ import {
   parseMyWeekHash,
   parsePrintHash,
   parseRoundsHash,
+  parseTimeReportHash,
   parseTimelineOverviewHash
 } from '@shared/print-route'
 import { parseSnipHash } from '@shared/snip'
@@ -26,6 +27,7 @@ const printRoute = parsePrintHash(window.location.hash.slice(1))
 const myWeekRoute = parseMyWeekHash(window.location.hash.slice(1))
 const timelineOverviewRoute = parseTimelineOverviewHash(window.location.hash.slice(1))
 const roundsRoute = parseRoundsHash(window.location.hash.slice(1))
+const timeReportRoute = parseTimeReportHash(window.location.hash.slice(1))
 // Snip to task's overlays (N4.2a) open the same page on the snip route.
 const snipRoute = parseSnipHash(window.location.hash.slice(1))
 
@@ -37,6 +39,10 @@ const TimelineOverviewPrintPage = lazyNamed(
   'TimelineOverviewPrintPage'
 )
 const RoundsPrintPage = lazyNamed(() => import('./views/print/RoundsPrintPage'), 'RoundsPrintPage')
+const TimeReportPrintPage = lazyNamed(
+  () => import('./views/print/TimeReportPrintPage'),
+  'TimeReportPrintPage'
+)
 
 const SnipOverlay = lazyNamed(() => import('./views/snip/SnipOverlay'), 'SnipOverlay')
 
@@ -62,6 +68,10 @@ createRoot(root).render(
     ) : roundsRoute ? (
       <Suspense fallback={null}>
         <RoundsPrintPage route={roundsRoute} />
+      </Suspense>
+    ) : timeReportRoute ? (
+      <Suspense fallback={null}>
+        <TimeReportPrintPage route={timeReportRoute} />
       </Suspense>
     ) : (
       <App />

@@ -28,11 +28,13 @@ import { ChevronLeft, ChevronRight, FileDown, Timer } from '../../ui/icons'
 import { TimeEntryEditor } from '../../time/TimeEntryEditor'
 import { useNow, useTimer } from '../../time/TimerProvider'
 import './TimesheetView.css'
+import '../../billing/billing.css'
 import { t } from '@shared/i18n'
 import { projectSelectOptions } from '../../components/areas/project-options'
 
 const EVERYONE = ''
 const NOBODY = 'nobody'
+type BillableFilter = 'all' | 'billable' | 'not'
 
 /**
  * The Timesheet (R2.3, D33, D35): one week at a time, every project's
@@ -52,6 +54,7 @@ export function TimesheetView() {
   const days = weekDays(week)
   const [projectId, setProjectId] = useState('')
   const [person, setPerson] = useState(EVERYONE)
+  const [billable, setBillable] = useState<BillableFilter>('all')
   const [entries, setEntries] = useState<TimeEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<TimeEntry | null>(null)
@@ -70,10 +73,14 @@ export function TimesheetView() {
   const load = useCallback(async () => {
     const result = await window.nexusAPI.listTimeEntries(query)
     if (result.ok) {
-      setEntries(result.value)
+      setEntries(
+        billable === 'all'
+          ? result.value
+          : result.value.filter((entry) => entry.billable === (billable === 'billable'))
+      )
       setError(null)
     } else setError(result.error)
-  }, [query])
+  }, [query, billable])
 
   useEffect(() => {
     void load()
@@ -152,6 +159,17 @@ export function TimesheetView() {
               { value: NOBODY, label: t('views:timesheet.nobody') }
             ]}
           />
+          <Select
+            label={t('views:timesheet.billableFilter')}
+            size="sm"
+            value={billable}
+            onChange={(event) => setBillable(event.target.value as BillableFilter)}
+            options={[
+              { value: 'all', label: t('views:timesheet.allTime') },
+              { value: 'billable', label: t('views:timesheet.billableOnly') },
+              { value: 'not', label: t('views:timesheet.notBillable') }
+            ]}
+          />
         </div>
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
         {entries !== null && entries.length === 0 && !error && (
@@ -211,6 +229,14 @@ export function TimesheetView() {
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')}
+                                {entry.billable && (
+                                  <span className="time-billed">
+                                    {' '}
+                                    {entry.billingId
+                                      ? t('views:timesheet.billed')
+                                      : t('views:timesheet.billable')}
+                                  </span>
+                                )}
                               </span>
                               <span className="nexus-timesheet__length">
                                 {entry.durationSeconds === null

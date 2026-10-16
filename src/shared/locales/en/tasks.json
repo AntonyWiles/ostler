@@ -1684,7 +1684,12 @@
     "person": "Person",
     "save": "Save",
     "cancel": "Cancel",
-    "chooseDayTime": "Choose the day and the time it started."
+    "chooseDayTime": "Choose the day and the time it started.",
+    "billable": "Billable",
+    "billableEntry": "Billable: {{time}} on {{when}}",
+    "billed": "Billed",
+    "billedLocked": "This time has been billed. Unmark its billing in the project’s Time report to change it.",
+    "couldNotChange": "Could not change the entry"
   },
   "github": {
     "title": "GitHub",

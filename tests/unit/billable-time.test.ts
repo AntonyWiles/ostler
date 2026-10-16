@@ -14,6 +14,7 @@ import { statusDraftInput } from '../../electron/services/status-update-draft'
 import { buildStatusUpdateUserPrompt } from '../../src/shared/nexus-ai-prompts'
 import { billableAmount, buildTimeReport, thisMonth } from '../../src/shared/time/billing'
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
+import { parseTimeReportHash, timeReportHashPath } from '../../src/shared/print-route'
 import { createMigratedDatabase } from '../helpers/database'
 
 const TODAY = '2026-10-12'
@@ -234,7 +235,10 @@ describe('marking time as billed (N6.4)', () => {
     })
     const later = log(project.id, design.id, at(3, 9, 0, 10), HOUR) // November
 
-    const billing = planning.billing.markBilled(project.id, { from: '2026-10-01', to: '2026-10-31' })
+    const billing = planning.billing.markBilled(project.id, {
+      from: '2026-10-01',
+      to: '2026-10-31'
+    })
     expect(billing).toMatchObject({
       from: '2026-10-01',
       to: '2026-10-31',
@@ -279,7 +283,10 @@ describe('marking time as billed (N6.4)', () => {
     const { project, design } = await studio()
     planning.billing.setSettings(project.id, { newTimeBillable: true, hourlyRate: 5000 })
     const entry = log(project.id, design.id, at(2, 9), HOUR)
-    const billing = planning.billing.markBilled(project.id, { from: '2026-10-01', to: '2026-10-31' })
+    const billing = planning.billing.markBilled(project.id, {
+      from: '2026-10-01',
+      to: '2026-10-31'
+    })
 
     const unmarked = planning.billing.unmark(project.id, billing.id)
     expect(unmarked).toEqual({ billing, entryIds: [entry.id] })
@@ -310,7 +317,10 @@ describe('the Time report CSV (N6.4)', () => {
     planning.billing.setSettings(project.id, { newTimeBillable: true, hourlyRate: 4500 })
     const billed = log(project.id, design.id, at(2, 9), 90 * MINUTE)
     planning.time.update(project.id, billed.id, { note: 'Sketches, round 2' })
-    const billing = planning.billing.markBilled(project.id, { from: '2026-10-01', to: '2026-10-02' })
+    const billing = planning.billing.markBilled(project.id, {
+      from: '2026-10-01',
+      to: '2026-10-02'
+    })
     planning.time.create(project.id, {
       workItemId: build.id,
       startedAt: at(5, 14),
@@ -476,5 +486,16 @@ describe('the report on its own (N6.4)', () => {
     expect(report.unbilled.amount).toBe(3000)
     expect(report.billed.amount).toBe(2000)
     expect(report.totals.amount).toBe(5000)
+  })
+})
+
+describe('the Time report print route (N6.4)', () => {
+  it('builds and reads the same route', () => {
+    const route = { projectId: 'a b', from: '2026-10-01', to: '2026-10-31' }
+    const hash = timeReportHashPath(route)
+    expect(hash).toBe('/print/time-report/a%20b?from=2026-10-01&to=2026-10-31')
+    expect(parseTimeReportHash(hash)).toEqual(route)
+    expect(parseTimeReportHash('/print/time-report/p?from=2026-13-01&to=2026-10-31')).toBeNull()
+    expect(() => timeReportHashPath({ ...route, from: 'soon' })).toThrow()
   })
 })

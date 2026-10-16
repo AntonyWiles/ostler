@@ -88,7 +88,8 @@ export class BillingService {
       if (key !== 'hourlyRate' && key !== 'newTimeBillable')
         throw new Refusal(t('errors:billing.settingsInvalid'))
     }
-    const hourlyRate = value.hourlyRate === undefined ? current.hourlyRate : rateOf(value.hourlyRate)
+    const hourlyRate =
+      value.hourlyRate === undefined ? current.hourlyRate : rateOf(value.hourlyRate)
     let newTimeBillable = current.newTimeBillable
     if (value.newTimeBillable !== undefined) {
       if (typeof value.newTimeBillable !== 'boolean')

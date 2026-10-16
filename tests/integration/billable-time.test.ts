@@ -167,9 +167,9 @@ describe('billable time over the automation API (N6.4)', () => {
       await call('POST', '/billings', { from: '2026-10-01', to: '2026-10-31' })
     )
     expect(billing).toMatchObject({ entryCount: 1, billableSeconds: 7200, amount: 12_000 })
-    expect(
-      (await value<TimeEntry>(await call('GET', `/time-entries/${entry.id}`))).billingId
-    ).toBe(billing.id)
+    expect((await value<TimeEntry>(await call('GET', `/time-entries/${entry.id}`))).billingId).toBe(
+      billing.id
+    )
     expect(await value<Billing[]>(await call('GET', '/billings'))).toEqual([billing])
 
     const patch = await call('PATCH', `/time-entries/${entry.id}`, { note: 'changed' })

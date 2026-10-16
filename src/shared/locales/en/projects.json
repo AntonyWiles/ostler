@@ -75,6 +75,14 @@
     "noCostsTask": "No costs for this task.",
     "taskCosts": "This task's costs"
   },
+  "billing": {
+    "hourlyRate": "Hourly rate",
+    "hourlyRateHint": "In {{currency}}, per hour. Leave it empty for no rate. A new rate changes unbilled amounts only.",
+    "rateInvalid": "Enter an hourly rate of 0 or more, or leave it empty.",
+    "newTimeBillable": "New time is billable",
+    "newTimeBillableHint": "New time on this project starts billable. Time already logged keeps its setting.",
+    "couldNotSave": "Could not save the billing settings"
+  },
   "newProjectWizard": {
     "close": "Close",
     "openProject": "Open project",

@@ -37,6 +37,7 @@ import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { StatusUpdateReminderFields } from './status-updates/StatusUpdateReminderFields'
 import type { UpdateReminder } from '@shared/status-updates'
 import { ProjectBudgetRow } from '../costs/ProjectBudgetRow'
+import { ProjectBillingFields } from '../billing/ProjectBillingFields'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectTaskTypesManager } from '../task-types/ProjectTaskTypesManager'
@@ -294,6 +295,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
           description={t('projects:costs.budgetSettingsDescription')}
         >
           <ProjectBudgetRow projectId={current.id} />
+          <ProjectBillingFields projectId={current.id} />
         </Group>
 
         <Group

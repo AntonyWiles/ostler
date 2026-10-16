@@ -1591,7 +1591,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/time-entries/:entryId',
     description:
-      "Change an entry's start, duration, note, person or billable. A running timer's duration cannot be set: stop it first (POST /timer/stop). A billed entry (billingId set) is locked: HTTP 400 \"This time was billed on 3 March; unmark the billing to change it\" until DELETE /billings/:billingId unmarks it.",
+      'Change an entry\'s start, duration, note, person or billable. A running timer\'s duration cannot be set: stop it first (POST /timer/stop). A billed entry (billingId set) is locked: HTTP 400 "This time was billed on 3 March; unmark the billing to change it" until DELETE /billings/:billingId unmarks it.',
     request:
       'JSON body: { startedAt?, durationSeconds?, duration?, note?, personId?, billable? }, as POST /time-entries.',
     response: '{ ok: true, value: TimeEntry }'
@@ -3244,7 +3244,11 @@ export class AutomationHttpServer {
       if (resource === 'budget' || resource === 'costs') {
         return this.handleCosts(req, res, project, parts, body)
       }
-      if (resource === 'billing-settings' || resource === 'time-report' || resource === 'billings') {
+      if (
+        resource === 'billing-settings' ||
+        resource === 'time-report' ||
+        resource === 'billings'
+      ) {
         return this.handleBilling(req, res, project, parts, body)
       }
       if (resource === 'update-reminder' && !id && !action) {

@@ -8,18 +8,19 @@ import { entrySeconds } from '@shared/time/timesheet'
 import { useProjectEstimateUnit } from '../context/NexusContext'
 import { usePeople } from '../context/PeopleContext'
 import { timesheetPath } from '../navigation/paths'
-import { Button, IconButton, useToast } from '../ui'
+import { Button, Checkbox, IconButton, useToast } from '../ui'
 import { CalendarDays, Pencil, Play, Plus, Square, Trash2 } from '../ui/icons'
 import { TaskDrawerSection } from '../views/planning/TaskDrawerSection'
 import { TimeEntryEditor } from './TimeEntryEditor'
 import { useNow, useTimer } from './TimerProvider'
 import './time.css'
+import '../billing/billing.css'
 import { t } from '@shared/i18n'
 
 /**
  * The drawer's Time section (R2.3): start or stop the timer on this task, the
  * time logged (against the estimate in an hours project), and the task's
- * entries, each editable, and deletable with Undo. Entries are their own
+ * entries, each editable, billable or not (N6.4), and deletable with Undo. Entries are their own
  * records, so they save at once, like reminders.
  */
 export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
@@ -55,6 +56,13 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
     toastUndo(t('tasks:time.deletedEntry'), () =>
       window.nexusAPI.restoreTimeEntry(item.projectId, result.value).then(() => load())
     )
+  }
+
+  const setBillable = async (entry: TimeEntry, billable: boolean) => {
+    const result = await window.nexusAPI.updateTimeEntry(item.projectId, entry.id, { billable })
+    if (!result.ok)
+      toast({ title: t('tasks:time.couldNotChange'), body: result.error, tone: 'danger' })
+    void load()
   }
 
   const total = entries.reduce((sum, entry) => sum + entrySeconds(entry, now), 0)
@@ -128,6 +136,19 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
                   {[entry.note, person?.name].filter(Boolean).join(' · ')}
                 </span>
                 <span className="task-time__actions">
+                  {entry.billingId ? (
+                    <span className="time-billed">{t('tasks:time.billed')}</span>
+                  ) : (
+                    <Checkbox
+                      label={t('tasks:time.billable')}
+                      aria-label={t('tasks:time.billableEntry', {
+                        time: length,
+                        when: formatDate(entry.startedAt, { day: 'numeric', month: 'short' })
+                      })}
+                      checked={entry.billable}
+                      onChange={(event) => void setBillable(entry, event.target.checked)}
+                    />
+                  )}
                   <IconButton
                     size="sm"
                     icon={Pencil}

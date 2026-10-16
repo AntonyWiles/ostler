@@ -102,6 +102,10 @@
       "label": "Costs",
       "keywords": "budget, money, spending, expenses, paid, planned"
     },
+    "timeReport": {
+      "label": "Time report",
+      "keywords": "billable, billing, hours, rate, invoice, charge, client"
+    },
     "archive": {
       "label": "Archive",
       "keywords": "archived tasks"

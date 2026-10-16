@@ -31,6 +31,8 @@ function entry(partial: Partial<TimeEntry> = {}): TimeEntry {
     durationSeconds: 5400,
     note: 'First draft',
     source: 'manual',
+    billable: false,
+    billingId: null,
     createdAt: 0,
     updatedAt: 0,
     ...partial

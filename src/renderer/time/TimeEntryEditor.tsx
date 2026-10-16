@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { TimeEntry } from '@shared/nexus-api'
 import { MAX_TIME_NOTE_LENGTH } from '@shared/nexus-api'
 import { isIsoDate, toIsoDate, todayIsoDate } from '@shared/dates'
@@ -6,7 +6,7 @@ import { isClockTime, localInstant } from '@shared/reminder-settings'
 import { durationInputText, parseDuration } from '@shared/time/duration'
 import { usePeople } from '../context/PeopleContext'
 import { AssigneeField } from '../views/planning/AssigneeField'
-import { Button, DateField, Dialog, InlineAlert, TextField } from '../ui'
+import { Button, Checkbox, DateField, Dialog, InlineAlert, TextField } from '../ui'
 import './time.css'
 import { t } from '@shared/i18n'
 
@@ -29,7 +29,8 @@ export interface TimeEntryEditorProps {
  * Adds or edits one time entry (R2.3): the day and time it started, how long
  * (`1h 30m`, `1.5h`, `90m`, with the region's decimal separator), a note and
  * the person. The drawer's Time section and the Timesheet both open this one.
- * A running timer's duration is not editable until it stops.
+ * A running timer's duration is not editable until it stops. Billable starts
+ * as the project's "New time is billable" (N6.4); billed time is locked.
  */
 export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEditorProps) {
   const people = usePeople()
@@ -43,9 +44,22 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
   const [personId, setPersonId] = useState<string | null>(
     entry ? entry.personId : (people.me?.id ?? null)
   )
+  const [billable, setBillable] = useState(entry?.billable ?? false)
+  const locked = Boolean(entry?.billingId)
   const [error, setError] = useState<string | null>(null)
   const [durationError, setDurationError] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (entry) return
+    let current = true
+    void window.nexusAPI.getBillingSettings(task.projectId).then((result) => {
+      if (current && result.ok) setBillable(result.value.newTimeBillable)
+    })
+    return () => {
+      current = false
+    }
+  }, [entry, task.projectId])
 
   const save = async () => {
     if (!isIsoDate(date) || !isClockTime(time)) {
@@ -64,14 +78,16 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
           startedAt,
           ...(seconds === null ? {} : { durationSeconds: seconds }),
           note,
-          personId
+          personId,
+          billable
         })
       : await window.nexusAPI.createTimeEntry(task.projectId, {
           workItemId: task.id,
           startedAt,
           durationSeconds: seconds!,
           note,
-          personId
+          personId,
+          billable
         })
     setBusy(false)
     if (!result.ok) {
@@ -94,7 +110,12 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
           <Button onClick={onClose} disabled={busy}>
             {t('tasks:time.cancel')}
           </Button>
-          <Button variant="primary" loading={busy} disabled={busy} onClick={() => void save()}>
+          <Button
+            variant="primary"
+            loading={busy}
+            disabled={busy || locked}
+            onClick={() => void save()}
+          >
             {entry ? t('tasks:time.save') : t('tasks:time.addTime')}
           </Button>
         </>
@@ -102,6 +123,7 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
     >
       <div className="time-entry-editor">
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+        {locked && <InlineAlert tone="info">{t('tasks:time.billedLocked')}</InlineAlert>}
         <DateField label={t('tasks:time.day')} value={date} onChange={setDate} due={false} />
         <TextField
           label={t('tasks:time.started')}
@@ -139,6 +161,13 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
           label={t('tasks:time.person')}
           value={personId}
           onChange={setPersonId}
+        />
+        <Checkbox
+          className="time-entry-editor__wide"
+          label={t('tasks:time.billable')}
+          checked={billable}
+          disabled={locked}
+          onChange={(event) => setBillable(event.target.checked)}
         />
       </div>
     </Dialog>
