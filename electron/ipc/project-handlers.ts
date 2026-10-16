@@ -347,8 +347,8 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
   handleIpc(IPC_CHANNELS.UPDATE_CONFIG, (_event, rendererUpdates: RendererConfigUpdate) => {
     const updates = fromRendererConfigUpdate(rendererUpdates)
     assertValidAppearanceUpdate(updates.ui)
-    assertValidDesktopUpdate(updates.desktop)
     const previous = configStore.get()
+    assertValidDesktopUpdate(updates.desktop, previous.desktop)
     if (updates.harness?.enabled === false && previous.harness.enabled) {
       assertAgentsCanTurnOff(previous.projects, (project) => harnessService.getState(project))
     }

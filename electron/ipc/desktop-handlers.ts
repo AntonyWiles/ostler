@@ -1,5 +1,7 @@
-import { IPC_CHANNELS, normalizeMenuContext } from '@shared/nexus-api'
+import { IPC_CHANNELS, normalizeMenuContext, type WatchedProject } from '@shared/nexus-api'
+import type { SnipSelection } from '@shared/snip'
 import type { DesktopIntegration } from '../app/desktop/desktop'
+import type { SnipController } from '../app/desktop/snip'
 import type { EditFlusher } from '../app/desktop/edit-flush'
 import { handleIpc } from './handle-ipc'
 
@@ -28,5 +30,54 @@ export function registerDesktopHandlers(desktop: DesktopIntegration): void {
 export function registerEditFlushHandler(flusher: EditFlusher): void {
   handleIpc(IPC_CHANNELS.EDITS_FLUSHED, (_event, requestId: unknown) => {
     flusher.acknowledge(requestId)
+  })
+}
+
+/** An overlay's choice, checked before main crops anything with it. */
+export function normalizeSnipSelection(value: unknown): SnipSelection {
+  const raw = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  if (raw.whole === true) return { whole: true }
+  const rect = (raw.rect ?? {}) as Record<string, unknown>
+  const numbers = [raw.displayId, rect.x, rect.y, rect.width, rect.height]
+  if (!numbers.every((entry) => typeof entry === 'number' && Number.isFinite(entry))) {
+    throw new Error('A snip is a display and a rectangle on it')
+  }
+  const [displayId, x, y, width, height] = numbers as number[]
+  return { displayId, rect: { x, y, width, height } }
+}
+
+/**
+ * Snip to task (N4.2a): the command palette starts a snip, each overlay asks
+ * for its picture and answers with a rectangle or a cancel, and quick add
+ * stores the waiting snip with its task or drops it. Saving resolves the
+ * project first, like every project channel.
+ */
+export function registerSnipHandlers(
+  snip: SnipController,
+  getProject: (projectId: string) => WatchedProject
+): void {
+  handleIpc(IPC_CHANNELS.SNIP_START, () => snip.start())
+  handleIpc(IPC_CHANNELS.SNIP_GET_PICTURE, (_event, displayId: unknown) => {
+    if (typeof displayId !== 'number' || !Number.isFinite(displayId)) {
+      throw new Error('Name the display')
+    }
+    return snip.overlayPicture(displayId)
+  })
+  handleIpc(IPC_CHANNELS.SNIP_SELECT, (_event, selection: unknown) =>
+    snip.select(normalizeSnipSelection(selection))
+  )
+  handleIpc(IPC_CHANNELS.SNIP_CANCEL, () => snip.cancel())
+  handleIpc(
+    IPC_CHANNELS.SNIP_SAVE,
+    (_event, projectId: string, workItemId: unknown, snipId: unknown) => {
+      const project = getProject(projectId)
+      if (typeof workItemId !== 'string' || typeof snipId !== 'string') {
+        throw new Error('Name the task and the snip')
+      }
+      return snip.save(project.id, workItemId, snipId)
+    }
+  )
+  handleIpc(IPC_CHANNELS.SNIP_DISCARD, (_event, snipId: unknown) => {
+    if (typeof snipId === 'string') snip.discard(snipId)
   })
 }

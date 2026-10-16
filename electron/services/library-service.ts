@@ -433,7 +433,8 @@ export class LibraryService {
   private async importFile(
     projectId: string,
     rawName: string,
-    bytes: Uint8Array
+    bytes: Uint8Array,
+    aiAccess?: LibraryAiAccess
   ): Promise<ImportLibraryResult> {
     const fileName = sanitizeFileName(rawName)
     if (bytes.byteLength > LIBRARY_MAX_FILE_BYTES) throw new Error(tooLargeMessage(fileName))
@@ -477,7 +478,7 @@ export class LibraryService {
         body: '',
         url: null,
         file: info,
-        aiAccess: DEFAULT_AI_ACCESS[fileClass.kind],
+        aiAccess: aiAccess ?? DEFAULT_AI_ACCESS[fileClass.kind],
         isPrimaryBrief: false,
         tags: [],
         revision: 1,
@@ -763,6 +764,34 @@ export class LibraryService {
         changedSince: item.revision > link.revision,
         linkedAt: link.created_at
       }))
+  }
+
+  /**
+   * Snip to task (N4.2a, N32): stores a screen snip the person just took as a
+   * PNG in the project's Library, human only, and attaches it to the task
+   * they made with it, as `human`. A human-only item is never given to an
+   * agent (`agentAttachments` skips it), so this is the one attach that does
+   * not need the item to be AI-visible; the cap still applies. A snip the
+   * Library already holds (the same picture) is attached as it is, keeping
+   * the AI access the person gave it. Nothing is written until this runs.
+   */
+  async saveSnip(
+    projectId: string,
+    workItemId: string,
+    fileName: string,
+    png: Uint8Array
+  ): Promise<{ item: LibraryItem; attachments: WorkItemAttachment[] }> {
+    this.assertWorkItemInProject(projectId, workItemId)
+    if (!(png instanceof Uint8Array)) throw new Error('Invalid file data')
+    if (!/\.png$/i.test(fileName)) throw new Error('A snip is stored as a PNG')
+    if (this.repository.countAttachments(workItemId) >= LIBRARY_MAX_TASK_ATTACHMENTS) {
+      throw new Error(t('errors:libraryService.workItemCanCarry', { LIBRARY_MAX_TASK_ATTACHMENTS }))
+    }
+    const { item } = await this.importFile(projectId, fileName, png, 'human-only')
+    if (item.kind !== 'image') throw new Error('A snip is stored as a PNG')
+    this.repository.upsertAttachment(projectId, item.id, workItemId, 'human', item.revision)
+    this.notifyAttachmentsChanged(projectId, [workItemId])
+    return { item, attachments: this.listWorkItemAttachments(projectId, workItemId) }
   }
 
   /** Attaches an AI-visible item for a work item's agent. Re-attaching refreshes the revision. */

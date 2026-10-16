@@ -4,6 +4,7 @@ import { applyInitialLocale } from './i18n/LocaleProvider'
 import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { parseMyWeekHash, parsePrintHash, parseTimelineOverviewHash } from '@shared/print-route'
+import { parseSnipHash } from '@shared/snip'
 import { App } from './App'
 import { lazyNamed } from './lib/lazy-named'
 import './styles/global.css'
@@ -19,6 +20,8 @@ applyInitialLocale()
 const printRoute = parsePrintHash(window.location.hash.slice(1))
 const myWeekRoute = parseMyWeekHash(window.location.hash.slice(1))
 const timelineOverviewRoute = parseTimelineOverviewHash(window.location.hash.slice(1))
+// Snip to task's overlays (N4.2a) open the same page on the snip route.
+const snipRoute = parseSnipHash(window.location.hash.slice(1))
 
 // Only the print window needs the print page, so it loads only there.
 const PrintPage = lazyNamed(() => import('./views/print/PrintPage'), 'PrintPage')
@@ -28,10 +31,16 @@ const TimelineOverviewPrintPage = lazyNamed(
   'TimelineOverviewPrintPage'
 )
 
+const SnipOverlay = lazyNamed(() => import('./views/snip/SnipOverlay'), 'SnipOverlay')
+
 const root = document.getElementById('root')!
 createRoot(root).render(
   <StrictMode>
-    {printRoute ? (
+    {snipRoute ? (
+      <Suspense fallback={null}>
+        <SnipOverlay displayId={snipRoute.displayId} />
+      </Suspense>
+    ) : printRoute ? (
       <Suspense fallback={null}>
         <PrintPage route={printRoute} />
       </Suspense>

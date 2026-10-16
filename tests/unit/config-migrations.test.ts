@@ -539,7 +539,10 @@ describe('config migrations', () => {
         backgroundMode: false,
         startAtLogin: false,
         quickAddHotkeyEnabled: false,
-        quickAddHotkey: 'Ctrl+Alt+N'
+        quickAddHotkey: 'Ctrl+Alt+N',
+        // Added by version 27 (N4.2a), which runs after this one.
+        snipHotkeyEnabled: false,
+        snipHotkey: 'Ctrl+Alt+S'
       })
     })
 
@@ -1169,6 +1172,41 @@ describe('config migrations', () => {
         start: '09:00',
         end: '17:00'
       })
+    })
+  })
+
+  describe('27 snip-to-task-key', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 27)!
+
+    it('gives a new install the key off, with Ctrl+Alt+S ready', () => {
+      const desktop = new ConfigStore(configPath).get().desktop
+      expect(desktop.snipHotkeyEnabled).toBe(false)
+      expect(desktop.snipHotkey).toBe('Ctrl+Alt+S')
+    })
+
+    it('turns it off for an existing config, keeping its Quick add key', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 26,
+          projects: [],
+          desktop: { quickAddHotkeyEnabled: true, quickAddHotkey: 'Ctrl+Alt+Q' }
+        })
+      )
+      const desktop = new ConfigStore(configPath).get().desktop
+      expect(desktop.snipHotkeyEnabled).toBe(false)
+      expect(desktop.snipHotkey).toBe('Ctrl+Alt+S')
+      expect(desktop.quickAddHotkeyEnabled).toBe(true)
+      expect(desktop.quickAddHotkey).toBe('Ctrl+Alt+Q')
+    })
+
+    it('replaces a key it cannot read, and keeps a good one', () => {
+      const raw: Record<string, unknown> = { desktop: { snipHotkey: 'S', snipHotkeyEnabled: true } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.desktop).toEqual({ snipHotkey: 'Ctrl+Alt+S', snipHotkeyEnabled: true })
+      const kept: Record<string, unknown> = { desktop: { snipHotkey: 'Alt+F9' } }
+      migration().up(kept, { newInstall: false })
+      expect(kept.desktop).toEqual({ snipHotkey: 'Alt+F9', snipHotkeyEnabled: false })
     })
   })
 })

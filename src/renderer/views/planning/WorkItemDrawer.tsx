@@ -42,6 +42,7 @@ import { useFeatures } from '../../navigation/features'
 import { useWritingHelp, WritingHelpLayout } from '../../components/WritingHelp'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
+import { WorkItemAttachedFilesSection } from './WorkItemAttachedFilesSection'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { TaskChecklistEditor } from './TaskChecklistEditor'
 import {
@@ -697,7 +698,11 @@ function DrawerBody({
       </TaskDrawerSection>
 
       <WorkItemSourcesSection ws={ws} workItem={item} requestLeave={requestLeave} />
-      {features.agents && <WorkItemAttachmentsSection workItem={item} />}
+      {features.agents ? (
+        <WorkItemAttachmentsSection workItem={item} />
+      ) : (
+        <WorkItemAttachedFilesSection workItem={item} />
+      )}
       {features.agents && <TaskAgentRunSection ws={ws} item={item} />}
       {features.agents && <TaskVerificationSection ws={ws} item={item} />}
       <TaskActivitySection item={item} />

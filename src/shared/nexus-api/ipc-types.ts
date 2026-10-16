@@ -226,6 +226,7 @@ import type {
 import type { Briefing, BriefingWriteUp } from './briefing-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
 import type { AppCommand, MenuContext } from './desktop-types'
+import type { SnipOverlayPicture, SnipSelection } from '../snip'
 import type {
   AIDecisionApproval,
   AIDecisionDraft,
@@ -797,6 +798,14 @@ export const IPC_CHANNELS = {
   POPUP_APP_MENU: 'nexus:popup-app-menu',
   GET_WINDOW_CHROME: 'nexus:get-window-chrome',
   EDITS_FLUSHED: 'nexus:edits-flushed',
+
+  // Snip to task (N4.2a)
+  SNIP_START: 'nexus:snip-start',
+  SNIP_GET_PICTURE: 'nexus:snip-get-picture',
+  SNIP_SELECT: 'nexus:snip-select',
+  SNIP_CANCEL: 'nexus:snip-cancel',
+  SNIP_SAVE: 'nexus:snip-save',
+  SNIP_DISCARD: 'nexus:snip-discard',
 
   // Performance (P9.1)
   APP_FIRST_SCREEN: 'nexus:app-first-screen'
@@ -1941,6 +1950,24 @@ export interface NexusAPI {
   getWindowChrome(): Promise<Result<{ customTitleBar: boolean }>>
   /** The window has saved the edits main asked for with `onFlushEdits` (R1.5). */
   editsFlushed(requestId: number): Promise<Result<void>>
+
+  // --- Snip to task (N4.2a) ---
+  /** The command palette's Snip to task: hides this window, then captures every display. */
+  startSnip(): Promise<Result<void>>
+  /** The overlay's frozen picture of the display it covers. */
+  getSnipPicture(displayId: number): Promise<Result<SnipOverlayPicture>>
+  /** The overlay's choice; false when it was too small to be a snip and the overlays stay. */
+  selectSnip(selection: SnipSelection): Promise<Result<boolean>>
+  /** Esc or a right click on an overlay: every overlay closes and nothing is kept. */
+  cancelSnip(): Promise<Result<void>>
+  /** Quick add's Add: stores the waiting snip in the project's Library, human only, and attaches it. */
+  saveSnipToTask(
+    projectId: string,
+    workItemId: string,
+    snipId: string
+  ): Promise<Result<LibraryItem>>
+  /** Quick add's Cancel: the waiting snip is dropped, unsaved. */
+  discardSnip(snipId: string): Promise<Result<void>>
 
   // --- Performance (P9.1) ---
   /** The first screen (Home or a project view) has rendered: start-up work that waited may run. */

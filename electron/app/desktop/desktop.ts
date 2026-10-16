@@ -4,6 +4,7 @@ import {
   Menu,
   nativeTheme,
   Notification,
+  screen,
   Tray,
   type BrowserWindow,
   type BrowserWindowConstructorOptions
@@ -19,7 +20,8 @@ import {
   type AppCommand,
   type MenuContext,
   type NavigateRequest,
-  type NexusConfig
+  type NexusConfig,
+  sameHotkey
 } from '@shared/nexus-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { normalizeZoomLevel, stepZoomLevel, type ZoomStep } from '@shared/zoom'
@@ -27,6 +29,8 @@ import { appLog } from '../logging'
 import { resolvedTheme } from '../appearance'
 import { USER_DATA_ARGUMENT } from '../data-dir'
 import { focusWindow } from '../window'
+import { SnipController } from './snip'
+import { captureDisplays, hideForSnip, openSnipOverlays } from './snip-electron'
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
@@ -57,12 +61,21 @@ export interface DesktopDependencies {
   stopTimer(): void
   /** Saves the page zoom as `ui.zoom` (P9.2). */
   saveZoom(level: number): void
+  /** Snip to task (N4.2a): stores a snip in the Library and attaches it to the task. */
+  saveSnip(
+    projectId: string,
+    workItemId: string,
+    fileName: string,
+    png: Uint8Array
+  ): Promise<unknown>
   /** The data folder, for development runs that register the shell (`--nexus-user-data`). */
   dataDir: string
   isDev: boolean
 }
 
 export type ProgressSource = 'import' | 'task-split'
+
+type HotkeyId = 'quickAdd' | 'snip'
 
 /** The argument a start at sign-in carries: open hidden when background mode is on. */
 export const HIDDEN_ARGUMENT = '--hidden'
@@ -75,11 +88,28 @@ export class DesktopIntegration {
   private pendingLink: NavigateRequest | null = null
   private customTitleBar = false
   private tray: Tray | null = null
-  private registeredHotkey: string | null = null
+  /** The system-wide keys registered now: Quick add's and Snip to task's (N4.2a). */
+  private registeredHotkeys: Record<HotkeyId, string | null> = { quickAdd: null, snip: null }
   private progress = new Map<ProgressSource, number | 'indeterminate'>()
   private lastConfigKey = ''
 
-  constructor(private readonly deps: DesktopDependencies) {}
+  /** Snip to task (N4.2a): the key, the tray and the command palette all start it here. */
+  readonly snip: SnipController
+
+  constructor(private readonly deps: DesktopDependencies) {
+    this.snip = new SnipController({
+      capture: captureDisplays,
+      openOverlays: openSnipOverlays,
+      hideMainWindow: () => hideForSnip(this.window),
+      restoreMainWindow: () => this.showWindow(),
+      cursorPoint: () => screen.getCursorScreenPoint(),
+      deliver: (preview) => this.navigate({ kind: 'snip', snip: preview }),
+      save: (projectId, workItemId, fileName, png) =>
+        this.deps.saveSnip(projectId, workItemId, fileName, png),
+      now: () => new Date(),
+      warn: (message) => appLog.warn(message)
+    })
+  }
 
   /** Whether this process may make registrations that outlive it. */
   get shellIntegration(): boolean {
@@ -364,7 +394,15 @@ export class DesktopIntegration {
     if (desktop.backgroundMode) this.createTray()
     else this.destroyTray()
     this.applyLoginItem(desktop.startAtLogin, desktop.backgroundMode)
-    this.applyHotkey(desktop.quickAddHotkeyEnabled ? desktop.quickAddHotkey : null)
+    // Snip to task's key first lets go, so the two can swap keys in one change.
+    this.applyHotkey('snip', null)
+    this.applyHotkey('quickAdd', desktop.quickAddHotkeyEnabled ? desktop.quickAddHotkey : null)
+    this.applyHotkey(
+      'snip',
+      desktop.snipHotkeyEnabled && !sameHotkey(desktop.snipHotkey, desktop.quickAddHotkey)
+        ? desktop.snipHotkey
+        : null
+    )
   }
 
   private applyLoginItem(openAtLogin: boolean, hidden: boolean): void {
@@ -375,28 +413,47 @@ export class DesktopIntegration {
     app.setLoginItemSettings({ openAtLogin, path: process.execPath, args })
   }
 
-  private applyHotkey(accelerator: string | null): void {
-    if (this.registeredHotkey === accelerator) return
-    if (this.registeredHotkey) globalShortcut.unregister(this.registeredHotkey)
-    this.registeredHotkey = null
+  private applyHotkey(id: HotkeyId, accelerator: string | null): void {
+    const registered = this.registeredHotkeys[id]
+    if (registered === accelerator) return
+    if (registered) globalShortcut.unregister(registered)
+    this.registeredHotkeys[id] = null
     if (!accelerator) return
-    const ok = globalShortcut.register(accelerator, () => this.openQuickAdd())
+    const ok = globalShortcut.register(accelerator, () =>
+      id === 'quickAdd' ? this.openQuickAdd() : this.startSnip()
+    )
     if (ok) {
-      this.registeredHotkey = accelerator
+      this.registeredHotkeys[id] = accelerator
       return
     }
-    appLog.warn(`Could not register the Quick add key ${accelerator}`)
+    appLog.warn(
+      `Could not register the ${id === 'quickAdd' ? 'Quick add' : 'Snip to task'} key ${accelerator}`
+    )
     if (Notification.isSupported()) {
       new Notification({
         title: t('desktop:desktop.keyInUse', { accelerator }),
-        body: t('desktop:desktop.anotherAppAlreadyUses', { accelerator }),
+        body: t(
+          id === 'quickAdd'
+            ? 'desktop:desktop.anotherAppAlreadyUses'
+            : 'desktop:desktop.anotherAppAlreadyUsesSnip',
+          { accelerator }
+        ),
         icon: appIconPath()
       }).show()
     }
   }
 
   private openQuickAdd(): void {
+    // Quick add's key always wins: a snip being taken is dropped.
+    this.snip.cancel()
     this.navigate({ kind: 'quick-add' })
+  }
+
+  /** The Snip to task key or the tray: a failure is logged and Nexus's window comes back. */
+  startSnip(): void {
+    this.snip.start().catch((error: unknown) => {
+      appLog.warn(`Could not start a snip: ${String(error)}`)
+    })
   }
 
   // ─── Tray ──────────────────────────────────────────────────────────────────
@@ -448,6 +505,9 @@ export class DesktopIntegration {
       case 'quick-add':
         this.openQuickAdd()
         return
+      case 'snip':
+        this.startSnip()
+        return
       case 'inbox':
         this.navigate({ kind: 'inbox' })
         return
@@ -473,8 +533,12 @@ export class DesktopIntegration {
 
   /** On quit: let go of the key and the tray. */
   dispose(): void {
-    if (this.registeredHotkey) globalShortcut.unregister(this.registeredHotkey)
-    this.registeredHotkey = null
+    this.snip.dispose()
+    for (const id of ['quickAdd', 'snip'] as const) {
+      const registered = this.registeredHotkeys[id]
+      if (registered) globalShortcut.unregister(registered)
+      this.registeredHotkeys[id] = null
+    }
     this.destroyTray()
   }
 }

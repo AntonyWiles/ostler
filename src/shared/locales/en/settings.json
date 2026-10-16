@@ -47,7 +47,12 @@
     "projectHadOpenLast": "The project you had open last",
     "useCtrlAltLetter": "Use Ctrl or Alt with a letter, a number or a function key.",
     "backgroundMode": "Keep {{brand}} running in the background, for reminders",
-    "backgroundModeWithAgents": "Keep {{brand}} running in the background, for reminders and agents"
+    "backgroundModeWithAgents": "Keep {{brand}} running in the background, for reminders and agents",
+    "snipAnywhere": "Snip to task from anywhere",
+    "keyStartsSnip": "A key that snips part of the screen and opens Quick add with the picture, while {{brand}} is running.",
+    "snipKey": "Snip to task key",
+    "snipKeyHint": "Select the box and press the keys you want, such as Ctrl+Alt+S.",
+    "notTheQuickAddKey": "Quick add already uses this key. Choose a different one."
   },
   "backupsSection": {
     "backups": "Backups",

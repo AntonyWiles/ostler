@@ -98,6 +98,10 @@ export interface DesktopSettings {
   quickAddHotkeyEnabled: boolean
   /** That key, as an accelerator ("Ctrl+Alt+N"). */
   quickAddHotkey: string
+  /** A system-wide key for Snip to task (N4.2a), registered only while this is on. */
+  snipHotkeyEnabled: boolean
+  /** That key, as an accelerator ("Ctrl+Alt+S"); never the Quick add key. */
+  snipHotkey: string
 }
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
@@ -105,7 +109,9 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   backgroundMode: false,
   startAtLogin: false,
   quickAddHotkeyEnabled: false,
-  quickAddHotkey: 'Ctrl+Alt+N'
+  quickAddHotkey: 'Ctrl+Alt+N',
+  snipHotkeyEnabled: false,
+  snipHotkey: 'Ctrl+Alt+S'
 }
 
 /**
@@ -138,18 +144,28 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
     quickAddHotkeyEnabled: flag('quickAddHotkeyEnabled'),
     quickAddHotkey: isValidHotkey(raw.quickAddHotkey)
       ? raw.quickAddHotkey
-      : DEFAULT_DESKTOP_SETTINGS.quickAddHotkey
+      : DEFAULT_DESKTOP_SETTINGS.quickAddHotkey,
+    snipHotkeyEnabled: flag('snipHotkeyEnabled'),
+    snipHotkey: isValidHotkey(raw.snipHotkey) ? raw.snipHotkey : DEFAULT_DESKTOP_SETTINGS.snipHotkey
   }
 }
 
-/** Rejects a desktop settings change the person must hear about before it is stored. */
-export function assertValidDesktopUpdate(update: Partial<DesktopSettings> | undefined): void {
+/**
+ * Rejects a desktop settings change the person must hear about before it is
+ * stored. With `current`, also refuses a change that would give Snip to task
+ * (N4.2a) the Quick add key, or the other way round.
+ */
+export function assertValidDesktopUpdate(
+  update: Partial<DesktopSettings> | undefined,
+  current?: DesktopSettings
+): void {
   if (!update) return
   for (const key of [
     'nativeTitleBar',
     'backgroundMode',
     'startAtLogin',
-    'quickAddHotkeyEnabled'
+    'quickAddHotkeyEnabled',
+    'snipHotkeyEnabled'
   ] as const) {
     if (update[key] !== undefined && typeof update[key] !== 'boolean') {
       throw new Error(t('errors:desktopTypes.eitherOff', { key }))
@@ -158,6 +174,25 @@ export function assertValidDesktopUpdate(update: Partial<DesktopSettings> | unde
   if (update.quickAddHotkey !== undefined && !isValidHotkey(update.quickAddHotkey)) {
     throw new Error(t('errors:desktopTypes.useCtrlAltShift'))
   }
+  if (update.snipHotkey !== undefined && !isValidHotkey(update.snipHotkey)) {
+    throw new Error(t('errors:desktopTypes.useCtrlAltShift'))
+  }
+  const quickAdd = update.quickAddHotkey ?? current?.quickAddHotkey
+  const snip = update.snipHotkey ?? current?.snipHotkey
+  if (
+    (update.quickAddHotkey !== undefined || update.snipHotkey !== undefined) &&
+    quickAdd !== undefined &&
+    snip !== undefined &&
+    sameHotkey(quickAdd, snip)
+  ) {
+    throw new Error(t('errors:desktopTypes.snipSameAsQuickAdd'))
+  }
+}
+
+/** Two accelerators name the same keys, whatever order the modifiers are written in. */
+export function sameHotkey(a: string, b: string): boolean {
+  const keys = (value: string) => value.split('+').sort().join('+')
+  return keys(a) === keys(b)
 }
 
 const VIEW_ID = /^[a-z][a-z-]{0,31}$/
