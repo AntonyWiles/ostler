@@ -470,7 +470,7 @@
     "projectCount_one": "{{count}} project",
     "projectCount_other": "{{count}} projects",
     "meetingItem": "{{name}}, {{project}}, {{date}}",
-    "milestoneNowDue": "{{name}} is now due {{day}}",
+    "milestoneNowDue": "\"{{name}}\" is now due {{day}}",
     "couldntMoveMilestone": "Couldn't move {{name}}",
     "print": "Print the timeline",
     "savePdf": "Save the timeline as PDF",
