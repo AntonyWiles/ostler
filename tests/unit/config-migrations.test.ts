@@ -1127,4 +1127,46 @@ describe('config migrations', () => {
       expect(new ConfigStore(configPath).get().notifications.keepRemindingMinutes).toBe(15)
     })
   })
+
+  describe('26 working-hours', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 26)!
+
+    it('gives a new install 09:00 to 17:00', () => {
+      expect(new ConfigStore(configPath).get().ui.workingHours).toEqual({
+        start: '09:00',
+        end: '17:00'
+      })
+    })
+
+    it('gives an existing config 09:00 to 17:00, keeping its other settings', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ configVersion: 25, projects: [], ui: { startPage: 'last', zoom: 1 } })
+      )
+      const ui = new ConfigStore(configPath).get().ui
+      expect(ui.workingHours).toEqual({ start: '09:00', end: '17:00' })
+      expect(ui.startPage).toBe('last')
+      expect(ui.zoom).toBe(1)
+    })
+
+    it('replaces hours that cannot be read or end before they start', () => {
+      const raw: Record<string, unknown> = { ui: { workingHours: { start: '18:00', end: '08:00' } } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.ui).toEqual({ workingHours: { start: '09:00', end: '17:00' } })
+    })
+
+    it('saves chosen hours, and puts unreadable ones back to the default', () => {
+      const store = new ConfigStore(configPath)
+      store.update({ ui: { workingHours: { start: '08:00', end: '16:30' } } })
+      expect(new ConfigStore(configPath).get().ui.workingHours).toEqual({
+        start: '08:00',
+        end: '16:30'
+      })
+      store.update({ ui: { workingHours: { start: 'soon', end: '16:30' } } })
+      expect(new ConfigStore(configPath).get().ui.workingHours).toEqual({
+        start: '09:00',
+        end: '17:00'
+      })
+    })
+  })
 })

@@ -1,4 +1,10 @@
-import type { PlanningColumnSettings, PlanningMilestone, PlanningWorkItem } from '../nexus-api'
+import type {
+  PlanningColumnSettings,
+  PlanningMilestone,
+  PlanningWorkItem,
+  TimeBlock
+} from '../nexus-api'
+import { blockInstants } from '../planning/time-blocks'
 import { BRAND } from '../brand'
 import { deepLinkFor } from '../deep-link'
 import { isIsoDate, shiftIsoDate } from '../dates'
@@ -17,11 +23,16 @@ import { t } from '../i18n'
  * after). UIDs come from the record's id and a domain derived from the brand,
  * so importing a newer file again updates events instead of doubling them in
  * clients that honour UIDs.
+ *
+ * With "Include time blocks" (N3.4a), each time block is a timed event in
+ * UTC, computed from its wall-clock time in the person's zone when exported.
  */
 
 export interface CalendarFileOptions {
   /** Finished tasks and milestones too (default false). */
   includeFinished?: boolean
+  /** Time blocks too, as timed events (default false). */
+  includeBlocks?: boolean
 }
 
 export interface CalendarFileInput {
@@ -34,6 +45,10 @@ export interface CalendarFileInput {
   columns?: PlanningColumnSettings | null
   /** For `DTSTAMP`. */
   now: number
+  /** The project's time blocks (N3.4a), written only with `includeBlocks`. */
+  blocks?: readonly TimeBlock[]
+  /** The person's IANA zone, for a block's wall-clock time; defaults to the system's. */
+  timeZone?: string
 }
 
 /** The domain every UID ends with, from the brand's link scheme. */
@@ -93,7 +108,7 @@ export function icsTimestamp(ms: number): string {
 }
 
 /** The stable UID of a task's or milestone's event. */
-export function calendarUid(kind: 'task' | 'milestone', id: string): string {
+export function calendarUid(kind: 'task' | 'milestone' | 'block', id: string): string {
   return `${kind}-${id}@${CALENDAR_UID_DOMAIN}`
 }
 
@@ -198,6 +213,32 @@ export function buildCalendarFile(input: CalendarFileInput): { text: string; eve
       })
     )
     eventCount++
+  }
+
+  if (input.options?.includeBlocks === true) {
+    const zone = input.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
+    const blocks = [...(input.blocks ?? [])].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
+    )
+    for (const block of blocks) {
+      const { start, end } = blockInstants(block.date, block.startMinute, block.lengthMinutes, zone)
+      const url = deepLinkFor(
+        { kind: 'task', projectId: input.project.id, taskId: block.workItemId },
+        scheme
+      )
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${calendarUid('block', block.id)}`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART:${icsTimestamp(start)}`,
+        `DTEND:${icsTimestamp(end)}`,
+        `SUMMARY:${escapeIcsText(block.title)}`,
+        `DESCRIPTION:${escapeIcsText([projectLine, url].join('\n'))}`,
+        `URL:${url}`,
+        'END:VEVENT'
+      )
+      eventCount++
+    }
   }
 
   lines.push('END:VCALENDAR')

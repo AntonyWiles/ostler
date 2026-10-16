@@ -19,6 +19,12 @@ import type {
   PlanningTaskTypeDeletion,
   UpdatePlanningTaskTypeInput
 } from './task-type-types'
+import type {
+  CreateTimeBlockInput,
+  TimeBlock,
+  TimeBlocksQuery,
+  UpdateTimeBlockInput
+} from './time-block-types'
 import type { AgentRunChoice } from '../agent-model'
 import type { ProjectArea } from '../project-areas'
 import type {
@@ -577,6 +583,11 @@ export const IPC_CHANNELS = {
   REMOVE_FROM_MY_DAY: 'nexus:remove-from-my-day',
   START_MY_DAY: 'nexus:start-my-day',
   LET_GO_MY_DAY: 'nexus:let-go-my-day',
+  GET_TIME_BLOCKS: 'nexus:get-time-blocks',
+  CREATE_TIME_BLOCK: 'nexus:create-time-block',
+  UPDATE_TIME_BLOCK: 'nexus:update-time-block',
+  REMOVE_TIME_BLOCK: 'nexus:remove-time-block',
+  RESTORE_TIME_BLOCK: 'nexus:restore-time-block',
   PREVIEW_RESCHEDULE: 'nexus:preview-reschedule',
   APPLY_RESCHEDULE: 'nexus:apply-reschedule',
   PREVIEW_MOVE_DEPENDENTS: 'nexus:preview-move-dependents',
@@ -1529,6 +1540,16 @@ export interface NexusAPI {
   startMyDay(date: string, workItemIds: string[]): Promise<Result<MyDayTask[]>>
   /** Let them go: a past day's unfinished tasks are not offered again (only these when named). */
   letGoMyDay(date: string, workItemIds?: string[]): Promise<Result<number>>
+  /** Time blocks (N3.4a) from one date to another, in one call. */
+  getTimeBlocks(query: TimeBlocksQuery): Promise<Result<TimeBlock[]>>
+  /** Blocks time for a task; without a length, its estimate in hours or an hour. */
+  createTimeBlock(input: CreateTimeBlockInput): Promise<Result<TimeBlock>>
+  /** Moves a block or changes its length. */
+  updateTimeBlock(blockId: string, updates: UpdateTimeBlockInput): Promise<Result<TimeBlock>>
+  /** Removes a block and returns it, for undo. */
+  removeTimeBlock(blockId: string): Promise<Result<TimeBlock>>
+  /** Undo of Remove: the same block back. */
+  restoreTimeBlock(block: TimeBlock): Promise<Result<TimeBlock>>
   /** Reschedule (N1.3): the new dates for overdue tasks, changing nothing. */
   previewReschedule(query: RescheduleQuery): Promise<Result<ReschedulePlan>>
   /**

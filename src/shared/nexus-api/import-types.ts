@@ -383,6 +383,8 @@ export interface ProjectExportOptions {
 export interface CalendarExportOptions {
   /** Finished tasks and milestones too (default false). */
   includeFinished?: boolean
+  /** Time blocks too, as timed events in UTC (N3.4a; default false). */
+  includeBlocks?: boolean
 }
 
 /** "Export to PowerPoint slide…" and `GET /export?format=pptx` (N7.6, N54). */

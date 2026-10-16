@@ -53,6 +53,7 @@ const EXPECTED_TABLES = [
   'planning_task_links',
   'planning_task_templates',
   'planning_task_types',
+  'planning_time_blocks',
   'planning_time_entries',
   'planning_wip_limits',
   'planning_work_items',
@@ -1174,6 +1175,46 @@ describe('migrateNexusDatabase', () => {
       expect(db.prepare('SELECT COUNT(*) AS n FROM outside_calendar_events').get()).toEqual({
         n: 0
       })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds time blocks to a version 31 database, keeping its tasks (N3.4a)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 31))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(31)
+    const db = new Database(dbPath)
+    try {
+      db.pragma('foreign_keys = ON')
+      expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([
+        { title: 'Kept' }
+      ])
+      const insert = db.prepare(
+        "INSERT INTO planning_time_blocks (id, project_id, work_item_id, day, start_minute, length_minutes, created_at) VALUES (?, 'p1', 't1', ?, ?, 60, 1)"
+      )
+      insert.run('b1', '2026-10-20', 600)
+      insert.run('b2', '2026-10-19', 540)
+      insert.run('b3', '2026-11-02', 540)
+      expect(
+        db
+          .prepare(
+            'SELECT id FROM planning_time_blocks WHERE day >= ? AND day <= ? ORDER BY day, start_minute'
+          )
+          .all('2026-10-19', '2026-10-25')
+      ).toEqual([{ id: 'b2' }, { id: 'b1' }])
+      // Deleting the task for good removes its blocks.
+      db.prepare("DELETE FROM planning_work_items WHERE id = 't1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_time_blocks').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

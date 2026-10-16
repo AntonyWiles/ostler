@@ -15,6 +15,7 @@ import { CalendarsGroup } from './CalendarsGroup'
 import { languageName, t } from '@shared/i18n'
 import { LANGUAGE_SYSTEM } from '@shared/nexus-api'
 import { useLocale } from '../../../i18n/LocaleProvider'
+import { normalizeWorkingHours, parseClockTime } from '@shared/planning/time-blocks'
 
 interface Choice<T extends string> {
   value: T
@@ -259,6 +260,58 @@ function LanguageGroup() {
   )
 }
 
+/**
+ * Working hours (N3.4a, N28): the hours the Calendar's Week opens on; the
+ * rest of the day is shaded. A time saves once it is a whole time after
+ * (or, for the start, before) the other; anything else is not saved and says why.
+ */
+function WorkingHoursGroup() {
+  const { config, saveConfig } = useSettings()
+  const saved = normalizeWorkingHours(config.ui.workingHours)
+  const [draft, setDraft] = useState(saved)
+  const [error, setError] = useState<string | null>(null)
+  const change = (part: 'start' | 'end', value: string) => {
+    const next = { ...draft, [part]: value }
+    setDraft(next)
+    const start = parseClockTime(next.start)
+    const end = parseClockTime(next.end)
+    if (start === null || end === null) return
+    if (end <= start) {
+      setError(t('settings:general.workingHours.endAfterStart'))
+      return
+    }
+    setError(null)
+    if (next.start !== saved.start || next.end !== saved.end)
+      void saveConfig({ ui: { workingHours: next } })
+  }
+  return (
+    <SettingsGroup
+      title={t('settings:general.workingHours.title')}
+      description={t('settings:general.workingHours.description')}
+    >
+      <div className="nexus-settings-row">
+        <TextField
+          label={t('settings:general.workingHours.start')}
+          type="time"
+          step={900}
+          className="settings-time-field"
+          value={draft.start}
+          onChange={(event) => change('start', event.target.value)}
+        />
+        <TextField
+          label={t('settings:general.workingHours.end')}
+          type="time"
+          step={900}
+          className="settings-time-field"
+          value={draft.end}
+          error={error ?? undefined}
+          onChange={(event) => change('end', event.target.value)}
+        />
+      </div>
+    </SettingsGroup>
+  )
+}
+
 /** Settings › General: appearance (P2.1), where the app opens, and Windows (P8.2). */
 export function GeneralSection() {
   const { config, saveConfig, markSaved } = useSettings()
@@ -316,6 +369,8 @@ export function GeneralSection() {
           onChange={(startPage) => void saveConfig({ ui: { startPage } })}
         />
       </SettingsGroup>
+
+      <WorkingHoursGroup />
 
       <CalendarsGroup />
 

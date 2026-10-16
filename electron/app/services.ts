@@ -88,6 +88,8 @@ import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
 import { RescheduleService } from '../services/reschedule-service'
 import { MyDayService } from '../services/my-day-service'
+import { TimeBlockService } from '../services/time-block-service'
+import { registerTimeBlockHandlers } from '../ipc/time-block-handlers'
 import { BriefingService } from '../services/briefing-service'
 import { writeBriefingUp } from '../services/briefing-ai'
 import { GettingStartedService } from '../services/getting-started-service'
@@ -183,6 +185,7 @@ let projectRuntimeController!: ProjectRuntimeController
 let homeService!: HomeService
 let rescheduleService!: RescheduleService
 let myDayService!: MyDayService
+let timeBlockService!: TimeBlockService
 let briefingService!: BriefingService
 let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
@@ -834,6 +837,7 @@ function registerHandlers(): void {
       })
   })
   registerPeopleHandlers({ peopleService, notifyPeopleChanged })
+  registerTimeBlockHandlers({ timeBlockService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
     getMainWindow: () => mainWindow,
@@ -1268,6 +1272,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     agentAttention
   })
   myDayService = new MyDayService({
+    db: planningService.database,
+    planning: planningService,
+    getProjects: () => configStore.getProjects()
+  })
+  timeBlockService = new TimeBlockService({
     db: planningService.database,
     planning: planningService,
     getProjects: () => configStore.getProjects()

@@ -23,6 +23,7 @@ import type { PlanningService } from './planning-service'
 import type { ReportService } from './report-service'
 import { PeopleRepository } from './database/people-repository'
 import { renderShareMarkdown } from './share-report-markdown'
+import { queryTimeBlocks } from './time-block-service'
 
 /**
  * Tasks as CSV (P6.1) for the List's "Export to CSV…", "Export all tasks"
@@ -129,6 +130,7 @@ function peopleNames(planning: PlanningService): Map<string, string> {
 /**
  * Due dates as a calendar file (R4.1, D37) for "Export to calendar file…"
  * and `GET /export?format=ics`: one builder over `buildCalendarFile`.
+ * Time blocks (N3.4a) only when asked, every one the project has.
  */
 export function buildProjectCalendarFile(
   planning: PlanningService,
@@ -143,7 +145,14 @@ export function buildProjectCalendarFile(
     milestones: planning.listMilestones(project.id),
     personName: (id) => people.get(id) ?? null,
     columns: planning.columns.get(project.id),
-    options: { includeFinished: options?.includeFinished === true },
+    options: {
+      includeFinished: options?.includeFinished === true,
+      includeBlocks: options?.includeBlocks === true
+    },
+    blocks:
+      options?.includeBlocks === true
+        ? queryTimeBlocks(planning.database, [project.id], '0001-01-01', '9999-12-31')
+        : [],
     now
   })
 }

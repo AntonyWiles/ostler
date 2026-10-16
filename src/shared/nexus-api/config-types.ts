@@ -29,6 +29,12 @@ export interface GettingStartedProgress {
 export const START_PAGE_SETTINGS = ['home', 'lastProject'] as const
 export type StartPageSetting = (typeof START_PAGE_SETTINGS)[number]
 
+/** Working hours (N3.4a): two local times, `HH:mm`, the end after the start. */
+export interface WorkingHours {
+  start: string
+  end: string
+}
+
 export interface NexusConfig {
   /** Which config migrations (`CONFIG_MIGRATIONS` in config-store.ts) this file has had. */
   configVersion: number
@@ -99,6 +105,11 @@ export interface NexusConfig {
     zoom: number
     /** The interface language (P11.1): 'system' ("Match Windows") or a bundled language tag. */
     language: LanguageSetting
+    /**
+     * Working hours (N3.4a, N28): the hours the Calendar's Week opens on, the
+     * rest shaded. Config migration 26 writes 09:00 to 17:00.
+     */
+    workingHours: WorkingHours
   }
   notifications: {
     enabled: boolean
@@ -322,7 +333,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     // Config migration 12 writes this into every config (P9.2).
     zoom: 0,
     // Config migration 14 writes this into every config (P11.1).
-    language: 'system'
+    language: 'system',
+    // Config migration 26 writes this into every config (N3.4a).
+    workingHours: { start: '09:00', end: '17:00' }
   },
   notifications: {
     enabled: true,

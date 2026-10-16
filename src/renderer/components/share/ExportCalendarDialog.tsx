@@ -22,13 +22,17 @@ export function ExportCalendarDialog({
   const [includeFinished, setIncludeFinished] = useState(
     () => readCalendarFileOptions().includeFinished
   )
+  const [includeBlocks, setIncludeBlocks] = useState(() => readCalendarFileOptions().includeBlocks)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const save = async () => {
-    writeCalendarFileOptions({ includeFinished })
+    writeCalendarFileOptions({ includeFinished, includeBlocks })
     setBusy(true)
-    const result = await window.nexusAPI.exportCalendarFile(project.id, { includeFinished })
+    const result = await window.nexusAPI.exportCalendarFile(project.id, {
+      includeFinished,
+      includeBlocks
+    })
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -69,6 +73,12 @@ export function ExportCalendarDialog({
           checked={includeFinished}
           onChange={(event) => setIncludeFinished(event.target.checked)}
           data-autofocus
+        />
+        <Checkbox
+          label={t('data:exportCalendarDialog.includeBlocks')}
+          hint={t('data:exportCalendarDialog.includeBlocksNote')}
+          checked={includeBlocks}
+          onChange={(event) => setIncludeBlocks(event.target.checked)}
         />
         <p className="nexus-export-project__note">{t('data:exportCalendarDialog.notLive')}</p>
         {error && (
