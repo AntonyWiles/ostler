@@ -1,13 +1,14 @@
 import type { TaskViewSpec } from '../../../hooks/task-view-spec'
 import type { TimelineZoom } from '../../../ui/timeline-scale'
+import type { TimelineGroupBy } from '@shared/planning/timeline-rows'
+
+export type { TimelineGroupBy }
 
 /**
  * The Timeline view's own settings per project: zoom, grouping, the
  * collapsed groups and Show critical path. A per-viewer convenience in localStorage, stored like
  * the Calendar's (`calendar-settings.ts`), all projects under one key.
  */
-
-export type TimelineGroupBy = 'milestone' | 'assignee' | 'none'
 
 export interface TimelineViewSettings {
   zoom: TimelineZoom

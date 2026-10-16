@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectReport, Result, WatchedProject } from '../../src/shared/nexus-api'
 import { IPC_CHANNELS } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { xmlProblem } from '../helpers/well-formed-xml'
+import { strFromU8, unzipSync } from 'fflate'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -183,6 +185,37 @@ describe('reports: IPC and GET /reports', () => {
 
     const all = await (await exportVia('format=ics&includeFinished=true')).text()
     expect(all).toContain('SUMMARY:Pick a date')
+  })
+
+  it('returns the Timeline as a PowerPoint file whose parts parse (N7.6)', async () => {
+    planning.createWorkItem(
+      project.id,
+      { title: 'Book the venue & band', startDate: '2026-11-02', targetDate: '2026-11-04' },
+      human
+    )
+    planning.createWorkItem(project.id, { title: 'Someday' }, human)
+    const response = await exportVia('format=pptx&from=2026-11-01&to=2026-11-30&groupBy=none')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    )
+    const files = unzipSync(new Uint8Array(await response.arrayBuffer()))
+    expect(Object.keys(files)).toEqual(
+      expect.arrayContaining([
+        '[Content_Types].xml',
+        'ppt/presentation.xml',
+        'ppt/slides/slide1.xml'
+      ])
+    )
+    for (const [name, bytes] of Object.entries(files))
+      expect(xmlProblem(strFromU8(bytes)), name).toBeNull()
+    expect(strFromU8(files['ppt/slides/slide1.xml'])).toContain('Book the venue &amp; band')
+    expect(strFromU8(files['ppt/notesSlides/notesSlide1.xml'])).toContain('1 task has no dates')
+
+    expect((await exportVia('format=pptx&from=2026-11-30&to=2026-11-01')).status).toBe(400)
+    expect((await exportVia('format=pptx&groupBy=status')).status).toBe(400)
+    // With no range, the months the dated tasks cover.
+    expect((await exportVia('format=pptx')).status).toBe(200)
   })
 
   it('returns the shareable report as text/html with its options', async () => {

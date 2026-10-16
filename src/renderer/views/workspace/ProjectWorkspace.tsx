@@ -1,4 +1,5 @@
-import { Suspense, useCallback, useEffect, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
+import type { TimelineViewSettings } from '../planning/timeline/timeline-settings'
 import type { PrintRequest } from '@shared/nexus-api'
 import { isPrintableView } from '@shared/print-route'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -22,7 +23,15 @@ import { useProjectActions } from '../../components/ProjectActions'
 import { useQuickAdd } from '../../components/quick-add/QuickAddProvider'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Button, EmptyState, InlineAlert, Spinner, Tabs, useToast, type MenuEntry } from '../../ui'
-import { FileDown, FileSpreadsheet, FolderKanban, Plus, Printer, Replace } from '../../ui/icons'
+import {
+  FileDown,
+  FileSpreadsheet,
+  FolderKanban,
+  Plus,
+  Presentation,
+  Printer,
+  Replace
+} from '../../ui/icons'
 import type { ViewOutput } from '../../navigation/view-props'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
@@ -104,6 +113,10 @@ const AiBreakdownDialog = lazyNamed(
   'AiBreakdownDialog'
 )
 const AiDecisionDialog = lazyNamed(() => import('../planning/AiDecisionDialog'), 'AiDecisionDialog')
+const ExportTimelineSlidesDialog = lazyNamed(
+  () => import('../../components/share/ExportTimelineSlidesDialog'),
+  'ExportTimelineSlidesDialog'
+)
 const WontDoDialog = lazyNamed(() => import('../planning/WontDoDialog'), 'WontDoDialog')
 const CreateRecordModal = lazyNamed(
   () => import('../planning/CreateRecordModal'),
@@ -221,6 +234,24 @@ function Workspace({
         body: result.value,
         tone: 'success'
       })
+  }
+
+  // Export to PowerPoint slide (N7.6): the Timeline's range, tasks and grouping as it shows them.
+  const [slides, setSlides] = useState<
+    ComponentProps<typeof ExportTimelineSlidesDialog>['view'] | null
+  >(null)
+  const exportSlides = () => {
+    const output = viewOutput.current
+    const options = (output?.config.options ?? {}) as Partial<TimelineViewSettings>
+    const today = todayIsoDate()
+    setSlides({
+      from: output?.range?.start ?? today,
+      to: output?.range?.end ?? today,
+      taskIds: output?.taskIds,
+      zoom: options.zoom,
+      groupBy: options.groupBy,
+      collapsed: options.collapsed
+    })
   }
 
   const tabs = projectViews(ctx, 'tab')
@@ -408,6 +439,15 @@ function Workspace({
     ...actions.items(project, ['import', 'exportProject', 'exportTasks']),
     { label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel },
     ...(view === 'calendar' ? actions.items(project, ['exportCalendar']) : []),
+    ...(view === 'timeline'
+      ? [
+          {
+            label: t('views:timelineSlides.menuItem'),
+            icon: Presentation,
+            onSelect: exportSlides
+          }
+        ]
+      : []),
     ...actions.items(project, ['shareReport']),
     ...(view === 'list'
       ? [
@@ -633,6 +673,15 @@ function Workspace({
             else void ws.setTaskRunModel(target.task, choice)
           }}
         />
+      )}
+      {slides && (
+        <Suspense fallback={null}>
+          <ExportTimelineSlidesDialog
+            project={project}
+            view={slides}
+            onClose={() => setSlides(null)}
+          />
+        </Suspense>
       )}
       {actions.dialogs}
     </div>

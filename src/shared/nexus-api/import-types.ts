@@ -381,6 +381,24 @@ export interface CalendarExportOptions {
   includeFinished?: boolean
 }
 
+/** "Export to PowerPoint slide…" and `GET /export?format=pptx` (N7.6, N54). */
+export interface TimelineSlidesExportOptions {
+  /** The first day shown, `YYYY-MM-DD` (default: the first of the earliest bar's month). */
+  from?: string
+  /** The last day shown, `YYYY-MM-DD` (default: the end of the latest bar's month). */
+  to?: string
+  /** The Timeline's zoom: week draws a week axis, month and quarter draw months (default month). */
+  zoom?: 'week' | 'month' | 'quarter'
+  /** The Timeline's grouping (default milestone). */
+  groupBy?: 'milestone' | 'assignee' | 'none'
+  /** Group keys shown collapsed: their heading only. */
+  collapsed?: string[]
+  /** The tasks the Timeline shows (its filter); every live task when absent. */
+  taskIds?: string[]
+  /** With no taskIds: finished tasks too (default false, as the Timeline). */
+  includeFinished?: boolean
+}
+
 /** "Share as a web page…" and `GET /export?format=html` (R4.1, D37). */
 export interface ShareReportOptions {
   /** Task descriptions (default false). */
