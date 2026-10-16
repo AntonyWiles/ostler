@@ -42,6 +42,8 @@ import { PlanningService } from '../services/planning-service'
 import { PeopleService } from '../services/people-service'
 import { DaysOffService } from '../services/days-off-service'
 import { registerDaysOffHandlers } from '../ipc/days-off-handlers'
+import { OutsideCalendarService } from '../services/outside-calendar-service'
+import { readCalendarFile, registerOutsideCalendarHandlers } from '../ipc/outside-calendar-handlers'
 import { AIPlanningService } from '../services/ai-planning-service'
 import { ProjectAiSettingsService } from '../services/project-ai-settings'
 import { TaskSplitJobService } from '../services/task-split-job-service'
@@ -165,6 +167,7 @@ let runGuidance!: RunGuidanceService
 let planningService!: PlanningService
 let peopleService!: PeopleService
 let daysOffService!: DaysOffService
+let outsideCalendarService!: OutsideCalendarService
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
@@ -555,6 +558,15 @@ function notifyDaysOffChanged(): void {
   })
 }
 
+/** An outside calendar or its events changed (N3.3a): the Calendar and Home re-read events. */
+function notifyCalendarsChanged(): void {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'calendars',
+    data: null
+  })
+}
+
 function notifyPeopleChanged(): void {
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
@@ -675,6 +687,7 @@ async function stopServices(): Promise<void> {
   planningService.close()
   peopleService.close()
   daysOffService.close()
+  outsideCalendarService.close()
   libraryService.close()
   database.close()
 }
@@ -825,6 +838,11 @@ function registerHandlers(): void {
     daysOffService,
     getMainWindow: () => mainWindow,
     notifyDaysOffChanged
+  })
+  registerOutsideCalendarHandlers({
+    outsideCalendarService,
+    getMainWindow: () => mainWindow,
+    notifyCalendarsChanged
   })
   registerHomeHandlers({
     homeService,
@@ -1404,6 +1422,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   daysOffService = new DaysOffService(databasePath, {
     personExists: (id) => peopleService.exists(id)
   })
+  outsideCalendarService = new OutsideCalendarService(databasePath, {
+    readFile: readCalendarFile
+  })
   // Someone is always Me, so "Assign to me" works from the first run (P8.1
   // asks for a name instead).
   try {
@@ -1793,6 +1814,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     }
   }
   automationHttpServer.daysOff = { service: daysOffService, notify: notifyDaysOffChanged }
+  automationHttpServer.calendars = {
+    service: outsideCalendarService,
+    notify: notifyCalendarsChanged
+  }
   automationHttpServer.getBriefing = (project, since, until) =>
     briefingService.build({ since, until, projectIds: [project.id] }).projects[0] ?? null
   automationHttpServer.github = githubLinkService

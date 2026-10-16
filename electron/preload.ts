@@ -469,6 +469,18 @@ const api: NexusAPI = {
   previewDaysOffImport: (input) => ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_DAYS_OFF_IMPORT, input),
   importDaysOff: (input) => ipcRenderer.invoke(IPC_CHANNELS.IMPORT_DAYS_OFF, input),
   removeDaysOffFile: (fileName) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_DAYS_OFF_FILE, fileName),
+  getOutsideCalendars: () => ipcRenderer.invoke(IPC_CHANNELS.GET_OUTSIDE_CALENDARS),
+  chooseCalendarFile: () => ipcRenderer.invoke(IPC_CHANNELS.CHOOSE_CALENDAR_FILE),
+  addCalendarFile: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_CALENDAR_FILE, input),
+  reloadOutsideCalendar: (calendarId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RELOAD_OUTSIDE_CALENDAR, calendarId),
+  updateOutsideCalendar: (calendarId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_OUTSIDE_CALENDAR, calendarId, updates),
+  removeOutsideCalendar: (calendarId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_OUTSIDE_CALENDAR, calendarId),
+  restoreOutsideCalendar: (calendarId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_OUTSIDE_CALENDAR, calendarId),
+  getCalendarEvents: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_CALENDAR_EVENTS, query),
   setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
   getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
   getAssignedTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_TASKS, query),
