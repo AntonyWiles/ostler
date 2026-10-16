@@ -82,7 +82,8 @@
     "appPickerOnlyAvailable": "The app picker is only available on Windows"
   },
   "security": {
-    "onlyHttpHttpsLinks": "Only http and https links can be opened"
+    "onlyHttpHttpsLinks": "Only http and https links can be opened",
+    "onlyContactAddresses": "Only a contact’s phone number or email address can be opened"
   },
   "showFrom": {
     "inSomeday": "Bring it back from Someday first",
@@ -741,5 +742,34 @@
     "notLatest": "Only the latest round of a series can repeat. Open the latest round instead.",
     "nextStartTooEarly": "The next round has to start after this round started.",
     "notRepeating": "This milestone doesn’t repeat."
+  },
+  "contacts": {
+    "tooMany": "{{brand}} keeps at most {{max}} contacts",
+    "notFound": "Contact not found",
+    "roleInvalid": "A contact’s role on a task is asked-for-it, supplier or other",
+    "alreadyNamed": "This task already names that contact in that role",
+    "tooManyOnTask": "A task can name at most {{max}} contacts",
+    "linkNotFound": "That contact is no longer on this task",
+    "importInvalid": "Those contacts could not be read",
+    "inputInvalid": "Send the contact as an object: { name, organisation, role, phones, emails, website, address, notes }",
+    "fieldText": "{{field}} must be text",
+    "fieldTooLong": "{{field}} can be at most {{max}} characters",
+    "needsName": "A contact needs a name",
+    "websiteInvalid": "The website must be a web address, such as example.com",
+    "phonesInvalid": "Phones must be a list of { label, number }",
+    "phoneTooLong": "A phone’s label can be at most {{label}} characters and its number {{number}}",
+    "tooManyPhones": "A contact can have at most {{max}} phone numbers",
+    "emailsInvalid": "Emails must be a list of addresses",
+    "emailInvalid": "Email {{n}} is not an email address",
+    "tooManyEmails": "A contact can have at most {{max}} email addresses",
+    "taskNotInProject": "That task is not in this project",
+    "noWebsite": "This contact has no website to open",
+    "noPhone": "This contact has no phone number to call",
+    "noEmail": "This contact has no email address to write to",
+    "openInvalid": "Choose Call, Email or Open website",
+    "importTitle": "Import contacts",
+    "vcardFiles": "Contact cards (vCard)",
+    "vcardTooLarge": "That file is larger than 5 MB, the most a contacts import reads",
+    "vcardNoCards": "That file holds no contact cards"
   }
 }

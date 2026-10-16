@@ -158,7 +158,9 @@ export {
   Presentation,
   /** Pins and shortcuts (N5.2a). */
   Pin,
-  PinOff
+  PinOff,
+  /** Contacts (N6.5). */
+  BookUser
 } from 'lucide-react'
 /** The task type icons (N2.7a) not used elsewhere; see task-type-icons.ts. */
 export { Calendar, Flame, Lock, PenTool, Phone, Shield, Terminal, TestTube } from 'lucide-react'

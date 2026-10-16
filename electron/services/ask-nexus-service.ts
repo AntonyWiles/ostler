@@ -306,6 +306,9 @@ export class AskNexusService {
             ])
           }
         }
+        case 'contact':
+          // Contacts (N6.5) are personal data: never a source for Ask Nexus.
+          return null
         case 'comment': {
           const comment = records.getComment(record.id)
           if (comment.deletedAt) return null

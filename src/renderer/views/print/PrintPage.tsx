@@ -1,4 +1,5 @@
 import { currentIteration } from '@shared/planning/iterations'
+import type { TaskContactMarks } from '@shared/contacts'
 import { useEffect, useState } from 'react'
 import type {
   PlanningColumnSettings,
@@ -53,6 +54,10 @@ interface PrintData {
   goals: PlanningGoal[]
   people: Person[]
   commentCounts: Record<string, number>
+  /** The contacts each task names (N6.5), for a Contact filter. */
+  taskContacts: TaskContactMarks
+  /** Contact names by id, for a Contact filter's words. */
+  contactNames: Record<string, string>
   config: SavedViewConfig | null
   /** The project's custom fields (R2.2), for their columns, groups and filter words. */
   fields: PlanningFieldDefinition[]
@@ -99,7 +104,9 @@ export function PrintPage({ route }: { route: PrintRoute }) {
           saved,
           fields,
           columns,
-          iterations
+          iterations,
+          taskContacts,
+          contacts
         ] = await Promise.all([
           unwrap(api.getPlanningWorkItems(project.id)),
           unwrap(api.getPlanningMilestones(project.id)),
@@ -116,6 +123,12 @@ export function PrintPage({ route }: { route: PrintRoute }) {
             ? api
                 .getPlanningIterations(project.id)
                 .then((result) => (result.ok ? result.value : []))
+            : Promise.resolve([]),
+          typeof api.projectTaskContacts === 'function'
+            ? api.projectTaskContacts(project.id).then((result) => (result.ok ? result.value : {}))
+            : Promise.resolve({}),
+          typeof api.listContacts === 'function'
+            ? api.listContacts().then((result) => (result.ok ? result.value : []))
             : Promise.resolve([])
         ])
         setData({
@@ -125,6 +138,8 @@ export function PrintPage({ route }: { route: PrintRoute }) {
           goals,
           people,
           commentCounts,
+          taskContacts,
+          contactNames: Object.fromEntries(contacts.map((contact) => [contact.id, contact.name])),
           config: route.config ?? saved?.config ?? null,
           fields,
           columns: columns[project.id] ?? null,
@@ -166,6 +181,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
         goal: (id) => data.goals.find((goal) => goal.id === id)?.title,
         iteration: (id) => data.iterations.find((iteration) => iteration.id === id)?.name,
         customField: (id) => data.fields.find((field) => field.id === id),
+        contact: (id) => data.contactNames[id],
         columns: data.columns
       })
     ),
@@ -185,6 +201,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
               data.milestones.find((milestone) => milestone.id === item.milestoneId)?.goalId ??
               null,
             commentCounts: data.commentCounts,
+            taskContacts: data.taskContacts,
             meId: me,
             currentIterationId: currentIteration(data.iterations, todayIsoDate())?.id ?? null
           }

@@ -50,6 +50,11 @@ export interface FilterChoices {
   iterations?: FilterChoice[]
   /** The project's task types (N2.7a); without any, Type is not offered. */
   types?: FilterChoice[]
+  /**
+   * The contacts the project's tasks name (N6.5), each alone (any role) and
+   * with each role it is named in; without any, Contact is not offered.
+   */
+  contacts?: FilterChoice[]
 }
 
 export interface FilterBuilderProps {
@@ -117,7 +122,9 @@ export function FilterBuilder({
       // A project without iterations is not offered the field (R6.1).
       (spec.field !== 'iteration' || (choices.iterations?.length ?? 0) > 0) &&
       // Nor one without task types (N2.7a).
-      (spec.field !== 'type' || (choices.types?.length ?? 0) > 0)
+      (spec.field !== 'type' || (choices.types?.length ?? 0) > 0) &&
+      // Nor one whose tasks name no contacts (N6.5).
+      (spec.field !== 'contact' || (choices.contacts?.length ?? 0) > 0)
   )
   const query = fieldQuery.trim().toLowerCase()
   const shownCustom = customFields.filter((field) => field.name.toLowerCase().includes(query))
@@ -384,6 +391,8 @@ function ConditionEditor({
         ]
       case 'options':
         return (custom?.options ?? []).map((option) => ({ value: option.id, label: option.name }))
+      case 'contacts':
+        return choices.contacts ?? []
       default:
         return []
     }

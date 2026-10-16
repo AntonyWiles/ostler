@@ -17,6 +17,7 @@ import type {
   ProjectStateUpdate
 } from '@shared/nexus-api'
 import { t } from '@shared/i18n'
+import type { TaskContactMarks } from '@shared/contacts'
 
 /** Pushes for the same records within this window load them once. */
 export const REFRESH_COALESCE_MS = 100
@@ -85,6 +86,8 @@ export function usePlanningRecords(
   const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({})
   /** Comments per task, for the card's comment count (P5.2). */
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
+  /** The contacts each task names (N6.5), for the card's mark and the Contact filter. */
+  const [taskContacts, setTaskContacts] = useState<TaskContactMarks>({})
   /** Chosen label colours; a label without one gets its stable default. */
   const [labelColors, setLabelColors] = useState<Map<string, string>>(() => new Map())
   /** The project's custom fields (R2.2), in their order. */
@@ -151,7 +154,8 @@ export function usePlanningRecords(
           commentCountResult,
           fieldResult,
           iterationResult,
-          taskTypeResult
+          taskTypeResult,
+          taskContactResult
         ] = await Promise.all([
           window.nexusAPI.getPlanningGoals(projectId),
           window.nexusAPI.getPlanningMilestones(projectId),
@@ -174,6 +178,9 @@ export function usePlanningRecords(
             : null,
           typeof window.nexusAPI.getPlanningTaskTypes === 'function'
             ? window.nexusAPI.getPlanningTaskTypes(projectId)
+            : null,
+          typeof window.nexusAPI.projectTaskContacts === 'function'
+            ? window.nexusAPI.projectTaskContacts(projectId)
             : null
         ])
         assertResult(goalResult)
@@ -214,6 +221,7 @@ export function usePlanningRecords(
         setFields(fieldResult?.ok ? fieldResult.value : [])
         setIterations(iterationResult?.ok ? iterationResult.value : [])
         setTaskTypes(taskTypeResult?.ok ? taskTypeResult.value : [])
+        setTaskContacts(taskContactResult?.ok ? taskContactResult.value : {})
         loadedProjectId.current = projectId
         setLoadedFor(projectId)
       } catch (loadError) {
@@ -362,6 +370,7 @@ export function usePlanningRecords(
     changedSourceWorkItemIds,
     attachmentCounts,
     commentCounts,
+    taskContacts,
     timeTotals,
     loading,
     loaded: loadedFor === projectId,

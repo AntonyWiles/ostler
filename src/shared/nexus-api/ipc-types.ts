@@ -314,6 +314,17 @@ import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../stat
 import type { Cost, CostInput, CostQuery, MoneySummary, ProjectBudget } from '../money'
 import type { Billing, BillingSettings, TimeReport, UnmarkedBilling } from '../time/billing'
 import type { GoalCheckIn, GoalCheckInInput, GoalGlance } from '../goal-measures'
+import type {
+  Contact,
+  ContactInput,
+  ContactTask,
+  DeletedContact,
+  TaskContact,
+  TaskContactLink,
+  TaskContactMarks,
+  TaskContactRole
+} from '../contacts'
+import type { VCardContact } from '../vcard'
 import type { GoalCheckInResult } from './planning-types'
 import type {
   EventQuery,
@@ -701,6 +712,20 @@ export const IPC_CHANNELS = {
   PRINT_TIME_REPORT: 'nexus:print-time-report',
   LIST_GOAL_CHECK_INS: 'nexus:list-goal-check-ins',
   GOAL_GLANCES: 'nexus:goal-glances',
+  LIST_CONTACTS: 'nexus:list-contacts',
+  CREATE_CONTACT: 'nexus:create-contact',
+  UPDATE_CONTACT: 'nexus:update-contact',
+  DELETE_CONTACT: 'nexus:delete-contact',
+  RESTORE_CONTACT: 'nexus:restore-contact',
+  CONTACT_TASKS: 'nexus:contact-tasks',
+  TASK_CONTACTS: 'nexus:task-contacts',
+  PROJECT_TASK_CONTACTS: 'nexus:project-task-contacts',
+  LINK_TASK_CONTACT: 'nexus:link-task-contact',
+  UNLINK_TASK_CONTACT: 'nexus:unlink-task-contact',
+  RELINK_TASK_CONTACT: 'nexus:relink-task-contact',
+  OPEN_CONTACT: 'nexus:open-contact',
+  READ_VCARD_FILE: 'nexus:read-vcard-file',
+  IMPORT_CONTACTS: 'nexus:import-contacts',
   RECORD_GOAL_CHECK_IN: 'nexus:record-goal-check-in',
   DELETE_GOAL_CHECK_IN: 'nexus:delete-goal-check-in',
   RESTORE_GOAL_CHECK_IN: 'nexus:restore-goal-check-in',
@@ -1889,6 +1914,61 @@ export interface NexusAPI {
   listGoalCheckIns(projectId: string): Promise<Result<Record<string, GoalCheckIn[]>>>
   /** Each project's active goals with a measure and their progress, by project id (Home's cards). */
   goalGlances(): Promise<Result<Record<string, GoalGlance[]>>>
+  /** Contacts (N6.5), shared by every project, by name; `query` matches name, organisation, role, emails and phones. */
+  listContacts(query?: string): Promise<Result<Contact[]>>
+  createContact(input: ContactInput): Promise<Result<Contact>>
+  /** A field left out keeps its value. */
+  updateContact(contactId: string, input: ContactInput): Promise<Result<Contact>>
+  /** Deletes a contact and its links to tasks; `restoreContact` with what it returns undoes it. */
+  deleteContact(contactId: string): Promise<Result<DeletedContact>>
+  restoreContact(deleted: DeletedContact): Promise<Result<Contact>>
+  /** The tasks that name a contact, across projects, with their roles. */
+  contactTasks(contactId: string): Promise<Result<ContactTask[]>>
+  /** A task's contacts, with the contacts themselves. */
+  taskContacts(projectId: string, workItemId: string): Promise<Result<TaskContact[]>>
+  /** Which contacts each of a project's tasks names, in one call (the Contact filter and cards). */
+  projectTaskContacts(projectId: string): Promise<Result<TaskContactMarks>>
+  linkTaskContact(
+    projectId: string,
+    workItemId: string,
+    contactId: string,
+    role: TaskContactRole
+  ): Promise<Result<TaskContact>>
+  /** Takes a contact off a task; `relinkTaskContact` with what it returns undoes it. */
+  unlinkTaskContact(
+    projectId: string,
+    workItemId: string,
+    linkId: string
+  ): Promise<Result<TaskContactLink>>
+  relinkTaskContact(
+    projectId: string,
+    workItemId: string,
+    link: TaskContactLink
+  ): Promise<Result<TaskContact[]>>
+  /**
+   * Call, Email or Open website: main builds the address from the contact's
+   * stored field (`index` picks the phone or email) and hands it to Windows.
+   */
+  openContact(
+    contactId: string,
+    how: { kind: 'call' | 'email' | 'website'; index?: number }
+  ): Promise<Result<void>>
+  /**
+   * Import contacts…: asks for a `.vcf` file and reads it. Each card comes
+   * with the contact its email matches, if any. Null when cancelled.
+   */
+  readVCardFile(): Promise<
+    Result<{
+      fileName: string
+      cards: { card: VCardContact; match: Contact | null }[]
+      skipped: number
+      tooManyCards: boolean
+    } | null>
+  >
+  /** Imports the chosen cards: new contacts, or updates to the ones named by `updateId`. */
+  importContacts(
+    choices: { card: VCardContact; updateId: string | null }[]
+  ): Promise<Result<{ created: Contact[]; updated: Contact[] }>>
   /** Checks in as Me; one already on that day is replaced and returned for Undo. */
   recordGoalCheckIn(goalId: string, input: GoalCheckInInput): Promise<Result<GoalCheckInResult>>
   /** Removes the day's check-in; `restoreGoalCheckIn` puts it back. */

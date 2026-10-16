@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import type {
   PlanningFieldDefinition,
   PlanningIteration,
@@ -18,6 +18,36 @@ import { ViewsMenu } from './ViewsMenu'
 import { DescribeFilter } from './DescribeFilter'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
+import { contactRoleLabel, type TaskContactMarks } from '@shared/contacts'
+import { useContacts } from '../../contacts/useContacts'
+
+/**
+ * The Contact filter's choices (N6.5): each contact the project's tasks
+ * name, by name, then once for each role it is named in.
+ */
+function contactChoices(
+  marks: TaskContactMarks | undefined,
+  name: (id: string) => string | undefined
+): { value: string; label: string }[] {
+  const roles = new Map<string, Set<string>>()
+  for (const links of Object.values(marks ?? {}))
+    for (const link of links)
+      roles.set(link.contactId, (roles.get(link.contactId) ?? new Set()).add(link.role))
+  return [...roles.entries()]
+    .map(([id, used]) => ({ id, label: name(id), used }))
+    .filter((entry): entry is { id: string; label: string; used: Set<string> } => !!entry.label)
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .flatMap(({ id, label, used }) => [
+      { value: id, label },
+      ...[...used].sort().map((role) => ({
+        value: `${id}:${role}`,
+        label: t('tasks:taskFilter.contactInRole', {
+          name: label,
+          role: contactRoleLabel(role as never)
+        })
+      }))
+    ])
+}
 
 /** "Assignee is me", the condition the "Assigned to me" toggle adds and removes. */
 function isMine(condition: TaskFilterCondition): boolean {
@@ -66,12 +96,19 @@ export function TaskFilterFields({
     iterations?: readonly PlanningIteration[]
     /** The project's task types (N2.7a): with any, the Type filter. */
     taskTypes?: readonly PlanningTaskType[]
+    /** The contacts each task names (N6.5): with any, the Contact filter. */
+    taskContacts?: TaskContactMarks
   }
   /** The view's tasks, so archived people who still have work are offered. */
   workItems: readonly PlanningWorkItem[]
   children?: ReactNode
 }) {
   const people = usePeople()
+  const { contacts } = useContacts()
+  const contactName = useCallback(
+    (id: string) => contacts?.find((contact) => contact.id === id)?.name,
+    [contacts]
+  )
   const choices: FilterChoices = useMemo(
     () => ({
       people: peopleOptions(people, workItems),
@@ -87,9 +124,19 @@ export function TaskFilterFields({
         value: iteration.id,
         label: iteration.name
       })),
-      types: (ws.taskTypes ?? []).map((type) => ({ value: type.id, label: type.name }))
+      types: (ws.taskTypes ?? []).map((type) => ({ value: type.id, label: type.name })),
+      contacts: contactChoices(ws.taskContacts, contactName)
     }),
-    [people, workItems, ws.milestones, ws.goals, ws.iterations, ws.taskTypes]
+    [
+      people,
+      workItems,
+      ws.milestones,
+      ws.goals,
+      ws.iterations,
+      ws.taskTypes,
+      ws.taskContacts,
+      contactName
+    ]
   )
   const mine = filters.filter.conditions.some(isMine)
   const current = filters.filter.conditions.some(isCurrentIteration)
@@ -102,6 +149,7 @@ export function TaskFilterFields({
     goal: (id) => ws.goals.find((goal) => goal.id === id)?.title,
     iteration: (id) => ws.iterations?.find((iteration) => iteration.id === id)?.name,
     taskType: (id) => ws.taskTypes?.find((type) => type.id === id)?.name,
+    contact: contactName,
     customField: (id) => ws.fields?.find((field) => field.id === id),
     columns
   }

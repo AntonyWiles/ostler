@@ -23,6 +23,7 @@ import {
 } from '../../ui'
 import {
   Ban,
+  BookUser,
   CalendarDays,
   CalendarX2,
   Clock,
@@ -123,6 +124,9 @@ export function PlanningCard({
   const sourceChanged = ws.changedSourceWorkItemIds.has(item.id)
   const attachedCount = ws.attachmentCounts[item.id] ?? 0
   const commentCount = ws.commentCounts?.[item.id] ?? 0
+  // The task names contacts (N6.5): a small mark, the names are in the drawer.
+  const contactCount = new Set((ws.taskContacts?.[item.id] ?? []).map((link) => link.contactId))
+    .size
   // Time logged (R2.3): against the estimate in an hours project, alone in a points one.
   const estimateUnit = useProjectEstimateUnit(item.projectId)
   const timer = useTimer()
@@ -394,6 +398,16 @@ export function PlanningCard({
               <VisuallyHidden>
                 {' '}
                 {t('tasks:planningCard.commentsWord', { count: commentCount })}
+              </VisuallyHidden>
+            </span>
+          )}
+          {contactCount > 0 && (
+            <span title={t('tasks:planningCard.contacts', { count: contactCount })}>
+              <Icon icon={BookUser} />
+              {contactCount}
+              <VisuallyHidden>
+                {' '}
+                {t('tasks:planningCard.contactsWord', { count: contactCount })}
               </VisuallyHidden>
             </span>
           )}

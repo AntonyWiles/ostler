@@ -43,6 +43,7 @@ import { goalMeasures } from './0036-goal-measures'
 import { milestoneRounds } from './0037-milestone-rounds'
 import { budgetsAndCosts } from './0038-budgets-and-costs'
 import { billableTime } from './0039-billable-time'
+import { contacts } from './0040-contacts'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -87,7 +88,8 @@ export const MIGRATIONS: readonly Migration[] = [
   goalMeasures,
   milestoneRounds,
   budgetsAndCosts,
-  billableTime
+  billableTime,
+  contacts
 ]
 
 /** The schema version this build writes. */

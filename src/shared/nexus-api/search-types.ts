@@ -4,8 +4,13 @@ import type { LibraryTextLocation } from './library-types'
 
 // ─── Search and saved views (P5.7) ──────────────────────────────────────────
 
-/** What search finds: the planning records in `search_index`, and Library items. */
-export type SearchEntityType = 'task' | 'goal' | 'milestone' | 'decision' | 'comment' | 'library'
+/**
+ * What search finds: the planning records in `search_index`, Library items,
+ * and contacts (N6.5), which belong to no project and are found only when no
+ * project is chosen.
+ */
+export type SearchEntityType =
+  'task' | 'goal' | 'milestone' | 'decision' | 'comment' | 'library' | 'contact'
 
 export const SEARCH_ENTITY_TYPES: readonly SearchEntityType[] = [
   'task',
@@ -13,7 +18,8 @@ export const SEARCH_ENTITY_TYPES: readonly SearchEntityType[] = [
   'decision',
   'library',
   'milestone',
-  'goal'
+  'goal',
+  'contact'
 ]
 
 /** A piece of a snippet; `match` pieces are the words the query found. */
@@ -25,6 +31,7 @@ export interface SearchSnippetPart {
 export interface SearchResult {
   type: SearchEntityType
   id: string
+  /** '' for a contact (N6.5): contacts are shared by every project. */
   projectId: string
   /** The record's title; for a comment, its task's title. */
   title: string

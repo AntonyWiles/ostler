@@ -38,7 +38,7 @@ export function useBoardInteraction(
   actions: WorkItemActions
 ) {
   const { setError } = runner
-  const { workItems, commentCounts } = records
+  const { workItems, commentCounts, taskContacts } = records
   const { setWipLimits } = records.internal
   const { projectedStatus, goalIdForItem, currentIterationId } = selectors
   const people = usePeople()
@@ -95,7 +95,7 @@ export function useBoardInteraction(
       applyTaskFilters(
         workItems,
         { filter: boardFilter, query: boardQuery, hideDone: boardHideDone },
-        { projectedStatus, goalIdForItem, commentCounts, meId, currentIterationId }
+        { projectedStatus, goalIdForItem, commentCounts, taskContacts, meId, currentIterationId }
       ),
     [
       workItems,
@@ -105,6 +105,7 @@ export function useBoardInteraction(
       projectedStatus,
       goalIdForItem,
       commentCounts,
+      taskContacts,
       meId,
       currentIterationId
     ]

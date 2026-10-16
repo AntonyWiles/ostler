@@ -27,6 +27,7 @@ import {
   workloadPath,
   weeklyReviewPath,
   timelineOverviewPath,
+  contactsPath,
   settingsPath
 } from '../navigation/paths'
 import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
@@ -457,13 +458,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
                         ? weeklyReviewPath()
                         : view.id === 'timeline-overview'
                           ? timelineOverviewPath()
-                          : view.id === 'help'
-                            ? helpPath()
-                            : agentsDestination(
-                                projects,
-                                currentProject?.id ?? null,
-                                activity.byProject
-                              )
+                          : view.id === 'contacts'
+                            ? contactsPath()
+                            : view.id === 'help'
+                              ? helpPath()
+                              : agentsDestination(
+                                  projects,
+                                  currentProject?.id ?? null,
+                                  activity.byProject
+                                )
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,

@@ -470,7 +470,12 @@
     "commentsWord_other": "comments",
     "commentsWord_comment": "Read after the number of comments on a card: “3 comments”.",
     "queued": "Queued",
-    "running": "Running"
+    "running": "Running",
+    "contacts_one": "Names {{count}} contact",
+    "contacts_other": "Names {{count}} contacts",
+    "contactsWord_one": "contact",
+    "contactsWord_other": "contacts",
+    "contactsWord_comment": "Read after the number of contacts on a card: “2 contacts”."
   },
   "portfolioView": {
     "projects": "Projects",
@@ -1443,7 +1448,13 @@
     "deletedIteration": "a deleted iteration",
     "type": "Type",
     "noType": "no type",
-    "deletedType": "a deleted type"
+    "deletedType": "a deleted type",
+    "contact": "Contact",
+    "contactIncludes": "includes",
+    "contactExcludes": "does not include",
+    "deletedContact": "a deleted contact",
+    "contactInRole": "{{name}} as {{role}}",
+    "contactInRole_comment": "A contact in one role on a task: “Sam Rivera as Supplier”."
   },
   "taskTypes": {
     "title": "Task types",
@@ -2097,5 +2108,30 @@
     "nextStartInvalid": "The next round needs a start date (YYYY-MM-DD).",
     "quarter": "Q{{quarter}} {{year}}",
     "name": "{{series}} · {{round}}"
+  },
+  "contactRoles": {
+    "askedForIt": "Asked for it",
+    "supplier": "Supplier",
+    "other": "Other"
+  },
+  "taskContacts": {
+    "title": "Contacts",
+    "allContacts": "All contacts",
+    "add": "Add a contact",
+    "none": "No contacts named. Name who asked for this task or who supplies it.",
+    "call": "Call {{name}} on {{number}}",
+    "email": "Email {{name}} at {{email}}",
+    "remove": "Remove {{name}} ({{role}})",
+    "removed": "{{name}} removed from this task",
+    "contact": "Contact",
+    "createNamed": "New contact “{{name}}”",
+    "searchPlaceholder": "Search contacts",
+    "noMatch": "No contact has that name",
+    "role": "Role",
+    "cancel": "Cancel",
+    "name": "Add",
+    "couldNotAdd": "Couldn’t add the contact",
+    "couldNotCreate": "Couldn’t make the contact",
+    "couldNotRemove": "Couldn’t remove the contact"
   }
 }

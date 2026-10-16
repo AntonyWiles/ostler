@@ -29,6 +29,22 @@ interface IndexDocument {
   body: string
 }
 
+/** A contact's stored phones (N6.5) as their numbers. */
+function phoneNumbers(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value) as unknown
+    return Array.isArray(parsed)
+      ? parsed
+          .map((entry) =>
+            entry && typeof entry === 'object' ? (entry as { number?: unknown }).number : null
+          )
+          .filter((number): number is string => typeof number === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
 function jsonList(value: string): string[] {
   try {
     const parsed = JSON.parse(value) as unknown
@@ -187,6 +203,36 @@ export class SearchService {
             }
           : null
       }
+      case 'contact': {
+        // Contacts (N6.5) belong to no project: '' in the index's project column.
+        const row = this.db
+          .prepare(
+            'SELECT name, organisation, role, phones, emails, notes FROM contacts WHERE id = ?'
+          )
+          .get(id) as
+          | {
+              name: string
+              organisation: string
+              role: string
+              phones: string
+              emails: string
+              notes: string
+            }
+          | undefined
+        return row
+          ? {
+              projectId: '',
+              title: row.name,
+              body: lines(
+                row.organisation,
+                row.role,
+                ...jsonList(row.emails),
+                ...phoneNumbers(row.phones),
+                row.notes
+              )
+            }
+          : null
+      }
       case 'comment': {
         // A deleted comment is not found; restoring it indexes it again.
         const row = this.db
@@ -226,23 +272,31 @@ export class SearchService {
     if (terms.length === 0) return []
     const known = this.getProjectIds()
     const projectIds = options.projectId ? known.filter((id) => id === options.projectId) : known
-    if (projectIds.length === 0) return []
     const types = (options.types?.length ? options.types : SEARCH_ENTITY_TYPES).filter((type) =>
       SEARCH_ENTITY_TYPES.includes(type)
     )
+    // Contacts (N6.5) belong to no project: found only when no project is chosen.
+    const withContacts = !options.projectId && types.includes('contact')
+    if (projectIds.length === 0 && !withContacts) return []
     const limit = Math.min(Math.max(1, Math.floor(options.limit ?? DEFAULT_LIMIT)), MAX_LIMIT)
     const includeArchived = options.includeArchived === true
-    const planningTypes = types.filter((type): type is IndexedEntityType => type !== 'library')
+    const planningTypes =
+      projectIds.length === 0
+        ? []
+        : types.filter(
+            (type): type is IndexedEntityType => type !== 'library' && type !== 'contact'
+          )
 
     try {
       const results: SearchResult[] = []
+      if (withContacts) results.push(...this.searchContacts(terms, limit))
       if (planningTypes.length > 0)
         results.push(
           ...(this.ftsAvailable
             ? this.searchIndex(terms, projectIds, planningTypes, includeArchived, limit)
             : this.searchTables(terms, projectIds, planningTypes, includeArchived, limit))
         )
-      if (types.includes('library')) {
+      if (types.includes('library') && projectIds.length > 0) {
         for (const entry of this.library.searchEntries(projectIds, query, {
           includeArchived,
           limit,
@@ -267,6 +321,57 @@ export class SearchService {
       console.error('Search failed:', error)
       throw new Error(t('errors:searchService.searchCouldntReadTry'))
     }
+  }
+
+  /**
+   * Contacts (N6.5) matching the words, scored as the other types are: bm25
+   * over the index, or the LIKE fallback's title-ten, body-one.
+   */
+  private searchContacts(terms: string[], limit: number): SearchResult[] {
+    if (this.ftsAvailable) {
+      const rows = this.db
+        .prepare(
+          `SELECT entity_id, title,
+                  snippet(search_index, 4, ?, ?, '…', 16) AS body_snippet,
+                  bm25(search_index, 0, 0, 0, 10.0, 1.0) AS score
+           FROM search_index
+           WHERE search_index MATCH ? AND entity_type = 'contact'
+           ORDER BY score LIMIT ?`
+        )
+        .all(OPEN, CLOSE, ftsMatchExpression(terms), limit) as {
+        entity_id: string
+        title: string
+        body_snippet: string
+        score: number
+      }[]
+      return rows.map((row) => ({
+        type: 'contact',
+        id: row.entity_id,
+        projectId: '',
+        title: row.title,
+        snippet: row.body_snippet.includes(OPEN) ? toParts(row.body_snippet) : [],
+        workItemId: null,
+        score: row.score
+      }))
+    }
+    const results: SearchResult[] = []
+    const ids = this.db.prepare('SELECT id FROM contacts').all() as { id: string }[]
+    for (const { id } of ids) {
+      const document = this.document('contact', id)
+      if (!document) continue
+      const score = likeScore(document, terms)
+      if (score === null) continue
+      results.push({
+        type: 'contact',
+        id,
+        projectId: '',
+        title: document.title,
+        snippet: likeSnippet(document.body, terms),
+        workItemId: null,
+        score
+      })
+    }
+    return results.sort((a, b) => a.score - b.score).slice(0, limit)
   }
 
   /** The visibility rule, one clause per type, over `search_index`'s row. */
@@ -380,7 +485,9 @@ export class SearchService {
       decision: `SELECT id FROM planning_decisions WHERE ${inProjects}`,
       comment: `SELECT c.id FROM planning_comments c JOIN planning_work_items w ON w.id = c.work_item_id
                 WHERE c.${inProjects} AND c.deleted_at IS NULL
-                ${includeArchived ? '' : 'AND w.archived_at IS NULL AND w.deleted_at IS NULL'}`
+                ${includeArchived ? '' : 'AND w.archived_at IS NULL AND w.deleted_at IS NULL'}`,
+      // Searched on their own (`searchContacts`), never here.
+      contact: 'SELECT id FROM contacts WHERE 0'
     }
     // A coarse SQL pass narrows the candidates; `document` decides.
     const results: SearchResult[] = []
@@ -418,6 +525,20 @@ export class SearchService {
     }
     return results.sort((a, b) => a.score - b.score).slice(0, limit)
   }
+}
+
+/** The LIKE fallback's score: every term in the title (ten) or the body (one); null when one is missing. */
+function likeScore(document: IndexDocument, terms: string[]): number | null {
+  const title = document.title.toLowerCase()
+  const body = document.body.toLowerCase()
+  let score = 0
+  for (const term of terms.map((value) => value.toLowerCase())) {
+    const inTitle = title.includes(term)
+    const inBody = body.includes(term)
+    if (!inTitle && !inBody) return null
+    score -= (inTitle ? 10 : 0) + (inBody ? 1 : 0)
+  }
+  return score
 }
 
 /** FTS5's marked snippet as parts. */

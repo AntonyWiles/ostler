@@ -5,8 +5,9 @@ import type {
   SearchResult,
   SearchSnippetPart
 } from '@shared/nexus-api'
-import { itemPath, projectPath, taskPath } from '../../navigation/paths'
+import { contactsPath, itemPath, projectPath, taskPath } from '../../navigation/paths'
 import {
+  BookUser,
   FileText,
   Flag,
   ListChecks,
@@ -75,6 +76,15 @@ export const SEARCH_TYPES: Record<
       return t('views:searchResults.goal')
     },
     icon: Flag
+  },
+  contact: {
+    get group() {
+      return t('views:searchResults.contacts')
+    },
+    get label() {
+      return t('views:searchResults.contact')
+    },
+    icon: BookUser
   }
 }
 
@@ -94,6 +104,8 @@ export function searchResultPath(result: SearchResult): string {
       return itemPath(result.type, result.projectId, result.id)
     case 'goal':
       return projectPath(result.projectId, 'milestones', { edit: `goal:${result.id}` })
+    case 'contact':
+      return contactsPath(result.id)
   }
 }
 

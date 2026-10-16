@@ -21,6 +21,7 @@ import {
   Search,
   Timer,
   UsersRound,
+  BookUser,
   Settings,
   SquareKanban,
   Trash2,
@@ -205,6 +206,23 @@ export const GLOBAL_VIEWS = [
     },
     isAvailable: always,
     ...lazyView(() => import('../views/workload/WorkloadView'), 'WorkloadView')
+  },
+  {
+    // Contacts (N6.5, N48): no sidebar row. Reached from the command
+    // palette, a task's Contacts section and search.
+    id: 'contacts',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.contacts.label')
+    },
+    icon: BookUser,
+    order: 43,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:globalViews.contacts.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(() => import('../views/contacts/ContactsView'), 'ContactsView')
   },
   {
     // Weekly review (N1.5, N13): no sidebar row. Reached from Home, the

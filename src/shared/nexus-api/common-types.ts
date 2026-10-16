@@ -43,6 +43,8 @@ export interface ProjectStateUpdate {
     | 'taskReview'
     | 'library'
     | 'people'
+    /** The contact list changed (N6.5): the Contacts view and pickers read it again. */
+    | 'contacts'
     | 'daysOff'
     | 'calendars'
     | 'home'

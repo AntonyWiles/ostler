@@ -1,5 +1,13 @@
 import type { Result } from './nexus-api/common-types'
 import {
+  CONTACT_LIMITS,
+  TASK_CONTACT_ROLES,
+  isEmailAddress,
+  websiteHref,
+  type ContactPhone,
+  type TaskContactRole
+} from './contacts'
+import {
   MAX_STATUS_UPDATE_NOTE,
   STATUS_UPDATE_HEALTHS,
   type StatusUpdateHealth
@@ -352,6 +360,30 @@ export interface PackageTaskLink {
   kind: PlanningLinkKind
 }
 
+/**
+ * A contact in the file (N6.5): only the contacts the file's tasks name
+ * travel, never the whole list. Matched on import by email, or by name when
+ * it has no email; the missing ones are created.
+ */
+export interface PackageContact {
+  ref: string
+  name: string
+  organisation: string
+  role: string
+  phones: ContactPhone[]
+  emails: string[]
+  website: string
+  address: string
+  notes: string
+}
+
+/** A task's contact in the file, with its role (N6.5). */
+export interface PackageTaskContact {
+  taskRef: string
+  contactRef: string
+  role: TaskContactRole
+}
+
 export interface PackageDecision {
   title: string
   context: string
@@ -462,6 +494,13 @@ export interface ProjectPackage {
   billingSettings?: PackageBillingSettings
   /** Billings (N6.4); left out when there are none, and always from templates. */
   billings?: PackageBilling[]
+  /**
+   * The contacts the file's tasks name (N6.5); left out when none, and
+   * always from templates: contacts are personal data.
+   */
+  contacts?: PackageContact[]
+  /** Which tasks name which contacts, with the role (N6.5); left out when none. */
+  taskContacts?: PackageTaskContact[]
 }
 
 /** A project's budget in the file: minor units of its currency, or none. */
@@ -1545,7 +1584,9 @@ function parsePackage(json: unknown): ProjectPackage {
       'budget',
       'costs',
       'billingSettings',
-      'billings'
+      'billings',
+      'contacts',
+      'taskContacts'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1757,6 +1798,17 @@ function parsePackage(json: unknown): ProjectPackage {
   timeEntries.forEach((entry, i) =>
     resolves(entry.billingRef ?? null, billingRefs, `timeEntries[${i}].billingRef`, 'billing')
   )
+  const contacts = list(root.contacts, 'contacts', MAX_PACKAGE_CONTACTS).map((item, i) =>
+    parseContact(item, `contacts[${i}]`)
+  )
+  const contactRefs = uniqueRefs(contacts, 'contacts')
+  const taskContacts = list(root.taskContacts, 'taskContacts', MAX_PACKAGE_TASK_CONTACTS).map(
+    (item, i) => parseTaskContact(item, `taskContacts[${i}]`)
+  )
+  taskContacts.forEach((link, i) => {
+    resolves(link.taskRef, taskRefs, `taskContacts[${i}].taskRef`, 'task')
+    resolves(link.contactRef, contactRefs, `taskContacts[${i}].contactRef`, 'contact')
+  })
   const pins = parsePins(root.pins, {
     task: tasks.length,
     milestone: milestones.length,
@@ -1812,7 +1864,63 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(budget ? { budget } : {}),
     ...(costs.length > 0 ? { costs } : {}),
     ...(billingSettings ? { billingSettings } : {}),
-    ...(billings.length > 0 ? { billings } : {})
+    ...(billings.length > 0 ? { billings } : {}),
+    ...(contacts.length > 0 ? { contacts } : {}),
+    ...(taskContacts.length > 0 ? { taskContacts } : {})
+  }
+}
+
+/** At most this many contacts, and links to them, travel (N6.5). */
+const MAX_PACKAGE_CONTACTS = 5000
+const MAX_PACKAGE_TASK_CONTACTS = 100000
+
+/** A contact (N6.5): its fields within the contact limits; an email that is not one is dropped. */
+function parseContact(value: unknown, path: string): PackageContact {
+  const input = record(value, path)
+  fields(
+    input,
+    path,
+    ['ref', 'name'],
+    ['organisation', 'role', 'phones', 'emails', 'website', 'address', 'notes']
+  )
+  const phones = list(input.phones, `${path}.phones`, CONTACT_LIMITS.phones).map((item, i) => {
+    const phone = record(item, `${path}.phones[${i}]`)
+    fields(phone, `${path}.phones[${i}]`, ['number'], ['label'])
+    return {
+      label: text(phone.label, `${path}.phones[${i}].label`, CONTACT_LIMITS.phoneLabel).trim(),
+      number: text(phone.number, `${path}.phones[${i}].number`, CONTACT_LIMITS.phoneNumber, true)
+    }
+  })
+  const website = text(input.website, `${path}.website`, CONTACT_LIMITS.website).trim()
+  return {
+    ref: ref(input.ref, `${path}.ref`),
+    name: text(input.name, `${path}.name`, CONTACT_LIMITS.name, true),
+    organisation: text(
+      input.organisation,
+      `${path}.organisation`,
+      CONTACT_LIMITS.organisation
+    ).trim(),
+    role: text(input.role, `${path}.role`, CONTACT_LIMITS.role).trim(),
+    phones,
+    emails: textList(
+      input.emails,
+      `${path}.emails`,
+      CONTACT_LIMITS.emails,
+      CONTACT_LIMITS.email
+    ).filter(isEmailAddress),
+    website: websiteHref(website) === null ? '' : website,
+    address: text(input.address, `${path}.address`, CONTACT_LIMITS.address).trim(),
+    notes: text(input.notes, `${path}.notes`, CONTACT_LIMITS.notes).trim()
+  }
+}
+
+function parseTaskContact(value: unknown, path: string): PackageTaskContact {
+  const input = record(value, path)
+  fields(input, path, ['taskRef', 'contactRef', 'role'], [])
+  return {
+    taskRef: ref(input.taskRef, `${path}.taskRef`),
+    contactRef: ref(input.contactRef, `${path}.contactRef`),
+    role: oneOf(input.role, [...TASK_CONTACT_ROLES], `${path}.role`, 'other')
   }
 }
 

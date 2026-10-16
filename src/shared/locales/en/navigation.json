@@ -43,6 +43,10 @@
     "timelineOverview": {
       "label": "Timeline across projects",
       "keywords": "timeline, gantt, milestones, projects, portfolio, clashes, deadlines, roadmap"
+    },
+    "contacts": {
+      "label": "Contacts",
+      "keywords": "people, clients, suppliers, phone, email, address, vcard, call"
     }
   },
   "views": {

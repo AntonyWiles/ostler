@@ -15,6 +15,7 @@ const EXPECTED_TABLES = [
   'agent_runs',
   'ai_conversations',
   'billings',
+  'contacts',
   'costs',
   'days_off',
   'git_events',
@@ -68,6 +69,7 @@ const EXPECTED_TABLES = [
   'search_index',
   'session_transcripts',
   'status_updates',
+  'task_contacts',
   'watch_events',
   'weekly_review_reminders',
   'weekly_reviews'

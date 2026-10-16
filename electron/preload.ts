@@ -645,6 +645,26 @@ const api: NexusAPI = {
   printTimeReport: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_TIME_REPORT, request),
   listGoalCheckIns: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_GOAL_CHECK_INS, projectId),
   goalGlances: () => ipcRenderer.invoke(IPC_CHANNELS.GOAL_GLANCES),
+  listContacts: (query) => ipcRenderer.invoke(IPC_CHANNELS.LIST_CONTACTS, query),
+  createContact: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_CONTACT, input),
+  updateContact: (contactId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CONTACT, contactId, input),
+  deleteContact: (contactId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_CONTACT, contactId),
+  restoreContact: (deleted) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_CONTACT, deleted),
+  contactTasks: (contactId) => ipcRenderer.invoke(IPC_CHANNELS.CONTACT_TASKS, contactId),
+  taskContacts: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_CONTACTS, projectId, workItemId),
+  projectTaskContacts: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_TASK_CONTACTS, projectId),
+  linkTaskContact: (projectId, workItemId, contactId, role) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LINK_TASK_CONTACT, projectId, workItemId, contactId, role),
+  unlinkTaskContact: (projectId, workItemId, linkId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNLINK_TASK_CONTACT, projectId, workItemId, linkId),
+  relinkTaskContact: (projectId, workItemId, link) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RELINK_TASK_CONTACT, projectId, workItemId, link),
+  openContact: (contactId, how) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_CONTACT, contactId, how),
+  readVCardFile: () => ipcRenderer.invoke(IPC_CHANNELS.READ_VCARD_FILE),
+  importContacts: (choices) => ipcRenderer.invoke(IPC_CHANNELS.IMPORT_CONTACTS, choices),
   recordGoalCheckIn: (goalId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.RECORD_GOAL_CHECK_IN, goalId, input),
   deleteGoalCheckIn: (goalId, date) =>

@@ -12,6 +12,7 @@ import { t } from './i18n'
 import { ITERATION_CURRENT } from './planning/iterations'
 import { PLANNING_RESOLUTIONS } from './nexus-api/planning-types'
 import { isHiddenNow } from './planning/show-from'
+import { contactRoleLabel, isTaskContactRole } from './contacts'
 
 /**
  * One filter model for every task view and the automation API (P5.7): a list
@@ -52,6 +53,11 @@ export type TaskFilterField =
   | 'someday'
   | 'created'
   | 'updated'
+  /**
+   * The contacts a task names (N6.5): each value is a contact id (in any
+   * role) or `<contact id>:<role>` (in that role).
+   */
+  | 'contact'
   /** A project's custom field (R2.2): the condition's `fieldId` says which. */
   | 'custom'
 
@@ -135,6 +141,8 @@ export type FilterValueKind =
   | 'options'
   /** A resolution (N1.2): "wont-do". */
   | 'resolution'
+  /** Contact ids, each alone or with `:<role>` (N6.5). */
+  | 'contacts'
 
 export interface FilterOpSpec {
   op: TaskFilterOp
@@ -322,6 +330,28 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
           return t('tasks:taskFilter.not')
         },
         kind: 'types'
+      }
+    ]
+  },
+  {
+    field: 'contact',
+    get label() {
+      return t('tasks:taskFilter.contact')
+    },
+    ops: [
+      {
+        op: 'hasAny',
+        get label() {
+          return t('tasks:taskFilter.contactIncludes')
+        },
+        kind: 'contacts'
+      },
+      {
+        op: 'hasNone',
+        get label() {
+          return t('tasks:taskFilter.contactExcludes')
+        },
+        kind: 'contacts'
       }
     ]
   },
@@ -625,6 +655,8 @@ export interface TaskFilterContext {
    * "iteration is current"; null or absent when it has none.
    */
   currentIterationId?: string | null
+  /** The contacts a task names, with their roles (N6.5). */
+  contactsOf?: (task: FilterableTask) => readonly { contactId: string; role: string }[]
 }
 
 /** Whether `task` meets `filter`. The one implementation (see the file comment). */
@@ -768,6 +800,16 @@ function matchesCondition(
       const is = (task.resolution ?? null) === value
       return op === 'isNot' ? !is : is
     }
+    case 'contact': {
+      const named = ctx.contactsOf ? ctx.contactsOf(task) : []
+      const found = list.some((entry) => {
+        const [contactId, role] = entry.split(':')
+        return named.some(
+          (link) => link.contactId === contactId && (role === undefined || link.role === role)
+        )
+      })
+      return op === 'hasNone' ? !found : found
+    }
     case 'custom':
       return matchesCustom(task, condition)
     default:
@@ -880,6 +922,15 @@ function checkValue(spec: FilterOpSpec, value: unknown): string | null {
       return isStringList(value) && value.length > 0
         ? null
         : `a list of task type ids or "${NO_RECORD}"`
+    case 'contacts':
+      return isStringList(value) &&
+        value.length > 0 &&
+        value.every((entry) => {
+          const [id, role, extra] = entry.split(':')
+          return id !== '' && extra === undefined && (role === undefined || isTaskContactRole(role))
+        })
+        ? null
+        : 'a list of contact ids, each alone or as "<contact id>:<role>" (asked-for-it, supplier or other)'
     case 'relativeDate':
       return typeof value === 'string' && (spec.relative ?? []).includes(value as RelativeDate)
         ? null
@@ -1014,6 +1065,8 @@ export interface FilterNames {
   iteration?: (id: string) => string | undefined
   /** A task type's name by id (N2.7a). */
   taskType?: (id: string) => string | undefined
+  /** A contact's name by id (N6.5). */
+  contact?: (id: string) => string | undefined
   /** A custom field by id (R2.2), for its name and option names. */
   customField?: (id: string) => PlanningFieldDefinition | undefined
   /** The project's column settings (R2.4): status words, and the statuses offered. */
@@ -1052,6 +1105,13 @@ export function describeValue(
       return value === NO_RECORD
         ? t('tasks:taskFilter.noType')
         : (names.taskType?.(value) ?? t('tasks:taskFilter.deletedType'))
+    case 'contact': {
+      const [contactId, role] = value.split(':')
+      const name = names.contact?.(contactId) ?? t('tasks:taskFilter.deletedContact')
+      return isTaskContactRole(role)
+        ? t('tasks:taskFilter.contactInRole', { name, role: contactRoleLabel(role) })
+        : name
+    }
     default:
       return value
   }
@@ -1173,6 +1233,7 @@ export function defaultCondition(field: TaskFilterField): TaskFilterCondition {
       case 'people':
         return [ASSIGNEE_ME]
       case 'labels':
+      case 'contacts':
         return []
       case 'milestones':
       case 'goals':

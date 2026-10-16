@@ -42,6 +42,8 @@ const WorkloadView = GLOBAL_VIEWS.find((view) => view.id === 'workload')!.elemen
 const WeeklyReviewView = GLOBAL_VIEWS.find((view) => view.id === 'weekly-review')!.element!
 // And the Timeline across projects' (N5.4).
 const TimelineOverviewView = GLOBAL_VIEWS.find((view) => view.id === 'timeline-overview')!.element!
+// And Contacts' (N6.5).
+const ContactsView = GLOBAL_VIEWS.find((view) => view.id === 'contacts')!.element!
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
 
 /** A page that loads on first use, with a spinner while it does. */
@@ -144,6 +146,14 @@ export function App() {
                                           element={
                                             <Page>
                                               <TimelineOverviewView />
+                                            </Page>
+                                          }
+                                        />
+                                        <Route
+                                          path="contacts"
+                                          element={
+                                            <Page>
+                                              <ContactsView />
                                             </Page>
                                           }
                                         />

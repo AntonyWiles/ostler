@@ -92,6 +92,7 @@ import { PinService } from './pin-service'
 import { StatusUpdateService } from './status-update-service'
 import { CostService } from './cost-service'
 import { BillingService } from './billing-service'
+import { ContactsService } from './contacts-service'
 import { GoalCheckInService } from './goal-check-in-service'
 import {
   goalProgress,
@@ -344,6 +345,8 @@ export class PlanningService {
   readonly costs: CostService
   /** Billable time (N6.4): rates, the Time report and billings, on the same connection. */
   readonly billing: BillingService
+  /** Contacts (N6.5): shared by every project, and the tasks that name them, on the same connection. */
+  readonly contacts: ContactsService
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -447,6 +450,16 @@ export class PlanningService {
       currency: (projectId) => this.costs.getBudget(projectId).currency,
       time: this.time,
       changed: (projectId) => this.changed(projectId)
+    })
+    this.contacts = new ContactsService(this.db, {
+      getProjectIds,
+      requireWorkItem: (workItemId) => {
+        const item = this.requireWorkItem(workItemId)
+        this.requireProject(item.projectId)
+        return item
+      },
+      changed: (projectId) => this.changed(projectId),
+      search: this.search
     })
     this.statusUpdates = new StatusUpdateService(
       this.db,
@@ -663,8 +676,10 @@ export class PlanningService {
       this.listMilestones(projectId).map((milestone) => [milestone.id, milestone.goalId])
     )
     const comments = this.commentCounts(projectId)
+    const contacts = this.contacts.marksForProject(projectId)
     return {
       today,
+      contactsOf: (value) => contacts[value.id] ?? [],
       meId: this.people.getMe()?.id ?? null,
       goalIdForTask: (value) => (value.milestoneId ? (goals.get(value.milestoneId) ?? null) : null),
       commentCount: (value) => comments[value.id] ?? 0,

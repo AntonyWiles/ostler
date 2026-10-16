@@ -122,7 +122,10 @@ const KIND_GRAMMAR: Record<FilterValueKind, string> = {
   numberRange: 'two numbers, [low, high]',
   presence: '"empty" or "set"',
   options: 'a list of option names',
-  resolution: '"wont-do"'
+  resolution: '"wont-do"',
+  // Contacts (N6.5) are never sent to the model, so it cannot name one; the
+  // line stays so the grammar still covers every field, and the answer drops it.
+  contacts: 'not available, never use this field'
 }
 
 /**
@@ -222,7 +225,7 @@ export function readFilterAnswer(
     const { field, op, value } = entry as Record<string, unknown>
     const fieldName = typeof field === 'string' ? field.slice(0, 40) : ''
     const spec = typeof op === 'string' ? opSpec(field as TaskFilterField, op as never) : undefined
-    if (!spec || field === 'custom') {
+    if (!spec || field === 'custom' || field === 'contact') {
       notes.push({ kind: 'unusable', field: fieldName })
       continue
     }

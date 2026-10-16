@@ -313,6 +313,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'startIteration',
   'startWorkItemAgent',
   'statusWords',
+  'taskContacts',
   'taskTypeById',
   'taskTypes',
   'timeTotals',

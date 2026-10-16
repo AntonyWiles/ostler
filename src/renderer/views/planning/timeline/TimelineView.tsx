@@ -173,6 +173,7 @@ export function TimelineView({
       projectedStatus: ws.projectedStatus,
       goalIdForItem: ws.goalIdForItem,
       commentCounts: ws.commentCounts,
+      taskContacts: ws.taskContacts,
       meId: people.me?.id ?? null,
       currentIterationId: ws.currentIterationId
     }

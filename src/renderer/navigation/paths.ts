@@ -58,6 +58,11 @@ export function timelineOverviewPath(): string {
   return '/timeline'
 }
 
+/** Contacts (N6.5), with one contact open when `contact` names it. */
+export function contactsPath(contactId?: string | null): string {
+  return withQuery('/contacts', { contact: contactId })
+}
+
 /** The weekly review (N1.5). */
 export function weeklyReviewPath(): string {
   return '/weekly-review'
@@ -123,6 +128,7 @@ export type AppLocation =
   | { kind: 'timesheet' }
   | { kind: 'workload' }
   | { kind: 'weekly-review' }
+  | { kind: 'contacts' }
   | { kind: 'timeline-overview' }
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
   | { kind: 'task'; projectId: string; taskId: string }
@@ -139,6 +145,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'timesheet') return { kind: 'timesheet' }
   if (parts.length === 1 && parts[0] === 'workload') return { kind: 'workload' }
   if (parts.length === 1 && parts[0] === 'weekly-review') return { kind: 'weekly-review' }
+  if (parts.length === 1 && parts[0] === 'contacts') return { kind: 'contacts' }
   if (parts.length === 1 && parts[0] === 'timeline') return { kind: 'timeline-overview' }
   if (parts[0] === 'help' && parts.length <= 2) return { kind: 'help', page: parts[1] ?? null }
   if (parts[0] === 'settings' && parts.length <= 2) {

@@ -43,6 +43,8 @@ import {
   type PackageStatusUpdate,
   type PackageBudget,
   type PackageBilling,
+  type PackageContact,
+  type PackageTaskContact,
   type PackageBillingSettings,
   type PackageCost,
   type PackageField,
@@ -734,6 +736,20 @@ export class ProjectPackageService {
         }))
       )
     }
+    // Contacts (N6.5) come with an exported project, never with a template:
+    // matched by email (or name without one), the missing ones created.
+    if (withTimeEntries && pkg.contacts && pkg.contacts.length > 0) {
+      const contactIds = planning.contacts.resolveForImport(pkg.contacts)
+      const byRef = new Map(pkg.contacts.map((contact, index) => [contact.ref, contactIds[index]]))
+      planning.contacts.importLinks(
+        projectId,
+        (pkg.taskContacts ?? []).map((link) => ({
+          workItemId: taskIds.get(link.taskRef)!,
+          contactId: byRef.get(link.contactRef)!,
+          role: link.role
+        }))
+      )
+    }
     if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
     return people.created
   }
@@ -1089,6 +1105,34 @@ export class ProjectPackageService {
               currency: billing.currency
             }
           })
+    // Contacts (N6.5): only those the file's tasks name, by ref; a template carries none.
+    const contactRefs = new Map<string, string>()
+    const contacts: PackageContact[] = []
+    const taskContacts: PackageTaskContact[] = []
+    if (!template) {
+      for (const link of planning.contacts.linksForProject(projectId)) {
+        const taskRef = taskRefs.get(link.workItemId)
+        if (!taskRef) continue
+        let contactRef = contactRefs.get(link.contactId)
+        if (!contactRef) {
+          const contact = planning.contacts.get(link.contactId)
+          contactRef = `c${contactRefs.size + 1}`
+          contactRefs.set(contact.id, contactRef)
+          contacts.push({
+            ref: contactRef,
+            name: contact.name,
+            organisation: contact.organisation,
+            role: contact.role,
+            phones: contact.phones,
+            emails: contact.emails,
+            website: contact.website,
+            address: contact.address,
+            notes: contact.notes
+          })
+        }
+        taskContacts.push({ taskRef, contactRef, role: link.role })
+      }
+    }
     // The hourly rate and default (N6.4); a template carries these too.
     const billingSettings: PackageBillingSettings | null = (({ hourlyRate, newTimeBillable }) =>
       hourlyRate !== null || newTimeBillable ? { hourlyRate, newTimeBillable } : null)(
@@ -1389,7 +1433,8 @@ export class ProjectPackageService {
       ...(budget ? { budget } : {}),
       ...(costs.length > 0 ? { costs } : {}),
       ...(billingSettings ? { billingSettings } : {}),
-      ...(billings.length > 0 ? { billings } : {})
+      ...(billings.length > 0 ? { billings } : {}),
+      ...(contacts.length > 0 ? { contacts, taskContacts } : {})
     }
     return { pkg, files }
   }

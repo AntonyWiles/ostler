@@ -120,6 +120,8 @@ function typeLabel(type: AskSource['type']): string {
       return t('views:searchResults.decision')
     case 'library':
       return t('views:searchResults.libraryItem')
+    case 'contact':
+      return t('views:searchResults.contact')
   }
 }
 

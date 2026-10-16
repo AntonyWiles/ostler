@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { TaskContactMarks } from '@shared/contacts'
 import { useOptionalSearchParams } from './useOptionalSearchParams'
 import type {
   PlanningWorkItem,
@@ -379,6 +380,8 @@ export interface TaskFilterSources {
   projectedStatus: (item: PlanningWorkItem) => PlanningWorkItemStatus
   goalIdForItem: (item: PlanningWorkItem) => string | null
   commentCounts?: Record<string, number>
+  /** The contacts each task names (N6.5), for the Contact filter. */
+  taskContacts?: TaskContactMarks
   meId: string | null
   /** The project's current iteration (R6.1), or null. */
   currentIterationId?: string | null
@@ -391,6 +394,7 @@ export function taskFilterContext(sources: TaskFilterSources): TaskFilterContext
     projectedStatus: (task) => sources.projectedStatus(task as PlanningWorkItem),
     goalIdForTask: (task) => sources.goalIdForItem(task as PlanningWorkItem),
     commentCount: (task) => sources.commentCounts?.[task.id] ?? 0,
+    contactsOf: (task) => sources.taskContacts?.[task.id] ?? [],
     currentIterationId: sources.currentIterationId ?? null
   }
 }

@@ -76,6 +76,7 @@ import { registerPlanningHandlers } from '../ipc/planning-handlers'
 import { registerTimeHandlers } from '../ipc/time-handlers'
 import { registerCostHandlers } from '../ipc/cost-handlers'
 import { registerBillingHandlers } from '../ipc/billing-handlers'
+import { registerContactsHandlers } from '../ipc/contacts-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
@@ -592,6 +593,15 @@ function notifyCalendarsChanged(): void {
   })
 }
 
+/** A contact was added, edited or deleted (N6.5): the Contacts view and pickers re-read them. */
+function notifyContactsChanged(): void {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'contacts',
+    data: null
+  })
+}
+
 function notifyPeopleChanged(): void {
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
@@ -804,6 +814,12 @@ function registerHandlers(): void {
   })
   registerCostHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
   registerBillingHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
+  registerContactsHandlers({
+    planningService,
+    getProject,
+    getMainWindow: () => mainWindow,
+    notifyContactsChanged
+  })
 
   registerPlanningWorkflowHandlers({
     aiPlanningService,
@@ -1932,6 +1948,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       )
   }
   automationHttpServer.daysOff = { service: daysOffService, notify: notifyDaysOffChanged }
+  automationHttpServer.contactsChanged = notifyContactsChanged
   automationHttpServer.calendars = {
     service: outsideCalendarService,
     notify: notifyCalendarsChanged

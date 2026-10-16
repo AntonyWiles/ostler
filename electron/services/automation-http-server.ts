@@ -1873,6 +1873,74 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/contacts',
+    description:
+      'List contacts (N6.5): the people a project involves who do no work in it, such as a plumber, a client or a supplier. Contacts are shared by every project, as people are, but they are not people: no task is assigned to them and they are not in Workload. ?q= keeps those whose name, organisation, role, emails or phone numbers hold every word. Sorted by name. Phone numbers are as typed; each phone has a label ("Mobile", "Work", or empty).',
+    request: '?q=words (optional). No body.',
+    response:
+      '{ ok: true, value: Array<{ id, name, organisation, role, phones: Array<{ label, number }>, emails: string[], website, address, notes, createdAt, updatedAt }> }'
+  },
+  {
+    method: 'POST',
+    path: '/contacts',
+    description:
+      'Add a contact. name is required (up to 120 characters); organisation and role up to 120; up to 10 phones ({ label up to 40, number up to 40 }) and 10 emails (each one address); website (http or https; "example.com" counts as https), address (up to 500) and notes (up to 5,000).',
+    request:
+      'JSON body: { name: string, organisation?, role?, phones?: Array<{ label?, number }>, emails?: string[], website?, address?, notes? }.',
+    response: '{ ok: true, value: Contact }',
+    exampleBody: {
+      name: 'Sam Rivera',
+      organisation: 'Rivera Plumbing',
+      phones: [{ label: 'Mobile', number: '+44 7700 900123' }]
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/contacts/:contactId',
+    description:
+      'Change a contact. Fields left out keep their values; phones and emails, when sent, replace the whole list.',
+    request:
+      'JSON body: { name?, organisation?, role?, phones?: Array<{ label?, number }>, emails?: string[], website?, address?, notes? }.',
+    response: '{ ok: true, value: Contact }',
+    exampleBody: { role: 'Site manager' }
+  },
+  {
+    method: 'DELETE',
+    path: '/contacts/:contactId',
+    description:
+      'Delete a contact for good, and every task\u2019s link to it, in every project. The tasks themselves are untouched. The response holds the contact and its links as they were.',
+    request: 'No body.',
+    response:
+      '{ ok: true, value: { contact: Contact, links: Array<{ id, projectId, workItemId, contactId, role, createdAt }> } }'
+  },
+  {
+    method: 'GET',
+    path: '/work-items/:workItemId/contacts',
+    description:
+      'The contacts a task of this project names (N6.5), in the order they were named, each with its role ("asked-for-it", "supplier" or "other") and the contact itself. Filter tasks by contact with GET /work-items?filter= and the "contact" field (ops hasAny, hasNone): value is a list of contact ids, each alone (any role) or as "<contact id>:<role>".',
+    request: 'No body.',
+    response:
+      '{ ok: true, value: Array<{ id, projectId, workItemId, contactId, role, createdAt, contact: Contact }> }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/contacts',
+    description:
+      'Name a contact on a task of this project with a role. A task names a contact once per role, and at most 20 contacts in all. Agents\u2019 task text never includes a task\u2019s contacts unless the person writes them into the description.',
+    request: 'JSON body: { contactId: string, role: "asked-for-it" | "supplier" | "other" }.',
+    response: '{ ok: true, value: TaskContact }',
+    exampleBody: { contactId: '<contact id>', role: 'supplier' }
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId/contacts/:linkId',
+    description:
+      'Take a contact off a task, by the link\u2019s id (from GET /work-items/:workItemId/contacts). The contact itself stays.',
+    request: 'No body.',
+    response: '{ ok: true, value: { id, projectId, workItemId, contactId, role, createdAt } }'
+  },
+  {
+    method: 'GET',
     path: '/days-off',
     description:
       "List days off (N3.2): days nobody works (bank holidays, personId null) and days one person is away (leave). Days off are shared by every project, as people are. Dates are local calendar dates (YYYY-MM-DD); a single day has the same firstDate and lastDate. ?from=YYYY-MM-DD&to=YYYY-MM-DD lists only the days off overlapping that range; ?personId= lists everyone's days off and that person's, the ones that count for them. Reschedule's spreading, Workload, the Calendar, the Timeline and the date fields treat a day off as not a working day. sourceFile names the calendar file a day off was imported from (null when added by hand).",
@@ -2385,6 +2453,8 @@ export class AutomationHttpServer {
    * pushes ON_PROJECT_STATE_CHANGE with field 'calendars'.
    */
   calendars: { service: OutsideCalendarService; notify(): void } | null = null
+  /** Contacts (N6.5) changed: pushes ON_PROJECT_STATE_CHANGE with field 'contacts'; main sets it. */
+  contactsChanged: (() => void) | null = null
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
@@ -2784,6 +2854,9 @@ export class AutomationHttpServer {
       if (resource === 'people') {
         return await this.handlePeople(req, res, project, parts, body)
       }
+      if (resource === 'contacts') {
+        return this.handleContacts(req, res, project, parts, body)
+      }
       if (resource === 'days-off') {
         return this.handleDaysOff(req, res, project, parts, body)
       }
@@ -3143,6 +3216,9 @@ export class AutomationHttpServer {
       }
       if (resource === 'work-items' && (action === 'recurrence' || action === 'reminders')) {
         return this.handleRepeatAndReminders(req, res, project, parts, body)
+      }
+      if (resource === 'work-items' && id && action === 'contacts') {
+        return this.handleTaskContacts(req, res, project, parts, body)
       }
       if (
         resource === 'work-items' &&
@@ -3869,6 +3945,65 @@ export class AutomationHttpServer {
       )
       this.onPlanningChange?.(project)
     }
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * Contacts (N6.5): global, like people, so any project's token may manage
+   * them. The same service the app uses.
+   */
+  private handleContacts(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown> | null
+  ): void {
+    if (!this.planning) throw new Error('Planning API unavailable')
+    const contacts = this.planning.contacts
+    const [, , , id, action] = parts
+    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (req.method === 'GET' && !id) {
+      const q = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('q') ?? ''
+      return respondJson(res, 200, { ok: true, value: contacts.list(q) })
+    }
+    let value: unknown
+    if (req.method === 'POST' && !id) value = contacts.create(body ?? {})
+    else if (req.method === 'PATCH' && id) value = contacts.update(id, body ?? {})
+    else if (req.method === 'DELETE' && id) value = contacts.delete(id)
+    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(
+      project,
+      `/${parts.slice(2).join('/')}`,
+      `automation-api ${(req.method ?? '').toLowerCase()} contacts`
+    )
+    this.contactsChanged?.()
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** A task's contacts (N6.5), for the token's project's tasks only. */
+  private handleTaskContacts(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown> | null
+  ): void {
+    const planning = this.planning!
+    const [, , , id, , linkId] = parts
+    if (parts.length > 6) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (planning.getWorkItem(id).projectId !== project.id)
+      throw new Refusal('Planning work item belongs to another project')
+    let value: unknown
+    if (req.method === 'GET' && !linkId) {
+      return respondJson(res, 200, { ok: true, value: planning.contacts.forTask(id) })
+    } else if (req.method === 'POST' && !linkId) {
+      value = planning.contacts.link(id, body?.contactId, body?.role)
+    } else if (req.method === 'DELETE' && linkId) {
+      value = planning.contacts.unlink(id, linkId)
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} work item contacts`)
+    this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }
 
