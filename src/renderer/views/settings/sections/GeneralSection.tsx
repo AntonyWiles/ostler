@@ -11,6 +11,7 @@ import { useFeatures } from '../../../navigation/features'
 import { accentTokens } from '../../../ui/theme/accent'
 import { useAppearance } from '../../../ui/theme/ThemeProvider'
 import { SettingsGroup, useSettings } from '../settings-form'
+import { CalendarsGroup } from './CalendarsGroup'
 import { languageName, t } from '@shared/i18n'
 import { LANGUAGE_SYSTEM } from '@shared/nexus-api'
 import { useLocale } from '../../../i18n/LocaleProvider'
@@ -315,6 +316,8 @@ export function GeneralSection() {
           onChange={(startPage) => void saveConfig({ ui: { startPage } })}
         />
       </SettingsGroup>
+
+      <CalendarsGroup />
 
       <WindowsGroup />
     </>

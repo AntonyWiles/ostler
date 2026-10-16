@@ -25,6 +25,8 @@ const EXPECTED_TABLES = [
   'library_work_item_attachments',
   'library_work_item_sources',
   'my_day_entries',
+  'outside_calendar_events',
+  'outside_calendars',
   'people',
   'planning_blockers',
   'planning_checklist_checks',
@@ -1137,6 +1139,41 @@ describe('migrateNexusDatabase', () => {
           .prepare('SELECT id FROM days_off WHERE first_date <= ? AND last_date >= ? ORDER BY id')
           .all('2026-12-31', '2026-08-10')
       ).toEqual([{ id: 'd1' }, { id: 'd2' }])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds outside calendars to a version 30 database, keeping its days off (N3.3a)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 30))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO days_off (id, person_id, first_date, last_date, name, source_file, created_at, updated_at) VALUES ('d1', NULL, '2026-12-25', '2026-12-25', 'Christmas Day', NULL, 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(30)
+    const db = new Database(dbPath)
+    try {
+      db.pragma('foreign_keys = ON')
+      expect(db.prepare('SELECT name FROM days_off').all()).toEqual([{ name: 'Christmas Day' }])
+      db.prepare(
+        "INSERT INTO outside_calendars (id, name, color, path, loaded_at, created_at, updated_at) VALUES ('c1', 'Work', '#3b82f6', 'C:\\work.ics', 1, 1, 1)"
+      ).run()
+      db.prepare(
+        "INSERT INTO outside_calendar_events (id, calendar_id, title, start_at, end_at, first_date, last_date) VALUES ('e1', 'c1', 'Stand-up', '2026-10-19T09:30:00', '2026-10-19T09:45:00', '2026-10-18', NULL)"
+      ).run()
+      const row = db.prepare('SELECT kind, hidden, time_zones FROM outside_calendars').get()
+      expect(row).toEqual({ kind: 'file', hidden: 0, time_zones: '[]' })
+      // Removing a calendar removes its events.
+      db.prepare("DELETE FROM outside_calendars WHERE id = 'c1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM outside_calendar_events').get()).toEqual({
+        n: 0
+      })
     } finally {
       db.close()
     }

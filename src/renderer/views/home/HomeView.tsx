@@ -17,6 +17,7 @@ import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useToday } from '../../hooks/useToday'
+import { TodayEvents } from '../../components/calendar-events/TodayEvents'
 import { usePrintMyWeek } from '../../hooks/usePrintMyWeek'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import {
@@ -237,6 +238,7 @@ export function HomeView() {
                 </>
               }
             >
+              <TodayEvents today={today} />
               {work.value === null ? (
                 <Skeleton lines={3} />
               ) : work.value.today.length === 0 && todayItems.length === 0 ? (

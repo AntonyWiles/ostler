@@ -10,6 +10,8 @@ import type { CalendarMode } from '../../../ui/calendar-layout'
 export interface CalendarViewSettings {
   mode: CalendarMode
   unscheduledOpen: boolean
+  /** Outside calendars' events beside tasks (N3.3a), in Month, Week and Agenda. */
+  showCalendars: boolean
 }
 
 /** What is stored under `CALENDAR_SETTINGS_KEY`. */
@@ -24,7 +26,7 @@ export const CALENDAR_MODES: readonly CalendarMode[] = ['month', 'week', 'year',
 export const CALENDAR_SETTINGS_KEY = 'nexus.viewSettings.calendar'
 
 export function defaultCalendarSettings(): CalendarViewSettings {
-  return { mode: 'month', unscheduledOpen: false }
+  return { mode: 'month', unscheduledOpen: false, showCalendars: true }
 }
 
 /** Settings as stored, made safe: anything unknown falls back to the default. */
@@ -37,7 +39,9 @@ export function normalizeCalendarSettings(value: unknown): CalendarViewSettings 
       ? (raw.mode as CalendarMode)
       : fallback.mode,
     unscheduledOpen:
-      typeof raw.unscheduledOpen === 'boolean' ? raw.unscheduledOpen : fallback.unscheduledOpen
+      typeof raw.unscheduledOpen === 'boolean' ? raw.unscheduledOpen : fallback.unscheduledOpen,
+    showCalendars:
+      typeof raw.showCalendars === 'boolean' ? raw.showCalendars : fallback.showCalendars
   }
 }
 

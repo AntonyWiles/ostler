@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   UPCOMING_DAYS,
+  type CalendarOccurrence,
   type HomeTask,
   type MyWork,
   type Person,
@@ -11,6 +12,7 @@ import { formatIsoDate, parseIsoDate, shiftIsoDate } from '@shared/dates'
 import { dateTimeFormat, formatDateTime } from '@shared/format'
 import { taskPriorityLabel } from '@shared/task-labels'
 import type { MyWeekPrintRoute } from '@shared/print-route'
+import { occurrenceLine } from '@shared/calendar/expand-events'
 import './PrintPage.css'
 import './MyWeekPrintPage.css'
 import { t } from '@shared/i18n'
@@ -20,6 +22,8 @@ interface MyWeekData {
   me: Person | null
   /** Milestones due from today to the last day of Upcoming, in enabled projects. */
   milestones: (PlanningMilestone & { projectName: string })[]
+  /** Outside calendars' events over the same days (N3.3a), listed above each day's tasks. */
+  events: CalendarOccurrence[]
 }
 
 async function unwrap<T>(call: Promise<{ ok: true; value: T } | { ok: false; error: string }>) {
@@ -60,10 +64,15 @@ export function MyWeekPrintPage({ route }: { route: MyWeekPrintRoute }) {
       try {
         const api = window.nexusAPI
         const last = shiftIsoDate(route.today, UPCOMING_DAYS)
-        const [work, projects, people] = await Promise.all([
+        const [work, projects, people, events] = await Promise.all([
           unwrap(api.getMyWork(route.today)),
           unwrap(api.getProjects()),
-          unwrap(api.getPeople({ includeArchived: false }))
+          unwrap(api.getPeople({ includeArchived: false })),
+          // Events are a help, not the sheet: without them the week still prints.
+          api
+            .getCalendarEvents({ from: route.today, to: last })
+            .then((result) => (result.ok ? result.value : []))
+            .catch(() => [] as CalendarOccurrence[])
         ])
         const enabled = projects.filter((project: RendererProject) => project.enabled)
         // One call per project, not per task.
@@ -83,6 +92,7 @@ export function MyWeekPrintPage({ route }: { route: MyWeekPrintRoute }) {
         )
         setData({
           work,
+          events,
           me: people.find((person) => person.isMe) ?? null,
           milestones: perProject
             .flat()
@@ -112,6 +122,8 @@ export function MyWeekPrintPage({ route }: { route: MyWeekPrintRoute }) {
   const upcoming = new Map(data.work.upcoming.map((day) => [day.date, day.tasks]))
   const milestonesOn = (date: string) =>
     data.milestones.filter((milestone) => milestone.targetDate === date)
+  const eventsOn = (date: string) =>
+    data.events.filter((event) => event.startDate <= date && event.endDate >= date)
   const first = parseIsoDate(route.today)!
   const last = parseIsoDate(days[days.length - 1])!
 
@@ -138,6 +150,7 @@ export function MyWeekPrintPage({ route }: { route: MyWeekPrintRoute }) {
         heading={t('views:myWeek.today', { date: longDay(route.today) })}
         tasks={data.work.today}
         milestones={milestonesOn(route.today)}
+        events={eventsOn(route.today)}
       />
       {days.map((date) => (
         <DaySection
@@ -145,6 +158,7 @@ export function MyWeekPrintPage({ route }: { route: MyWeekPrintRoute }) {
           heading={longDay(date)}
           tasks={upcoming.get(date) ?? []}
           milestones={milestonesOn(date)}
+          events={eventsOn(date)}
         />
       ))}
       <footer className="print-page__footer">{t('views:printPage.printed')}</footer>
@@ -159,13 +173,15 @@ export function MyWeekPrintPage({ route }: { route: MyWeekPrintRoute }) {
 function DaySection({
   heading,
   tasks,
-  milestones
+  milestones,
+  events = []
 }: {
   heading: string
   tasks: HomeTask[]
   milestones: (PlanningMilestone & { projectName: string })[]
+  events?: CalendarOccurrence[]
 }) {
-  const empty = tasks.length === 0 && milestones.length === 0
+  const empty = tasks.length === 0 && milestones.length === 0 && events.length === 0
   return (
     <table className="my-week__day">
       <thead>
@@ -176,6 +192,19 @@ function DaySection({
         </tr>
       </thead>
       <tbody>
+        {events.map((event) => (
+          <tr key={`event:${event.id}`} className="my-week__event">
+            <td className="my-week__mark" aria-hidden="true">
+              ○
+            </td>
+            <td>
+              <span className="my-week__title">
+                {t('views:calendarEvents.printEvents')}: {occurrenceLine(event)}
+              </span>
+              {event.location && <span className="my-week__meta">{event.location}</span>}
+            </td>
+          </tr>
+        ))}
         {milestones.map((milestone) => (
           <tr key={`milestone:${milestone.id}`} className="my-week__milestone">
             <td className="my-week__mark" aria-hidden="true">

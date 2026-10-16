@@ -131,6 +131,11 @@ export function useNexus() {
   return context
 }
 
+/** The projects, or none outside a NexusProvider (a component rendered on its own). */
+export function useProjectList(): RendererProject[] {
+  return useContext(NexusContext)?.projects ?? []
+}
+
 /**
  * How a project counts estimates (D22): points unless it chose hours.
  * Outside a NexusProvider (a component rendered on its own) it is points.

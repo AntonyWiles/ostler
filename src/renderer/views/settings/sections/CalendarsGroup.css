@@ -1,0 +1,46 @@
+/* Settings › General › Calendars (N3.3a). Rows reuse the people list's styles. */
+
+.nexus-calendars__empty,
+.nexus-calendars__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.nexus-calendars__mark {
+  flex: none;
+  width: var(--space-100);
+  align-self: stretch;
+  border-radius: var(--radius-full);
+}
+
+.nexus-calendars__path {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-calendars__rename {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-300);
+}
+
+.nexus-calendars__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.nexus-calendars__add p {
+  margin: 0;
+}
+
+.nexus-calendars__error {
+  color: var(--color-danger);
+}

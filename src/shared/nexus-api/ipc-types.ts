@@ -168,6 +168,14 @@ import type {
   UpdateDayOffInput
 } from './days-off-types'
 import type {
+  AddCalendarFileInput,
+  CalendarEventsQuery,
+  CalendarOccurrence,
+  ChosenCalendarFile,
+  OutsideCalendar,
+  UpdateCalendarInput
+} from './calendar-types'
+import type {
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   PlanningFieldDeletion,
@@ -550,6 +558,14 @@ export const IPC_CHANNELS = {
   PREVIEW_DAYS_OFF_IMPORT: 'nexus:preview-days-off-import',
   IMPORT_DAYS_OFF: 'nexus:import-days-off',
   REMOVE_DAYS_OFF_FILE: 'nexus:remove-days-off-file',
+  GET_OUTSIDE_CALENDARS: 'nexus:get-outside-calendars',
+  CHOOSE_CALENDAR_FILE: 'nexus:choose-calendar-file',
+  ADD_CALENDAR_FILE: 'nexus:add-calendar-file',
+  RELOAD_OUTSIDE_CALENDAR: 'nexus:reload-outside-calendar',
+  UPDATE_OUTSIDE_CALENDAR: 'nexus:update-outside-calendar',
+  REMOVE_OUTSIDE_CALENDAR: 'nexus:remove-outside-calendar',
+  RESTORE_OUTSIDE_CALENDAR: 'nexus:restore-outside-calendar',
+  GET_CALENDAR_EVENTS: 'nexus:get-calendar-events',
   GET_MY_WORK: 'nexus:get-my-work',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
   GET_ASSIGNED_CHECKLIST_ITEMS: 'nexus:get-assigned-checklist-items',
@@ -1472,6 +1488,23 @@ export interface NexusAPI {
   importDaysOff(input: DaysOffImportInput): Promise<Result<DaysOffImportResult>>
   /** Removes every day off that came from this file and returns them, for the undo. */
   removeDaysOffFile(fileName: string): Promise<Result<DayOff[]>>
+  /** Outside calendars (N3.3a, global): .ics files shown read-only beside tasks. */
+  getOutsideCalendars(): Promise<Result<OutsideCalendar[]>>
+  /** Shows the open dialog for a calendar file and reads it; null when cancelled. */
+  chooseCalendarFile(): Promise<Result<ChosenCalendarFile | null>>
+  /** Adds a calendar from a file chosen with `chooseCalendarFile`. */
+  addCalendarFile(input: AddCalendarFileInput): Promise<Result<OutsideCalendar>>
+  /** Reads the calendar's file again and replaces its events. */
+  reloadOutsideCalendar(calendarId: string): Promise<Result<OutsideCalendar>>
+  updateOutsideCalendar(
+    calendarId: string,
+    updates: UpdateCalendarInput
+  ): Promise<Result<OutsideCalendar>>
+  /** Removes a calendar; `restoreOutsideCalendar` is the undo, until Nexus next starts. */
+  removeOutsideCalendar(calendarId: string): Promise<Result<OutsideCalendar>>
+  restoreOutsideCalendar(calendarId: string): Promise<Result<OutsideCalendar>>
+  /** The shown calendars' events between two dates, in the person's time zone. */
+  getCalendarEvents(query: CalendarEventsQuery): Promise<Result<CalendarOccurrence[]>>
   /** Home's Today and Upcoming across every enabled project; `today` is `YYYY-MM-DD`. */
   getMyWork(today: string): Promise<Result<MyWork>>
   /** My work (R3.1): every live task assigned to a person, across the enabled projects. */
