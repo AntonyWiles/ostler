@@ -243,7 +243,7 @@ const HEADER_NAMES: Record<CsvField, string[]> = {
   ],
   milestone: ['milestone', 'sprint', 'fixversion', 'fixversions', 'epic', 'epiclink', 'phase'],
   iteration: ['iteration', 'iterationname', 'cycle'],
-  type: ['type', 'tasktype', 'issuetype', 'worktype', 'kind'],
+  type: ['type', 'tasktype', 'issuetype', 'worktype'],
   showFrom: ['showfrom', 'hiddenuntil', 'deferuntil', 'deferdate', 'defer'],
   someday: ['someday', 'somedaymaybe'],
   checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items'],
@@ -483,6 +483,17 @@ export function analyzeCsv(
           ? chosen
           : null
   }
+  // A guessed Type column that a project custom field is named for stays that
+  // field's (R2.2 came first); the owner can still map it to Type by hand.
+  const typeColumn = columns.type
+  if (
+    options.columns?.type === undefined &&
+    typeColumn !== null &&
+    (known.fields ?? []).some(
+      (field) => field.name.toLowerCase() === (headers[typeColumn] ?? '').trim().toLowerCase()
+    )
+  )
+    columns.type = null
 
   const dateValues = [columns.start, columns.due, columns.showFrom].flatMap((column) =>
     column === null ? [] : body.slice(0, 500).map((row) => row[column] ?? '')

@@ -102,6 +102,17 @@ describe('task types in CSV', () => {
     expect(plan.tasks.map((task) => task.typeName ?? null)).toEqual(['bug', 'Polish', null])
     expect(preview.newTypes).toEqual(['Polish'])
   })
+
+  it('leaves a Type column to a custom field of that name', () => {
+    const field = { id: 'f1', projectId: 'p1', name: 'Type', type: 'text', options: [] }
+    const { preview } = analyzeCsv(
+      { text: 'Title,Type\nCrash,Web\n', encoding: 'utf-8' },
+      {},
+      { milestones: [], people: [], types: [], fields: [field] } as never,
+      'en-GB'
+    )
+    expect(preview.columns.type).toBeNull()
+  })
 })
 
 describe('task type helpers', () => {
