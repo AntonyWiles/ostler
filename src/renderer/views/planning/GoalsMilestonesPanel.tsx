@@ -36,6 +36,8 @@ import {
 } from '../../ui/icons'
 import { canPlanAndSplit, useFeatures } from '../../navigation/features'
 import { MilestoneCard } from './MilestoneCard'
+import { ReleaseNotesDialog } from './ReleaseNotesDialog'
+import type { ReleaseNotesSource } from '@shared/release-notes'
 import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { milestoneProgress } from './milestone-progress'
 import { IterationsSection } from '../../iterations/IterationsSection'
@@ -195,6 +197,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
     undefined
   )
   const [finishing, setFinishing] = useState<PlanningIteration | null>(null)
+  const [releaseNotes, setReleaseNotes] = useState<ReleaseNotesSource | null>(null)
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
   // `?edit=goal:<id>` or `?edit=milestone:<id>` (a search result, P5.7) opens its editor.
   const [params, setParams] = useOptionalSearchParams()
@@ -317,6 +320,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           onEdit={() => setEditing({ kind: 'milestone', record: milestone })}
           onStatusChange={(status) => void changeMilestoneStatus(milestone, status)}
           onDelete={() => void removeMilestone(milestone)}
+          onWriteReleaseNotes={() => setReleaseNotes({ kind: 'milestone', milestone })}
         />
       ))}
     </div>
@@ -363,7 +367,18 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
         onEdit={(iteration) => setIterationEditing(iteration)}
         onFinish={setFinishing}
         onDelete={(iteration) => void removeIteration(iteration)}
+        onWriteReleaseNotes={(iteration) => setReleaseNotes({ kind: 'iteration', iteration })}
       />
+
+      {releaseNotes && ws.projectId && (
+        <ReleaseNotesDialog
+          projectId={ws.projectId}
+          source={releaseNotes}
+          liveItems={ws.workItems}
+          taskTypes={ws.taskTypes}
+          onClose={() => setReleaseNotes(null)}
+        />
+      )}
 
       {empty && (
         <EmptyState

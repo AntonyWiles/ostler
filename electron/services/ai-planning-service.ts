@@ -52,6 +52,8 @@ import {
   buildCommentSummaryUserPrompt,
   NEXUS_AI_IMPROVE_WRITING_SYSTEM_PROMPT,
   NEXUS_AI_COMMENT_SUMMARY_SYSTEM_PROMPT,
+  NEXUS_AI_RELEASE_NOTES_SYSTEM_PROMPT,
+  buildReleaseNotesUserPrompt,
   PROMPT_VERSIONS,
   visionEnabled
 } from '@shared/nexus-api'
@@ -103,6 +105,12 @@ import {
   type ImprovedWriting,
   type WritingStyle
 } from '@shared/writing-help'
+import {
+  missingTaskTitles,
+  RELEASE_NOTES_POLISH_MAX_CHARS,
+  type PolishedReleaseNotes,
+  type ReleaseNotes
+} from '@shared/release-notes'
 
 /** A model's plain-text answer, without a code fence around it. */
 function plainAnswer(response: string): string {
@@ -704,6 +712,50 @@ export class AIPlanningService {
       original: text,
       suggestion,
       missingLinks: missingLinks(text, suggestion)
+    }
+  }
+
+  /**
+   * Polish with AI (N9.9): the release notes draft, built in main from the
+   * milestone's or iteration's tasks, and nothing else: its names, task titles
+   * and the first sentences the person chose. Stores nothing; the answer comes
+   * back with the titles it no longer mentions.
+   */
+  async polishReleaseNotes(
+    projectId: string,
+    buildNotes: () => ReleaseNotes
+  ): Promise<PolishedReleaseNotes> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    // Built after the gate, so nothing is read for a request that cannot go.
+    const notes = buildNotes()
+    if (notes.taskTitles.length === 0) throw new FriendlyAiError(t('errors:releaseNotes.empty'))
+    if (notes.markdown.length > RELEASE_NOTES_POLISH_MAX_CHARS) {
+      throw new FriendlyAiError(
+        t('errors:releaseNotes.tooLong', { max: RELEASE_NOTES_POLISH_MAX_CHARS })
+      )
+    }
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_RELEASE_NOTES_SYSTEM_PROMPT },
+        { role: 'user', content: buildReleaseNotesUserPrompt(notes.markdown) }
+      ],
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 8192),
+        temperature: 0.4,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const suggestion = plainAnswer(response)
+    if (!suggestion) throw unusableAnswer(t('errors:releaseNotes.emptyAnswer'))
+    return {
+      draft: notes.markdown,
+      suggestion,
+      missingTitles: missingTaskTitles(notes.taskTitles, suggestion)
     }
   }
 

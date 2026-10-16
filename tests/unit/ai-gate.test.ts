@@ -71,7 +71,14 @@ const GATED: Partial<Record<ChannelKey, unknown[]>> = {
     P,
     { target: { kind: 'task', workItemId: ITEM }, style: 'clearer', text: 'Hi' }
   ],
-  SUMMARISE_COMMENTS: [P, ITEM]
+  SUMMARISE_COMMENTS: [P, ITEM],
+  POLISH_RELEASE_NOTES: [
+    P,
+    {
+      source: { kind: 'milestone', id: MILESTONE },
+      options: { groupBy: 'none', descriptions: false, subtasks: false }
+    }
+  ]
 }
 
 /** AI-named channels that send nothing about a project to a model, and why. */

@@ -27,6 +27,7 @@ import type {
   TasksFromTextRequest
 } from '../tasks-from-text'
 import type { FilterFromWordsRequest, FilterFromWordsResult } from '../filter-from-words'
+import type { PolishedReleaseNotes, PolishReleaseNotesRequest } from '../release-notes'
 import type {
   AddNoteActionsInput,
   AddNoteActionsResult,
@@ -597,6 +598,7 @@ export const IPC_CHANNELS = {
   FIND_NOTE_ACTIONS: 'nexus:find-note-actions',
   ADD_NOTE_ACTIONS: 'nexus:add-note-actions',
   IMPROVE_WRITING: 'nexus:improve-writing',
+  POLISH_RELEASE_NOTES: 'nexus:polish-release-notes',
   SUMMARISE_COMMENTS: 'nexus:summarise-comments',
   ADD_COMMENT_SUMMARY: 'nexus:add-comment-summary',
   GENERATE_AI_PROJECT_BRIEF: 'nexus:generate-ai-project-brief',
@@ -1652,6 +1654,11 @@ export interface NexusAPI {
     projectId: string,
     request: ImproveWritingRequest
   ): Promise<Result<ImprovedWriting>>
+  /** Polish with AI (N9.9): sends the release notes draft main builds to Nexus AI; stores nothing. */
+  polishReleaseNotes(
+    projectId: string,
+    request: PolishReleaseNotesRequest
+  ): Promise<Result<PolishedReleaseNotes>>
   /** Summarise comments (N8.2): sends one task's comments to Nexus AI; stores nothing. */
   summariseComments(projectId: string, workItemId: string): Promise<Result<CommentSummary>>
   /** Adds a summary as a comment by Nexus AI; `deletePlanningComment` is the undo. */

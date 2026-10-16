@@ -29,6 +29,7 @@ import {
   Ellipsis,
   Icon,
   Pencil,
+  ScrollText,
   Trash2,
   TriangleAlert
 } from '../../ui/icons'
@@ -218,7 +219,8 @@ export function MilestoneCard({
   onReview,
   onEdit,
   onStatusChange,
-  onDelete
+  onDelete,
+  onWriteReleaseNotes
 }: {
   ws: PlanningWorkspace
   milestone: PlanningMilestone
@@ -230,6 +232,8 @@ export function MilestoneCard({
   onEdit: () => void
   onStatusChange: (status: PlanningMilestoneStatus) => void
   onDelete: () => void
+  /** Write release notes (N9.9): opens the dialog for this milestone. */
+  onWriteReleaseNotes: () => void
 }) {
   const features = useFeatures()
   // Real counts: these checks used to be handed zeroes, so they passed on
@@ -265,6 +269,11 @@ export function MilestoneCard({
           placement="bottom-end"
           items={[
             { label: t('tasks:milestoneCard.edit'), icon: Pencil, onSelect: onEdit },
+            {
+              label: t('tasks:releaseNotes.write'),
+              icon: ScrollText,
+              onSelect: onWriteReleaseNotes
+            },
             {
               label: t('tasks:milestoneCard.delete'),
               icon: Trash2,

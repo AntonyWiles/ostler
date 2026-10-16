@@ -3,6 +3,8 @@ import type { PlanningComment, WatchedProject } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
 import type { CommentSummary, ImprovedWriting, ImproveWritingRequest } from '@shared/writing-help'
+import type { PolishedReleaseNotes, PolishReleaseNotesRequest } from '@shared/release-notes'
+import { checkReleaseNotesOptions, releaseNotesFor } from '../services/release-notes-service'
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { PeopleService } from '../services/people-service'
 import type { PlanningService } from '../services/planning-service'
@@ -114,6 +116,30 @@ export function registerWritingHelpHandlers({
         text: request.text,
         ...(libraryItemId !== undefined ? { libraryItemId } : {})
       })
+    }
+  )
+
+  // Polish with AI (N9.9): main builds the draft from the milestone or
+  // iteration itself, so nothing but that draft can reach the model.
+  handleIpc(
+    IPC_CHANNELS.POLISH_RELEASE_NOTES,
+    async (
+      _event,
+      projectId: string,
+      request: PolishReleaseNotesRequest
+    ): Promise<PolishedReleaseNotes> => {
+      const project = getProject(projectId)
+      const source = request?.source
+      if (
+        (source?.kind !== 'milestone' && source?.kind !== 'iteration') ||
+        typeof source.id !== 'string'
+      ) {
+        throw new Error('Release notes are for a milestone or an iteration.')
+      }
+      const options = checkReleaseNotesOptions(request.options)
+      return await aiPlanningService.polishReleaseNotes(project.id, () =>
+        releaseNotesFor(planningService, project.id, { kind: source.kind, id: source.id }, options)
+      )
     }
   )
 
