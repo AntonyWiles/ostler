@@ -89,6 +89,7 @@ import { HomeService, type AgentAttention } from '../services/home-service'
 import { RescheduleService } from '../services/reschedule-service'
 import { MyDayService } from '../services/my-day-service'
 import { TimeBlockService } from '../services/time-block-service'
+import { BlockMoveService } from '../services/block-move-service'
 import { registerTimeBlockHandlers } from '../ipc/time-block-handlers'
 import { BriefingService } from '../services/briefing-service'
 import { writeBriefingUp } from '../services/briefing-ai'
@@ -186,6 +187,7 @@ let homeService!: HomeService
 let rescheduleService!: RescheduleService
 let myDayService!: MyDayService
 let timeBlockService!: TimeBlockService
+let blockMoveService!: BlockMoveService
 let briefingService!: BriefingService
 let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
@@ -837,7 +839,7 @@ function registerHandlers(): void {
       })
   })
   registerPeopleHandlers({ peopleService, notifyPeopleChanged })
-  registerTimeBlockHandlers({ timeBlockService, notifyHomeChanged })
+  registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
     getMainWindow: () => mainWindow,
@@ -1280,6 +1282,15 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     db: planningService.database,
     planning: planningService,
     getProjects: () => configStore.getProjects()
+  })
+  blockMoveService = new BlockMoveService({
+    db: planningService.database,
+    timeBlocks: timeBlockService,
+    myDay: myDayService,
+    getWorkingHours: () => configStore.get().ui.workingHours,
+    getMe: () => peopleService.getMe(),
+    getDaysOff: () => daysOffService.list(),
+    getEvents: (from, to) => outsideCalendarService.events({ from, to })
   })
   rescheduleService = new RescheduleService({
     planning: planningService,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { CreateTimeBlockInput, TimeBlock, UpdateTimeBlockInput } from '@shared/nexus-api'
 import { clockTime } from '@shared/planning/time-blocks'
+import { isBlockPassed, wallMoment } from '@shared/planning/free-time'
 import { t } from '@shared/i18n'
 import { useToast } from '../ui'
 
@@ -66,6 +67,19 @@ export function lengthText(minutes: number): string {
 /** What a screen reader hears for a block: "Write the proposal, 09:00 to 10:30". */
 export function blockLabel(block: Pick<TimeBlock, 'title' | 'startMinute' | 'lengthMinutes'>) {
   return t('views:timeBlocks.label', { title: block.title, range: blockTimeRange(block) })
+}
+
+/**
+ * Whether a block passed with its task unfinished (N3.4b), and what a screen
+ * reader hears for it then: "Write the proposal, 09:00 to 10:30, passed".
+ */
+export function blockPassedState(
+  block: Pick<TimeBlock, 'title' | 'date' | 'startMinute' | 'lengthMinutes' | 'status'>,
+  now: Date = new Date()
+): { passed: boolean; label: string } {
+  const label = blockLabel(block)
+  const passed = isBlockPassed(block, wallMoment(now))
+  return { passed, label: passed ? t('views:blockMoves.passedLabel', { label }) : label }
 }
 
 /**

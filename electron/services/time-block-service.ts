@@ -232,6 +232,31 @@ export class TimeBlockService {
     return current
   }
 
+  /**
+   * Removes several blocks in one transaction (undo of Fill my day, N3.4b);
+   * returns those removed. A block already gone is skipped.
+   */
+  removeMany(blockIds: unknown, projectId?: string): TimeBlock[] {
+    if (!Array.isArray(blockIds) || blockIds.length > MAX_BLOCKS_PER_TASK * 5)
+      throw new Refusal('Send a list of time block ids')
+    const removed: TimeBlock[] = []
+    this.deps.db.transaction(() => {
+      for (const blockId of blockIds) {
+        let block: TimeBlock
+        try {
+          block = this.get(blockId as string, projectId)
+        } catch {
+          continue
+        }
+        this.deps.db.prepare('DELETE FROM planning_time_blocks WHERE id = ?').run(block.id)
+        removed.push(block)
+      }
+    })()
+    for (const id of new Set(removed.map((block) => block.projectId)))
+      this.deps.planning.markChanged(id)
+    return removed
+  }
+
   /** Undo of Remove: the same block back, with its id. */
   restore(block: TimeBlock): TimeBlock {
     if (!block || typeof block !== 'object') throw new Refusal('Send a time block')

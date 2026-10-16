@@ -5,7 +5,8 @@ import { useProjectList } from '../../context/NexusContext'
 import { useTimer } from '../../time/TimerProvider'
 import { blockTimeRange } from '../../hooks/useTimeBlocks'
 import { Button, Popover, StatusBadge } from '../../ui'
-import { PanelRightOpen, Timer, Trash2 } from '../../ui/icons'
+import { CalendarClock, PanelRightOpen, Timer, Trash2 } from '../../ui/icons'
+import { isBlockPassed, wallMoment } from '@shared/planning/free-time'
 import './time-blocks.css'
 
 /**
@@ -18,17 +19,21 @@ export function BlockCard({
   anchor,
   onClose,
   onOpenTask,
-  onRemove
+  onRemove,
+  onMoveToFree
 }: {
   block: TimeBlock
   anchor: HTMLElement | null
   onClose: () => void
   onOpenTask: (block: TimeBlock) => void
   onRemove: (block: TimeBlock) => void
+  /** Move to the next free time (N3.4b), offered while the block is passed. */
+  onMoveToFree?: (block: TimeBlock) => void
 }) {
   const timer = useTimer()
   const project = useProjectList().find((candidate) => candidate.id === block.projectId)
   const running = timer.running?.workItemId === block.workItemId
+  const passed = isBlockPassed(block, wallMoment(new Date()))
   const day = formatIsoDate(block.date, { weekday: 'long', day: 'numeric', month: 'long' })
   return (
     <Popover
@@ -44,7 +49,21 @@ export function BlockCard({
       </p>
       {project && <p className="time-block-card__project">{project.name}</p>}
       <StatusBadge status={block.status} projectId={block.projectId} />
+      {passed && <p className="time-block-card__passed">{t('views:blockMoves.passed')}</p>}
       <div className="time-block-card__actions">
+        {passed && onMoveToFree && (
+          <Button
+            size="sm"
+            variant="primary"
+            icon={CalendarClock}
+            onClick={() => {
+              onClose()
+              onMoveToFree(block)
+            }}
+          >
+            {t('views:blockMoves.moveToFree')}
+          </Button>
+        )}
         <Button
           size="sm"
           icon={PanelRightOpen}

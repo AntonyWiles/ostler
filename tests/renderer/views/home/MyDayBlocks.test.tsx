@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MyDayTask, TimeBlock, TimeBlocksQuery } from '@shared/nexus-api'
 import { MyDaySection } from '@renderer/views/home/MyDaySection'
 import { ToastProvider } from '@renderer/ui'
@@ -38,6 +38,12 @@ const block = (id: string, workItemId: string, title: string, start: number, len
   }) satisfies TimeBlock
 
 describe("My day's time blocks (N3.4a)", () => {
+  // Before the first block starts, so none has passed (N3.4b).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 16, 8) })
+  })
+  afterEach(() => vi.useRealTimers())
+
   it("shows today's blocks in time order above the list, each opening its task, and each task's times", async () => {
     const getTimeBlocks = vi.fn(async (query: TimeBlocksQuery) => ({
       ok: true as const,

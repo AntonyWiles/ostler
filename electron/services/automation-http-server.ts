@@ -93,6 +93,8 @@ import {
 } from './find-replace-service'
 import { MyDayService, myDayPlacement } from './my-day-service'
 import { TimeBlockService } from './time-block-service'
+import { BlockMoveService } from './block-move-service'
+import { DEFAULT_WORKING_HOURS } from '@shared/planning/time-blocks'
 import { lastWeeklyReview } from './weekly-review-service'
 import {
   MATRIX_BOXES,
@@ -1075,6 +1077,25 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'Remove a time block of this project. The task does not change. Returns the removed block.',
     response: '{ ok: true, value: TimeBlock }'
+  },
+  {
+    method: 'POST',
+    path: '/time-blocks/:blockId/move-to-free',
+    description:
+      "Move a time block of this project to the next free time, as the block card's Move to the next free time does in the app: the first stretch from now (rounded up to the next quarter hour), within Working hours on Me's working days and not on a day off, at most 14 days ahead, that is as long as the block and not taken by another block (any project's) or a timed event of a shown outside calendar (all-day events take no time). The block keeps its length. With ?dryRun=1 nothing moves and to is where it would go. to is null when nothing is free in 14 days (then nothing moves). The answer gives block times only, never the events avoided. Nothing ever moves a block by itself.",
+    request: 'Query: dryRun?: 1',
+    response:
+      '{ ok: true, value: { moved: boolean, from: { date, startMinute, lengthMinutes }, to: { date, startMinute, lengthMinutes } | null, block: TimeBlock | null } }'
+  },
+  {
+    method: 'POST',
+    path: '/time-blocks/fill',
+    description:
+      "Fill my day for this project's My day entries on date (default the computer's local date), as the app's Fill my day does: the unfinished tasks in My day's order, each for its estimate in hours less what is already blocked for it that day (an hour with no hour estimate, or in a points project), placed into that day's free time from now (rounded up to the next quarter hour) or the start of Working hours. Free time is Working hours not taken by blocks (any project's) or timed events of shown outside calendars. A task that no free stretch holds whole is split into pieces of at least 30 minutes; one that cannot fit is in notPlaced. On a day off or a non-working day closed says why and nothing is placed. dryRun: true (or ?dryRun=1) returns the plan and makes nothing; otherwise the plan's blocks are made in one transaction (remove them with DELETE /time-blocks/:blockId). The answer gives block times only, never the events avoided.",
+    request: 'JSON body: { date?: "YYYY-MM-DD", dryRun?: boolean }',
+    response:
+      "{ ok: true, value: { placed: boolean, plan: { date, now: { date, minute }, closed: { kind: 'dayOff', name } | { kind: 'notWorking' } | null, pieces: Array<{ workItemId, projectId, title, date, startMinute, lengthMinutes, part, parts }>, notPlaced: Array<{ workItemId, projectId, title, minutes }>, alreadyBlocked: string[] }, blocks: TimeBlock[] } }",
+    exampleBody: { date: '2026-10-20', dryRun: true }
   },
   {
     method: 'GET',
@@ -2456,6 +2477,13 @@ export class AutomationHttpServer {
       if (resource === 'reviews' && id === 'last' && !action && req.method === 'GET') {
         if (!this.planning) throw new Error('Planning API unavailable')
         return respondJson(res, 200, { ok: true, value: lastWeeklyReview(this.planning.database) })
+      }
+      if (
+        resource === 'time-blocks' &&
+        req.method === 'POST' &&
+        ((id === 'fill' && !action) || (id && action === 'move-to-free'))
+      ) {
+        return this.handleBlockMoves(req, res, project, id!, action, body)
       }
       if (resource === 'time-blocks' && !action) {
         return this.handleTimeBlocks(req, res, project, id, body)
@@ -4772,6 +4800,67 @@ export class AutomationHttpServer {
       return respondJson(res, 200, { ok: true, value })
     }
     return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+  }
+
+  /**
+   * Blocks that move (N3.4b): the same `BlockMoveService` as the app's Move
+   * to the next free time and Fill my day, kept to this token's project.
+   * Results carry block times only, never the outside events avoided.
+   */
+  private handleBlockMoves(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    id: string,
+    action: string | undefined,
+    body: Record<string, unknown>
+  ): void {
+    if (!this.planning) throw new Error('Planning API unavailable')
+    const db = this.planning.database
+    const timeBlocks = new TimeBlockService({
+      db,
+      planning: this.planning,
+      getProjects: this.getProjects
+    })
+    const myDay = new MyDayService({ db, planning: this.planning, getProjects: this.getProjects })
+    const moves = new BlockMoveService({
+      db,
+      timeBlocks,
+      myDay,
+      getWorkingHours: () => this.getConfig?.().ui.workingHours ?? DEFAULT_WORKING_HOURS,
+      getMe: () => this.people?.service.getMe() ?? null,
+      getDaysOff: () => this.daysOff?.service.list() ?? [],
+      getEvents: (from, to) => this.calendars?.service.events({ from, to }) ?? []
+    })
+    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    const dryRun =
+      params.get('dryRun') === '1' || params.get('dryRun') === 'true' || body.dryRun === true
+    if (action === 'move-to-free') {
+      const plan = moves.planMoves([id], project.id)
+      const move = plan.moves[0]
+      if (dryRun || !move.to) {
+        return respondJson(res, 200, {
+          ok: true,
+          value: { moved: false, from: move.from, to: move.to, block: null }
+        })
+      }
+      const applied = moves.applyMoves(plan, project.id)
+      this.recordMutation(project, '/time-blocks/move-to-free', 'automation-api time block move')
+      return respondJson(res, 200, {
+        ok: true,
+        value: { moved: true, from: move.from, to: move.to, block: applied.blocks[0] }
+      })
+    }
+    const date = body.date === undefined ? todayIsoDate() : body.date
+    const plan = moves.planFill(date, project.id)
+    if (dryRun)
+      return respondJson(res, 200, { ok: true, value: { placed: false, plan, blocks: [] } })
+    const applied = moves.applyFill(plan, project.id)
+    this.recordMutation(project, '/time-blocks/fill', 'automation-api fill my day')
+    return respondJson(res, 200, {
+      ok: true,
+      value: { placed: applied.blocks.length > 0, plan, blocks: applied.blocks }
+    })
   }
 
   recordMutation(project: WatchedProject, route: string, summary: string): void {

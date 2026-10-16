@@ -20,7 +20,10 @@ import type {
   UpdatePlanningTaskTypeInput
 } from './task-type-types'
 import type {
+  BlockMovePlan,
   CreateTimeBlockInput,
+  FillDayPlan,
+  PlanApplyResult,
   TimeBlock,
   TimeBlocksQuery,
   UpdateTimeBlockInput
@@ -588,6 +591,11 @@ export const IPC_CHANNELS = {
   UPDATE_TIME_BLOCK: 'nexus:update-time-block',
   REMOVE_TIME_BLOCK: 'nexus:remove-time-block',
   RESTORE_TIME_BLOCK: 'nexus:restore-time-block',
+  REMOVE_TIME_BLOCKS: 'nexus:remove-time-blocks',
+  PREVIEW_BLOCK_MOVES: 'nexus:preview-block-moves',
+  APPLY_BLOCK_MOVES: 'nexus:apply-block-moves',
+  PREVIEW_FILL_DAY: 'nexus:preview-fill-day',
+  APPLY_FILL_DAY: 'nexus:apply-fill-day',
   PREVIEW_RESCHEDULE: 'nexus:preview-reschedule',
   APPLY_RESCHEDULE: 'nexus:apply-reschedule',
   PREVIEW_MOVE_DEPENDENTS: 'nexus:preview-move-dependents',
@@ -1550,6 +1558,16 @@ export interface NexusAPI {
   removeTimeBlock(blockId: string): Promise<Result<TimeBlock>>
   /** Undo of Remove: the same block back. */
   restoreTimeBlock(block: TimeBlock): Promise<Result<TimeBlock>>
+  /** Removes several blocks in one call (undo of Fill my day, N3.4b); returns those removed. */
+  removeTimeBlocks(blockIds: string[]): Promise<Result<TimeBlock[]>>
+  /** Where blocks would go at the next free time (N3.4b), changing nothing. */
+  previewBlockMoves(blockIds: string[]): Promise<Result<BlockMovePlan>>
+  /** Moves blocks as a preview showed; when time moved on, nothing moves and a new plan comes back. */
+  applyBlockMoves(plan: BlockMovePlan): Promise<Result<PlanApplyResult<BlockMovePlan>>>
+  /** Fill my day's preview (N3.4b): My day's unfinished tasks placed into the day's free time. */
+  previewFillDay(date: string): Promise<Result<FillDayPlan>>
+  /** Places them: the preview's blocks in one call; when time moved on, a new plan comes back. */
+  applyFillDay(plan: FillDayPlan): Promise<Result<PlanApplyResult<FillDayPlan>>>
   /** Reschedule (N1.3): the new dates for overdue tasks, changing nothing. */
   previewReschedule(query: RescheduleQuery): Promise<Result<ReschedulePlan>>
   /**

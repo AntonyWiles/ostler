@@ -46,3 +46,69 @@ export interface UpdateTimeBlockInput {
   startMinute?: number
   lengthMinutes?: number
 }
+
+// ─── Blocks that move (N3.4b, decision N28) ─────────────────────────────────
+
+/** A block's place: a local date, a start and a length, in minutes. */
+export interface BlockTime {
+  date: string
+  startMinute: number
+  lengthMinutes: number
+}
+
+/** The moment a plan was worked out from, as the person's wall clock read it. */
+export interface PlanMoment {
+  date: string
+  minute: number
+}
+
+/** One block's move to the next free time; `to` is null when none is free within 14 days. */
+export interface BlockMove {
+  blockId: string
+  projectId: string
+  workItemId: string
+  title: string
+  from: BlockTime
+  to: BlockTime | null
+}
+
+/** Where blocks would go, changing nothing. Only block times: never the events they avoid. */
+export interface BlockMovePlan {
+  now: PlanMoment
+  moves: BlockMove[]
+}
+
+/** A piece of a task placed by Fill my day. `parts` is 1 when the task is whole. */
+export interface FillDayPiece extends BlockTime {
+  projectId: string
+  workItemId: string
+  title: string
+  part: number
+  parts: number
+}
+
+/** Fill my day's preview: My day's unfinished tasks placed into the day's free time. */
+export interface FillDayPlan {
+  date: string
+  now: PlanMoment
+  /** Why nothing was placed: a day off (with its name) or not a working day. */
+  closed: { kind: 'dayOff'; name: string } | { kind: 'notWorking' } | null
+  pieces: FillDayPiece[]
+  notPlaced: { projectId: string; workItemId: string; title: string; minutes: number }[]
+  /** Tasks already blocked that day for all their estimate. */
+  alreadyBlocked: string[]
+}
+
+/**
+ * What applying a plan did. When time moved on since the preview (a time it
+ * showed has passed), nothing changes: `applied` is false and `plan` is the
+ * plan worked out again, to show before trying once more.
+ */
+export interface PlanApplyResult<TPlan> {
+  applied: boolean
+  /** The blocks as they are now: moved, or made. */
+  blocks: TimeBlock[]
+  /** For undo of moves: each moved block's place before. */
+  previous: (BlockTime & { blockId: string })[]
+  plan: TPlan | null
+}
