@@ -49,7 +49,7 @@ describe('parseLiveListBlock (N4.4c)', () => {
       return parsed.ok ? null : parsed.problem
     }
     expect(problem('filter: {not json')).toMatch(/not valid JSON/)
-    expect(problem('colour: red\nview: abc')).toMatch(/Line 1 is not one Nexus reads/)
+    expect(problem('colour: red\nview: abc')).toMatch(/Line 1 is not part of a live list/)
     expect(problem('view: abc\nview: def')).toMatch(/more than once/)
     expect(problem(`view: abc\n${filterLine(ACTIVE)}`)).toMatch(/not both/)
     expect(problem('title: Only a title')).toMatch(/Give a saved view/)

@@ -308,10 +308,10 @@
     "problems": {
       "notText": "The block is not text.",
       "tooLong": "The block is too long.",
-      "unknownLine": "Line {{line}} is not one Nexus reads. Use one of: {{keys}}, or start the line with # for a note.",
+      "unknownLine": "Line {{line}} is not part of a live list. Use one of: {{keys}}, or start the line with # for a note.",
       "twice": "\"{{key}}\" is given more than once.",
       "both": "Give a view or a filter, not both.",
-      "badView": "The view id is not one Nexus could have made.",
+      "badView": "The view id is not a saved view id.",
       "badJson": "The filter is not valid JSON on one line.",
       "neither": "Give a saved view (view: <id>) or a filter (filter: <JSON>).",
       "badTitle": "The title must be words, at most {{max}} characters.",
