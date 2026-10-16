@@ -47,7 +47,8 @@
     "archive": "Archive",
     "delete2": "Delete \"{{itemTitle}}\"?",
     "permanentlyRemovesItemRevisions": "This permanently removes the item, its revisions, its links and its stored files. Archive it instead to keep it.",
-    "deleteItem": "Delete item"
+    "deleteItem": "Delete item",
+    "moreActions": "More actions for {{itemTitle}}"
   },
   "libraryEditor": {
     "edit": "Edit {{itemTitle}}",

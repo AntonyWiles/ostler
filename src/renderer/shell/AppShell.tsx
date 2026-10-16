@@ -19,6 +19,7 @@ import {
 } from '../navigation/paths'
 import { isProjectViewId } from '../navigation/registry'
 import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddProvider'
+import { PinsProvider } from '../pins/PinsProvider'
 import { AskNexusProvider } from '../components/ask-nexus/AskNexusProvider'
 import { useShortcuts } from '../navigation/shortcuts'
 import { readLastProject } from '../navigation/last-view'
@@ -78,7 +79,9 @@ export function AppShell() {
         <AskNexusProvider>
           <HelpProvider>
             <TimerProvider>
-              <Shell />
+              <PinsProvider>
+                <Shell />
+              </PinsProvider>
             </TimerProvider>
           </HelpProvider>
         </AskNexusProvider>

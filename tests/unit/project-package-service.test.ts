@@ -1333,3 +1333,56 @@ describe('links in texts (N4.4a)', () => {
     expect(file.linkIds).toBeUndefined()
   })
 })
+
+describe('pins in the project file (N5.2a)', () => {
+  it('carries the Overview shortcuts to the new project, and never the sidebar pins', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const hall = planning.listWorkItems(project.id).find((task) => task.title === 'Book the hall')!
+    const milestone = planning.listMilestones(project.id).find((m) => m.name === 'Party day')!
+    const note = library.listItems(project.id)[0]
+    planning.pins.create({ place: 'overview', kind: 'milestone', targetId: milestone.id })
+    planning.pins.create({ place: 'overview', kind: 'library', targetId: note.id })
+    planning.pins.create({
+      place: 'overview',
+      kind: 'project-view',
+      targetId: 'board',
+      projectId: project.id
+    })
+    planning.pins.create({ place: 'sidebar', kind: 'task', targetId: hall.id })
+
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.pins!.map((pin) => pin.kind)).toEqual(['milestone', 'library', 'project-view'])
+    expect(validateProjectPackage(JSON.parse(JSON.stringify(file))).ok).toBe(true)
+
+    const { project: copy } = await service.createProjectFromPackage(file, {}, TODAY)
+    const shortcuts = planning.pins.list({ place: 'overview', projectId: copy.id })
+    expect(shortcuts.map((pin) => [pin.kind, pin.title ?? pin.targetId, pin.exists])).toEqual([
+      ['milestone', 'Party day', true],
+      ['library', note.title, true],
+      ['project-view', 'board', true]
+    ])
+    expect(planning.pins.list({ place: 'sidebar', projectId: copy.id })).toEqual([])
+  })
+
+  it('leaves pins out when there are none, and drops malformed ones', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.pins).toBeUndefined()
+    const checked = validateProjectPackage({
+      ...JSON.parse(JSON.stringify(file)),
+      pins: [
+        { kind: 'task', index: 9999 },
+        { kind: 'toString', index: 0 },
+        { kind: 'project-view', viewId: 'Not a view' },
+        { kind: 'task', index: 0 }
+      ]
+    })
+    expect(checked.ok && checked.value.pins).toEqual([{ kind: 'task', index: 0 }])
+  })
+})

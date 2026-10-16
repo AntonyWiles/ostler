@@ -29,6 +29,7 @@ const EXPECTED_TABLES = [
   'outside_calendar_events',
   'outside_calendars',
   'people',
+  'pins',
   'planning_blockers',
   'planning_checklist_checks',
   'planning_checklist_details',

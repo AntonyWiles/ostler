@@ -155,7 +155,10 @@ export {
   Lightbulb,
   ListPlus,
   Sunrise,
-  Presentation
+  Presentation,
+  /** Pins and shortcuts (N5.2a). */
+  Pin,
+  PinOff
 } from 'lucide-react'
 /** The task type icons (N2.7a) not used elsewhere; see task-type-icons.ts. */
 export { Calendar, Flame, Lock, PenTool, Phone, Shield, Terminal, TestTube } from 'lucide-react'

@@ -354,7 +354,26 @@ export interface ProjectPackage {
    * texts at the new items. Left out when no text holds a link.
    */
   linkIds?: PackageLinkIds
+  /**
+   * The Overview's shortcuts (N5.2a), in order: they are the project's.
+   * Sidebar pins are the person's and never travel. Left out when none.
+   */
+  pins?: PackagePin[]
 }
+
+/** The pin kinds a project file carries: saved views do not travel, so neither do their pins. */
+export type PackagePinKind = 'task' | 'milestone' | 'decision' | 'library' | 'project-view'
+
+/**
+ * An Overview shortcut in the file: an item by its place in the package's own
+ * list (`tasks`, `milestones`, `decisions`, `library`), or a project view by id.
+ */
+export type PackagePin =
+  | { kind: Exclude<PackagePinKind, 'project-view'>; index: number }
+  | { kind: 'project-view'; viewId: string }
+
+/** At most this many shortcuts travel; more than anyone keeps. */
+const MAX_PACKAGE_PINS = 200
 
 /**
  * Links in texts travel as written, with the exporting project's ids. These
@@ -1189,7 +1208,8 @@ function parsePackage(json: unknown): ProjectPackage {
       'columns',
       'library',
       'taskTemplates',
-      'linkIds'
+      'linkIds',
+      'pins'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1368,6 +1388,12 @@ function parsePackage(json: unknown): ProjectPackage {
     decisions: decisions.length,
     library: library.length
   })
+  const pins = parsePins(root.pins, {
+    task: tasks.length,
+    milestone: milestones.length,
+    decision: decisions.length,
+    library: library.length
+  })
   const templateNames = new Set<string>()
   taskTemplates.forEach((template, i) => {
     const path = `taskTemplates[${i}]`
@@ -1411,8 +1437,42 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(columns ? { columns } : {}),
     library,
     ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
-    ...(linkIds ? { linkIds } : {})
+    ...(linkIds ? { linkIds } : {}),
+    ...(pins.length > 0 ? { pins } : {})
   }
+}
+
+/**
+ * The Overview's shortcuts (N5.2a). Pointers only, so a malformed entry, or one
+ * whose item is not in the file, is dropped rather than refusing the file.
+ */
+function parsePins(
+  value: unknown,
+  lengths: Record<Exclude<PackagePinKind, 'project-view'>, number>
+): PackagePin[] {
+  if (!Array.isArray(value)) return []
+  const pins: PackagePin[] = []
+  for (const entry of value.slice(0, MAX_PACKAGE_PINS)) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
+    const input = entry as Record<string, unknown>
+    if (input.kind === 'project-view') {
+      if (typeof input.viewId === 'string' && /^[a-z][a-z-]{1,39}$/.test(input.viewId))
+        pins.push({ kind: 'project-view', viewId: input.viewId })
+      continue
+    }
+    const kind = input.kind as Exclude<PackagePinKind, 'project-view'>
+    if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(lengths, kind)) continue
+    const index = input.index
+    if (
+      typeof index !== 'number' ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= lengths[kind]
+    )
+      continue
+    pins.push({ kind, index })
+  }
+  return pins
 }
 
 /**

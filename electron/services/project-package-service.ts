@@ -19,7 +19,8 @@ import type {
   PlanningFieldValue,
   PlanningFieldValues,
   PlanningFieldValuesInput,
-  TaskTemplateBody
+  TaskTemplateBody,
+  PinKind
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { MAX_GITHUB_LINKS_PER_TASK } from '@shared/nexus-api'
@@ -37,6 +38,7 @@ import {
   type PackageDate,
   type PackageLibraryItem,
   type PackageLinkIds,
+  type PackagePin,
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
@@ -606,6 +608,24 @@ export class ProjectPackageService {
         }
       })
     }
+    // The Overview's shortcuts (N5.2a), pointed at the new items. Documents and
+    // images are added later by the file importer, so their shortcuts stay behind.
+    if (pkg.pins) {
+      const made: Record<string, (string | null | undefined)[]> = {
+        task: pkg.tasks.map((task) => taskIds.get(task.ref)),
+        milestone: pkg.milestones.map((milestone) => milestoneIds.get(milestone.ref)),
+        decision: decisionIds,
+        library: libraryIds
+      }
+      planning.pins.importOverviewPins(
+        projectId,
+        pkg.pins.flatMap((pin): { kind: PinKind; targetId: string }[] => {
+          if (pin.kind === 'project-view') return [{ kind: pin.kind, targetId: pin.viewId }]
+          const targetId = made[pin.kind][pin.index]
+          return targetId ? [{ kind: pin.kind, targetId }] : []
+        })
+      )
+    }
     if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
     return people.created
   }
@@ -1091,20 +1111,38 @@ export class ProjectPackageService {
       ...decisions.flatMap((d) => [d.context, d.decision, d.alternatives, d.consequences]),
       ...library.flatMap((item) => [item.summary, item.body])
     ].some((text) => text.includes(scheme))
+    const milestoneIdList = include.milestones
+      ? planning
+          .listMilestones(projectId)
+          .sort(byOrder(idsInOrder('planning_milestones')))
+          .map((milestone) => milestone.id)
+      : []
     const linkIds: PackageLinkIds | null = linked
       ? {
           projectId,
           tasks: items.map((item) => item.id),
-          milestones: include.milestones
-            ? planning
-                .listMilestones(projectId)
-                .sort(byOrder(idsInOrder('planning_milestones')))
-                .map((milestone) => milestone.id)
-            : [],
+          milestones: milestoneIdList,
           decisions: decisionRecords.map((decision) => decision.id),
           library: libraryItemIds
         }
       : null
+
+    // The Overview's shortcuts (N5.2a), by their items' places in this file.
+    // Sidebar pins are the person's, and saved views do not travel.
+    const placeOf: Record<string, string[]> = {
+      task: items.map((item) => item.id),
+      milestone: milestoneIdList,
+      decision: decisionRecords.map((decision) => decision.id),
+      library: libraryItemIds
+    }
+    const pins: PackagePin[] = planning.pins
+      .overviewPins(projectId)
+      .flatMap((pin): PackagePin[] => {
+        if (pin.kind === 'project-view') return [{ kind: 'project-view', viewId: pin.targetId }]
+        if (pin.kind === 'saved-view') return []
+        const index = placeOf[pin.kind].indexOf(pin.targetId)
+        return index === -1 ? [] : [{ kind: pin.kind, index }]
+      })
 
     const pkg: ProjectPackage = {
       format: PROJECT_PACKAGE_FORMAT,
@@ -1135,7 +1173,8 @@ export class ProjectPackageService {
       ...(hasColumns ? { columns } : {}),
       library,
       ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
-      ...(linkIds ? { linkIds } : {})
+      ...(linkIds ? { linkIds } : {}),
+      ...(pins.length > 0 ? { pins } : {})
     }
     return { pkg, files }
   }

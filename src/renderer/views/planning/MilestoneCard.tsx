@@ -40,6 +40,7 @@ import './MilestoneCard.css'
 import { t } from '@shared/i18n'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { HEALTH_TONE } from '@shared/planning/health'
+import { pinEntries, usePins } from '../../pins/PinsProvider'
 
 export const MILESTONE_STATUS_OPTIONS: { value: PlanningMilestoneStatus; label: string }[] = [
   {
@@ -256,6 +257,7 @@ export function MilestoneCard({
       (updatedAt) => updatedAt > Date.parse(advisory.generatedAt)
     )
   const done = progress.byStatus.done.length
+  const pins = usePins()
 
   return (
     <Card as="article" className="milestone-card" aria-label={milestone.name}>
@@ -279,7 +281,14 @@ export function MilestoneCard({
               icon: Trash2,
               tone: 'danger',
               onSelect: onDelete
-            }
+            },
+            // Pins (N5.2a).
+            ...pinEntries(pins, {
+              kind: 'milestone',
+              targetId: milestone.id,
+              projectId: milestone.projectId,
+              title: milestone.name
+            })
           ]}
           renderTrigger={(trigger) => (
             <IconButton

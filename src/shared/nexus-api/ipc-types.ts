@@ -307,6 +307,7 @@ import type {
 } from './search-types'
 import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from './item-link-types'
 import type { LiveListResult } from '../live-list'
+import type { CreatePinInput, ListPinsQuery, MovePinInput, Pin, PinView } from './pin-types'
 import type {
   EventQuery,
   EventStats,
@@ -653,6 +654,11 @@ export const IPC_CHANNELS = {
   RESTORE_SAVED_VIEW: 'nexus:restore-saved-view',
   GET_DEFAULT_SAVED_VIEW: 'nexus:get-default-saved-view',
   SET_DEFAULT_SAVED_VIEW: 'nexus:set-default-saved-view',
+  LIST_PINS: 'nexus:list-pins',
+  CREATE_PIN: 'nexus:create-pin',
+  DELETE_PIN: 'nexus:delete-pin',
+  RESTORE_PIN: 'nexus:restore-pin',
+  MOVE_PIN: 'nexus:move-pin',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   QUEUE_PLANNING_WORK_ITEMS: 'nexus:queue-planning-work-items',
   COPY_PLANNING_AGENT_HANDOFF: 'nexus:copy-planning-agent-handoff',
@@ -1736,6 +1742,14 @@ export interface NexusAPI {
     viewType: SavedViewType,
     config: SavedViewConfig
   ): Promise<Result<SavedView>>
+  /** The sidebar's pins, or a project's Overview's, in order, with current titles (N5.2a). */
+  listPins(query: ListPinsQuery): Promise<Result<PinView[]>>
+  /** Pins an item; pinning one already pinned there returns that pin. */
+  createPin(input: CreatePinInput): Promise<Result<PinView>>
+  /** Unpins; returns the pin for undo (`restorePin`). The item is not touched. */
+  deletePin(pinId: string): Promise<Result<Pin>>
+  restorePin(pin: Pin): Promise<Result<PinView>>
+  movePin(pinId: string, input: MovePinInput): Promise<Result<PinView>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { TaskView } from '../../hooks/useTaskFilters'
 import { Button, Dialog, InlineAlert, Menu, TextField, type MenuEntry } from '../../ui'
 import { Check, Layers, Pencil, Plus, RefreshCw, Trash2 } from '../../ui/icons'
+import { pinEntries, usePins } from '../../pins/PinsProvider'
 import { t } from '@shared/i18n'
 
 /**
@@ -15,6 +16,7 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const active = view.activeView
+  const pins = usePins()
 
   const run = async (action: () => Promise<void>) => {
     setError(null)
@@ -86,7 +88,16 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
       icon: Check,
       hint: t('tasks:viewsMenu.openViewWhatShowing'),
       onSelect: () => void run(view.setAsDefault)
-    }
+    },
+    // Pins (N5.2a): the saved view on show.
+    ...(active?.projectId
+      ? pinEntries(pins, {
+          kind: 'saved-view',
+          targetId: active.id,
+          projectId: active.projectId,
+          title: active.name
+        })
+      : [])
   ]
 
   const label = active ? active.name : t('tasks:viewsMenu.defaultView')

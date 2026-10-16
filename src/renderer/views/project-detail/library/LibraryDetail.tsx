@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react'
 import { Markdown } from '../../../ui/Markdown'
 import { LinkedFrom } from '../../../components/LinkedFrom'
+import { usePins } from '../../../pins/PinsProvider'
 import type {
   LibraryAiAccess,
   LibraryItem,
@@ -14,6 +15,7 @@ import {
   Button,
   Checkbox,
   Chip,
+  Menu,
   SegmentedControl,
   Skeleton,
   TextArea,
@@ -70,6 +72,7 @@ export function LibraryDetail({
   const [sourceOf, setSourceOf] = useState<LibraryItemSourceLink[]>([])
   const [attachedTo, setAttachedTo] = useState<LibraryItemAttachmentLink[]>([])
   const confirm = useConfirm()
+  const pins = usePins()
   const [busy, setBusy] = useState(false)
   const [lineTasks, setLineTasks] = useState<MakeLineTasksRequest | null>(null)
   const canMakeTasks = isWrittenKind(item.kind) && !item.archivedAt
@@ -438,6 +441,20 @@ export function LibraryDetail({
         >
           {t('library:libraryDetail.delete')}
         </Button>
+        {pins.available && (
+          <Menu
+            label={t('library:libraryDetail.moreActions', { itemTitle: item.title })}
+            placement="bottom-end"
+            items={() =>
+              pins.menuItems({
+                kind: 'library',
+                targetId: item.id,
+                projectId: item.projectId,
+                title: item.title
+              })
+            }
+          />
+        )}
       </div>
     </aside>
   )

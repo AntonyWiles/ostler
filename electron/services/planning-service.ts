@@ -88,6 +88,7 @@ import { PlanningReminders, type ReminderSettings } from './planning-reminders'
 import { SearchService } from './search-service'
 import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
+import { PinService } from './pin-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
@@ -311,6 +312,8 @@ export class PlanningService {
   readonly search: SearchService
   /** Saved views (P5.7), on the same connection. */
   readonly views: SavedViewsService
+  /** Pins (N5.2a): the sidebar's and each Overview's shortcuts, on the same connection. */
+  readonly pins: PinService
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -407,6 +410,7 @@ export class PlanningService {
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)
+    this.pins = new PinService(this.db, getProjectIds, (projectId) => this.changed(projectId))
   }
 
   /** The open database, for the read-only cross-project queries (Home, Inbox). */

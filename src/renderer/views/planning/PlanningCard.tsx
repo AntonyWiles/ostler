@@ -50,6 +50,7 @@ import { hiddenReason } from '@shared/planning/show-from'
 import { checklistDateLabel, nextDatedChecklistItem } from '@shared/planning/checklist-details'
 import { formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { formatDateTime, formatList } from '@shared/format'
+import { pinEntries, usePins } from '../../pins/PinsProvider'
 
 const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
   queued: {
@@ -143,7 +144,16 @@ export function PlanningCard({
   const nextItem = nextDatedChecklistItem(item)
   const checklistDone = item.checkedCriteria.length
   // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
-  const menuItems = () => taskMenuItems(item, ws, features, timer)
+  const pins = usePins()
+  const menuItems = () => [
+    ...taskMenuItems(item, ws, features, timer),
+    ...pinEntries(pins, {
+      kind: 'task',
+      targetId: item.id,
+      projectId: item.projectId,
+      title: item.title
+    })
+  ]
 
   // Agent facts, read only while agents are on.
   const pill = features.agents ? ws.agentPillOf(item) : null

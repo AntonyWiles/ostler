@@ -914,6 +914,39 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response: '{ ok: true, value: SavedView } (what was deleted)'
   },
   {
+    method: 'GET',
+    path: '/pins',
+    description:
+      "List this project's pins (N5.2a): its Overview's shortcuts (place: overview) and the person's sidebar pins that point at this project's items (place: sidebar), each in its own order. A pin is a pointer: title is the target's current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view's title is null (the app names it from targetId).",
+    response:
+      '{ ok: true, value: { overview: PinView[], sidebar: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, exists, title, archived, status?, libraryKind?, url?, viewType? })'
+  },
+  {
+    method: 'POST',
+    path: '/pins',
+    description:
+      "Pin one of this project's items, as Pin to sidebar and Pin to Overview do in the app. kind is task, milestone, decision, library (a Library item), saved-view or project-view (targetId is the view's id: overview, board, list, calendar, timeline, milestones, library, decisions…). Pinning what is already pinned in that place returns the pin that is there. The sidebar holds at most 20 pins; a 21st is refused. New pins go at the end.",
+    request:
+      'JSON body: { place: "sidebar" | "overview", kind: "task" | "milestone" | "decision" | "library" | "saved-view" | "project-view", targetId: string }',
+    response: '{ ok: true, value: PinView }',
+    exampleBody: { place: 'overview', kind: 'library', targetId: '<library-item-id>' }
+  },
+  {
+    method: 'DELETE',
+    path: '/pins/:pinId',
+    description: 'Unpin. The item the pin pointed at is not changed.',
+    response: '{ ok: true, value: Pin } (what was unpinned)'
+  },
+  {
+    method: 'POST',
+    path: '/pins/:pinId/move',
+    description:
+      "Move a pin before or after another pin of the same place (the sidebar, or this project's Overview). With neither, it moves to the end.",
+    request: 'JSON body: { beforeId?: string, afterId?: string } (not both)',
+    response: '{ ok: true, value: PinView }',
+    exampleBody: { beforeId: '<pin-id>' }
+  },
+  {
     method: 'POST',
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
@@ -2889,6 +2922,9 @@ export class AutomationHttpServer {
       if (resource === 'search' || resource === 'views') {
         return this.handleSearchAndViews(req, res, project, parts, body)
       }
+      if (resource === 'pins') {
+        return this.handlePins(req, res, project, parts, body)
+      }
       if (resource === 'time-entries' || resource === 'timer') {
         return this.handleTime(req, res, project, parts, body)
       }
@@ -3676,6 +3712,66 @@ export class AutomationHttpServer {
       value = views.delete(id)
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} saved view`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * Pins (N5.2a): this project's overview pins and the sidebar pins that point
+   * at its items, through the same service the app uses.
+   */
+  private handlePins(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const pins = this.planning!.pins
+    const [, , , id, action] = parts
+    if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const ownPin = (pinId: string) => {
+      const pin = pins.get(pinId)
+      if (pin.projectId !== project.id) throw new Refusal('Pin not found')
+      return pin
+    }
+    if (req.method === 'GET' && !id) {
+      return respondJson(res, 200, {
+        ok: true,
+        value: {
+          overview: pins.list({ place: 'overview', projectId: project.id }),
+          sidebar: pins.list({ place: 'sidebar', projectId: project.id })
+        }
+      })
+    }
+    let value: unknown
+    if (req.method === 'POST' && !id) {
+      const { place, kind, targetId } = body
+      value = pins.create({
+        place: place as never,
+        kind: kind as never,
+        targetId: targetId as never,
+        projectId: project.id
+      })
+    } else if (req.method === 'DELETE' && id && !action) {
+      ownPin(id)
+      value = pins.delete(id)
+    } else if (req.method === 'POST' && id && action === 'move') {
+      ownPin(id)
+      const { beforeId, afterId } = body
+      for (const [name, field] of [
+        ['beforeId', beforeId],
+        ['afterId', afterId]
+      ] as const) {
+        if (field !== undefined && typeof field !== 'string')
+          throw new Refusal(`${name} must be a pin id`)
+      }
+      value = pins.move(id, {
+        beforeId: beforeId as string | undefined,
+        afterId: afterId as string | undefined
+      })
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} pin`)
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }

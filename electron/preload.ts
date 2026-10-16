@@ -584,6 +584,11 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_DEFAULT_SAVED_VIEW, projectId, viewType),
   setDefaultSavedView: (projectId, viewType, config) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_DEFAULT_SAVED_VIEW, projectId, viewType, config),
+  listPins: (query) => ipcRenderer.invoke(IPC_CHANNELS.LIST_PINS, query),
+  createPin: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PIN, input),
+  deletePin: (pinId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_PIN, pinId),
+  restorePin: (pin) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PIN, pin),
+  movePin: (pinId, input) => ipcRenderer.invoke(IPC_CHANNELS.MOVE_PIN, pinId, input),
   queuePlanningWorkItem: (projectId, workItemId, runChoice) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId, runChoice),
   queuePlanningWorkItems: (projectId, workItemIds) =>

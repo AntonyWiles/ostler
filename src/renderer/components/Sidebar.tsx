@@ -27,6 +27,7 @@ import { useProjectActions } from './ProjectActions'
 import { HelpMenu } from './help/HelpMenu'
 import { dropProject, moveProject } from './sidebar-order'
 import { ProjectMark } from './ProjectMark'
+import { PinnedSection } from '../pins/PinnedSection'
 import { useAreaActions } from './areas/useAreaActions'
 import { groupProjectsByArea, type ProjectArea, type ProjectAreaGroup } from '@shared/project-areas'
 import {
@@ -67,7 +68,7 @@ interface SidebarProps {
 
 /**
  * The app's sidebar: Home
- * and Inbox, the Projects list, then Agents and Settings, all from the view
+ * and Inbox, the Pinned section (N5.2a) when something is pinned, the Projects list, then Agents and Settings, all from the view
  * registry. Projects reorder by dragging or Alt+↑/↓, saved as the order of
  * `config.projects`; right-click (or Shift+F10) opens their actions. With
  * areas (N5.1) the projects group under headings that fold, in the one
@@ -183,6 +184,8 @@ export function Sidebar({
       <nav className="nexus-sidebar-nav" aria-label={t('navigation:sidebar.main')}>
         {views.filter((view) => view.order < SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
       </nav>
+
+      <PinnedSection projects={projects} collapsed={collapsed} />
 
       <ProjectList
         projects={projects}
