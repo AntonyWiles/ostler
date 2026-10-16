@@ -332,7 +332,7 @@ describe('ExecutionQueueSection run models (D42)', () => {
     expect(screen.getByText('Model: claude-opus-5-5 (project default)')).toBeTruthy()
   })
 
-  it('says an external agent chooses its own model, and names what an embedded run used', async () => {
+  it('says an external agent runs on the model set in that agent, and names what an embedded run used', async () => {
     const external = { ...session('s1', 'Connected agent'), provenance: 'external' as const }
     const embedded = {
       ...session('s2', 'Built-in agent'),
@@ -346,7 +346,7 @@ describe('ExecutionQueueSection run models (D42)', () => {
       ],
       [{ ...external, taskId: 't1' } as HarnessSession, embedded]
     )
-    expect(await screen.findByText('Model: chosen by the agent')).toBeTruthy()
+    expect(await screen.findByText('Model: set in the connected agent')).toBeTruthy()
     expect(screen.getByText('Model: claude-haiku-5-5')).toBeTruthy()
   })
 })
