@@ -199,7 +199,9 @@ describe('time blocks in the Calendar (N3.4a)', () => {
   it('shows blocks at their times, named with their time, and moves one by dragging', async () => {
     const { updateTimeBlock } = setup([block('b1')])
     await openWeek()
-    const button = await screen.findByRole('button', { name: 'Write the proposal, 09:00 to 10:30' })
+    const button = await screen.findByRole('button', {
+      name: 'Write the proposal, 09:00 to 10:30, passed'
+    })
     const item = button.closest<HTMLElement>('[data-block-id]')!
     expect(item.closest('[data-hours-date]')).toHaveAttribute('data-hours-date', '2026-10-08')
     const data = transfer({ 'application/x-nexus-time-block': 'b1' })
@@ -265,11 +267,13 @@ describe('time blocks in the Calendar (N3.4a)', () => {
 
   it("shows a task's blocks as times beside it in Month and Agenda", async () => {
     setup([block('b1')])
-    const chip = await screen.findByRole('button', { name: 'Write the proposal, 09:00 to 10:30' })
+    const chip = await screen.findByRole('button', {
+      name: 'Write the proposal, 09:00 to 10:30, passed'
+    })
     expect(chip.textContent).toBe('09:00Write the proposal')
     act(() => screen.getByRole('radio', { name: 'Agenda' }).click())
     expect(
-      await screen.findByRole('button', { name: 'Write the proposal, 09:00 to 10:30' })
+      await screen.findByRole('button', { name: 'Write the proposal, 09:00 to 10:30, passed' })
     ).toBeInTheDocument()
   })
 })

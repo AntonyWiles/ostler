@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type {
   CalendarOccurrence,
+  FillDayPiece,
   PlanningMilestone,
   PlanningWorkItem,
   TimeBlock
@@ -16,8 +17,9 @@ import type {
 import { clockTime, workingMinutes } from '@shared/planning/time-blocks'
 import { dayOffOn } from '@shared/planning/working-days'
 import { useConfig } from '../../../hooks/useConfig'
-import { blockLabel, useTimeBlockActions, useTimeBlocks } from '../../../hooks/useTimeBlocks'
+import { blockPassedState, useTimeBlockActions, useTimeBlocks } from '../../../hooks/useTimeBlocks'
 import { BlockCard } from '../../../components/time-blocks/BlockCard'
+import { FillDayButton, useBlockMoveActions } from '../../../components/time-blocks/BlockMoves'
 import { WeekHours } from './WeekHours'
 import {
   compareIsoDates,
@@ -245,6 +247,9 @@ export function CalendarView({
     enabled: settings.mode !== 'year'
   })
   const blockActions = useTimeBlockActions(timeBlocks.reload)
+  // Blocks that move (N3.4b): Fill my day's preview drawn on the hours.
+  const moveActions = useBlockMoveActions(timeBlocks.reload)
+  const [ghosts, setGhosts] = useState<readonly FillDayPiece[]>([])
   const [openBlock, setOpenBlock] = useState<{ block: TimeBlock; anchor: HTMLElement } | null>(null)
   /** The block to focus after a keyboard move or resize, and the day it is going to. */
   const [refocusBlock, setRefocusBlock] = useState<{ id: string; date: string } | null>(null)
@@ -299,20 +304,23 @@ export function CalendarView({
   )
 
   /** A block in Month and Agenda: its time, then its task ("09:00 Write the proposal"). */
-  const renderBlockChip = (block: TimeBlock, tabbable: boolean) => (
-    <button
-      type="button"
-      tabIndex={tabbable ? 0 : -1}
-      className="time-block-chip"
-      aria-label={blockLabel(block)}
-      aria-haspopup="dialog"
-      title={blockLabel(block)}
-      onClick={(event) => setOpenBlock({ block, anchor: event.currentTarget })}
-    >
-      <span className="time-block-times">{clockTime(block.startMinute)}</span>
-      <span className="time-block-chip__title">{block.title}</span>
-    </button>
-  )
+  const renderBlockChip = (block: TimeBlock, tabbable: boolean) => {
+    const state = blockPassedState(block)
+    return (
+      <button
+        type="button"
+        tabIndex={tabbable ? 0 : -1}
+        className={state.passed ? 'time-block-chip is-passed' : 'time-block-chip'}
+        aria-label={state.label}
+        aria-haspopup="dialog"
+        title={state.label}
+        onClick={(event) => setOpenBlock({ block, anchor: event.currentTarget })}
+      >
+        <span className="time-block-times">{clockTime(block.startMinute)}</span>
+        <span className="time-block-chip__title">{block.title}</span>
+      </button>
+    )
+  }
 
   /** The note a date field shows for a day off (N3.2), for a block's toast; it never blocks. */
   const dayOffNote = (date: string, item: PlanningWorkItem | undefined): string | undefined => {
@@ -629,6 +637,7 @@ export function CalendarView({
             void blockActions.update(block, { lengthMinutes })
           }}
           onOpenBlock={(block, anchor) => setOpenBlock({ block, anchor })}
+          ghosts={ghosts}
         />
       </>
     ) : (
@@ -723,6 +732,14 @@ export function CalendarView({
                   onSelect: () => void printMyWeek('pdf')
                 }
               ]}
+            />
+          )}
+          {week && calendarWeeks(focusedDate, 'week', localeWeekStart())[0].includes(today) && (
+            <FillDayButton
+              date={today}
+              variant="ghost"
+              onChanged={timeBlocks.reload}
+              onPreview={setGhosts}
             />
           )}
           {toolbarEnd}
@@ -848,6 +865,7 @@ export function CalendarView({
             if (item) ws.openWorkItem(item)
           }}
           onRemove={(block) => void blockActions.remove(block)}
+          onMoveToFree={(block) => void moveActions.moveOne(block)}
         />
       )}
       {adding && quickAddAnchor && (

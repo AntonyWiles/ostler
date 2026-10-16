@@ -92,6 +92,8 @@ describe('blocks that move routes (N3.4b)', () => {
     })
   }
 
+  // The answers are read loosely here; the routes' shapes are in HELP_ROUTES.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function read(response: Response): Promise<{ text: string; value: any }> {
     const text = await response.text()
     const body = JSON.parse(text) as { ok: boolean; value: unknown; error?: string }

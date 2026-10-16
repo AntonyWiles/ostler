@@ -10,7 +10,14 @@ import { Checkbox, IconButton, relativeDateText, useToast } from '../../ui'
 import { GripVertical, X } from '../../ui/icons'
 import { estimateText } from './my-day-text'
 import { clockTime } from '@shared/planning/time-blocks'
-import { blockLabel, blockTimeRange, lengthText, useTimeBlocks } from '../../hooks/useTimeBlocks'
+import {
+  blockPassedState,
+  blockTimeRange,
+  lengthText,
+  useTimeBlocks
+} from '../../hooks/useTimeBlocks'
+import { FillDayButton, PassedBlocks } from '../../components/time-blocks/BlockMoves'
+import { shiftIsoDate } from '@shared/dates'
 import '../../components/time-blocks/time-blocks.css'
 
 /**
@@ -35,7 +42,23 @@ export function MyDaySection({
   useEffect(() => setOrder(tasks), [tasks])
 
   // Blocking time never adds a task to My day; a task in it shows its block times.
-  const { blocks } = useTimeBlocks(today, today)
+  const { blocks, reload: reloadBlocks } = useTimeBlocks(today, today)
+  // Blocks that move (N3.4b): blocks of the last week that passed with their tasks open.
+  const recent = useTimeBlocks(shiftIsoDate(today, -7), today)
+  const passed = recent.blocks.filter((block) => blockPassedState(block).passed)
+  const blocksChanged = () => {
+    reloadBlocks()
+    recent.reload()
+    onChanged()
+  }
+  const unfinished = order.some((task) => task.status !== 'done')
+  const moves =
+    passed.length > 0 || unfinished ? (
+      <div className="block-moves-line">
+        <PassedBlocks blocks={passed} onChanged={blocksChanged} />
+        {unfinished && <FillDayButton date={today} onChanged={blocksChanged} />}
+      </div>
+    ) : null
   const timesOf = (taskId: string): string =>
     blocks
       .filter((block) => block.workItemId === taskId)
@@ -95,25 +118,29 @@ export function MyDaySection({
   const blockList =
     blocks.length > 0 ? (
       <ul className="time-block-list nexus-my-day__blocks" aria-label={t('views:timeBlocks.today')}>
-        {blocks.map((block) => (
-          <li key={block.id}>
-            <Link
-              className="time-block-chip"
-              to={taskPath(block.projectId, block.workItemId)}
-              aria-label={`${blockLabel(block)}, ${lengthText(block.lengthMinutes)}`}
-            >
-              <span className="time-block-times">{clockTime(block.startMinute)}</span>
-              <span className="time-block-times">{lengthText(block.lengthMinutes)}</span>
-              <span className="time-block-chip__title">{block.title}</span>
-            </Link>
-          </li>
-        ))}
+        {blocks.map((block) => {
+          const state = blockPassedState(block)
+          return (
+            <li key={block.id}>
+              <Link
+                className={state.passed ? 'time-block-chip is-passed' : 'time-block-chip'}
+                to={taskPath(block.projectId, block.workItemId)}
+                aria-label={`${state.label}, ${lengthText(block.lengthMinutes)}`}
+              >
+                <span className="time-block-times">{clockTime(block.startMinute)}</span>
+                <span className="time-block-times">{lengthText(block.lengthMinutes)}</span>
+                <span className="time-block-chip__title">{block.title}</span>
+              </Link>
+            </li>
+          )
+        })}
       </ul>
     ) : null
 
   if (order.length === 0)
     return (
       <>
+        {moves}
         {blockList}
         <p className="nexus-home-quiet">{t('views:myDay.empty')}</p>
       </>
@@ -121,6 +148,7 @@ export function MyDaySection({
 
   return (
     <>
+      {moves}
       {blockList}
       <ul className="nexus-home-tasks nexus-my-day" aria-label={t('views:myDay.tasks')}>
         {order.map((task) => {

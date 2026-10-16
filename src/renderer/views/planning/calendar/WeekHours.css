@@ -66,13 +66,15 @@
 
 .week-hours__item,
 .week-hours__preview,
+.week-hours__ghost,
 .week-hours__now {
   position: absolute;
   top: calc(var(--hour-top) * 100%);
 }
 
 .week-hours__item,
-.week-hours__preview {
+.week-hours__preview,
+.week-hours__ghost {
   left: calc(var(--hour-column, 0) / var(--hour-columns, 1) * 100% + var(--space-050));
   width: calc(100% / var(--hour-columns, 1) - var(--space-100));
   height: calc(var(--hour-height) * 100% - var(--space-050));
@@ -105,4 +107,25 @@
   height: var(--border-width);
   border-top: var(--space-050) solid var(--color-danger);
   pointer-events: none;
+}
+
+/* Fill my day's preview (N3.4b): where a block would go, drawn faintly. */
+.week-hours__ghost {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-050) var(--space-150);
+  overflow: hidden;
+  border: var(--border-width) dashed var(--color-accent);
+  border-radius: var(--radius-control);
+  background: var(--color-accent-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  pointer-events: none;
+}
+
+/* A block whose time passed with its task unfinished (N3.4b): quieter. */
+.week-hours__item.is-passed .time-block {
+  border-left-style: dashed;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
 }

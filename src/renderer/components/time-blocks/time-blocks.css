@@ -177,3 +177,36 @@
   padding: 0;
   list-style: none;
 }
+
+/* Blocks that move (N3.4b). */
+.block-moves-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-150);
+  align-items: center;
+  margin-bottom: var(--space-150);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.block-moves-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding-left: var(--space-300);
+}
+
+.block-moves-list__missed {
+  color: var(--color-text-muted);
+}
+
+.time-block-card__passed {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+.time-block-chip.is-passed {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}

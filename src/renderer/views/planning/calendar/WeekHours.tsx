@@ -10,7 +10,8 @@ import {
   type PointerEvent,
   type ReactNode
 } from 'react'
-import type { CalendarOccurrence, TimeBlock } from '@shared/nexus-api'
+import type { CalendarOccurrence, FillDayPiece, TimeBlock } from '@shared/nexus-api'
+import { isBlockPassed, wallMoment } from '@shared/planning/free-time'
 import { formatIsoDate, shiftIsoDate } from '@shared/dates'
 import {
   BLOCK_STEP_MINUTES,
@@ -61,7 +62,8 @@ export function WeekHours({
   onDropTask,
   onMoveBlock,
   onResizeBlock,
-  onOpenBlock
+  onOpenBlock,
+  ghosts = []
 }: {
   days: readonly string[]
   today: string
@@ -73,6 +75,8 @@ export function WeekHours({
   onMoveBlock: (block: TimeBlock, date: string, startMinute: number) => void
   onResizeBlock: (block: TimeBlock, lengthMinutes: number) => void
   onOpenBlock: (block: TimeBlock, anchor: HTMLElement) => void
+  /** Fill my day's preview (N3.4b): where blocks would go, drawn faintly. The list beside says the same. */
+  ghosts?: readonly FillDayPiece[]
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const grab = useRef<{ blockId: string; offset: number } | null>(null)
@@ -85,6 +89,7 @@ export function WeekHours({
   const [resizing, setResizing] = useState<{ id: string; length: number } | null>(null)
   const now = useNow(days.includes(today), 60_000)
   const nowMinute = minutesNow(now)
+  const moment = wallMoment(new Date(now))
 
   // Open on the working hours: scrolled to their start each time the week changes.
   useLayoutEffect(() => {
@@ -289,13 +294,16 @@ export function WeekHours({
                     )
                   const block = item.block
                   const length = resizing?.id === block.id ? resizing.length : block.lengthMinutes
+                  const passed = isBlockPassed(block, moment)
+                  const label = blockLabel({ ...block, lengthMinutes: length })
                   return (
                     <div
                       key={item.id}
                       className={cx(
                         'week-hours__item',
                         'week-hours__item--block',
-                        `week-hours__item--${block.status}`
+                        `week-hours__item--${block.status}`,
+                        passed && 'is-passed'
                       )}
                       style={place(block.startMinute, length, column, columns)}
                       data-block-id={block.id}
@@ -317,7 +325,7 @@ export function WeekHours({
                       <button
                         type="button"
                         className="time-block"
-                        aria-label={blockLabel({ ...block, lengthMinutes: length })}
+                        aria-label={passed ? t('views:blockMoves.passedLabel', { label }) : label}
                         aria-haspopup="dialog"
                         aria-keyshortcuts="ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Alt+ArrowUp Alt+ArrowDown"
                         title={`${block.title}, ${blockTimeRange({ ...block, lengthMinutes: length })}`}
@@ -337,6 +345,19 @@ export function WeekHours({
                     </div>
                   )
                 })}
+                {ghosts
+                  .filter((ghost) => ghost.date === date)
+                  .map((ghost) => (
+                    <div
+                      key={`ghost:${ghost.workItemId}:${ghost.part}`}
+                      className="week-hours__ghost"
+                      style={place(ghost.startMinute, ghost.lengthMinutes)}
+                      aria-hidden="true"
+                    >
+                      <span className="time-block__time">{blockTimeRange(ghost)}</span>
+                      <span className="time-block__title">{ghost.title}</span>
+                    </div>
+                  ))}
                 {preview?.date === date && (
                   <div
                     className="week-hours__preview"
