@@ -94,7 +94,7 @@ import { statusUpdateReminderSource } from '../services/status-update-reminder'
 import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
-import { HomeService, type AgentAttention } from '../services/home-service'
+import { HomeService, plansWaiting, type AgentAttention } from '../services/home-service'
 import { TaskPlansService } from '../services/task-plans-service'
 import { RescheduleService } from '../services/reschedule-service'
 import { MyDayService } from '../services/my-day-service'
@@ -472,15 +472,7 @@ function agentAttention(project: WatchedProject): AgentAttention | null {
         taskId: taskOf(session.id)
       })),
       // Plans waiting for approval (N9.3b): the run waits as long as they do.
-      plans: state.activeSessions
-        .filter((session) => session.plan?.status === 'pending')
-        .map((session) => ({
-          id: session.id,
-          title: session.title,
-          version: session.plan!.version,
-          at: Date.parse(session.plan!.submittedAt) || 0,
-          taskId: taskOf(session.id)
-        }))
+      plans: plansWaiting(state.activeSessions, taskOf)
     }
   } catch {
     return null

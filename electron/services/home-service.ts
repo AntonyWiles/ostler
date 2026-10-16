@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import type {
   AssignedChecklistItemsQuery,
+  HarnessSession,
   AssignedTask,
   HomeChecklistItem,
   AssignedTasksQuery,
@@ -35,6 +36,26 @@ export interface AgentAttention {
    * Optional so callers that know of no plans can leave it out.
    */
   plans?: { id: string; title: string; version: number; at: number; taskId: string | null }[]
+}
+
+/**
+ * The plans waiting for approval in one project's harness state (N9.3b), one
+ * per run: Needs you, the Inbox and their notifications read this, so a plan
+ * leaves them all as soon as it is decided.
+ */
+export function plansWaiting(
+  sessions: readonly HarnessSession[],
+  taskOf: (sessionId: string) => string | null
+): NonNullable<AgentAttention['plans']> {
+  return sessions
+    .filter((session) => session.status !== 'done' && session.plan?.status === 'pending')
+    .map((session) => ({
+      id: session.id,
+      title: session.title,
+      version: session.plan!.version,
+      at: Date.parse(session.plan!.submittedAt) || 0,
+      taskId: taskOf(session.id)
+    }))
 }
 
 export interface HomeServiceDependencies {
