@@ -1795,6 +1795,57 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
   await expect(drawer.getByLabel('Due date')).toHaveValue(later)
 })
 
+test('opens the Timeline across projects from the command palette and moves a milestone', async () => {
+  await launchApp({
+    id: 'overview-project',
+    name: 'House move',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    estimateUnit: 'points'
+  })
+  const { milestoneId, later } = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const now = new Date()
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const created = await api.createPlanningMilestone('overview-project', {
+      name: 'Keys',
+      targetDate: `${month}-10`
+    })
+    if (!created.ok) throw new Error(created.error)
+    return { milestoneId: created.value.id, later: `${month}-11` }
+  })
+
+  await window.keyboard.press('Control+K')
+  await window
+    .getByRole('combobox', { name: 'Command palette search' })
+    .fill('Timeline across projects')
+  await window
+    .getByRole('option', { name: /Timeline across projects/ })
+    .first()
+    .click()
+  const timeline = window.getByRole('group', { name: 'Timeline across projects' })
+  await expect(timeline).toBeVisible()
+  const diamond = timeline.getByRole('button', { name: /^House move: Milestone: Keys,/ })
+  await diamond.focus()
+  await window.keyboard.press('Alt+ArrowRight')
+  await expect(notifications().getByText(/"Keys" is now due/)).toBeVisible()
+  await expect
+    .poll(async () =>
+      window.evaluate(async (id) => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const milestones = await api.getPlanningMilestones('overview-project')
+        return milestones.ok ? milestones.value.find((entry) => entry.id === id)?.targetDate : null
+      }, milestoneId)
+    )
+    .toBe(later)
+})
+
 test('offers to move what waits on a task when its due date moves later on the Timeline', async () => {
   await launchApp({
     id: 'waits-project',
