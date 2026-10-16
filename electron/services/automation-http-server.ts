@@ -135,6 +135,14 @@ import {
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
+import {
+  buildReleaseNotes,
+  DEFAULT_RELEASE_NOTES_OPTIONS,
+  RELEASE_NOTES_GROUP_BY,
+  type ReleaseNotes,
+  type ReleaseNotesGroupBy,
+  type ReleaseNotesSource
+} from '@shared/release-notes'
 import { PPTX_CONTENT_TYPE } from '@shared/export/timeline-pptx'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 import { agentColumnsLocked } from '@shared/board-columns'
@@ -607,6 +615,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/milestones/:milestoneId/release-notes',
+    description:
+      "A draft of release notes for the milestone, as the app's Write release notes writes it: a Markdown title (\"Release notes: <name>\"), the day the milestone was completed (or today), a count of finished tasks, then a bullet per finished task. Done tasks count, archived ones included; open, won't-do and recycle-bin tasks do not. ?groupBy=type (the default: sections per task type in the project's order, then Other), label (by each task's first label, then Other) or none. ?descriptions=true adds each task's first sentence after its title. ?subtasks=true lists finished subtasks under their parent (left out by default). Characters that mean something in Markdown are escaped in titles. Nothing is saved: to keep the draft, POST /library with kind note, the title, the markdown as body and tags [\"release-notes\"].",
+    response: '{ ok: true, value: { title, markdown, taskTitles: string[] } }'
+  },
+  {
+    method: 'GET',
     path: '/iterations',
     description:
       "List the project's iterations (sprints or cycles), oldest first. Each has a name, startDate and endDate (YYYY-MM-DD, local days, the end day included), an optional goal sentence and a status: planned, active or finished. A finished one keeps its summary: doneCount and doneEstimate, carriedCount and carriedEstimate, carryOver and carriedToIterationId. A project's iterations never overlap and at most one is active. Tasks name theirs in iterationId; filter them with ?filter= on GET /work-items (field iteration). The active iteration's burn-down is iterationBurndown in GET /reports.",
@@ -652,6 +667,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       "Delete an iteration. Its tasks keep everything but the iteration. The answer holds what was deleted and the tasks that were in it, as the app's Undo uses.",
     response: '{ ok: true, value: { iteration: PlanningIteration, taskIds: string[] } }'
+  },
+  {
+    method: 'GET',
+    path: '/iterations/:iterationId/release-notes',
+    description:
+      'A draft of release notes for the iteration, built from its finished tasks exactly as GET /milestones/:milestoneId/release-notes builds them (the same ?groupBy=type|label|none, ?descriptions= and ?subtasks=). The day is when the iteration was finished, or today.',
+    response: '{ ok: true, value: { title, markdown, taskTitles: string[] } }'
   },
   {
     method: 'GET',
@@ -2620,6 +2642,17 @@ export class AutomationHttpServer {
       }
       if (req.method === 'GET' && resource === 'goals')
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
+      if (
+        req.method === 'GET' &&
+        (resource === 'milestones' || resource === 'iterations') &&
+        id &&
+        action === 'release-notes' &&
+        parts.length === 5
+      )
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.releaseNotes(project, resource, id, req)
+        })
       if (req.method === 'GET' && resource === 'milestones')
         return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
       if (req.method === 'GET' && resource === 'rules' && !id)
@@ -4107,6 +4140,51 @@ export class AutomationHttpServer {
   }
 
   /** Work items with `status` set to the Board column, the same projection the UI uses. */
+  /**
+   * Release notes (N9.9): the same draft the app's Write release notes dialog
+   * builds, from the milestone's or iteration's finished tasks, archived ones
+   * included. Saving it is the ordinary Library routes.
+   */
+  private releaseNotes(
+    project: WatchedProject,
+    resource: 'milestones' | 'iterations',
+    id: string,
+    req: IncomingMessage
+  ): ReleaseNotes {
+    const planning = this.planning!
+    const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    const groupBy = query.get('groupBy') ?? DEFAULT_RELEASE_NOTES_OPTIONS.groupBy
+    if (!RELEASE_NOTES_GROUP_BY.includes(groupBy as ReleaseNotesGroupBy))
+      throw new Refusal('groupBy must be type, label or none')
+    let source: ReleaseNotesSource
+    if (resource === 'milestones') {
+      const milestone = planning.listMilestones(project.id).find((entry) => entry.id === id)
+      if (!milestone) throw new Refusal('Milestone not found in this project')
+      source = { kind: 'milestone', milestone }
+    } else {
+      source = {
+        kind: 'iteration',
+        iteration: planning.iterations.requireInProject(id, project.id)
+      }
+    }
+    return buildReleaseNotes(
+      {
+        source,
+        items: [
+          ...planning.listWorkItems(project.id, 'live'),
+          ...planning.listWorkItems(project.id, 'archived')
+        ],
+        taskTypes: planning.taskTypes.list(project.id),
+        today: todayIsoDate()
+      },
+      {
+        groupBy: groupBy as ReleaseNotesGroupBy,
+        descriptions: queryFlag(query, 'descriptions', DEFAULT_RELEASE_NOTES_OPTIONS.descriptions),
+        subtasks: queryFlag(query, 'subtasks', DEFAULT_RELEASE_NOTES_OPTIONS.subtasks)
+      }
+    )
+  }
+
   private projectedWorkItems(
     project: WatchedProject,
     scope: PlanningWorkItemScope = 'live'
