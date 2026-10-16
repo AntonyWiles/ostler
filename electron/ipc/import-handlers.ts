@@ -12,6 +12,7 @@ import type {
   MyWeekPrintRequest,
   PrintRequest,
   TimelineOverviewPrintRequest,
+  RoundComparisonPrintRequest,
   ProjectExportOptions,
   ShareReportOptions,
   TaskCsvExportRequest,
@@ -25,8 +26,10 @@ import {
   isPrintableView,
   myWeekHashPath,
   printHashPath,
+  roundsHashPath,
   timelineOverviewHashPath
 } from '@shared/print-route'
+import { isRoundMeasure, roundComparisonCsv } from '@shared/export/rounds-csv'
 import { formatIsoDate } from '@shared/dates'
 import type { ImportService } from '../services/import-service'
 import type { PlanningService } from '../services/planning-service'
@@ -424,6 +427,58 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const pdf = await renderPrintWindow(hash, (contents) => pdfOf(contents, app.getLocale()))
       fs.writeFileSync(chosen, pdf)
       return chosen
+    }
+  )
+
+  // Compare rounds (N5.7b): the series a milestone belongs to, every round and task.
+  const roundsRequest = (request: Partial<RoundComparisonPrintRequest> | undefined) => {
+    if (!request || !isRoundMeasure(request.measure)) throw new Error('Choose cycle time or time')
+    const project = getProject(String(request.projectId))
+    const comparison = deps.getReportService().getRoundComparison(project, request.milestoneId)
+    return {
+      project,
+      comparison,
+      milestoneId: String(request.milestoneId),
+      measure: request.measure
+    }
+  }
+
+  handleIpc(
+    IPC_CHANNELS.PRINT_ROUND_COMPARISON,
+    async (_event, request: RoundComparisonPrintRequest) => {
+      if (!request || (request.output !== 'pdf' && request.output !== 'printer'))
+        throw new Error('Choose a printer or a PDF')
+      const { project, comparison, milestoneId, measure } = roundsRequest(request)
+      const hash = roundsHashPath({ projectId: project.id, milestoneId, measure })
+      if (request.output === 'printer') {
+        await renderPrintWindow(hash, printContents)
+        return null
+      }
+      const chosen = await saveTo(
+        t('errors:importHandlers.savePdf'),
+        `${safeFileName(t('errors:importHandlers.roundsFile', { name: comparison.seriesName }))}.pdf`,
+        [{ name: 'PDF', extensions: ['pdf'] }]
+      )
+      if (!chosen) return null
+      const pdf = await renderPrintWindow(hash, (contents) => pdfOf(contents, app.getLocale()))
+      fs.writeFileSync(chosen, pdf)
+      return chosen
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.EXPORT_ROUND_COMPARISON_CSV,
+    async (_event, request: Omit<RoundComparisonPrintRequest, 'output'>) => {
+      const { comparison, measure } = roundsRequest(request)
+      const chosen = await saveTo(
+        t('errors:importHandlers.exportCsv'),
+        `${safeFileName(t('errors:importHandlers.roundsFile', { name: comparison.seriesName }))}.csv`,
+        [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
+      )
+      if (!chosen) return null
+      const filePath = /\.csv$/i.test(chosen) ? chosen : `${chosen}.csv`
+      fs.writeFileSync(filePath, roundComparisonCsv(comparison, measure), 'utf8')
+      return filePath
     }
   )
 

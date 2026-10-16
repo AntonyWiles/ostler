@@ -14,4 +14,10 @@ export function registerReportHandlers({ reportService, getProject }: ReportHand
   handleIpc(IPC_CHANNELS.GET_PROJECT_REPORT, async (_event, projectId: string, range: unknown) =>
     reportService.getReport(getProject(projectId), range)
   )
+  // Compare rounds (N5.7b): the same as `GET /milestones/:milestoneId/rounds`.
+  handleIpc(
+    IPC_CHANNELS.GET_ROUND_COMPARISON,
+    async (_event, projectId: string, milestoneId: unknown) =>
+      reportService.getRoundComparison(getProject(projectId), milestoneId)
+  )
 }

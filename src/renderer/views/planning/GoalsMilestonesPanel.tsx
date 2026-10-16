@@ -38,6 +38,7 @@ import {
 import { canPlanAndSplit, useFeatures } from '../../navigation/features'
 import { MilestoneCard, type RoundActions } from './MilestoneCard'
 import { RepeatRoundDialog } from './rounds/RepeatRoundDialog'
+import { CompareRoundsDialog } from './rounds/CompareRoundsDialog'
 import { groupRounds } from '@shared/milestone-rounds'
 import { ReleaseNotesDialog } from './ReleaseNotesDialog'
 import type { ReleaseNotesSource } from '@shared/release-notes'
@@ -198,6 +199,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const [editing, setEditing] = useState<Editing | null>(null)
   // Repeat this round (N5.7a): the milestone whose schedule is being set.
   const [repeating, setRepeating] = useState<PlanningMilestone | null>(null)
+  const [comparing, setComparing] = useState<string | null>(null)
   const [archiveOpen, setArchiveOpen] = useState(false)
   // Iterations (R6.1): the dialog's iteration (null for a new one), and the one finishing.
   const [iterationEditing, setIterationEditing] = useState<PlanningIteration | null | undefined>(
@@ -397,6 +399,15 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
               <summary>{t('tasks:rounds.earlierRounds', { count: series.earlier.length })}</summary>
               <div className="milestone-series">{series.earlier.map(milestoneCard)}</div>
             </details>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="milestone-series__compare"
+              aria-label={t('views:compareRounds.compareNamed', { name: series.name })}
+              onClick={() => setComparing(series.latest.id)}
+            >
+              {t('views:compareRounds.compare')}
+            </Button>
           </div>
         )
       )}
@@ -630,6 +641,14 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
               ? ws.editGoalDetails(editing.record, { title: name, outcome })
               : ws.editMilestoneDetails(editing.record, { name, outcome, successCriteria })
           }
+        />
+      )}
+
+      {comparing && ws.projectId && (
+        <CompareRoundsDialog
+          projectId={ws.projectId}
+          milestoneId={comparing}
+          onClose={() => setComparing(null)}
         />
       )}
 

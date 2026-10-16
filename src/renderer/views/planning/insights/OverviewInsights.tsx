@@ -3,7 +3,8 @@ import type { ProjectReport, ReportRange } from '@shared/nexus-api'
 import { formatDays } from '@shared/planning/stats'
 import { groupRounds } from '@shared/milestone-rounds'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
-import { InlineAlert, Section, SegmentedControl, Select, Skeleton } from '../../../ui'
+import { Button, InlineAlert, Section, SegmentedControl, Select, Skeleton } from '../../../ui'
+import { CompareRoundsDialog } from '../rounds/CompareRoundsDialog'
 import { AtRiskList } from './AtRiskList'
 import {
   BurnDownChart,
@@ -36,6 +37,7 @@ export function OverviewInsights({
   const [range, setRange] = useState<ReportRange>('30d')
   const [measure, setMeasure] = useState<Measure>('estimate')
   const [burnMilestone, setBurnMilestone] = useState<string | null>(null)
+  const [comparing, setComparing] = useState(false)
   const revision = useMemo(
     () => [ws.workItems, ws.milestones, ws.iterations],
     [ws.workItems, ws.milestones, ws.iterations]
@@ -57,6 +59,15 @@ export function OverviewInsights({
       }))
     )
   ]
+  // Compare rounds (N5.7b) once the range is a round of a series of two or more.
+  const chosenId = range.startsWith('milestone:') ? range.slice('milestone:'.length) : null
+  const chosenSeries = chosenId
+    ? groupRounds(milestones).find(
+        (series) =>
+          series.earlier.length > 0 &&
+          [series.latest, ...series.earlier].some((milestone) => milestone.id === chosenId)
+      )
+    : undefined
   const anyEstimates = report?.burnUp.some((burn) => burn.defaultMeasure === 'estimate') ?? false
   const units = report ? unitWord(report.estimateUnit) : 'points'
 
@@ -83,6 +94,15 @@ export function OverviewInsights({
             }}
             options={rangeOptions}
           />
+          {chosenSeries && (
+            <Button
+              size="sm"
+              aria-label={t('views:compareRounds.compareNamed', { name: chosenSeries.name })}
+              onClick={() => setComparing(true)}
+            >
+              {t('views:compareRounds.compare')}
+            </Button>
+          )}
           <SegmentedControl<Measure>
             label={t('views:overviewInsights.measureWork')}
             size="sm"
@@ -136,6 +156,13 @@ export function OverviewInsights({
             />
           </div>
         </div>
+      )}
+      {comparing && chosenId && ws.projectId && (
+        <CompareRoundsDialog
+          projectId={ws.projectId}
+          milestoneId={chosenId}
+          onClose={() => setComparing(false)}
+        />
       )}
     </Section>
   )

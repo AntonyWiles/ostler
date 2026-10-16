@@ -216,6 +216,32 @@ function taskRef(item: PlanningWorkItem): ReportTaskRef {
   }
 }
 
+/**
+ * Each task's status history, oldest first, and its metrics (completion,
+ * cycle time): how every report counts a task, so Compare rounds (N5.7b)
+ * counts the same way.
+ */
+export function reportItemMetrics(
+  items: readonly PlanningWorkItem[],
+  history: readonly PlanningStatusTransition[],
+  now: number
+): {
+  historyByItem: Map<string, PlanningStatusTransition[]>
+  metrics: Map<string, ReturnType<typeof metricsForItem>>
+} {
+  const historyByItem = new Map<string, PlanningStatusTransition[]>()
+  for (const event of history) {
+    const list = historyByItem.get(event.workItemId)
+    if (list) list.push(event)
+    else historyByItem.set(event.workItemId, [event])
+  }
+  for (const list of historyByItem.values()) list.sort((a, b) => a.at - b.at)
+  const metrics = new Map(
+    items.map((item) => [item.id, metricsForItem(item, historyByItem.get(item.id) ?? [], now)])
+  )
+  return { historyByItem, metrics }
+}
+
 /** Builds one project's report for one range. */
 export function buildProjectReport(input: ReportInput): ProjectReport {
   const { now } = input
@@ -227,17 +253,7 @@ export function buildProjectReport(input: ReportInput): ProjectReport {
   const live = items.filter((item) => !item.archivedAt)
   const open = live.filter((item) => item.status !== 'done')
 
-  const historyByItem = new Map<string, PlanningStatusTransition[]>()
-  for (const event of input.history) {
-    const list = historyByItem.get(event.workItemId)
-    if (list) list.push(event)
-    else historyByItem.set(event.workItemId, [event])
-  }
-  for (const list of historyByItem.values()) list.sort((a, b) => a.at - b.at)
-
-  const metrics = new Map(
-    items.map((item) => [item.id, metricsForItem(item, historyByItem.get(item.id) ?? [], now)])
-  )
+  const { historyByItem, metrics } = reportItemMetrics(items, input.history, now)
   const windowStart = parseLocal(window.from).getTime()
   const finishedInRange = items.filter((item) => {
     const completedAt = metrics.get(item.id)?.completedAt ?? null

@@ -438,6 +438,16 @@ export interface TimelineOverviewPrintRequest {
   output: 'pdf' | 'printer'
 }
 
+/** Print or export Compare rounds (N5.7b): the series a milestone belongs to. */
+export interface RoundComparisonPrintRequest {
+  projectId: string
+  /** Any round of the series. */
+  milestoneId: string
+  /** Each cell's cycle time or time tracked. */
+  measure: 'cycle' | 'time'
+  output: 'pdf' | 'printer'
+}
+
 /** Print my week (N3.1b): Home's Today and Upcoming on one sheet. */
 export interface MyWeekPrintRequest {
   /** The renderer's local date, `YYYY-MM-DD`, as Home asks with. */

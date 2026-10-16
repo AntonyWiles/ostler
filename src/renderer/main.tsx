@@ -3,7 +3,12 @@ import './ui/theme/bootstrap'
 import { applyInitialLocale } from './i18n/LocaleProvider'
 import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { parseMyWeekHash, parsePrintHash, parseTimelineOverviewHash } from '@shared/print-route'
+import {
+  parseMyWeekHash,
+  parsePrintHash,
+  parseRoundsHash,
+  parseTimelineOverviewHash
+} from '@shared/print-route'
 import { parseSnipHash } from '@shared/snip'
 import { App } from './App'
 import { lazyNamed } from './lib/lazy-named'
@@ -20,6 +25,7 @@ applyInitialLocale()
 const printRoute = parsePrintHash(window.location.hash.slice(1))
 const myWeekRoute = parseMyWeekHash(window.location.hash.slice(1))
 const timelineOverviewRoute = parseTimelineOverviewHash(window.location.hash.slice(1))
+const roundsRoute = parseRoundsHash(window.location.hash.slice(1))
 // Snip to task's overlays (N4.2a) open the same page on the snip route.
 const snipRoute = parseSnipHash(window.location.hash.slice(1))
 
@@ -30,6 +36,7 @@ const TimelineOverviewPrintPage = lazyNamed(
   () => import('./views/print/TimelineOverviewPrintPage'),
   'TimelineOverviewPrintPage'
 )
+const RoundsPrintPage = lazyNamed(() => import('./views/print/RoundsPrintPage'), 'RoundsPrintPage')
 
 const SnipOverlay = lazyNamed(() => import('./views/snip/SnipOverlay'), 'SnipOverlay')
 
@@ -51,6 +58,10 @@ createRoot(root).render(
     ) : timelineOverviewRoute ? (
       <Suspense fallback={null}>
         <TimelineOverviewPrintPage route={timelineOverviewRoute} />
+      </Suspense>
+    ) : roundsRoute ? (
+      <Suspense fallback={null}>
+        <RoundsPrintPage route={roundsRoute} />
       </Suspense>
     ) : (
       <App />

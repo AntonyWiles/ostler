@@ -159,6 +159,7 @@ import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
 import type { SavedViewType, SearchEntityType } from '@shared/nexus-api'
 import type { ReportService } from './report-service'
+import { isRoundMeasure, roundComparisonCsv } from '@shared/export/rounds-csv'
 import type { ProjectAiSettingsService } from './project-ai-settings'
 import { EventWaitLimitError, parseEventQuery, type AgentEventStream } from './agent-events'
 import { GuidanceRefusal } from './harness/guidance'
@@ -693,6 +694,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'Start next round now (N5.7a): makes the next round at once, starting on repeat.nextStart even when that is still to come, exactly as the scheduled check does (see PUT /milestones/:milestoneId/repeat), and moves the schedule to it. Refused when the milestone does not repeat. The new round has previousRoundId set to this milestone; GET /milestones lists every round, so a series can be followed through previousRoundId.',
     response: '{ ok: true, value: PlanningMilestone } (the new round)'
+  },
+  {
+    method: 'GET',
+    path: '/milestones/:milestoneId/rounds',
+    description:
+      "Compare rounds (N5.7b), as the app's Compare rounds shows it: the series of rounds this milestone belongs to (followed through previousRoundId; a milestone that is no round is a series of one), counted exactly as GET /reports?range=milestone:<id> counts each round. rounds, oldest first, each { milestoneId, name, start (YYYY-MM-DD, the round's first day), targetDate, plannedDays (start to targetDate, both included; null without a target date), firstStartedAt (epoch ms: the first move of any of its tasks into active, else ready, else its first finish), lastFinishedAt (its last finish, once nothing is open), tookDays (local days from the first start to the last finish, both included; to today while tasks are open; null while nothing started), finished, done, wontDo, open, timeTrackedSeconds, summary }. tasks: one row per task followed across rounds through each copy's roundSourceId, so a task renamed between rounds is one row; a copy whose source is missing starts a row of its own. Each row is { title (its latest), cells, slowestCycleRound, slowestTimeRound }: cells line up with rounds, null where the task is not in that round, else { workItemId, title, outcome: done | wont-do | open, cycleTimeMs (as the reports count it: first active, else ready, to its last move into done; null unless done), timeTrackedSeconds }; slowestCycleRound and slowestTimeRound are the index of the round with the longest cycle time or the most time tracked, when two or more rounds have one (else null). hasTimeTracked says whether any task of the series has time entries. ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv): Task, then a column per round, oldest first, with ?measure=cycle (the default: days, one decimal) or ?measure=time (hours); a cell without a number says why (not in this round, won’t do, open, not started). Read only.",
+    response: '{ ok: true, value: RoundComparison } (format=csv: text/csv)'
   },
   {
     method: 'GET',
@@ -3041,6 +3049,32 @@ export class AutomationHttpServer {
       }
       if (resource === 'goals' && id && action === 'check-ins')
         return this.handleGoalCheckIns(req, res, project, parts, body)
+      if (
+        req.method === 'GET' &&
+        resource === 'milestones' &&
+        id &&
+        action === 'rounds' &&
+        parts.length === 5
+      ) {
+        if (!this.reports)
+          return respondJson(res, 503, { ok: false, error: 'Reports are unavailable' })
+        if (!this.planning!.listMilestones(project.id).some((milestone) => milestone.id === id))
+          throw new Refusal('Planning milestone not found')
+        const comparison = this.reports.getRoundComparison(project, id)
+        const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+        if (params.get('format') === 'csv') {
+          const measure = params.get('measure') ?? 'cycle'
+          if (!isRoundMeasure(measure)) throw new Refusal('measure must be cycle or time')
+          const text = roundComparisonCsv(comparison, measure)
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Length': Buffer.byteLength(text)
+          })
+          res.end(text)
+          return
+        }
+        return respondJson(res, 200, { ok: true, value: comparison })
+      }
       if (resource === 'milestones' && id && (action === 'repeat' || action === 'next-round'))
         return this.handleRounds(req, res, project, parts, body)
       if (req.method === 'GET' && resource === 'goals')

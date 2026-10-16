@@ -1,12 +1,15 @@
 import type {
   HarnessProjectState,
+  PlanningWorkItem,
   ProjectReport,
   ReportRange,
+  RoundComparison,
   WatchedProject
 } from '@shared/nexus-api'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import type { PlanningService } from './planning-service'
 import { buildProjectReport, localIsoDate, parseReportRange } from './report-builder'
+import { buildRoundComparison } from './round-comparison'
 
 export interface ReportServiceDependencies {
   planning: PlanningService
@@ -52,6 +55,38 @@ export class ReportService {
     }
     byRange.set(range, { fingerprint, report })
     return report
+  }
+
+  /**
+   * Compare rounds (N5.7b): the series `milestoneId` belongs to, from the
+   * same tasks, statuses and history the report reads. Not cached: it is
+   * asked for when the view opens.
+   */
+  getRoundComparison(
+    project: WatchedProject,
+    milestoneId: unknown,
+    now = Date.now()
+  ): RoundComparison {
+    if (typeof milestoneId !== 'string' || !milestoneId) throw new Error('Choose a milestone')
+    const { planning } = this.deps
+    const harness = this.deps.harnessState?.(project) ?? null
+    const shown = (item: PlanningWorkItem) => ({
+      ...item,
+      status: projectWorkItemStatus(item, harness)
+    })
+    return buildRoundComparison({
+      projectId: project.id,
+      milestoneId,
+      milestones: planning.listMilestones(project.id),
+      items: planning.listKeptWorkItemsForReports(project.id).map(shown),
+      wontDo: planning
+        .listWorkItems(project.id, 'archived')
+        .filter((item) => item.resolution === 'wont-do')
+        .map(shown),
+      history: planning.listProjectStatusTransitions(project.id),
+      timeEntries: planning.time.listForProject(project.id),
+      now
+    })
   }
 
   /** Drops a project's cached reports, such as when it is removed. */

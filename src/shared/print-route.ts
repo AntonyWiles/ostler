@@ -95,3 +95,34 @@ export function parseTimelineOverviewHash(hash: string): TimelineOverviewPrintRo
     })
   return { projectIds }
 }
+
+/**
+ * Compare rounds (N5.7b): `/print/rounds/<projectId>/<milestoneId>?measure=cycle|time`,
+ * the series that milestone belongs to, every round and every task.
+ */
+export interface RoundsPrintRoute {
+  projectId: string
+  milestoneId: string
+  measure: 'cycle' | 'time'
+}
+
+export function roundsHashPath(route: RoundsPrintRoute): string {
+  return `/print/rounds/${encodeURIComponent(route.projectId)}/${encodeURIComponent(
+    route.milestoneId
+  )}?measure=${route.measure === 'time' ? 'time' : 'cycle'}`
+}
+
+/** Reads a hash path (without the `#`); null when it is not the Compare rounds route. */
+export function parseRoundsHash(hash: string): RoundsPrintRoute | null {
+  const match = /^\/print\/rounds\/([^/?]+)\/([^/?]+)\?measure=(cycle|time)$/.exec(hash)
+  if (!match) return null
+  try {
+    return {
+      projectId: decodeURIComponent(match[1]),
+      milestoneId: decodeURIComponent(match[2]),
+      measure: match[3] as 'cycle' | 'time'
+    }
+  } catch {
+    return null
+  }
+}

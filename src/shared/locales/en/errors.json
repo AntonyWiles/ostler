@@ -40,7 +40,9 @@
     "shareWebPage": "Share as a web page",
     "webPage": "Web page",
     "editInExcel": "Edit in Excel",
-    "bringChangesBack": "Bring changes back"
+    "bringChangesBack": "Bring changes back",
+    "roundsFile": "Rounds of {{name}}",
+    "exportCsv": "Export CSV"
   },
   "libraryHandlers": {
     "importIntoLibrary": "Import into library",

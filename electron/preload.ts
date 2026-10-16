@@ -97,6 +97,10 @@ const api: NexusAPI = {
   printMyWeek: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_MY_WEEK, request),
   printTimelineOverview: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.PRINT_TIMELINE_OVERVIEW, request),
+  printRoundComparison: (request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PRINT_ROUND_COMPARISON, request),
+  exportRoundComparisonCsv: (request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_ROUND_COMPARISON_CSV, request),
   linkProjectFolder: (id, path) => ipcRenderer.invoke(IPC_CHANNELS.LINK_PROJECT_FOLDER, id, path),
   unlinkProjectFolder: (id) => ipcRenderer.invoke(IPC_CHANNELS.UNLINK_PROJECT_FOLDER, id),
   removeProject: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PROJECT, id),
@@ -354,6 +358,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, projectId),
   getProjectReport: (projectId, range) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_REPORT, projectId, range),
+  getRoundComparison: (projectId, milestoneId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_ROUND_COMPARISON, projectId, milestoneId),
   createPlanningWorkItem: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM, projectId, input),
   createPlanningWorkItemBatch: (projectId, rows) =>

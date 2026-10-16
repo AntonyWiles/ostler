@@ -85,7 +85,7 @@ import type { NexusNotification, RendererConfig, RendererConfigUpdate } from './
 import type { BackupCopyStatus, BackupEntry } from './backup-types'
 import type { RestartToUpdateMode, UpdateState } from './update-types'
 import type { GettingStarted, GettingStartedActivity } from '../getting-started'
-import type { ProjectReport, ReportRange } from './report-types'
+import type { ProjectReport, ReportRange, RoundComparison } from './report-types'
 import type { ProjectTemplateSummary, SaveProjectTemplateInput } from './template-types'
 import type {
   CsvImportOptions,
@@ -100,6 +100,7 @@ import type {
   PrintRequest,
   MyWeekPrintRequest,
   TimelineOverviewPrintRequest,
+  RoundComparisonPrintRequest,
   ProjectExportOptions,
   CalendarExportOptions,
   ShareReportOptions,
@@ -384,6 +385,8 @@ export const IPC_CHANNELS = {
   PRINT_PROJECT_VIEW: 'nexus:print-project-view',
   PRINT_MY_WEEK: 'nexus:print-my-week',
   PRINT_TIMELINE_OVERVIEW: 'nexus:print-timeline-overview',
+  PRINT_ROUND_COMPARISON: 'nexus:print-round-comparison',
+  EXPORT_ROUND_COMPARISON_CSV: 'nexus:export-round-comparison-csv',
   LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
   UNLINK_PROJECT_FOLDER: 'nexus:unlink-project-folder',
   REMOVE_PROJECT: 'nexus:remove-project',
@@ -517,6 +520,7 @@ export const IPC_CHANNELS = {
   GET_PLANNING_READINESS: 'nexus:get-planning-readiness',
   GET_PLANNING_PROJECT_METRICS: 'nexus:get-planning-project-metrics',
   GET_PROJECT_REPORT: 'nexus:get-project-report',
+  GET_ROUND_COMPARISON: 'nexus:get-round-comparison',
   CREATE_PLANNING_WORK_ITEM: 'nexus:create-planning-work-item',
   CREATE_PLANNING_WORK_ITEM_BATCH: 'nexus:create-planning-work-item-batch',
   CHECK_PLANNING_WORK_ITEM_BATCH: 'nexus:check-planning-work-item-batch',
@@ -993,6 +997,12 @@ export interface NexusAPI {
   printMyWeek(request: MyWeekPrintRequest): Promise<Result<string | null>>
   /** Prints the Timeline across projects (N5.4) with every row, or saves it as a PDF; the PDF's path, or null. */
   printTimelineOverview(request: TimelineOverviewPrintRequest): Promise<Result<string | null>>
+  /** Prints Compare rounds (N5.7b) with every round and task, or saves it as a PDF; the PDF's path, or null. */
+  printRoundComparison(request: RoundComparisonPrintRequest): Promise<Result<string | null>>
+  /** Saves Compare rounds' table (N5.7b) as CSV where the person picks; its path, or null. */
+  exportRoundComparisonCsv(
+    request: Omit<RoundComparisonPrintRequest, 'output'>
+  ): Promise<Result<string | null>>
   /** Links a folder to a project without one; refused if agent history came from another folder. */
   linkProjectFolder(id: string, path: string): Promise<Result<RendererProject>>
   /** Unlinks the project's folder; refused while agent work is queued, open or in review. */
@@ -1388,6 +1398,8 @@ export interface NexusAPI {
   getPlanningProjectMetrics(projectId: string): Promise<Result<PlanningAggregateMetrics>>
   /** The project dashboard for a range (P6.2); the same report as `GET /reports`. */
   getProjectReport(projectId: string, range: ReportRange): Promise<Result<ProjectReport>>
+  /** Compare rounds (N5.7b): the series a milestone belongs to; the same as `GET /milestones/:id/rounds`. */
+  getRoundComparison(projectId: string, milestoneId: string): Promise<Result<RoundComparison>>
   createPlanningWorkItem(
     projectId: string,
     input: CreatePlanningWorkItemInput

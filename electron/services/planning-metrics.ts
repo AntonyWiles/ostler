@@ -34,9 +34,7 @@ export function metricsForItem(
   const last = ordered[ordered.length - 1]
   const completedAt = last?.to === 'done' ? lastEntryInto(ordered, 'done') : null
   const end = completedAt ?? now
-  const firstActive =
-    ordered.find((event) => event.to === WORK_STARTED) ??
-    ordered.find((event) => event.to === FALLBACK_START)
+  const firstActive = workStartedEvent(ordered)
   let blockedTimeMs = 0
   ordered.forEach((event, index) => {
     if (event.to === 'blocked')
@@ -50,6 +48,20 @@ export function metricsForItem(
     blockedTimeMs,
     completedAt
   }
+}
+
+/**
+ * The move that started the work, as cycle time counts it: the first into
+ * Active, else the first into Ready. `ordered` is one item's history, oldest
+ * first.
+ */
+export function workStartedEvent(
+  ordered: readonly PlanningStatusTransition[]
+): PlanningStatusTransition | undefined {
+  return (
+    ordered.find((event) => event.to === WORK_STARTED) ??
+    ordered.find((event) => event.to === FALLBACK_START)
+  )
 }
 
 /** Throughput counts items entering Done in weekly UTC buckets over the requested window. */

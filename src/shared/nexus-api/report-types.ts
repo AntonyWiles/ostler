@@ -186,3 +186,71 @@ export interface IterationBurndownReport {
   /** In the project's estimate unit; null when a task has no estimate. */
   estimateSummary: string | null
 }
+
+/** One round of a series in Compare rounds (N5.7b), oldest first in `RoundComparison.rounds`. */
+export interface RoundComparisonRound {
+  milestoneId: string
+  name: string
+  /** The round's first day, `YYYY-MM-DD`, as Repeat this round reads it. */
+  start: string
+  targetDate: string | null
+  /** The days the round was planned to last, both ends included; null without a target date. */
+  plannedDays: number | null
+  /** When its first task started (first Active, else first Ready), else its first finish. */
+  firstStartedAt: number | null
+  /** When its last task finished, once nothing is open; null until then. */
+  lastFinishedAt: number | null
+  /**
+   * Local days from the first start to the last finish, both ends included;
+   * to today while tasks are open; null while nothing has started.
+   */
+  tookDays: number | null
+  /** True once every task is done or won't do, and at least one is done. */
+  finished: boolean
+  done: number
+  wontDo: number
+  open: number
+  /** Time tracked on the round's tasks (R2.3), whole seconds. */
+  timeTrackedSeconds: number
+  /** The round's numbers in one sentence. */
+  summary: string
+}
+
+/** One task in one round. */
+export interface RoundComparisonCell {
+  workItemId: string
+  title: string
+  outcome: 'done' | 'wont-do' | 'open'
+  /** Cycle time as the reports count it; null unless done and started. */
+  cycleTimeMs: number | null
+  timeTrackedSeconds: number
+}
+
+/**
+ * One task followed across rounds through each copy's source task, so a task
+ * renamed between rounds is still one row. `cells` lines up with `rounds`:
+ * null where the task is not in that round.
+ */
+export interface RoundComparisonRow {
+  /** The task's title in the latest round it is in. */
+  title: string
+  cells: Array<RoundComparisonCell | null>
+  /** The round (index into `rounds`) with the longest cycle time, when two or more rounds have one. */
+  slowestCycleRound: number | null
+  /** The round with the most time tracked, when two or more rounds have some. */
+  slowestTimeRound: number | null
+}
+
+/** Compare rounds (N5.7b): a series' rounds side by side, as `GET /milestones/:id/rounds` returns it. */
+export interface RoundComparison {
+  projectId: string
+  /** The series' name: its first round's. */
+  seriesName: string
+  /** Oldest first, the latest last. */
+  rounds: RoundComparisonRound[]
+  tasks: RoundComparisonRow[]
+  /** True when any task of the series has time tracked. */
+  hasTimeTracked: boolean
+  generatedAt: number
+  summary: string
+}
