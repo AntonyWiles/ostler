@@ -222,6 +222,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'setBriefActionNotes',
   'setBriefTab',
   'setChecklistItemChecked',
+  'setChecklistItemDetails',
   'setColumnWipLimit',
   'setCreateMode',
   'setDecisionAlternatives',

@@ -1033,6 +1033,7 @@ export class PlanningService {
       assigneeId: this.assigneeId(input.assigneeId),
       estimate: this.estimate(input.estimate),
       checkedCriteria: [],
+      checklistDetails: [],
       origin,
       linkedHarnessTaskId: null,
       autoQueue: Boolean(input.autoQueue),

@@ -138,11 +138,7 @@ describe('TaskChecklistEditor ticks', () => {
 })
 
 describe('TaskChecklistEditor dates and people (N2.2)', () => {
-  function DetailsHarness({
-    onDetails
-  }: {
-    onDetails: (text: string, input: Record<string, unknown>) => void
-  }) {
+  function DetailsHarness({ onDetails }: { onDetails: (text: string, input: object) => void }) {
     const [items, setItems] = useState(['Confirm caterer', 'Send invitations'])
     return (
       <StaticPeopleProvider people={PEOPLE}>

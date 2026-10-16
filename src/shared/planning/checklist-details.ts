@@ -30,3 +30,23 @@ export function nextDatedChecklistItem(
   if (!next) return null
   return item.targetDate && next.dueDate >= item.targetDate ? null : next
 }
+
+export interface ChecklistRename {
+  from: string
+  to: string
+}
+
+/**
+ * The one item renamed between two saved checklists (N2.2): the same length,
+ * one place whose text changed to one not elsewhere on the list. Null for any
+ * other change (added, removed, moved, or more than one edited).
+ */
+export function checklistRename(before: string[], after: string[]): ChecklistRename | null {
+  if (before.length !== after.length) return null
+  const changed = before.flatMap((text, index) => (text !== after[index] ? [index] : []))
+  if (changed.length !== 1) return null
+  const from = before[changed[0]!]!
+  const to = after[changed[0]!]!
+  if (before.includes(to) || after.includes(from)) return null
+  return { from, to }
+}

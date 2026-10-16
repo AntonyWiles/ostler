@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checklistRename } from '../../src/renderer/hooks/planning/drawer-saves'
 import {
   checklistDateLabel,
+  checklistRename,
   nextDatedChecklistItem
 } from '../../src/shared/planning/checklist-details'
 
