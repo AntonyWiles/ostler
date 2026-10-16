@@ -300,6 +300,11 @@ export interface PlanningWorkItem {
    * Optional only for records built outside the database (tests, drafts).
    */
   iterationId?: string | null
+  /**
+   * Its task type (N2.7a, N22), or null for none. A task has at most one.
+   * Optional only for records built outside the database (tests, drafts).
+   */
+  typeId?: string | null
 }
 
 /**
@@ -465,6 +470,8 @@ export interface CreatePlanningWorkItemInput {
   fieldValues?: PlanningFieldValuesInput
   /** The iteration it goes in (R6.1), or null. */
   iterationId?: string | null
+  /** Its task type (N2.7a), or null for none. */
+  typeId?: string | null
 }
 
 /** The fields a task in a batch can refuse about, so a plan grid can mark that cell. */
@@ -512,6 +519,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'subtaskPhaseNumber'
     | 'subtaskPhaseName'
     | 'iterationId'
+    | 'typeId'
   >
 > & {
   /** Custom field values by field id (R2.2): only the fields named change; `null` clears one. */

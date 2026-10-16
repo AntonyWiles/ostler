@@ -61,6 +61,7 @@ function preview(options: CsvImportOptions, detected: 'asana' | null = null): Cs
       estimate: null,
       milestone: null,
       iteration: null,
+      type: null,
       showFrom: null,
       someday: null,
       checklist: null,

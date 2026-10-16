@@ -109,6 +109,8 @@ export type ListGroupBy =
   | 'priority'
   | 'label'
   | 'due'
+  /** The task's type (N2.7a); offered once the project has a type. */
+  | 'type'
   /** A Choice or Checkbox custom field (R2.2). */
   | FieldColumnId
 
@@ -154,6 +156,12 @@ export const LIST_GROUP_BY: readonly { value: ListGroupBy; label: string }[] = [
     get label() {
       return t('tasks:list.dueDate')
     }
+  },
+  {
+    value: 'type',
+    get label() {
+      return t('tasks:taskTypes.field')
+    }
   }
 ]
 
@@ -164,12 +172,18 @@ export function isListGroupBy(value: unknown): value is ListGroupBy {
   )
 }
 
-/** The List's Group by choices: the built-in ones, then the project's Choice and Checkbox fields. */
+/**
+ * The List's Group by choices: the built-in ones (Type once the project has
+ * a type, or while grouped by it), then the project's Choice and Checkbox fields.
+ */
 export function listGroupByOptions(
-  fields: readonly PlanningFieldDefinition[]
+  fields: readonly PlanningFieldDefinition[],
+  options: { hasTypes?: boolean; current?: ListGroupBy } = {}
 ): { value: ListGroupBy; label: string }[] {
   return [
-    ...LIST_GROUP_BY,
+    ...LIST_GROUP_BY.filter(
+      (option) => option.value !== 'type' || options.hasTypes || options.current === 'type'
+    ),
     ...fields
       .filter(isGroupableField)
       .map((field) => ({ value: fieldColumnId(field.id), label: field.name }))
@@ -333,6 +347,8 @@ export interface ListGroupContext {
   people: readonly { id: string; name: string; isMe: boolean }[]
   /** The project's custom fields (R2.2), for grouping by one. */
   fields?: readonly PlanningFieldDefinition[]
+  /** The project's task types (N2.7a), in its order, for grouping by type. */
+  taskTypes?: readonly { id: string; name: string }[]
   /** The project's column settings (R2.4): its words, and no group for a hidden empty column. */
   columns?: PlanningColumnSettings | null
   today?: Date
@@ -428,6 +444,25 @@ export function groupTasks(
           label: t('tasks:list.unassigned'),
           items: of(''),
           quickAdd: { assigneeId: null }
+        }
+      ]
+    }
+    case 'type': {
+      const types = context.taskTypes ?? []
+      const known = new Set(types.map((type) => type.id))
+      const of = by((item) => (item.typeId && known.has(item.typeId) ? item.typeId : ''))
+      return [
+        ...types.map((type) => ({
+          key: `type:${type.id}`,
+          label: type.name,
+          items: of(type.id),
+          quickAdd: { typeId: type.id }
+        })),
+        {
+          key: 'type:none',
+          label: t('tasks:taskTypes.noType'),
+          items: of(''),
+          quickAdd: { typeId: null }
         }
       ]
     }

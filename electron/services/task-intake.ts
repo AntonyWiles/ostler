@@ -59,7 +59,11 @@ export function queueWorkItemForHarness(
     : harness.addTask(
         project,
         workItem.title,
-        formatPlanningTaskDetails(workItem, options.attachments),
+        formatPlanningTaskDetails(
+          workItem,
+          options.attachments,
+          planning.taskTypes.nameOf(workItem.typeId)
+        ),
         taskId,
         workItem.priority,
         workItem.id,
@@ -116,10 +120,13 @@ export function queueNewTask(
  */
 export function formatPlanningTaskDetails(
   item: PlanningWorkItem,
-  attachments: WorkItemAttachment[] = []
+  attachments: WorkItemAttachment[] = [],
+  /** The task's type name (N2.7a), the same for embedded and external agents. */
+  typeName: string | null = null
 ): string {
   const sections = [item.description]
   sections.push(doneWhenSection(item.acceptanceCriteria))
+  if (typeName) sections.push(`Type: ${typeName}`)
   if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
   if (attachments.length > 0) {
     const lines = attachments.map(({ item: attached }) => {

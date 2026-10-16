@@ -1,0 +1,17 @@
+/* A project's task types in its settings (N2.7a); rows share the labels' look. */
+.project-task-types {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}
+
+.project-task-types__add {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.project-task-types__add > :first-child {
+  flex: 1;
+  min-width: 0;
+}

@@ -129,6 +129,24 @@ export function TaskBulkBar({
           ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
         ]}
       />
+      {ws.taskTypes.length > 0 && (
+        <Select
+          label={t('tasks:taskTypes.setType')}
+          hideLabel
+          size="sm"
+          value=""
+          disabled={ws.busy}
+          onChange={(event) => {
+            const value = event.target.value
+            void ws.bulkSetType(selectedIds, value === 'none' ? null : value).then(finish)
+          }}
+          options={[
+            { value: '', label: t('tasks:taskTypes.field'), disabled: true },
+            { value: 'none', label: t('tasks:taskTypes.noType') },
+            ...ws.taskTypes.map((type) => ({ value: type.id, label: type.name }))
+          ]}
+        />
+      )}
       <Select
         label={t('tasks:taskBulkBar.assign')}
         hideLabel

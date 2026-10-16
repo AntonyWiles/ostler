@@ -1,4 +1,5 @@
 import { IterationField } from '../../iterations/IterationField'
+import { TaskTypeField } from '../../task-types/TaskTypeField'
 import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { type CreateMode, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -281,6 +282,7 @@ export function CreateRecordModal({
               value={ws.itemIterationId}
               onChange={ws.setItemIterationId}
             />
+            <TaskTypeField types={ws.taskTypes} value={ws.itemTypeId} onChange={ws.setItemTypeId} />
             <TextField
               label={t('tasks:createRecordModal.labels')}
               hint={t('tasks:createRecordModal.separateLabelsCommas')}

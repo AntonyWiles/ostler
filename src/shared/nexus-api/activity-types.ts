@@ -40,6 +40,8 @@ export type PlanningChangeField =
   | 'estimate'
   | 'milestone'
   | 'iteration'
+  /** Its task type (N2.7a); the values are type ids or null. */
+  | 'type'
   | 'labels'
   | 'dependencies'
   | 'checklist'

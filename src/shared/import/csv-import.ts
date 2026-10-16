@@ -42,6 +42,7 @@ import {
   type ImportTaskDraft
 } from './import-plan'
 import { t } from '../i18n'
+import { MAX_TASK_TYPE_NAME_LENGTH } from '../task-types'
 import { statusFromColumnWord } from '../board-columns'
 import { csvPreset, detectCsvPreset, normaliseHeader, type CsvPreset } from './csv-presets'
 import { resolveImportStructure, type ImportRowRefs } from './import-structure'
@@ -65,6 +66,7 @@ export const CSV_FIELDS: readonly CsvField[] = [
   'estimate',
   'milestone',
   'iteration',
+  'type',
   'showFrom',
   'someday',
   'checklist',
@@ -108,6 +110,9 @@ export const CSV_FIELD_LABELS: Record<CsvField, string> = {
   },
   get iteration() {
     return t('data:csvImport.iteration')
+  },
+  get type() {
+    return t('data:csvImport.type')
   },
   get showFrom() {
     return t('data:csvImport.showFrom')
@@ -238,6 +243,7 @@ const HEADER_NAMES: Record<CsvField, string[]> = {
   ],
   milestone: ['milestone', 'sprint', 'fixversion', 'fixversions', 'epic', 'epiclink', 'phase'],
   iteration: ['iteration', 'iterationname', 'cycle'],
+  type: ['type', 'tasktype', 'issuetype', 'worktype'],
   showFrom: ['showfrom', 'hiddenuntil', 'deferuntil', 'deferdate', 'defer'],
   someday: ['someday', 'somedaymaybe'],
   checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items'],
@@ -477,6 +483,17 @@ export function analyzeCsv(
           ? chosen
           : null
   }
+  // A guessed Type column that a project custom field is named for stays that
+  // field's (R2.2 came first); the owner can still map it to Type by hand.
+  const typeColumn = columns.type
+  if (
+    options.columns?.type === undefined &&
+    typeColumn !== null &&
+    (known.fields ?? []).some(
+      (field) => field.name.toLowerCase() === (headers[typeColumn] ?? '').trim().toLowerCase()
+    )
+  )
+    columns.type = null
 
   const dateValues = [columns.start, columns.due, columns.showFrom].flatMap((column) =>
     column === null ? [] : body.slice(0, 500).map((row) => row[column] ?? '')
@@ -625,6 +642,10 @@ export function analyzeCsv(
       iterationName = null
     }
 
+    // A task type is matched by name, any case, or made, as labels are (N2.7a).
+    let typeName: string | null = cell('type').trim() || null
+    if (typeName) [typeName] = clip(typeName, MAX_TASK_TYPE_NAME_LENGTH)
+
     const checklist: ImportChecklistItem[] = []
     for (const entry of splitList(cell('checklist'), /\n|;/)) {
       const ticked = /^\[[xX✓]\]\s*/.test(entry)
@@ -687,6 +708,7 @@ export function analyzeCsv(
       estimate,
       milestoneName,
       ...(iterationName ? { iterationName } : {}),
+      ...(typeName ? { typeName } : {}),
       ...(Object.keys(fieldTexts).length > 0 ? { fieldTexts } : {})
     })
   })

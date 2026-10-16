@@ -150,6 +150,9 @@ export {
   Sunrise,
   Presentation
 } from 'lucide-react'
+/** The task type icons (N2.7a) not used elsewhere; see task-type-icons.ts. */
+export { Calendar, Flame, Lock, PenTool, Phone, Shield, Terminal, TestTube } from 'lucide-react'
+
 /** The curated project icons (N5.1) not used elsewhere; see project-icon-glyphs.ts. */
 export {
   Baby,

@@ -119,6 +119,27 @@ describe('PlanningCard meta row', () => {
     expect(screen.getByTitle('3 subtasks')).toBeTruthy()
   })
 
+  it('shows its task type as a named icon, and nothing for none (N2.7a)', () => {
+    const bug = {
+      id: 'y1',
+      projectId: 'p1',
+      name: 'Bug',
+      icon: 'bug',
+      color: '#ef4444',
+      position: 0,
+      createdAt: 0,
+      updatedAt: 0
+    }
+    const ws = workspace({
+      taskTypes: [bug],
+      taskTypeById: new Map([['y1', bug]])
+    } as unknown as Partial<PlanningWorkspace>)
+    const { rerender } = render(<PlanningCard item={workItem({ typeId: 'y1' })} ws={ws} />)
+    expect(screen.getByLabelText('Type: Bug')).toBeTruthy()
+    rerender(<PlanningCard item={workItem({ typeId: null })} ws={ws} />)
+    expect(screen.queryByLabelText('Type: Bug')).toBeNull()
+  })
+
   it('shows at most three labels, then how many more', () => {
     render(<PlanningCard item={workItem({ labels: ['a', 'b', 'c', 'd', 'e'] })} ws={workspace()} />)
     expect(screen.getByText('c')).toBeTruthy()

@@ -65,6 +65,8 @@ export interface ImportTaskDraft {
   milestoneName: string | null
   /** Matched to one of the project's iterations by name, any case (R6.1); never created. */
   iterationName?: string | null
+  /** Matched to one of the project's task types by name, any case, or created (N2.7a). */
+  typeName?: string | null
   /**
    * Custom field values as written (R2.2), by `ImportFieldRef`: read against
    * the field when the import writes, so a new field's options exist first.
@@ -116,6 +118,8 @@ export interface ImportKnownRecords {
   people: string[]
   /** The project's iteration names (R6.1); absent when there is no project yet. */
   iterations?: string[]
+  /** The project's task type names (N2.7a); absent when there is no project yet. */
+  types?: string[]
   /** The project's custom fields (R2.2). */
   fields?: PlanningFieldDefinition[]
   /** The project's column names (R2.4): a value naming one maps to its status. */
@@ -249,6 +253,13 @@ export function previewTotals(
       plan.tasks.map((task) => task.milestoneName),
       knownMilestone
     ),
-    newPeople: unique([...plan.tasks.map((task) => task.assigneeName), ...plan.people], knownPerson)
+    newPeople: unique(
+      [...plan.tasks.map((task) => task.assigneeName), ...plan.people],
+      knownPerson
+    ),
+    newTypes: unique(
+      plan.tasks.map((task) => task.typeName ?? null),
+      has(known.types ?? [])
+    )
   }
 }

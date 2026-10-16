@@ -13,6 +13,12 @@ import type {
   TaskTemplateUse,
   UpdateTaskTemplateInput
 } from './task-template-types'
+import type {
+  CreatePlanningTaskTypeInput,
+  PlanningTaskType,
+  PlanningTaskTypeDeletion,
+  UpdatePlanningTaskTypeInput
+} from './task-type-types'
 import type { AgentRunChoice } from '../agent-model'
 import type { ProjectArea } from '../project-areas'
 import type {
@@ -435,6 +441,12 @@ export const IPC_CHANNELS = {
   FINISH_PLANNING_ITERATION: 'nexus:finish-planning-iteration',
   DELETE_PLANNING_ITERATION: 'nexus:delete-planning-iteration',
   RESTORE_PLANNING_ITERATION: 'nexus:restore-planning-iteration',
+  GET_PLANNING_TASK_TYPES: 'nexus:get-planning-task-types',
+  CREATE_PLANNING_TASK_TYPE: 'nexus:create-planning-task-type',
+  UPDATE_PLANNING_TASK_TYPE: 'nexus:update-planning-task-type',
+  REORDER_PLANNING_TASK_TYPES: 'nexus:reorder-planning-task-types',
+  DELETE_PLANNING_TASK_TYPE: 'nexus:delete-planning-task-type',
+  RESTORE_PLANNING_TASK_TYPE: 'nexus:restore-planning-task-type',
   GET_PLANNING_RULES: 'nexus:get-planning-rules',
   CREATE_PLANNING_RULE: 'nexus:create-planning-rule',
   UPDATE_PLANNING_RULE: 'nexus:update-planning-rule',
@@ -1165,6 +1177,24 @@ export interface NexusAPI {
   /** Deletes it; its tasks keep everything but the iteration. Pass the result to restore. */
   deletePlanningIteration(iterationId: string): Promise<Result<PlanningIterationDeletion>>
   restorePlanningIteration(deletion: PlanningIterationDeletion): Promise<Result<PlanningIteration>>
+  /** A project's task types (N2.7a, N22), in its order. */
+  getPlanningTaskTypes(projectId: string): Promise<Result<PlanningTaskType[]>>
+  createPlanningTaskType(
+    projectId: string,
+    input: CreatePlanningTaskTypeInput
+  ): Promise<Result<PlanningTaskType>>
+  updatePlanningTaskType(
+    typeId: string,
+    updates: UpdatePlanningTaskTypeInput
+  ): Promise<Result<PlanningTaskType>>
+  /** Puts every one of the project's types in this order. */
+  reorderPlanningTaskTypes(
+    projectId: string,
+    typeIds: string[]
+  ): Promise<Result<PlanningTaskType[]>>
+  /** Deletes it and clears it from its tasks. Pass the result to restore. */
+  deletePlanningTaskType(typeId: string): Promise<Result<PlanningTaskTypeDeletion>>
+  restorePlanningTaskType(deletion: PlanningTaskTypeDeletion): Promise<Result<PlanningTaskType>>
   /** A project's rules (R6.2, D45), oldest first: the order they run in. */
   getPlanningRules(projectId: string): Promise<Result<PlanningRule[]>>
   createPlanningRule(

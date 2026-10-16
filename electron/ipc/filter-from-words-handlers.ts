@@ -48,6 +48,9 @@ export function filterVocabulary(
     iterations: planningService.iterations
       .list(projectId)
       .map((iteration) => ({ id: iteration.id, name: iteration.name })),
+    types: planningService.taskTypes
+      .list(projectId)
+      .map((type) => ({ id: type.id, name: type.name })),
     people: peopleService.list().map((person) => ({
       id: person.id,
       name: person.name,

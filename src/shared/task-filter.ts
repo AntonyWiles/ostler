@@ -33,6 +33,8 @@ export type TaskFilterField =
   | 'goal'
   /** The iteration a task is in (R6.1): ids, "none", or "current". */
   | 'iteration'
+  /** The task's type (N2.7a): type ids or "none". */
+  | 'type'
   | 'due'
   | 'start'
   | 'estimate'
@@ -117,6 +119,8 @@ export type FilterValueKind =
   | 'goals'
   /** Iteration ids, "none" or "current" (R6.1). */
   | 'iterations'
+  /** Task type ids or "none" (N2.7a). */
+  | 'types'
   | 'relativeDate'
   | 'date'
   | 'number'
@@ -302,6 +306,22 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
           return t('tasks:taskFilter.not')
         },
         kind: 'iterations'
+      }
+    ]
+  },
+  {
+    field: 'type',
+    get label() {
+      return t('tasks:taskFilter.type')
+    },
+    ops: [
+      { op: 'is', label: 'is', kind: 'types' },
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'types'
       }
     ]
   },
@@ -583,6 +603,7 @@ export type FilterableTask = Pick<
   | 'createdAt'
   | 'updatedAt'
   | 'iterationId'
+  | 'typeId'
   | 'resolution'
   | 'showFrom'
   | 'someday'
@@ -706,6 +727,8 @@ function matchesCondition(
       )
       return inList(task.iterationId ?? null, ids, NO_RECORD, op)
     }
+    case 'type':
+      return inList(task.typeId ?? null, list, NO_RECORD, op)
     case 'due':
       return matchesDate(task.targetDate, op, value, ctx, status === 'done')
     case 'start':
@@ -853,6 +876,10 @@ function checkValue(spec: FilterOpSpec, value: unknown): string | null {
       return isStringList(value) && value.length > 0
         ? null
         : `a list of iteration ids, "${ITERATION_CURRENT}" or "${NO_RECORD}"`
+    case 'types':
+      return isStringList(value) && value.length > 0
+        ? null
+        : `a list of task type ids or "${NO_RECORD}"`
     case 'relativeDate':
       return typeof value === 'string' && (spec.relative ?? []).includes(value as RelativeDate)
         ? null
@@ -985,6 +1012,8 @@ export interface FilterNames {
   goal?: (id: string) => string | undefined
   /** An iteration's name by id (R6.1). */
   iteration?: (id: string) => string | undefined
+  /** A task type's name by id (N2.7a). */
+  taskType?: (id: string) => string | undefined
   /** A custom field by id (R2.2), for its name and option names. */
   customField?: (id: string) => PlanningFieldDefinition | undefined
   /** The project's column settings (R2.4): status words, and the statuses offered. */
@@ -1019,6 +1048,10 @@ export function describeValue(
       return value === NO_RECORD
         ? t('tasks:taskFilter.noIteration')
         : (names.iteration?.(value) ?? t('tasks:taskFilter.deletedIteration'))
+    case 'type':
+      return value === NO_RECORD
+        ? t('tasks:taskFilter.noType')
+        : (names.taskType?.(value) ?? t('tasks:taskFilter.deletedType'))
     default:
       return value
   }
@@ -1143,6 +1176,7 @@ export function defaultCondition(field: TaskFilterField): TaskFilterCondition {
         return []
       case 'milestones':
       case 'goals':
+      case 'types':
         return [NO_RECORD]
       case 'iterations':
         return [ITERATION_CURRENT]

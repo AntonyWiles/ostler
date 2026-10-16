@@ -294,6 +294,18 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_ITERATION, iterationId),
   restorePlanningIteration: (deletion) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_ITERATION, deletion),
+  getPlanningTaskTypes: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_TASK_TYPES, projectId),
+  createPlanningTaskType: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_TASK_TYPE, projectId, input),
+  updatePlanningTaskType: (typeId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_TASK_TYPE, typeId, updates),
+  reorderPlanningTaskTypes: (projectId, typeIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REORDER_PLANNING_TASK_TYPES, projectId, typeIds),
+  deletePlanningTaskType: (typeId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_TASK_TYPE, typeId),
+  restorePlanningTaskType: (deletion) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_TASK_TYPE, deletion),
   getPlanningRules: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_RULES, projectId),
   createPlanningRule: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_RULE, projectId, input),

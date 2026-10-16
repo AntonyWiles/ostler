@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import type {
   PlanningFieldDefinition,
   PlanningIteration,
+  PlanningTaskType,
   PlanningWorkItem
 } from '@shared/nexus-api'
 import { ITERATION_CURRENT } from '@shared/planning/iterations'
@@ -63,6 +64,8 @@ export function TaskFilterFields({
     fields?: readonly PlanningFieldDefinition[]
     /** The project's iterations (R6.1): with any, the "Current iteration" toggle and filter. */
     iterations?: readonly PlanningIteration[]
+    /** The project's task types (N2.7a): with any, the Type filter. */
+    taskTypes?: readonly PlanningTaskType[]
   }
   /** The view's tasks, so archived people who still have work are offered. */
   workItems: readonly PlanningWorkItem[]
@@ -83,9 +86,10 @@ export function TaskFilterFields({
       iterations: (ws.iterations ?? []).map((iteration) => ({
         value: iteration.id,
         label: iteration.name
-      }))
+      })),
+      types: (ws.taskTypes ?? []).map((type) => ({ value: type.id, label: type.name }))
     }),
-    [people, workItems, ws.milestones, ws.goals, ws.iterations]
+    [people, workItems, ws.milestones, ws.goals, ws.iterations, ws.taskTypes]
   )
   const mine = filters.filter.conditions.some(isMine)
   const current = filters.filter.conditions.some(isCurrentIteration)
@@ -97,6 +101,7 @@ export function TaskFilterFields({
     milestone: (id) => ws.milestones.find((milestone) => milestone.id === id)?.name,
     goal: (id) => ws.goals.find((goal) => goal.id === id)?.title,
     iteration: (id) => ws.iterations?.find((iteration) => iteration.id === id)?.name,
+    taskType: (id) => ws.taskTypes?.find((type) => type.id === id)?.name,
     customField: (id) => ws.fields?.find((field) => field.id === id),
     columns
   }

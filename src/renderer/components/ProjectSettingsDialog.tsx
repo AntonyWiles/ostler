@@ -33,6 +33,7 @@ import { ProjectIconPicker } from './ProjectIconPicker'
 import type { ProjectIcon } from '@shared/project-icons'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
+import { ProjectTaskTypesManager } from '../task-types/ProjectTaskTypesManager'
 import { ProjectColumnsManager } from './ProjectColumnsManager'
 import { ProjectGithubRepository } from '../github/ProjectGithubRepository'
 import { ProjectRulesManager } from '../rules/ProjectRulesManager'
@@ -337,6 +338,17 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
           description={t('projects:projectSettingsDialog.labelsProjectsTasksColour')}
         >
           <ProjectLabelsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
+        </Group>
+
+        <Group
+          title={t('projects:projectSettingsDialog.taskTypes')}
+          description={t('projects:projectSettingsDialog.taskTypesDescription')}
+        >
+          <ProjectTaskTypesManager
+            projectId={current.id}
+            onError={setError}
+            onSaved={labelsSaved}
+          />
         </Group>
 
         <Group

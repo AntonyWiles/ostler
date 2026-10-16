@@ -23,6 +23,9 @@ import type {
   UpdatePersonInput,
   CreatePlanningMilestoneInput,
   CreatePlanningIterationInput,
+  CreatePlanningTaskTypeInput,
+  PlanningTaskTypeDeletion,
+  UpdatePlanningTaskTypeInput,
   CreatePlanningRuleInput,
   PlanningRuleDeletion,
   UpdatePlanningRuleInput,
@@ -652,6 +655,54 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/task-types',
+    description:
+      'List the project\'s task types (N22), in its order: the kinds of task it has, such as Bug, Feature and Chore, or Errand and Repair. Each has a name (unique in the project, ignoring case), an icon (a lucide icon name from the curated set the app offers: circle-dot, bug, sparkles, wrench, hammer, clipboard-list, list-checks, lightbulb, rocket, flag, star, heart, zap, flame, shield, lock, search, gauge, test-tube, code, terminal, server, file-text, book-open, pen-tool, paintbrush, palette, phone, mail, message-square, calendar, shopping-cart, wallet, house, car, truck, plane, package, leaf, graduation-cap), a colour (#rrggbb) and a position. A task has at most one type, in typeId (null for none); a type is not a label. Filter tasks by it with ?filter= on GET /work-items (field type: type ids or "none"). Agents see a task\'s type name in their task text.',
+    response: '{ ok: true, value: PlanningTaskType[] }'
+  },
+  {
+    method: 'POST',
+    path: '/task-types',
+    description:
+      'Create a task type at the end of the project’s order. Refused when the project has 20 already, or one with the same name (ignoring case), or the icon is not one of the curated set.',
+    request:
+      'JSON body: { name: string (up to 40 characters), icon?: string (default circle-dot), color?: "#rrggbb" (default a palette colour) }',
+    response: '{ ok: true, value: PlanningTaskType }',
+    exampleBody: { name: 'Bug', icon: 'bug', color: '#ef4444' }
+  },
+  {
+    method: 'POST',
+    path: '/task-types/reorder',
+    description:
+      "Put the project's task types in this order. typeIds must name every one of them, once each.",
+    request: 'JSON body: { typeIds: string[] }',
+    response: '{ ok: true, value: PlanningTaskType[] }'
+  },
+  {
+    method: 'PATCH',
+    path: '/task-types/:typeId',
+    description: 'Rename a task type, or change its icon or colour. Its tasks keep it.',
+    request: 'JSON body with any of { name, icon, color }.',
+    response: '{ ok: true, value: PlanningTaskType }',
+    exampleBody: { name: 'Defect' }
+  },
+  {
+    method: 'DELETE',
+    path: '/task-types/:typeId',
+    description:
+      "Delete a task type. Its tasks keep everything but the type. The answer holds what was deleted and the tasks that had it, as the app's Undo uses: POST it to /task-types/restore to put both back.",
+    response: '{ ok: true, value: { taskType: PlanningTaskType, taskIds: string[] } }'
+  },
+  {
+    method: 'POST',
+    path: '/task-types/restore',
+    description:
+      'Undo a DELETE /task-types/:typeId: the type comes back as it was, and the tasks that had it get it back where they have no type now.',
+    request: 'JSON body: the value DELETE /task-types/:typeId returned, { taskType, taskIds }.',
+    response: '{ ok: true, value: PlanningTaskType }'
+  },
+  {
+    method: 'GET',
     path: '/rules',
     description:
       'List the project’s rules (D45), oldest first, the order they run in: "when this happens, if these hold, then do that". Each has a name, enabled (its on and off switch), one trigger, conditions (every one must hold) and actions, with lastRunAt and runCount. Triggers: { kind: "taskCreated" }, { kind: "statusChanged", to: status, from?: status }, { kind: "assigneeChanged" }, { kind: "subtasksDone" } (acts on the parent once its last subtask is done), { kind: "checklistComplete" }, { kind: "dueDateReached" } (checked hourly while Nexus runs, once per task per due date, for due dates on or after the day the rule was made). Conditions, each with op "is" or "isNot": { kind: "label", label }, { kind: "priority", priority }, { kind: "assignee", personId | null }, { kind: "milestone", milestoneId | null }, { kind: "status", status }, { kind: "field", fieldId, value } (a custom field: an option id, text, a number or true/false). Actions: setStatus, setPriority, setAssignee (personId or null), setMilestone (milestoneId or null), addLabel, removeLabel (label), addChecklistItems (items: up to 10), addComment (text), notifyMe (message, may be empty: an Inbox item and a desktop notification on this PC) and archive (only a Done task). There are no others: a rule never queues work for agents, starts or stops runs, deletes, touches the Library, calls Nexus AI or sends anything off the PC. A task with agent work keeps the status its run gives it. Rules run on every change from the app and from this API (POST and PATCH /work-items, /move, /checklist), in the same transaction; a change a rule makes sets off no rules; imports, project files and templates set off none. A rule that fails refuses the whole change with a message naming it.',
@@ -744,7 +795,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/task-templates/:templateId/use',
     description:
-      'Make a task, and its subtasks, from a template, in one transaction, as New task does in the app: dates are counted from today, and the project’s rules, reminders and activity see a normal create. overrides win over the template, for any of title, description, status, priority, labels, acceptanceCriteria, milestoneId, iterationId, assigneeId, startDate, targetDate (YYYY-MM-DD), estimate, dependencyIds, fieldValues and autoQueue. An assignee who is gone, and custom fields this project does not have (or values they no longer take), are left out and counted in dropped; that never refuses the create.',
+      'Make a task, and its subtasks, from a template, in one transaction, as New task does in the app: dates are counted from today, and the project’s rules, reminders and activity see a normal create. overrides win over the template, for any of title, description, status, priority, labels, acceptanceCriteria, milestoneId, iterationId, typeId, assigneeId, startDate, targetDate (YYYY-MM-DD), estimate, dependencyIds, fieldValues and autoQueue. An assignee who is gone, and custom fields this project does not have (or values they no longer take), are left out and counted in dropped; that never refuses the create.',
     request: 'JSON body: { overrides?: { title?, targetDate?, labels?, … } }',
     response:
       '{ ok: true, value: { workItem: PlanningWorkItem, subtasks: PlanningWorkItem[], dropped: { assignee: boolean, fieldCount: number } } }',
@@ -841,7 +892,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      "JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, showFrom?, someday?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project's iterations (see GET /iterations), or null for none; a task is in at most one. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
+      "JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, showFrom?, someday?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project's iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project's task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -2578,6 +2629,11 @@ export class AutomationHttpServer {
           ok: true,
           value: this.planning.taskTemplates.listForProject(project.id)
         })
+      if (req.method === 'GET' && resource === 'task-types' && !id)
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.taskTypes.list(project.id)
+        })
       if (req.method === 'GET' && resource === 'iterations' && !id)
         return respondJson(res, 200, {
           ok: true,
@@ -2865,6 +2921,26 @@ export class AutomationHttpServer {
         // Task templates (N2.1): the same store and checks as the app.
         value = this.handleTaskTemplates(req.method ?? 'GET', project, id, action, body)
         if (value === undefined) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+      } else if (resource === 'task-types' && parts.length <= 5) {
+        // Task types (N2.7a): the same rules as the app, through planning.taskTypes.
+        const types = this.planning.taskTypes
+        if (req.method === 'POST' && !id)
+          value = types.create(project.id, body as unknown as CreatePlanningTaskTypeInput)
+        else if (req.method === 'POST' && id === 'reorder' && !action) {
+          if (!Array.isArray(body.typeIds)) throw new Refusal('typeIds must be a list of type ids')
+          value = types.reorder(project.id, body.typeIds as string[])
+        } else if (req.method === 'POST' && id === 'restore' && !action) {
+          const deletion = body as unknown as PlanningTaskTypeDeletion
+          if (deletion?.taskType?.projectId !== project.id)
+            throw new Refusal('That task type belongs to another project.')
+          value = types.restore(deletion)
+        } else if (req.method === 'PATCH' && id && !action) {
+          types.requireInProject(id, project.id)
+          value = types.update(id, body as UpdatePlanningTaskTypeInput)
+        } else if (req.method === 'DELETE' && id && !action) {
+          types.requireInProject(id, project.id)
+          value = types.delete(id)
+        } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (resource === 'iterations' && parts.length <= 5) {
         // Iterations (R6.1): the same rules as the app, through planning.iterations.
         const iterations = this.planning.iterations

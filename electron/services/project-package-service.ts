@@ -39,6 +39,7 @@ import {
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
+  type PackageTaskType,
   type PackageRule,
   type PackageTask,
   type PackageTaskTemplate,
@@ -48,6 +49,7 @@ import {
   type ProjectPackage
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
+import { taskTypeByName } from '@shared/task-types'
 import { freeProjectName } from '@shared/project-names'
 import type { PlanningService } from './planning-service'
 import { PeopleRepository } from './database/people-repository'
@@ -291,6 +293,25 @@ export class ProjectPackageService {
       }
     }
 
+    // Task types (N2.7a): one named like a type the project has already is
+    // reused; past the project's limit, its tasks come in with none.
+    const typeIds = new Map<string, string>()
+    for (const type of pkg.taskTypes ?? []) {
+      const existing = taskTypeByName(planning.taskTypes.list(projectId), type.name)
+      try {
+        const id =
+          existing?.id ??
+          planning.taskTypes.create(projectId, {
+            name: type.name,
+            icon: type.icon,
+            color: type.color
+          }).id
+        typeIds.set(type.ref, id)
+      } catch {
+        // Over the limit: the project's own types win.
+      }
+    }
+
     // Custom fields (R2.2): a field named like one the project has already is reused.
     const fieldIds = new Map<string, PlanningFieldDefinition>()
     const optionIds = new Map<string, string>()
@@ -360,6 +381,7 @@ export class ProjectPackageService {
           milestoneId: task.milestoneRef ? milestoneIds.get(task.milestoneRef)! : null,
           parentWorkItemId: task.parentRef ? taskIds.get(task.parentRef)! : null,
           iterationId: task.iterationRef ? (iterationIds.get(task.iterationRef) ?? null) : null,
+          typeId: task.typeRef ? (typeIds.get(task.typeRef) ?? null) : null,
           fieldValues: fieldValuesOf(task)
         },
         actor,
@@ -706,6 +728,14 @@ export class ProjectPackageService {
           })
       : []
 
+    // Task types (N2.7a), in the project's order: a template keeps them all.
+    const typeRefs = new Map<string, string>()
+    const taskTypes: PackageTaskType[] = planning.taskTypes.list(projectId).map((type, index) => {
+      const ref = `y${index + 1}`
+      typeRefs.set(type.id, ref)
+      return { ref, name: type.name, icon: type.icon, color: type.color }
+    })
+
     // Iterations (R6.1): a template keeps the unfinished ones, as planned.
     const iterationRefs = new Map<string, string>()
     const iterations: PackageIteration[] = include.milestones
@@ -817,7 +847,9 @@ export class ProjectPackageService {
       const fieldValues = packageValues(item.fieldValues ?? {})
       const iterationRef = item.iterationId ? iterationRefs.get(item.iterationId) : undefined
       const withIteration = iterationRef ? { ...task, iterationRef } : task
-      return fieldValues ? { ...withIteration, fieldValues } : withIteration
+      const typeRef = item.typeId ? typeRefs.get(item.typeId) : undefined
+      const withType = typeRef ? { ...withIteration, typeRef } : withIteration
+      return fieldValues ? { ...withType, fieldValues } : withType
     })
 
     const comments = include.comments
@@ -1036,6 +1068,7 @@ export class ProjectPackageService {
       goals,
       milestones,
       ...(iterations.length > 0 ? { iterations } : {}),
+      ...(taskTypes.length > 0 ? { taskTypes } : {}),
       ...(rules.length > 0 ? { rules } : {}),
       tasks,
       decisions,

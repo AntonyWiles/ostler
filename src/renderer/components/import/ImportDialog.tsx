@@ -1119,7 +1119,9 @@ function PreviewStep({
             })}
           </p>
         )}
-        {(preview.newMilestones.length > 0 || preview.newPeople.length > 0) && (
+        {(preview.newMilestones.length > 0 ||
+          preview.newPeople.length > 0 ||
+          (preview.newTypes?.length ?? 0) > 0) && (
           <p className="import-dialog__hint">
             {[
               preview.newMilestones.length > 0
@@ -1129,6 +1131,9 @@ function PreviewStep({
                 : '',
               preview.newPeople.length > 0
                 ? t('data:importDialog.newPeople', { people: formatList(preview.newPeople) })
+                : '',
+              preview.newTypes && preview.newTypes.length > 0
+                ? t('data:importDialog.newTypes', { types: formatList(preview.newTypes) })
                 : ''
             ]
               .filter(Boolean)

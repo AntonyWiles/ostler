@@ -95,6 +95,8 @@
     "autoSoftwareWhenLinked": "Auto is software when the linked folder is a Git repository. For software projects AI writes tasks for coding agents; for general ones, for the person doing them.",
     "labels": "Labels",
     "labelsProjectsTasksColour": "The labels on this project's tasks. A colour tells them apart on the Board.",
+    "taskTypes": "Task types",
+    "taskTypesDescription": "The kinds of task in this project. Each task can have one, shown by its icon on cards and rows.",
     "board": "Board",
     "archiveDoneTasksAfter": "Archive done tasks after",
     "doneTasksMoveArchive": "Done tasks move to the archive this many days after they're finished. 0 turns it off.",

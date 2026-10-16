@@ -340,6 +340,8 @@ export class PlanningActivity {
       record('milestone', before.milestoneId, after.milestoneId)
     if ((before.iterationId ?? null) !== (after.iterationId ?? null))
       record('iteration', before.iterationId ?? null, after.iterationId ?? null)
+    if ((before.typeId ?? null) !== (after.typeId ?? null))
+      record('type', before.typeId ?? null, after.typeId ?? null)
     if (!sameSet(before.labels, after.labels)) record('labels', before.labels, after.labels)
     if (!sameSet(before.dependencyIds, after.dependencyIds))
       record('dependencies', before.dependencyIds, after.dependencyIds)
@@ -854,6 +856,11 @@ export class PlanningActivity {
           this.db.prepare('SELECT name FROM planning_iterations WHERE id = ?').get(id) as
             { name: string } | undefined
         )?.name ?? t('errors:planningActivity.deletedIteration'),
+      typeName: (id) =>
+        (
+          this.db.prepare('SELECT name FROM planning_task_types WHERE id = ?').get(id) as
+            { name: string } | undefined
+        )?.name ?? t('errors:planningActivity.deletedType'),
       workItemTitle: (id) =>
         titles.get(id) ?? this.titles([id]).get(id) ?? t('errors:planningActivity.deletedTask'),
       columns: this.columnsFor(projectId)

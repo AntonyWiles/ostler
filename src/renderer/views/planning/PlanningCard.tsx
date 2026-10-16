@@ -42,6 +42,7 @@ import { useTimer } from '../../time/TimerProvider'
 import { timeAgainstEstimate } from '@shared/time/estimate'
 import { cardPropsEqual } from './card-memo'
 import { CardGithubLinks } from '../../github/CardGithubLinks'
+import { TaskTypeIcon } from '../../task-types/TaskTypeIcon'
 import { fieldValueText, hasFieldValue } from '@shared/planning/custom-fields'
 import './PlanningCard.css'
 import { t } from '@shared/i18n'
@@ -117,6 +118,7 @@ export function PlanningCard({
   const aged = isAgedInColumn(changedAt, now)
   const unmet = ws.unmetDependencies(item)
   const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
+  const taskType = item.typeId ? ws.taskTypeById.get(item.typeId) : undefined
   const sourceChanged = ws.changedSourceWorkItemIds.has(item.id)
   const attachedCount = ws.attachmentCounts[item.id] ?? 0
   const commentCount = ws.commentCounts?.[item.id] ?? 0
@@ -332,6 +334,7 @@ export function PlanningCard({
                 : t('tasks:someday.fromDate', { date: formatIsoDateShort(hidden.showFrom) })}
             </Badge>
           )}
+          {taskType && <TaskTypeIcon type={taskType} />}
           {item.priority !== 'medium' && <PriorityIcon priority={item.priority} />}
           {due && (
             <span className={`task-card__due is-${due.tone}`} title={rangeTitle ?? due.title}>

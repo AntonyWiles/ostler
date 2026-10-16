@@ -100,6 +100,7 @@ import { PlanningDescriptionVersions } from './planning-description-versions'
 import { isLinkKind, linkRole } from '@shared/planning/links'
 import { PlanningColumns } from './planning-columns'
 import { PlanningIterations } from './planning-iterations'
+import { PlanningTaskTypes } from './planning-task-types'
 import { PlanningRules } from './planning-rules'
 import { TaskTemplates } from './task-templates'
 import type { RuleChange } from '@shared/planning/rules'
@@ -177,6 +178,7 @@ interface WorkItemRow {
   deleted_at: number | null
   recurred_to_id?: string | null
   iteration_id?: string | null
+  type_id?: string | null
   resolution?: PlanningResolution | null
   resolution_reason?: string
   show_from?: string | null
@@ -294,6 +296,8 @@ export class PlanningService {
   readonly columns: PlanningColumns
   /** Iterations (R6.1, D44): sprints and cycles, for every surface. */
   readonly iterations: PlanningIterations
+  /** Task types (N2.7a, N22). */
+  readonly taskTypes: PlanningTaskTypes
   /** Rules (R6.2, D45): applied in the transaction of the change that sets them off. */
   readonly rules: PlanningRules
   /** Task templates (N2.1): a task and its subtasks, saved to make again. */
@@ -352,6 +356,10 @@ export class PlanningService {
       recordMove: (task, from, to, actor, at) =>
         this.activity.recordChange(task, 'iteration', from, to, actor, at),
       reindexTask: (taskId) => this.search.indexEntity('task', taskId)
+    })
+    this.taskTypes = new PlanningTaskTypes(this.db, {
+      requireProject: (projectId) => this.requireProject(projectId),
+      changed: (projectId) => this.changed(projectId)
     })
     this.rules = new PlanningRules(this.db, {
       requireProject: (projectId) => this.requireProject(projectId),
@@ -1021,6 +1029,8 @@ export class PlanningService {
     if (milestoneId) this.requireMilestoneForProject(milestoneId, projectId)
     const iterationId = input.iterationId ?? null
     if (iterationId) this.iterations.requireInProject(iterationId, projectId)
+    const typeId = input.typeId ?? null
+    if (typeId) this.taskTypes.requireInProject(typeId, projectId)
     const now = Date.now()
     const id = uuidv4()
     const parentWorkItemId = input.parentWorkItemId ?? null
@@ -1076,7 +1086,8 @@ export class PlanningService {
       importBatchId,
       orderKey: '',
       fieldValues: {},
-      iterationId
+      iterationId,
+      typeId
     }
     const fieldValues = this.fields.validate(projectId, input.fieldValues)
     for (const [fieldId, value] of fieldValues)
@@ -1099,8 +1110,8 @@ export class PlanningService {
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
-             import_batch_id, order_key, iteration_id, show_from, someday)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             import_batch_id, order_key, iteration_id, show_from, someday, type_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1137,7 +1148,8 @@ export class PlanningService {
           item.orderKey,
           item.iterationId,
           item.showFrom ?? null,
-          item.someday ? 1 : 0
+          item.someday ? 1 : 0,
+          item.typeId ?? null
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(projectId, item.id, fieldValues)
@@ -1303,6 +1315,8 @@ export class PlanningService {
     const iterationId =
       updates.iterationId === undefined ? (current.iterationId ?? null) : updates.iterationId
     if (iterationId) this.iterations.requireInProject(iterationId, current.projectId)
+    const typeId = updates.typeId === undefined ? (current.typeId ?? null) : updates.typeId
+    if (typeId) this.taskTypes.requireInProject(typeId, current.projectId)
     const dependencyIds =
       updates.dependencyIds === undefined
         ? current.dependencyIds
@@ -1336,6 +1350,7 @@ export class PlanningService {
       ...current,
       milestoneId,
       iterationId,
+      typeId,
       subtaskPhaseNumber,
       subtaskPhaseName,
       title:
@@ -1412,7 +1427,7 @@ export class PlanningService {
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
                auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
-               iteration_id = ?, show_from = ?, someday = ?
+               iteration_id = ?, show_from = ?, someday = ?, type_id = ?
            WHERE id = ?`
         )
         .run(
@@ -1434,6 +1449,7 @@ export class PlanningService {
           item.iterationId,
           item.showFrom ?? null,
           item.someday ? 1 : 0,
+          item.typeId ?? null,
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
@@ -3281,6 +3297,7 @@ export class PlanningService {
       importBatchId: row.import_batch_id ?? null,
       orderKey: row.order_key ?? '',
       iterationId: row.iteration_id ?? null,
+      typeId: row.type_id ?? null,
       resolution: row.resolution ?? null,
       resolutionReason: row.resolution_reason ?? '',
       showFrom: row.show_from ?? null,

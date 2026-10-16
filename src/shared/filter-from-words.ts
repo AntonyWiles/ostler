@@ -49,11 +49,14 @@ export interface FilterVocabulary {
   milestones: Array<{ id: string; name: string }>
   goals: Array<{ id: string; name: string }>
   iterations: Array<{ id: string; name: string }>
+  /** The project's task types (N2.7a); absent reads as none. */
+  types?: Array<{ id: string; name: string }>
   people: Array<{ id: string; name: string; initials?: string; isMe?: boolean }>
 }
 
 /** The lists `capVocabulary` can cut. */
-export type FilterVocabularyList = 'labels' | 'milestones' | 'goals' | 'iterations' | 'people'
+export type FilterVocabularyList =
+  'labels' | 'milestones' | 'goals' | 'iterations' | 'types' | 'people'
 
 /** Why part of the answer was left out, for the box to say in words. */
 export type FilterWordsNote =
@@ -92,6 +95,7 @@ export function capVocabulary(vocabulary: FilterVocabulary): {
       milestones: cap('milestones', vocabulary.milestones),
       goals: cap('goals', vocabulary.goals),
       iterations: cap('iterations', vocabulary.iterations),
+      types: cap('types', vocabulary.types ?? []),
       people: cap('people', vocabulary.people)
     },
     notes
@@ -108,6 +112,7 @@ const KIND_GRAMMAR: Record<FilterValueKind, string> = {
   milestones: `a list of names from MILESTONES, or "${NO_RECORD}"`,
   goals: `a list of names from GOALS, or "${NO_RECORD}"`,
   iterations: `a list of names from ITERATIONS, "${ITERATION_CURRENT}" or "${NO_RECORD}"`,
+  types: `a list of names from TYPES, or "${NO_RECORD}"`,
   relativeDate: 'one of the relative dates listed',
   date: 'a date written YYYY-MM-DD',
   number: 'a number',
@@ -177,6 +182,9 @@ function mapName(kind: FilterValueKind, name: string, vocabulary: FilterVocabula
       if (special === NO_RECORD) return NO_RECORD
       if (special === ITERATION_CURRENT) return ITERATION_CURRENT
       return byName(vocabulary.iterations, name, (entry) => entry.name)?.id ?? null
+    case 'types':
+      if (special === NO_RECORD) return NO_RECORD
+      return byName(vocabulary.types ?? [], name, (entry) => entry.name)?.id ?? null
     default:
       return name
   }
@@ -189,7 +197,8 @@ const LIST_KINDS: readonly FilterValueKind[] = [
   'labels',
   'milestones',
   'goals',
-  'iterations'
+  'iterations',
+  'types'
 ]
 
 /**
