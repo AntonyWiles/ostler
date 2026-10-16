@@ -178,4 +178,128 @@ describe('recurring tasks (P5.6)', () => {
     // The rule stays, so finishing it again can still repeat.
     expect(planning.getRecurrence(task.id)).not.toBeNull()
   })
+
+  describe('take turns (N2.3)', () => {
+    const weekly = { every: 'week' as const, interval: 1 }
+
+    function bins() {
+      const sam = people.create({ name: 'Sam' })
+      const alex = people.create({ name: 'Alex' })
+      const jo = people.create({ name: 'Jo' })
+      const task = planning.createWorkItem(
+        'p1',
+        { title: 'Bins out', targetDate: '2026-10-07', assigneeId: sam.id },
+        human
+      )
+      planning.setRecurrence(task.id, { rule: weekly, rotation: [sam.id, alex.id, jo.id] }, human)
+      return { sam, alex, jo, task }
+    }
+
+    it('gives each occurrence to the next person, through Done and Won’t do alike', () => {
+      const { sam, alex, jo, task } = bins()
+      expect(planning.getRecurrence(task.id)).toMatchObject({
+        rotation: [sam.id, alex.id, jo.id],
+        nextIndex: 0
+      })
+      // Sam has this one by hand; the rotation still starts with Sam.
+      const second = planning.getWorkItem(
+        planning.updateWorkItem(task.id, { status: 'done' }, human).repeatedAs!
+      )
+      expect(second.assigneeId).toBe(sam.id)
+      // The rotation moved with the repeat, its turn on one.
+      expect(planning.getRecurrence(second.id)).toMatchObject({
+        rotation: [sam.id, alex.id, jo.id],
+        nextIndex: 1
+      })
+      const { repeatedAs } = planning.closeWorkItemsAsWontDo([second.id], 'Away', human)
+      const third = planning.getWorkItem(repeatedAs.get(second.id)!)
+      expect(third.assigneeId).toBe(alex.id)
+      expect(planning.getRecurrence(third.id)?.nextIndex).toBe(2)
+      const fourth = planning.updateWorkItem(third.id, { status: 'done' }, human).repeatedAs!
+      expect(planning.getWorkItem(fourth).assigneeId).toBe(jo.id)
+      expect(planning.getRecurrence(fourth)?.nextIndex).toBe(0)
+    })
+
+    it('passes over an archived person, and keeps the assignee when everyone is', () => {
+      const { sam, alex, jo, task } = bins()
+      people.archive(sam.id)
+      const second = planning.updateWorkItem(task.id, { status: 'done' }, human).repeatedAs!
+      expect(planning.getWorkItem(second).assigneeId).toBe(alex.id)
+      people.archive(alex.id)
+      people.archive(jo.id)
+      planning.updateWorkItem(second, { assigneeId: jo.id }, human)
+      const third = planning.updateWorkItem(second, { status: 'done' }, human).repeatedAs!
+      expect(planning.getWorkItem(third).assigneeId).toBe(jo.id)
+      // The turn does not move while no one can take it.
+      expect(planning.getRecurrence(third)?.nextIndex).toBe(2)
+      const repeated = planning
+        .listActivity('p1', third)
+        .entries.find((entry) => entry.field === 'repeated')
+      expect(repeated?.summary).toContain('Everyone taking turns is archived')
+    })
+
+    it('changing the assignee by hand leaves the turn alone', () => {
+      const { alex, jo, task } = bins()
+      planning.updateWorkItem(task.id, { assigneeId: jo.id }, human)
+      expect(planning.getRecurrence(task.id)?.nextIndex).toBe(0)
+      planning.setRecurrence(
+        task.id,
+        { rule: weekly, rotation: planning.getRecurrence(task.id)!.rotation, nextIndex: 1 },
+        human
+      )
+      const next = planning.updateWorkItem(task.id, { status: 'done' }, human).repeatedAs!
+      expect(planning.getWorkItem(next).assigneeId).toBe(alex.id)
+    })
+
+    it('keeps whoever was next when the list is edited without an index', () => {
+      const { sam, alex, jo, task } = bins()
+      planning.setRecurrence(
+        task.id,
+        { rule: weekly, rotation: [sam.id, alex.id, jo.id], nextIndex: 1 },
+        human
+      )
+      // Alex is next; reorder and add someone: Alex is still next.
+      const ru = people.create({ name: 'Ru' })
+      planning.setRecurrence(task.id, { rule: weekly, rotation: [ru.id, jo.id, alex.id] }, human)
+      expect(planning.getRecurrence(task.id)?.nextIndex).toBe(2)
+      // Take Alex out: the person after them is next.
+      planning.setRecurrence(task.id, { rule: weekly, rotation: [ru.id, jo.id] }, human)
+      expect(planning.getRecurrence(task.id)?.nextIndex).toBe(0)
+      const entries = planning.listActivity('p1', task.id).entries
+      expect(entries.some((entry) => entry.summary.includes('set the task to take turns'))).toBe(
+        true
+      )
+    })
+
+    it('turning it off keeps the current assignee and refuses unknown people', () => {
+      const { sam, task } = bins()
+      planning.setRecurrence(task.id, { rule: weekly, rotation: null }, human)
+      expect(planning.getRecurrence(task.id)).toMatchObject({ rotation: null, nextIndex: 0 })
+      expect(planning.getWorkItem(task.id).assigneeId).toBe(sam.id)
+      expect(() =>
+        planning.setRecurrence(task.id, { rule: weekly, rotation: ['nobody'] }, human)
+      ).toThrow('not found')
+      expect(() =>
+        planning.setRecurrence(task.id, { rule: weekly, rotation: [sam.id], nextIndex: 3 }, human)
+      ).toThrow()
+    })
+
+    it('a failure picking the next person leaves the done task done and reports it', () => {
+      const { task } = bins()
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const get = vi.spyOn(
+        (planning as unknown as { people: { get: (id: string) => unknown } }).people,
+        'get'
+      )
+      get.mockImplementation(() => {
+        throw new Error('people unreadable')
+      })
+      const done = planning.updateWorkItem(task.id, { status: 'done' }, human)
+      get.mockRestore()
+      error.mockRestore()
+      expect(done.repeatError).toContain('people unreadable')
+      expect(planning.getWorkItem(task.id).status).toBe('done')
+      expect(liveTitles()).toEqual(['Bins out'])
+    })
+  })
 })

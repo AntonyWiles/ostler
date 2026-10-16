@@ -8,6 +8,7 @@ import type {
   PlanningWorkItemStatus
 } from './nexus-api'
 import { parseIsoDate } from './dates'
+import { formatList } from './format'
 import { describeRecurrence, type RecurrenceRule } from './recurrence'
 import { taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { currentLanguage, t } from './i18n'
@@ -311,11 +312,21 @@ function changeSummary(
       })
     }
     case 'repeated': {
-      const next = (to ?? {}) as { title?: unknown; dueDate?: unknown }
+      const next = (to ?? {}) as { title?: unknown; dueDate?: unknown; turnsKept?: unknown }
       const due = typeof next.dueDate === 'string' ? formatActivityDate(next.dueDate) : ''
-      return t('tasks:activitySummary.repeatedDue', {
-        quoted: quoted(String(next.title ?? '')),
-        due
+      return t(
+        next.turnsKept === 'everyoneArchived'
+          ? 'tasks:activitySummary.repeatedDueEveryoneArchived'
+          : 'tasks:activitySummary.repeatedDue',
+        { quoted: quoted(String(next.title ?? '')), due }
+      )
+    }
+    case 'takeTurns': {
+      if (!Array.isArray(to) || to.length === 0)
+        return t('tasks:activitySummary.stoppedTakingTurns', { who })
+      return t('tasks:activitySummary.setTakingTurns', {
+        who,
+        people: formatList(to.map((id) => context.personName(String(id))))
       })
     }
     case 'linked':

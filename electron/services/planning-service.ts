@@ -69,7 +69,9 @@ import {
 import {
   advanceRecurrence,
   nextOccurrenceDate,
+  nextInRotation,
   normalizeRecurrence,
+  rotationIndexAfterEdit,
   type RecurrenceSettings
 } from '@shared/recurrence'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
@@ -187,6 +189,8 @@ interface RecurrenceRow {
   rule: string
   ends_on: string | null
   remaining: number | null
+  rotation: string | null
+  next_index: number
 }
 
 interface ChecklistCheckRow {
@@ -2670,22 +2674,58 @@ export class PlanningService {
     const item = this.getWorkItem(workItemId)
     const who = this.activity.requireActor(actor)
     const before = this.getRecurrence(workItemId)
-    const settings = input === null ? null : normalizeRecurrence(input)
+    const settings = input === null ? null : this.recurrenceFromInput(input, before)
+    const sameRepeat =
+      before !== null &&
+      settings !== null &&
+      JSON.stringify([before.rule, before.endsOn, before.remaining]) ===
+        JSON.stringify([settings.rule, settings.endsOn, settings.remaining])
+    const beforeTurns = before?.rotation ?? null
+    const afterTurns = settings?.rotation ?? null
     this.db.transaction(() => {
+      const at = Date.now()
       if (settings) this.writeRecurrence(item, settings)
       else this.db.prepare('DELETE FROM planning_recurrences WHERE work_item_id = ?').run(item.id)
-      if (before || settings)
+      if ((before || settings) && !sameRepeat)
         this.activity.recordChange(
           item,
           'repeat',
           before?.rule ?? null,
           settings?.rule ?? null,
           who,
-          Date.now()
+          at
         )
+      if (JSON.stringify(beforeTurns) !== JSON.stringify(afterTurns))
+        this.activity.recordChange(item, 'takeTurns', beforeTurns, afterTurns, who, at)
     })()
     this.changed(item.projectId)
     return this.getRecurrence(workItemId)
+  }
+
+  /**
+   * A repeat as a caller sent it, checked (N2.3): every person in the rotation
+   * exists. With no nextIndex, the person who was next stays next.
+   */
+  private recurrenceFromInput(
+    input: PlanningRecurrenceInput,
+    before: PlanningRecurrence | null
+  ): RecurrenceSettings {
+    const { nextIndex, ...rest } = input
+    const settings = normalizeRecurrence(
+      nextIndex === undefined ? { ...rest, nextIndex: null } : input
+    )
+    // An archived person may stay in (or arrive with a project file): they
+    // are passed over until unarchived. The drawer never offers one as new.
+    for (const personId of settings.rotation ?? []) {
+      if (!this.people.get(personId)) throw new Error(`Person ${personId} not found`)
+    }
+    if (nextIndex === undefined)
+      settings.nextIndex = rotationIndexAfterEdit(
+        before?.rotation ?? null,
+        before?.nextIndex ?? 0,
+        settings.rotation
+      )
+    return settings
   }
 
   private writeRecurrence(
@@ -2694,17 +2734,21 @@ export class PlanningService {
   ): void {
     this.db
       .prepare(
-        `INSERT INTO planning_recurrences (work_item_id, project_id, rule, ends_on, remaining)
-         VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO planning_recurrences
+           (work_item_id, project_id, rule, ends_on, remaining, rotation, next_index)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(work_item_id) DO UPDATE SET
-           rule = excluded.rule, ends_on = excluded.ends_on, remaining = excluded.remaining`
+           rule = excluded.rule, ends_on = excluded.ends_on, remaining = excluded.remaining,
+           rotation = excluded.rotation, next_index = excluded.next_index`
       )
       .run(
         item.id,
         item.projectId,
         JSON.stringify(settings.rule),
         settings.endsOn,
-        settings.remaining
+        settings.remaining,
+        settings.rotation ? JSON.stringify(settings.rotation) : null,
+        settings.rotation ? settings.nextIndex : 0
       )
   }
 
@@ -2715,7 +2759,9 @@ export class PlanningService {
       ...normalizeRecurrence({
         rule: JSON.parse(row.rule) as unknown,
         endsOn: row.ends_on,
-        remaining: row.remaining
+        remaining: row.remaining,
+        rotation: row.rotation ? (JSON.parse(row.rotation) as unknown) : null,
+        nextIndex: row.next_index
       })
     }
   }
@@ -2728,6 +2774,11 @@ export class PlanningService {
    * Copied: title, description, priority, labels, assignee, estimate, the
    * checklist (unticked) and the milestone unless it is complete. Not
    * copied: dependencies, agent links, subtasks, comments, attachments.
+   *
+   * A repeat that takes turns (N2.3) gives the occurrence to the next person
+   * in its rotation who is not archived instead, and moves the turn on; if
+   * everyone in it is archived, the done task's assignee is kept and the
+   * activity says why. Won't do comes here too, so a skip moves the turn on.
    */
   private repeatTask(done: PlanningWorkItem, actor: PlanningActor): PlanningWorkItem | null {
     const row = this.db
@@ -2752,6 +2803,10 @@ export class PlanningService {
           .prepare('SELECT status FROM planning_milestones WHERE id = ?')
           .get(done.milestoneId) as { status: PlanningMilestoneStatus } | undefined)
       : undefined
+    const turn = nextInRotation(settings.rotation, settings.nextIndex, (personId) => {
+      const person = this.people.get(personId)
+      return !person || person.archivedAt !== null
+    })
     const next = this.createWorkItem(
       done.projectId,
       {
@@ -2760,7 +2815,7 @@ export class PlanningService {
         priority: done.priority,
         labels: done.labels,
         acceptanceCriteria: done.acceptanceCriteria,
-        assigneeId: done.assigneeId,
+        assigneeId: turn ? turn.personId : done.assigneeId,
         estimate: done.estimate,
         fieldValues: done.fieldValues,
         milestoneId: milestone && milestone.status !== 'complete' ? done.milestoneId : null,
@@ -2772,12 +2827,19 @@ export class PlanningService {
       actor,
       done.origin
     )
-    this.writeRecurrence(next, advanceRecurrence(settings))
+    const advanced = advanceRecurrence(settings)
+    if (turn) advanced.nextIndex = turn.nextIndex
+    this.writeRecurrence(next, advanced)
     this.db.prepare('DELETE FROM planning_recurrences WHERE work_item_id = ?').run(done.id)
     this.db
       .prepare('UPDATE planning_work_items SET recurred_to_id = ? WHERE id = ?')
       .run(next.id, done.id)
-    const link = { id: next.id, title: next.title, dueDate }
+    const link = {
+      id: next.id,
+      title: next.title,
+      dueDate,
+      ...(settings.rotation && !turn ? { turnsKept: 'everyoneArchived' } : {})
+    }
     const at = Date.now()
     this.activity.recordChange(done, 'repeated', { id: done.id }, link, actor, at)
     this.activity.recordChange(next, 'repeated', { id: done.id }, link, actor, at)

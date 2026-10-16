@@ -292,6 +292,10 @@ export interface PlanningRecurrence {
   endsOn: string | null
   /** Occurrences still to come after this one; null for no limit. */
   remaining: number | null
+  /** Take turns (N2.3): person ids in order, or null. */
+  rotation: string[] | null
+  /** Whose turn is next, an index into `rotation`. */
+  nextIndex: number
 }
 
 /** What `setPlanningRecurrence` accepts. Null removes the repeat. */
@@ -299,6 +303,10 @@ export interface PlanningRecurrenceInput {
   rule: RecurrenceRule
   endsOn?: string | null
   remaining?: number | null
+  /** Take turns (N2.3): person ids in order; null or empty for none. */
+  rotation?: string[] | null
+  /** Whose turn is next. Left out, the person who was next stays next. */
+  nextIndex?: number
 }
 
 /** "Remind me about due tasks" (Settings › Notifications). */

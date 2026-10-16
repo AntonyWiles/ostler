@@ -379,12 +379,15 @@ export class ProjectPackageService {
       if (task.resolution === 'wont-do')
         planning.closeWorkItemsAsWontDo([item.id], task.resolutionReason ?? '', actor)
       if (task.recurrence) {
+        // Take turns (N2.3): people by ref, as the assignee travels.
+        const rotation = (task.recurrence.rotationRefs ?? []).map((ref) => personIds.get(ref)!)
         planning.setRecurrence(
           item.id,
           {
             rule: task.recurrence.rule,
             endsOn: day(task.recurrence.endsOn),
-            remaining: task.recurrence.remaining
+            remaining: task.recurrence.remaining,
+            ...(rotation.length > 0 ? { rotation, nextIndex: task.recurrence.nextIndex ?? 0 } : {})
           },
           actor
         )
@@ -1093,7 +1096,13 @@ export class ProjectPackageService {
         ? {
             rule: recurrence.rule,
             endsOn: context.day(recurrence.endsOn),
-            remaining: recurrence.remaining
+            remaining: recurrence.remaining,
+            ...(recurrence.rotation
+              ? {
+                  rotationRefs: recurrence.rotation.map((id) => context.personRef(id)!),
+                  nextIndex: recurrence.nextIndex
+                }
+              : {})
           }
         : null,
       ...(item.showFrom ? { showFrom: context.day(item.showFrom)! } : {}),

@@ -1220,17 +1220,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/recurrence',
     description:
-      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError.',
+      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next.',
     response:
-      '{ ok: true, value: { workItemId, projectId, rule: { every, interval, weekdays?, monthDay? }, endsOn, remaining } | null }'
+      '{ ok: true, value: { workItemId, projectId, rule: { every, interval, weekdays?, monthDay? }, endsOn, remaining, rotation: string[] | null, nextIndex } | null }'
   },
   {
     method: 'POST',
     path: '/work-items/:workItemId/recurrence',
     description:
-      'Make a task repeat, or change how. every is day, week, month or year; interval is every 1 to 99 of them; weekdays (week only) are 0 (Sunday) to 6 (Saturday), default the due date’s weekday; monthDay (month or year only) is 1 to 31, and lands on the last day of shorter months. End it on a date (endsOn, YYYY-MM-DD) or after a number of further occurrences (remaining), not both; leave both out to repeat forever.',
+      'Make a task repeat, or change how. every is day, week, month or year; interval is every 1 to 99 of them; weekdays (week only) are 0 (Sunday) to 6 (Saturday), default the due date’s weekday; monthDay (month or year only) is 1 to 31, and lands on the last day of shorter months. End it on a date (endsOn, YYYY-MM-DD) or after a number of further occurrences (remaining), not both; leave both out to repeat forever. Take turns: rotation is up to 50 person ids (from GET /people), each once, in order; null or [] for none. nextIndex (0 to rotation length − 1) says whose turn is next; leave it out to keep the person who was next as next (if they were taken out, the person after them).',
     request:
-      'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, endsOn?: string | null, remaining?: number | null }.',
+      'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, endsOn?: string | null, remaining?: number | null, rotation?: string[] | null, nextIndex?: number }.',
     response: '{ ok: true, value: PlanningRecurrence }',
     exampleBody: { rule: { every: 'week', interval: 2, weekdays: [1, 4] }, remaining: 10 }
   },

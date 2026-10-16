@@ -341,6 +341,66 @@ describe('exportProjectAsPackage', () => {
     expect(template.tasks.find((task) => task.title === 'Send invites')!.someday).toBe(true)
   })
 
+  it('carries take turns through export, import and templates, people by ref (N2.3)', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const plants = planning.listWorkItems(project.id).find((t) => t.title === 'Water the plants')!
+    const sam = people.list().find((person) => person.name === 'Sam Rivera')!
+    const jo = people.list().find((person) => person.name === 'Jo Park')!
+    const before = planning.getRecurrence(plants.id)!
+    planning.setRecurrence(
+      plants.id,
+      { rule: before.rule, endsOn: before.endsOn, rotation: [jo.id, sam.id], nextIndex: 1 },
+      planning.humanActor()
+    )
+
+    const exported = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    const recurrence = exported.tasks.find((task) => task.title === 'Water the plants')!.recurrence!
+    const refOf = (name: string) => exported.people.find((person) => person.name === name)!.ref
+    expect(recurrence.rotationRefs).toEqual([refOf('Jo Park'), refOf('Sam Rivera')])
+    expect(recurrence.nextIndex).toBe(1)
+    expect(exported.tasks.find((task) => task.title === 'Book the hall')!.recurrence).toBeNull()
+    const template = service.exportProjectAsPackage(project.id, {
+      kind: 'template',
+      relativeDates: true
+    })
+    expect(
+      template.tasks.find((task) => task.title === 'Water the plants')!.recurrence
+    ).toMatchObject({ rotationRefs: recurrence.rotationRefs, nextIndex: 1 })
+
+    for (const pkg of [exported, template]) {
+      const { project: copy } = await service.createProjectFromPackage(
+        packageOf(JSON.parse(JSON.stringify(pkg)) as Record<string, unknown>),
+        {},
+        TODAY
+      )
+      const copied = planning.listWorkItems(copy.id).find((t) => t.title === 'Water the plants')!
+      // Matched by name, so the same two people, in the same order.
+      expect(planning.getRecurrence(copied.id)).toMatchObject({
+        rotation: [jo.id, sam.id],
+        nextIndex: 1
+      })
+    }
+  })
+
+  it('refuses take turns naming a person the file does not have', () => {
+    expect(() =>
+      packageOf({
+        project: { name: 'Bins' },
+        tasks: [
+          {
+            ref: 't1',
+            title: 'Bins out',
+            dueDate: '+1d',
+            recurrence: { rule: { every: 'week', interval: 1 }, rotationRefs: ['p9'] }
+          }
+        ]
+      })
+    ).toThrow('p9')
+  })
+
   it('makes a template: relative dates, no completed state, no comments', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
     const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!

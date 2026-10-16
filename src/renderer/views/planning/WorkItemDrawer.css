@@ -606,6 +606,41 @@ button.task-library-list__open:hover .task-library-list__title {
   text-decoration: line-through;
 }
 
+/* Take turns (N2.3): the people in order, each row draggable. */
+.task-turns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.task-turns__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-turns__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  cursor: grab;
+}
+
+.task-turns__row.is-dragging {
+  opacity: 0.5;
+}
+
+.task-turns__grip {
+  color: var(--color-text-muted);
+}
+
+.task-turns__name {
+  flex: 1;
+}
+
 /* Repeat and reminders (P5.6). */
 .task-repeat {
   display: flex;

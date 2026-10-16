@@ -3,14 +3,87 @@ import {
   advanceRecurrence,
   firstRuleDateFrom,
   nextOccurrenceDate,
+  nextInRotation,
   normalizeRecurrence,
+  rotationIndexAfterEdit,
   type RecurrenceSettings
 } from '../../src/shared/recurrence'
+
+describe('take turns: who is next (N2.3)', () => {
+  const none = () => false
+  const archived =
+    (...ids: string[]) =>
+    (id: string) =>
+      ids.includes(id)
+
+  it('picks the person at the index and moves the turn on, wrapping round', () => {
+    expect(nextInRotation(['sam', 'alex', 'jo'], 1, none)).toEqual({
+      personId: 'alex',
+      index: 1,
+      nextIndex: 2,
+      passedOver: []
+    })
+    expect(nextInRotation(['sam', 'alex', 'jo'], 2, none)?.nextIndex).toBe(0)
+  })
+
+  it('passes over archived people', () => {
+    expect(nextInRotation(['sam', 'alex', 'jo'], 1, archived('alex', 'jo'))).toEqual({
+      personId: 'sam',
+      index: 0,
+      nextIndex: 1,
+      passedOver: ['alex', 'jo']
+    })
+  })
+
+  it('with one person, it is always their turn', () => {
+    expect(nextInRotation(['sam'], 0, none)).toMatchObject({ personId: 'sam', nextIndex: 0 })
+  })
+
+  it('is no one when everyone is archived, or there is no rotation', () => {
+    expect(nextInRotation(['sam', 'alex'], 0, archived('sam', 'alex'))).toBeNull()
+    expect(nextInRotation(null, 0, none)).toBeNull()
+    expect(nextInRotation([], 0, none)).toBeNull()
+  })
+
+  it('keeps the next person next when people are added or reordered', () => {
+    expect(rotationIndexAfterEdit(['sam', 'alex'], 1, ['jo', 'sam', 'alex'])).toBe(2)
+    expect(rotationIndexAfterEdit(['sam', 'alex', 'jo'], 0, ['jo', 'alex', 'sam'])).toBe(2)
+  })
+
+  it('gives the turn to the person after one who is removed', () => {
+    expect(rotationIndexAfterEdit(['sam', 'alex', 'jo'], 1, ['sam', 'jo'])).toBe(1)
+    expect(rotationIndexAfterEdit(['sam', 'alex', 'jo'], 2, ['sam', 'alex'])).toBe(0)
+    expect(rotationIndexAfterEdit(['sam'], 0, null)).toBe(0)
+    expect(rotationIndexAfterEdit(null, 0, ['sam', 'alex'])).toBe(0)
+  })
+
+  it('checks a rotation as sent', () => {
+    const rule = { every: 'week', interval: 1 }
+    expect(normalizeRecurrence({ rule, rotation: ['a', 'b'], nextIndex: 1 })).toMatchObject({
+      rotation: ['a', 'b'],
+      nextIndex: 1
+    })
+    expect(normalizeRecurrence({ rule, rotation: [] })).toMatchObject({
+      rotation: null,
+      nextIndex: 0
+    })
+    expect(() => normalizeRecurrence({ rule, rotation: ['a', 'a'] })).toThrow()
+    expect(() => normalizeRecurrence({ rule, rotation: ['a'], nextIndex: 1 })).toThrow()
+    expect(() => normalizeRecurrence({ rule, rotation: 'a' })).toThrow()
+  })
+
+  it('moves the rotation and its turn with the repeat', () => {
+    const settings = repeat({ every: 'day', interval: 1 }, { rotation: ['a', 'b'], nextIndex: 1 })
+    expect(advanceRecurrence(settings)).toMatchObject({ rotation: ['a', 'b'], nextIndex: 1 })
+  })
+})
 
 const repeat = (rule: RecurrenceSettings['rule'], extra: Partial<RecurrenceSettings> = {}) => ({
   rule,
   endsOn: null,
   remaining: null,
+  rotation: null,
+  nextIndex: 0,
   ...extra
 })
 
@@ -98,7 +171,9 @@ describe('recurrence dates', () => {
     expect(normalizeRecurrence({ rule: { every: 'week', weekdays: [4, 1, 1] } })).toEqual({
       rule: { every: 'week', interval: 1, weekdays: [1, 4] },
       endsOn: null,
-      remaining: null
+      remaining: null,
+      rotation: null,
+      nextIndex: 0
     })
     expect(() => normalizeRecurrence({ rule: { every: 'fortnight' } })).toThrow('every: day')
     expect(() => normalizeRecurrence({ rule: { every: 'day', interval: 0 } })).toThrow('interval')

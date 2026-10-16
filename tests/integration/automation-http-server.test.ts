@@ -2546,6 +2546,47 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     expect((await call('DELETE', `/work-items/${next.id}/recurrence`)).value).toBeNull()
   })
 
+  it('reads and writes take turns on the recurrence routes (N2.3)', async () => {
+    const sam = (await call<{ id: string }>('POST', '/people', { name: 'Sam' })).value.id
+    const alex = (await call<{ id: string }>('POST', '/people', { name: 'Alex' })).value.id
+    const created = await call<{ id: string }>('POST', '/work-items', {
+      title: 'Bins out',
+      targetDate: '2099-01-06'
+    })
+    const id = created.value.id
+    const set = await call<{ rotation: string[]; nextIndex: number }>(
+      'POST',
+      `/work-items/${id}/recurrence`,
+      { rule: { every: 'week' }, rotation: [sam, alex], nextIndex: 1 }
+    )
+    expect(set.value).toMatchObject({ rotation: [sam, alex], nextIndex: 1 })
+    expect((await call('GET', `/work-items/${id}/recurrence`)).value).toMatchObject({
+      rotation: [sam, alex],
+      nextIndex: 1
+    })
+    expect(
+      await call('POST', `/work-items/${id}/recurrence`, {
+        rule: { every: 'week' },
+        rotation: [sam, sam]
+      })
+    ).toMatchObject({ status: 400 })
+    expect(
+      await call('POST', `/work-items/${id}/recurrence`, {
+        rule: { every: 'week' },
+        rotation: [sam],
+        nextIndex: 4
+      })
+    ).toMatchObject({ status: 400 })
+
+    const done = await call<{ repeatedAs: string }>('PATCH', `/work-items/${id}`, {
+      status: 'done'
+    })
+    expect(planning.getWorkItem(done.value.repeatedAs).assigneeId).toBe(alex)
+    expect(
+      (await call('GET', `/work-items/${done.value.repeatedAs}/recurrence`)).value
+    ).toMatchObject({ rotation: [sam, alex], nextIndex: 0 })
+  })
+
   it('ticks a checklist item by its text', async () => {
     const created = await call<{ id: string }>('POST', '/work-items', {
       title: 'Ship',

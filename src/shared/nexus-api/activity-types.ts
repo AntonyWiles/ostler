@@ -53,6 +53,8 @@ export type PlanningChangeField =
   | 'restored'
   | 'repeat'
   | 'repeated'
+  /** A repeat's take-turns list changed (N2.3); the values are person id lists or null. */
+  | 'takeTurns'
   /** A link to another task added or removed (N2.4); the value is `{ role, id, title }`. */
   | 'linked'
   | 'unlinked'
