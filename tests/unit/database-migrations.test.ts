@@ -16,6 +16,7 @@ const EXPECTED_TABLES = [
   'ai_conversations',
   'days_off',
   'git_events',
+  'goal_check_ins',
   'harness_events',
   'import_batches',
   'inbox_state',

@@ -86,6 +86,7 @@ import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { registerPinHandlers } from '../ipc/pin-handlers'
 import { registerStatusUpdateHandlers } from '../ipc/status-update-handlers'
+import { registerGoalCheckInHandlers } from '../ipc/goal-check-in-handlers'
 import { statusUpdateReminderSource } from '../services/status-update-reminder'
 import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
@@ -905,6 +906,15 @@ function registerHandlers(): void {
   registerStatusUpdateHandlers({
     planningService,
     aiPlanningService,
+    getProject,
+    getProjectIds: () =>
+      configStore
+        .getProjects()
+        .filter((project) => project.enabled)
+        .map((project) => project.id)
+  })
+  registerGoalCheckInHandlers({
+    planningService,
     getProject,
     getProjectIds: () =>
       configStore

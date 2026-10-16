@@ -5,6 +5,7 @@ import type { HarnessTask } from './harness-types'
 import type { AIDraftSource } from './library-types'
 import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-types'
 import type { PlanningRuleRunSummary } from './rule-types'
+import type { GoalCheckIn, GoalMeasure } from '../goal-measures'
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
 
@@ -82,8 +83,16 @@ export interface PlanningGoal {
   title: string
   outcome: string
   status: PlanningGoalStatus
+  /** Its number (N5.6a): a unit, start, target and dates; null without one. Always set by the service. */
+  measure?: GoalMeasure | null
   createdAt: number
   updatedAt: number
+}
+
+/** What a check-in did (N5.6a): the reading, and the one it replaced that day, for Undo. */
+export interface GoalCheckInResult {
+  checkIn: GoalCheckIn
+  replaced: GoalCheckIn | null
 }
 
 export interface PlanningMilestone {
@@ -358,9 +367,14 @@ export const RECYCLE_BIN_RETENTION_DAYS = 30
 export interface CreatePlanningGoalInput {
   title: string
   outcome?: string
+  /** A measure (N5.6a), checked by `parseGoalMeasure`. */
+  measure?: GoalMeasure | null
 }
 
-export type UpdatePlanningGoalInput = Partial<Pick<PlanningGoal, 'title' | 'outcome' | 'status'>>
+/** `measure: null` takes a goal's measure away (its check-ins stay, for when it has one again). */
+export type UpdatePlanningGoalInput = Partial<
+  Pick<PlanningGoal, 'title' | 'outcome' | 'status'> & { measure: GoalMeasure | null }
+>
 
 export type PlanningIterationStatus = 'planned' | 'active' | 'finished'
 

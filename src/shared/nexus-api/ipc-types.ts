@@ -309,6 +309,8 @@ import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from 
 import type { LiveListResult } from '../live-list'
 import type { CreatePinInput, ListPinsQuery, MovePinInput, Pin, PinView } from './pin-types'
 import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../status-updates'
+import type { GoalCheckIn, GoalCheckInInput, GoalGlance } from '../goal-measures'
+import type { GoalCheckInResult } from './planning-types'
 import type {
   EventQuery,
   EventStats,
@@ -668,6 +670,11 @@ export const IPC_CHANNELS = {
   RESTORE_STATUS_UPDATE: 'nexus:restore-status-update',
   REVERT_STATUS_UPDATE: 'nexus:revert-status-update',
   DRAFT_STATUS_UPDATE: 'nexus:draft-status-update',
+  LIST_GOAL_CHECK_INS: 'nexus:list-goal-check-ins',
+  GOAL_GLANCES: 'nexus:goal-glances',
+  RECORD_GOAL_CHECK_IN: 'nexus:record-goal-check-in',
+  DELETE_GOAL_CHECK_IN: 'nexus:delete-goal-check-in',
+  RESTORE_GOAL_CHECK_IN: 'nexus:restore-goal-check-in',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   QUEUE_PLANNING_WORK_ITEMS: 'nexus:queue-planning-work-items',
   COPY_PLANNING_AGENT_HANDOFF: 'nexus:copy-planning-agent-handoff',
@@ -1776,6 +1783,15 @@ export interface NexusAPI {
   revertStatusUpdate(updateId: string, before: StatusUpdate): Promise<Result<StatusUpdate>>
   /** Draft from activity: Nexus AI suggests a health and note. Nothing is posted. */
   draftStatusUpdate(projectId: string): Promise<Result<StatusUpdateDraft>>
+  /** Every check-in of a project's goals (N5.6a), by goal id, oldest first, in one call. */
+  listGoalCheckIns(projectId: string): Promise<Result<Record<string, GoalCheckIn[]>>>
+  /** Each project's active goals with a measure and their progress, by project id (Home's cards). */
+  goalGlances(): Promise<Result<Record<string, GoalGlance[]>>>
+  /** Checks in as Me; one already on that day is replaced and returned for Undo. */
+  recordGoalCheckIn(goalId: string, input: GoalCheckInInput): Promise<Result<GoalCheckInResult>>
+  /** Removes the day's check-in; `restoreGoalCheckIn` puts it back. */
+  deleteGoalCheckIn(goalId: string, date: string): Promise<Result<GoalCheckIn>>
+  restoreGoalCheckIn(goalId: string, checkIn: GoalCheckIn): Promise<Result<GoalCheckIn>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,

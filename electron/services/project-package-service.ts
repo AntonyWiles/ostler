@@ -256,9 +256,33 @@ export class ProjectPackageService {
 
     const goalIds = new Map<string, string>()
     for (const goal of pkg.goals) {
-      const created = planning.createGoal(projectId, { title: goal.title, outcome: goal.outcome })
+      // A measure's dates count from the day the file is used, as other dates do (N5.6a).
+      const measure = goal.measure
+        ? {
+            ...goal.measure,
+            startDate: day(goal.measure.startDate)!,
+            targetDate: day(goal.measure.targetDate)!
+          }
+        : null
+      const created = planning.createGoal(projectId, {
+        title: goal.title,
+        outcome: goal.outcome,
+        measure
+      })
       if (goal.status !== 'active') planning.updateGoal(created.id, { status: goal.status })
       goalIds.set(goal.ref, created.id)
+      // Check-ins come with an exported project, never with a template.
+      if (withTimeEntries && goal.checkIns && goal.checkIns.length > 0) {
+        planning.goalCheckIns.importCheckIns(
+          created.id,
+          goal.checkIns.map((checkIn) => ({
+            date: checkIn.date,
+            value: checkIn.value,
+            note: checkIn.note,
+            recordedAt: Date.parse(checkIn.recordedAt)
+          }))
+        )
+      }
     }
 
     const milestoneIds = new Map<string, string>()
@@ -774,7 +798,33 @@ export class ProjectPackageService {
           .map((goal, index) => {
             const ref = `g${index + 1}`
             goalRefs.set(goal.id, ref)
-            return { ref, title: goal.title, outcome: goal.outcome, status: goal.status }
+            // Its measure (N5.6a), dates relative in a template; check-ins never in one.
+            const checkIns = template ? [] : planning.goalCheckIns.list(goal.id)
+            return {
+              ref,
+              title: goal.title,
+              outcome: goal.outcome,
+              status: goal.status,
+              ...(goal.measure
+                ? {
+                    measure: {
+                      ...goal.measure,
+                      startDate: day(goal.measure.startDate)!,
+                      targetDate: day(goal.measure.targetDate)!
+                    }
+                  }
+                : {}),
+              ...(checkIns.length > 0
+                ? {
+                    checkIns: checkIns.map((checkIn) => ({
+                      date: checkIn.date,
+                      value: checkIn.value,
+                      note: checkIn.note,
+                      recordedAt: new Date(checkIn.recordedAt).toISOString()
+                    }))
+                  }
+                : {})
+            }
           })
       : []
     const milestoneRefs = new Map<string, string>()

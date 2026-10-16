@@ -82,8 +82,12 @@ export interface PlanningComment {
 /** The longest comment, in characters. */
 export const MAX_COMMENT_LENGTH = 10_000
 
-/** `status-update` (N5.5) is a project's status update: project feed only, with no task. */
-export type ActivityEntryKind = 'comment' | 'status' | 'change' | 'agent' | 'status-update'
+/**
+ * `status-update` (N5.5) is a project's status update and `goal-check-in`
+ * (N5.6a) a goal's check-in: project feed only, with no task.
+ */
+export type ActivityEntryKind =
+  'comment' | 'status' | 'change' | 'agent' | 'status-update' | 'goal-check-in'
 export type ActivityFilter = 'all' | 'comments' | 'changes'
 
 /** Who an activity entry is by, already named for display. */

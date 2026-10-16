@@ -43,6 +43,12 @@ import {
 import { MAX_ROTATION_PEOPLE, normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
 import {
+  MAX_CHECK_IN_NOTE_LENGTH,
+  parseGoalCheckInInput,
+  parseGoalMeasure,
+  type GoalMeasureDirection
+} from './goal-measures'
+import {
   DEFAULT_TASK_TYPE_ICON,
   MAX_TASK_TYPES,
   MAX_TASK_TYPE_NAME_LENGTH,
@@ -122,6 +128,28 @@ export interface PackageGoal {
   title: string
   outcome: string
   status: PlanningGoalStatus
+  /** Its measure (N5.6a); dates relative in a template. Left out when it has none. */
+  measure?: PackageGoalMeasure
+  /** Its check-ins, oldest first; left out when none, and always from templates. */
+  checkIns?: PackageCheckIn[]
+}
+
+export interface PackageGoalMeasure {
+  unit: string
+  startValue: number
+  targetValue: number
+  startDate: PackageDate
+  targetDate: PackageDate
+  direction: GoalMeasureDirection
+}
+
+export interface PackageCheckIn {
+  /** `YYYY-MM-DD`, never relative. */
+  date: string
+  value: number
+  note: string
+  /** When it was recorded, ISO 8601. */
+  recordedAt: string
 }
 
 export interface PackageMilestone {
@@ -607,12 +635,83 @@ function parseLabel(value: unknown, path: string): PackageLabel {
 
 function parseGoal(value: unknown, path: string): PackageGoal {
   const input = record(value, path)
-  fields(input, path, ['ref', 'title'], ['outcome', 'status'])
+  fields(input, path, ['ref', 'title'], ['outcome', 'status', 'measure', 'checkIns'])
+  const measure =
+    input.measure === undefined || input.measure === null
+      ? undefined
+      : parseGoalMeasureEntry(input.measure, `${path}.measure`)
+  const checkIns = list(input.checkIns, `${path}.checkIns`, 5000).map((item, index) =>
+    parseCheckIn(item, `${path}.checkIns[${index}]`)
+  )
+  const dates = new Set<string>()
+  for (const [index, checkIn] of checkIns.entries()) {
+    if (dates.has(checkIn.date))
+      fail(t('data:projectPackage.checkInDuplicate', { path: `${path}.checkIns[${index}]` }))
+    dates.add(checkIn.date)
+  }
   return {
     ref: ref(input.ref, `${path}.ref`),
     title: text(input.title, `${path}.title`, 160, true),
     outcome: text(input.outcome, `${path}.outcome`, 4000),
-    status: oneOf(input.status, GOAL_STATUSES, `${path}.status`, 'active')
+    status: oneOf(input.status, GOAL_STATUSES, `${path}.status`, 'active'),
+    ...(measure ? { measure } : {}),
+    ...(checkIns.length > 0 ? { checkIns } : {})
+  }
+}
+
+/**
+ * A goal's measure (N5.6a), checked by the one parser; a relative date is
+ * checked as a placeholder day, as a relative iteration's is.
+ */
+function parseGoalMeasureEntry(value: unknown, path: string): PackageGoalMeasure {
+  const input = record(value, path)
+  fields(
+    input,
+    path,
+    ['startValue', 'targetValue', 'startDate', 'targetDate'],
+    ['unit', 'direction']
+  )
+  const startDate = date(input.startDate, `${path}.startDate`)
+  const targetDate = date(input.targetDate, `${path}.targetDate`)
+  if (!startDate || !targetDate) fail(t('data:projectPackage.missing2', { path }))
+  try {
+    const checked = parseGoalMeasure({
+      ...input,
+      startDate: resolvePackageDate(startDate, '2000-01-01'),
+      targetDate: resolvePackageDate(targetDate, '2000-01-01')
+    })
+    return { ...checked, startDate, targetDate }
+  } catch (error) {
+    if (error instanceof PackageError) throw error
+    return fail(
+      t('data:projectPackage.ruleInvalid', {
+        path,
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    )
+  }
+}
+
+function parseCheckIn(value: unknown, path: string): PackageCheckIn {
+  const input = record(value, path)
+  fields(input, path, ['date', 'value', 'recordedAt'], ['note'])
+  const recordedAt = text(input.recordedAt, `${path}.recordedAt`, 40, true)
+  if (!Number.isFinite(Date.parse(recordedAt)))
+    fail(t('data:projectPackage.checkInTimeInvalid', { path }))
+  try {
+    const checked = parseGoalCheckInInput({
+      date: input.date,
+      value: input.value,
+      note: text(input.note, `${path}.note`, MAX_CHECK_IN_NOTE_LENGTH)
+    })
+    return { ...checked, recordedAt }
+  } catch (error) {
+    return fail(
+      t('data:projectPackage.ruleInvalid', {
+        path,
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    )
   }
 }
 

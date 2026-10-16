@@ -45,6 +45,8 @@ import { IterationsSection } from '../../iterations/IterationsSection'
 import { IterationDialog } from '../../iterations/IterationDialog'
 import { FinishIterationDialog } from '../../iterations/FinishIterationDialog'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
+import { GoalMeasureSection } from './goal-measure/GoalMeasureSection'
+import { useGoalCheckIns } from './goal-measure/useGoalCheckIns'
 import './GoalsMilestonesPanel.css'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
@@ -220,6 +222,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const { advisories, reviewingId, reviewError, setReviewError, review } =
     useMilestoneAdvisories(ws)
   const today = toIsoDate(new Date())
+  const goalCheckIns = useGoalCheckIns(ws.projectId)
 
   const goals = ws.goals.filter((goal) => goal.status !== 'archived')
   const archivedGoals = ws.goals.filter((goal) => goal.status === 'archived')
@@ -487,6 +490,16 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                 />
               </div>
             </header>
+            <GoalMeasureSection
+              goal={goal}
+              checkIns={goalCheckIns.checkIns[goal.id] ?? []}
+              today={today}
+              onChanged={goalCheckIns.reload}
+              onGoalChanged={async () => {
+                await ws.loadPlanning()
+                await goalCheckIns.reload()
+              }}
+            />
             {milestones.length > 0 ? (
               milestoneCards(milestones)
             ) : (

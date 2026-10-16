@@ -290,7 +290,9 @@
     "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address",
     "mustCount": "{{path}} must be a whole number of 0 or more",
     "ruleInvalid": "{{path}}: {{reason}}",
-    "statusUpdateTimeInvalid": "{{path}}.postedAt must be a date and time"
+    "statusUpdateTimeInvalid": "{{path}}.postedAt must be a date and time",
+    "checkInTimeInvalid": "{{path}}.recordedAt must be a date and time",
+    "checkInDuplicate": "{{path}}: a goal has one check-in a day"
   },
   "calendarFile": {
     "project": "Project: {{name}}",

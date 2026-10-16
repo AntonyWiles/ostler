@@ -601,6 +601,14 @@ const api: NexusAPI = {
   revertStatusUpdate: (updateId, before) =>
     ipcRenderer.invoke(IPC_CHANNELS.REVERT_STATUS_UPDATE, updateId, before),
   draftStatusUpdate: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.DRAFT_STATUS_UPDATE, projectId),
+  listGoalCheckIns: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_GOAL_CHECK_INS, projectId),
+  goalGlances: () => ipcRenderer.invoke(IPC_CHANNELS.GOAL_GLANCES),
+  recordGoalCheckIn: (goalId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RECORD_GOAL_CHECK_IN, goalId, input),
+  deleteGoalCheckIn: (goalId, date) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_GOAL_CHECK_IN, goalId, date),
+  restoreGoalCheckIn: (goalId, checkIn) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_GOAL_CHECK_IN, goalId, checkIn),
   queuePlanningWorkItem: (projectId, workItemId, runChoice) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId, runChoice),
   queuePlanningWorkItems: (projectId, workItemIds) =>

@@ -520,6 +520,7 @@ export class PlanningActivity {
       candidates.push(...this.changeCandidates(projectId, workItemId, cursor, limit))
       candidates.push(...this.harnessCandidates(projectId, workItemId, cursor, limit))
       if (!workItemId) candidates.push(...this.statusUpdateCandidates(projectId, cursor, limit))
+      if (!workItemId) candidates.push(...this.checkInCandidates(projectId, cursor, limit))
     }
     const page = candidates.sort(newestFirst).slice(0, limit)
     const titles = this.titles(
@@ -800,6 +801,51 @@ export class PlanningActivity {
           actorKind: row.author_kind,
           personId: row.author_person_id,
           record: { kind: 'status-update', health: row.health }
+        }
+      ],
+      cursor,
+      limit
+    )
+  }
+
+  /** Goals' check-ins (N5.6a) in the project feed, read from the check-ins themselves. */
+  private checkInCandidates(
+    projectId: string,
+    cursor: { at: number; key: string } | null,
+    limit: number
+  ): Candidate[] {
+    const statement = this.db.prepare(
+      `SELECT c.goal_id, c.date, c.value, c.recorded_at, c.recorded_by_kind,
+              c.recorded_by_person_id, g.title, g.measure_unit
+       FROM goal_check_ins c JOIN planning_goals g ON g.id = c.goal_id
+       WHERE c.project_id = ? AND c.recorded_at <= ?
+       ORDER BY c.recorded_at DESC, c.goal_id DESC, c.date DESC LIMIT ? OFFSET ?`
+    )
+    return this.collect(
+      (beforeAt, offset, count) =>
+        statement.all(projectId, beforeAt, count, offset) as {
+          goal_id: string
+          date: string
+          value: number
+          recorded_at: number
+          recorded_by_kind: ActorKind
+          recorded_by_person_id: string | null
+          title: string
+          measure_unit: string | null
+        }[],
+      (row) => [
+        {
+          key: `g:${row.goal_id}:${row.date}`,
+          at: row.recorded_at,
+          workItemId: '',
+          actorKind: row.recorded_by_kind,
+          personId: row.recorded_by_person_id,
+          record: {
+            kind: 'goal-check-in',
+            goalTitle: row.title,
+            value: row.value,
+            unit: row.measure_unit ?? ''
+          }
         }
       ],
       cursor,

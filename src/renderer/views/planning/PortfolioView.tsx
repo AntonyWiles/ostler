@@ -9,6 +9,9 @@ import { usePortfolioSummary } from './usePortfolioSummary'
 import { HealthBadge } from './HealthBadge'
 import { StatusUpdateChip } from '../../components/status-updates/StatusUpdateChip'
 import { useLatestStatusUpdates } from '../../components/status-updates/useStatusUpdates'
+import { useGoalGlances } from './goal-measure/useGoalCheckIns'
+import { measureShort } from '@shared/goal-measures'
+import './goal-measure/GoalMeasure.css'
 import './PortfolioView.css'
 import { t } from '@shared/i18n'
 import { groupProjectsByArea, type ProjectArea } from '@shared/project-areas'
@@ -46,6 +49,8 @@ export function PortfolioCards({
   const navigate = useNavigate()
   const features = useFeatures()
   const latestUpdates = useLatestStatusUpdates()
+  // Active goals with a number (N5.6a): "Members: 142 of 200".
+  const goalGlances = useGoalGlances()
   const byId = new Map(projects.map((project) => [project.id, project]))
   const grouped = areas.length > 0
   const CardHeading = grouped ? 'h4' : 'h3'
@@ -78,6 +83,18 @@ export function PortfolioCards({
                 latest={latestUpdates[project.projectId] ?? null}
                 reminder={byId.get(project.projectId)?.updateReminder}
               />
+              {(goalGlances[project.projectId]?.length ?? 0) > 0 && (
+                <ul className="portfolio__goals" aria-label={t('tasks:goalMeasure.glanceLabel')}>
+                  {goalGlances[project.projectId]!.slice(0, 3).map((glance) => (
+                    <li key={glance.goalId}>
+                      {t('tasks:goalMeasure.glance', {
+                        title: glance.title,
+                        value: measureShort(glance.progress.latest, glance.measure)
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <ProgressBar
                 label={t('tasks:portfolioView.progress', { projectName: project.projectName })}
                 value={project.doneCount}

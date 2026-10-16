@@ -90,6 +90,14 @@ import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { PinService } from './pin-service'
 import { StatusUpdateService } from './status-update-service'
+import { GoalCheckInService } from './goal-check-in-service'
+import {
+  goalProgress,
+  parseGoalMeasure,
+  type GoalGlance,
+  type GoalMeasure,
+  type GoalMeasureDirection
+} from '@shared/goal-measures'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
@@ -129,6 +137,12 @@ interface GoalRow {
   title: string
   outcome: string
   status: PlanningGoalStatus
+  measure_unit: string | null
+  measure_start_value: number | null
+  measure_target_value: number | null
+  measure_start_date: string | null
+  measure_target_date: string | null
+  measure_direction: GoalMeasureDirection | null
   created_at: number
   updated_at: number
 }
@@ -317,6 +331,8 @@ export class PlanningService {
   readonly pins: PinService
   /** Status updates (N5.5): the person's word on how the project is going, on the same connection. */
   readonly statusUpdates: StatusUpdateService
+  /** Goals' check-ins (N5.6a), on the same connection. */
+  readonly goalCheckIns: GoalCheckInService
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -418,6 +434,11 @@ export class PlanningService {
       this.db,
       getProjectIds,
       (kind, personId) => this.activity.nameActor(kind, personId, null),
+      (projectId) => this.changed(projectId)
+    )
+    this.goalCheckIns = new GoalCheckInService(
+      this.db,
+      (goalId) => this.getGoal(goalId),
       (projectId) => this.changed(projectId)
     )
   }
@@ -734,6 +755,37 @@ export class PlanningService {
     return rows.map((row) => this.toGoal(row))
   }
 
+  /**
+   * Each project's active goals that have a measure, with their progress on
+   * `today`, in two queries (N5.6a): Home's cards. Unknown projects are left out.
+   */
+  goalGlances(projectIds: string[], today = todayIsoDate()): Record<string, GoalGlance[]> {
+    const known = new Set(this.getProjectIds())
+    const ids = projectIds.filter((id) => known.has(id))
+    if (ids.length === 0) return {}
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM planning_goals
+         WHERE project_id IN (SELECT value FROM json_each(?))
+           AND status = 'active' AND measure_direction IS NOT NULL
+         ORDER BY created_at, rowid`
+      )
+      .all(JSON.stringify(ids)) as GoalRow[]
+    const checkIns = this.goalCheckIns.listForProjects(ids)
+    const result: Record<string, GoalGlance[]> = {}
+    for (const goal of rows.map((row) => this.toGoal(row))) {
+      if (!goal.measure) continue
+      ;(result[goal.projectId] ??= []).push({
+        goalId: goal.id,
+        projectId: goal.projectId,
+        title: goal.title,
+        measure: goal.measure,
+        progress: goalProgress(goal.measure, checkIns[goal.id] ?? [], today)
+      })
+    }
+    return result
+  }
+
   getGoal(goalId: string): PlanningGoal {
     const goal = this.requireGoal(goalId)
     this.requireProject(goal.projectId)
@@ -749,6 +801,7 @@ export class PlanningService {
       title: this.requiredText(input.title, 'Goal title', 160),
       outcome: this.optionalText(input.outcome, 'Goal outcome', 4000),
       status: 'active',
+      measure: this.measureValue(input.measure),
       createdAt: now,
       updatedAt: now
     }
@@ -768,6 +821,7 @@ export class PlanningService {
           goal.createdAt,
           goal.updatedAt
         )
+      this.writeMeasure(goal.id, goal.measure ?? null)
       return goal
     })
   }
@@ -789,6 +843,7 @@ export class PlanningService {
         updates.status === undefined
           ? current.status
           : this.enumValue(updates.status, GOAL_STATUSES, 'goal status'),
+      measure: updates.measure === undefined ? current.measure : this.measureValue(updates.measure),
       updatedAt: Date.now()
     }
     return this.withIndex('goal', () => {
@@ -799,6 +854,8 @@ export class PlanningService {
          WHERE id = ?`
         )
         .run(goal.title, goal.outcome, goal.status, goal.updatedAt, goal.id)
+      if (updates.measure !== undefined) this.writeMeasure(goal.id, goal.measure ?? null)
+      if (updates.measure !== undefined) this.changed(goal.projectId)
       return goal
     })
   }
@@ -810,6 +867,7 @@ export class PlanningService {
       throw new Refusal(t('errors:planningService.goalStillHasMilestones'))
     this.db.transaction(() => {
       this.search.removeEntity('goal', goalId)
+      this.db.prepare('DELETE FROM goal_check_ins WHERE goal_id = ?').run(goalId)
       this.db.prepare('DELETE FROM planning_goals WHERE id = ?').run(goalId)
     })()
   }
@@ -3367,6 +3425,35 @@ export class PlanningService {
     return result
   }
 
+  /** A measure as sent (N5.6a), checked by the one parser; null takes it away. */
+  private measureValue(value: unknown): GoalMeasure | null {
+    if (value === undefined || value === null) return null
+    try {
+      return parseGoalMeasure(value)
+    } catch (error) {
+      throw new Refusal(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  private writeMeasure(goalId: string, measure: GoalMeasure | null): void {
+    this.db
+      .prepare(
+        `UPDATE planning_goals
+         SET measure_unit = ?, measure_start_value = ?, measure_target_value = ?,
+             measure_start_date = ?, measure_target_date = ?, measure_direction = ?
+         WHERE id = ?`
+      )
+      .run(
+        measure?.unit ?? null,
+        measure?.startValue ?? null,
+        measure?.targetValue ?? null,
+        measure?.startDate ?? null,
+        measure?.targetDate ?? null,
+        measure?.direction ?? null,
+        goalId
+      )
+  }
+
   private toGoal(row: GoalRow): PlanningGoal {
     return {
       id: row.id,
@@ -3374,6 +3461,21 @@ export class PlanningService {
       title: row.title,
       outcome: row.outcome,
       status: row.status,
+      measure:
+        row.measure_direction === null ||
+        row.measure_start_value === null ||
+        row.measure_target_value === null ||
+        row.measure_start_date === null ||
+        row.measure_target_date === null
+          ? null
+          : {
+              unit: row.measure_unit ?? '',
+              startValue: row.measure_start_value,
+              targetValue: row.measure_target_value,
+              startDate: row.measure_start_date,
+              targetDate: row.measure_target_date,
+              direction: row.measure_direction
+            },
       createdAt: row.created_at,
       updatedAt: row.updated_at
     }

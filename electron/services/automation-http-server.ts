@@ -539,8 +539,10 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/goals',
     description:
       'Create a goal. Goals describe an outcome; target dates and success criteria belong to milestones.',
-    request: 'JSON body: { title: string, outcome?: string }.',
-    response: '{ ok: true, value: PlanningGoal }',
+    request:
+      'JSON body: { title: string, outcome?: string, measure?: GoalMeasure }. GoalMeasure (N5.6a) gives the goal a number: { unit?: string (at most 20 characters, such as "members", "£" or "km"), startValue: number, targetValue: number, startDate: "YYYY-MM-DD", targetDate: "YYYY-MM-DD" (after startDate), direction?: "up" | "down" }. direction says whether higher or lower is better; it defaults to the way the target lies from the start, and one that disagrees with it is refused.',
+    response:
+      '{ ok: true, value: PlanningGoal } (PlanningGoal: { id, projectId, title, outcome, status, measure: GoalMeasure | null, createdAt, updatedAt })',
     exampleBody: {
       title: 'Launch the fishing-boat beta',
       outcome: 'A user can complete the first trip workflow.'
@@ -549,9 +551,10 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'PATCH',
     path: '/goals/:goalId',
-    description: 'Update a goal title/outcome or lifecycle status.',
+    description:
+      "Update a goal title/outcome, lifecycle status or measure. Reaching a measure's target never changes the status: set status achieved yourself.",
     request:
-      'JSON body with any of { title, outcome, status: "active" | "achieved" | "archived" }.',
+      'JSON body with any of { title, outcome, status: "active" | "achieved" | "archived", measure: GoalMeasure | null } (GoalMeasure as for POST /goals; null takes the measure away and keeps its check-ins).',
     response: '{ ok: true, value: PlanningGoal }',
     exampleBody: { status: 'achieved' }
   },
@@ -561,6 +564,29 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'Permanently delete a goal. Refused while any milestone still belongs to it; delete or reassign those first. To keep the record, PATCH status to "archived" instead.',
     response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'GET',
+    path: '/goals/:goalId/check-ins',
+    description:
+      "List a goal's check-ins (N5.6a), oldest first: the readings of its measure, one per day at most. The app works out progress from these and the measure: the latest value (the start value without check-ins), and whether it is ahead of, behind or within 5% of the straight line from start to target.",
+    response:
+      '{ ok: true, value: GoalCheckIn[] } (GoalCheckIn: { goalId, projectId, date: "YYYY-MM-DD", value: number, note, recordedAt })'
+  },
+  {
+    method: 'POST',
+    path: '/goals/:goalId/check-ins',
+    description:
+      'Record a check-in, as Check in does in the app; it is recorded by the automation API and shows in the project activity. A goal has one check-in a day: a second for the same date replaces the first, and replaced returns the one it replaced. The goal need not have a measure yet. The note is trimmed, at most 500 characters.',
+    request: 'JSON body: { date: "YYYY-MM-DD", value: number, note?: string }',
+    response: '{ ok: true, value: { checkIn: GoalCheckIn, replaced: GoalCheckIn | null } }',
+    exampleBody: { date: '2026-10-17', value: 142, note: 'After the open day' }
+  },
+  {
+    method: 'DELETE',
+    path: '/goals/:goalId/check-ins/:date',
+    description: "Remove a goal's check-in for that date (YYYY-MM-DD); returns it as it was.",
+    response: '{ ok: true, value: GoalCheckIn }'
   },
   {
     method: 'POST',
@@ -2984,6 +3010,8 @@ export class AutomationHttpServer {
           value: this.planning.listDescriptionVersions(id)
         })
       }
+      if (resource === 'goals' && id && action === 'check-ins')
+        return this.handleGoalCheckIns(req, res, project, parts, body)
       if (req.method === 'GET' && resource === 'goals')
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (
@@ -3881,6 +3909,31 @@ export class AutomationHttpServer {
       value = updates.delete(id)
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} status update`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** Goals' check-ins (N5.6a), through the app's own service, recorded as the automation API. */
+  private handleGoalCheckIns(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const planning = this.planning!
+    const [, , , goalId, , date] = parts
+    if (parts.length > 6) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (planning.getGoal(goalId).projectId !== project.id)
+      throw new Refusal('Planning goal belongs to another project')
+    const checkIns = planning.goalCheckIns
+    if (req.method === 'GET' && !date)
+      return respondJson(res, 200, { ok: true, value: checkIns.list(goalId) })
+    let value: unknown
+    if (req.method === 'POST' && !date) value = checkIns.record(goalId, body, AUTOMATION_ACTOR)
+    else if (req.method === 'DELETE' && date) value = checkIns.delete(goalId, date)
+    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} goal check-in`)
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }

@@ -14,6 +14,7 @@ import { taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { currentLanguage, t } from './i18n'
 import { LINK_ROLE_ORDER, linkRoleLabel } from './planning/links'
 import { statusUpdateHealthLabel, type StatusUpdateHealth } from './status-updates'
+import { formatMeasureValue } from './goal-measures'
 
 /** What an agent run did, as the activity feed tells it (P5.2). */
 export type AgentActivityAction =
@@ -40,6 +41,8 @@ export type ActivityRecord =
   | { kind: 'agent'; action: AgentActivityAction }
   /** A status update posted on the project (N5.5). */
   | { kind: 'status-update'; health: StatusUpdateHealth }
+  /** A goal's check-in (N5.6a): its goal's title and unit as they are now. */
+  | { kind: 'goal-check-in'; goalTitle: string; value: number; unit: string }
 
 /** Looks names up for the summary; every lookup falls back to something readable. */
 export interface ActivitySummaryContext {
@@ -400,6 +403,12 @@ export function summarizeActivity(record: ActivityRecord, context: ActivitySumma
       return t('projects:statusUpdates.activity', {
         who,
         health: statusUpdateHealthLabel(record.health)
+      })
+    case 'goal-check-in':
+      return t('tasks:goalMeasure.activity', {
+        who,
+        value: formatMeasureValue(record.value, record.unit),
+        goal: record.goalTitle
       })
     case 'comment':
       return record.comment.updatedAt > record.comment.createdAt
