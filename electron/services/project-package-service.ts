@@ -44,6 +44,7 @@ import {
   type PackageTaskTemplate,
   type PackageTimeEntry,
   type PackageGithubLink,
+  type PackageTaskLink,
   type ProjectPackage
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
@@ -456,6 +457,17 @@ export class ProjectPackageService {
       }
     }
 
+    // Links between tasks (N2.4) come with an exported project, never with a
+    // template; the parser has already dropped any to a task not in the file.
+    if (withTimeEntries && pkg.taskLinks)
+      for (const link of pkg.taskLinks)
+        planning.addWorkItemLink(
+          taskIds.get(link.fromRef)!,
+          taskIds.get(link.toRef)!,
+          link.kind,
+          actor
+        )
+
     // The Board's columns (R2.4), after the tasks: a column a task landed in stays shown.
     if (pkg.columns) planning.columns.adopt(projectId, pkg.columns, { agentsLocked })
 
@@ -841,6 +853,18 @@ export class ProjectPackageService {
           .filter((link) => taskRefs.has(link.workItemId))
           .map((link) => ({ taskRef: taskRefs.get(link.workItemId)!, url: link.url }))
 
+    // Links between tasks (N2.4), both ends in the file; a template carries none.
+    const taskLinks: PackageTaskLink[] = template
+      ? []
+      : planning
+          .listProjectLinks(projectId)
+          .filter((link) => taskRefs.has(link.fromWorkItemId) && taskRefs.has(link.toWorkItemId))
+          .map((link) => ({
+            fromRef: taskRefs.get(link.fromWorkItemId)!,
+            toRef: taskRefs.get(link.toWorkItemId)!,
+            kind: link.kind
+          }))
+
     // Rules (R6.2); a template carries none. One naming something the file
     // leaves out (people, milestones) is left out too.
     const rules: PackageRule[] = template
@@ -1015,6 +1039,7 @@ export class ProjectPackageService {
       comments,
       ...(timeEntries.length > 0 ? { timeEntries } : {}),
       ...(githubLinks.length > 0 ? { githubLinks } : {}),
+      ...(taskLinks.length > 0 ? { taskLinks } : {}),
       ...(hasColumns ? { columns } : {}),
       library,
       ...(taskTemplates.length > 0 ? { taskTemplates } : {})

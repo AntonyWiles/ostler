@@ -5,6 +5,7 @@ import {
   MAX_RESOLUTION_REASON_LENGTH,
   PLANNING_RESOLUTIONS,
   type PlanningGoalStatus,
+  type PlanningLinkKind,
   type PlanningIterationStatus,
   type PlanningMilestoneStatus,
   type PlanningPriority,
@@ -44,6 +45,7 @@ import {
   type PlanningRuleTrigger
 } from './nexus-api/rule-types'
 import { githubLinkUrl, parseGithubReference } from './github/github-reference'
+import { isLinkKind } from './planning/links'
 import { MAX_TASK_TEMPLATES, type TaskTemplateBody } from './nexus-api/task-template-types'
 import { parseTaskTemplateBody, parseTaskTemplateName } from './task-templates'
 
@@ -228,6 +230,16 @@ export interface PackageGithubLink {
   url: string
 }
 
+/**
+ * A link between two tasks of the file besides waits-on (N2.4): from the
+ * duplicate or copy to its original; either way for "relates".
+ */
+export interface PackageTaskLink {
+  fromRef: string
+  toRef: string
+  kind: PlanningLinkKind
+}
+
 export interface PackageDecision {
   title: string
   context: string
@@ -300,6 +312,11 @@ export interface ProjectPackage {
   timeEntries?: PackageTimeEntry[]
   /** GitHub links (R4.4); left out when the project has none, and always from templates. */
   githubLinks?: PackageGithubLink[]
+  /**
+   * Links between tasks (N2.4); left out when there are none, and always from
+   * templates. Only links between tasks in the file travel.
+   */
+  taskLinks?: PackageTaskLink[]
   /** The Board's column names and hidden columns (R2.4); left out when standard. */
   columns?: PackageColumns
   library: PackageLibraryItem[]
@@ -893,6 +910,34 @@ function parseGithubLink(value: unknown, path: string): PackageGithubLink {
   }
 }
 
+function parseTaskLink(value: unknown, path: string): PackageTaskLink | null {
+  const input = record(value, path)
+  fields(input, path, ['fromRef', 'toRef', 'kind'], [])
+  const fromRef = ref(input.fromRef, `${path}.fromRef`)
+  const toRef = ref(input.toRef, `${path}.toRef`)
+  // An unknown kind (from a later version) is dropped, not refused.
+  return isLinkKind(input.kind) ? { fromRef, toRef, kind: input.kind } : null
+}
+
+/**
+ * The links the file can keep (N2.4): both tasks in the file, not a task
+ * linked to itself, and one link per pair and kind. The rest are dropped.
+ */
+function keptTaskLinks(
+  links: (PackageTaskLink | null)[],
+  taskRefs: Set<string>
+): PackageTaskLink[] {
+  const seen = new Set<string>()
+  return links.filter((link): link is PackageTaskLink => {
+    if (!link || link.fromRef === link.toRef) return false
+    if (!taskRefs.has(link.fromRef) || !taskRefs.has(link.toRef)) return false
+    const key = [link.kind, ...[link.fromRef, link.toRef].sort()].join(' ')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 /** A github.com issue or pull request URL; anything else refuses the package. */
 function githubUrl(url: string, path: string): ReturnType<typeof parseGithubReference> {
   try {
@@ -1062,6 +1107,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'comments',
       'timeEntries',
       'githubLinks',
+      'taskLinks',
       'columns',
       'library',
       'taskTemplates'
@@ -1149,6 +1195,9 @@ function parsePackage(json: unknown): ProjectPackage {
   const githubLinks = list(root.githubLinks, 'githubLinks', 100000).map((item, i) =>
     parseGithubLink(item, `githubLinks[${i}]`)
   )
+  const rawTaskLinks = list(root.taskLinks, 'taskLinks', 100000).map((item, i) =>
+    parseTaskLink(item, `taskLinks[${i}]`)
+  )
   const library = list(root.library, 'library', 500).map((item, i) =>
     parseLibraryItem(item, `library[${i}]`)
   )
@@ -1219,6 +1268,7 @@ function parsePackage(json: unknown): ProjectPackage {
   githubLinks.forEach((link, i) => {
     resolves(link.taskRef, taskRefs, `githubLinks[${i}].taskRef`, 'task')
   })
+  const taskLinks = keptTaskLinks(rawTaskLinks, taskRefs)
   const templateNames = new Set<string>()
   taskTemplates.forEach((template, i) => {
     const path = `taskTemplates[${i}]`
@@ -1257,6 +1307,7 @@ function parsePackage(json: unknown): ProjectPackage {
     comments,
     ...(timeEntries.length > 0 ? { timeEntries } : {}),
     ...(githubLinks.length > 0 ? { githubLinks } : {}),
+    ...(taskLinks.length > 0 ? { taskLinks } : {}),
     ...(columns ? { columns } : {}),
     library,
     ...(taskTemplates.length > 0 ? { taskTemplates } : {})

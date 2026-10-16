@@ -589,6 +589,56 @@ describe('GitHub links in the project file (R4.4)', () => {
   })
 })
 
+describe('Links between tasks in the project file (N2.4)', () => {
+  const human = { kind: 'human' as const }
+
+  it('keeps links within the file and drops a link to a task left out', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const [first, second, third] = planning.listWorkItems(project.id)
+    planning.addWorkItemLink(second.id, first.id, 'duplicates', human)
+    planning.addWorkItemLink(first.id, third.id, 'relates', human)
+    // The third task goes to the recycle bin, so the file leaves it out.
+    planning.moveWorkItemToBin(third.id, human)
+
+    const pkg = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    expect(validateProjectPackage(pkg).ok).toBe(true)
+    expect(pkg.taskLinks).toHaveLength(1)
+    expect(pkg.taskLinks![0].kind).toBe('duplicates')
+
+    const { project: copy } = await service.createProjectFromPackage(pkg, {}, TODAY)
+    const byTitle = new Map(planning.listWorkItems(copy.id).map((item) => [item.title, item]))
+    const links = planning.listWorkItemLinks(byTitle.get(second.title)!.id)
+    expect(links.map((link) => [link.role, link.otherTitle])).toEqual([
+      ['duplicate-of', first.title]
+    ])
+  })
+
+  it('a template carries none', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const [first, second] = planning.listWorkItems(project.id)
+    planning.addWorkItemLink(first.id, second.id, 'relates', human)
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Linked tasks' })
+    expect(service.getTemplatePackage(saved.id).taskLinks).toBeUndefined()
+  })
+
+  it('drops links naming a task not in the file, a task itself, an unknown kind or a pair twice', () => {
+    const [a, b] = PARTY.tasks.map((task) => task.ref)
+    const result = validateProjectPackage({
+      ...PARTY,
+      taskLinks: [
+        { fromRef: a, toRef: b, kind: 'relates' },
+        { fromRef: b, toRef: a, kind: 'relates' },
+        { fromRef: a, toRef: 'zz', kind: 'relates' },
+        { fromRef: a, toRef: a, kind: 'duplicates' },
+        { fromRef: a, toRef: b, kind: 'blocks' }
+      ]
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok)
+      expect(result.value.taskLinks).toEqual([{ fromRef: a, toRef: b, kind: 'relates' }])
+  })
+})
+
 describe('saved templates', () => {
   it('saves a project as a template, and a new project can start from it', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)

@@ -1,5 +1,8 @@
-import type { PlanningLinkKind, PlanningLinkRole } from '../nexus-api'
-import { PLANNING_LINK_KINDS } from '../nexus-api'
+import {
+  PLANNING_LINK_KINDS,
+  type PlanningLinkKind,
+  type PlanningLinkRole
+} from '../nexus-api/planning-types'
 import { t } from '../i18n'
 
 /**
