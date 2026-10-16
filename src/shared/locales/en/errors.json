@@ -684,6 +684,14 @@
     "nothingTicked": "Tick at least one task or decision first.",
     "tooMany": "Add at most {{tasks}} tasks and {{decisions}} decisions at a time."
   },
+  "lineTasks": {
+    "notWritten": "Make a task works in notes, briefs and guides.",
+    "noteChanged": "This note changed since you selected the lines. Open it again and select them again.",
+    "nothingToMake": "Select lines with words in them first. A line that is already a link to a task stays as it is.",
+    "badLine": "A selected line is no longer in the note, or is already a link. Select the lines again.",
+    "tooMany": "Make at most {{max}} tasks at a time.",
+    "cannotUndo": "This note changed after the tasks were made, so they were not undone. Delete the tasks and edit the note yourself."
+  },
   "writingHelp": {
     "notReadable": "{{aiName}} can't read this item: it is set to Human only, archived, or no longer in this project.",
     "badStyle": "Choose how to improve the text.",

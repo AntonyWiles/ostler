@@ -618,6 +618,10 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.ADD_COMMENT_SUMMARY, projectId, workItemId, summary),
   addNoteActions: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.ADD_NOTE_ACTIONS, projectId, input),
+  makeLineTasks: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MAKE_LINE_TASKS, projectId, input),
+  undoLineTasks: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_LINE_TASKS, projectId, input),
   generateAIProjectBrief: (projectId, selectedItemIds) =>
     ipcRenderer.invoke(IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF, projectId, selectedItemIds),
   getAIProjectBrief: (projectId) =>

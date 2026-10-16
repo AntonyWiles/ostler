@@ -1238,6 +1238,24 @@ export class PlanningService {
     }
   }
 
+  /** Several tasks through the normal create path, all or none (Make a task, N4.4b). */
+  createWorkItemsTogether(
+    projectId: string,
+    inputs: CreatePlanningWorkItemInput[],
+    actor: PlanningActor
+  ): PlanningWorkItem[] {
+    return this.db.transaction(() =>
+      inputs.map((input) => this.createWorkItem(projectId, input, actor))
+    )()
+  }
+
+  /** Deletes several tasks for good, all or none: the undo of a creation just made. */
+  deleteWorkItemsTogether(workItemIds: string[], actor: PlanningActor): void {
+    this.db.transaction(() => {
+      for (const id of workItemIds) this.deleteWorkItem(id, actor)
+    })()
+  }
+
   /** `actor` is the human who approved the draft, with the draft's id. */
   createAIApprovedWorkItems(
     projectId: string,
