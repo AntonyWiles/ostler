@@ -143,6 +143,16 @@ function setup(blocks: TimeBlock[] = []) {
 const hourCell = (date: string, hour: number) =>
   document.querySelector<HTMLElement>(`[data-hours-date="${date}"] [data-hour="${hour}"]`)!
 
+// Wait for the moved block to be re-rendered in its day's column and focused again, so the next
+// key goes to the live button rather than the one about to unmount from the old column.
+const focusedBlockIn = (date: string, name: RegExp) =>
+  waitFor(() => {
+    const column = document.querySelector<HTMLElement>(`[data-hours-date="${date}"]`)!
+    const button = within(column).getByRole('button', { name })
+    expect(button).toHaveFocus()
+    return button
+  })
+
 function transfer(data: Record<string, string>) {
   return {
     types: Object.keys(data),
@@ -221,12 +231,12 @@ describe('time blocks in the Calendar (N3.4a)', () => {
     await waitFor(() =>
       expect(updateTimeBlock).toHaveBeenCalledWith('b1', { date: '2026-10-08', startMinute: 555 })
     )
-    const moved = await screen.findByRole('button', { name: /^Write the proposal, 09:15/ })
+    const moved = await focusedBlockIn('2026-10-08', /^Write the proposal, 09:15/)
     fireEvent.keyDown(moved, { key: 'ArrowRight', shiftKey: true })
     await waitFor(() =>
       expect(updateTimeBlock).toHaveBeenCalledWith('b1', { date: '2026-10-09', startMinute: 555 })
     )
-    const later = await screen.findByRole('button', { name: /^Write the proposal, 09:15/ })
+    const later = await focusedBlockIn('2026-10-09', /^Write the proposal, 09:15/)
     fireEvent.keyDown(later, { key: 'ArrowDown', altKey: true })
     await waitFor(() => expect(updateTimeBlock).toHaveBeenCalledWith('b1', { lengthMinutes: 105 }))
   })

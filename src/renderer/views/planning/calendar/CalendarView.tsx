@@ -246,7 +246,8 @@ export function CalendarView({
   })
   const blockActions = useTimeBlockActions(timeBlocks.reload)
   const [openBlock, setOpenBlock] = useState<{ block: TimeBlock; anchor: HTMLElement } | null>(null)
-  const [refocusBlockId, setRefocusBlockId] = useState<string | null>(null)
+  /** The block to focus after a keyboard move or resize, and the day it is going to. */
+  const [refocusBlock, setRefocusBlock] = useState<{ id: string; date: string } | null>(null)
   const shownIds = useMemo(() => new Set(filtered.map((item) => item.id)), [filtered])
   const blocks = useMemo(
     () => timeBlocks.blocks.filter((block) => shownIds.has(block.workItemId)),
@@ -332,7 +333,7 @@ export function CalendarView({
 
   const moveBlock = async (block: TimeBlock, date: string, startMinute: number) => {
     if (date !== block.date) setFocusedDate(date)
-    setRefocusBlockId(block.id)
+    setRefocusBlock({ id: block.id, date })
     const moved = await blockActions.update(block, { date, startMinute })
     if (moved && date !== block.date) {
       const note = dayOffNote(
@@ -343,15 +344,16 @@ export function CalendarView({
     }
   }
 
-  // After a keyboard move, focus goes back to the block where it now sits.
+  // After a keyboard move, focus goes back to the block where it now sits: wait until the
+  // block is in its new day's column, not the old button that is about to unmount.
   useEffect(() => {
-    if (!refocusBlockId) return
+    if (!refocusBlock) return
     const button = rootRef.current?.querySelector<HTMLElement>(
-      `[data-block-id="${CSS.escape(refocusBlockId)}"] .time-block`
+      `[data-hours-date="${CSS.escape(refocusBlock.date)}"] [data-block-id="${CSS.escape(refocusBlock.id)}"] .time-block`
     )
     if (button && document.activeElement !== button) button.focus()
-    if (button) setRefocusBlockId(null)
-  }, [refocusBlockId, timeBlocks.blocks])
+    if (button) setRefocusBlock(null)
+  }, [refocusBlock, timeBlocks.blocks])
 
   /** An event: outlined, its calendar's colour as a thin mark, the time first. */
   const renderEvent = (occurrence: CalendarOccurrence, tabbable: boolean) => {
@@ -623,7 +625,7 @@ export function CalendarView({
           onDropTask={blockTask}
           onMoveBlock={(block, date, startMinute) => void moveBlock(block, date, startMinute)}
           onResizeBlock={(block, lengthMinutes) => {
-            setRefocusBlockId(block.id)
+            setRefocusBlock({ id: block.id, date: block.date })
             void blockActions.update(block, { lengthMinutes })
           }}
           onOpenBlock={(block, anchor) => setOpenBlock({ block, anchor })}
