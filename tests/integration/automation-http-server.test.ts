@@ -1733,6 +1733,39 @@ describe('automation-http-server.ts task queue routes', () => {
     expect((await call('POST', `${base}/missing/copy`)).status).toBeGreaterThanOrEqual(400)
   })
 
+  it('lists a task’s description versions, and a PATCH restores one (N2.6)', async () => {
+    const base = `/automation/${project.id}/work-items`
+    const item = planning.createWorkItem(
+      project.id,
+      { title: 'Brief', description: 'The first text' },
+      { kind: 'human' }
+    )
+    planning.updateWorkItem(item.id, { description: 'Typed over' }, { kind: 'human' })
+    type Version = { id: number; text: string; actor: { kind: string; name: string } }
+
+    const listed = await call('GET', `${base}/${item.id}/description-versions`)
+    expect(listed.status).toBe(200)
+    const versions = (await json<{ value: Version[] }>(listed)).value
+    expect(versions.map((version) => [version.actor.kind, version.text])).toEqual([
+      ['human', 'The first text']
+    ])
+
+    // Restoring is a normal PATCH: the text it replaces becomes a version too, newest first.
+    const patched = await call('PATCH', `${base}/${item.id}`, { description: versions[0].text })
+    expect(patched.status).toBe(200)
+    const after = (
+      await json<{ value: Version[] }>(await call('GET', `${base}/${item.id}/description-versions`))
+    ).value
+    expect(after.map((version) => [version.actor.kind, version.text])).toEqual([
+      ['automation', 'Typed over'],
+      ['human', 'The first text']
+    ])
+    expect((await call('POST', `${base}/${item.id}/description-versions`)).status).toBe(404)
+    expect(
+      (await call('GET', `${base}/missing/description-versions`)).status
+    ).toBeGreaterThanOrEqual(400)
+  })
+
   it('refuses won’t do for queued agent work unless asked to cancel it (N1.2)', async () => {
     const item = planning.createWorkItem(
       project.id,

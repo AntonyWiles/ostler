@@ -25,6 +25,7 @@ import type {
   PlanningWorkItem,
   PlanningLinkKind,
   PlanningTaskLink,
+  PlanningDescriptionVersion,
   CopyWorkItemResult,
   PlanningWorkItemOrigin,
   PlanningWorkItemPlacement,
@@ -93,6 +94,7 @@ import { TimeTracking } from './time-tracking'
 import { PlanningGithubLinks } from './planning-github-links'
 import { PlanningChecklistDetails, detailsInOrder } from './planning-checklist-details'
 import { PlanningTaskLinks, type TaskLinkRow } from './planning-task-links'
+import { PlanningDescriptionVersions } from './planning-description-versions'
 import { isLinkKind, linkRole } from '@shared/planning/links'
 import { PlanningColumns } from './planning-columns'
 import { PlanningIterations } from './planning-iterations'
@@ -282,6 +284,8 @@ export class PlanningService {
   private readonly checklistDetails: PlanningChecklistDetails
   /** Links between tasks besides waits-on (N2.4): never read by scheduling. */
   private readonly taskLinks: PlanningTaskLinks
+  /** Description history (N2.6): the text before each sitting of changes. */
+  private readonly descriptionVersions: PlanningDescriptionVersions
   /** A project's column names and hidden columns (R2.4), for every surface. */
   readonly columns: PlanningColumns
   /** Iterations (R6.1, D44): sprints and cycles, for every surface. */
@@ -332,6 +336,9 @@ export class PlanningService {
     })
     this.checklistDetails = new PlanningChecklistDetails(this.db)
     this.taskLinks = new PlanningTaskLinks(this.db)
+    this.descriptionVersions = new PlanningDescriptionVersions(this.db, (kind, personId, rule) =>
+      this.activity.nameActor(kind, personId, rule)
+    )
     this.githubLinks = new PlanningGithubLinks(this.db, (projectId) =>
       this.requireProject(projectId)
     )
@@ -1264,7 +1271,11 @@ export class PlanningService {
     workItemId: string,
     updates: UpdatePlanningWorkItemInput,
     actor: PlanningActor,
-    options: { renamedCriteria?: ReadonlyMap<string, string> } = {}
+    options: {
+      renamedCriteria?: ReadonlyMap<string, string>
+      /** The description's old text starts a version of its own (a restore, N2.6). */
+      newDescriptionVersion?: boolean
+    } = {}
   ): PlanningWorkItem {
     const current = this.requireWorkItem(workItemId)
     // A renamed checklist item keeps its tick (N2.5): `renamedCriteria` maps
@@ -1430,6 +1441,14 @@ export class PlanningService {
         this.checklistDetails.deleteNotIn(item.id, item.acceptanceCriteria)
       }
       this.activity.recordUpdate(current, item, who, item.updatedAt)
+      if (item.description !== current.description)
+        this.descriptionVersions.keep(
+          item,
+          current.description,
+          who,
+          item.updatedAt,
+          options.newDescriptionVersion
+        )
       // Only a real move is history: agent status sync runs often.
       if (item.status !== current.status) {
         this.activity.recordStatus(item.id, current.status, item.status, who, item.updatedAt)
@@ -2180,6 +2199,36 @@ export class PlanningService {
     const item = this.requireWorkItem(workItemId)
     this.requireProject(item.projectId)
     return this.taskLinks.forWorkItem(workItemId)
+  }
+
+  /** A task's earlier descriptions (N2.6), newest first, with their text. */
+  listDescriptionVersions(workItemId: string): PlanningDescriptionVersion[] {
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    return this.descriptionVersions.forWorkItem(workItemId)
+  }
+
+  /**
+   * Makes a version's text the description again (N2.6), through
+   * `updateWorkItem` like any change, so activity, rules, search and undo see
+   * it. The text it replaces becomes a version of its own, even mid-sitting.
+   */
+  restoreDescriptionVersion(
+    workItemId: string,
+    versionId: unknown,
+    actor: PlanningActor
+  ): PlanningWorkItem {
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    const version =
+      typeof versionId === 'number' && Number.isInteger(versionId)
+        ? this.descriptionVersions.get(versionId)
+        : null
+    if (!version || version.workItemId !== workItemId)
+      throw new Error('Description version not found for this task')
+    return this.updateWorkItem(workItemId, { description: version.text }, actor, {
+      newDescriptionVersion: true
+    })
   }
 
   /** Every link in a project, as stored (the project file). */

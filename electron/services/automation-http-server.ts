@@ -1489,6 +1489,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
       '{ ok: true, value: Array<{ id, projectId, kind: "relates" | "duplicates" | "copied-from", role, workItemId, otherWorkItemId, otherTitle, otherStatus, otherClosed: boolean, createdAt }> }'
   },
   {
+    method: 'GET',
+    path: '/work-items/:workItemId/description-versions',
+    description:
+      'A task’s description history (N2.6), newest first: what the description said before each sitting of changes. Changes by the same actor within five minutes of the last are one sitting, so one version keeps the text from before the sitting began. The newest 50 are kept per task; deleting the task for good removes them, and they are never in CSV, the project file or templates. To restore one, PATCH /work-items/:workItemId with { description: <its text> }: that is a change of its own, and the text it replaces becomes a version too.',
+    request: 'No body.',
+    response:
+      '{ ok: true, value: Array<{ id: number, projectId, workItemId, text: string, actor: { kind, personId, name, ruleName? }, startedAt: number, endedAt: number }> }'
+  },
+  {
     method: 'POST',
     path: '/work-items/:workItemId/links',
     description:
@@ -2546,6 +2555,17 @@ export class AutomationHttpServer {
         (action === 'links' || action === 'duplicate-of' || action === 'copy')
       ) {
         return this.handleLinks(req, res, project, parts, body)
+      }
+      if (resource === 'work-items' && id && action === 'description-versions') {
+        // Description history (N2.6): read here; restoring is a PATCH of the description.
+        if (req.method !== 'GET' || parts.length > 5)
+          return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+        if (this.planning.getWorkItem(id).projectId !== project.id)
+          throw new Refusal('Planning work item belongs to another project')
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.listDescriptionVersions(id)
+        })
       }
       if (req.method === 'GET' && resource === 'goals')
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })

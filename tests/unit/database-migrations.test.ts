@@ -32,6 +32,7 @@ const EXPECTED_TABLES = [
   'planning_comments',
   'planning_decisions',
   'planning_dependencies',
+  'planning_description_versions',
   'planning_field_changes',
   'planning_field_values',
   'planning_fields',
@@ -1013,6 +1014,37 @@ describe('migrateNexusDatabase', () => {
       expect(() => link.run('l4', 'a', 'b', 'blocks')).toThrow()
       link.run('l5', 'b', 'a', 'duplicates')
       expect(db.prepare('SELECT COUNT(*) AS n FROM planning_task_links').get()).toEqual({ n: 2 })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds description versions to a version 26 database (N2.6)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 26))
+
+    const result = await migrate()
+
+    expect(result.from).toBe(26)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_description_versions').get()).toEqual({
+        n: 0
+      })
+      const columns = (
+        db.prepare('PRAGMA table_info(planning_description_versions)').all() as { name: string }[]
+      ).map((column) => column.name)
+      expect(columns).toEqual([
+        'id',
+        'project_id',
+        'work_item_id',
+        'text',
+        'actor_kind',
+        'actor_person_id',
+        'rule_name',
+        'started_at',
+        'ended_at'
+      ])
+      // Deleting a task removes its versions: tested through PlanningService.
     } finally {
       db.close()
     }

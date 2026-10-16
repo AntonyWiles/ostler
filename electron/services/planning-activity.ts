@@ -793,6 +793,18 @@ export class PlanningActivity {
     return new Map(rows.map((row) => [row.id, { batchId: row.batch_id, fileName: row.file_name }]))
   }
 
+  /** Who a stored actor was, named as the history names them (description versions, N2.6). */
+  nameActor(kind: ActorKind, personId: string | null, ruleName: string | null): ActivityActor {
+    return {
+      kind,
+      personId,
+      name: ruleName
+        ? t('errors:planningActivity.rule', { name: ruleName })
+        : this.actorName(kind, personId),
+      ...(ruleName ? { ruleName } : {})
+    }
+  }
+
   private actorName(
     kind: ActorKind | 'unknown',
     personId: string | null,

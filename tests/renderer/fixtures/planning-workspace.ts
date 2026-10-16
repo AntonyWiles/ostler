@@ -26,6 +26,7 @@ export function emptyPlanningReads(): Partial<NexusAPI> {
     countWorkItemAttachments: async () => ({ ok: true, value: {} }),
     getPlanningFields: async () => ({ ok: true, value: [] }),
     getPlanningWorkItemLinks: async () => ({ ok: true, value: [] }),
+    getPlanningDescriptionVersions: async () => ({ ok: true, value: [] }),
     ...fakeSavedViews().api
   }
 }

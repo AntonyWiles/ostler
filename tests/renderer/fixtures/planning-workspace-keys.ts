@@ -194,6 +194,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'regenerateBriefAction',
   'reopenWorkItem',
   'rescheduleWorkItem',
+  'restoreDescriptionVersion',
   'restoreIteration',
   'retrySaves',
   'reviewBriefAction',

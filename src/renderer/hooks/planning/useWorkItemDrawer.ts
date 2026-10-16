@@ -311,6 +311,41 @@ export function useWorkItemDrawer(
     )
   }
 
+  /**
+   * Description history (N2.6): saves what is typed first, then makes a
+   * version's text the description as a change of its own. Resolves to an
+   * undo that puts back the text it replaced, through the normal update.
+   */
+  const restoreDescriptionVersion = async (
+    versionId: number
+  ): Promise<{ ok: true; undo: () => Promise<boolean> } | { ok: false; error: string }> => {
+    const workItemId = selectedWorkItemId
+    if (!workItemId) return { ok: false, error: '' }
+    // What the editor shows is what the settle below saves: the text replaced.
+    const replaced = descriptionValue
+    saves.settle()
+    await saves.idle()
+    const replace = (updated: PlanningWorkItem) =>
+      setWorkItems((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+    const result = await window.nexusAPI.restorePlanningDescriptionVersion(workItemId, versionId)
+    if (!result.ok) return { ok: false, error: result.error }
+    replace(result.value)
+    return {
+      ok: true,
+      undo: async () => {
+        const back = await window.nexusAPI.updatePlanningWorkItem(workItemId, {
+          description: replaced
+        })
+        if (!back.ok) {
+          setError(back.error)
+          return false
+        }
+        replace(back.value)
+        return true
+      }
+    }
+  }
+
   /** Sets a saved checklist item's due date or person (N2.2) straight away, like a tick. */
   const setChecklistItemDetails = async (
     criterionText: string,
@@ -428,6 +463,7 @@ export function useWorkItemDrawer(
     setEditTitle,
     editDescription: descriptionValue,
     setEditDescription,
+    restoreDescriptionVersion,
     editStatus: statusValue,
     setEditStatus,
     editPriority: priorityValue,

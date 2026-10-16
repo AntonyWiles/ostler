@@ -472,6 +472,18 @@ export function registerPlanningHandlers({
     deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId, human())
     return undefined
   })
+  // ─── Description history (N2.6) ───
+  handleIpc(IPC_CHANNELS.GET_PLANNING_DESCRIPTION_VERSIONS, async (_event, workItemId: string) => {
+    workItemProject(workItemId)
+    return planningService.listDescriptionVersions(workItemId)
+  })
+  handleIpc(
+    IPC_CHANNELS.RESTORE_PLANNING_DESCRIPTION_VERSION,
+    async (_event, workItemId: string, versionId: unknown) => {
+      workItemProject(workItemId)
+      return planningService.restoreDescriptionVersion(workItemId, versionId, human())
+    }
+  )
   // ─── Links between tasks (N2.4) ───
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_LINKS, async (_event, workItemId: string) => {
     workItemProject(workItemId)
