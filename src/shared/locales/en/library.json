@@ -355,5 +355,26 @@
       "insert": "Insert",
       "cancel": "Cancel"
     }
+  },
+  "lineTasks": {
+    "makeTask": "Make a task",
+    "makeTaskFromItem": "Make a task from \"{{words}}\"",
+    "saveFirst": "Save the note first.",
+    "selectLines": "Select one or more lines first.",
+    "title": "Make a task",
+    "description": "The lines become links to their tasks, and the note is saved as a new revision.",
+    "how": "How to make tasks",
+    "one": "One task",
+    "each": "A task from each line",
+    "nothing": "There is nothing to make a task from in these lines. A line that is already a link to a task stays as it is.",
+    "previewList": "Tasks to make",
+    "descriptionLines_one": "{{count}} line of description",
+    "descriptionLines_other": "{{count}} lines of description",
+    "due": "Due {{date}}",
+    "make_one": "Make {{count}} task",
+    "make_other": "Make {{count}} tasks",
+    "cancel": "Cancel",
+    "made_one": "Made {{count}} task from the note",
+    "made_other": "Made {{count}} tasks from the note"
   }
 }

@@ -9,9 +9,22 @@ import {
 import { useDismissable } from '../../../hooks/useDismissable'
 import { useItemLinkPicker } from '../../../hooks/useItemLinkPicker'
 import { KIND_LABEL, relativeTime } from './libraryUi'
-import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
-import { ListChecks, RotateCcw } from '../../../ui/icons'
+import {
+  Button,
+  ContextMenu,
+  InlineAlert,
+  SegmentedControl,
+  TextField,
+  useConfirm
+} from '../../../ui'
+import { ListChecks, ListPlus, RotateCcw } from '../../../ui/icons'
 import { LiveListInsertDialog } from './LiveListInsertDialog'
+import { selectedLineRange, type LineTaskMode } from '@shared/note-line-tasks'
+import { resolveShortcut, shortcut } from '../../../navigation/shortcuts'
+import {
+  MakeLineTasksDialog,
+  type MakeLineTasksRequest
+} from '../../../components/line-tasks/MakeLineTasksDialog'
 import { useWritingHelp, WritingHelpLayout } from '../../../components/WritingHelp'
 import { t } from '@shared/i18n'
 
@@ -71,6 +84,7 @@ export function LibraryEditor({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [insertingList, setInsertingList] = useState(false)
+  const [lineTasks, setLineTasks] = useState<MakeLineTasksRequest | null>(null)
   const confirm = useConfirm()
   const baseline = useRef({ title: item?.title ?? '', body: item?.body ?? startingBody })
   const titleRef = useRef<HTMLInputElement>(null)
@@ -206,6 +220,24 @@ export function LibraryEditor({
     })
   }
 
+  /**
+   * Make a task (N4.4b) from the lines the selection touches, in the text as
+   * it is here, unsaved edits and all; the note must have been saved once.
+   */
+  const openLineTasks = (mode?: LineTaskMode) => {
+    const text = bodyRef.current
+    if (!item || !text) return
+    const range = selectedLineRange(body, text.selectionStart, text.selectionEnd)
+    setLineTasks({ body, ...range, mode: mode ?? 'each' })
+  }
+
+  /** The note as Make a task, or its undo, saved it: what this editor now holds. */
+  const takeSaved = (saved: LibraryItem) => {
+    baseline.current = { title: saved.title, body: saved.body }
+    setBody(saved.body)
+    onSaved(saved)
+  }
+
   const restore = async (revision: number) => {
     if (!item) return
     setSaving(true)
@@ -262,6 +294,20 @@ export function LibraryEditor({
         <Button variant="ghost" size="sm" icon={ListChecks} onClick={() => setInsertingList(true)}>
           {t('library:liveList.insert.button')}
         </Button>
+        {mode === 'write' && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ListPlus}
+            disabled={!item || saving}
+            disabledReason={!item ? t('library:lineTasks.saveFirst') : undefined}
+            aria-keyshortcuts="Control+Shift+K"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => openLineTasks()}
+          >
+            {t('library:lineTasks.makeTask')}
+          </Button>
+        )}
         <SegmentedControl
           label={t('library:libraryEditor.editorMode')}
           size="sm"
@@ -279,16 +325,50 @@ export function LibraryEditor({
       <div className="nexus-library-editor-body">
         {mode === 'write' ? (
           <WritingHelpLayout suggestion={writingHelp.suggestion}>
-            <textarea
-              ref={bodyRef}
-              className="nexus-library-editor-text"
-              aria-label={t('library:libraryEditor.textMarkdown')}
-              value={body}
-              spellCheck
-              placeholder={t('library:libraryEditor.writeHereMarkdownWorks')}
-              onChange={(event) => setBody(event.target.value)}
-              {...bodyLinks.inputProps}
-            />
+            <ContextMenu
+              label={t('library:lineTasks.makeTask')}
+              items={() =>
+                item
+                  ? [
+                      {
+                        label: t('library:lineTasks.one'),
+                        icon: ListPlus,
+                        onSelect: () => openLineTasks('one')
+                      },
+                      {
+                        label: t('library:lineTasks.each'),
+                        icon: ListPlus,
+                        shortcut: shortcut('library-make-task').keys,
+                        onSelect: () => openLineTasks('each')
+                      }
+                    ]
+                  : []
+              }
+            >
+              <textarea
+                ref={bodyRef}
+                className="nexus-library-editor-text"
+                aria-label={t('library:libraryEditor.textMarkdown')}
+                value={body}
+                spellCheck
+                placeholder={t('library:libraryEditor.writeHereMarkdownWorks')}
+                onChange={(event) => setBody(event.target.value)}
+                {...bodyLinks.inputProps}
+                onContextMenu={(event) => {
+                  // Nothing to offer before the note is saved: no menu at all.
+                  if (!item) event.preventDefault()
+                }}
+                onKeyDown={(event) => {
+                  bodyLinks.inputProps.onKeyDown?.(event)
+                  if (event.defaultPrevented) return
+                  const pressed = resolveShortcut(event.nativeEvent, null)
+                  if (pressed && 'id' in pressed && pressed.id === 'library-make-task') {
+                    event.preventDefault()
+                    openLineTasks()
+                  }
+                }}
+              />
+            </ContextMenu>
             {bodyLinks.picker}
           </WritingHelpLayout>
         ) : (
@@ -346,6 +426,18 @@ export function LibraryEditor({
         onClose={() => setInsertingList(false)}
         onInsert={insertBlock}
       />
+      {lineTasks && item && (
+        <MakeLineTasksDialog
+          item={item}
+          request={lineTasks}
+          onClose={() => {
+            setLineTasks(null)
+            bodyRef.current?.focus()
+          }}
+          onMade={takeSaved}
+          onUndone={takeSaved}
+        />
+      )}
 
       <footer className="nexus-library-editor-footer">
         <span className="nexus-library-muted">

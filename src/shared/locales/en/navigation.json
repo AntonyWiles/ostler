@@ -201,6 +201,7 @@
     "move-task-due": "Move the focused task's due date a day (Timeline)",
     "move-task-start": "Move the focused task's start date a day (Timeline)",
     "library-search": "Search the Library",
+    "library-make-task": "Make a task from the selected lines (Library editor)",
     "zoom-in": "Zoom in",
     "zoom-out": "Zoom out",
     "zoom-reset": "Reset zoom",

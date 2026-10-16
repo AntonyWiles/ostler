@@ -111,3 +111,14 @@ button.ui-item-link:focus-visible {
   color: var(--color-text-muted);
   font-size: var(--text-body-sm);
 }
+
+/* View mode (N4.4b): a list item's Make a task, shown on hover and focus. */
+.ui-markdown-li-action {
+  margin-inline-start: var(--space-200);
+  opacity: 0;
+}
+
+li:hover > .ui-markdown-li-action,
+li:focus-within > .ui-markdown-li-action {
+  opacity: 1;
+}

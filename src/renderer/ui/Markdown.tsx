@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import type { ItemLinkInfo, ItemLinkRef } from '@shared/nexus-api'
@@ -89,6 +89,11 @@ export interface MarkdownProps {
    * as live lists of that project's tasks. Without one they show as a note.
    */
   projectId?: string | null
+  /**
+   * A control after a list item's words (N4.4b's Make a task), given the
+   * item's first line in the text, counted from 0; null for none.
+   */
+  listItemAction?: (line: number) => ReactNode
 }
 
 /**
@@ -99,7 +104,13 @@ export interface MarkdownProps {
  * an item that is gone reads "Deleted item". A `nexus-tasks` block is drawn
  * as a live list (N4.4c), one query for all of a text's blocks.
  */
-export function Markdown({ children, refreshKey, className, projectId }: MarkdownProps) {
+export function Markdown({
+  children,
+  refreshKey,
+  className,
+  projectId,
+  listItemAction
+}: MarkdownProps) {
   const refs = useMemo(() => extractItemLinks(children, BRAND.urlScheme), [children])
   const info = useItemLinkInfo(refs, refreshKey)
   const blocks = useMemo(
@@ -130,9 +141,23 @@ export function Markdown({ children, refreshKey, className, projectId }: Markdow
             result={lists?.get(liveListKey(text))}
           />
         )
-      }
+      },
+      ...(listItemAction
+        ? {
+            li: ({ node, children: content, ...rest }) => {
+              const line = node?.position?.start.line
+              const action = line ? listItemAction(line - 1) : null
+              return (
+                <li {...rest}>
+                  {content}
+                  {action && <span className="ui-markdown-li-action">{action}</span>}
+                </li>
+              )
+            }
+          }
+        : {})
     }),
-    [info, lists, projectId]
+    [info, lists, projectId, listItemAction]
   )
   const body = (
     <ReactMarkdown

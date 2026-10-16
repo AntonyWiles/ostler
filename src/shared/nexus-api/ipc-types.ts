@@ -43,6 +43,11 @@ import type {
   NoteActionsDraft,
   NoteActionsRequest
 } from '../note-actions'
+import type {
+  MakeLineTasksInput,
+  MakeLineTasksResult,
+  UndoLineTasksInput
+} from '../note-line-tasks'
 import type { CommentSummary, ImprovedWriting, ImproveWritingRequest } from '../writing-help'
 import type { RescheduleChange, ReschedulePlan, RescheduleResult } from '../planning/reschedule'
 import type { DependentMovePlan, TaskDateMove } from '../planning/move-dependents'
@@ -662,6 +667,8 @@ export const IPC_CHANNELS = {
   ADD_TASKS_FROM_TEXT: 'nexus:add-tasks-from-text',
   FIND_NOTE_ACTIONS: 'nexus:find-note-actions',
   ADD_NOTE_ACTIONS: 'nexus:add-note-actions',
+  MAKE_LINE_TASKS: 'nexus:make-line-tasks',
+  UNDO_LINE_TASKS: 'nexus:undo-line-tasks',
   IMPROVE_WRITING: 'nexus:improve-writing',
   POLISH_RELEASE_NOTES: 'nexus:polish-release-notes',
   SUMMARISE_COMMENTS: 'nexus:summarise-comments',
@@ -1814,6 +1821,10 @@ export interface NexusAPI {
     projectId: string,
     input: AddNoteActionsInput
   ): Promise<Result<AddNoteActionsResult>>
+  /** Make a task from a line (N4.4b): makes the tasks and turns their lines into links. */
+  makeLineTasks(projectId: string, input: MakeLineTasksInput): Promise<Result<MakeLineTasksResult>>
+  /** The one undo for makeLineTasks: deletes its tasks and puts the note's text back. */
+  undoLineTasks(projectId: string, input: UndoLineTasksInput): Promise<Result<LibraryItem>>
   generateAIProjectBrief(
     projectId: string,
     selectedItemIds?: string[]
