@@ -572,6 +572,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.FIND_NOTE_ACTIONS, projectId, request),
   improveWriting: (projectId, request) =>
     ipcRenderer.invoke(IPC_CHANNELS.IMPROVE_WRITING, projectId, request),
+  polishReleaseNotes: (projectId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.POLISH_RELEASE_NOTES, projectId, request),
   summariseComments: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.SUMMARISE_COMMENTS, projectId, workItemId),
   addCommentSummary: (projectId, workItemId, summary) =>

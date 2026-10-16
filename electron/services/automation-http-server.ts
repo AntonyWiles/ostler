@@ -135,14 +135,8 @@ import {
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
-import {
-  buildReleaseNotes,
-  DEFAULT_RELEASE_NOTES_OPTIONS,
-  RELEASE_NOTES_GROUP_BY,
-  type ReleaseNotes,
-  type ReleaseNotesGroupBy,
-  type ReleaseNotesSource
-} from '@shared/release-notes'
+import { DEFAULT_RELEASE_NOTES_OPTIONS, type ReleaseNotes } from '@shared/release-notes'
+import { checkReleaseNotesOptions, releaseNotesFor } from './release-notes-service'
 import { PPTX_CONTENT_TYPE } from '@shared/export/timeline-pptx'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 import { agentColumnsLocked } from '@shared/board-columns'
@@ -4139,7 +4133,6 @@ export class AutomationHttpServer {
     return status
   }
 
-  /** Work items with `status` set to the Board column, the same projection the UI uses. */
   /**
    * Release notes (N9.9): the same draft the app's Write release notes dialog
    * builds, from the milestone's or iteration's finished tasks, archived ones
@@ -4151,40 +4144,21 @@ export class AutomationHttpServer {
     id: string,
     req: IncomingMessage
   ): ReleaseNotes {
-    const planning = this.planning!
     const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    const groupBy = query.get('groupBy') ?? DEFAULT_RELEASE_NOTES_OPTIONS.groupBy
-    if (!RELEASE_NOTES_GROUP_BY.includes(groupBy as ReleaseNotesGroupBy))
-      throw new Refusal('groupBy must be type, label or none')
-    let source: ReleaseNotesSource
-    if (resource === 'milestones') {
-      const milestone = planning.listMilestones(project.id).find((entry) => entry.id === id)
-      if (!milestone) throw new Refusal('Milestone not found in this project')
-      source = { kind: 'milestone', milestone }
-    } else {
-      source = {
-        kind: 'iteration',
-        iteration: planning.iterations.requireInProject(id, project.id)
-      }
-    }
-    return buildReleaseNotes(
-      {
-        source,
-        items: [
-          ...planning.listWorkItems(project.id, 'live'),
-          ...planning.listWorkItems(project.id, 'archived')
-        ],
-        taskTypes: planning.taskTypes.list(project.id),
-        today: todayIsoDate()
-      },
-      {
-        groupBy: groupBy as ReleaseNotesGroupBy,
-        descriptions: queryFlag(query, 'descriptions', DEFAULT_RELEASE_NOTES_OPTIONS.descriptions),
-        subtasks: queryFlag(query, 'subtasks', DEFAULT_RELEASE_NOTES_OPTIONS.subtasks)
-      }
+    const options = checkReleaseNotesOptions({
+      groupBy: query.get('groupBy') ?? DEFAULT_RELEASE_NOTES_OPTIONS.groupBy,
+      descriptions: queryFlag(query, 'descriptions', DEFAULT_RELEASE_NOTES_OPTIONS.descriptions),
+      subtasks: queryFlag(query, 'subtasks', DEFAULT_RELEASE_NOTES_OPTIONS.subtasks)
+    })
+    return releaseNotesFor(
+      this.planning!,
+      project.id,
+      { kind: resource === 'milestones' ? 'milestone' : 'iteration', id },
+      options
     )
   }
 
+  /** Work items with `status` set to the Board column, the same projection the UI uses. */
   private projectedWorkItems(
     project: WatchedProject,
     scope: PlanningWorkItemScope = 'live'

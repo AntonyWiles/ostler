@@ -653,6 +653,11 @@
     "emptySummary": "{{aiName}} sent back no summary. Try again.",
     "summaryEmpty": "There is no summary to add."
   },
+  "releaseNotes": {
+    "empty": "There are no finished tasks to polish yet.",
+    "tooLong": "These release notes are too long to send at once: {{aiName}} polishes up to {{max}} characters. Group them differently or leave out first sentences, then try again.",
+    "emptyAnswer": "{{aiName}} sent back no release notes. Try again."
+  },
   "backupSecondPlace": {
     "chooseFolder": "Also copy backups to",
     "notAFolder": "Choose a folder that exists.",

@@ -223,3 +223,20 @@ export function missingTaskTitles(taskTitles: readonly string[], polished: strin
   const haystack = plain(polished)
   return taskTitles.filter((title) => !haystack.includes(plain(title)))
 }
+
+/** What Polish with AI asks for: the milestone or iteration and the dialog's options. */
+export interface PolishReleaseNotesRequest {
+  source: { kind: 'milestone' | 'iteration'; id: string }
+  options: ReleaseNotesOptions
+}
+
+/** Polish with AI's answer: the draft that was sent and the friendlier version. */
+export interface PolishedReleaseNotes {
+  draft: string
+  suggestion: string
+  /** Task titles the suggestion no longer mentions; the dialog warns about them. */
+  missingTitles: string[]
+}
+
+/** The longest draft Polish with AI sends at once. */
+export const RELEASE_NOTES_POLISH_MAX_CHARS = 40_000
