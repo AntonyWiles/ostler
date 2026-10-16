@@ -110,6 +110,8 @@
     "dueTomorrow": "Due tomorrow · {{projectName}}",
     "overdue": "Overdue · {{projectName}}",
     "reminder": "Reminder · {{projectName}}",
+    "missed": "Missed · {{projectName}}",
+    "keepsReminding": "Keeps reminding · {{projectName}}",
     "agentHasQuestion": "An agent has a question · {{projectName}}",
     "runState": "{{state}} · {{projectName}}",
     "from": "From {{file_name}}",

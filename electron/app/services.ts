@@ -1375,7 +1375,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     },
     notify: (type, title, body, projectId, target) =>
       notificationService?.notify(type, title, body, projectId, target),
-    onDelivered: () => notifyHomeChanged()
+    onDelivered: () => notifyHomeChanged(),
+    getQuietHours: () => configStore.get().notifications
   })
   peopleService = new PeopleService(databasePath)
   // Someone is always Me, so "Assign to me" works from the first run (P8.1

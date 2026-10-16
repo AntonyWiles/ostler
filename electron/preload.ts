@@ -471,10 +471,12 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_RECURRENCE, workItemId, input),
   getPlanningReminders: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_REMINDERS, workItemId),
-  addPlanningReminder: (workItemId, remindAt) =>
-    ipcRenderer.invoke(IPC_CHANNELS.ADD_PLANNING_REMINDER, workItemId, remindAt),
+  addPlanningReminder: (workItemId, remindAt, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_PLANNING_REMINDER, workItemId, remindAt, options),
   deletePlanningReminder: (workItemId, reminderId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_REMINDER, workItemId, reminderId),
+  stopPlanningReminder: (workItemId, reminderId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.STOP_PLANNING_REMINDER, workItemId, reminderId),
   getPlanningDecisions: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_DECISIONS, projectId),
   createPlanningDecision: (projectId, input) =>

@@ -926,7 +926,12 @@ describe('migrateNexusDatabase', () => {
             'SELECT keep_reminding, interval_minutes, last_nudged_at, stopped_at FROM reminders'
           )
           .get()
-      ).toEqual({ keep_reminding: 0, interval_minutes: null, last_nudged_at: null, stopped_at: null })
+      ).toEqual({
+        keep_reminding: 0,
+        interval_minutes: null,
+        last_nudged_at: null,
+        stopped_at: null
+      })
     } finally {
       db.close()
     }

@@ -1,7 +1,24 @@
-import type { NavigateRequest, NotificationType, WatchedProject } from '@shared/nexus-api'
-import type { PlanningReminders } from './planning-reminders'
+import type {
+  NavigateRequest,
+  NexusConfig,
+  NotificationType,
+  PlanningReminder,
+  WatchedProject
+} from '@shared/nexus-api'
+import { nextNudge, type PlanningReminders } from './planning-reminders'
 import { reminderText } from './inbox-sources'
 import { t } from '@shared/i18n'
+
+type QuietHours = Pick<
+  NexusConfig['notifications'],
+  'quietHoursEnabled' | 'quietHoursStart' | 'quietHoursEnd'
+>
+
+const NO_QUIET_HOURS: QuietHours = {
+  quietHoursEnabled: false,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '07:00'
+}
 
 /** The timer never waits longer than this, and the hourly check runs this often. */
 export const REMINDER_CHECK_MS = 60 * 60 * 1000
@@ -24,6 +41,11 @@ export interface ReminderServiceDependencies {
   ): void
   /** Reminders were delivered: Home and the Inbox reload. */
   onDelivered(): void
+  /**
+   * Quiet hours (N1.7): a nudge that falls in them waits for their end.
+   * Without it there are no quiet hours.
+   */
+  getQuietHours?(): QuietHours
   now?: () => number
   /** The system time zone, to notice a change (a reminder time is wall-clock). */
   timeZone?: () => string
@@ -40,6 +62,11 @@ export interface ReminderServiceDependencies {
  * is `NotificationService.shouldNotify`: on, this source on, not quiet hours,
  * the project enabled). Reminders fire only while Nexus is running; with
  * background mode (P8.2) that includes while its window is closed.
+ *
+ * A reminder that keeps reminding (N1.7) comes back every interval after it
+ * is delivered, on the same one timer, until its task is finished, it is
+ * snoozed or stopped, or local midnight ends it (then it was missed). Quiet
+ * hours hold a nudge until they end.
  */
 export class ReminderService {
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -95,11 +122,15 @@ export class ReminderService {
     return this.paused
   }
 
-  /** Sets the timer for the next pending reminder. Call after anything changes. */
+  /**
+   * Sets the one timer for the next moment anything is due: a pending
+   * reminder, a nudge, or the midnight that ends one (N1.7). Call after
+   * anything changes.
+   */
   plan(): void {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
-    const next = this.deps.reminders.nextAt(this.enabledIds())
+    const next = this.nextAt()
     if (next === null) return
     const at = Math.max(next, this.pausedUntil() ?? 0)
     const delay = Math.min(Math.max(0, at - this.now()), REMINDER_CHECK_MS)
@@ -108,6 +139,22 @@ export class ReminderService {
       this.fire()
       this.plan()
     }, delay)
+  }
+
+  /** The earliest of the next pending reminder and the next nudge or midnight, or null. */
+  nextAt(): number | null {
+    const ids = this.enabledIds()
+    let next = this.deps.reminders.nextAt(ids)
+    const quiet = this.quietHours()
+    for (const reminder of this.deps.reminders.nudging(ids)) {
+      const { at } = nextNudge(reminder, quiet)
+      if (next === null || at < next) next = at
+    }
+    return next
+  }
+
+  private quietHours(): QuietHours {
+    return this.deps.getQuietHours?.() ?? NO_QUIET_HOURS
   }
 
   /** The hourly check: a time zone change re-plans due reminders, then anything due fires. */
@@ -142,29 +189,62 @@ export class ReminderService {
     this.plan()
   }
 
-  /** Delivers everything due now, one notification each. */
+  /**
+   * Delivers everything due now, one notification each, then nudges the
+   * reminders that keep reminding (N1.7). Returns how many were delivered.
+   */
   fire(): number {
     if (this.pausedUntil() !== null) return 0
     const due = this.deps.reminders.dueBy(this.now(), this.enabledIds())
-    if (due.length === 0) return 0
-    this.deps.reminders.markDelivered(
-      due.map((reminder) => reminder.id),
-      this.now()
-    )
-    for (const reminder of due) {
-      const task = this.deps.getTask(reminder.workItemId)
-      if (!task) continue
-      const project = this.deps.getProjects().find((entry) => entry.id === reminder.projectId)
-      this.deps.notify(
-        'reminder',
-        reminderText(task.targetDate, this.now(), project?.name ?? ''),
-        task.title,
-        reminder.projectId,
-        { kind: 'task', projectId: reminder.projectId, taskId: reminder.workItemId }
+    if (due.length > 0) {
+      this.deps.reminders.markDelivered(
+        due.map((reminder) => reminder.id),
+        this.now()
       )
+      for (const reminder of due) this.show(reminder)
     }
-    this.deps.onDelivered()
+    const ended = this.nudge(new Set(due.map((reminder) => reminder.id)))
+    if (due.length > 0 || ended) this.deps.onDelivered()
     return due.length
+  }
+
+  /** One reminder's notification; it opens the task. */
+  private show(reminder: PlanningReminder): void {
+    const task = this.deps.getTask(reminder.workItemId)
+    if (!task) return
+    const project = this.deps.getProjects().find((entry) => entry.id === reminder.projectId)
+    this.deps.notify(
+      'reminder',
+      reminderText(task.targetDate, this.now(), project?.name ?? ''),
+      task.title,
+      reminder.projectId,
+      { kind: 'task', projectId: reminder.projectId, taskId: reminder.workItemId }
+    )
+  }
+
+  /**
+   * Shows every nudge that is due, outside quiet hours, and stops the
+   * reminders whose day ended at midnight. A nudge is not a new Inbox item.
+   * Returns whether any stopped (the Inbox then says "Missed").
+   */
+  private nudge(justDelivered: Set<string>): boolean {
+    const now = this.now()
+    const quiet = this.quietHours()
+    let ended = false
+    for (const reminder of this.deps.reminders.nudging(this.enabledIds())) {
+      if (justDelivered.has(reminder.id)) continue
+      const next = nextNudge(reminder, quiet)
+      if (next.at > now) continue
+      // Past its midnight (Nexus was closed or asleep): it ends, unnudged.
+      if (next.ends || now >= next.midnight) {
+        this.deps.reminders.stop(reminder.id, next.midnight)
+        ended = true
+        continue
+      }
+      this.deps.reminders.markNudged(reminder.id, now)
+      this.show(reminder)
+    }
+    return ended
   }
 
   /** At start: reminders missed while Nexus was closed, as one summary notification. */

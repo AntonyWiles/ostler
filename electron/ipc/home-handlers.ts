@@ -11,6 +11,7 @@ import type {
 import { parseTaskFilter } from '@shared/task-filter'
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { localInstant } from '@shared/reminder-settings'
+import { reminderOptions } from '../services/planning-reminders'
 import type { GettingStartedActivity } from '@shared/getting-started'
 import type { HomeService } from '../services/home-service'
 import type { BriefingService } from '../services/briefing-service'
@@ -57,11 +58,18 @@ export function briefingTime(value: unknown): number {
 
 const SNOOZES: readonly InboxSnooze[] = ['hour', 'tomorrow']
 
-/** When a snooze ends: an hour from now, or tomorrow at 09:00 local time. */
-export function snoozeUntil(until: InboxSnooze, now: Date): number {
-  return until === 'hour'
-    ? now.getTime() + 60 * 60 * 1000
-    : localInstant(shiftIsoDate(todayIsoDate(now), 1), '09:00')
+/**
+ * When a snooze ends: an hour from now, or tomorrow at 09:00 local time. A
+ * reminder that keeps reminding (N1.7) comes back tomorrow at its own time,
+ * `reminderAt`'s time of day.
+ */
+export function snoozeUntil(until: InboxSnooze, now: Date, reminderAt?: number): number {
+  if (until === 'hour') return now.getTime() + 60 * 60 * 1000
+  const time =
+    reminderAt === undefined
+      ? '09:00'
+      : `${String(new Date(reminderAt).getHours()).padStart(2, '0')}:${String(new Date(reminderAt).getMinutes()).padStart(2, '0')}`
+  return localInstant(shiftIsoDate(todayIsoDate(now), 1), time)
 }
 
 /**
@@ -261,7 +269,10 @@ export function registerHomeHandlers({
     if (!reminder) throw new Error('Only a reminder can be snoozed')
     getProject(reminder.projectId)
     return inboxChange(() => {
-      planningService.reminders.reschedule(reminder.id, snoozeUntil(until, new Date()))
+      planningService.reminders.reschedule(
+        reminder.id,
+        snoozeUntil(until, new Date(), reminder.keepReminding ? reminder.remindAt : undefined)
+      )
       // It comes back as a new, unread item.
       inboxService.forget(key)
     })
@@ -284,8 +295,13 @@ export function registerHomeHandlers({
   )
   handleIpc(
     IPC_CHANNELS.ADD_PLANNING_REMINDER,
-    async (_event, workItemId: string, remindAt: number) =>
-      planningService.addReminder(task(workItemId).id, remindAt)
+    async (_event, workItemId: string, remindAt: number, options: unknown) =>
+      planningService.addReminder(task(workItemId).id, remindAt, reminderOptions(options))
+  )
+  handleIpc(
+    IPC_CHANNELS.STOP_PLANNING_REMINDER,
+    async (_event, workItemId: string, reminderId: string) =>
+      planningService.stopReminder(task(workItemId).id, String(reminderId))
   )
   handleIpc(
     IPC_CHANNELS.DELETE_PLANNING_REMINDER,

@@ -199,6 +199,11 @@ export interface InboxItem {
   projectId: string | null
   taskId: string | null
   createdAt: number
+  /**
+   * A reminder that keeps reminding and still is (N1.7): the Inbox offers
+   * Done and Stop reminding as well as Snooze.
+   */
+  nudging?: boolean
 }
 
 /** An Inbox item with its stored state. */
@@ -226,6 +231,21 @@ export interface PlanningReminder {
   kind: ReminderKind
   deliveredAt: number | null
   dismissedAt: number | null
+  /** Keep reminding (N1.7): after delivery it comes back every `intervalMinutes`. */
+  keepReminding: boolean
+  /** Minutes between nudges, or null when it does not keep reminding. */
+  intervalMinutes: number | null
+  /** When its notification was last shown (delivery counts). */
+  lastNudgedAt: number | null
+  /** When it stopped: Stop reminding, the task finished, or midnight (missed). */
+  stoppedAt: number | null
+}
+
+/** How to add a reminder (N1.7): keep reminding, and how often. */
+export interface PlanningReminderOptions {
+  keepReminding?: boolean
+  /** 5, 15, 30 or 60; the Settings › Notifications default when left out. */
+  intervalMinutes?: number
 }
 
 /** A task's repeat rule (`planning_recurrences`). */
