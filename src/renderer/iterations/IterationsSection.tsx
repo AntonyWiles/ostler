@@ -2,7 +2,7 @@ import type { PlanningIteration } from '@shared/nexus-api'
 import type { PlanningWorkspace } from '../hooks/usePlanningWorkspace'
 import { useProjectEstimateUnit } from '../context/NexusContext'
 import { Badge, Button, IconButton, Menu, type BadgeTone } from '../ui'
-import { CircleCheck, Ellipsis, Pencil, Play, Trash2 } from '../ui/icons'
+import { CircleCheck, Ellipsis, Pencil, Play, ScrollText, Trash2 } from '../ui/icons'
 import { estimateAmount, iterationDates, iterationStatusLabel } from './iteration-words'
 import './iterations.css'
 import { t } from '@shared/i18n'
@@ -23,12 +23,15 @@ export function IterationsSection({
   ws,
   onEdit,
   onFinish,
-  onDelete
+  onDelete,
+  onWriteReleaseNotes
 }: {
   ws: PlanningWorkspace
   onEdit: (iteration: PlanningIteration) => void
   onFinish: (iteration: PlanningIteration) => void
   onDelete: (iteration: PlanningIteration) => void
+  /** Write release notes (N9.9) from the iteration's finished tasks. */
+  onWriteReleaseNotes: (iteration: PlanningIteration) => void
 }) {
   const unit = useProjectEstimateUnit(ws.projectId)
   if (ws.iterations.length === 0) return null
@@ -112,6 +115,11 @@ export function IterationsSection({
                       label: t('tasks:iterations.edit'),
                       icon: Pencil,
                       onSelect: () => onEdit(iteration)
+                    },
+                    {
+                      label: t('tasks:releaseNotes.write'),
+                      icon: ScrollText,
+                      onSelect: () => onWriteReleaseNotes(iteration)
                     },
                     {
                       label: t('tasks:iterations.delete'),
