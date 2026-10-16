@@ -38,6 +38,8 @@ export type TaskCsvColumn =
   | 'timeLogged'
   /** The task's iteration (R6.1), once the project has any. */
   | 'iteration'
+  /** The task's type by name (N2.7a), once the project has any. */
+  | 'type'
   /** Hidden until this date (N1.1a), `YYYY-MM-DD`. */
   | 'showFrom'
   /** In Someday (N1.1a): "Yes" or empty. */
@@ -61,6 +63,7 @@ export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
     (TASK_CSV_COLUMNS as readonly unknown[]).includes(value) ||
     value === 'timeLogged' ||
     value === 'iteration' ||
+    value === 'type' ||
     value === 'showFrom' ||
     value === 'someday' ||
     value === 'id' ||
@@ -70,15 +73,17 @@ export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
 
 /**
  * Every column, a project's custom fields included: what "Export all tasks"
- * writes. Iteration follows Milestone once the project has an iteration (R6.1).
- * Show from and Someday (N1.1a) come before the custom fields.
+ * writes. Iteration follows Milestone once the project has an iteration (R6.1),
+ * and Type follows Priority once it has a task type (N2.7a). Show from and
+ * Someday (N1.1a) come before the custom fields.
  */
 export function allTaskCsvColumns(
   fields: readonly PlanningFieldDefinition[],
-  { iterations = false }: { iterations?: boolean } = {}
+  { iterations = false, types = false }: { iterations?: boolean; types?: boolean } = {}
 ): TaskCsvColumn[] {
   const columns: TaskCsvColumn[] = [...TASK_CSV_COLUMNS]
   if (iterations) columns.splice(columns.indexOf('milestone') + 1, 0, 'iteration')
+  if (types) columns.splice(columns.indexOf('priority') + 1, 0, 'type')
   return [...columns, 'showFrom', 'someday', ...fields.map((field) => fieldColumnId(field.id))]
 }
 
@@ -91,6 +96,7 @@ export function taskCsvHeader(
   if (fieldId !== null) return context.fields?.find((field) => field.id === fieldId)?.name ?? ''
   if (column === 'timeLogged') return 'Time logged (hours)'
   if (column === 'iteration') return 'Iteration'
+  if (column === 'type') return 'Type'
   if (column === 'showFrom') return 'Show from'
   if (column === 'someday') return 'Someday'
   if (column === 'id') return 'ID'
@@ -103,6 +109,8 @@ export interface TaskCsvContext {
   milestoneName: (milestoneId: string) => string | null
   /** An iteration's name (R6.1), for the Iteration column. */
   iterationName?: (iterationId: string) => string | null
+  /** A task type's name (N2.7a), for the Type column. */
+  typeName?: (typeId: string) => string | null
   commentCount: (taskId: string) => number
   projectedStatus?: (task: PlanningWorkItem) => PlanningWorkItemStatus
   estimateUnit: EstimateUnit
@@ -136,6 +144,7 @@ export function taskCellText(
   }
   if (column === 'iteration')
     return task.iterationId ? (context.iterationName?.(task.iterationId) ?? '') : ''
+  if (column === 'type') return task.typeId ? (context.typeName?.(task.typeId) ?? '') : ''
   if (column === 'showFrom') return task.showFrom ?? ''
   if (column === 'someday') return task.someday ? 'Yes' : ''
   if (column === 'id') return task.id

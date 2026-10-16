@@ -72,6 +72,7 @@
     "problems": "Problems",
     "newMilestones": "New milestones: {{milestones}}.",
     "newPeople": "New people: {{people}}.",
+    "newTypes": "New task types: {{types}}.",
     "empty": "(empty)",
     "templateBecomesNewProject": "A template: “{{packageSummaryName}}”, with $t(common:count.milestone, {\"count\": {{milestoneCount}} }), $t(common:count.task, {\"count\": {{taskCount}} }) and $t(common:count.libraryFile, {\"count\": {{libraryFileCount}} }). It becomes a new project. Everything in the file was checked; nothing is written until you import.",
     "listWithCount": "{{listName}} ({{cardCount}})",
@@ -220,7 +221,8 @@
     "iteration": "Iteration",
     "showFrom": "Show from",
     "someday": "Someday",
-    "noSuchIteration": "The project has no iteration named “{{name}}”, so this task is left out of any iteration."
+    "noSuchIteration": "The project has no iteration named “{{name}}”, so this task is left out of any iteration.",
+    "type": "Type"
   },
   "trelloImport": {
     "notTrelloBoardExport": "This is not a Trello board export: it has no lists and cards",
@@ -276,6 +278,7 @@
     "packageVersionNotSupported": "package.version {{describe}} is not supported: this version of the app reads version {{PROJECT_PACKAGE_VERSION}}",
     "packageHasTasksPackage": "The package has {{taskListCount}} tasks; a package may hold at most {{MAX_PACKAGE_TASKS}}",
     "labelsNameListedTwice": "labels[{{index}}].name '{{labelName}}' is listed twice",
+    "taskTypeNameTwice": "taskTypes[{{index}}].name '{{name}}' is listed twice",
     "recurrenceNeedsTaskHave": "{{path}}.recurrence needs the task to have a dueDate",
     "optionsOnlyChoice": "{{path}}: only Choice and Choices fields have options",
     "fieldValueWrong": "{{path}}: {{describe}} is not a value this field takes",
@@ -373,6 +376,7 @@
     "noSuchPerson": "Nobody called \"{{text}}\" (a changed row never adds a person)",
     "noSuchMilestone": "No milestone called \"{{text}}\" (a changed row never adds one)",
     "noSuchIteration": "No iteration called \"{{text}}\"",
+    "noSuchType": "No task type called \"{{text}}\" (a changed row never adds one)",
     "notYesNo": "\"{{text}}\" is not Yes or No",
     "notEstimate": "\"{{text}}\" is not an estimate",
     "startAfterDue": "The start would be after the due date",

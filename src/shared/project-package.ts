@@ -37,6 +37,13 @@ import {
 } from './relative-dates'
 import { MAX_ROTATION_PEOPLE, normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
+import {
+  DEFAULT_TASK_TYPE_ICON,
+  MAX_TASK_TYPES,
+  MAX_TASK_TYPE_NAME_LENGTH,
+  isTaskTypeIcon
+} from './task-types'
+import { isHexColor, paletteColorFor } from './project-colors'
 import { parseRuleDefinition } from './planning/rules'
 import {
   MAX_RULES_PER_PROJECT,
@@ -147,6 +154,17 @@ export interface PackageRule {
   actions: PlanningRuleAction[]
 }
 
+/**
+ * A task type (N2.7a, N22). Tasks name it by `ref`; an icon this build does
+ * not know reads as the default one, and a project has at most 20.
+ */
+export interface PackageTaskType {
+  ref: string
+  name: string
+  icon: string
+  color: string
+}
+
 export interface PackageIterationSummary {
   doneCount: number
   doneEstimate: number
@@ -197,6 +215,8 @@ export interface PackageTask {
   fieldValues?: Record<string, PackageFieldValue>
   /** The iteration it is in (R6.1); left out when none. */
   iterationRef?: string
+  /** Its task type (N2.7a), by ref; left out when none. */
+  typeRef?: string
   /**
    * Closed as won't do (N1.2): the task is in the file, archived, with its
    * reason. Left out for an open task.
@@ -307,6 +327,8 @@ export interface ProjectPackage {
   milestones: PackageMilestone[]
   /** Iterations (R6.1); left out when the project has none. */
   iterations?: PackageIteration[]
+  /** Task types (N2.7a), in the project's order; left out when the project has none. */
+  taskTypes?: PackageTaskType[]
   /** Rules (R6.2); left out when the project has none, and always from templates. */
   rules?: PackageRule[]
   tasks: PackageTask[]
@@ -604,6 +626,7 @@ function parseTask(value: unknown, path: string): PackageTask {
       'recurrence',
       'fieldValues',
       'iterationRef',
+      'typeRef',
       'resolution',
       'resolutionReason',
       'showFrom',
@@ -666,6 +689,9 @@ function parseTask(value: unknown, path: string): PackageTask {
     ...(input.iterationRef === undefined || input.iterationRef === null
       ? {}
       : { iterationRef: ref(input.iterationRef, `${path}.iterationRef`) }),
+    ...(input.typeRef === undefined || input.typeRef === null
+      ? {}
+      : { typeRef: ref(input.typeRef, `${path}.typeRef`) }),
     ...(input.fieldValues === undefined || input.fieldValues === null
       ? {}
       : {
@@ -730,6 +756,18 @@ function parseRule(value: unknown, path: string): PackageRule {
         reason: error instanceof Error ? error.message : String(error)
       })
     )
+  }
+}
+
+function parseTaskType(value: unknown, path: string): PackageTaskType {
+  const input = record(value, path)
+  fields(input, path, ['ref', 'name'], ['icon', 'color'])
+  const name = text(input.name, `${path}.name`, MAX_TASK_TYPE_NAME_LENGTH, true)
+  return {
+    ref: ref(input.ref, `${path}.ref`),
+    name,
+    icon: isTaskTypeIcon(input.icon) ? input.icon : DEFAULT_TASK_TYPE_ICON,
+    color: isHexColor(input.color) ? input.color.toLowerCase() : paletteColorFor(name)
   }
 }
 
@@ -1120,6 +1158,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'goals',
       'milestones',
       'iterations',
+      'taskTypes',
       'rules',
       'tasks',
       'decisions',
@@ -1190,6 +1229,9 @@ function parsePackage(json: unknown): ProjectPackage {
   const iterations = list(root.iterations, 'iterations', 500).map((item, i) =>
     parseIteration(item, `iterations[${i}]`)
   )
+  const taskTypes = list(root.taskTypes, 'taskTypes', MAX_TASK_TYPES).map((item, i) =>
+    parseTaskType(item, `taskTypes[${i}]`)
+  )
   const rules = list(root.rules, 'rules', MAX_RULES_PER_PROJECT).map((item, i) =>
     parseRule(item, `rules[${i}]`)
   )
@@ -1239,6 +1281,13 @@ function parsePackage(json: unknown): ProjectPackage {
   const milestoneRefs = uniqueRefs(milestones, 'milestones')
   const taskRefs = uniqueRefs(tasks, 'tasks')
   const iterationRefs = uniqueRefs(iterations, 'iterations')
+  const typeRefs = uniqueRefs(taskTypes, 'taskTypes')
+  const typeNames = new Set<string>()
+  taskTypes.forEach((type, index) => {
+    if (typeNames.has(type.name.toLocaleLowerCase()))
+      fail(t('data:projectPackage.taskTypeNameTwice', { index, name: type.name }))
+    typeNames.add(type.name.toLocaleLowerCase())
+  })
   uniqueRefs(packageFields, 'fields')
   const fieldNames = new Set<string>()
   packageFields.forEach((field, index) => {
@@ -1267,6 +1316,7 @@ function parsePackage(json: unknown): ProjectPackage {
       )
     )
     resolves(task.iterationRef ?? null, iterationRefs, `${path}.iterationRef`, 'iteration')
+    resolves(task.typeRef ?? null, typeRefs, `${path}.typeRef`, 'task type')
     if (task.recurrence && task.dueDate === null)
       fail(t('data:projectPackage.recurrenceNeedsTaskHave', { path }))
     task.recurrence?.rotationRefs?.forEach((personRef, r) =>
@@ -1323,6 +1373,7 @@ function parsePackage(json: unknown): ProjectPackage {
     goals,
     milestones,
     ...(iterations.length > 0 ? { iterations } : {}),
+    ...(taskTypes.length > 0 ? { taskTypes } : {}),
     ...(rules.length > 0 ? { rules } : {}),
     tasks,
     decisions,

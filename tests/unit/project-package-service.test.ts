@@ -1201,3 +1201,61 @@ describe('checklist item dates and people (N2.2)', () => {
     expect(withItem({ text: 'a', dueDate: '+1d', assigneeRef: 'p1' })).toBe(true)
   })
 })
+
+describe('Task types in the project file and templates (N2.7a)', () => {
+  it("carries types, in order, and each task's type through export and import", async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const errand = planning.taskTypes.create(project.id, { name: 'Errand', icon: 'car' })
+    planning.taskTypes.create(project.id, { name: 'Call', icon: 'phone', color: '#10b981' })
+    const hall = planning.listWorkItems(project.id).find((item) => item.title === 'Book the hall')!
+    planning.updateWorkItem(hall.id, { typeId: errand.id }, { kind: 'human' })
+
+    const pkg = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    expect(validateProjectPackage(pkg).ok).toBe(true)
+    expect(pkg.taskTypes?.map((type) => [type.name, type.icon])).toEqual([
+      ['Errand', 'car'],
+      ['Call', 'phone']
+    ])
+
+    const { project: copy } = await service.createProjectFromPackage(pkg, {}, TODAY)
+    const types = planning.taskTypes.list(copy.id)
+    expect(types.map((type) => [type.name, type.icon, type.color])).toEqual([
+      ['Errand', 'car', errand.color],
+      ['Call', 'phone', '#10b981']
+    ])
+    const byTitle = new Map(planning.listWorkItems(copy.id).map((item) => [item.title, item]))
+    expect(byTitle.get('Book the hall')?.typeId).toBe(types[0].id)
+    expect(byTitle.get('Plan the food')?.typeId).toBeNull()
+
+    // A saved template keeps them too.
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Typed party' })
+    expect(service.getTemplatePackage(saved.id).taskTypes?.map((type) => type.name)).toEqual([
+      'Errand',
+      'Call'
+    ])
+  })
+
+  it('refuses a task naming a type the file does not have, and a name listed twice', () => {
+    const taskTypes = [{ ref: 'y1', name: 'Bug', icon: 'bug', color: '#ef4444' }]
+    const tasks = [{ ...PARTY.tasks[0], typeRef: 'y1' }]
+    expect(validateProjectPackage({ ...PARTY, taskTypes, tasks }).ok).toBe(true)
+    expect(validateProjectPackage({ ...PARTY, tasks }).ok).toBe(false)
+    expect(
+      validateProjectPackage({ ...PARTY, taskTypes: [...taskTypes, { ref: 'y2', name: 'bug' }] })
+        .ok
+    ).toBe(false)
+  })
+
+  it('brings Bug, Feature and Chore with the software template, and no types with the others', async () => {
+    const { project } = await service.createProjectFromTemplate('software-project', {}, TODAY)
+    const types = planning.taskTypes.list(project.id)
+    expect(types.map((type) => type.name)).toEqual(['Bug', 'Feature', 'Chore'])
+    expect(planning.listWorkItems(project.id).some((item) => item.typeId === types[0].id)).toBe(
+      true
+    )
+    for (const id of ['website-launch', 'moving-house', 'study-plan', 'blank']) {
+      const { project: other } = await service.createProjectFromTemplate(id, {}, TODAY)
+      expect(planning.taskTypes.list(other.id)).toEqual([])
+    }
+  })
+})

@@ -60,6 +60,8 @@ export interface CsvUpdateContext {
   people: readonly { id: string; name: string }[]
   milestones: readonly { id: string; name: string }[]
   iterations: readonly { id: string; name: string }[]
+  /** The project's task types (N2.7a); absent reads as none. */
+  taskTypes?: readonly { id: string; name: string }[]
   fields: readonly PlanningFieldDefinition[]
   columns: PlanningColumnSettings | null
   estimateUnit: EstimateUnit
@@ -101,6 +103,7 @@ const IMPORT_FIELD: Partial<Record<TaskCsvColumn, CsvField>> = {
   estimate: 'estimate',
   milestone: 'milestone',
   iteration: 'iteration',
+  type: 'type',
   labels: 'labels',
   checklist: 'checklist',
   showFrom: 'showFrom',
@@ -120,7 +123,7 @@ export function csvUpdateColumns(
 ): (TaskCsvColumn | null)[] {
   const known: TaskCsvColumn[] = [
     'id',
-    ...allTaskCsvColumns(context.fields ?? [], { iterations: true }),
+    ...allTaskCsvColumns(context.fields ?? [], { iterations: true, types: true }),
     'timeLogged'
   ]
   const byHeader = new Map<string, TaskCsvColumn>()
@@ -239,6 +242,12 @@ function readCell(
       if (iterationId === undefined)
         throw new Unreadable(t('data:editInExcel.noSuchIteration', { text: value }))
       return iterationId === (task.iterationId ?? null) ? null : { iterationId }
+    }
+    case 'type': {
+      const typeId = value ? byName(context.taskTypes ?? [])?.id : null
+      if (typeId === undefined)
+        throw new Unreadable(t('data:editInExcel.noSuchType', { text: value }))
+      return typeId === (task.typeId ?? null) ? null : { typeId }
     }
     case 'start': {
       const startDate = date(task.startDate)

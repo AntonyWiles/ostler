@@ -426,6 +426,7 @@ export class ImportService {
       milestones: this.deps.planning.listMilestones(projectId).map((milestone) => milestone.name),
       people,
       iterations: this.deps.planning.iterations.list(projectId).map((iteration) => iteration.name),
+      types: this.deps.planning.taskTypes.list(projectId).map((type) => type.name),
       fields: this.deps.planning.listFields(projectId),
       columns: this.deps.planning.columns.get(projectId)
     }
@@ -690,6 +691,20 @@ export class ImportService {
         .list(projectId)
         .map((iteration) => [iteration.name.toLowerCase(), iteration.id])
     )
+    // Task types (N2.7a) by name, any case, made when the project has none of
+    // that name, as labels are. Past the project's limit a task comes in with none.
+    const typeIds = new Map<string, string | null>()
+    const typeIdFor = (name: string): string | null => {
+      const key = name.trim().toLowerCase()
+      if (!typeIds.has(key)) {
+        try {
+          typeIds.set(key, planning.taskTypes.ensureByName(projectId, name).id)
+        } catch {
+          typeIds.set(key, null)
+        }
+      }
+      return typeIds.get(key) ?? null
+    }
     // Custom fields (R2.2): the new ones first, so their options exist for the values.
     const fields = new Map(planning.listFields(projectId).map((field) => [field.id, field]))
     for (const field of plan.newFields ?? []) {
@@ -747,6 +762,7 @@ export class ImportService {
           iterationId: task.iterationName
             ? (iterations.get(task.iterationName.toLowerCase()) ?? null)
             : null,
+          typeId: task.typeName ? typeIdFor(task.typeName) : null,
           fieldValues: fieldValuesOf(task.fieldTexts),
           parentWorkItemId: task.parentLine !== undefined ? createdId(task.parentLine) : null,
           dependencyIds: (task.waitsOnLines ?? []).map(createdId)
@@ -848,6 +864,7 @@ export class ImportService {
       people: new PeopleRepository(planning.database).list(true),
       milestones: planning.listMilestones(projectId),
       iterations: planning.iterations.list(projectId),
+      taskTypes: planning.taskTypes.list(projectId),
       fields: planning.listFields(projectId),
       columns: planning.columns.get(projectId),
       estimateUnit: project.estimateUnit ?? 'points'

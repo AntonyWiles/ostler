@@ -50,6 +50,9 @@ export function buildTasksCsv(
   const iterations = new Map(
     planning.iterations.list(project.id).map((iteration) => [iteration.id, iteration.name])
   )
+  const types = new Map(
+    planning.taskTypes.list(project.id).map((type) => [type.id, type.name])
+  )
   const known = new Set(fields.map((field) => field.id))
   const columns = Array.isArray(request?.columns)
     ? [
@@ -63,7 +66,7 @@ export function buildTasksCsv(
             })
         )
       ]
-    : allTaskCsvColumns(fields, { iterations: iterations.size > 0 })
+    : allTaskCsvColumns(fields, { iterations: iterations.size > 0, types: types.size > 0 })
   const totals = planning.time.totals(project.id)
   // Export all tasks carries the time logged once the project has any (R2.3).
   if (!Array.isArray(request?.columns) && Object.keys(totals).length > 0) columns.push('timeLogged')
@@ -84,6 +87,7 @@ export function buildTasksCsv(
     personName: (id) => people.get(id) ?? null,
     milestoneName: (id) => milestones.get(id) ?? null,
     iterationName: (id) => iterations.get(id) ?? null,
+    typeName: (id) => types.get(id) ?? null,
     commentCount: (id) => comments[id] ?? 0,
     estimateUnit: project.estimateUnit ?? 'points',
     fields,

@@ -316,6 +316,23 @@ describe('CSV import', () => {
     expect(result).toMatchObject({ batch: { itemCount: 3, source: 'csv' } })
   })
 
+  it('matches a Type column to the project’s types by name, creating the missing ones (N2.7a)', () => {
+    const bug = planning.taskTypes.create(project.id, { name: 'Bug', icon: 'bug' })
+    const text = 'Title,Type\nCrash,bug\nRoof,Repair\nShed,repair\nTidy,\n'
+    const preview = imports.importCsvText(project.id, text, {}, 'types.csv', true, {
+      kind: 'automation'
+    })
+    expect(preview).toMatchObject({ newTypes: ['Repair'] })
+    imports.importCsvText(project.id, text, {}, 'types.csv', false, { kind: 'automation' })
+    const types = planning.taskTypes.list(project.id)
+    expect(types.map((type) => type.name)).toEqual(['Bug', 'Repair'])
+    const byTitle = new Map(planning.listWorkItems(project.id).map((item) => [item.title, item]))
+    expect(byTitle.get('Crash')?.typeId).toBe(bug.id)
+    expect(byTitle.get('Roof')?.typeId).toBe(types[1].id)
+    expect(byTitle.get('Shed')?.typeId).toBe(types[1].id)
+    expect(byTitle.get('Tidy')?.typeId).toBeNull()
+  })
+
   it('writes a preset’s subtasks and Waits on, and undoes them in one step (R4.2)', async () => {
     const text = fs.readFileSync(
       path.join(__dirname, 'fixtures', 'import', 'jira-export.csv'),

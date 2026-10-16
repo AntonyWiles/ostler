@@ -61,6 +61,26 @@
       "successCriteria": ["No open critical bugs", "Release notes written"]
     }
   ],
+  "taskTypes": [
+    {
+      "ref": "y1",
+      "name": "Bug",
+      "icon": "bug",
+      "color": "#ef4444"
+    },
+    {
+      "ref": "y2",
+      "name": "Feature",
+      "icon": "sparkles",
+      "color": "#3b82f6"
+    },
+    {
+      "ref": "y3",
+      "name": "Chore",
+      "icon": "wrench",
+      "color": "#f59e0b"
+    }
+  ],
   "tasks": [
     {
       "ref": "t1",
@@ -99,7 +119,8 @@
       "priority": "medium",
       "labels": ["backend"],
       "dueDate": "+12d",
-      "dependsOnRefs": ["t2"]
+      "dependsOnRefs": ["t2"],
+      "typeRef": "y3"
     },
     {
       "ref": "t4",
@@ -108,7 +129,8 @@
       "priority": "medium",
       "labels": ["backend"],
       "dueDate": "+21d",
-      "dependsOnRefs": ["t3"]
+      "dependsOnRefs": ["t3"],
+      "typeRef": "y2"
     },
     {
       "ref": "t5",
@@ -117,7 +139,8 @@
       "priority": "medium",
       "labels": ["frontend"],
       "dueDate": "+30d",
-      "dependsOnRefs": ["t3"]
+      "dependsOnRefs": ["t3"],
+      "typeRef": "y2"
     },
     {
       "ref": "t6",
@@ -126,7 +149,8 @@
       "priority": "medium",
       "labels": ["frontend", "backend"],
       "dueDate": "+40d",
-      "dependsOnRefs": ["t4", "t5"]
+      "dependsOnRefs": ["t4", "t5"],
+      "typeRef": "y2"
     },
     {
       "ref": "t7",
@@ -134,7 +158,8 @@
       "milestoneRef": "m2",
       "priority": "medium",
       "dueDate": "+42d",
-      "dependsOnRefs": ["t6"]
+      "dependsOnRefs": ["t6"],
+      "typeRef": "y3"
     },
     {
       "ref": "t8",
@@ -143,7 +168,8 @@
       "priority": "high",
       "labels": ["bug"],
       "dueDate": "+60d",
-      "dependsOnRefs": ["t7"]
+      "dependsOnRefs": ["t7"],
+      "typeRef": "y1"
     },
     {
       "ref": "t9",
@@ -160,7 +186,8 @@
       "priority": "medium",
       "labels": ["docs"],
       "dueDate": "+68d",
-      "dependsOnRefs": ["t8"]
+      "dependsOnRefs": ["t8"],
+      "typeRef": "y3"
     },
     {
       "ref": "t11",
@@ -182,7 +209,8 @@
         }
       ],
       "dueDate": "+70d",
-      "dependsOnRefs": ["t10"]
+      "dependsOnRefs": ["t10"],
+      "typeRef": "y3"
     }
   ],
   "decisions": [

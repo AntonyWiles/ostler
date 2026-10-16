@@ -56,6 +56,8 @@ export type CsvField =
   | 'milestone'
   /** An iteration of the project, by name (R6.1); one that is not there is left out. */
   | 'iteration'
+  /** The task's type by name (N2.7a); one that is not there is created. */
+  | 'type'
   /** Hidden until this date (N1.1a). */
   | 'showFrom'
   /** In Someday (N1.1a): a filled cell other than "no", "false" or "0". */
@@ -148,6 +150,8 @@ export interface ImportPreviewTotals {
   /** Milestones and people that will be created because they are not there yet. */
   newMilestones: string[]
   newPeople: string[]
+  /** Task types the import will create (N2.7a). */
+  newTypes?: string[]
 }
 
 export interface CsvImportPreview extends ImportPreviewTotals {
