@@ -9,6 +9,7 @@ import { AgentRunBadge } from './AgentRunBadge'
 import { Copy } from '../../ui/icons'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
+import { offerLessonAfterSendBack } from './RememberLesson'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { TaskPlanFirst } from './TaskPlanFirst'
 import { SendGuidanceButton } from './SendGuidance'
@@ -294,15 +295,18 @@ function DrawerReviewActions({
           commentCount={session.reviewDrafts?.length ?? 0}
           onReject={(reason, disposition, runAgainWith) => {
             setSendingBack(null)
-            void runHarnessAction(() =>
-              window.nexusAPI.sendBackHarnessTaskWork(
+            const sent = session.reviewDrafts
+            void runHarnessAction(async () => {
+              const result = await window.nexusAPI.sendBackHarnessTaskWork(
                 ws.projectId,
                 session.id,
                 reason,
                 disposition,
                 runAgainWith
               )
-            )
+              if (result.ok) offerLessonAfterSendBack(ws.projectId, session, task, reason, sent)
+              return result
+            })
           }}
         />
       )}

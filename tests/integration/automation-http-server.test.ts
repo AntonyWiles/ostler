@@ -591,7 +591,10 @@ describe('automation-http-server.ts planning routes', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     const empty = await call('GET', `/automation/${project.id}/conventions`)
-    await expect(empty.json()).resolves.toEqual({ ok: true, value: { agentConventions: '' } })
+    await expect(empty.json()).resolves.toEqual({
+      ok: true,
+      value: { agentConventions: '', lessons: [] }
+    })
     const changed = await call('PATCH', `/automation/${project.id}/conventions`, {
       agentConventions: '- Use tabs'
     })

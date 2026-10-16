@@ -1942,7 +1942,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       update: (projectId, text) => {
         const project = configStore.updateProject(projectId, { agentConventions: text })
         return project.agentConventions ?? ''
-      }
+      },
+      addLesson: (projectId, text) => configStore.addProjectLesson(projectId, { text }),
+      updateLesson: (projectId, lessonId, changes) =>
+        configStore.updateProjectLesson(projectId, lessonId, changes),
+      removeLesson: (projectId, lessonId) => configStore.removeProjectLesson(projectId, lessonId)
     },
     {
       // Validated by `configStore.updateProject`, the one place every writer goes through.

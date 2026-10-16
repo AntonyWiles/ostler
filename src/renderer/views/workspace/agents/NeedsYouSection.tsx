@@ -4,6 +4,7 @@ import { runCanRunAgain, sessionOwnsTask } from '@shared/agent-run-state'
 import { DiffStat } from '../../../components/DiffPatch'
 import { Button } from '../../../ui'
 import { RejectWorkForm } from '../../planning/RejectWorkForm'
+import { offerLessonAfterSendBack } from '../../planning/RememberLesson'
 import { useTaskReview } from './useTaskReview'
 import { t } from '@shared/i18n'
 
@@ -204,15 +205,18 @@ function ReviewRow({
           initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
           commentCount={session.reviewDrafts?.length ?? 0}
           onReject={(reason, disposition, runAgainWith) =>
-            void runHarnessAction(() =>
-              window.nexusAPI.sendBackHarnessTaskWork(
+            void runHarnessAction(async () => {
+              const drafts = session.reviewDrafts
+              const result = await window.nexusAPI.sendBackHarnessTaskWork(
                 projectId,
                 session.id,
                 reason,
                 disposition,
                 runAgainWith
               )
-            ).then((sent) => {
+              if (result.ok) offerLessonAfterSendBack(projectId, session, task, reason, drafts)
+              return result
+            }).then((sent) => {
               if (sent) setSendingBack(null)
             })
           }

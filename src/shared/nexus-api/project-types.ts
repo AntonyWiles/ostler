@@ -77,6 +77,26 @@ export interface WatchedProject {
   tryCommand?: string
   /** Whether the person has seen Try it's warning in this project. Config migration 31 writes false. */
   tryItWarningSeen?: boolean
+  /**
+   * Lessons from earlier reviews (N9.6a, N64): rules the person saved after
+   * sending work back, read by agents after the conventions through
+   * `resolveProjectConventions`. Config migration 32 writes []. Changed only
+   * through `src/shared/project-lessons.ts`; like the conventions, they stay
+   * with this project and do not travel with the project file.
+   */
+  agentLessons?: ProjectLesson[]
+}
+
+/** One lesson (N9.6a): at most 500 characters, at most 100 per project. */
+export interface ProjectLesson {
+  id: string
+  text: string
+  /** Off keeps the lesson but agents no longer read it. */
+  enabled: boolean
+  /** When it was added, in ms. */
+  addedAt: number
+  /** The send-back it came from, or null for one written in settings or through the API. */
+  source: { sessionId: string; taskTitle: string } | null
 }
 
 /** The longest project conventions text a project may hold (D25). */

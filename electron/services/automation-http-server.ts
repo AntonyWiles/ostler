@@ -62,6 +62,7 @@ import type {
   HarnessSession,
   SessionTranscriptEntry,
   WatchedProject,
+  ProjectLesson,
   ActivityQuery,
   PlanningActor
 } from '@shared/nexus-api'
@@ -152,6 +153,7 @@ import {
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
+import { projectLessons } from '@shared/project-lessons'
 import { MAX_PLAN_CHANGES_NOTE_LENGTH } from '@shared/plan-first'
 import type { LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
 import { DEFAULT_RELEASE_NOTES_OPTIONS, type ReleaseNotes } from '@shared/release-notes'
@@ -2288,8 +2290,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/conventions',
     description:
-      "Read the project's conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as NEXUS_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none.",
-    response: '{ ok: true, value: { agentConventions: string } }'
+      'Read the project\'s conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as NEXUS_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none. lessons lists the project\'s lessons from earlier reviews (N9.6a), oldest first: agents read the ones that are on (enabled) after the conventions, under "Lessons from earlier reviews", each with the date it was added (addedAt, ms). source is the send-back it came from, or null.',
+    response:
+      '{ ok: true, value: { agentConventions: string, lessons: [{ id, text, enabled, addedAt, source: { sessionId, taskTitle } | null }] } }'
   },
   {
     method: 'PATCH',
@@ -2300,6 +2303,33 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: 'JSON body { agentConventions: string }.',
     response: '{ ok: true, value: { agentConventions: string } }',
     exampleBody: { agentConventions: '- Run npm test before committing.' }
+  },
+  {
+    method: 'POST',
+    path: '/lessons',
+    mcp: { excluded: 'Lessons are read only over MCP.' },
+    description:
+      'Add a lesson from earlier reviews, on, as Remember this for next time does: one rule for any task on this project, at most 500 characters, at most 100 lessons per project. Every later agent reads it after the conventions. Lessons are project context, never extra access.',
+    request: 'JSON body { text: string }.',
+    response: '{ ok: true, value: { id, text, enabled: true, addedAt, source: null } }',
+    exampleBody: { text: 'Use formatDate from src/shared/format.ts for dates, never a new helper.' }
+  },
+  {
+    method: 'PATCH',
+    path: '/lessons/:lessonId',
+    mcp: { excluded: 'Lessons are read only over MCP.' },
+    description:
+      "Change a lesson's text (at most 500 characters) or turn it off or on. A lesson that is off is kept, and agents no longer read it.",
+    request: 'JSON body { text?: string, enabled?: boolean }.',
+    response: '{ ok: true, value: { id, text, enabled, addedAt, source } }',
+    exampleBody: { enabled: false }
+  },
+  {
+    method: 'DELETE',
+    path: '/lessons/:lessonId',
+    mcp: { excluded: 'Lessons are read only over MCP.' },
+    description: 'Delete a lesson; agents stop reading it from their next run or claim.',
+    response: '{ ok: true, value: { id, deleted: true } }'
   },
   {
     method: 'GET',
@@ -2547,7 +2577,17 @@ export class AutomationHttpServer {
     private readonly reports?: ReportService,
     private readonly projectAi?: ProjectAiSettingsService,
     /** Project conventions for coding agents (D25), saved as Project settings does. */
-    private readonly conventions?: { update(projectId: string, text: string): string },
+    private readonly conventions?: {
+      update(projectId: string, text: string): string
+      /** Lessons (N9.6a), checked by `src/shared/project-lessons.ts` as Project settings is. */
+      addLesson?(projectId: string, text: unknown): ProjectLesson
+      updateLesson?(
+        projectId: string,
+        lessonId: string,
+        changes: { text?: unknown; enabled?: unknown }
+      ): ProjectLesson
+      removeLesson?(projectId: string, lessonId: string): void
+    },
     /** How a new agent workspace is prepared (Project settings › Agents), validated as the settings dialog validates it. */
     private readonly workspaceSetup?: {
       update(projectId: string, value: unknown): AgentSetupSetting
@@ -2848,7 +2888,10 @@ export class AutomationHttpServer {
         if (req.method === 'GET') {
           return respondJson(res, 200, {
             ok: true,
-            value: { agentConventions: project.agentConventions ?? '' }
+            value: {
+              agentConventions: project.agentConventions ?? '',
+              lessons: projectLessons(project)
+            }
           })
         }
         if (req.method === 'PATCH') {
@@ -2859,6 +2902,37 @@ export class AutomationHttpServer {
           const agentConventions = this.conventions.update(project.id, body.agentConventions)
           this.recordMutation(project, '/conventions', 'automation-api conventions update')
           return respondJson(res, 200, { ok: true, value: { agentConventions } })
+        }
+      }
+      if (resource === 'lessons' && !action) {
+        const lessons = this.conventions
+        if (!lessons?.addLesson || !lessons.updateLesson || !lessons.removeLesson) {
+          throw new Error('Project lessons unavailable')
+        }
+        if (!id && req.method === 'POST') {
+          if (body.text === undefined) throw new Refusal('Send text: the lesson')
+          const value = lessons.addLesson(project.id, body.text)
+          this.recordMutation(project, '/lessons', 'automation-api lesson add')
+          return respondJson(res, 201, { ok: true, value })
+        }
+        if (id && (req.method === 'PATCH' || req.method === 'DELETE')) {
+          if (!projectLessons(project).some((lesson) => lesson.id === id)) {
+            return respondJson(res, 404, { ok: false, error: `Lesson with ID ${id} not found` })
+          }
+          if (req.method === 'DELETE') {
+            lessons.removeLesson(project.id, id)
+            this.recordMutation(project, '/lessons', 'automation-api lesson delete')
+            return respondJson(res, 200, { ok: true, value: { id, deleted: true } })
+          }
+          if (body.text === undefined && body.enabled === undefined) {
+            throw new Refusal('Send text, enabled or both')
+          }
+          const value = lessons.updateLesson(project.id, id, {
+            text: body.text,
+            enabled: body.enabled
+          })
+          this.recordMutation(project, '/lessons', 'automation-api lesson update')
+          return respondJson(res, 200, { ok: true, value })
         }
       }
       if (resource === 'workspace-setup' && !id && !action) {

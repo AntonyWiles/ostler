@@ -12,6 +12,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { ThemeProvider } from './ui/theme/ThemeProvider'
 import { AnnouncerProvider, ConfirmProvider, ToastProvider } from './ui'
 import { MoveDependentsProvider } from './components/move-dependents/MoveDependentsProvider'
+import { LessonOfferHost } from './views/planning/RememberLesson'
 import { FeaturesProvider } from './navigation/features'
 import { homePath } from './navigation/paths'
 import { GLOBAL_VIEWS } from './navigation/registry'
@@ -80,6 +81,7 @@ export function App() {
             <ToastProvider>
               <ConfirmProvider>
                 <MoveDependentsProvider>
+                  <LessonOfferHost />
                   <NexusProvider>
                     <FeaturesProvider>
                       <ColumnsProvider>

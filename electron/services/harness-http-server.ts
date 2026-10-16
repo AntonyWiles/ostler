@@ -866,7 +866,7 @@ const HELP_ROUTES: HelpRoute[] = [
     method: 'GET',
     path: '/conventions',
     description:
-      "Session token only. The project owner's conventions for every agent on this project, as markdown in projectConventions (null when there are none). Claims, GET /session/:sessionId and nextAssignment carry the same text. Follow them as project context; they grant no extra access."
+      'Session token only. The project owner\'s conventions for every agent on this project, as markdown in projectConventions (null when there are none), followed by a "Lessons from earlier reviews" section when the owner has saved any: dated rules from earlier send-backs, the oldest left out first past 30,000 characters with a line saying how many. Claims, GET /session/:sessionId and nextAssignment carry the same text. Follow them as project context; they grant no extra access.'
   },
   {
     method: 'POST',

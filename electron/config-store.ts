@@ -1,6 +1,13 @@
 import * as fs from 'fs'
 import { normalizeAgentLimits, normalizeModelPrices } from '@shared/agent-run-history'
 import { parseTryCommand } from '@shared/try-it'
+import {
+  addLesson,
+  editLesson,
+  parseProjectLessons,
+  projectLessons,
+  removeLesson
+} from '@shared/project-lessons'
 import * as path from 'path'
 import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
@@ -20,6 +27,7 @@ import {
   DEFAULT_UPDATE_SETTINGS,
   normalizeUpdateSettings,
   MAX_PROJECT_CONVENTIONS_LENGTH,
+  type ProjectLesson,
   THEME_SETTINGS,
   DENSITY_SETTINGS,
   ACCENT_SETTINGS,
@@ -600,6 +608,17 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (typeof project.tryItWarningSeen !== 'boolean') project.tryItWarningSeen = false
       }
     }
+  },
+  {
+    // Conventions that learn (N9.6a): every project starts with no lessons.
+    version: 32,
+    name: 'project-lessons',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project) && !Array.isArray(project.agentLessons)) project.agentLessons = []
+      }
+    }
   }
 ]
 
@@ -976,7 +995,8 @@ export class ConfigStore {
       stage: DEFAULT_PROJECT_STAGE,
       updateReminder: { ...DEFAULT_UPDATE_REMINDER },
       tryCommand: '',
-      tryItWarningSeen: false
+      tryItWarningSeen: false,
+      agentLessons: []
     }
 
     this.config.projects.push(newProject)
@@ -1150,6 +1170,10 @@ export class ConfigStore {
         )
       }
     }
+    if (updates.agentLessons !== undefined) {
+      // The one check for lessons (N9.6a), whichever surface saves them.
+      updates = { ...updates, agentLessons: parseProjectLessons(updates.agentLessons) }
+    }
     if (updates.agentSetup !== undefined) {
       // The one validation for workspace setup, whichever surface saves it.
       updates = { ...updates, agentSetup: parseAgentSetup(updates.agentSetup) }
@@ -1192,6 +1216,46 @@ export class ConfigStore {
     Object.assign(project, updates)
     this.save()
     this.projectsChanged(project.id)
+    return project
+  }
+
+  /** Adds a lesson (N9.6a) to a project, on, and returns it. */
+  public addProjectLesson(
+    projectId: string,
+    input: { text: unknown; source?: ProjectLesson['source'] }
+  ): ProjectLesson {
+    const project = this.requireProject(projectId)
+    const agentLessons = addLesson(projectLessons(project), input, {
+      id: uuidv4(),
+      now: Date.now()
+    })
+    this.updateProject(projectId, { agentLessons })
+    return agentLessons[agentLessons.length - 1]
+  }
+
+  /** Changes a lesson's text or switch and returns it. */
+  public updateProjectLesson(
+    projectId: string,
+    lessonId: string,
+    changes: { text?: unknown; enabled?: unknown }
+  ): ProjectLesson {
+    const project = this.requireProject(projectId)
+    const agentLessons = editLesson(projectLessons(project), lessonId, changes)
+    this.updateProject(projectId, { agentLessons })
+    return agentLessons.find((lesson) => lesson.id === lessonId)!
+  }
+
+  /** Deletes a lesson. */
+  public removeProjectLesson(projectId: string, lessonId: string): void {
+    const project = this.requireProject(projectId)
+    this.updateProject(projectId, {
+      agentLessons: removeLesson(projectLessons(project), lessonId)
+    })
+  }
+
+  private requireProject(projectId: string): WatchedProject {
+    const project = this.config.projects.find((p) => p.id === projectId)
+    if (!project) throw new Error(`Project with ID ${projectId} not found`)
     return project
   }
 

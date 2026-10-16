@@ -30,6 +30,7 @@ import {
 import { WalkthroughBar } from './WalkthroughBar'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
+import { offerLessonAfterSendBack } from './RememberLesson'
 import { PlanVsChanges } from './PlanVsChanges'
 import { TryItPanel, useTryItProject } from './TryItPanel'
 import { lazyNamed } from '../../lib/lazy-named'
@@ -725,17 +726,20 @@ export function SessionReviewModal({
               busy={harnessBusy}
               initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
               commentCount={comments.drafts.length}
-              onReject={(reason, disposition, runAgainWith) =>
-                void runAndClose(() =>
-                  window.nexusAPI.sendBackHarnessTaskWork(
+              onReject={(reason, disposition, runAgainWith) => {
+                const sent = comments.drafts
+                void runAndClose(async () => {
+                  const result = await window.nexusAPI.sendBackHarnessTaskWork(
                     id,
                     s.id,
                     reason,
                     disposition,
                     runAgainWith
                   )
-                )
-              }
+                  if (result.ok) offerLessonAfterSendBack(id, s, task, reason, sent)
+                  return result
+                })
+              }}
             />
           )}
         </div>

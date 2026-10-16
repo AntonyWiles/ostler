@@ -31,6 +31,7 @@ import {
 import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectIconPicker } from './ProjectIconPicker'
+import { ProjectLessonsGroup } from './ProjectLessonsGroup'
 import type { ProjectIcon } from '@shared/project-icons'
 import { normalizeProjectStage, PROJECT_STAGES, type ProjectStage } from '@shared/project-stages'
 import { projectStageName } from './project-stage-name'
@@ -609,6 +610,7 @@ function AgentGroup({
       </Group>
 
       <ConventionsGroup project={project} onSaved={onSaved} setError={setError} />
+      <ProjectLessonsGroup project={project} onSaved={onSaved} setError={setError} />
 
       <WorkspaceSetupGroup project={project} onSaved={onSaved} setError={setError} />
       <TryCommandGroup
