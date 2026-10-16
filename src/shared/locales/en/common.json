@@ -247,5 +247,26 @@
     "minutes": "minutes",
     "ms_comment": "Milliseconds, after a number field.",
     "tokens": "tokens"
+  },
+  "itemLinks": {
+    "deletedItem": "Deleted item",
+    "deletedItem_comment": "Shown in place of a link whose task, milestone, decision or Library item no longer exists.",
+    "loading": "Loading…",
+    "kinds": {
+      "task": "Task",
+      "milestone": "Milestone",
+      "decision": "Decision",
+      "library": "Library item"
+    },
+    "picker": "Link to an item",
+    "pickerHint": "Type to find a task, milestone, decision or Library item",
+    "noMatches": "Nothing matches",
+    "linkedFrom": "Linked from",
+    "sources": {
+      "task": "Task: {{title}}",
+      "comment": "Comment on “{{title}}”",
+      "decision": "Decision: {{title}}",
+      "library": "Library: {{title}}"
+    }
   }
 }

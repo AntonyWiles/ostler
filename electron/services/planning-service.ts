@@ -91,12 +91,7 @@ import { SavedViewsService } from './saved-views-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 import { LINK_TARGET_KINDS } from '@shared/item-links'
-import type {
-  ItemLinkInfo,
-  ItemLinkRef,
-  LinkedFromEntry,
-  LinkTargetKind
-} from '@shared/nexus-api'
+import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'

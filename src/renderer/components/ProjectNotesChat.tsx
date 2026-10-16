@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
+import { Markdown } from '../ui/Markdown'
 import { extractProposals, stripProposalBlocks } from '@shared/nexus-api'
 import type { AIConversation, AIMessage, LibraryItem } from '@shared/nexus-api'
 import { useConfig } from '../hooks/useConfig'
@@ -345,9 +344,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
               >
                 <div className="notes-chat__bubble">
                   {isAssistant ? (
-                    <Markdown rehypePlugins={[rehypeSanitize]}>
-                      {stripProposalBlocks(message.content)}
-                    </Markdown>
+                    <Markdown>{stripProposalBlocks(message.content)}</Markdown>
                   ) : (
                     message.content
                   )}

@@ -5,6 +5,7 @@ import { useFeatures } from '../../navigation/features'
 import { Badge, Button, Card, Dialog, EmptyState, StatusBadge } from '../../ui'
 import { Pencil, Plus, Scale, Trash2 } from '../../ui/icons'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
+import { LinkedFrom } from '../../components/LinkedFrom'
 import './DecisionsPanel.css'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
@@ -229,6 +230,7 @@ function EditDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
           value={value}
           onChange={onChange}
           workItems={ws.workItems}
+          projectId={ws.projectId}
           writingHelp={
             ws.editingDecision
               ? { projectId: ws.editingDecision.projectId, decisionId: ws.editingDecision.id }
@@ -236,6 +238,9 @@ function EditDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
           }
         />
       </form>
+      {ws.editingDecision && (
+        <LinkedFrom kind="decision" id={ws.editingDecision.id} onOpen={ws.closeDecisionEdit} />
+      )}
     </Dialog>
   )
 }

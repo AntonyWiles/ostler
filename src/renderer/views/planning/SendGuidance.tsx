@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
+import { Markdown } from '../../ui/Markdown'
 import type { HarnessGuidance, HarnessSession } from '@shared/nexus-api'
 import { formatRelativeTime } from '@shared/format'
 import { Badge, Button, Dialog, InlineAlert, TextArea, useToast } from '../../ui'
@@ -175,7 +174,7 @@ function GuidanceDialog({
                     )}
                   </div>
                   <div className="send-guidance__text">
-                    <Markdown rehypePlugins={[rehypeSanitize]}>{entry.text}</Markdown>
+                    <Markdown>{entry.text}</Markdown>
                   </div>
                 </li>
               ))}

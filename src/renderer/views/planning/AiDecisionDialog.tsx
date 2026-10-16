@@ -73,6 +73,7 @@ export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
           value={fields}
           onChange={(patch) => setFields((current) => ({ ...current, ...patch }))}
           workItems={ws.workItems}
+          projectId={ws.projectId}
           disabled={ws.busy}
         />
       </form>

@@ -1,8 +1,8 @@
 import { IterationField } from '../../iterations/IterationField'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
+import { Markdown } from '../../ui/Markdown'
+import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -54,6 +54,7 @@ import {
 import { TaskTimeBlocks } from '../../components/time-blocks/TaskTimeBlocks'
 import { TaskDependencies } from './TaskDependencies'
 import { TaskLinksSection } from './TaskLinksSection'
+import { LinkedFrom } from '../../components/LinkedFrom'
 import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
@@ -399,6 +400,12 @@ function DrawerBody({
     onChange: ws.setEditDescription,
     textRef: descriptionRef
   })
+  const descriptionLinks = useItemLinkPicker({
+    projectId: item.projectId,
+    value: ws.editDescription,
+    onChange: ws.setEditDescription,
+    textRef: descriptionRef
+  })
   const knownLabels = useMemo(
     () => [...new Set(ws.workItems.flatMap((candidate) => candidate.labels))].sort(),
     [ws.workItems]
@@ -596,12 +603,14 @@ function DrawerBody({
               onFocus={() => ws.beginEdit('description')}
               onBlur={() => ws.endEdit('description')}
               onChange={(event) => ws.setEditDescription(event.target.value)}
+              {...descriptionLinks.inputProps}
             />
+            {descriptionLinks.picker}
           </WritingHelpLayout>
         ) : (
           <div className="task-drawer__markdown">
             {ws.editDescription.trim() ? (
-              <Markdown rehypePlugins={[rehypeSanitize]}>{ws.editDescription}</Markdown>
+              <Markdown refreshKey={ws.workItems}>{ws.editDescription}</Markdown>
             ) : (
               <p className="task-drawer__muted">{t('tasks:workItemDrawer.noDescriptionYet')}</p>
             )}
@@ -637,6 +646,13 @@ function DrawerBody({
       </TaskDrawerSection>
 
       <TaskLinksSection ws={ws} item={item} openTask={openTask} />
+
+      <LinkedFrom
+        kind="task"
+        id={item.id}
+        refreshKey={ws.workItems}
+        className="task-drawer__section"
+      />
 
       <TaskRepeatSection item={item} />
 

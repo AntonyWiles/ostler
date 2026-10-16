@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { useWritingHelp, WritingHelpLayout } from '../../components/WritingHelp'
+import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import { useStatusWords } from '../../context/ColumnsContext'
 import { Checkbox, DateField, TextArea, TextField } from '../../ui'
 import './planning-dialogs.css'
@@ -26,8 +27,11 @@ export function DecisionFields({
   onChange,
   workItems,
   disabled,
-  writingHelp
+  writingHelp,
+  projectId = null
 }: {
+  /** The decision's project: typing `[[` in its text links to its items (N4.4a). */
+  projectId?: string | null
   value: DecisionDraftFields
   onChange: (patch: Partial<DecisionDraftFields>) => void
   workItems: PlanningWorkItem[]
@@ -61,6 +65,7 @@ export function DecisionFields({
         onText={(text) => onChange({ context: text })}
         disabled={disabled}
         writingHelp={writingHelp}
+        projectId={projectId}
       />
       <DecisionText
         label={t('tasks:decisionFields.decision')}
@@ -70,6 +75,7 @@ export function DecisionFields({
         disabled={disabled}
         required
         writingHelp={writingHelp}
+        projectId={projectId}
       />
       <DecisionText
         label={t('tasks:decisionFields.alternatives')}
@@ -78,6 +84,7 @@ export function DecisionFields({
         onText={(text) => onChange({ alternativesConsidered: text })}
         disabled={disabled}
         writingHelp={writingHelp}
+        projectId={projectId}
       />
       <DecisionText
         label={t('tasks:decisionFields.consequences')}
@@ -86,6 +93,7 @@ export function DecisionFields({
         onText={(text) => onChange({ consequences: text })}
         disabled={disabled}
         writingHelp={writingHelp}
+        projectId={projectId}
       />
       {workItems.length > 0 && (
         <fieldset className="dialog-checklist__fieldset">
@@ -128,8 +136,10 @@ function DecisionText({
   onText,
   disabled,
   required,
-  writingHelp
+  writingHelp,
+  projectId
 }: {
+  projectId: string | null
   label: string
   hint: string
   value: string
@@ -148,6 +158,12 @@ function DecisionText({
     fieldLabel: label,
     hidden: !writingHelp || disabled
   })
+  const links = useItemLinkPicker({
+    projectId: disabled ? null : projectId,
+    value,
+    onChange: onText,
+    textRef
+  })
   return (
     <div className="decision-text">
       {help.button && <div className="decision-text__actions">{help.button}</div>}
@@ -161,7 +177,9 @@ function DecisionText({
           onChange={(event) => onText(event.target.value)}
           disabled={disabled}
           required={required}
+          {...links.inputProps}
         />
+        {links.picker}
       </WritingHelpLayout>
     </div>
   )

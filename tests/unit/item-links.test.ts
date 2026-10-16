@@ -94,7 +94,11 @@ describe('the link index (N4.4a)', () => {
   it('indexes comments, hides deleted ones, and brings them back on restore', () => {
     const target = task('Fix the header')
     const holder = task('Holder')
-    const comment = planning.addComment(holder.id, `Blocked by ${link(ref('task', target.id))}`, human)
+    const comment = planning.addComment(
+      holder.id,
+      `Blocked by ${link(ref('task', target.id))}`,
+      human
+    )
     expect(planning.listLinkedFrom('task', target.id)).toMatchObject([
       { sourceKind: 'comment', sourceId: comment.id, title: 'Holder', workItemId: holder.id }
     ])
@@ -190,7 +194,9 @@ describe('migration 33 (N4.4a)', () => {
       try {
         expect(
           db
-            .prepare('SELECT source_kind, source_id, target_kind, target_id FROM item_links ORDER BY source_kind')
+            .prepare(
+              'SELECT source_kind, source_id, target_kind, target_id FROM item_links ORDER BY source_kind'
+            )
             .all()
         ).toEqual([
           { source_kind: 'comment', source_id: 'c1', target_kind: 'task', target_id: target },

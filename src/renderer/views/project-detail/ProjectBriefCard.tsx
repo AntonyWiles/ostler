@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { projectPath } from '../../navigation/paths'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
+import { Markdown } from '../../ui/Markdown'
 import type { LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
 import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/nexus-api'
 import { useFeatures } from '../../navigation/features'
@@ -69,7 +68,7 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
         <Card className="overview-brief">
           <h3 className="overview-brief__title">{brief.title}</h3>
           <div className="overview-brief__preview">
-            <Markdown rehypePlugins={[rehypeSanitize]}>{preview}</Markdown>
+            <Markdown>{preview}</Markdown>
           </div>
           <p className="overview-muted">
             {t('projects:projectBriefCard.revisionUpdated', {

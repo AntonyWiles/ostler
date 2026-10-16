@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
+import { Markdown } from '../../../ui/Markdown'
 import type { LibraryItem, LibraryRevision } from '@shared/nexus-api'
 import {
   libraryBriefTemplate,
@@ -8,6 +7,7 @@ import {
   libraryMeetingTemplate
 } from '@shared/library-templates'
 import { useDismissable } from '../../../hooks/useDismissable'
+import { useItemLinkPicker } from '../../../hooks/useItemLinkPicker'
 import { KIND_LABEL, relativeTime } from './libraryUi'
 import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
 import { RotateCcw } from '../../../ui/icons'
@@ -81,6 +81,12 @@ export function LibraryEditor({
     onChange: setBody,
     textRef: bodyRef,
     hidden: item?.aiAccess === 'human-only'
+  })
+  const bodyLinks = useItemLinkPicker({
+    projectId,
+    value: body,
+    onChange: setBody,
+    textRef: bodyRef
   })
 
   const dirty = title !== baseline.current.title || body !== baseline.current.body
@@ -253,12 +259,14 @@ export function LibraryEditor({
               spellCheck
               placeholder={t('library:libraryEditor.writeHereMarkdownWorks')}
               onChange={(event) => setBody(event.target.value)}
+              {...bodyLinks.inputProps}
             />
+            {bodyLinks.picker}
           </WritingHelpLayout>
         ) : (
           <div className="nexus-library-editor-preview nexus-library-markdown">
             {body.trim() ? (
-              <Markdown rehypePlugins={[rehypeSanitize]}>{body}</Markdown>
+              <Markdown>{body}</Markdown>
             ) : (
               <span className="nexus-library-muted">
                 {t('library:libraryEditor.nothingPreview')}

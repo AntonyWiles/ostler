@@ -75,8 +75,7 @@ export class ItemLinkIndex {
   /** The text a source's links are read from: the same columns the migration reads. */
   private sourceText(kind: LinkSourceKind, id: string): SourceText | null {
     const row = this.db.prepare(SOURCE_TEXT[kind]).get(id) as
-      | { project_id: string; text: string }
-      | undefined
+      { project_id: string; text: string } | undefined
     return row ? { projectId: row.project_id, text: row.text } : null
   }
 
@@ -130,7 +129,10 @@ export class ItemLinkIndex {
    */
   resolve(refs: readonly ItemLinkRef[], projectIds: readonly string[]): ItemLinkInfo[] {
     const known = new Set(projectIds)
-    const found = new Map<string, { projectId: string; title: string; status?: PlanningWorkItemStatus }>()
+    const found = new Map<
+      string,
+      { projectId: string; title: string; status?: PlanningWorkItemStatus }
+    >()
     const byKind = new Map<LinkTargetKind, string[]>()
     for (const ref of refs.slice(0, MAX_RESOLVE)) {
       if (!known.has(ref.projectId)) continue
@@ -175,7 +177,7 @@ const SOURCE_TEXT: Record<LinkSourceKind, string> = {
   decision: `SELECT project_id,
       context || char(10) || decision || char(10) || alternatives_considered || char(10) || consequences AS text
     FROM planning_decisions WHERE id = ?`,
-  library: "SELECT project_id, summary || char(10) || body AS text FROM library_items WHERE id = ?"
+  library: 'SELECT project_id, summary || char(10) || body AS text FROM library_items WHERE id = ?'
 }
 
 const TITLES: Record<LinkTargetKind, (marks: string) => string> = {

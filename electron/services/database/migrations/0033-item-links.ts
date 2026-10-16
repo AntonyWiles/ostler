@@ -53,7 +53,9 @@ function fillExistingLinks(db: Database.Database): void {
   fill(
     'task',
     db
-      .prepare("SELECT id, project_id, description AS text FROM planning_work_items WHERE description LIKE '%://%'")
+      .prepare(
+        "SELECT id, project_id, description AS text FROM planning_work_items WHERE description LIKE '%://%'"
+      )
       .all() as Row[]
   )
   fill(

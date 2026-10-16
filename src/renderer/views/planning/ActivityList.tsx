@@ -1,6 +1,6 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Markdown } from '../../ui/Markdown'
+import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import type { ActivityEntry, PlanningComment } from '@shared/nexus-api'
 import { usePeople } from '../../context/PeopleContext'
 import { useConfig } from '../../hooks/useConfig'
@@ -76,8 +76,11 @@ export function CommentComposer({
   submitLabel = t('tasks:activityList.comment'),
   onSubmit,
   onCancel,
-  autoFocus
+  autoFocus,
+  projectId = null
 }: {
+  /** The task's project: typing `[[` links to its items (N4.4a). */
+  projectId?: string | null
   label?: string
   initial?: string
   submitLabel?: string
@@ -89,6 +92,8 @@ export function CommentComposer({
   const sendOn = config?.ui.sendMessageOn ?? 'ctrlEnter'
   const [body, setBody] = useState(initial)
   const [busy, setBusy] = useState(false)
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const links = useItemLinkPicker({ projectId, value: body, onChange: setBody, textRef })
   const submit = async () => {
     if (!body.trim() || busy) return
     setBusy(true)
@@ -111,7 +116,11 @@ export function CommentComposer({
             : t('tasks:activityList.writeCommentMarkdownWorks2')
         }
         onChange={(event) => setBody(event.target.value)}
+        {...links.inputProps}
+        ref={textRef}
         onKeyDown={(event) => {
+          links.inputProps.onKeyDown(event)
+          if (event.defaultPrevented) return
           if (event.key === 'Escape' && onCancel) {
             event.preventDefault()
             event.stopPropagation()
@@ -124,6 +133,7 @@ export function CommentComposer({
           }
         }}
       />
+      {links.picker}
       <div className="comment-composer__actions">
         {onCancel && (
           <Button size="sm" variant="ghost" onClick={onCancel}>
@@ -149,7 +159,7 @@ export function CommentComposer({
 export function CommentBody({ body }: { body: string }) {
   return (
     <div className="activity-comment__body">
-      <Markdown rehypePlugins={[rehypeSanitize]}>{body}</Markdown>
+      <Markdown>{body}</Markdown>
     </div>
   )
 }
@@ -212,6 +222,7 @@ function CommentEntry({
       {editing ? (
         <CommentComposer
           label={t('tasks:activityList.editComment')}
+          projectId={comment.projectId}
           initial={comment.body}
           submitLabel={t('tasks:activityList.saveComment')}
           autoFocus
