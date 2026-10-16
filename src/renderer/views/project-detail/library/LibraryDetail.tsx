@@ -183,7 +183,10 @@ export function LibraryDetail({
         )}
         {item.kind !== 'document' && item.body.trim() && (
           <div className="nexus-library-markdown">
-            <Markdown listItemAction={canMakeTasks ? listItemAction : undefined}>
+            <Markdown
+              projectId={item.projectId}
+              listItemAction={canMakeTasks ? listItemAction : undefined}
+            >
               {item.body.length > PREVIEW_CHARS
                 ? `${item.body.slice(0, PREVIEW_CHARS)}…`
                 : item.body}

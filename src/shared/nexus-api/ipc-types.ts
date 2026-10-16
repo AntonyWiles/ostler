@@ -306,6 +306,7 @@ import type {
   UpdateSavedViewInput
 } from './search-types'
 import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from './item-link-types'
+import type { LiveListResult } from '../live-list'
 import type {
   EventQuery,
   EventStats,
@@ -525,6 +526,7 @@ export const IPC_CHANNELS = {
   GET_PLANNING_WORK_ITEM_LINKS: 'nexus:get-planning-work-item-links',
   RESOLVE_ITEM_LINKS: 'nexus:resolve-item-links',
   GET_LINKED_FROM: 'nexus:get-linked-from',
+  QUERY_LIVE_LISTS: 'nexus:query-live-lists',
   GET_PLANNING_DESCRIPTION_VERSIONS: 'nexus:get-planning-description-versions',
   RESTORE_PLANNING_DESCRIPTION_VERSION: 'nexus:restore-planning-description-version',
   ADD_PLANNING_WORK_ITEM_LINK: 'nexus:add-planning-work-item-link',
@@ -1395,6 +1397,11 @@ export interface NexusAPI {
   resolveItemLinks(refs: ItemLinkRef[]): Promise<Result<ItemLinkInfo[]>>
   /** The texts that link to an item (N4.4a): its Linked from list. */
   getLinkedFrom(kind: LinkTargetKind, id: string): Promise<Result<LinkedFromEntry[]>>
+  /**
+   * What the live lists in one text show (N4.4c): each `nexus-tasks` block's
+   * text, in order, answered in one call per text.
+   */
+  queryLiveLists(projectId: string, blocks: string[]): Promise<Result<LiveListResult[]>>
   /** A task's earlier descriptions (N2.6), newest first, with their text. */
   getPlanningDescriptionVersions(workItemId: string): Promise<Result<PlanningDescriptionVersion[]>>
   /** Makes a version's text the description, as a change of its own (N2.6). */

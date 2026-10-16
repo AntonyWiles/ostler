@@ -682,3 +682,10 @@
 .nexus-library-tick {
   display: inline-flex;
 }
+
+/* Insert a live list (N4.4c). */
+.nexus-live-list-insert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}

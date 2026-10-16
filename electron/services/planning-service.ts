@@ -463,6 +463,12 @@ export class PlanningService {
     }
   }
 
+  /** A person's name, archived or not; null for nobody or someone removed. */
+  personName(personId: string | null): string | null {
+    if (!personId) return null
+    return this.people.get(personId)?.name ?? null
+  }
+
   /** The desktop app's actor: a human, and that human is Me (P5.2). */
   humanActor(): PlanningActor {
     const me = this.people.getMe()

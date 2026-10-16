@@ -134,6 +134,7 @@ import { t } from '@shared/i18n'
 import { agentRunStateLabel, sessionRunState } from '@shared/agent-run-state'
 import { sendToWindow } from '../services/send-to-window'
 import type { AgentRunChoice } from '@shared/agent-model'
+import { rewriteLiveListBody } from '../services/live-lists'
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
@@ -1550,6 +1551,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     const project = configStore.getProjects().find((entry) => entry.id === projectId)
     return project ? harnessService.activityLinks(project) : null
   })
+  // A note's live lists (N4.4c) get their words line written again on every save.
+  libraryService.setBodyRewriter((projectId, body) =>
+    rewriteLiveListBody(planningService, projectId, body)
+  )
   // The attachments are part of that text, so the same sync runs when they change.
   libraryService.setAttachmentsChangedListener((projectId, workItemId) => {
     const item = planningService.getWorkItem(workItemId)

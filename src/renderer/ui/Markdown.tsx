@@ -1,28 +1,32 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
-import { useInRouterContext, useNavigate } from 'react-router-dom'
-import type { ItemLinkInfo, ItemLinkRef, LinkTargetKind } from '@shared/nexus-api'
+import type { ItemLinkInfo, ItemLinkRef } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { extractItemLinks, itemLinkTarget } from '@shared/item-links'
-import { t } from '@shared/i18n'
-import { itemPath } from '../navigation/paths'
-import { StatusBadge } from './StatusBadge'
-import { VisuallyHidden } from './VisuallyHidden'
-import { FileText, Icon, ListChecks, Milestone, Scale, type LucideIcon } from './icons'
-import { cx } from './cx'
+import { findLiveListBlocks, LIVE_LIST_INFO } from '@shared/live-list'
+import { ItemLinkChip } from './ItemLinkChip'
+import { LiveList, liveListKey, useLiveLists } from './LiveList'
 import './Markdown.css'
 
-/** Each kind of linked item's icon: the same ones search shows. */
-export const ITEM_LINK_ICONS: Record<LinkTargetKind, LucideIcon> = {
-  task: ListChecks,
-  milestone: Milestone,
-  decision: Scale,
-  library: FileText
+export { ITEM_LINK_ICONS, itemKindLabel } from './ItemLinkChip'
+
+/** Hast as far as finding a fenced block's code needs it. */
+interface HastNode {
+  type: string
+  tagName?: string
+  value?: string
+  properties?: { className?: unknown }
+  children?: HastNode[]
 }
 
-export function itemKindLabel(kind: LinkTargetKind): string {
-  return t(`common:itemLinks.kinds.${kind}`)
+/** The text of a `pre` that holds a `nexus-tasks` block, or null for any other. */
+function liveListText(node: HastNode | undefined): string | null {
+  const code = node?.children?.find((child) => child.type === 'element')
+  if (!code || code.tagName !== 'code') return null
+  const classes = code.properties?.className
+  if (!Array.isArray(classes) || !classes.includes(`language-${LIVE_LIST_INFO}`)) return null
+  return (code.children ?? []).map((child) => child.value ?? '').join('')
 }
 
 /**
@@ -81,6 +85,11 @@ export interface MarkdownProps {
   /** A class for a wrapping `div`; without one the Markdown has no wrapper. */
   className?: string
   /**
+   * The project the text belongs to: its `nexus-tasks` blocks (N4.4c) show
+   * as live lists of that project's tasks. Without one they show as a note.
+   */
+  projectId?: string | null
+  /**
    * A control after a list item's words (N4.4b's Make a task), given the
    * item's first line in the text, counted from 0; null for none.
    */
@@ -92,11 +101,23 @@ export interface MarkdownProps {
  * `javascript:` and other unknown schemes stay inert, with links to Nexus's
  * own items drawn as chips that show the item's current title (and a task's
  * status), whatever words the Markdown holds. A chip opens its item in Nexus;
- * an item that is gone reads "Deleted item".
+ * an item that is gone reads "Deleted item". A `nexus-tasks` block is drawn
+ * as a live list (N4.4c), one query for all of a text's blocks.
  */
-export function Markdown({ children, refreshKey, className, listItemAction }: MarkdownProps) {
+export function Markdown({
+  children,
+  refreshKey,
+  className,
+  projectId,
+  listItemAction
+}: MarkdownProps) {
   const refs = useMemo(() => extractItemLinks(children, BRAND.urlScheme), [children])
   const info = useItemLinkInfo(refs, refreshKey)
+  const blocks = useMemo(
+    () => (projectId ? findLiveListBlocks(children).map((block) => block.body) : []),
+    [children, projectId]
+  )
+  const lists = useLiveLists(projectId, blocks, refreshKey)
   const components = useMemo<Components>(
     () => ({
       a: ({ href, children: words, node: _node, ...rest }) => {
@@ -109,6 +130,17 @@ export function Markdown({ children, refreshKey, className, listItemAction }: Ma
           )
         }
         return <ItemLinkChip target={ref} info={info.get(refKey(ref))} words={words} />
+      },
+      pre: ({ node, children: inner, ...rest }) => {
+        const text = liveListText(node as HastNode | undefined)
+        if (text === null) return <pre {...rest}>{inner}</pre>
+        return (
+          <LiveList
+            body={liveListKey(text)}
+            projectId={projectId}
+            result={lists?.get(liveListKey(text))}
+          />
+        )
       },
       ...(listItemAction
         ? {
@@ -125,7 +157,7 @@ export function Markdown({ children, refreshKey, className, listItemAction }: Ma
           }
         : {})
     }),
-    [info, listItemAction]
+    [info, lists, projectId, listItemAction]
   )
   const body = (
     <ReactMarkdown
@@ -137,74 +169,4 @@ export function Markdown({ children, refreshKey, className, listItemAction }: Ma
     </ReactMarkdown>
   )
   return className ? <div className={className}>{body}</div> : body
-}
-
-/** A link to an item: its current title, or "Deleted item"; opens the item. */
-function ItemLinkChip({
-  target,
-  info,
-  words
-}: {
-  target: ItemLinkRef
-  info: ItemLinkInfo | undefined
-  words: ReactNode
-}) {
-  const routed = useInRouterContext()
-  if (info && !info.exists) {
-    return (
-      <span className="ui-item-link is-deleted">
-        <Icon icon={ITEM_LINK_ICONS[target.kind]} />
-        <span className="ui-item-link__title">{t('common:itemLinks.deletedItem')}</span>
-      </span>
-    )
-  }
-  return routed ? (
-    <RoutedItemLink target={target} info={info} words={words} />
-  ) : (
-    <ItemLinkButton target={target} info={info} words={words} />
-  )
-}
-
-function RoutedItemLink(props: { target: ItemLinkRef; info?: ItemLinkInfo; words: ReactNode }) {
-  const navigate = useNavigate()
-  const { target } = props
-  return (
-    <ItemLinkButton
-      {...props}
-      onOpen={() => navigate(itemPath(target.kind, target.projectId, target.id))}
-    />
-  )
-}
-
-function ItemLinkButton({
-  target,
-  info,
-  words,
-  onOpen
-}: {
-  target: ItemLinkRef
-  info?: ItemLinkInfo
-  words: ReactNode
-  onOpen?: () => void
-}) {
-  const title = info?.title ?? null
-  return (
-    <button
-      type="button"
-      className={cx('ui-item-link', !title && 'is-loading')}
-      onClick={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        onOpen?.()
-      }}
-    >
-      {info?.status ? (
-        <StatusBadge status={info.status} iconOnly projectId={target.projectId} />
-      ) : (
-        <Icon icon={ITEM_LINK_ICONS[target.kind]} />
-      )}
-      <VisuallyHidden>{itemKindLabel(target.kind)}: </VisuallyHidden>
-      <span className="ui-item-link__title">{title ?? words}</span>
-    </button>
-  )
 }

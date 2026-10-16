@@ -304,6 +304,58 @@
       "blurTooSmall": "A blur needs at least {{size}} × {{size}} pixels."
     }
   },
+  "liveList": {
+    "problems": {
+      "notText": "The block is not text.",
+      "tooLong": "The block is too long.",
+      "unknownLine": "Line {{line}} is not part of a live list. Use one of: {{keys}}, or start the line with # for a note.",
+      "twice": "\"{{key}}\" is given more than once.",
+      "both": "Give a view or a filter, not both.",
+      "badView": "The view id is not a saved view id.",
+      "badJson": "The filter is not valid JSON on one line.",
+      "neither": "Give a saved view (view: <id>) or a filter (filter: <JSON>).",
+      "badTitle": "The title must be words, at most {{max}} characters.",
+      "badLimit": "The limit must be a whole number from 1 to {{max}}."
+    },
+    "words": {
+      "all": "All tasks",
+      "where": "Tasks where {{conditions}}",
+      "view": "Tasks in the saved view “{{name}}”",
+      "viewWhere": "Tasks in the saved view “{{name}}”, where {{conditions}}",
+      "and": "and",
+      "or": "or",
+      "matching": "the text matches “{{query}}”"
+    },
+    "count": "{{count}} {{status}}",
+    "more": "and {{count}} more",
+    "noTasks": "No tasks match.",
+    "missingView": "The saved view this live list shows was deleted.",
+    "invalid": "This live list could not be read: {{problem}}",
+    "noProject": "A live list shows its tasks inside a project.",
+    "loading": "Loading the list…",
+    "listLabel": "Live list: {{title}}",
+    "defaultTitle": "Tasks",
+    "nobody": "Nobody",
+    "due": "Due {{date}}",
+    "insert": {
+      "button": "Insert a live list",
+      "title": "Insert a live list",
+      "description": "A live list shows the tasks that match, always current. The note keeps it as plain text.",
+      "source": "Show tasks from",
+      "fromView": "A saved view",
+      "fromFilter": "A filter",
+      "view": "Saved view",
+      "noViews": "This project has no saved views yet. Save one from the Board, List, Calendar or Timeline, or build a filter.",
+      "viewNote": "A live list uses the view’s filter and search only, not its sort, columns or other settings.",
+      "listTitle": "Title",
+      "titleHint": "Optional",
+      "limit": "Show at most",
+      "limitUnit": "tasks",
+      "preview": "Preview",
+      "insert": "Insert",
+      "cancel": "Cancel"
+    }
+  },
   "lineTasks": {
     "makeTask": "Make a task",
     "makeTaskFromItem": "Make a task from \"{{words}}\"",

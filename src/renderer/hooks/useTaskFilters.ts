@@ -10,12 +10,13 @@ import type {
 import {
   EMPTY_TASK_FILTER,
   effectiveFilter,
-  matchesFilter,
   normalizeTaskFilter,
+  parseTaskFilter,
   type TaskFilter,
   type TaskFilterContext
 } from '@shared/task-filter'
 import { todayIsoDate } from '@shared/dates'
+import { matchingTasks } from '@shared/task-view-filter'
 import { unwrapResult } from '../utils/unwrap-result'
 import { useToast } from '../ui'
 import type { TaskViewSpec } from './task-view-spec'
@@ -224,6 +225,30 @@ export function useTaskView<O extends object>(
     setParams(next, { replace: true })
   }, [requested, current.loaded, current.views, params, setParams])
 
+  // Open with a filter named in the address (a live list's "and 12 more",
+  // N4.4c): its filter and search, read as untrusted input, on top of the
+  // default view's options. The default view keeps them, as if typed.
+  const requestedFilter = params.get('filter')
+  useEffect(() => {
+    if (requestedFilter === null || !current.loaded) return
+    let filter: TaskFilter | null = null
+    try {
+      filter = parseTaskFilter(JSON.parse(requestedFilter))
+    } catch {
+      filter = null
+    }
+    const query = (params.get('q') ?? '').slice(0, 200)
+    if (filter) {
+      const chosen = filter
+      change((working) => ({ ...working, filter: chosen, query, hideDone: false }))
+      setState((previous) => ({ ...previous, activeId: null }))
+    }
+    const next = new URLSearchParams(params)
+    next.delete('filter')
+    next.delete('q')
+    setParams(next, { replace: true })
+  }, [requestedFilter, current.loaded, params, setParams])
+
   // The default view keeps its state as it changes, written at once: a
   // write is one row, and nothing is lost when the window closes.
   const persistDefault = (working: Working<O>) => {
@@ -380,19 +405,11 @@ export function applyTaskFilters(
   view: Pick<TaskView<object>, 'filter' | 'query' | 'hideDone'>,
   sources: TaskFilterSources
 ): PlanningWorkItem[] {
-  const context = taskFilterContext(sources)
-  const filter = effectiveFilter(view.filter)
-  const query = view.query.trim()
-  const extra: TaskFilter = {
-    match: 'all',
-    conditions: [
-      ...(query ? [{ field: 'text' as const, op: 'contains' as const, value: query }] : []),
-      ...(view.hideDone
-        ? [{ field: 'status' as const, op: 'isNot' as const, value: ['done'] }]
-        : [])
-    ]
-  }
-  return items.filter(
-    (item) => matchesFilter(item, filter, context) && matchesFilter(item, extra, context)
+  return matchingTasks(
+    items,
+    effectiveFilter(view.filter),
+    view.query,
+    taskFilterContext(sources),
+    view.hideDone
   )
 }

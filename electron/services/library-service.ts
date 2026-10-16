@@ -168,6 +168,7 @@ export class LibraryService {
   private readonly root: string
   private attachmentsChangedListener: ((projectId: string, workItemId: string) => void) | null =
     null
+  private bodyRewriter: ((projectId: string, body: string) => string) | null = null
 
   constructor(dbPath: string, dataDir: string) {
     this.root = canonicalRoot(dataDir)
@@ -190,6 +191,24 @@ export class LibraryService {
     listener: ((projectId: string, workItemId: string) => void) | null
   ): void {
     this.attachmentsChangedListener = listener
+  }
+
+  /**
+   * Rewrites a written item's body as it is saved, from every surface: the
+   * words lines of its live lists (N4.4c). A failure keeps the body as sent.
+   */
+  setBodyRewriter(rewriter: ((projectId: string, body: string) => string) | null): void {
+    this.bodyRewriter = rewriter
+  }
+
+  private rewriteBody(projectId: string, body: string): string {
+    if (!this.bodyRewriter) return body
+    try {
+      return this.bodyRewriter(projectId, body)
+    } catch (error) {
+      console.error('Could not rewrite a library body:', error)
+      return body
+    }
   }
 
   private notifyAttachmentsChanged(projectId: string, workItemIds: string[]): void {
@@ -254,7 +273,11 @@ export class LibraryService {
 
   createItem(projectId: string, input: CreateLibraryItemInput): LibraryItem {
     validateProjectId(projectId, STORAGE_LABEL)
-    return this.db.transaction(() => insertLibraryTextItem(this.repository, projectId, input))()
+    const clean =
+      input && typeof input.body === 'string'
+        ? { ...input, body: this.rewriteBody(projectId, input.body) }
+        : input
+    return this.db.transaction(() => insertLibraryTextItem(this.repository, projectId, clean))()
   }
 
   /** Bumps the revision and stores one when title, summary or body change. */
@@ -265,7 +288,8 @@ export class LibraryService {
     if (updates.summary !== undefined) {
       next.summary = cleanText(updates.summary, MAX_SUMMARY_CHARS, 'Summary')
     }
-    if (updates.body !== undefined) next.body = cleanText(updates.body, MAX_BODY_CHARS, 'Body')
+    if (updates.body !== undefined)
+      next.body = this.rewriteBody(projectId, cleanText(updates.body, MAX_BODY_CHARS, 'Body'))
     if (updates.url !== undefined) {
       if (current.kind !== 'link') throw new Error('Only links have a URL')
       next.url = cleanUrl(updates.url)

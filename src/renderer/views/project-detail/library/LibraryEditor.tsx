@@ -17,7 +17,8 @@ import {
   TextField,
   useConfirm
 } from '../../../ui'
-import { ListPlus, RotateCcw } from '../../../ui/icons'
+import { ListChecks, ListPlus, RotateCcw } from '../../../ui/icons'
+import { LiveListInsertDialog } from './LiveListInsertDialog'
 import { selectedLineRange, type LineTaskMode } from '@shared/note-line-tasks'
 import { resolveShortcut, shortcut } from '../../../navigation/shortcuts'
 import {
@@ -82,6 +83,7 @@ export function LibraryEditor({
   const [sourceCount, setSourceCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [insertingList, setInsertingList] = useState(false)
   const [lineTasks, setLineTasks] = useState<MakeLineTasksRequest | null>(null)
   const confirm = useConfirm()
   const baseline = useRef({ title: item?.title ?? '', body: item?.body ?? startingBody })
@@ -189,10 +191,33 @@ export function LibraryEditor({
         return
       }
       baseline.current = { title: result.value.title, body: result.value.body }
+      // Main writes live lists' words lines again (N4.4c): show the saved text.
+      setBody(result.value.body)
       onSaved(result.value)
     } finally {
       setSaving(false)
     }
+  }
+
+  /** Puts a live list's block (N4.4c) at the caret, on lines of its own. */
+  const insertBlock = (block: string) => {
+    const NL = '\n'
+    const BLANK = '\n\n'
+    setInsertingList(false)
+    const at = bodyRef.current?.selectionEnd ?? body.length
+    const before = body.slice(0, at)
+    const after = body.slice(at)
+    const lead = before === '' || before.endsWith(BLANK) ? '' : before.endsWith(NL) ? NL : BLANK
+    const rest = after.startsWith(NL) ? after.slice(1) : after
+    const trail = BLANK
+    const next = before + lead + block + trail + rest
+    setBody(next)
+    setMode('write')
+    const caret = (before + lead + block + trail).length
+    requestAnimationFrame(() => {
+      bodyRef.current?.focus()
+      bodyRef.current?.setSelectionRange(caret, caret)
+    })
   }
 
   /**
@@ -266,6 +291,9 @@ export function LibraryEditor({
           onChange={(event) => setTitle(event.target.value)}
         />
         {mode === 'write' && writingHelp.button}
+        <Button variant="ghost" size="sm" icon={ListChecks} onClick={() => setInsertingList(true)}>
+          {t('library:liveList.insert.button')}
+        </Button>
         {mode === 'write' && (
           <Button
             variant="ghost"
@@ -346,7 +374,7 @@ export function LibraryEditor({
         ) : (
           <div className="nexus-library-editor-preview nexus-library-markdown">
             {body.trim() ? (
-              <Markdown>{body}</Markdown>
+              <Markdown projectId={projectId}>{body}</Markdown>
             ) : (
               <span className="nexus-library-muted">
                 {t('library:libraryEditor.nothingPreview')}
@@ -392,6 +420,12 @@ export function LibraryEditor({
         )}
       </div>
 
+      <LiveListInsertDialog
+        open={insertingList}
+        projectId={projectId}
+        onClose={() => setInsertingList(false)}
+        onInsert={insertBlock}
+      />
       {lineTasks && item && (
         <MakeLineTasksDialog
           item={item}

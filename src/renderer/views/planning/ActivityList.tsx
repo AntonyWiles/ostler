@@ -156,10 +156,10 @@ export function CommentComposer({
 }
 
 /** A comment's text, rendered as sanitized markdown: scripts and `javascript:` links stay inert. */
-export function CommentBody({ body }: { body: string }) {
+export function CommentBody({ body, projectId }: { body: string; projectId?: string }) {
   return (
     <div className="activity-comment__body">
-      <Markdown>{body}</Markdown>
+      <Markdown projectId={projectId}>{body}</Markdown>
     </div>
   )
 }
@@ -239,7 +239,7 @@ function CommentEntry({
           }}
         />
       ) : (
-        <CommentBody body={comment.body} />
+        <CommentBody body={comment.body} projectId={comment.projectId} />
       )}
     </ActivityRow>
   )
