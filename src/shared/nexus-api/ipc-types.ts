@@ -80,6 +80,7 @@ import type {
   ProjectExportOptions,
   CalendarExportOptions,
   ShareReportOptions,
+  TimelineSlidesExportOptions,
   TaskCsvExportRequest,
   TrelloImportOptions,
   TrelloImportPreview,
@@ -318,6 +319,7 @@ export const IPC_CHANNELS = {
   RESTORE_TASK_VALUES: 'nexus:restore-task-values',
   EXPORT_CALENDAR_FILE: 'nexus:export-calendar-file',
   EXPORT_SHARE_REPORT: 'nexus:export-share-report',
+  EXPORT_TIMELINE_SLIDES: 'nexus:export-timeline-slides',
   PRINT_PROJECT_VIEW: 'nexus:print-project-view',
   PRINT_MY_WEEK: 'nexus:print-my-week',
   LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
@@ -827,6 +829,11 @@ export interface NexusAPI {
   exportCalendarFile(
     projectId: string,
     options: CalendarExportOptions
+  ): Promise<Result<string | null>>
+  /** The Timeline as PowerPoint slides (`.pptx`, N54) the person names; its path, or null. */
+  exportTimelineSlides(
+    projectId: string,
+    options: TimelineSlidesExportOptions
   ): Promise<Result<string | null>>
   /** The project as one self-contained `.html` page the person names (D37); its path, or null. */
   exportShareReport(projectId: string, options: ShareReportOptions): Promise<Result<string | null>>

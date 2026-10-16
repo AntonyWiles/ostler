@@ -4,9 +4,17 @@ import type {
   ShareReportOptions,
   TaskCsvExportRequest,
   TimeEntryQuery,
+  TimelineSlidesExportOptions,
   WatchedProject
 } from '@shared/nexus-api'
 import { buildCalendarFile } from '@shared/export/calendar-ics'
+import {
+  buildTimelinePptx,
+  defaultSlideRange,
+  validateSlideRange
+} from '@shared/export/timeline-pptx'
+import { buildTimelineRows } from '@shared/planning/timeline-rows'
+import { todayIsoDate } from '@shared/dates'
 import { buildShareReport, normalizeShareReportOptions } from '@shared/export/share-report'
 import { allTaskCsvColumns, isTaskCsvColumn, tasksToCsv } from '@shared/export/task-csv'
 import { timeEntriesToCsv } from '@shared/export/time-csv'
@@ -135,6 +143,61 @@ export function buildProjectCalendarFile(
     columns: planning.columns.get(project.id),
     options: { includeFinished: options?.includeFinished === true },
     now
+  })
+}
+
+/**
+ * The Timeline as PowerPoint slides (N7.6, N54) for "Export to PowerPoint
+ * slide…" and `GET /export?format=pptx`: the Timeline's own rows
+ * (`buildTimelineRows`) over its tasks, drawn by `buildTimelinePptx`.
+ */
+export function buildProjectTimelineSlides(
+  planning: PlanningService,
+  project: WatchedProject,
+  options: TimelineSlidesExportOptions = {},
+  now = Date.now()
+): { bytes: Uint8Array; slideCount: number; undatedCount: number } {
+  const zoom = options?.zoom ?? 'month'
+  if (zoom !== 'week' && zoom !== 'month' && zoom !== 'quarter')
+    throw new Error('zoom must be week, month or quarter')
+  const groupBy = options?.groupBy ?? 'milestone'
+  if (groupBy !== 'milestone' && groupBy !== 'assignee' && groupBy !== 'none')
+    throw new Error('groupBy must be milestone, assignee or none')
+  const live = planning.listWorkItems(project.id)
+  let tasks: PlanningWorkItem[]
+  if (Array.isArray(options?.taskIds)) {
+    const wanted = new Set(options.taskIds.filter((id) => typeof id === 'string'))
+    tasks = live.filter((task) => wanted.has(task.id))
+  } else {
+    tasks = options?.includeFinished === true ? live : live.filter((task) => task.status !== 'done')
+  }
+  const people = new Map(
+    new PeopleRepository(planning.database).list(true).map((person) => [person.id, person])
+  )
+  const collapsed = new Set(
+    Array.isArray(options?.collapsed)
+      ? options.collapsed.filter((key) => typeof key === 'string')
+      : []
+  )
+  const rows = buildTimelineRows(tasks, {
+    groupBy,
+    collapsed,
+    milestones: planning.listMilestones(project.id),
+    people
+  })
+  const today = todayIsoDate(new Date(now))
+  const fallback = defaultSlideRange(rows, today)
+  const from = options?.from ?? fallback.from
+  const to = options?.to ?? fallback.to
+  validateSlideRange(from, to)
+  return buildTimelinePptx({
+    projectName: project.name,
+    projectColor: project.color,
+    rows,
+    from,
+    to,
+    zoom,
+    today
   })
 }
 

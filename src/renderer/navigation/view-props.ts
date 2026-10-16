@@ -23,4 +23,6 @@ export interface ViewOutput {
   taskIds?: string[]
   /** The List's visible columns, in order. */
   columns?: string[]
+  /** The Timeline's range (N7.6), first and last day. */
+  range?: { start: string; end: string }
 }

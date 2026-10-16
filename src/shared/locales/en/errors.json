@@ -33,6 +33,8 @@
     "projectFile": "{{brand}} project file",
     "exportCalendarFile": "Export to calendar file",
     "calendarFile": "Calendar file",
+    "exportTimelineSlides": "Export to PowerPoint slide",
+    "powerPointFile": "PowerPoint presentation",
     "shareWebPage": "Share as a web page",
     "webPage": "Web page",
     "editInExcel": "Edit in Excel",

@@ -144,7 +144,8 @@ export {
   Zap,
   Lightbulb,
   ListPlus,
-  Sunrise
+  Sunrise,
+  Presentation
 } from 'lucide-react'
 /** The curated project icons (N5.1) not used elsewhere; see project-icon-glyphs.ts. */
 export {

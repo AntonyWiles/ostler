@@ -179,19 +179,6 @@ export function TimelineView({
 
   const goToday = () => gridRef.current?.scrollToDate(today)
 
-  const outputKey = JSON.stringify({
-    config: {
-      filter: filters.filter,
-      query: filters.query,
-      options: { ...settings, hideDone: !showDone }
-    }
-  })
-  const reportRef = useRef(onViewOutput)
-  reportRef.current = onViewOutput
-  useEffect(() => {
-    reportRef.current?.(JSON.parse(outputKey) as ViewOutput)
-  }, [outputKey])
-  useEffect(() => () => reportRef.current?.(null), [])
   useShortcuts({ 'calendar-today': goToday })
 
   const filtered = applyTaskFilters(
@@ -321,6 +308,22 @@ export function TimelineView({
     return timelineRange(dates, today, settings.zoom)
   }, [barsByRow, today, settings.zoom])
 
+  const outputKey = JSON.stringify({
+    config: {
+      filter: filters.filter,
+      query: filters.query,
+      options: { ...settings, hideDone: !showDone }
+    },
+    // For Export to PowerPoint slide (N7.6): the tasks it holds and the range it draws.
+    taskIds: filtered.map((item) => item.id),
+    range
+  })
+  const reportRef = useRef(onViewOutput)
+  reportRef.current = onViewOutput
+  useEffect(() => {
+    reportRef.current?.(JSON.parse(outputKey) as ViewOutput)
+  }, [outputKey])
+  useEffect(() => () => reportRef.current?.(null), [])
   // After a keyboard edit, focus goes back to the task's bar.
   useEffect(() => {
     if (!refocusId) return

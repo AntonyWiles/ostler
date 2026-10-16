@@ -88,6 +88,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_TASK_VALUES, projectId, restores),
   exportCalendarFile: (projectId, options) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_CALENDAR_FILE, projectId, options),
+  exportTimelineSlides: (projectId, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_TIMELINE_SLIDES, projectId, options),
   exportShareReport: (projectId, options) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_SHARE_REPORT, projectId, options),
   printProjectView: (projectId, request) =>

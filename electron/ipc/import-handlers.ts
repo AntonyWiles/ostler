@@ -15,6 +15,7 @@ import type {
   ShareReportOptions,
   TaskCsvExportRequest,
   TaskValuesRestore,
+  TimelineSlidesExportOptions,
   TrelloImportOptions,
   WatchedProject
 } from '@shared/nexus-api'
@@ -28,6 +29,7 @@ import type { ProjectRuntimeController } from '../services/project-runtime-contr
 import {
   buildProjectCalendarFile,
   buildProjectShareReport,
+  buildProjectTimelineSlides,
   buildTasksCsv
 } from '../services/export-service'
 import type { ReportService } from '../services/report-service'
@@ -299,6 +301,23 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       if (!chosen) return null
       const filePath = /\.ics$/i.test(chosen) ? chosen : `${chosen}.ics`
       fs.writeFileSync(filePath, text, 'utf8')
+      return filePath
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.EXPORT_TIMELINE_SLIDES,
+    async (_event, projectId: string, options: TimelineSlidesExportOptions) => {
+      const project = getProject(projectId)
+      const { bytes } = buildProjectTimelineSlides(planningService, project, options)
+      const chosen = await saveTo(
+        t('errors:importHandlers.exportTimelineSlides'),
+        `${safeFileName(`${project.name} timeline`)}.pptx`,
+        [{ name: t('errors:importHandlers.powerPointFile'), extensions: ['pptx'] }]
+      )
+      if (!chosen) return null
+      const filePath = /\.pptx$/i.test(chosen) ? chosen : `${chosen}.pptx`
+      fs.writeFileSync(filePath, bytes)
       return filePath
     }
   )

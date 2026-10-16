@@ -70,6 +70,7 @@ import type { GithubLinkService } from './github/github-link-service'
 import type { GithubLink } from '@shared/nexus-api'
 import {
   buildProjectCalendarFile,
+  buildProjectTimelineSlides,
   buildProjectShareReport,
   buildTasksCsv,
   buildTimeEntriesCsv
@@ -129,6 +130,7 @@ import {
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
+import { PPTX_CONTENT_TYPE } from '@shared/export/timeline-pptx'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
@@ -1394,9 +1396,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. Library files are never included.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
     response:
-      'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html'
+      'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html. format=pptx: application/vnd.openxmlformats-officedocument.presentationml.presentation'
   },
   {
     method: 'GET',
@@ -3425,7 +3427,41 @@ export class AutomationHttpServer {
         res.end(html)
         return
       }
-      throw new Refusal('format must be csv, package, file, ics or html')
+      if (format === 'pptx') {
+        if (!this.planning) throw new Error('Planning API unavailable')
+        // The Timeline as editable PowerPoint slides (N54), in its rows and grouping.
+        const groupBy = query.get('groupBy')
+        if (
+          groupBy !== null &&
+          groupBy !== 'milestone' &&
+          groupBy !== 'assignee' &&
+          groupBy !== 'none'
+        )
+          throw new Refusal('groupBy must be milestone, assignee or none')
+        const zoom = query.get('zoom')
+        if (zoom !== null && zoom !== 'week' && zoom !== 'month' && zoom !== 'quarter')
+          throw new Refusal('zoom must be week, month or quarter')
+        let slides: ReturnType<typeof buildProjectTimelineSlides>
+        try {
+          slides = buildProjectTimelineSlides(this.planning, project, {
+            from: query.get('from') ?? undefined,
+            to: query.get('to') ?? undefined,
+            groupBy: groupBy ?? undefined,
+            zoom: zoom ?? undefined,
+            includeFinished: queryFlag(query, 'includeFinished', false)
+          })
+        } catch (error) {
+          throw new Refusal(error instanceof Error ? error.message : String(error))
+        }
+        res.writeHead(200, {
+          'Content-Type': PPTX_CONTENT_TYPE,
+          'Content-Length': slides.bytes.byteLength,
+          'Content-Disposition': `attachment; filename="timeline.pptx"; filename*=UTF-8''${encodeURIComponent(`${project.name} timeline.pptx`)}`
+        })
+        res.end(Buffer.from(slides.bytes))
+        return
+      }
+      throw new Refusal('format must be csv, package, file, ics, html or pptx')
     }
     if (resource !== 'import' || !this.imports)
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })

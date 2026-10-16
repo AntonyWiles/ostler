@@ -444,6 +444,28 @@
     "unassigned": "Unassigned",
     "unscheduled": "Unscheduled"
   },
+  "timelineSlides": {
+    "title": "{{projectName}} timeline, {{range}}",
+    "range": "{{from}} to {{to}}",
+    "page": "({{page}} of {{pages}})",
+    "today": "Today",
+    "milestoneAlt": "Milestone {{name}}, {{date}}",
+    "undated_one": "{{count}} task has no dates and is not on these slides.",
+    "undated_other": "{{count}} tasks have no dates and are not on these slides.",
+    "allDated": "Every task in this view has dates.",
+    "menuItem": "Export to PowerPoint slide…",
+    "dialogTitle": "Export {{projectName}}'s timeline to PowerPoint",
+    "dialogDescription": "Slides you can edit: each bar, milestone, label and today's line is its own shape you can move, recolour and retype.",
+    "from": "From",
+    "to": "To",
+    "whatIsIncluded": "The tasks the Timeline shows now, in its grouping and filter. About 18 rows fit a slide; more go on further slides. Tasks without dates are left out, and the first slide's notes say how many.",
+    "rangeHint": "The Timeline's range. Change it to show less or more.",
+    "badRange": "Choose a From date on or before the To date.",
+    "cancel": "Cancel",
+    "chooseWhere": "Choose where…",
+    "exported": "Exported {{projectName}}'s timeline to PowerPoint",
+    "notLive": "The slides are a copy of today's plan. Export them again after plans change."
+  },
   "printPage": {
     "printed": "Printed from {{brand}}",
     "to": "{{first}} to {{last}}",
