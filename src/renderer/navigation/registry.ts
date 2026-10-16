@@ -24,6 +24,7 @@ import {
   Settings,
   SquareKanban,
   Trash2,
+  Wallet,
   type LucideIcon
 } from '../ui/icons'
 import { keywordList, t } from '@shared/i18n'
@@ -485,6 +486,21 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/SomedayTab'), 'SomedayTab')
+  },
+  {
+    id: 'costs',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.costs.label')
+    },
+    icon: Wallet,
+    order: 19.5,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:views.costs.keywords')
+    },
+    isAvailable: always,
+    ...lazyView<ProjectViewProps>(() => import('../views/costs/CostsView'), 'CostsView')
   },
   {
     id: 'archive',

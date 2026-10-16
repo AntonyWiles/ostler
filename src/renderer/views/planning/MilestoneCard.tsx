@@ -246,7 +246,8 @@ export function MilestoneCard({
   onStatusChange,
   onDelete,
   onWriteReleaseNotes,
-  rounds
+  rounds,
+  costTotal
 }: {
   ws: PlanningWorkspace
   milestone: PlanningMilestone
@@ -262,6 +263,8 @@ export function MilestoneCard({
   onWriteReleaseNotes: () => void
   /** Repeat this round, Start next round now and Stop repeating (N5.7a). */
   rounds?: RoundActions
+  /** The milestone's costs (N6.3a), formatted; absent when it has none. */
+  costTotal?: string
 }) {
   const features = useFeatures()
   // Real counts: these checks used to be handed zeroes, so they passed on
@@ -371,6 +374,11 @@ export function MilestoneCard({
 
       <div className="milestone-card__meta">
         <MilestoneDue milestone={milestone} />
+        {costTotal && (
+          <p className="milestone-card__costs">
+            {t('projects:costs.milestoneTotal', { amount: costTotal })}
+          </p>
+        )}
         <Select
           label={t('tasks:milestoneCard.milestoneStatus', { milestoneName: milestone.name })}
           hideLabel

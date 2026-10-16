@@ -51,6 +51,9 @@ import { GoalMeasureSection } from './goal-measure/GoalMeasureSection'
 import { useGoalCheckIns } from './goal-measure/useGoalCheckIns'
 import './GoalsMilestonesPanel.css'
 import './planning-dialogs.css'
+import '../../costs/costs.css'
+import { useMoneySummary } from '../../costs/useMoney'
+import { formatMoney } from '@shared/money'
 import { t } from '@shared/i18n'
 
 const GOAL_STATUS_OPTIONS: { value: PlanningGoalStatus; label: string }[] = [
@@ -195,6 +198,8 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const features = useFeatures()
   const confirm = useConfirm()
   const { toast, toastUndo } = useToast()
+  // Each milestone's costs (N6.3a), from the one money summary.
+  const { summary: money } = useMoneySummary(ws.projectId)
   const [editing, setEditing] = useState<Editing | null>(null)
   // Repeat this round (N5.7a): the milestone whose schedule is being set.
   const [repeating, setRepeating] = useState<PlanningMilestone | null>(null)
@@ -376,6 +381,11 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
       onDelete={() => void removeMilestone(milestone)}
       onWriteReleaseNotes={() => setReleaseNotes({ kind: 'milestone', milestone })}
       rounds={roundActionsFor(milestone)}
+      costTotal={
+        money?.byMilestone[milestone.id]
+          ? formatMoney(money.byMilestone[milestone.id].total, money.currency)
+          : undefined
+      }
     />
   )
 

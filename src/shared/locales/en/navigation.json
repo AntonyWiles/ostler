@@ -98,6 +98,10 @@
       "label": "Someday",
       "keywords": "ideas, later, maybe, parked, hidden"
     },
+    "costs": {
+      "label": "Costs",
+      "keywords": "budget, money, spending, expenses, paid, planned"
+    },
     "archive": {
       "label": "Archive",
       "keywords": "archived tasks"
