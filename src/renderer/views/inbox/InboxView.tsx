@@ -4,7 +4,13 @@ import type { InboxEntry, InboxItemKind, InboxList, Result } from '@shared/nexus
 import { useNexus } from '../../context/NexusContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useUndoImport } from '../../hooks/useUndoImport'
-import { inboxPath, projectPath, settingsPath, taskPath } from '../../navigation/paths'
+import {
+  inboxPath,
+  projectPath,
+  settingsPath,
+  taskPath,
+  weeklyReviewPath
+} from '../../navigation/paths'
 import {
   Button,
   EmptyState,
@@ -23,6 +29,7 @@ import {
   Bell,
   CheckCheck,
   CircleAlert,
+  ClipboardCheck,
   Clock,
   Download,
   Eye,
@@ -43,6 +50,12 @@ import { agentRunStateLabel } from '@shared/agent-run-state'
 import { ProjectMark } from '../../components/ProjectMark'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  weeklyReview: {
+    get label() {
+      return t('views:inboxView.weeklyReview')
+    },
+    icon: ClipboardCheck
+  },
   backupCopy: {
     get label() {
       return t('views:inboxView.backupCopy')
@@ -132,6 +145,7 @@ export function InboxView() {
       )
     if (item.kind === 'update') navigate(settingsPath('about'))
     else if (item.kind === 'backupCopy') navigate(settingsPath('data'))
+    else if (item.kind === 'weeklyReview') navigate(weeklyReviewPath())
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
     else if (
       item.projectId &&

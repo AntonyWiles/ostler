@@ -6,6 +6,7 @@ import {
   Bot,
   CalendarDays,
   ChartGantt,
+  ClipboardCheck,
   FolderCode,
   Grid2x2,
   History,
@@ -202,6 +203,23 @@ export const GLOBAL_VIEWS = [
     },
     isAvailable: always,
     ...lazyView(() => import('../views/workload/WorkloadView'), 'WorkloadView')
+  },
+  {
+    // Weekly review (N1.5, N13): no sidebar row. Reached from Home, the
+    // command palette, and its reminder's notification and Inbox entry.
+    id: 'weekly-review',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.weeklyReview.label')
+    },
+    icon: ClipboardCheck,
+    order: 44,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:globalViews.weeklyReview.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(() => import('../views/weekly-review/WeeklyReviewView'), 'WeeklyReviewView')
   },
   {
     // A sidebar entry that opens a project's Agents view; it has no page of

@@ -1045,4 +1045,49 @@ describe('config migrations', () => {
       expect(new ConfigStore(configPath).get().areas).toEqual([])
     })
   })
+
+  describe('24 weekly-review-reminder', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 24)!
+
+    it('starts a new install with the reminder off', () => {
+      const notifications = new ConfigStore(configPath).get().notifications
+      expect(notifications.weeklyReviewDay).toBeNull()
+      expect(notifications.weeklyReviewTime).toBe('16:00')
+    })
+
+    it('leaves the reminder off for an existing config, keeping its other settings', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 23,
+          projects: [],
+          notifications: { reminderTime: '08:30', quietHoursEnabled: true }
+        })
+      )
+      const notifications = new ConfigStore(configPath).get().notifications
+      expect(notifications.weeklyReviewDay).toBeNull()
+      expect(notifications.weeklyReviewTime).toBe('16:00')
+      expect(notifications.reminderTime).toBe('08:30')
+      expect(notifications.quietHoursEnabled).toBe(true)
+    })
+
+    it('replaces values that are not a weekday or a time', () => {
+      const raw: Record<string, unknown> = {
+        notifications: { weeklyReviewDay: 9, weeklyReviewTime: '25:00' }
+      }
+      migration().up(raw, { newInstall: false })
+      expect(raw.notifications).toEqual({ weeklyReviewDay: null, weeklyReviewTime: '16:00' })
+    })
+
+    it('saves a chosen day and time, and turning it off again', () => {
+      const store = new ConfigStore(configPath)
+      store.update({ notifications: { weeklyReviewDay: 1, weeklyReviewTime: '09:15' } })
+      expect(new ConfigStore(configPath).get().notifications).toMatchObject({
+        weeklyReviewDay: 1,
+        weeklyReviewTime: '09:15'
+      })
+      store.update({ notifications: { weeklyReviewDay: null } })
+      expect(new ConfigStore(configPath).get().notifications.weeklyReviewDay).toBeNull()
+    })
+  })
 })

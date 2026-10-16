@@ -16,7 +16,8 @@ const UNLIMITED: readonly NotificationType[] = [
   'agent_question',
   'review_waiting',
   'blocker',
-  'rule'
+  'rule',
+  'weekly_review'
 ]
 
 /** How many unclicked notifications are held so their clicks still arrive. */
@@ -145,6 +146,8 @@ export class NotificationService {
       case 'info':
       case 'rule':
         return true
+      case 'weekly_review':
+        return settings.weeklyReviewDay !== null
       default:
         return false
     }

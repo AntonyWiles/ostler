@@ -35,6 +35,10 @@
     "workload": {
       "label": "Workload",
       "keywords": "capacity, people, team, hours, allocation, over, week, resources"
+    },
+    "weeklyReview": {
+      "label": "Weekly review",
+      "keywords": "review, week, overdue, blocked, stale, someday, tidy, plan"
     }
   },
   "views": {

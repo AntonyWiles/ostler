@@ -44,7 +44,7 @@ import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeAreaName, normalizeAreas, type ProjectArea } from '@shared/project-areas'
 import { normalizeProjectIcon } from '@shared/project-icons'
-import { normalizeNotificationSettings } from '@shared/reminder-settings'
+import { isClockTime, isWeekday, normalizeNotificationSettings } from '@shared/reminder-settings'
 import { normalizeZoomLevel } from '@shared/zoom'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
@@ -464,6 +464,20 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (typeof project.areaId !== 'string') project.areaId = null
         if (typeof project.icon !== 'string') project.icon = null
       }
+    }
+  },
+  {
+    // Weekly review reminder (N1.5, N13): off for everyone, new installs too,
+    // with 16:00 ready for when the person picks a day.
+    version: 24,
+    name: 'weekly-review-reminder',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (!isWeekday(notifications.weeklyReviewDay)) notifications.weeklyReviewDay = null
+      if (!isClockTime(notifications.weeklyReviewTime)) notifications.weeklyReviewTime = '16:00'
+      config.notifications = notifications
     }
   }
 ]

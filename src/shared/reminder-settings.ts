@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG, DUE_REMINDER_MODES, type NexusConfig } from './nexus-api'
 import type { DueReminderMode } from './nexus-api'
-import { parseIsoDate, shiftIsoDate } from './dates'
+import { isoWeekday, parseIsoDate, shiftIsoDate, toIsoDate } from './dates'
 import { t } from './i18n'
 
 /**
@@ -65,6 +65,34 @@ export function inQuietHours(
   return start < end ? minute >= start && minute < end : minute >= start || minute < end
 }
 
+/** A weekday as the weekly review reminder stores it: 0 for Sunday to 6 for Saturday. */
+export function isWeekday(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 6
+}
+
+type WeeklyReviewSettings = Pick<NotificationSettings, 'weeklyReviewDay' | 'weeklyReviewTime'>
+
+/**
+ * The weekly review reminder's latest time at or before `now` (N1.5): the
+ * last chosen weekday at the chosen local time. Null while the reminder is
+ * off. Built from local wall-clock time, so it stays on the chosen hour
+ * across a clock change.
+ */
+export function lastWeeklyReviewDue(settings: WeeklyReviewSettings, now: number): number | null {
+  if (!isWeekday(settings.weeklyReviewDay) || !isClockTime(settings.weeklyReviewTime)) return null
+  const today = toIsoDate(new Date(now))
+  const day = shiftIsoDate(today, -((isoWeekday(today) - settings.weeklyReviewDay + 7) % 7))
+  const at = localInstant(day, settings.weeklyReviewTime)
+  return at <= now ? at : localInstant(shiftIsoDate(day, -7), settings.weeklyReviewTime)
+}
+
+/** The weekly review reminder's next time after `now`, or null while it is off. */
+export function nextWeeklyReviewDue(settings: WeeklyReviewSettings, now: number): number | null {
+  const last = lastWeeklyReviewDue(settings, now)
+  if (last === null) return null
+  return localInstant(shiftIsoDate(toIsoDate(new Date(last)), 7), settings.weeklyReviewTime)
+}
+
 /** Settings as saved: anything out of range goes back to its default. */
 export function normalizeNotificationSettings(value: NotificationSettings): NotificationSettings {
   const defaults = DEFAULT_CONFIG.notifications
@@ -77,6 +105,10 @@ export function normalizeNotificationSettings(value: NotificationSettings): Noti
     quietHoursStart: isClockTime(value.quietHoursStart)
       ? value.quietHoursStart
       : defaults.quietHoursStart,
-    quietHoursEnd: isClockTime(value.quietHoursEnd) ? value.quietHoursEnd : defaults.quietHoursEnd
+    quietHoursEnd: isClockTime(value.quietHoursEnd) ? value.quietHoursEnd : defaults.quietHoursEnd,
+    weeklyReviewDay: isWeekday(value.weeklyReviewDay) ? value.weeklyReviewDay : null,
+    weeklyReviewTime: isClockTime(value.weeklyReviewTime)
+      ? value.weeklyReviewTime
+      : defaults.weeklyReviewTime
   }
 }

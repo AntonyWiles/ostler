@@ -9,8 +9,14 @@ const isView = (view: string) => VIEWS.includes(view)
 const parse = (raw: unknown) => parseDeepLink(raw, SCHEME, isView)
 
 describe('parseDeepLink', () => {
-  it('accepts the four shapes', () => {
+  it('accepts the five shapes', () => {
     expect(parse('nexus-dashboard://inbox')).toEqual({ ok: true, request: { kind: 'inbox' } })
+    expect(parse('nexus-dashboard://weekly-review')).toEqual({
+      ok: true,
+      request: { kind: 'weekly-review' }
+    })
+    expect(deepLinkFor({ kind: 'weekly-review' }, SCHEME)).toBe('nexus-dashboard://weekly-review')
+    expect(parse('nexus-dashboard://weekly-review/extra').ok).toBe(false)
     expect(parse('nexus-dashboard://quick-add')).toEqual({
       ok: true,
       request: { kind: 'quick-add' }

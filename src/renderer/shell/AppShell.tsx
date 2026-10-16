@@ -10,6 +10,7 @@ import { useNexus } from '../context/NexusContext'
 import {
   homePath,
   inboxPath,
+  weeklyReviewPath,
   myWorkPath,
   projectPath,
   settingsPath,
@@ -175,6 +176,9 @@ function Shell() {
             return
           case 'quick-add':
             quickAdd.open()
+            return
+          case 'weekly-review':
+            navigate(weeklyReviewPath())
             return
         }
       }),

@@ -53,7 +53,9 @@ const EXPECTED_TABLES = [
   'saved_views',
   'search_index',
   'session_transcripts',
-  'watch_events'
+  'watch_events',
+  'weekly_review_reminders',
+  'weekly_reviews'
 ]
 
 const DROPPED_TABLES = ['projects', 'project_knowledge', 'agent_conversations']
@@ -869,6 +871,29 @@ describe('migrateNexusDatabase', () => {
         { day: '2026-10-16', released_at: null },
         { day: '2026-10-17', released_at: null }
       ])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds finished weekly reviews and reminder weeks to a version 22 database (N1.5)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 22))
+
+    const result = await migrate()
+
+    expect(result.from).toBe(22)
+    const db = new Database(dbPath)
+    try {
+      db.prepare("INSERT INTO weekly_reviews (id, finished_at) VALUES ('r1', 5)").run()
+      expect(db.prepare('SELECT id, finished_at, steps FROM weekly_reviews').all()).toEqual([
+        { id: 'r1', finished_at: 5, steps: '{}' }
+      ])
+      const insert = db.prepare(
+        'INSERT INTO weekly_review_reminders (due_at, delivered_at) VALUES (?, ?)'
+      )
+      insert.run(100, 101)
+      expect(() => insert.run(100, 102)).toThrow(/UNIQUE|PRIMARY/)
+      expect(db.prepare('SELECT quiet FROM weekly_review_reminders').get()).toEqual({ quiet: 0 })
     } finally {
       db.close()
     }

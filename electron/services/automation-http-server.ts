@@ -86,6 +86,7 @@ import {
   findReplaceQuery
 } from './find-replace-service'
 import { MyDayService, myDayPlacement } from './my-day-service'
+import { lastWeeklyReview } from './weekly-review-service'
 import {
   MATRIX_BOXES,
   URGENT_WITHIN_DAYS,
@@ -929,6 +930,14 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       '{ ok: true, value: { changed: Array<{ id, fromDue, toDue, fromStart, toStart }>, skipped: Array<{ id, title, reason: "changed" | "missing" }> } }',
     exampleBody: { mode: 'tomorrow' }
+  },
+  {
+    method: 'GET',
+    path: '/reviews/last',
+    description:
+      "When the person last finished a weekly review, and what each step showed and changed, or null when there has been none. A weekly review is personal and spans every project, so this is the same for every project's token. The review's lists are task filters on GET /work-items (see the weekly review section of the automation API docs); there are no separate list routes.",
+    response:
+      '{ ok: true, value: null | { id, finishedAt (ms), steps: { [step in "inbox" | "overdue" | "blocked" | "stale" | "someday" | "upcoming" | "milestones"]?: { shown, changed } } } }'
   },
   {
     method: 'GET',
@@ -2139,6 +2148,10 @@ export class AutomationHttpServer {
       }
       if (resource === 'matrix' && !id && !action && req.method === 'GET') {
         return this.handleMatrix(req, res, project)
+      }
+      if (resource === 'reviews' && id === 'last' && !action && req.method === 'GET') {
+        if (!this.planning) throw new Error('Planning API unavailable')
+        return respondJson(res, 200, { ok: true, value: lastWeeklyReview(this.planning.database) })
       }
       if (resource === 'my-day' && !action) {
         return this.handleMyDay(req, res, project, id, body)

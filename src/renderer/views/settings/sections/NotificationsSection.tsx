@@ -1,5 +1,6 @@
 import type { DueReminderMode } from '@shared/nexus-api'
 import { isClockTime } from '@shared/reminder-settings'
+import { formatIsoDate, shiftIsoDate } from '@shared/dates'
 import { Select, Switch, TextField } from '../../../ui'
 import { useFeatures } from '../../../navigation/features'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
@@ -31,6 +32,18 @@ const DUE_REMINDER_OPTIONS: { value: DueReminderMode; label: string }[] = [
     }
   }
 ]
+
+/** A Sunday, so day `n` after it is weekday `n` (0 Sunday to 6 Saturday). */
+const A_SUNDAY = '2026-10-18'
+
+/** Off, then Monday to Sunday in the interface language (N1.5). */
+function weeklyReviewDayOptions(): { value: string; label: string }[] {
+  const days = [1, 2, 3, 4, 5, 6, 0].map((day) => ({
+    value: String(day),
+    label: formatIsoDate(shiftIsoDate(A_SUNDAY, day), { weekday: 'long' })
+  }))
+  return [{ value: 'off', label: t('settings:notificationsSection.off') }, ...days]
+}
 
 /** A time field that saves a whole `HH:MM` once it is one. */
 function TimeField({
@@ -97,6 +110,28 @@ function RemindersGroup() {
         value={notifications.reminderTime}
         disabled={notifications.dueReminders === 'off'}
         onCommit={(reminderTime) => void saveConfig({ notifications: { reminderTime } })}
+      />
+      <Select
+        label={t('settings:notificationsSection.weeklyReviewReminder')}
+        hint={t('settings:notificationsSection.weeklyReviewHint')}
+        value={
+          notifications.weeklyReviewDay === null ? 'off' : String(notifications.weeklyReviewDay)
+        }
+        onChange={(event) =>
+          void saveConfig({
+            notifications: {
+              weeklyReviewDay: event.target.value === 'off' ? null : Number(event.target.value)
+            }
+          })
+        }
+        options={weeklyReviewDayOptions()}
+      />
+      <TimeField
+        label={t('settings:notificationsSection.weeklyReviewAt')}
+        hint={t('settings:notificationsSection.localTime')}
+        value={notifications.weeklyReviewTime}
+        disabled={notifications.weeklyReviewDay === null}
+        onCommit={(weeklyReviewTime) => void saveConfig({ notifications: { weeklyReviewTime } })}
       />
       <Switch
         label={t('settings:notificationsSection.quietHours')}
