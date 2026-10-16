@@ -1090,4 +1090,41 @@ describe('config migrations', () => {
       expect(new ConfigStore(configPath).get().notifications.weeklyReviewDay).toBeNull()
     })
   })
+
+  describe('25 keep-reminding-interval', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 25)!
+
+    it('gives a new install a 15-minute interval', () => {
+      expect(new ConfigStore(configPath).get().notifications.keepRemindingMinutes).toBe(15)
+    })
+
+    it('gives an existing config a 15-minute interval, keeping its other settings', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 24,
+          projects: [],
+          notifications: { reminderTime: '08:30', weeklyReviewDay: 5 }
+        })
+      )
+      const notifications = new ConfigStore(configPath).get().notifications
+      expect(notifications.keepRemindingMinutes).toBe(15)
+      expect(notifications.reminderTime).toBe('08:30')
+      expect(notifications.weeklyReviewDay).toBe(5)
+    })
+
+    it('replaces an interval that is not one of the choices', () => {
+      const raw: Record<string, unknown> = { notifications: { keepRemindingMinutes: 7 } }
+      migration().up(raw, { newInstall: false })
+      expect(raw.notifications).toEqual({ keepRemindingMinutes: 15 })
+    })
+
+    it('saves a chosen interval, and puts one that is not a choice back to the default', () => {
+      const store = new ConfigStore(configPath)
+      store.update({ notifications: { keepRemindingMinutes: 30 } })
+      expect(new ConfigStore(configPath).get().notifications.keepRemindingMinutes).toBe(30)
+      store.update({ notifications: { keepRemindingMinutes: 12 } })
+      expect(new ConfigStore(configPath).get().notifications.keepRemindingMinutes).toBe(15)
+    })
+  })
 })

@@ -125,6 +125,12 @@ export interface NexusConfig {
      */
     weeklyReviewDay: number | null
     weeklyReviewTime: string
+    /**
+     * Keep reminding (N1.7, N15): how many minutes a reminder that keeps
+     * reminding waits before it comes back, unless the reminder says otherwise.
+     * One of `KEEP_REMINDING_MINUTES`.
+     */
+    keepRemindingMinutes: number
   }
   git: {
     enabled: boolean
@@ -336,7 +342,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     onBlocker: true,
     // Config migration 24 writes these into every config (N1.5): off.
     weeklyReviewDay: null,
-    weeklyReviewTime: '16:00'
+    weeklyReviewTime: '16:00',
+    // Config migration 25 writes this into every config (N1.7).
+    keepRemindingMinutes: 15
   },
   git: {
     enabled: true,

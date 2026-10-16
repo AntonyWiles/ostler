@@ -899,6 +899,39 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('adds keep reminding to the reminders of a version 23 database (N1.7)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 23))
+    const before = new Database(dbPath)
+    try {
+      // The reminder needs no task for this check.
+      before.pragma('foreign_keys = OFF')
+      before
+        .prepare(
+          "INSERT INTO reminders (id, project_id, work_item_id, remind_at, kind) VALUES ('r', 'p', 'w', 10, 'custom')"
+        )
+        .run()
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(23)
+    const db = new Database(dbPath)
+    try {
+      // An existing reminder does not keep reminding.
+      expect(
+        db
+          .prepare(
+            'SELECT keep_reminding, interval_minutes, last_nudged_at, stopped_at FROM reminders'
+          )
+          .get()
+      ).toEqual({ keep_reminding: 0, interval_minutes: null, last_nudged_at: null, stopped_at: null })
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')
