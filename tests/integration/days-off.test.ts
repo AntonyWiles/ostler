@@ -8,7 +8,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import type { DayOff, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 
-const PORT = 18983
+const PORT = 18995
 
 const project: WatchedProject = {
   id: 'home-project',
