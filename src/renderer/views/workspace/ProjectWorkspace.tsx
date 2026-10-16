@@ -457,6 +457,7 @@ function Workspace({
       shortcut: shortcut('find-replace').keys,
       onSelect: () => ws.setFindReplaceOpen(true)
     },
+    ...actions.items(project, ['postUpdate']),
     // Pins (N5.2a): the view on show, to the sidebar or this project's Overview.
     ...(pins.available
       ? [

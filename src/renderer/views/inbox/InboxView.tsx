@@ -9,7 +9,8 @@ import {
   projectPath,
   settingsPath,
   taskPath,
-  weeklyReviewPath
+  weeklyReviewPath,
+  statusUpdatePath
 } from '../../navigation/paths'
 import {
   Button,
@@ -42,6 +43,7 @@ import {
   Inbox,
   Mail,
   MailOpen,
+  Megaphone,
   Undo2,
   Zap,
   type LucideIcon
@@ -52,6 +54,12 @@ import { agentRunStateLabel } from '@shared/agent-run-state'
 import { ProjectMark } from '../../components/ProjectMark'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  statusUpdate: {
+    get label() {
+      return t('views:inboxView.statusUpdate')
+    },
+    icon: Megaphone
+  },
   weeklyReview: {
     get label() {
       return t('views:inboxView.weeklyReview')
@@ -148,6 +156,8 @@ export function InboxView() {
     if (item.kind === 'update') navigate(settingsPath('about'))
     else if (item.kind === 'backupCopy') navigate(settingsPath('data'))
     else if (item.kind === 'weeklyReview') navigate(weeklyReviewPath())
+    else if (item.kind === 'statusUpdate' && item.projectId)
+      navigate(statusUpdatePath(item.projectId))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
     else if (
       item.projectId &&

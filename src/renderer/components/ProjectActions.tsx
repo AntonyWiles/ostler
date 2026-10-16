@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { RendererProject } from '@shared/nexus-api'
 import { useNexus } from '../context/NexusContext'
-import { homePath, parseAppPath } from '../navigation/paths'
+import { homePath, parseAppPath, statusUpdatePath } from '../navigation/paths'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { useImportDialog } from './import/useImportDialog'
 import { projectNameHint } from './project-name-hint'
@@ -15,6 +15,7 @@ import {
   FileInput,
   FolderOutput,
   LayoutTemplate,
+  Megaphone,
   Palette,
   Pencil,
   Settings,
@@ -50,6 +51,7 @@ export type ProjectAction =
   | 'exportTasks'
   | 'exportCalendar'
   | 'shareReport'
+  | 'postUpdate'
   | 'archive'
   | 'remove'
 
@@ -164,6 +166,12 @@ export function useProjectActions(): {
       label: t('projects:projectActions.shareWebPage'),
       icon: Share2,
       onSelect: () => setSharing(project)
+    }),
+    // Status updates (N5.5): the Overview opens with the posting dialog.
+    postUpdate: (project) => ({
+      label: t('projects:statusUpdates.postAnUpdate'),
+      icon: Megaphone,
+      onSelect: () => navigate(statusUpdatePath(project.id))
     }),
     archive: (project) => ({
       label: t('projects:projectActions.archiveProject'),

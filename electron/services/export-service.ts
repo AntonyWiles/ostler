@@ -232,6 +232,7 @@ export function buildProjectShareReport(
     tasks: planning.listWorkItems(project.id),
     milestones: planning.listMilestones(project.id),
     decisions: resolved.decisions ? planning.listDecisions(project.id) : [],
+    statusUpdate: resolved.statusUpdate ? planning.statusUpdates.latest(project.id) : null,
     personName: (id) => people.get(id) ?? null,
     columns: planning.columns.get(project.id),
     options: resolved,

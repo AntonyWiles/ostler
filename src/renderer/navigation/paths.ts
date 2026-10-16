@@ -73,6 +73,11 @@ export function projectPath(projectId: string, view?: ProjectViewId, params?: Pa
   return withQuery(view ? `${base}/${view}` : base, params)
 }
 
+/** A project's Overview with the status update dialog open (N5.5). */
+export function statusUpdatePath(projectId: string): string {
+  return projectPath(projectId, 'overview', { postUpdate: '1' })
+}
+
 /** The project's last view with this task's drawer open. */
 export function taskPath(projectId: string, taskId: string): string {
   return `/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`

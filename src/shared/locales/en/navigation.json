@@ -280,7 +280,8 @@
       "printMyWeek": "print, paper, pdf, week, agenda, today, upcoming",
       "taskTemplate": "template, pattern, new task, repeat, checklist",
       "findReplace": "rename, search, substitute, change text",
-      "snip": "screenshot, snip, capture, picture, screen"
+      "snip": "screenshot, snip, capture, picture, screen",
+      "statusUpdate": "status, update, health, on track, at risk, off track, report"
     },
     "newTaskFromTemplate": "New task from template…",
     "findTaskTemplate": "Find a task template",
@@ -293,7 +294,8 @@
     "print": "Print",
     "findReplace": "Find and replace…",
     "projectsInArea": "Projects · {{area}}",
-    "snipToTask": "Snip to task"
+    "snipToTask": "Snip to task",
+    "postUpdate": "Post a status update"
   },
   "statusBar": {
     "aiBusy": "AI busy",

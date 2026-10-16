@@ -44,7 +44,7 @@
       - listitem:
         - article "Sample project":
           - heading "Sample project" [level=3]
-          - text: At risk
+          - text: At risk No update yet
           - progressbar "Sample project progress"
           - paragraph: /\d+ open tasks · 0 done/
           - list:

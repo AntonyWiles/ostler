@@ -308,6 +308,7 @@ import type {
 import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from './item-link-types'
 import type { LiveListResult } from '../live-list'
 import type { CreatePinInput, ListPinsQuery, MovePinInput, Pin, PinView } from './pin-types'
+import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../status-updates'
 import type {
   EventQuery,
   EventStats,
@@ -659,6 +660,14 @@ export const IPC_CHANNELS = {
   DELETE_PIN: 'nexus:delete-pin',
   RESTORE_PIN: 'nexus:restore-pin',
   MOVE_PIN: 'nexus:move-pin',
+  LIST_STATUS_UPDATES: 'nexus:list-status-updates',
+  LATEST_STATUS_UPDATES: 'nexus:latest-status-updates',
+  POST_STATUS_UPDATE: 'nexus:post-status-update',
+  EDIT_STATUS_UPDATE: 'nexus:edit-status-update',
+  DELETE_STATUS_UPDATE: 'nexus:delete-status-update',
+  RESTORE_STATUS_UPDATE: 'nexus:restore-status-update',
+  REVERT_STATUS_UPDATE: 'nexus:revert-status-update',
+  DRAFT_STATUS_UPDATE: 'nexus:draft-status-update',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   QUEUE_PLANNING_WORK_ITEMS: 'nexus:queue-planning-work-items',
   COPY_PLANNING_AGENT_HANDOFF: 'nexus:copy-planning-agent-handoff',
@@ -1750,6 +1759,23 @@ export interface NexusAPI {
   deletePin(pinId: string): Promise<Result<Pin>>
   restorePin(pin: Pin): Promise<Result<PinView>>
   movePin(pinId: string, input: MovePinInput): Promise<Result<PinView>>
+  /** A project's status updates (N5.5), newest first: the diary. */
+  listStatusUpdates(projectId: string): Promise<Result<StatusUpdate[]>>
+  /** Each project's latest status update, by project id, in one call (Home's cards). */
+  latestStatusUpdates(): Promise<Result<Record<string, StatusUpdate>>>
+  /** Posts a status update as Me. */
+  postStatusUpdate(projectId: string, input: StatusUpdateInput): Promise<Result<StatusUpdate>>
+  /** Edits one; returns it as it was, for undo (`revertStatusUpdate`). */
+  editStatusUpdate(
+    updateId: string,
+    input: StatusUpdateInput
+  ): Promise<Result<{ before: StatusUpdate; after: StatusUpdate }>>
+  /** Deletes one; `restoreStatusUpdate` brings it back. */
+  deleteStatusUpdate(updateId: string): Promise<Result<StatusUpdate>>
+  restoreStatusUpdate(updateId: string): Promise<Result<StatusUpdate>>
+  revertStatusUpdate(updateId: string, before: StatusUpdate): Promise<Result<StatusUpdate>>
+  /** Draft from activity: Nexus AI suggests a health and note. Nothing is posted. */
+  draftStatusUpdate(projectId: string): Promise<Result<StatusUpdateDraft>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,

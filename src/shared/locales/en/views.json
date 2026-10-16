@@ -235,7 +235,8 @@
     "agentLimit": "Token limit",
     "rule": "Rule",
     "backupCopy": "Backups",
-    "weeklyReview": "Weekly review"
+    "weeklyReview": "Weekly review",
+    "statusUpdate": "Status update"
   },
   "calendarEvents": {
     "event": "event",

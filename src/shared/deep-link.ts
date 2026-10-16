@@ -94,6 +94,9 @@ export function deepLinkFor(request: NavigateRequest, scheme: string): string {
       return `${scheme}://quick-add`
     case 'weekly-review':
       return `${scheme}://weekly-review`
+    // A status update reminder (N5.5): its link is the project's Overview.
+    case 'status-update':
+      return `${scheme}://project/${request.projectId}/overview`
     case 'task':
       return `${scheme}://task/${request.projectId}/${request.taskId}`
     case 'project':

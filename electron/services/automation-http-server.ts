@@ -7,6 +7,7 @@ import {
   PROJECT_STAGES,
   type ProjectStage
 } from '@shared/project-stages'
+import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
 import { appendFileSync, createReadStream, mkdirSync, rmSync, statSync } from 'fs'
 import { Readable, Writable } from 'stream'
@@ -969,6 +970,58 @@ export const HELP_ROUTES: AutomationRoute[] = [
     exampleBody: { beforeId: '<pin-id>' }
   },
   {
+    method: 'GET',
+    path: '/updates',
+    description:
+      "List this project's status updates (N5.5), newest first: the person's own word on how the project is going (health on-track, at-risk or off-track) with a Markdown note. The first is the latest, which the Overview and Home show. authorKind is human (authorPersonId names the person) or automation; authorName is already named. Health is never computed by Nexus.",
+    response:
+      '{ ok: true, value: StatusUpdate[] } (StatusUpdate: { id, projectId, health, note, authorKind, authorPersonId, authorName, postedAt, editedAt })'
+  },
+  {
+    method: 'POST',
+    path: '/updates',
+    description:
+      'Post a status update, as Post an update does in the app; it is posted by the automation API, shows on the Overview and Home at once, and records an activity entry. The note is Markdown, trimmed, at most 2000 characters (longer is HTTP 400); it may be empty.',
+    request: 'JSON body: { health: "on-track" | "at-risk" | "off-track", note: string }',
+    response: '{ ok: true, value: StatusUpdate }',
+    exampleBody: {
+      health: 'at-risk',
+      note: 'Design review slipped a week; launch date holds for now.'
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/updates/:updateId',
+    description:
+      "Change a status update's health and note. It keeps its author and posting time; editedAt is set.",
+    request: 'JSON body: { health, note } (both, as for POST)',
+    response: '{ ok: true, value: StatusUpdate }',
+    exampleBody: { health: 'on-track', note: 'Back on track after the review.' }
+  },
+  {
+    method: 'DELETE',
+    path: '/updates/:updateId',
+    description:
+      "Delete a status update. The app's Undo can bring it back; through the API it is gone from every list.",
+    response: '{ ok: true, value: StatusUpdate } (what was deleted)'
+  },
+  {
+    method: 'GET',
+    path: '/update-reminder',
+    description:
+      "Read this project's status update reminder: cadence off, weekly or fortnightly, weekday 0 (Sunday) to 6 (Saturday), and since, the day it was set (YYYY-MM-DD, or null while off). On its day, unless an update was posted since that day began, the Inbox shows Time for a status update and a desktop notification follows the reminders' notification setting. On hold and Done projects get no reminder.",
+    response: '{ ok: true, value: { cadence, weekday, since } }'
+  },
+  {
+    method: 'PUT',
+    path: '/update-reminder',
+    description:
+      'Set the reminder, as Project settings › Status update reminder does. A field left out keeps its value. Turning it on, or changing it, starts it today (since); fortnights count from the first chosen weekday on or after that day. A bad cadence or weekday is HTTP 400.',
+    request: 'JSON body: { cadence?: "off" | "weekly" | "fortnightly", weekday?: 0-6 }',
+    response: '{ ok: true, value: { cadence, weekday, since } }',
+    exampleBody: { cadence: 'weekly', weekday: 5 }
+  },
+  {
     method: 'POST',
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
@@ -1608,7 +1661,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true; with ?blocks=true also each time block as a timed event in UTC (from its wall-clock time when exported, UID from the block’s id, the task’s link in the description). ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true; with ?blocks=true also each time block as a timed event in UTC (from its wall-clock time when exported, UID from the block’s id, the task’s link in the description). ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false, ?statusUpdate=true (the latest status update, its health, note, who and when, first). ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
     response:
       'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html. format=pptx: application/vnd.openxmlformats-officedocument.presentationml.presentation'
   },
@@ -2124,6 +2177,13 @@ export class AutomationHttpServer {
    * and Project settings do. Main sets it.
    */
   projectStage: { update(projectId: string, stage: ProjectStage): ProjectStage } | null = null
+  /**
+   * The status update reminder (N5.5), saved through `configStore.updateProject`
+   * as Project settings does (it validates). Main sets it.
+   */
+  updateReminder: {
+    update(projectId: string, reminder: Partial<UpdateReminder>): UpdateReminder
+  } | null = null
   /**
    * GitHub links on tasks (R4.4, D40), the app's own service; main sets it.
    * Requests go to GitHub only when a caller asks for them here, with the
@@ -2970,6 +3030,32 @@ export class AutomationHttpServer {
       if (resource === 'pins') {
         return this.handlePins(req, res, project, parts, body)
       }
+      if (resource === 'updates') {
+        return this.handleStatusUpdates(req, res, project, parts, body)
+      }
+      if (resource === 'update-reminder' && !id && !action) {
+        if (req.method === 'GET') {
+          return respondJson(res, 200, {
+            ok: true,
+            value: normalizeUpdateReminder(project.updateReminder)
+          })
+        }
+        if (req.method === 'PUT') {
+          if (!this.updateReminder) throw new Error('Status update reminder unavailable')
+          let value: UpdateReminder
+          try {
+            value = this.updateReminder.update(project.id, {
+              ...(body.cadence !== undefined ? { cadence: body.cadence } : {}),
+              ...(body.weekday !== undefined ? { weekday: body.weekday } : {})
+            } as Partial<UpdateReminder>)
+          } catch (error) {
+            // The one validation (`parseUpdateReminder`): a bad value is the caller's.
+            throw new Refusal(error instanceof Error ? error.message : String(error))
+          }
+          this.recordMutation(project, '/update-reminder', 'automation-api status update reminder')
+          return respondJson(res, 200, { ok: true, value })
+        }
+      }
       if (resource === 'time-entries' || resource === 'timer') {
         return this.handleTime(req, res, project, parts, body)
       }
@@ -3765,6 +3851,40 @@ export class AutomationHttpServer {
    * Pins (N5.2a): this project's overview pins and the sidebar pins that point
    * at its items, through the same service the app uses.
    */
+  /** Status updates (N5.5), through the app's own service, posted as the automation API. */
+  private handleStatusUpdates(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const updates = this.planning!.statusUpdates
+    const [, , , id, action] = parts
+    if (parts.length > 4 || action)
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    const own = (updateId: string) => {
+      if (updates.get(updateId).projectId !== project.id)
+        throw new Refusal('Status update not found')
+    }
+    if (req.method === 'GET' && !id) {
+      return respondJson(res, 200, { ok: true, value: updates.list(project.id) })
+    }
+    let value: unknown
+    if (req.method === 'POST' && !id) {
+      value = updates.post(project.id, body, { kind: 'automation' })
+    } else if (req.method === 'PATCH' && id) {
+      own(id)
+      value = updates.edit(id, body).after
+    } else if (req.method === 'DELETE' && id) {
+      own(id)
+      value = updates.delete(id)
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} status update`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
   private handlePins(
     req: IncomingMessage,
     res: ServerResponse,
@@ -4092,7 +4212,8 @@ export class AutomationHttpServer {
           decisions: queryFlag(query, 'decisions', false),
           finished: queryFlag(query, 'finished', true),
           people: queryFlag(query, 'people', true),
-          groupBy: groupBy ?? 'status'
+          groupBy: groupBy ?? 'status',
+          statusUpdate: queryFlag(query, 'statusUpdate', false)
         })
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',

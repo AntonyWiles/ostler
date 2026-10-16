@@ -52,6 +52,12 @@ import {
   parseProjectStage
 } from '@shared/project-stages'
 import {
+  DEFAULT_UPDATE_REMINDER,
+  normalizeUpdateReminder,
+  parseUpdateReminder
+} from '@shared/status-updates'
+import { toIsoDate } from '@shared/dates'
+import {
   isClockTime,
   isKeepRemindingMinutes,
   isWeekday,
@@ -551,6 +557,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         project.stage = normalizeProjectStage(project.stage)
       }
     }
+  },
+  {
+    // Status updates (N5.5, N40): every project's reminder to post one
+    // starts off, on Mondays when it is turned on.
+    version: 29,
+    name: 'status-update-reminder',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        project.updateReminder = normalizeUpdateReminder(project.updateReminder)
+      }
+    }
   }
 ]
 
@@ -689,6 +708,7 @@ export class ConfigStore {
         // reads as none rather than breaking the sidebar.
         if (project.areaId && !areaIds.has(project.areaId)) project.areaId = null
         project.stage = normalizeProjectStage(project.stage)
+        project.updateReminder = normalizeUpdateReminder(project.updateReminder)
         try {
           project.icon = normalizeProjectIcon(project.icon)
         } catch {
@@ -923,7 +943,8 @@ export class ConfigStore {
       githubRepository: '',
       areaId: null,
       icon: details.icon ?? null,
-      stage: DEFAULT_PROJECT_STAGE
+      stage: DEFAULT_PROJECT_STAGE,
+      updateReminder: { ...DEFAULT_UPDATE_REMINDER }
     }
 
     this.config.projects.push(newProject)
@@ -1118,6 +1139,16 @@ export class ConfigStore {
     }
     if (updates.stage !== undefined) {
       updates = { ...updates, stage: parseProjectStage(updates.stage) }
+    }
+    if (updates.updateReminder !== undefined) {
+      updates = {
+        ...updates,
+        updateReminder: parseUpdateReminder(
+          updates.updateReminder,
+          normalizeUpdateReminder(project.updateReminder),
+          toIsoDate(new Date())
+        )
+      }
     }
     Object.assign(project, updates)
     this.save()

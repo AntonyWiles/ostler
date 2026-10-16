@@ -7,6 +7,8 @@ import { Card, InlineAlert, ProgressBar, Skeleton } from '../../ui'
 import type { PortfolioSummary } from './portfolio-aggregation'
 import { usePortfolioSummary } from './usePortfolioSummary'
 import { HealthBadge } from './HealthBadge'
+import { StatusUpdateChip } from '../../components/status-updates/StatusUpdateChip'
+import { useLatestStatusUpdates } from '../../components/status-updates/useStatusUpdates'
 import './PortfolioView.css'
 import { t } from '@shared/i18n'
 import { groupProjectsByArea, type ProjectArea } from '@shared/project-areas'
@@ -43,6 +45,7 @@ export function PortfolioCards({
 }) {
   const navigate = useNavigate()
   const features = useFeatures()
+  const latestUpdates = useLatestStatusUpdates()
   const byId = new Map(projects.map((project) => [project.id, project]))
   const grouped = areas.length > 0
   const CardHeading = grouped ? 'h4' : 'h3'
@@ -71,6 +74,10 @@ export function PortfolioCards({
                 </CardHeading>
                 <HealthBadge verdict={health} />
               </div>
+              <StatusUpdateChip
+                latest={latestUpdates[project.projectId] ?? null}
+                reminder={byId.get(project.projectId)?.updateReminder}
+              />
               <ProgressBar
                 label={t('tasks:portfolioView.progress', { projectName: project.projectName })}
                 value={project.doneCount}

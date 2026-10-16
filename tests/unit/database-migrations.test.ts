@@ -63,6 +63,7 @@ const EXPECTED_TABLES = [
   'saved_views',
   'search_index',
   'session_transcripts',
+  'status_updates',
   'watch_events',
   'weekly_review_reminders',
   'weekly_reviews'

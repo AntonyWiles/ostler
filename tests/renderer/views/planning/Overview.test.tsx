@@ -88,6 +88,8 @@ describe('Overview', () => {
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings).toEqual([
+      // The project's own status update comes first (N5.5).
+      'Status',
       'Needs you',
       'In progress',
       'Up next',

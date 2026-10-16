@@ -89,6 +89,12 @@ import {
 import { requireAi } from './ai-access'
 import { FriendlyAiError, unusableAnswer } from './ai-errors'
 import {
+  buildStatusUpdateUserPrompt,
+  NEXUS_AI_STATUS_UPDATE_SYSTEM_PROMPT,
+  type StatusUpdatePromptInput
+} from '@shared/nexus-ai-prompts'
+import { parseStatusDraftAnswer, type StatusUpdateDraft } from '@shared/status-updates'
+import {
   buildProjectFileEvidence,
   projectFileBudgetChars,
   type ProjectFileEvidence,
@@ -756,6 +762,44 @@ export class AIPlanningService {
       draft: notes.markdown,
       suggestion,
       missingTitles: missingTaskTitles(notes.taskTitles, suggestion)
+    }
+  }
+
+  /**
+   * Draft from activity (N5.5): a suggested health and note for a status
+   * update, from the project's activity since its last update and its
+   * milestones' progress, built in main after the gate. Stores nothing and
+   * posts nothing: the draft fills the dialog for the person to edit.
+   */
+  async draftStatusUpdate(
+    projectId: string,
+    buildInput: () => StatusUpdatePromptInput & { sinceAt: number }
+  ): Promise<StatusUpdateDraft> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    // Built after the gate, so nothing is read for a request that cannot go.
+    const input = buildInput()
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_STATUS_UPDATE_SYSTEM_PROMPT },
+        { role: 'user', content: buildStatusUpdateUserPrompt(input) }
+      ],
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 2048),
+        temperature: 0.3,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    const draft = parseStatusDraftAnswer(response)
+    if (!draft) throw unusableAnswer(t('errors:statusUpdates.emptyDraft'))
+    return {
+      ...draft,
+      changes: input.activity.length + input.omitted,
+      since: input.sinceAt
     }
   }
 

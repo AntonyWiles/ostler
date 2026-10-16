@@ -89,6 +89,7 @@ import { SearchService } from './search-service'
 import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { PinService } from './pin-service'
+import { StatusUpdateService } from './status-update-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
@@ -314,6 +315,8 @@ export class PlanningService {
   readonly views: SavedViewsService
   /** Pins (N5.2a): the sidebar's and each Overview's shortcuts, on the same connection. */
   readonly pins: PinService
+  /** Status updates (N5.5): the person's word on how the project is going, on the same connection. */
+  readonly statusUpdates: StatusUpdateService
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -411,6 +414,12 @@ export class PlanningService {
     this.search = new SearchService(this.db, getProjectIds)
     this.views = new SavedViewsService(this.db, getProjectIds)
     this.pins = new PinService(this.db, getProjectIds, (projectId) => this.changed(projectId))
+    this.statusUpdates = new StatusUpdateService(
+      this.db,
+      getProjectIds,
+      (kind, personId) => this.activity.nameActor(kind, personId, null),
+      (projectId) => this.changed(projectId)
+    )
   }
 
   /** The open database, for the read-only cross-project queries (Home, Inbox). */

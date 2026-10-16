@@ -589,6 +589,18 @@ const api: NexusAPI = {
   deletePin: (pinId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_PIN, pinId),
   restorePin: (pin) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PIN, pin),
   movePin: (pinId, input) => ipcRenderer.invoke(IPC_CHANNELS.MOVE_PIN, pinId, input),
+  listStatusUpdates: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_STATUS_UPDATES, projectId),
+  latestStatusUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.LATEST_STATUS_UPDATES),
+  postStatusUpdate: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.POST_STATUS_UPDATE, projectId, input),
+  editStatusUpdate: (updateId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EDIT_STATUS_UPDATE, updateId, input),
+  deleteStatusUpdate: (updateId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_STATUS_UPDATE, updateId),
+  restoreStatusUpdate: (updateId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_STATUS_UPDATE, updateId),
+  revertStatusUpdate: (updateId, before) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REVERT_STATUS_UPDATE, updateId, before),
+  draftStatusUpdate: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.DRAFT_STATUS_UPDATE, projectId),
   queuePlanningWorkItem: (projectId, workItemId, runChoice) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId, runChoice),
   queuePlanningWorkItems: (projectId, workItemIds) =>

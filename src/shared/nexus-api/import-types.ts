@@ -417,6 +417,8 @@ export interface ShareReportOptions {
   people?: boolean
   /** How the task list is grouped (default status). */
   groupBy?: 'status' | 'milestone'
+  /** The latest status update (N5.5; default false). */
+  statusUpdate?: boolean
 }
 
 export type PrintableView = 'list' | 'overview' | 'timeline'

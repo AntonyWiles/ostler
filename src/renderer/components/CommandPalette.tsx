@@ -20,6 +20,7 @@ import {
   myWorkPath,
   parseAppPath,
   projectPath,
+  statusUpdatePath,
   helpPath,
   searchPath,
   timesheetPath,
@@ -54,6 +55,7 @@ import {
   Plus,
   Printer,
   Replace,
+  Megaphone,
   Search,
   Settings,
   Sparkles,
@@ -308,6 +310,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         keywords: keywordList('navigation:commandPalette.keywords.findReplace'),
         keys: shortcut('find-replace').keys,
         run: go(projectPath(currentProject.id, undefined, { findReplace: '1' }))
+      })
+      list.push({
+        id: 'current:post-update',
+        group: currentProject.name,
+        label: t('navigation:commandPalette.postUpdate'),
+        icon: Megaphone,
+        keywords: keywordList('navigation:commandPalette.keywords.statusUpdate'),
+        run: go(statusUpdatePath(currentProject.id))
       })
       list.push({
         id: 'current:export-calendar-file',

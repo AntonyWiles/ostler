@@ -17,6 +17,8 @@ import { defaultStageName, projectStageName } from '../../components/project-sta
 import { useNexus } from '../../context/NexusContext'
 import type { PortfolioProjectSummary, PortfolioSummary } from '../planning/portfolio-aggregation'
 import './ProjectStageBoard.css'
+import { StatusUpdateChip } from '../../components/status-updates/StatusUpdateChip'
+import { useLatestStatusUpdates } from '../../components/status-updates/useStatusUpdates'
 
 /** Done projects shown before "Show 12 more". */
 export const DONE_VISIBLE = 5
@@ -82,6 +84,7 @@ export function ProjectStageBoard({
 }) {
   const navigate = useNavigate()
   const move = useMoveProjectStage(names)
+  const latestUpdates = useLatestStatusUpdates()
   const [dragOver, setDragOver] = useState<ProjectStage | null>(null)
   const [showAllDone, setShowAllDone] = useState(false)
   const [renaming, setRenaming] = useState<ProjectStage | null>(null)
@@ -148,6 +151,10 @@ export function ProjectStageBoard({
               />
             </span>
           </div>
+          <StatusUpdateChip
+            latest={latestUpdates[project.id] ?? null}
+            reminder={project.updateReminder}
+          />
           {entry && <CardDetails project={project} entry={entry} />}
         </Card>
       </li>

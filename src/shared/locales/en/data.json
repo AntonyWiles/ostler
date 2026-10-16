@@ -289,7 +289,8 @@
     "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week",
     "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address",
     "mustCount": "{{path}} must be a whole number of 0 or more",
-    "ruleInvalid": "{{path}}: {{reason}}"
+    "ruleInvalid": "{{path}}: {{reason}}",
+    "statusUpdateTimeInvalid": "{{path}}.postedAt must be a date and time"
   },
   "calendarFile": {
     "project": "Project: {{name}}",
@@ -323,7 +324,8 @@
     "includePeople": "Include people's names",
     "cancel": "Cancel",
     "chooseWhere": "Choose where…",
-    "exported": "Saved {{projectName}} as a web page"
+    "exported": "Saved {{projectName}} as a web page",
+    "includeStatusUpdate": "Include the latest status update"
   },
   "shareReport": {
     "exported": "Exported {{date}}",
@@ -357,7 +359,9 @@
       "alternatives": "Alternatives considered",
       "consequences": "Consequences"
     },
-    "footer": "Made with {{appName}}."
+    "footer": "Made with {{appName}}.",
+    "statusUpdate": "Status",
+    "statusUpdateBy": "{{name}}, {{date}}"
   },
   "githubImport": {
     "untitledIssue": "Issue {{number}}",

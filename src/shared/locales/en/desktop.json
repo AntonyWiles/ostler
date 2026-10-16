@@ -123,7 +123,9 @@
     "ruleNotice": "Rule “{{name}}” · {{projectName}}",
     "ruleNoticeMessage": "{{message}} · Rule “{{name}}” · {{projectName}}",
     "backupCopyFailed": "Backups could not be copied to {{folder}}",
-    "backupCopyRetry": "The drive or share may be unplugged or offline. {{brand}} tries again at the next backup."
+    "backupCopyRetry": "The drive or share may be unplugged or offline. {{brand}} tries again at the next backup.",
+    "statusUpdateDue": "Time for a status update · {{projectName}}",
+    "statusUpdateBody": "Say how the project is going: On track, At risk or Off track."
   },
   "reminderService": {
     "openInboxSeeThem": "Open the Inbox to see them.",

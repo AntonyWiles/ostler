@@ -5,6 +5,7 @@ import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath, settingsPath } from '../../navigation/paths'
 import { OverviewStats } from '../planning/OverviewStats'
 import { OverviewShortcuts } from '../../pins/OverviewShortcuts'
+import { StatusUpdateSection } from '../../components/status-updates/StatusUpdateSection'
 import { OverviewWork } from '../planning/OverviewWork'
 import { MilestonesGlance } from '../planning/MilestonesGlance'
 import { RecentActivity } from '../planning/RecentActivity'
@@ -75,6 +76,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   return (
     <div className="overview">
       <OverviewShortcuts project={project} />
+      <StatusUpdateSection project={project} />
       <OverviewStats ws={ws} />
       {!features.hasFolder && (
         <InlineAlert

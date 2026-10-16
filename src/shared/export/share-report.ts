@@ -5,8 +5,10 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemStatus,
   ReportKeyNumbers,
-  ShareReportOptions
+  ShareReportOptions,
+  StatusUpdate
 } from '../nexus-api'
+import { statusUpdateHealthLabel } from '../status-updates'
 import { BRAND } from '../brand'
 import { formatIsoDate } from '../dates'
 import { formatDate, formatNumber } from '../format'
@@ -28,7 +30,10 @@ import { currentLanguage, t } from '../i18n'
 /** The page's Content Security Policy: nothing but its own inline styles and data images. */
 export const SHARE_REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
-export type ResolvedShareReportOptions = Required<ShareReportOptions>
+/** Every option resolved; the status update (N5.5) is there only when it is on. */
+export type ResolvedShareReportOptions = Required<Omit<ShareReportOptions, 'statusUpdate'>> & {
+  statusUpdate?: true
+}
 
 /** The options as asked, made safe: anything unknown falls back to its default. */
 export function normalizeShareReportOptions(value: unknown): ResolvedShareReportOptions {
@@ -40,7 +45,8 @@ export function normalizeShareReportOptions(value: unknown): ResolvedShareReport
     decisions: flag('decisions', false),
     finished: flag('finished', true),
     people: flag('people', true),
-    groupBy: raw['groupBy'] === 'milestone' ? 'milestone' : 'status'
+    groupBy: raw['groupBy'] === 'milestone' ? 'milestone' : 'status',
+    ...(flag('statusUpdate', false) ? { statusUpdate: true as const } : {})
   }
 }
 
@@ -50,6 +56,8 @@ export interface ShareReportInput {
   tasks: readonly PlanningWorkItem[]
   milestones: readonly PlanningMilestone[]
   decisions: readonly PlanningDecision[]
+  /** The latest status update (N5.5), shown when the option asks for it. */
+  statusUpdate?: StatusUpdate | null
   personName: (personId: string) => string | null
   /** The project's column names (R2.4): status headings and cells use them. */
   columns?: PlanningColumnSettings | null
@@ -130,6 +138,22 @@ export function buildShareReport(input: ShareReportInput): string {
       t('data:shareReport.exported', { date: formatDate(input.now, { dateStyle: 'long' }) })
     )}</p></header>`
   )
+  // The person's own word on how it is going (N5.5), first when asked for.
+  if (options.statusUpdate && input.statusUpdate) {
+    const update = input.statusUpdate
+    const posted = formatDate(update.postedAt, { dateStyle: 'long' })
+    parts.push(
+      `<section><h2>${escapeHtml(t('data:shareReport.statusUpdate'))}</h2>` +
+        `<p><strong class="health">${escapeHtml(statusUpdateHealthLabel(update.health))}</strong> ` +
+        `<span class="meta">${escapeHtml(
+          options.people
+            ? t('data:shareReport.statusUpdateBy', { name: update.authorName, date: posted })
+            : posted
+        )}</span></p>` +
+        (update.note.trim() ? `<div class="md">${input.renderMarkdown(update.note)}</div>` : '') +
+        `</section>`
+    )
+  }
   parts.push(
     `<section><h2>${escapeHtml(t('data:shareReport.keyNumbers'))}</h2><dl class="numbers">` +
       numbers

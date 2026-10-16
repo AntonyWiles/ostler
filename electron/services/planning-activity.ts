@@ -31,6 +31,7 @@ import { BRAND } from '@shared/brand'
 import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
 import type { PeopleRepository } from './database/people-repository'
 import { t } from '@shared/i18n'
+import type { StatusUpdateHealth } from '@shared/status-updates'
 
 /**
  * What the harness knows about a project's agent runs, so its events can be
@@ -518,9 +519,12 @@ export class PlanningActivity {
       candidates.push(...this.statusCandidates(projectId, workItemId, cursor, limit))
       candidates.push(...this.changeCandidates(projectId, workItemId, cursor, limit))
       candidates.push(...this.harnessCandidates(projectId, workItemId, cursor, limit))
+      if (!workItemId) candidates.push(...this.statusUpdateCandidates(projectId, cursor, limit))
     }
     const page = candidates.sort(newestFirst).slice(0, limit)
-    const titles = this.titles(page.map((candidate) => candidate.workItemId))
+    const titles = this.titles(
+      page.flatMap((candidate) => (candidate.workItemId ? [candidate.workItemId] : []))
+    )
     const imports = this.importBatches(
       page.flatMap((candidate) =>
         candidate.record.kind === 'change' && candidate.record.field === 'created'
@@ -763,6 +767,41 @@ export class PlanningActivity {
           record: { kind: 'agent' as const, action }
         }))
       },
+      cursor,
+      limit
+    )
+  }
+
+  /** Status updates (N5.5) in the project feed, read from the updates themselves. */
+  private statusUpdateCandidates(
+    projectId: string,
+    cursor: { at: number; key: string } | null,
+    limit: number
+  ): Candidate[] {
+    const statement = this.db.prepare(
+      `SELECT id, health, author_kind, author_person_id, posted_at FROM status_updates
+       WHERE project_id = ? AND deleted_at IS NULL AND posted_at <= ?
+       ORDER BY posted_at DESC, id DESC LIMIT ? OFFSET ?`
+    )
+    return this.collect(
+      (beforeAt, offset, count) =>
+        statement.all(projectId, beforeAt, count, offset) as {
+          id: string
+          health: StatusUpdateHealth
+          author_kind: ActorKind
+          author_person_id: string | null
+          posted_at: number
+        }[],
+      (row) => [
+        {
+          key: `u:${row.id}`,
+          at: row.posted_at,
+          workItemId: '',
+          actorKind: row.author_kind,
+          personId: row.author_person_id,
+          record: { kind: 'status-update', health: row.health }
+        }
+      ],
       cursor,
       limit
     )

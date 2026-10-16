@@ -1,4 +1,9 @@
 import type { Result } from './nexus-api/common-types'
+import {
+  MAX_STATUS_UPDATE_NOTE,
+  STATUS_UPDATE_HEALTHS,
+  type StatusUpdateHealth
+} from './status-updates'
 import { isProjectIcon, type ProjectIcon } from './project-icons'
 import {
   MAX_COLUMN_NAME_LENGTH,
@@ -359,7 +364,27 @@ export interface ProjectPackage {
    * Sidebar pins are the person's and never travel. Left out when none.
    */
   pins?: PackagePin[]
+  /**
+   * Status updates (N5.5), oldest first: the project's diary travels with it.
+   * Left out when there are none, and always from templates.
+   */
+  statusUpdates?: PackageStatusUpdate[]
 }
+
+/** A status update in the file: who posted it is a person by ref, or the automation API. */
+export interface PackageStatusUpdate {
+  health: StatusUpdateHealth
+  note: string
+  by: 'person' | 'automation'
+  /** For `person`: the person, when people travel. */
+  personRef?: string | null
+  /** ISO date and time. */
+  postedAt: string
+  editedAt?: string | null
+}
+
+/** At most this many status updates travel; years of weekly updates. */
+const MAX_PACKAGE_STATUS_UPDATES = 5000
 
 /** The pin kinds a project file carries: saved views do not travel, so neither do their pins. */
 export type PackagePinKind = 'task' | 'milestone' | 'decision' | 'library' | 'project-view'
@@ -1209,7 +1234,8 @@ function parsePackage(json: unknown): ProjectPackage {
       'library',
       'taskTemplates',
       'linkIds',
-      'pins'
+      'pins',
+      'statusUpdates'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1388,6 +1414,12 @@ function parsePackage(json: unknown): ProjectPackage {
     decisions: decisions.length,
     library: library.length
   })
+  const statusUpdates = list(root.statusUpdates, 'statusUpdates', MAX_PACKAGE_STATUS_UPDATES).map(
+    (item, i) => parseStatusUpdate(item, `statusUpdates[${i}]`)
+  )
+  statusUpdates.forEach((update, i) =>
+    resolves(update.personRef ?? null, personRefs, `statusUpdates[${i}].personRef`, 'person')
+  )
   const pins = parsePins(root.pins, {
     task: tasks.length,
     milestone: milestones.length,
@@ -1438,7 +1470,29 @@ function parsePackage(json: unknown): ProjectPackage {
     library,
     ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
     ...(linkIds ? { linkIds } : {}),
-    ...(pins.length > 0 ? { pins } : {})
+    ...(pins.length > 0 ? { pins } : {}),
+    ...(statusUpdates.length > 0 ? { statusUpdates } : {})
+  }
+}
+
+/** A status update (N5.5): a health, a note within the limit, who, and when. */
+function parseStatusUpdate(value: unknown, path: string): PackageStatusUpdate {
+  const input = record(value, path)
+  fields(input, path, ['health', 'postedAt'], ['note', 'by', 'personRef', 'editedAt'])
+  const when = (raw: unknown, key: string, required: boolean): string | null => {
+    const written = text(raw, `${path}.${key}`, 40, required)
+    if (!written) return null
+    if (!Number.isFinite(Date.parse(written)))
+      fail(t('data:projectPackage.statusUpdateTimeInvalid', { path }))
+    return written
+  }
+  return {
+    health: oneOf(input.health, [...STATUS_UPDATE_HEALTHS], `${path}.health`, 'on-track'),
+    note: text(input.note, `${path}.note`, MAX_STATUS_UPDATE_NOTE).trim(),
+    by: oneOf(input.by, ['person', 'automation'], `${path}.by`, 'person'),
+    personRef: optionalRef(input.personRef, `${path}.personRef`),
+    postedAt: when(input.postedAt, 'postedAt', true)!,
+    editedAt: when(input.editedAt, 'editedAt', false)
   }
 }
 

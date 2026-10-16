@@ -13,6 +13,7 @@ import { describeRecurrence, type RecurrenceRule } from './recurrence'
 import { taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { currentLanguage, t } from './i18n'
 import { LINK_ROLE_ORDER, linkRoleLabel } from './planning/links'
+import { statusUpdateHealthLabel, type StatusUpdateHealth } from './status-updates'
 
 /** What an agent run did, as the activity feed tells it (P5.2). */
 export type AgentActivityAction =
@@ -37,6 +38,8 @@ export type ActivityRecord =
     }
   | { kind: 'comment'; comment: PlanningComment }
   | { kind: 'agent'; action: AgentActivityAction }
+  /** A status update posted on the project (N5.5). */
+  | { kind: 'status-update'; health: StatusUpdateHealth }
 
 /** Looks names up for the summary; every lookup falls back to something readable. */
 export interface ActivitySummaryContext {
@@ -393,6 +396,11 @@ export function summarizeActivity(record: ActivityRecord, context: ActivitySumma
           })
     case 'change':
       return changeSummary(record, context)
+    case 'status-update':
+      return t('projects:statusUpdates.activity', {
+        who,
+        health: statusUpdateHealthLabel(record.health)
+      })
     case 'comment':
       return record.comment.updatedAt > record.comment.createdAt
         ? t('tasks:activitySummary.commentedEdited', { who })

@@ -715,5 +715,8 @@
     "unreachable": "{{folder}} cannot be reached.",
     "nameTaken": "{{id}} is already in the second place, and {{brand}} did not put it there.",
     "noSecondPlace": "Backups are not copied anywhere else."
+  },
+  "statusUpdates": {
+    "emptyDraft": "{{aiName}}'s answer had no draft in it. Try again, or write the update yourself."
   }
 }

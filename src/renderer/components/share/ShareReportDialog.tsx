@@ -6,7 +6,7 @@ import { readShareReportOptions, writeShareReportOptions } from './share-options
 import '../ExportProjectDialog.css'
 import { t } from '@shared/i18n'
 
-type Flag = 'descriptions' | 'decisions' | 'finished' | 'people'
+type Flag = 'descriptions' | 'decisions' | 'finished' | 'people' | 'statusUpdate'
 
 /**
  * "Share as a web page…" (R4.1, D37): the project as one self-contained
@@ -46,7 +46,7 @@ export function ShareReportDialog({
   const flag = (key: Flag, label: string) => (
     <Checkbox
       label={label}
-      checked={options[key]}
+      checked={options[key] === true}
       onChange={(event) => {
         const checked = event.target.checked
         setOptions((current) => ({ ...current, [key]: checked }))
@@ -92,6 +92,7 @@ export function ShareReportDialog({
         {flag('decisions', t('data:shareReportDialog.includeDecisions'))}
         {flag('finished', t('data:shareReportDialog.includeFinished'))}
         {flag('people', t('data:shareReportDialog.includePeople'))}
+        {flag('statusUpdate', t('data:shareReportDialog.includeStatusUpdate'))}
         {error && (
           <p className="ui-field__error" role="alert">
             {error}

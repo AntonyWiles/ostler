@@ -390,9 +390,11 @@ export function ActivityList({
           )
         }
         const entry = item.entry
-        const context = onOpenTask ? (
-          <TaskName entry={entry} onOpenTask={onOpenTask} canOpenTask={canOpenTask} />
-        ) : null
+        // A status update (N5.5) is the project's, not a task's: no task name.
+        const context =
+          onOpenTask && entry.workItemId ? (
+            <TaskName entry={entry} onOpenTask={onOpenTask} canOpenTask={canOpenTask} />
+          ) : null
         if (entry.kind === 'comment' && entry.comment && !onOpenTask) {
           return (
             <CommentEntry

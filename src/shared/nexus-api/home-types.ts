@@ -244,6 +244,8 @@ export type InboxItemKind =
   | 'backupCopy'
   /** It is time for the weekly review (N1.5). */
   | 'weeklyReview'
+  /** It is time for a project's status update (N5.5). */
+  | 'statusUpdate'
 
 /**
  * One thing that happened and wants attention. Every source returns this
@@ -352,6 +354,8 @@ export type NavigateRequest =
   | { kind: 'snip'; snip: SnipPreview }
   /** The weekly review (N1.5): its reminder's notification and Inbox entry open it. */
   | { kind: 'weekly-review' }
+  /** A project's status update reminder (N5.5): opens the posting dialog on its Overview. */
+  | { kind: 'status-update'; projectId: string }
   /** A milestone, decision or Library item (N4.4a): links in texts and from outside Nexus. */
   | { kind: 'milestone' | 'decision' | 'library'; projectId: string; id: string }
 

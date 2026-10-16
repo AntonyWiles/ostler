@@ -29,7 +29,7 @@ function sourceKey(source: ActivitySource | undefined): string {
 
 /** What two entries must share to be one action. */
 function groupKey(entry: ActivityEntry): string | null {
-  if (entry.kind === 'comment') return null
+  if (entry.kind === 'comment' || entry.kind === 'status-update') return null
   return [
     entry.kind,
     entry.field ?? '',

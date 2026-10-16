@@ -3,6 +3,7 @@ import type { AgentSetupSetting } from '../workspace-setup'
 import type { EstimateUnit } from './people-types'
 import type { ProjectIcon } from '../project-icons'
 import type { ProjectStage } from '../project-stages'
+import type { UpdateReminder } from '../status-updates'
 
 // ─── Project Types ──────────────────────────────────────────────────────────
 
@@ -60,6 +61,12 @@ export interface WatchedProject {
    * not archiving and not `enabled`. Config migration 28 writes 'active'.
    */
   stage?: ProjectStage
+  /**
+   * The reminder to post a status update (N5.5, N40): off, weekly or
+   * fortnightly, on a weekday. Config migration 29 writes it off; read it
+   * through `normalizeUpdateReminder`.
+   */
+  updateReminder?: UpdateReminder
 }
 
 /** The longest project conventions text a project may hold (D25). */

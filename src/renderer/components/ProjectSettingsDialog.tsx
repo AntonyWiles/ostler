@@ -34,6 +34,8 @@ import type { ProjectIcon } from '@shared/project-icons'
 import { normalizeProjectStage, PROJECT_STAGES, type ProjectStage } from '@shared/project-stages'
 import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
+import { StatusUpdateReminderFields } from './status-updates/StatusUpdateReminderFields'
+import type { UpdateReminder } from '@shared/status-updates'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectTaskTypesManager } from '../task-types/ProjectTaskTypesManager'
@@ -130,6 +132,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
     areaId?: string | null
     icon?: ProjectIcon | null
     stage?: ProjectStage
+    updateReminder?: UpdateReminder
   }) => {
     const result = await window.nexusAPI.updateProject(current.id, updates)
     if (result.ok) done(result.value)
@@ -278,6 +281,10 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
               value: stage,
               label: projectStageName(stage, stageNames.names)
             }))}
+          />
+          <StatusUpdateReminderFields
+            value={current.updateReminder}
+            onChange={(updateReminder) => void saveAppearance({ updateReminder })}
           />
         </Group>
 

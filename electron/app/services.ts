@@ -85,6 +85,9 @@ import { registerWritingHelpHandlers } from '../ipc/writing-help-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { registerPinHandlers } from '../ipc/pin-handlers'
+import { registerStatusUpdateHandlers } from '../ipc/status-update-handlers'
+import { statusUpdateReminderSource } from '../services/status-update-reminder'
+import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
@@ -385,12 +388,15 @@ const INBOX_NOTIFICATION_TYPES: Partial<Record<InboxItemKind, NotificationType>>
   question: 'agent_question',
   review: 'review_waiting',
   blocker: 'blocker',
-  agentLimit: 'info'
+  agentLimit: 'info',
+  // A status update reminder (N5.5) follows the reminders' notification setting.
+  statusUpdate: 'reminder'
 }
 
 /** New questions, reviews and blockers as desktop notifications. Reminders notify as they fire. */
-function notifyNewInboxItems(): void {
-  for (const item of inboxService.refresh()) {
+function notifyNewInboxItems(): number {
+  const arrived = inboxService.refresh()
+  for (const item of arrived) {
     const type = INBOX_NOTIFICATION_TYPES[item.kind]
     if (!type) continue
     if (item.kind === 'question') desktopHooks?.agentQuestionArrived()
@@ -401,9 +407,12 @@ function notifyNewInboxItems(): void {
       item.projectId,
       item.projectId && item.taskId
         ? { kind: 'task', projectId: item.projectId, taskId: item.taskId }
-        : { kind: 'inbox' }
+        : item.kind === 'statusUpdate' && item.projectId
+          ? { kind: 'status-update', projectId: item.projectId }
+          : { kind: 'inbox' }
     )
   }
+  return arrived.length
 }
 
 /** Agent sessions working now, embedded or external: a restart to update would stop them. */
@@ -657,6 +666,13 @@ function runHousekeeping(): void {
       console.error(`Work item housekeeping failed for project ${project.id}:`, error)
     }
   }
+  // A status update reminder's day (N5.5) begins without any write, so the
+  // Inbox is looked at hourly too; only something new reloads Home.
+  try {
+    if (notifyNewInboxItems() > 0) notifyHomeChanged()
+  } catch (error) {
+    console.error('Looking for new Inbox items failed:', error)
+  }
 }
 
 async function stopServices(): Promise<void> {
@@ -886,6 +902,16 @@ function registerHandlers(): void {
 
   registerSearchHandlers({ planningService, getProject })
   registerPinHandlers({ planningService })
+  registerStatusUpdateHandlers({
+    planningService,
+    aiPlanningService,
+    getProject,
+    getProjectIds: () =>
+      configStore
+        .getProjects()
+        .filter((project) => project.enabled)
+        .map((project) => project.id)
+  })
   registerFindReplaceHandlers({ planningService, getProject })
   registerAskNexusHandlers({
     getConfig: () => configStore.get(),
@@ -1400,6 +1426,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     notifyHomeChanged()
   })
   inboxService.registerSource(
+    'statusUpdates',
+    statusUpdateReminderSource(planningService.statusUpdates, () => configStore.getProjects())
+  )
+  inboxService.registerSource(
     'agentLimits',
     agentLimitSource(
       () => configStore.getProjects(),
@@ -1861,6 +1891,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   automationHttpServer.projectStage = {
     // The same save as the board and Project settings (N5.3).
     update: (projectId, stage) => configStore.updateProject(projectId, { stage }).stage ?? stage
+  }
+  automationHttpServer.updateReminder = {
+    // The same save as Project settings (N5.5): main works out `since`.
+    update: (projectId, reminder) =>
+      normalizeUpdateReminder(
+        configStore.updateProject(projectId, { updateReminder: reminder as UpdateReminder })
+          .updateReminder
+      )
   }
   automationHttpServer.daysOff = { service: daysOffService, notify: notifyDaysOffChanged }
   automationHttpServer.calendars = {

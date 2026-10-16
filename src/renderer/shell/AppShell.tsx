@@ -11,6 +11,7 @@ import {
   homePath,
   inboxPath,
   weeklyReviewPath,
+  statusUpdatePath,
   itemPath,
   myWorkPath,
   projectPath,
@@ -186,6 +187,9 @@ function Shell() {
             return
           case 'weekly-review':
             navigate(weeklyReviewPath())
+            return
+          case 'status-update':
+            navigate(statusUpdatePath(request.projectId))
             return
           case 'milestone':
           case 'decision':

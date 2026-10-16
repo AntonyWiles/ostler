@@ -39,6 +39,7 @@ import {
   type PackageLibraryItem,
   type PackageLinkIds,
   type PackagePin,
+  type PackageStatusUpdate,
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
@@ -626,6 +627,23 @@ export class ProjectPackageService {
         })
       )
     }
+    // Status updates (N5.5) keep their health, note, author and times.
+    if (withTimeEntries && pkg.statusUpdates && pkg.statusUpdates.length > 0) {
+      planning.statusUpdates.importUpdates(
+        projectId,
+        pkg.statusUpdates.map((update) => ({
+          health: update.health,
+          note: update.note,
+          authorKind: update.by === 'automation' ? 'automation' : 'human',
+          authorPersonId:
+            update.by === 'person' && update.personRef
+              ? (personIds.get(update.personRef) ?? null)
+              : null,
+          postedAt: Date.parse(update.postedAt),
+          editedAt: update.editedAt ? Date.parse(update.editedAt) : null
+        }))
+      )
+    }
     if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
     return people.created
   }
@@ -981,6 +999,18 @@ export class ProjectPackageService {
             : []
         })
 
+    // Status updates (N5.5), oldest first, with who posted them; a template carries none.
+    const statusUpdates: PackageStatusUpdate[] = template
+      ? []
+      : planning.statusUpdates.stored(projectId).map((update) => ({
+          health: update.health,
+          note: update.note,
+          by: update.authorKind === 'automation' ? 'automation' : 'person',
+          ...(update.authorKind === 'human' ? { personRef: personRef(update.authorPersonId) } : {}),
+          postedAt: new Date(update.postedAt).toISOString(),
+          ...(update.editedAt !== null ? { editedAt: new Date(update.editedAt).toISOString() } : {})
+        }))
+
     const peopleRepository = new PeopleRepository(db)
 
     // The project's own task templates (N2.1), the assignee and field values by
@@ -1174,7 +1204,8 @@ export class ProjectPackageService {
       library,
       ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
       ...(linkIds ? { linkIds } : {}),
-      ...(pins.length > 0 ? { pins } : {})
+      ...(pins.length > 0 ? { pins } : {}),
+      ...(statusUpdates.length > 0 ? { statusUpdates } : {})
     }
     return { pkg, files }
   }
