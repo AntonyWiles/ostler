@@ -150,7 +150,7 @@ describe('billable time over the automation API (N6.4)', () => {
 
     const csv = await call('GET', '/time-report?from=2026-10-01&to=2026-10-31&format=csv')
     expect(csv.headers.get('content-type')).toMatch(/text\/csv/)
-    const lines = (await csv.text()).replace(/^﻿/, '').split('\r\n')
+    const lines = (await csv.text()).replace(String.fromCharCode(0xfeff), '').split('\r\n')
     expect(lines[0]).toBe('Date,Task,Person,Note,Hours,Billable,Amount,Billed')
     expect(lines[1]).toBe('2026-10-02,Design,,Sketches,1.5,yes,90.00,')
     expect(lines[2]).toBe('2026-10-05,Design,,,0.5,no,,')

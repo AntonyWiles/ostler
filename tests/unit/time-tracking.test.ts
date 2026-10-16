@@ -81,6 +81,8 @@ function entry(partial: Partial<TimeEntry> & Pick<TimeEntry, 'startedAt'>): Time
     durationSeconds: 3600,
     note: '',
     source: 'manual',
+    billable: false,
+    billingId: null,
     createdAt: 0,
     updatedAt: 0,
     ...partial
