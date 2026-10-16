@@ -1196,9 +1196,7 @@ describe('migrateNexusDatabase', () => {
     const db = new Database(dbPath)
     try {
       db.pragma('foreign_keys = ON')
-      expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([
-        { title: 'Kept' }
-      ])
+      expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([{ title: 'Kept' }])
       const insert = db.prepare(
         "INSERT INTO planning_time_blocks (id, project_id, work_item_id, day, start_minute, length_minutes, created_at) VALUES (?, 'p1', 't1', ?, ?, 60, 1)"
       )
