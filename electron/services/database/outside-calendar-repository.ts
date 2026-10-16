@@ -1,9 +1,5 @@
 import type Database from 'better-sqlite3'
-import type {
-  CalendarEventRecord,
-  IcsTimeZone,
-  StoredCalendar
-} from '@shared/nexus-api'
+import type { CalendarEventRecord, IcsTimeZone, StoredCalendar } from '@shared/nexus-api'
 
 interface CalendarRow {
   id: string
