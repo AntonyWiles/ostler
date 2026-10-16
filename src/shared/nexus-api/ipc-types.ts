@@ -84,6 +84,7 @@ import type {
   ImportUndoResult,
   PrintRequest,
   MyWeekPrintRequest,
+  TimelineOverviewPrintRequest,
   ProjectExportOptions,
   CalendarExportOptions,
   ShareReportOptions,
@@ -194,6 +195,7 @@ import type {
   HomeChecklistItem,
   AssignedTasksQuery,
   WorkloadTasksQuery,
+  TimelineOverviewProject,
   RescheduleQuery,
   NavigateRequest,
   NeedsYouEntry,
@@ -350,6 +352,7 @@ export const IPC_CHANNELS = {
   EXPORT_TIMELINE_SLIDES: 'nexus:export-timeline-slides',
   PRINT_PROJECT_VIEW: 'nexus:print-project-view',
   PRINT_MY_WEEK: 'nexus:print-my-week',
+  PRINT_TIMELINE_OVERVIEW: 'nexus:print-timeline-overview',
   LINK_PROJECT_FOLDER: 'nexus:link-project-folder',
   UNLINK_PROJECT_FOLDER: 'nexus:unlink-project-folder',
   REMOVE_PROJECT: 'nexus:remove-project',
@@ -551,6 +554,7 @@ export const IPC_CHANNELS = {
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
   GET_ASSIGNED_CHECKLIST_ITEMS: 'nexus:get-assigned-checklist-items',
   GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
+  GET_TIMELINE_OVERVIEW: 'nexus:get-timeline-overview',
   GET_PLAN_MY_DAY: 'nexus:get-plan-my-day',
   ADD_TO_MY_DAY: 'nexus:add-to-my-day',
   MOVE_IN_MY_DAY: 'nexus:move-in-my-day',
@@ -899,6 +903,8 @@ export interface NexusAPI {
   printProjectView(projectId: string, request: PrintRequest): Promise<Result<string | null>>
   /** Prints my week (Home's Today and Upcoming, N3.1b), or saves it as a PDF; the PDF's path, or null. */
   printMyWeek(request: MyWeekPrintRequest): Promise<Result<string | null>>
+  /** Prints the Timeline across projects (N5.4) with every row, or saves it as a PDF; the PDF's path, or null. */
+  printTimelineOverview(request: TimelineOverviewPrintRequest): Promise<Result<string | null>>
   /** Links a folder to a project without one; refused if agent history came from another folder. */
   linkProjectFolder(id: string, path: string): Promise<Result<RendererProject>>
   /** Unlinks the project's folder; refused while agent work is queued, open or in review. */
@@ -1476,6 +1482,8 @@ export interface NexusAPI {
   ): Promise<Result<HomeChecklistItem[]>>
   /** Workload (R3.2): every unfinished task that can count in the weeks shown, in one call. */
   getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
+  /** The Timeline across projects (N5.4): every enabled project's milestones and date span, in one call. */
+  getTimelineOverview(): Promise<Result<TimelineOverviewProject[]>>
   /** Plan my day (N1.4): today's list, what was left from the last list, and what to pick from. */
   getPlanMyDay(today: string): Promise<Result<PlanMyDayCandidates>>
   /** Adds a task to a day's My day; a hidden task is brought back first, and the result says so. */

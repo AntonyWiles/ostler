@@ -3,7 +3,7 @@ import './ui/theme/bootstrap'
 import { applyInitialLocale } from './i18n/LocaleProvider'
 import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { parseMyWeekHash, parsePrintHash } from '@shared/print-route'
+import { parseMyWeekHash, parsePrintHash, parseTimelineOverviewHash } from '@shared/print-route'
 import { App } from './App'
 import { lazyNamed } from './lib/lazy-named'
 import './styles/global.css'
@@ -18,10 +18,15 @@ applyInitialLocale()
 // route: the view alone, without the app around it.
 const printRoute = parsePrintHash(window.location.hash.slice(1))
 const myWeekRoute = parseMyWeekHash(window.location.hash.slice(1))
+const timelineOverviewRoute = parseTimelineOverviewHash(window.location.hash.slice(1))
 
 // Only the print window needs the print page, so it loads only there.
 const PrintPage = lazyNamed(() => import('./views/print/PrintPage'), 'PrintPage')
 const MyWeekPrintPage = lazyNamed(() => import('./views/print/MyWeekPrintPage'), 'MyWeekPrintPage')
+const TimelineOverviewPrintPage = lazyNamed(
+  () => import('./views/print/TimelineOverviewPrintPage'),
+  'TimelineOverviewPrintPage'
+)
 
 const root = document.getElementById('root')!
 createRoot(root).render(
@@ -33,6 +38,10 @@ createRoot(root).render(
     ) : myWeekRoute ? (
       <Suspense fallback={null}>
         <MyWeekPrintPage route={myWeekRoute} />
+      </Suspense>
+    ) : timelineOverviewRoute ? (
+      <Suspense fallback={null}>
+        <TimelineOverviewPrintPage route={timelineOverviewRoute} />
       </Suspense>
     ) : (
       <App />

@@ -222,6 +222,26 @@ export const GLOBAL_VIEWS = [
     ...lazyView(() => import('../views/weekly-review/WeeklyReviewView'), 'WeeklyReviewView')
   },
   {
+    // The Timeline across projects (N5.4, N39): no sidebar row. Reached from
+    // the command palette and Home's Projects section (D35).
+    id: 'timeline-overview',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.timelineOverview.label')
+    },
+    icon: ChartGantt,
+    order: 46,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:globalViews.timelineOverview.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(
+      () => import('../views/timeline-overview/TimelineOverviewView'),
+      'TimelineOverviewView'
+    )
+  },
+  {
     // A sidebar entry that opens a project's Agents view; it has no page of
     // its own.
     id: 'agents',

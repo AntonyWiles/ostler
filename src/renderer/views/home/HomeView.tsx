@@ -19,7 +19,13 @@ import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useToday } from '../../hooks/useToday'
 import { usePrintMyWeek } from '../../hooks/usePrintMyWeek'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
-import { myWorkPath, projectPath, taskPath, weeklyReviewPath } from '../../navigation/paths'
+import {
+  myWorkPath,
+  projectPath,
+  taskPath,
+  timelineOverviewPath,
+  weeklyReviewPath
+} from '../../navigation/paths'
 import { relativeTimeText } from '../../ui/date-text'
 import { PortfolioView } from '../planning/PortfolioView'
 import {
@@ -285,7 +291,10 @@ export function HomeView() {
             )}
           </Section>
 
-          <Section title={t('views:homeView.projects')}>
+          <Section
+            title={t('views:homeView.projects')}
+            actions={<Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>}
+          >
             <PortfolioView projects={projects} areas={areas} />
           </Section>
         </>

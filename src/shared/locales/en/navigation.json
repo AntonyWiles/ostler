@@ -39,6 +39,10 @@
     "weeklyReview": {
       "label": "Weekly review",
       "keywords": "review, week, overdue, blocked, stale, someday, tidy, plan"
+    },
+    "timelineOverview": {
+      "label": "Timeline across projects",
+      "keywords": "timeline, gantt, milestones, projects, portfolio, clashes, deadlines, roadmap"
     }
   },
   "views": {

@@ -304,6 +304,24 @@ test.describe('one session on the scale dataset', () => {
     expect(tasks).toBeGreaterThan(0)
   })
 
+  test('opening the Timeline across projects over every project', async () => {
+    test.setTimeout(120_000)
+    // No sidebar row: it opens from Home's Projects section (D35, N5.4).
+    const runs: number[] = []
+    for (let round = 0; round < 3; round += 1) {
+      await window.evaluate(() =>
+        document.querySelector<HTMLElement>('nav a[href="/home"], a[href="/home"]')?.click()
+      )
+      await expect(window.locator('.nexus-home')).toBeVisible()
+      runs.push(
+        await timeClickToMark(window, 'a[href="/timeline"]', PERF_MARKS.timelineOverviewRendered)
+      )
+    }
+    const rows = await window.locator('.timeline-overview__project-row').count()
+    record('timelineOverviewOpen', Math.max(...runs), { rows, runs })
+    expect(rows).toBeGreaterThan(0)
+  })
+
   test('Board with 500 cards: render and drag', async () => {
     test.setTimeout(120_000)
     const boardHref = await projectHref(window, BOARD_PROJECT_NAME)

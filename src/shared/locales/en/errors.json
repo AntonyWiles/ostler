@@ -25,6 +25,7 @@
     "exportTasksCsv": "Export tasks to CSV",
     "savePdf": "Save as PDF",
     "myWeekFile": "My week {{date}}",
+    "timelineOverviewFile": "Timeline across projects",
     "importTemplate": "Import a template",
     "templateProject": "{{brand}} template or project",
     "fileLargerThan50": "That file is larger than 50 MB, the most an import can read",

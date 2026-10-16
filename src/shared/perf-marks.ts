@@ -21,6 +21,8 @@ export const PERF_MARKS = {
   myWorkRendered: 'nexus:my-work-rendered',
   /** Window: Workload (R3.2) has its tasks and has painted. Set on every load. */
   workloadRendered: 'nexus:workload-rendered',
+  /** Window: the Timeline across projects (N5.4) has its projects' milestones and has painted. Set on every load. */
+  timelineOverviewRendered: 'nexus:timeline-overview-rendered',
   /** Window: a search request was sent, after typing settled (detail.key is the query). */
   searchStarted: 'nexus:search-started',
   /** Window: search results for a query are on screen. Set for every query. */

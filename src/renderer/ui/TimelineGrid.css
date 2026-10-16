@@ -225,3 +225,45 @@
     stroke: Highlight;
   }
 }
+
+/* Axis marks (N5.4): a strip under the scale, one button per marked span. */
+.ui-timeline__marks {
+  position: absolute;
+  bottom: 0;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.ui-timeline__mark {
+  position: absolute;
+  top: var(--space-050);
+  bottom: var(--space-050);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 var(--space-100);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.ui-timeline__mark:hover {
+  background: var(--color-surface-sunken);
+}
+
+.ui-timeline__mark:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-timeline__mark-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
