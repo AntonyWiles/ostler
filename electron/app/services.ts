@@ -83,6 +83,7 @@ import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
 import { registerWritingHelpHandlers } from '../ipc/writing-help-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
+import { registerPinHandlers } from '../ipc/pin-handlers'
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, type AgentAttention } from '../services/home-service'
@@ -865,6 +866,7 @@ function registerHandlers(): void {
   })
 
   registerSearchHandlers({ planningService, getProject })
+  registerPinHandlers({ planningService })
   registerFindReplaceHandlers({ planningService, getProject })
   registerAskNexusHandlers({
     getConfig: () => configStore.get(),
