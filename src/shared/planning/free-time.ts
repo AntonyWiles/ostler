@@ -71,7 +71,8 @@ export function eventStretchOn(event: BusyEvent, date: string): Stretch | null {
   if (compareIsoDates(date, event.startDate) < 0 || compareIsoDates(date, event.endDate) > 0)
     return null
   const start = date === event.startDate ? (minuteOf(event.startTime) ?? 0) : 0
-  const end = date === event.endDate ? (minuteOf(event.endTime) ?? MINUTES_PER_DAY) : MINUTES_PER_DAY
+  const end =
+    date === event.endDate ? (minuteOf(event.endTime) ?? MINUTES_PER_DAY) : MINUTES_PER_DAY
   return end > start ? { start, end } : null
 }
 
