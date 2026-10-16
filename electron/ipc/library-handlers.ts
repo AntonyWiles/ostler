@@ -146,6 +146,18 @@ export function registerLibraryHandlers({
   projectIpc(IPC_CHANNELS.LIBRARY_LIST_ITEM_ATTACHMENTS, (project, itemId: string) =>
     libraryService.listItemAttachments(project.id, itemId)
   )
+  // Mark up a copy (N4.2b): the editor opens the stored bytes and saves a new item.
+  projectIpc(IPC_CHANNELS.LIBRARY_GET_IMAGE, (project, itemId: string) =>
+    libraryService.readImage(project.id, itemId)
+  )
+  mutatingIpc(
+    IPC_CHANNELS.LIBRARY_SAVE_MARKED_UP_COPY,
+    (project, itemId: string, workItemId: unknown, png: unknown) => {
+      if (workItemId !== null && typeof workItemId !== 'string') throw new Error('Name the task')
+      if (!(png instanceof Uint8Array)) throw new Error('Invalid file data')
+      return libraryService.saveMarkedUpCopy(project.id, itemId, workItemId, png)
+    }
+  )
   projectIpc(IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY, (project, selectedItemIds?: string[]) =>
     libraryService.buildLibraryAiContextSummary(project.id, selectedItemIds ?? [])
   )

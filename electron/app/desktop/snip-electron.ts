@@ -1,5 +1,5 @@
 import { join } from 'path'
-import { BrowserWindow, desktopCapturer, screen, type NativeImage } from 'electron'
+import { BrowserWindow, desktopCapturer, nativeImage, screen, type NativeImage } from 'electron'
 import {
   encodeAppearanceArgument,
   encodeLocaleArgument,
@@ -43,6 +43,14 @@ function wrap(image: NativeImage): SnipImage {
  * size, so a display it scaled still crops right. Protected content (DRM
  * video) comes back black: that is Windows, not an error.
  */
+/** A marked-up snip's PNG as a picture (N4.2b); null when Electron cannot read it. */
+export function snipImageFromPng(png: Uint8Array): SnipImage | null {
+  const image = nativeImage.createFromBuffer(
+    Buffer.from(png.buffer, png.byteOffset, png.byteLength)
+  )
+  return image.isEmpty() ? null : wrap(image)
+}
+
 export async function captureDisplays(): Promise<CapturedDisplay[]> {
   const displays = screen.getAllDisplays()
   const width = Math.max(...displays.map((d) => Math.round(d.bounds.width * d.scaleFactor)))

@@ -143,6 +143,13 @@ export {
   Trash2,
   TriangleAlert,
   Undo2,
+  /** Mark up a picture (N4.2b). */
+  MousePointer2,
+  MoveUpRight,
+  Highlighter,
+  Type,
+  Grid3x3,
+  Redo2,
   X,
   Zap,
   Lightbulb,

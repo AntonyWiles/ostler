@@ -4,6 +4,7 @@ import { useWorkItemAttachments } from './useWorkItemAttachments'
 import { IconButton } from '../../ui'
 import { X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { MarkUpCopyButton } from '../../components/markup/MarkUpCopyButton'
 import { t } from '@shared/i18n'
 
 /**
@@ -31,6 +32,7 @@ export function WorkItemAttachedFilesSection({ workItem }: { workItem: PlanningW
               <span className="task-library-list__kind">{KIND_LABEL[item.kind]}</span>
               <span className="task-library-list__title">{item.title}</span>
             </span>
+            <MarkUpCopyButton item={item} workItemId={workItem.id} compact />
             <IconButton
               size="sm"
               icon={X}

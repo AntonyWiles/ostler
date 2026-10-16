@@ -69,6 +69,14 @@
      reads better. One of the two reaches at least 4.58:1 on any colour. */
   --color-on-fill-light: #ffffff;
   --color-on-fill-dark: #000000;
+
+  /* Marks drawn on a picture (N4.2b). They are saved into the picture, so
+     they are the same in every theme; high contrast has its own set. */
+  --annotation-red: #e5262a;
+  --annotation-yellow: #f5c400;
+  --annotation-blue: #1d6fe5;
+  --annotation-green: #1f9d48;
+  --annotation-black: #111111;
 }
 
 /* ─── Density ────────────────────────────────────────────────────────────── */
@@ -276,6 +284,13 @@
     --shadow-sm: none;
     --shadow-md: none;
     --shadow-lg: none;
+
+    /* Marks on a picture: the purest colours, as far apart as they go. */
+    --annotation-red: #ff0000;
+    --annotation-yellow: #ffff00;
+    --annotation-blue: #0000ff;
+    --annotation-green: #00ff00;
+    --annotation-black: #000000;
   }
 }
 

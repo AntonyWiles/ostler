@@ -80,4 +80,14 @@ export function registerSnipHandlers(
   handleIpc(IPC_CHANNELS.SNIP_DISCARD, (_event, snipId: unknown) => {
     if (typeof snipId === 'string') snip.discard(snipId)
   })
+  // Mark up (N4.2b): the waiting snip goes to the editor and comes back marked up.
+  handleIpc(IPC_CHANNELS.SNIP_GET_FULL_PICTURE, (_event, snipId: unknown) => {
+    if (typeof snipId !== 'string') throw new Error('Name the snip')
+    return { bytes: snip.picture(snipId), mimeType: 'image/png' }
+  })
+  handleIpc(IPC_CHANNELS.SNIP_REPLACE, (_event, snipId: unknown, png: unknown) => {
+    if (typeof snipId !== 'string') throw new Error('Name the snip')
+    if (!(png instanceof Uint8Array)) throw new Error('A marked-up snip is a PNG')
+    return snip.replace(snipId, png)
+  })
 }

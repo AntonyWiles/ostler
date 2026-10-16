@@ -90,6 +90,7 @@ function setUp() {
     deliver: (preview) => delivered.push(preview),
     save: (projectId, workItemId, fileName, png) =>
       library.saveSnip(projectId, workItemId, fileName, png),
+    imageFromPng: () => null,
     now: () => new Date(2026, 2, 14, 9, 41),
     warn: () => {}
   })
@@ -194,6 +195,7 @@ describe('Snip to task', () => {
       cursorPoint: () => ({ x: 0, y: 0 }),
       deliver: () => {},
       save: async () => null,
+      imageFromPng: () => null,
       now: () => new Date(),
       warn: () => {}
     })

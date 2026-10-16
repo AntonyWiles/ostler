@@ -23,6 +23,7 @@ import {
 import { Archive, ExternalLink, Pencil, Trash2 } from '../../../ui/icons'
 import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { NoteActionsButton } from '../../../components/note-actions/NoteActionsDialog'
+import { MarkUpCopyButton } from '../../../components/markup/MarkUpCopyButton'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
@@ -363,6 +364,7 @@ export function LibraryDetail({
               : t('library:libraryDetail.open')}
           </Button>
         )}
+        {!item.archivedAt && <MarkUpCopyButton item={item} />}
         <Button
           variant="ghost"
           size="sm"

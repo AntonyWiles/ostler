@@ -10,6 +10,7 @@ import {
   type SnipRect,
   type SnipSelection
 } from '@shared/snip'
+import { isPng } from '@shared/markup'
 import { t } from '@shared/i18n'
 
 /**
@@ -65,6 +66,8 @@ export interface SnipDependencies {
   deliver(preview: SnipPreview): void
   /** Stores the picture in the Library and attaches it to the task. */
   save(projectId: string, workItemId: string, fileName: string, png: Uint8Array): Promise<unknown>
+  /** A picture from PNG bytes: a marked-up snip (N4.2b). Null when they are not a picture. */
+  imageFromPng(png: Uint8Array): SnipImage | null
   now(): Date
   warn(message: string): void
 }
@@ -180,6 +183,28 @@ export class SnipController {
           })
         : pending.image
     return { snipId, thumbnail: small.toDataURL(), width, height }
+  }
+
+  /** Mark up (N4.2b): the waiting snip at its full resolution, as PNG bytes. */
+  picture(snipId: string): Uint8Array {
+    return this.requirePending(snipId).image.toPNG()
+  }
+
+  /**
+   * Mark up's **Use this picture**: the marked-up PNG replaces the waiting
+   * snip, keeping its id and when it was taken; the original pixels are let
+   * go, so a blur cannot be undone in what Add saves.
+   */
+  replace(snipId: string, png: Uint8Array): SnipPreview {
+    const pending = this.requirePending(snipId)
+    if (!(png instanceof Uint8Array) || !isPng(png)) throw new Error('A marked-up snip is a PNG')
+    const image = this.deps.imageFromPng(png)
+    const size = image?.getSize()
+    if (!image || !size || size.width <= 0 || size.height <= 0) {
+      throw new Error('A marked-up snip is a PNG')
+    }
+    this.pending = { ...pending, image }
+    return this.preview(snipId)
   }
 
   /** Add: the waiting snip is stored and attached to the task, then let go. */

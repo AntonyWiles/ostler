@@ -7,6 +7,7 @@ import { ATTACHED_BY_LABEL, useWorkItemAttachments } from './useWorkItemAttachme
 import { Badge, Button, IconButton, InlineAlert } from '../../ui'
 import { Paperclip, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { MarkUpCopyButton } from '../../components/markup/MarkUpCopyButton'
 import { t } from '@shared/i18n'
 
 /**
@@ -110,6 +111,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                     {t('tasks:workItemAttachmentsSection.notGivenAgents')}
                   </Badge>
                 )}
+                <MarkUpCopyButton item={attachment.item} workItemId={workItemId} compact />
                 <IconButton
                   size="sm"
                   icon={X}

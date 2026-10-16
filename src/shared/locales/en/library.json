@@ -214,5 +214,94 @@
       "decisions": "Decisions",
       "actions": "Actions"
     }
+  },
+  "markup": {
+    "snipTitle": "Mark up the snip",
+    "copyTitle": "Mark up a copy of {{name}}",
+    "description": "Draw arrows, boxes, highlights and text. Blur hides what is private for good: it is saved into the picture’s pixels.",
+    "markUp": "Mark up",
+    "markUpSnip": "Mark up the snip",
+    "markUpCopy": "Mark up a copy",
+    "markUpCopyOf": "Mark up a copy of {{title}}",
+    "useThisPicture": "Use this picture",
+    "saveCopy": "Save copy",
+    "cancel": "Cancel",
+    "discardTitle": "Discard your marks?",
+    "discardBody": "The picture stays as it was. The marks you made are not kept.",
+    "discard": "Discard marks",
+    "opening": "Opening the picture…",
+    "couldntOpen": "The picture couldn’t be opened: {{error}}",
+    "couldntSave": "The picture couldn’t be saved: {{error}}",
+    "savedCopy": "Marked-up copy saved",
+    "picture": "Picture",
+    "copyName": "{{name}} (marked up)",
+    "copyName_comment": "The Library file name of a marked-up copy, before \".png\".",
+    "tools": "Tools",
+    "colour": "Colour",
+    "colours": {
+      "red": "Red",
+      "yellow": "Yellow",
+      "blue": "Blue",
+      "green": "Green",
+      "black": "Black"
+    },
+    "lineWidth": "Line width",
+    "sizes": {
+      "thin": "Thin",
+      "medium": "Medium",
+      "thick": "Thick"
+    },
+    "undo": "Undo",
+    "redo": "Redo",
+    "deleteMark": "Delete the selected mark",
+    "zoom": "Zoom",
+    "zoomFit": "Fit",
+    "zoomActual": "100%",
+    "stage": "The picture, {{width}} × {{height}}, and its marks",
+    "markText": "Text of the selected mark",
+    "defaultText": "Text",
+    "noMarks": "No marks yet. Pick a tool and drag on the picture, or add one by position.",
+    "markCount_one": "{{count}} mark",
+    "markCount_other": "{{count}} marks",
+    "place": {
+      "topLeft": "top left",
+      "top": "top",
+      "topRight": "top right",
+      "left": "left",
+      "centre": "centre",
+      "right": "right",
+      "bottomLeft": "bottom left",
+      "bottom": "bottom",
+      "bottomRight": "bottom right"
+    },
+    "name": {
+      "arrow": "Arrow, from {{from}} to {{to}}",
+      "box": "Box, at {{at}}",
+      "highlight": "Highlight, at {{at}}",
+      "blur": "Blur, at {{at}}",
+      "text": "Text “{{text}}”, at {{at}}"
+    },
+    "kinds": {
+      "arrow": "Arrow",
+      "box": "Box",
+      "highlight": "Highlight",
+      "text": "Text",
+      "blur": "Blur"
+    },
+    "form": {
+      "title": "Add by position",
+      "hint": "In the picture’s pixels, from its top left corner. The picture is {{width}} × {{height}}.",
+      "kind": "Mark",
+      "left": "Left",
+      "top": "Top",
+      "width": "Width",
+      "height": "Height",
+      "text": "Text",
+      "add": "Add mark",
+      "wholeNumbers": "Type whole numbers of pixels, with a width and height of at least 1.",
+      "outside": "That goes past the picture’s edge. The picture is {{width}} × {{height}}.",
+      "typeText": "Type the text to add.",
+      "blurTooSmall": "A blur needs at least {{size}} × {{size}} pixels."
+    }
   }
 }

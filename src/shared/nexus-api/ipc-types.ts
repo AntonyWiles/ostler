@@ -226,7 +226,8 @@ import type {
 import type { Briefing, BriefingWriteUp } from './briefing-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
 import type { AppCommand, MenuContext } from './desktop-types'
-import type { SnipOverlayPicture, SnipSelection } from '../snip'
+import type { SnipOverlayPicture, SnipPreview, SnipSelection } from '../snip'
+import type { PictureBytes } from '../markup'
 import type {
   AIDecisionApproval,
   AIDecisionDraft,
@@ -806,6 +807,11 @@ export const IPC_CHANNELS = {
   SNIP_CANCEL: 'nexus:snip-cancel',
   SNIP_SAVE: 'nexus:snip-save',
   SNIP_DISCARD: 'nexus:snip-discard',
+  // Mark up a picture (N4.2b)
+  SNIP_GET_FULL_PICTURE: 'nexus:snip-get-full-picture',
+  SNIP_REPLACE: 'nexus:snip-replace',
+  LIBRARY_GET_IMAGE: 'nexus:library-get-image',
+  LIBRARY_SAVE_MARKED_UP_COPY: 'nexus:library-save-marked-up-copy',
 
   // Performance (P9.1)
   APP_FIRST_SCREEN: 'nexus:app-first-screen'
@@ -1968,6 +1974,24 @@ export interface NexusAPI {
   ): Promise<Result<LibraryItem>>
   /** Quick add's Cancel: the waiting snip is dropped, unsaved. */
   discardSnip(snipId: string): Promise<Result<void>>
+  /** Mark up (N4.2b): the waiting snip at its full resolution, as PNG bytes. */
+  getSnipFullPicture(snipId: string): Promise<Result<PictureBytes>>
+  /** Mark up's Use this picture: the marked-up PNG replaces the waiting snip; its new preview. */
+  replaceSnip(snipId: string, png: Uint8Array): Promise<Result<SnipPreview>>
+  /** Mark up a copy (N4.2b): a Library image's stored bytes, for the editor's canvas. */
+  getLibraryImage(projectId: string, itemId: string): Promise<Result<PictureBytes>>
+  /**
+   * Mark up a copy (N4.2b): saves the marked-up PNG as a new Library image with
+   * the original's AI access, attached to the task named (or, from the
+   * Library, to every task the original is attached to). The original is
+   * never changed.
+   */
+  saveMarkedUpCopy(
+    projectId: string,
+    itemId: string,
+    workItemId: string | null,
+    png: Uint8Array
+  ): Promise<Result<LibraryItem>>
 
   // --- Performance (P9.1) ---
   /** The first screen (Home or a project view) has rendered: start-up work that waited may run. */
