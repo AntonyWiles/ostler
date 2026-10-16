@@ -53,6 +53,9 @@ export type PlanningChangeField =
   | 'restored'
   | 'repeat'
   | 'repeated'
+  /** A link to another task added or removed (N2.4); the value is `{ role, id, title }`. */
+  | 'linked'
+  | 'unlinked'
 
 /** Who wrote a comment. Nothing writes `agent` yet: agents cannot comment (P5.2). */
 export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation' | 'rule'

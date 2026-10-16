@@ -29,6 +29,7 @@ import { myDay } from './0022-my-day'
 import { weeklyReviews } from './0023-weekly-reviews'
 import { keepReminding } from './0024-keep-reminding'
 import { checklistDetails } from './0025-checklist-details'
+import { taskLinks } from './0026-task-links'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -59,7 +60,8 @@ export const MIGRATIONS: readonly Migration[] = [
   myDay,
   weeklyReviews,
   keepReminding,
-  checklistDetails
+  checklistDetails,
+  taskLinks
 ]
 
 /** The schema version this build writes. */

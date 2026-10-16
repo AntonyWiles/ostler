@@ -46,6 +46,7 @@ const EXPECTED_TABLES = [
   'planning_rule_runs',
   'planning_rules',
   'planning_status_history',
+  'planning_task_links',
   'planning_task_templates',
   'planning_time_entries',
   'planning_wip_limits',
@@ -974,6 +975,44 @@ describe('migrateNexusDatabase', () => {
         'due_date',
         'assignee_id'
       ])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds task links to a version 25 database (N2.4)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 25))
+
+    const result = await migrate()
+
+    expect(result.from).toBe(25)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_task_links').get()).toEqual({ n: 0 })
+      const columns = (
+        db.prepare('PRAGMA table_info(planning_task_links)').all() as { name: string }[]
+      ).map((column) => column.name)
+      expect(columns).toEqual([
+        'id',
+        'project_id',
+        'from_work_item_id',
+        'to_work_item_id',
+        'kind',
+        'created_at'
+      ])
+      // Deleting a task removes its links: tested through PlanningService.
+      db.pragma('foreign_keys = OFF')
+      const link = db.prepare(
+        `INSERT INTO planning_task_links (id, project_id, from_work_item_id, to_work_item_id, kind, created_at)
+         VALUES (?, 'p', ?, ?, ?, 1)`
+      )
+      link.run('l1', 'a', 'b', 'relates')
+      // One link per pair and kind, whichever way round; never to itself.
+      expect(() => link.run('l2', 'b', 'a', 'relates')).toThrow()
+      expect(() => link.run('l3', 'a', 'a', 'duplicates')).toThrow()
+      expect(() => link.run('l4', 'a', 'b', 'blocks')).toThrow()
+      link.run('l5', 'b', 'a', 'duplicates')
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_task_links').get()).toEqual({ n: 2 })
     } finally {
       db.close()
     }
