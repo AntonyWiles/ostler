@@ -10,6 +10,7 @@ import { clipForModel, perRecordBudget } from '@shared/ai-evidence'
 import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
 import type {
   UpdatePlanningColumnSettingsInput,
+  PlanningChecklistDetailInput,
   AIDecisionApproval,
   AIDraftSource,
   AINextTaskApproval,
@@ -368,6 +369,25 @@ export function registerPlanningHandlers({
     async (_event, workItemId: string, criterionText: string, checked: boolean) => {
       workItemProject(workItemId)
       return planningService.setChecklistItemChecked(workItemId, criterionText, checked, human())
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_DETAILS,
+    async (
+      _event,
+      workItemId: string,
+      criterionText: string,
+      details: PlanningChecklistDetailInput
+    ) => {
+      workItemProject(workItemId)
+      return planningService.setChecklistItemDetails(workItemId, criterionText, details, human())
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.RENAME_PLANNING_CHECKLIST_ITEM,
+    async (_event, workItemId: string, from: string, to: string) => {
+      workItemProject(workItemId)
+      return planningService.renameChecklistItem(workItemId, from, to, human())
     }
   )
   projectIpc(IPC_CHANNELS.GET_PLANNING_LABELS, (project) =>

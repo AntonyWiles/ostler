@@ -363,6 +363,15 @@ const api: NexusAPI = {
       criterionText,
       checked
     ),
+  setPlanningChecklistItemDetails: (workItemId, criterionText, details) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_DETAILS,
+      workItemId,
+      criterionText,
+      details
+    ),
+  renamePlanningChecklistItem: (workItemId, from, to) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RENAME_PLANNING_CHECKLIST_ITEM, workItemId, from, to),
   getPlanningLabels: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_LABELS, projectId),
   setPlanningLabelColor: (projectId, name, color) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_PLANNING_LABEL_COLOR, projectId, name, color),
@@ -427,6 +436,8 @@ const api: NexusAPI = {
   setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
   getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
   getAssignedTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_TASKS, query),
+  getAssignedChecklistItems: (query) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_CHECKLIST_ITEMS, query),
   getWorkloadTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_WORKLOAD_TASKS, query),
   getPlanMyDay: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLAN_MY_DAY, today),
   addToMyDay: (workItemId, placement) =>

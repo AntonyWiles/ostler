@@ -70,10 +70,32 @@ export interface MyDayAddResult {
 /** How many days Upcoming covers, after today (Home and Print my week). */
 export const UPCOMING_DAYS = 7
 
+/**
+ * A dated checklist item as Home and My work list it (N2.2, N17): "item, in
+ * task". Only unticked items of open, shown tasks.
+ */
+export interface HomeChecklistItem {
+  workItemId: string
+  projectId: string
+  projectName: string
+  projectColor: string
+  /** The task's title. */
+  taskTitle: string
+  /** The item's text: its key on the task. */
+  text: string
+  /** `YYYY-MM-DD`. */
+  dueDate: string
+  assigneeId: string | null
+  /** Before today. */
+  overdue: boolean
+}
+
 /** One day of Upcoming. */
 export interface HomeDay {
   date: string
   tasks: HomeTask[]
+  /** Checklist items due that day (N2.2); absent when there are none. */
+  items?: HomeChecklistItem[]
 }
 
 /**
@@ -83,6 +105,11 @@ export interface HomeDay {
  */
 export interface MyWork {
   today: HomeTask[]
+  /**
+   * Checklist items for Today (N2.2): overdue or due today, assigned to Me or
+   * to nobody. Optional only for records built outside the service (tests).
+   */
+  todayItems?: HomeChecklistItem[]
   upcoming: HomeDay[]
   /** Today's My day (N1.4), in the person's order; empty when the day is not planned. */
   myDay: MyDayTask[]
@@ -129,6 +156,15 @@ export interface AssignedTasksQuery {
   query?: string
   filter?: TaskFilter
   /** The renderer's local date, `YYYY-MM-DD`, for relative date filters. */
+  today: string
+}
+
+/** What My work asks for its checklist items (`getAssignedChecklistItems`, N2.2). */
+export interface AssignedChecklistItemsQuery {
+  personId: string
+  /** One project only; null or absent for every enabled project. */
+  projectId?: string | null
+  /** The renderer's local date, `YYYY-MM-DD`: earlier items are overdue. */
   today: string
 }
 

@@ -27,6 +27,7 @@ const EXPECTED_TABLES = [
   'people',
   'planning_blockers',
   'planning_checklist_checks',
+  'planning_checklist_details',
   'planning_column_settings',
   'planning_comments',
   'planning_decisions',
@@ -932,6 +933,47 @@ describe('migrateNexusDatabase', () => {
         last_nudged_at: null,
         stopped_at: null
       })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds checklist item details to a version 24 database (N2.2)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 24))
+    const before = new Database(dbPath)
+    try {
+      before.pragma('foreign_keys = OFF')
+      before
+        .prepare(
+          "INSERT INTO planning_checklist_checks (work_item_id, project_id, criterion_text, checked_at) VALUES ('w', 'p', 'Book', 1)"
+        )
+        .run()
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(24)
+    const db = new Database(dbPath)
+    try {
+      // Existing ticks stay; no item has a date or person yet.
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_checklist_checks').get()).toEqual({
+        n: 1
+      })
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_checklist_details').get()).toEqual({
+        n: 0
+      })
+      const columns = (
+        db.prepare('PRAGMA table_info(planning_checklist_details)').all() as { name: string }[]
+      ).map((column) => column.name)
+      expect(columns).toEqual([
+        'work_item_id',
+        'project_id',
+        'criterion_text',
+        'due_date',
+        'assignee_id'
+      ])
     } finally {
       db.close()
     }

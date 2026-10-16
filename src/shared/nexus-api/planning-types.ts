@@ -98,6 +98,21 @@ export interface PlanningMilestone {
   updatedAt: number
 }
 
+/** A checklist item's due date and person (N2.2, N17), keyed by the item's text. */
+export interface PlanningChecklistDetail {
+  text: string
+  /** `YYYY-MM-DD`, or null. */
+  dueDate: string | null
+  /** A person (`Person.id`), or null. */
+  assigneeId: string | null
+}
+
+/** What `setChecklistItemDetails` changes: a field left out keeps its value, null clears it. */
+export interface PlanningChecklistDetailInput {
+  dueDate?: string | null
+  assigneeId?: string | null
+}
+
 export interface PlanningWorkItem {
   id: string
   projectId: string
@@ -123,6 +138,13 @@ export interface PlanningWorkItem {
    * `setChecklistItemChecked`.
    */
   checkedCriteria: string[]
+  /**
+   * The checklist items that have a due date or a person (N2.2, N17), in list
+   * order, keyed by their text like the ticks. Derived from the details table;
+   * set with `setChecklistItemDetails`. Optional only for records built
+   * outside the database (tests, drafts).
+   */
+  checklistDetails?: PlanningChecklistDetail[]
   origin: PlanningWorkItemOrigin
   /** Set only by the later, explicit human-confirmed harness handoff flow. */
   linkedHarnessTaskId: string | null

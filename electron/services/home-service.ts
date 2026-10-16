@@ -1,6 +1,8 @@
 import type Database from 'better-sqlite3'
 import type {
+  AssignedChecklistItemsQuery,
   AssignedTask,
+  HomeChecklistItem,
   AssignedTasksQuery,
   WorkloadTasksQuery,
   HomeDay,
@@ -19,6 +21,7 @@ import { MY_DAY_HIGH_PRIORITY_LIMIT } from '@shared/planning/my-day'
 import { queryAssignedTasks, queryWorkloadTasks } from './assigned-tasks'
 import { filterable, homeTaskColumns, toHomeTask, type HomeTaskRow } from './home-task-row'
 import { queryLeftOver, queryMyDay } from './my-day-service'
+import { queryChecklistItems } from './home-checklist-items'
 
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
@@ -94,9 +97,23 @@ export class HomeService {
   getMyWork({ today }: { today: string }): MyWork {
     if (!isIsoDate(today)) throw new Error('today must use YYYY-MM-DD')
     const projects = this.enabledProjects()
-    if (projects.length === 0) return { today: [], upcoming: [], myDay: [], leftOver: null }
+    if (projects.length === 0)
+      return { today: [], todayItems: [], upcoming: [], myDay: [], leftOver: null }
+    const { today: todayTasks, upcoming } = this.todayAndUpcoming(projects, today)
+    // Dated checklist items (N2.2), in one query for both lists.
+    const items = queryChecklistItems(this.deps.db, projects, {
+      today,
+      personId: this.deps.getMeId(),
+      through: shiftIsoDate(today, UPCOMING_DAYS),
+      nobodyThroughToday: true
+    })
     return {
-      ...this.todayAndUpcoming(projects, today),
+      today: todayTasks,
+      todayItems: items.filter((item) => item.dueDate <= today),
+      upcoming: withUpcomingItems(
+        upcoming,
+        items.filter((item) => item.dueDate > today)
+      ),
       myDay: queryMyDay(this.deps.db, projects, today),
       leftOver: queryLeftOver(this.deps.db, projects, today)
     }
@@ -212,6 +229,20 @@ export class HomeService {
     return queryAssignedTasks(this.deps.db, this.enabledProjects(), query, this.deps.getMeId())
   }
 
+  /** My work's dated checklist items for one person (N2.2), in one query. */
+  getAssignedChecklistItems(query: AssignedChecklistItemsQuery): HomeChecklistItem[] {
+    if (!isIsoDate(query.today)) throw new Error('today must use YYYY-MM-DD')
+    const projects = this.enabledProjects().filter(
+      (project) => !query.projectId || project.id === query.projectId
+    )
+    return queryChecklistItems(this.deps.db, projects, {
+      today: query.today,
+      personId: query.personId,
+      through: null,
+      nobodyThroughToday: false
+    })
+  }
+
   /** Workload (R3.2): every unfinished task that can count up to `through`, in one query. */
   getWorkloadTasks(query: WorkloadTasksQuery): AssignedTask[] {
     if (!isIsoDate(query.through)) throw new Error('through must use YYYY-MM-DD')
@@ -266,4 +297,16 @@ export class HomeService {
     }
     return entries
   }
+}
+
+/** Upcoming's days with their checklist items (N2.2): a day may hold only items. */
+function withUpcomingItems(days: HomeDay[], items: HomeChecklistItem[]): HomeDay[] {
+  if (items.length === 0) return days
+  const byDate = new Map(days.map((day) => [day.date, { ...day }]))
+  for (const item of items) {
+    const day = byDate.get(item.dueDate) ?? { date: item.dueDate, tasks: [] }
+    day.items = [...(day.items ?? []), item]
+    byDate.set(item.dueDate, day)
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }

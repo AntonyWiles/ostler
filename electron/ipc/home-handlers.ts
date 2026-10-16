@@ -185,6 +185,10 @@ export function registerHomeHandlers({
   handleIpc(IPC_CHANNELS.GET_ASSIGNED_TASKS, async (_event, raw: unknown) =>
     homeService.getAssignedTasks(assignedTasksQuery(raw, getProject))
   )
+  handleIpc(IPC_CHANNELS.GET_ASSIGNED_CHECKLIST_ITEMS, async (_event, raw: unknown) => {
+    const { personId, projectId, today } = assignedTasksQuery(raw, getProject)
+    return homeService.getAssignedChecklistItems({ personId, projectId, today })
+  })
   handleIpc(IPC_CHANNELS.GET_WORKLOAD_TASKS, async (_event, raw: unknown) =>
     homeService.getWorkloadTasks(workloadTasksQuery(raw, getProject))
   )

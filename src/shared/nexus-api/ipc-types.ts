@@ -173,6 +173,8 @@ import type {
   MyDayTask,
   PlanMyDayCandidates,
   AssignedTask,
+  AssignedChecklistItemsQuery,
+  HomeChecklistItem,
   AssignedTasksQuery,
   WorkloadTasksQuery,
   RescheduleQuery,
@@ -232,6 +234,7 @@ import type {
   PlanningIterationFinish,
   UpdatePlanningIterationInput,
   PlanningWorkItem,
+  PlanningChecklistDetailInput,
   PlanningWorkItemMetrics,
   PlanningWorkItemStatus,
   TaskReview,
@@ -461,6 +464,8 @@ export const IPC_CHANNELS = {
   RESTORE_PLANNING_WORK_ITEM: 'nexus:restore-planning-work-item',
   DELETE_PLANNING_WORK_ITEM_FOREVER: 'nexus:delete-planning-work-item-forever',
   SET_PLANNING_CHECKLIST_ITEM_CHECKED: 'nexus:set-planning-checklist-item-checked',
+  SET_PLANNING_CHECKLIST_ITEM_DETAILS: 'nexus:set-planning-checklist-item-details',
+  RENAME_PLANNING_CHECKLIST_ITEM: 'nexus:rename-planning-checklist-item',
   GET_PLANNING_LABELS: 'nexus:get-planning-labels',
   SET_PLANNING_LABEL_COLOR: 'nexus:set-planning-label-color',
   RENAME_PLANNING_LABEL: 'nexus:rename-planning-label',
@@ -500,6 +505,7 @@ export const IPC_CHANNELS = {
   SET_ME: 'nexus:set-me',
   GET_MY_WORK: 'nexus:get-my-work',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
+  GET_ASSIGNED_CHECKLIST_ITEMS: 'nexus:get-assigned-checklist-items',
   GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
   GET_PLAN_MY_DAY: 'nexus:get-plan-my-day',
   ADD_TO_MY_DAY: 'nexus:add-to-my-day',
@@ -1260,6 +1266,18 @@ export interface NexusAPI {
     criterionText: string,
     checked: boolean
   ): Promise<Result<PlanningWorkItem>>
+  /** Sets or clears one checklist item's due date and person (N2.2); a field left out keeps its value. */
+  setPlanningChecklistItemDetails(
+    workItemId: string,
+    criterionText: string,
+    details: PlanningChecklistDetailInput
+  ): Promise<Result<PlanningWorkItem>>
+  /** Renames one checklist item, carrying its tick, due date and person to the new text. */
+  renamePlanningChecklistItem(
+    workItemId: string,
+    from: string,
+    to: string
+  ): Promise<Result<PlanningWorkItem>>
   /** Every label used in the project, with its colour. */
   getPlanningLabels(projectId: string): Promise<Result<PlanningLabel[]>>
   setPlanningLabelColor(
@@ -1352,6 +1370,10 @@ export interface NexusAPI {
   getMyWork(today: string): Promise<Result<MyWork>>
   /** My work (R3.1): every live task assigned to a person, across the enabled projects. */
   getAssignedTasks(query: AssignedTasksQuery): Promise<Result<AssignedTask[]>>
+  /** My work's dated checklist items for the person (N2.2); the query's other fields are ignored. */
+  getAssignedChecklistItems(
+    query: AssignedChecklistItemsQuery
+  ): Promise<Result<HomeChecklistItem[]>>
   /** Workload (R3.2): every unfinished task that can count in the weeks shown, in one call. */
   getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
   /** Plan my day (N1.4): today's list, what was left from the last list, and what to pick from. */

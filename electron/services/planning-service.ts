@@ -35,6 +35,7 @@ import type {
   UpdatePlanningMilestoneInput,
   UpdatePlanningVerificationInput,
   UpdatePlanningWorkItemInput,
+  PlanningChecklistDetailInput,
   ActivityPage,
   ActivityQuery,
   PlanningActor,
@@ -87,6 +88,7 @@ import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'
 import { PlanningGithubLinks } from './planning-github-links'
+import { PlanningChecklistDetails, detailsInOrder } from './planning-checklist-details'
 import { PlanningColumns } from './planning-columns'
 import { PlanningIterations } from './planning-iterations'
 import { PlanningRules } from './planning-rules'
@@ -271,6 +273,8 @@ export class PlanningService {
   readonly time: TimeTracking
   /** GitHub links on tasks (R4.4): stored here, fetched by `GithubLinkService`. */
   readonly githubLinks: PlanningGithubLinks
+  /** Checklist items' dates and people (N2.2), beside the ticks. */
+  private readonly checklistDetails: PlanningChecklistDetails
   /** A project's column names and hidden columns (R2.4), for every surface. */
   readonly columns: PlanningColumns
   /** Iterations (R6.1, D44): sprints and cycles, for every surface. */
@@ -319,6 +323,7 @@ export class PlanningService {
       personExists: (personId) => this.people.get(personId) !== null,
       changed: (projectId) => this.changed(projectId)
     })
+    this.checklistDetails = new PlanningChecklistDetails(this.db)
     this.githubLinks = new PlanningGithubLinks(this.db, (projectId) =>
       this.requireProject(projectId)
     )
@@ -905,6 +910,7 @@ export class PlanningService {
       .all(projectId) as WorkItemRow[]
     const dependencies = this.dependenciesForProject(projectId)
     const checks = this.checksForProject(projectId)
+    const details = this.checklistDetails.forProject(projectId)
     // One query for the whole project's custom field values, never one per task.
     const fieldValues = this.fields.valuesForProject(projectId)
     const githubLinks = this.githubLinks.byWorkItem(projectId)
@@ -921,6 +927,10 @@ export class PlanningService {
         dependencies.get(row.id) ?? [],
         checks.get(row.id) ?? [],
         recurring.has(row.id)
+      ),
+      checklistDetails: detailsInOrder(
+        this.jsonStringList(row.acceptance_criteria),
+        details.get(row.id)
       ),
       fieldValues: fieldValues.get(row.id) ?? {},
       ...withGithubLinks(githubLinks.get(row.id) ?? [])
@@ -1355,6 +1365,20 @@ export class PlanningService {
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     // Ticks belong to texts: a tick whose text left the list goes with it.
     item.checkedCriteria = item.acceptanceCriteria.filter((text) => wasChecked.has(text))
+    // So do an item's date and person (N2.2), and a rename carries them.
+    const detailMoves = [...renamed].filter(
+      ([from, to]) =>
+        from !== to &&
+        current.acceptanceCriteria.includes(from) &&
+        item.acceptanceCriteria.includes(to)
+    )
+    const movedDetails = new Map(
+      (current.checklistDetails ?? []).map((detail) => {
+        const text = renamed.get(detail.text) ?? detail.text
+        return [text, { ...detail, text }]
+      })
+    )
+    item.checklistDetails = detailsInOrder(item.acceptanceCriteria, movedDetails)
     const update = this.db.transaction(() => {
       this.db
         .prepare(
@@ -1390,7 +1414,9 @@ export class PlanningService {
       this.fields.write(item.projectId, item.id, fieldValues)
       if (updates.acceptanceCriteria !== undefined) {
         this.renameChecks(item, current, renamed)
+        this.checklistDetails.rename(item.id, detailMoves)
         this.deleteChecksNotIn(item.id, item.acceptanceCriteria)
+        this.checklistDetails.deleteNotIn(item.id, item.acceptanceCriteria)
       }
       this.activity.recordUpdate(current, item, who, item.updatedAt)
       // Only a real move is history: agent status sync runs often.
@@ -2077,7 +2103,8 @@ export class PlanningService {
 
   /**
    * Renames one checklist item (N2.5) through the normal update, so activity,
-   * search and rules see it, and carries its tick to the new text.
+   * search and rules see it, and carries its tick, due date and person (N2.2)
+   * to the new text, in one transaction.
    */
   renameChecklistItem(
     workItemId: string,
@@ -2100,6 +2127,41 @@ export class PlanningService {
       actor,
       { renamedCriteria: new Map([[from, next]]) }
     )
+  }
+
+  /**
+   * Sets or clears one checklist item's due date and person (N2.2, N17). A
+   * field left out keeps its value; null clears it. Only the item's details
+   * change: never its tick, text or the task's fields.
+   */
+  setChecklistItemDetails(
+    workItemId: string,
+    criterionText: string,
+    input: PlanningChecklistDetailInput,
+    actor: PlanningActor
+  ): PlanningWorkItem {
+    const current = this.requireWorkItem(workItemId)
+    this.requireProject(current.projectId)
+    this.activity.requireActor(actor)
+    if (typeof criterionText !== 'string' || !current.acceptanceCriteria.includes(criterionText)) {
+      throw new Refusal(t('errors:planningService.itemNotTasksChecklist'))
+    }
+    if (!input || typeof input !== 'object')
+      throw new Refusal('Checklist details must be an object')
+    const before = (current.checklistDetails ?? []).find((detail) => detail.text === criterionText)
+    const dueDate =
+      input.dueDate === undefined
+        ? (before?.dueDate ?? null)
+        : this.calendarDate(input.dueDate, 'Checklist item due date')
+    const assigneeId =
+      input.assigneeId === undefined
+        ? (before?.assigneeId ?? null)
+        : this.assigneeId(input.assigneeId)
+    if (dueDate === (before?.dueDate ?? null) && assigneeId === (before?.assigneeId ?? null))
+      return current
+    this.checklistDetails.set(workItemId, current.projectId, criterionText, dueDate, assigneeId)
+    this.changed(current.projectId)
+    return this.requireWorkItem(workItemId)
   }
 
   /** Moves the ticks of renamed checklist items to their new text. */
@@ -2662,6 +2724,10 @@ export class PlanningService {
         dependencies.map((dependency) => dependency.depends_on_id),
         checks.map((check) => check.criterion_text),
         recurring
+      ),
+      checklistDetails: detailsInOrder(
+        this.jsonStringList(row.acceptance_criteria),
+        this.checklistDetails.forWorkItem(id)
       ),
       fieldValues: this.fields.valuesForWorkItem(row.project_id, id),
       ...withGithubLinks(this.githubLinks.listForWorkItem(id))
