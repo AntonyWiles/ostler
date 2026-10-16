@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PlanningRecurrence, PlanningReminder, PlanningWorkItem } from '@shared/nexus-api'
+import {
+  DEFAULT_CONFIG,
+  type PlanningRecurrence,
+  type PlanningReminder,
+  type PlanningWorkItem
+} from '@shared/nexus-api'
 import { isIsoDate, isoWeekday, todayIsoDate } from '@shared/dates'
 import { describeRecurrence, type RecurrenceRule, type RecurrenceUnit } from '@shared/recurrence'
-import { isClockTime, localInstant } from '@shared/reminder-settings'
+import { isClockTime, KEEP_REMINDING_MINUTES, localInstant } from '@shared/reminder-settings'
 import {
   Button,
   Checkbox,
@@ -14,6 +19,7 @@ import {
   Radio,
   RadioGroup,
   Select,
+  Switch,
   TextField,
   useToast
 } from '../../ui'
@@ -41,7 +47,8 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
       window.nexusAPI.getPlanningReminders(item.id)
     ])
     if (repeat.ok) setRecurrence(repeat.value)
-    if (pending.ok) setReminders(pending.value)
+    // A reminder still nudging shows in the drawer's bar, not here (N1.7).
+    if (pending.ok) setReminders(pending.value.filter((reminder) => reminder.deliveredAt === null))
   }
 
   // Again after every save: a new due date re-plans the due reminders.
@@ -119,7 +126,11 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
                 <span className="task-drawer__muted">
                   {reminder.kind === 'due'
                     ? t('tasks:taskRepeatSection.dueDateReminder')
-                    : t('tasks:taskRepeatSection.reminder')}
+                    : reminder.keepReminding
+                      ? t('tasks:taskRepeatSection.keepsRemindingEvery', {
+                          count: reminder.intervalMinutes ?? 0
+                        })
+                      : t('tasks:taskRepeatSection.reminder')}
                 </span>
                 {reminder.kind === 'custom' && (
                   <IconButton
@@ -526,8 +537,24 @@ function ReminderDialog({
 }) {
   const [date, setDate] = useState(item.targetDate ?? todayIsoDate())
   const [time, setTime] = useState('09:00')
+  const [keep, setKeep] = useState(false)
+  // Null until the person picks one: the Settings › Notifications default.
+  const [intervalMinutes, setIntervalMinutes] = useState<number | null>(null)
+  const [defaultInterval, setDefaultInterval] = useState<number>(
+    DEFAULT_CONFIG.notifications.keepRemindingMinutes
+  )
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    void window.nexusAPI.getConfig().then((result) => {
+      if (live && result?.ok) setDefaultInterval(result.value.notifications.keepRemindingMinutes)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
 
   const add = async () => {
     if (!isIsoDate(date) || !isClockTime(time)) {
@@ -535,7 +562,13 @@ function ReminderDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.addPlanningReminder(item.id, localInstant(date, time))
+    const result = await window.nexusAPI.addPlanningReminder(
+      item.id,
+      localInstant(date, time),
+      keep
+        ? { keepReminding: true, intervalMinutes: intervalMinutes ?? defaultInterval }
+        : undefined
+    )
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -576,6 +609,23 @@ function ReminderDialog({
           value={time}
           onChange={(event) => setTime(event.target.value)}
         />
+        <Switch
+          label={t('tasks:taskRepeatSection.keepRemindingMe')}
+          hint={t('tasks:taskRepeatSection.keepRemindingHint')}
+          checked={keep}
+          onChange={(event) => setKeep(event.target.checked)}
+        />
+        {keep && (
+          <Select
+            label={t('tasks:taskRepeatSection.every')}
+            value={String(intervalMinutes ?? defaultInterval)}
+            onChange={(event) => setIntervalMinutes(Number(event.target.value))}
+            options={KEEP_REMINDING_MINUTES.map((minutes) => ({
+              value: String(minutes),
+              label: t('tasks:taskRepeatSection.minutes', { count: minutes })
+            }))}
+          />
+        )}
       </div>
     </Dialog>
   )

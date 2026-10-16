@@ -27,6 +27,8 @@ import {
   Archive,
   Ban,
   Bell,
+  BellOff,
+  Check,
   CheckCheck,
   CircleAlert,
   ClipboardCheck,
@@ -180,9 +182,36 @@ export function InboxView() {
         title:
           until === 'hour'
             ? t('views:inboxView.snoozedHour')
-            : t('views:inboxView.snoozedUntilTomorrow09'),
+            : item.nudging
+              ? t('views:inboxView.snoozedTomorrowSameTime')
+              : t('views:inboxView.snoozedUntilTomorrow09'),
         tone: 'success'
       })
+  }
+
+  /** A reminder that keeps reminding (N1.7): its task done, or it stops. */
+  const finishTask = async (item: InboxEntry) => {
+    if (!item.taskId) return
+    const result = await window.nexusAPI.updatePlanningWorkItem(item.taskId, { status: 'done' })
+    if (!result.ok)
+      toast({ title: t('views:inboxView.couldntMarkDone'), body: result.error, tone: 'danger' })
+    void feed.reload()
+  }
+
+  const stopReminding = async (item: InboxEntry) => {
+    if (!item.taskId) return
+    const result = await window.nexusAPI.stopPlanningReminder(
+      item.taskId,
+      item.key.slice('reminder:'.length)
+    )
+    if (result.ok) toast({ title: t('views:inboxView.stoppedReminding'), tone: 'success' })
+    else
+      toast({
+        title: t('views:inboxView.couldntStopReminding'),
+        body: result.error,
+        tone: 'danger'
+      })
+    void feed.reload()
   }
 
   const items = (list?.items ?? []).filter((item) => show === 'all' || item.readAt === null)
@@ -305,11 +334,29 @@ export function InboxView() {
                             onSelect: () => void snooze(item, 'hour')
                           },
                           {
-                            label: t('views:inboxView.untilTomorrow0900'),
+                            label: item.nudging
+                              ? t('views:inboxView.tomorrowSameTime')
+                              : t('views:inboxView.untilTomorrow0900'),
                             onSelect: () => void snooze(item, 'tomorrow')
                           }
                         ]}
                       />
+                    )}
+                    {item.kind === 'reminder' && item.nudging && (
+                      <>
+                        <IconButton
+                          label={t('views:inboxView.markDone')}
+                          icon={Check}
+                          size="sm"
+                          onClick={() => void finishTask(item)}
+                        />
+                        <IconButton
+                          label={t('views:inboxView.stopReminding')}
+                          icon={BellOff}
+                          size="sm"
+                          onClick={() => void stopReminding(item)}
+                        />
+                      </>
                     )}
                     {item.kind === 'import' && (
                       <IconButton

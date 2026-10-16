@@ -178,6 +178,42 @@ describe('InboxView', () => {
     await waitFor(() => expect(snoozeInboxReminder).toHaveBeenCalledWith('reminder:r1', 'hour'))
   })
 
+  it('offers Snooze, Done and Stop reminding on a reminder that keeps reminding (N1.7)', async () => {
+    const list = inbox(true)
+    list.items[0] = { ...list.items[0], body: 'Keeps reminding · Website', nudging: true }
+    const updatePlanningWorkItem = vi.fn(async () => ({ ok: true as const, value: {} as never }))
+    const stopPlanningReminder = vi.fn(async () => ({ ok: true as const, value: {} as never }))
+    const snoozeInboxReminder = vi.fn(async () => ({ ok: true as const, value: list }))
+    installNexusApi({
+      getInbox: async () => ({ ok: true, value: list }),
+      updatePlanningWorkItem,
+      stopPlanningReminder,
+      snoozeInboxReminder
+    })
+    renderAt(<InboxView />)
+    await screen.findByText('1 unread')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Snooze' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Tomorrow at the same time' }))
+    await waitFor(() => expect(snoozeInboxReminder).toHaveBeenCalledWith('reminder:r1', 'tomorrow'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark the task done' }))
+    await waitFor(() =>
+      expect(updatePlanningWorkItem).toHaveBeenCalledWith('t1', { status: 'done' })
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop reminding' }))
+    await waitFor(() => expect(stopPlanningReminder).toHaveBeenCalledWith('t1', 'r1'))
+  })
+
+  it('offers no Done or Stop reminding on a plain reminder', async () => {
+    installNexusApi({ getInbox: async () => ({ ok: true, value: inbox(true) }) })
+    renderAt(<InboxView />)
+    await screen.findByText('1 unread')
+    expect(screen.queryByRole('button', { name: 'Stop reminding' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mark the task done' })).toBeNull()
+  })
+
   it('teaches when it is empty', async () => {
     installNexusApi({ getInbox: async () => ({ ok: true, value: { items: [], unreadCount: 0 } }) })
     renderAt(<InboxView />)

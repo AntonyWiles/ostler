@@ -54,6 +54,7 @@ import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
 import { TaskActivitySection } from './TaskActivitySection'
 import { TaskRepeatSection } from './TaskRepeatSection'
+import { ReminderNudgeBar } from './ReminderNudgeBar'
 import { TaskTimeSection } from '../../time/TaskTimeSection'
 import { TaskGithubSection } from '../../github/TaskGithubSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
@@ -374,6 +375,7 @@ function DrawerBody({
 
   return (
     <>
+      <ReminderNudgeBar item={item} onDone={() => ws.setEditStatus('done')} />
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
       {ws.saveFailures.length > 0 && (
         <InlineAlert tone="danger">
