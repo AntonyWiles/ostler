@@ -610,7 +610,7 @@ function DrawerBody({
         ) : (
           <div className="task-drawer__markdown">
             {ws.editDescription.trim() ? (
-              <Markdown refreshKey={ws.workItems}>{ws.editDescription}</Markdown>
+              <Markdown refreshKey={ws.workItems} projectId={item.projectId}>{ws.editDescription}</Markdown>
             ) : (
               <p className="task-drawer__muted">{t('tasks:workItemDrawer.noDescriptionYet')}</p>
             )}

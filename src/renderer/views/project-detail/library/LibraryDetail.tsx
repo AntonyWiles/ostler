@@ -153,7 +153,7 @@ export function LibraryDetail({
         )}
         {item.kind !== 'document' && item.body.trim() && (
           <div className="nexus-library-markdown">
-            <Markdown>
+            <Markdown projectId={item.projectId}>
               {item.body.length > PREVIEW_CHARS
                 ? `${item.body.slice(0, PREVIEW_CHARS)}…`
                 : item.body}

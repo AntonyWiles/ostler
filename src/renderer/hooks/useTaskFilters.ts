@@ -12,6 +12,7 @@ import {
   effectiveFilter,
   matchesFilter,
   normalizeTaskFilter,
+  parseTaskFilter,
   type TaskFilter,
   type TaskFilterContext
 } from '@shared/task-filter'
@@ -223,6 +224,30 @@ export function useTaskView<O extends object>(
     next.delete('view')
     setParams(next, { replace: true })
   }, [requested, current.loaded, current.views, params, setParams])
+
+  // Open with a filter named in the address (a live list's "and 12 more",
+  // N4.4c): its filter and search, read as untrusted input, on top of the
+  // default view's options. The default view keeps them, as if typed.
+  const requestedFilter = params.get('filter')
+  useEffect(() => {
+    if (requestedFilter === null || !current.loaded) return
+    let filter: TaskFilter | null = null
+    try {
+      filter = parseTaskFilter(JSON.parse(requestedFilter))
+    } catch {
+      filter = null
+    }
+    const query = (params.get('q') ?? '').slice(0, 200)
+    if (filter) {
+      const chosen = filter
+      change((working) => ({ ...working, filter: chosen, query, hideDone: false }))
+      setState((previous) => ({ ...previous, activeId: null }))
+    }
+    const next = new URLSearchParams(params)
+    next.delete('filter')
+    next.delete('q')
+    setParams(next, { replace: true })
+  }, [requestedFilter, current.loaded, params, setParams])
 
   // The default view keeps its state as it changes, written at once: a
   // write is one row, and nothing is lost when the window closes.

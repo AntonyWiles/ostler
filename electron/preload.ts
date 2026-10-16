@@ -374,6 +374,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_LINKS, workItemId),
   resolveItemLinks: (refs) => ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_ITEM_LINKS, refs),
   getLinkedFrom: (kind, id) => ipcRenderer.invoke(IPC_CHANNELS.GET_LINKED_FROM, kind, id),
+  queryLiveLists: (projectId, blocks) =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUERY_LIVE_LISTS, projectId, blocks),
   getPlanningDescriptionVersions: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_DESCRIPTION_VERSIONS, workItemId),
   restorePlanningDescriptionVersion: (workItemId, versionId) =>

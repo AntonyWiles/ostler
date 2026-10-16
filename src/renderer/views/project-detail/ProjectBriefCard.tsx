@@ -68,7 +68,7 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
         <Card className="overview-brief">
           <h3 className="overview-brief__title">{brief.title}</h3>
           <div className="overview-brief__preview">
-            <Markdown>{preview}</Markdown>
+            <Markdown projectId={projectId}>{preview}</Markdown>
           </div>
           <p className="overview-muted">
             {t('projects:projectBriefCard.revisionUpdated', {

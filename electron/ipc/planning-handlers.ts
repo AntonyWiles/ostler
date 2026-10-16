@@ -71,6 +71,7 @@ import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import { t } from '@shared/i18n'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { validateAgentRunChoice } from '../services/agent-run-model'
+import { queryLiveLists } from '../services/live-lists'
 export interface PlanningHandlerDependencies {
   configStore: ConfigStore
   database: EventDatabase
@@ -516,6 +517,10 @@ export function registerPlanningHandlers({
   )
   handleIpc(IPC_CHANNELS.GET_LINKED_FROM, async (_event, kind: unknown, id: unknown) =>
     planningService.listLinkedFrom(kind, id)
+  )
+  // ─── Live lists in notes (N4.4c) ───
+  projectIpc(IPC_CHANNELS.QUERY_LIVE_LISTS, (project, blocks: unknown) =>
+    queryLiveLists(planningService, project.id, blocks, harnessService.getState(project))
   )
   // ─── Links between tasks (N2.4) ───
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_LINKS, async (_event, workItemId: string) => {

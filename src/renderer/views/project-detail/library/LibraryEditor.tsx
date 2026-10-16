@@ -10,7 +10,8 @@ import { useDismissable } from '../../../hooks/useDismissable'
 import { useItemLinkPicker } from '../../../hooks/useItemLinkPicker'
 import { KIND_LABEL, relativeTime } from './libraryUi'
 import { Button, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
-import { RotateCcw } from '../../../ui/icons'
+import { ListChecks, RotateCcw } from '../../../ui/icons'
+import { LiveListInsertDialog } from './LiveListInsertDialog'
 import { useWritingHelp, WritingHelpLayout } from '../../../components/WritingHelp'
 import { t } from '@shared/i18n'
 
@@ -69,6 +70,7 @@ export function LibraryEditor({
   const [sourceCount, setSourceCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [insertingList, setInsertingList] = useState(false)
   const confirm = useConfirm()
   const baseline = useRef({ title: item?.title ?? '', body: item?.body ?? startingBody })
   const titleRef = useRef<HTMLInputElement>(null)
@@ -175,10 +177,33 @@ export function LibraryEditor({
         return
       }
       baseline.current = { title: result.value.title, body: result.value.body }
+      // Main writes live lists' words lines again (N4.4c): show the saved text.
+      setBody(result.value.body)
       onSaved(result.value)
     } finally {
       setSaving(false)
     }
+  }
+
+  /** Puts a live list's block (N4.4c) at the caret, on lines of its own. */
+  const insertBlock = (block: string) => {
+    const NL = '\n'
+    const BLANK = '\n\n'
+    setInsertingList(false)
+    const at = bodyRef.current?.selectionEnd ?? body.length
+    const before = body.slice(0, at)
+    const after = body.slice(at)
+    const lead = before === '' || before.endsWith(BLANK) ? '' : before.endsWith(NL) ? NL : BLANK
+    const rest = after.startsWith(NL) ? after.slice(1) : after
+    const trail = BLANK
+    const next = before + lead + block + trail + rest
+    setBody(next)
+    setMode('write')
+    const caret = (before + lead + block + trail).length
+    requestAnimationFrame(() => {
+      bodyRef.current?.focus()
+      bodyRef.current?.setSelectionRange(caret, caret)
+    })
   }
 
   const restore = async (revision: number) => {
@@ -234,6 +259,9 @@ export function LibraryEditor({
           onChange={(event) => setTitle(event.target.value)}
         />
         {mode === 'write' && writingHelp.button}
+        <Button variant="ghost" size="sm" icon={ListChecks} onClick={() => setInsertingList(true)}>
+          {t('library:liveList.insert.button')}
+        </Button>
         <SegmentedControl
           label={t('library:libraryEditor.editorMode')}
           size="sm"
@@ -266,7 +294,7 @@ export function LibraryEditor({
         ) : (
           <div className="nexus-library-editor-preview nexus-library-markdown">
             {body.trim() ? (
-              <Markdown>{body}</Markdown>
+              <Markdown projectId={projectId}>{body}</Markdown>
             ) : (
               <span className="nexus-library-muted">
                 {t('library:libraryEditor.nothingPreview')}
@@ -311,6 +339,13 @@ export function LibraryEditor({
           </aside>
         )}
       </div>
+
+      <LiveListInsertDialog
+        open={insertingList}
+        projectId={projectId}
+        onClose={() => setInsertingList(false)}
+        onInsert={insertBlock}
+      />
 
       <footer className="nexus-library-editor-footer">
         <span className="nexus-library-muted">
