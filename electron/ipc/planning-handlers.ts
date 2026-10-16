@@ -19,6 +19,9 @@ import type {
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningIterationInput,
+  CreatePlanningTaskTypeInput,
+  PlanningTaskTypeDeletion,
+  UpdatePlanningTaskTypeInput,
   CreatePlanningRuleInput,
   PlanningRuleDeletion,
   UpdatePlanningRuleInput,
@@ -183,6 +186,30 @@ export function registerPlanningHandlers({
   handleIpc(
     IPC_CHANNELS.RESTORE_PLANNING_ITERATION,
     (_event, deletion: PlanningIterationDeletion) => planningService.iterations.restore(deletion)
+  )
+  // Task types (N2.7a): the service resolves each id and checks its project.
+  projectIpc(IPC_CHANNELS.GET_PLANNING_TASK_TYPES, (project) =>
+    planningService.taskTypes.list(project.id)
+  )
+  projectIpc(
+    IPC_CHANNELS.CREATE_PLANNING_TASK_TYPE,
+    (project, input: CreatePlanningTaskTypeInput) =>
+      planningService.taskTypes.create(project.id, input)
+  )
+  handleIpc(
+    IPC_CHANNELS.UPDATE_PLANNING_TASK_TYPE,
+    (_event, typeId: string, updates: UpdatePlanningTaskTypeInput) =>
+      planningService.taskTypes.update(typeId, updates)
+  )
+  projectIpc(IPC_CHANNELS.REORDER_PLANNING_TASK_TYPES, (project, typeIds: string[]) =>
+    planningService.taskTypes.reorder(project.id, typeIds)
+  )
+  handleIpc(IPC_CHANNELS.DELETE_PLANNING_TASK_TYPE, (_event, typeId: string) =>
+    planningService.taskTypes.delete(typeId)
+  )
+  handleIpc(
+    IPC_CHANNELS.RESTORE_PLANNING_TASK_TYPE,
+    (_event, deletion: PlanningTaskTypeDeletion) => planningService.taskTypes.restore(deletion)
   )
   // Rules (R6.2): the service resolves each id and checks its project.
   projectIpc(IPC_CHANNELS.GET_PLANNING_RULES, (project) => planningService.rules.list(project.id))

@@ -49,6 +49,7 @@ const EXPECTED_TABLES = [
   'planning_status_history',
   'planning_task_links',
   'planning_task_templates',
+  'planning_task_types',
   'planning_time_entries',
   'planning_wip_limits',
   'planning_work_items',
@@ -1074,6 +1075,36 @@ describe('migrateNexusDatabase', () => {
       expect(
         db.prepare('SELECT rule, rotation, next_index FROM planning_recurrences').get()
       ).toEqual({ rule: '{"every":"week","interval":1}', rotation: null, next_index: 0 })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds task types to a version 28 database, leaving tasks with none (N2.7a)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 28))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Kept', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(28)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT title, type_id FROM planning_work_items').all()).toEqual([
+        { title: 'Kept', type_id: null }
+      ])
+      const insert = db.prepare(
+        'INSERT INTO planning_task_types (id, project_id, name, icon, color, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, 1)'
+      )
+      insert.run('y1', 'p1', 'Bug', 'bug', '#ef4444', 0)
+      // Names are unique within a project, whatever their case.
+      expect(() => insert.run('y2', 'p1', 'bug', 'bug', '#ef4444', 1)).toThrow()
+      insert.run('y3', 'p2', 'Bug', 'bug', '#ef4444', 0)
     } finally {
       db.close()
     }

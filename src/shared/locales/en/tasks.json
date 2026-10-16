@@ -1265,7 +1265,9 @@
     "actorDid_comment": "{{who}} is a person or agent; {{change}} is a change phrase such as “added the label urgent”.",
     "tookTaskOutIteration": "{{who}} took the task out of iteration {{quoted}}",
     "addedTaskIteration": "{{who}} put the task in iteration {{quoted}}",
-    "movedTaskIteration": "{{who}} moved the task from iteration {{quoted}} to {{quoted2}}"
+    "movedTaskIteration": "{{who}} moved the task from iteration {{quoted}} to {{quoted2}}",
+    "setType": "{{who}} made the task a {{quoted}}",
+    "clearedType": "{{who}} cleared the task's type"
   },
   "health": {
     "track": "On track",

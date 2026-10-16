@@ -303,6 +303,7 @@
     "deletedMilestone": "a deleted milestone",
     "deletedTask": "a deleted task",
     "deletedIteration": "a deleted iteration",
+    "deletedType": "a deleted type",
     "rule": "Rule “{{name}}”",
     "byRule": "{{summary}} by rule “{{name}}”"
   },
@@ -550,6 +551,17 @@
     "carryOverInvalid": "Say where unfinished tasks go: \"next\" or \"none\".",
     "noNext": "There's no planned iteration after this one. Create one, or move unfinished tasks out of any iteration.",
     "alreadyRestored": "That iteration is already back."
+  },
+  "planningTaskTypes": {
+    "notFound": "Task type not found.",
+    "otherProject": "That task type belongs to another project.",
+    "nameRequired": "A task type needs a name.",
+    "nameTooLong": "A task type's name can be at most {{max}} characters.",
+    "nameTaken": "This project already has a task type called \"{{name}}\".",
+    "tooMany": "A project can have at most {{max}} task types.",
+    "unknownIcon": "Choose one of the task type icons.",
+    "reorderMismatch": "List every one of the project's task types, once each.",
+    "alreadyRestored": "That task type is already back."
   },
   "taskTemplates": {
     "notFound": "Task template not found.",

@@ -46,6 +46,8 @@ export interface ActivitySummaryContext {
   milestoneName(milestoneId: string): string
   /** An iteration's name (R6.1); absent where no iteration can be named. */
   iterationName?(iterationId: string): string
+  /** A task type's name (N2.7a); absent where no type can be named. */
+  typeName?(typeId: string): string
   workItemTitle(workItemId: string): string
   /** The project's column settings (R2.4), for its status words; standard when absent. */
   columns?: PlanningColumnSettings | null
@@ -229,6 +231,12 @@ function changeSummary(
         quoted: name(before),
         quoted2: name(after)
       })
+    }
+    case 'type': {
+      const after = textOrNull(to)
+      if (!after) return t('tasks:activitySummary.clearedType', { who })
+      const name = (id: string) => quoted(context.typeName?.(id) ?? id)
+      return t('tasks:activitySummary.setType', { who, quoted: name(after) })
     }
     case 'labels':
       return listChange(
