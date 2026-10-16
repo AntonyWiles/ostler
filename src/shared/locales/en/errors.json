@@ -285,6 +285,20 @@
     "needsFileName": "Say which file the days come from",
     "nothingToImport": "This calendar file has no all-day events to add as days off"
   },
+  "outsideCalendars": {
+    "notFound": "Calendar not found",
+    "needsName": "A calendar needs a name",
+    "nameTooLong": "A name can be at most {{max}} characters",
+    "badColor": "Choose one of the label colours",
+    "needsFile": "Choose a calendar file first",
+    "noFile": "This calendar came from the automation API, so there is no file to read again. Send its new text instead.",
+    "fileGone": "Nexus couldn't read the calendar file. It may have moved or been deleted: remove the calendar and add the file again.",
+    "notChosen": "Choose the calendar file again with Add a calendar file…",
+    "badRange": "Dates must look like 2026-10-16, with the last not before the first",
+    "rangeTooWide": "Ask for at most {{max}} days of events at a time",
+    "chooseFile": "Add a calendar file",
+    "calendarFile": "Calendar file"
+  },
   "peopleService": {
     "chooseSomeoneElseBefore": "Choose someone else as you before archiving yourself",
     "unarchivePersonFirst": "Unarchive this person first",
