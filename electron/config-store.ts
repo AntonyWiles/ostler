@@ -1,5 +1,6 @@
 import * as fs from 'fs'
 import { normalizeAgentLimits, normalizeModelPrices } from '@shared/agent-run-history'
+import { parseTryCommand } from '@shared/try-it'
 import * as path from 'path'
 import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
@@ -585,6 +586,20 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
           project.autoDispatch.agentsPlanFirst = false
       }
     }
+  },
+  {
+    // Try it (N9.4, N62): no project has a try command until the person sets
+    // one, and nobody has seen its warning yet.
+    version: 31,
+    name: 'try-it',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        if (typeof project.tryCommand !== 'string') project.tryCommand = ''
+        if (typeof project.tryItWarningSeen !== 'boolean') project.tryItWarningSeen = false
+      }
+    }
   }
 ]
 
@@ -959,7 +974,9 @@ export class ConfigStore {
       areaId: null,
       icon: details.icon ?? null,
       stage: DEFAULT_PROJECT_STAGE,
-      updateReminder: { ...DEFAULT_UPDATE_REMINDER }
+      updateReminder: { ...DEFAULT_UPDATE_REMINDER },
+      tryCommand: '',
+      tryItWarningSeen: false
     }
 
     this.config.projects.push(newProject)
@@ -1136,6 +1153,13 @@ export class ConfigStore {
     if (updates.agentSetup !== undefined) {
       // The one validation for workspace setup, whichever surface saves it.
       updates = { ...updates, agentSetup: parseAgentSetup(updates.agentSetup) }
+    }
+    if (updates.tryCommand !== undefined) {
+      // The one check for Try it's command (N9.4): one line, 500 characters.
+      updates = { ...updates, tryCommand: parseTryCommand(updates.tryCommand) }
+    }
+    if (updates.tryItWarningSeen !== undefined && typeof updates.tryItWarningSeen !== 'boolean') {
+      throw new Error("Whether Try it's warning was seen is true or false")
     }
     if (updates.agentLimits !== undefined) {
       updates = { ...updates, agentLimits: normalizeAgentLimits(updates.agentLimits) }

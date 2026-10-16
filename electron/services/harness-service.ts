@@ -58,6 +58,8 @@ import {
   runHistoryCsv
 } from '@shared/agent-run-history'
 import { Refusal } from '@shared/refusal'
+import { t } from '@shared/i18n'
+import { planWorkspaceSetup, runWorkspaceSetup } from './harness/workspace-setup'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
 import type { HarnessAutomationOptions, HarnessTaskAction } from './harness/types'
 import {
@@ -111,6 +113,61 @@ export class HarnessService {
 
   /** Stops a running agent by session id (the built-in agent's process); wired in main. */
   private runStopper: (sessionId: string) => Promise<void> = async () => undefined
+
+  /**
+   * Called before a verdict closes or changes a session's copy (Apply, Send
+   * back, Discard, Stop), with whether it is Apply. Try it (N9.4) stops its
+   * run here, whichever surface gave the verdict, and refuses Apply while its
+   * run's leftover files wait on the person. Wired in main.
+   */
+  private beforeVerdict: (
+    project: WatchedProject,
+    sessionId: string,
+    verdict: 'apply' | 'other'
+  ) => Promise<void> = async () => undefined
+
+  setBeforeVerdict(
+    hook: (project: WatchedProject, sessionId: string, verdict: 'apply' | 'other') => Promise<void>
+  ): void {
+    this.beforeVerdict = hook
+  }
+
+  /** A session as stored, or null: what Try it (N9.4) runs against. */
+  findSession(project: WatchedProject, sessionId: string): HarnessSession | null {
+    const stored = this.ctx.loadState(project.id)?.sessions.find((item) => item.id === sessionId)
+    return stored ? toSession(stored) : null
+  }
+
+  /**
+   * Runs workspace setup in a session's copy unless it already finished
+   * successfully (a setup with nothing to run stays skipped), and records the outcome on the
+   * session's workspace. Try it (N9.4) calls this before its command.
+   */
+  async ensureSessionSetup(
+    project: WatchedProject,
+    sessionId: string,
+    signal: AbortSignal
+  ): Promise<WorkspaceSetupRecord> {
+    const session = this.findSession(project, sessionId)
+    const workspace = session?.workspace
+    if (!workspace || workspace.closed) throw new Refusal(t('errors:tryIt.noCopy'))
+    if (workspace.setup?.status === 'succeeded') return workspace.setup
+    const planned = planWorkspaceSetup(project, workspace.worktreePath)
+    if (!planned.run) return planned.setup
+    const save = (record: WorkspaceSetupRecord) =>
+      this.ctx.mutate(project, (state) => {
+        const stored = state.sessions.find((item) => item.id === sessionId)
+        if (stored?.workspace) stored.workspace.setup = record
+      })
+    save(planned.setup)
+    return runWorkspaceSetup(
+      this.ctx,
+      project,
+      { id: `try-${sessionId}`, worktreePath: workspace.worktreePath, save },
+      planned.run,
+      signal
+    )
+  }
 
   /** Teaches the harness how to stop a running built-in agent, for reviews whose task ended (N9.5a). */
   setRunStopper(stopper: (sessionId: string) => Promise<void>): void {
@@ -525,6 +582,7 @@ export class HarnessService {
     sessionId: string,
     onCurrentVersion = false
   ): Promise<HarnessApplyResult> {
+    await this.beforeVerdict(project, sessionId, 'apply')
     const result = await taskReview.applyTaskWork(
       this.ctx,
       project,
@@ -539,6 +597,7 @@ export class HarnessService {
 
   /** Discard (§3.3): the copy goes, its work is kept for Bring back. */
   async discardTaskWork(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    await this.beforeVerdict(project, sessionId, 'other')
     const session = await taskReview.discardTaskWork(this.ctx, project, sessionId)
     await this.stopReviewsOf(project, sessionId)
     return session
@@ -554,6 +613,7 @@ export class HarnessService {
     /** Line comments (N9.2a), unchecked; absent sends the session's drafts. */
     comments?: unknown
   ): Promise<HarnessSession> {
+    await this.beforeVerdict(project, sessionId, 'other')
     const session = await taskReview.sendBack(
       this.ctx,
       project,
@@ -580,6 +640,7 @@ export class HarnessService {
     if (this.isReviewRun(project, sessionId)) {
       return this.endReview(project, sessionId, { outcome: 'stopped', note: 'Stopped' })
     }
+    await this.beforeVerdict(project, sessionId, 'other')
     const session = await taskReview.stopSession(this.ctx, project, sessionId)
     await this.stopReviewsOf(project, sessionId)
     return session

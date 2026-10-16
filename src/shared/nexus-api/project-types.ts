@@ -67,6 +67,16 @@ export interface WatchedProject {
    * through `normalizeUpdateReminder`.
    */
   updateReminder?: UpdateReminder
+  /**
+   * Try it's command (N9.4, N62), such as `npm run dev`: one line, run in a
+   * finished task's copy when the person clicks Try it. '' is none. Config
+   * migration 31 writes ''. Set in the app only, through `parseTryCommand`:
+   * never by an agent, never through the automation API, and it does not
+   * travel with the project file.
+   */
+  tryCommand?: string
+  /** Whether the person has seen Try it's warning in this project. Config migration 31 writes false. */
+  tryItWarningSeen?: boolean
 }
 
 /** The longest project conventions text a project may hold (D25). */

@@ -747,5 +747,31 @@
     "changedNotInPlan": "Changed but not in the plan",
     "inPlanNotChanged": "In the plan but not changed",
     "filesMatch": "Every changed file was in the plan, and every planned file changed."
+  },
+  "tryIt": {
+    "title": "Try it",
+    "tryIt": "Try it",
+    "tryAgain": "Try again",
+    "stop": "Stop",
+    "noCommandReason": "Set a try command in Project settings › Agents to run this task's work before you apply it.",
+    "runsCommand": "Runs {{command}} in this task's copy, so you can see the change working. Nothing is applied.",
+    "agentSuggests": "The agent suggests:",
+    "useThisCommand": "Use this command",
+    "warningTitle": "Run the agent's code?",
+    "warningBody": "Try it runs {{command}} on the agent's code, with your rights, as running it yourself would. Only try work you are willing to run.",
+    "warningConfirm": "Try it",
+    "output": "Output",
+    "stateSettingUp": "Setting up",
+    "stateRunning": "Running",
+    "stateExited": "Exited with code {{code}}",
+    "stateStopped": "Stopped",
+    "stateFailed": "Could not run",
+    "leftFiles_one": "Try it left {{count}} changed file.",
+    "leftFiles_other": "Try it left {{count}} changed files.",
+    "undoChanges": "Undo those changes",
+    "keepChanges": "Keep them",
+    "closeTitle": "Stop Try it?",
+    "closeBody": "Try it is still running. Closing Review changes stops it.",
+    "closeConfirm": "Stop and close"
   }
 }

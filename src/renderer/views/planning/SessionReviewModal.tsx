@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { CodeWorkspaceRoot } from '../project-detail/types'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
@@ -31,6 +31,8 @@ import { WalkthroughBar } from './WalkthroughBar'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { PlanVsChanges } from './PlanVsChanges'
+import { TryItPanel, useTryItProject } from './TryItPanel'
+import { lazyNamed } from '../../lib/lazy-named'
 import { ATTACHED_BY_LABEL } from './useWorkItemAttachments'
 import { Badge, Button, Dialog, InlineAlert, useConfirm } from '../../ui'
 import { Eye, FileDiff, FolderCode, ScrollText, Signpost } from '../../ui/icons'
@@ -41,6 +43,11 @@ import './AgentsView.css'
 import { t } from '@shared/i18n'
 import { Trans } from '../../i18n/Trans'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
+
+const ProjectSettingsDialog = lazyNamed(
+  () => import('../../components/ProjectSettingsDialog'),
+  'ProjectSettingsDialog'
+)
 
 interface SessionReviewModalProps {
   id: string
@@ -72,6 +79,30 @@ export function SessionReviewModal({
   returnFocusTo
 }: SessionReviewModalProps) {
   const confirm = useConfirm()
+  // Try it (N9.4): the project's command, and whether a run is going.
+  const { project, reload: reloadProject } = useTryItProject(id)
+  // A ref, read when the person closes: always the panel's latest word.
+  const tryRunning = useRef(false)
+  const [settingsWith, setSettingsWith] = useState<string | null>(null)
+  const onTryRunningChange = useCallback((running: boolean) => {
+    tryRunning.current = running
+  }, [])
+  /** Closing Review changes stops a running Try, after asking. */
+  const closeReview = async () => {
+    if (tryRunning.current) {
+      // Ask once the Escape or click that asked to close has finished, or the
+      // question's own dismiss handler would hear that same event.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      const stop = await confirm({
+        title: t('agents:tryIt.closeTitle'),
+        body: t('agents:tryIt.closeBody'),
+        confirmLabel: t('agents:tryIt.closeConfirm')
+      })
+      if (!stop) return
+      await window.nexusAPI.stopTryRun(id, s.id)
+    }
+    onClose()
+  }
   // Line comments (N9.2a): drafts kept with the session until Send back takes them.
   const comments = useReviewDrafts(id, s.id, s.reviewDrafts ?? [])
   const { diff, diffError, nothingChanged, apply, discard } = useTaskReview({
@@ -292,7 +323,7 @@ export function SessionReviewModal({
         </Button>
       )}
       <span className="session-review__spacer" />
-      <Button variant="ghost" onClick={onClose}>
+      <Button variant="ghost" onClick={() => void closeReview()}>
         {t('agents:sessionReviewModal.close')}
       </Button>
       {reviewable && !nothingChanged && (
@@ -333,7 +364,7 @@ export function SessionReviewModal({
       <Dialog
         open
         size="lg"
-        onClose={onClose}
+        onClose={() => void closeReview()}
         returnFocusTo={returnFocusTo}
         title={s.title}
         description={
@@ -586,6 +617,18 @@ export function SessionReviewModal({
 
           {checklist && !checklistBesideDiff && <div className="dialog-section">{checklist}</div>}
 
+          {reviewable && (
+            <TryItPanel
+              projectId={id}
+              sessionId={s.id}
+              tryCommand={project?.tryCommand ?? ''}
+              tryItWarningSeen={project?.tryItWarningSeen === true}
+              suggestion={task?.report?.tryCommand}
+              onUseCommand={setSettingsWith}
+              onRunningChange={onTryRunningChange}
+            />
+          )}
+
           {s.attachmentsGiven && s.attachmentsGiven.length > 0 && (
             <section
               className="dialog-section"
@@ -702,6 +745,16 @@ export function SessionReviewModal({
         <LiveTranscriptModal projectId={id} session={s} onClose={() => setShowTranscript(false)} />
       )}
       {reportOpen && task && <AgentReportModal task={task} onClose={() => setReportOpen(false)} />}
+      {settingsWith !== null && project && (
+        <Suspense fallback={null}>
+          <ProjectSettingsDialog
+            project={project}
+            suggestedTryCommand={settingsWith}
+            onClose={() => setSettingsWith(null)}
+            onChanged={reloadProject}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

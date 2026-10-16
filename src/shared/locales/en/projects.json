@@ -884,5 +884,14 @@
       "fortnightly": "Every two weeks",
       "weekday": "Reminder day"
     }
+  },
+  "tryCommand": {
+    "title": "Try it",
+    "description": "Run a task's work before you apply it.",
+    "label": "Try command",
+    "placeholder": "npm run dev",
+    "hint": "Runs in a task's copy when you click Try it in Review changes. For example npm run dev, npm run preview or npm test.",
+    "save": "Save",
+    "fromAgent": "Suggested by the agent. Save it to use it."
   }
 }

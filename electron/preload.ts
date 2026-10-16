@@ -19,6 +19,7 @@ import type {
   UpdateState,
   LocaleInfo
 } from '@shared/nexus-api'
+import type { TryRun } from '@shared/try-it'
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
   const handler = (_event: Electron.IpcRendererEvent, data: T) => callback(data)
@@ -191,6 +192,17 @@ const api: NexusAPI = {
     ),
   discardHarnessTaskWork: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_TASK_WORK, projectId, sessionId),
+  getTryRun: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_TRY_RUN, projectId, sessionId),
+  startTryRun: (projectId, sessionId, acknowledged) =>
+    ipcRenderer.invoke(IPC_CHANNELS.START_TRY_RUN, projectId, sessionId, acknowledged),
+  stopTryRun: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.STOP_TRY_RUN, projectId, sessionId),
+  undoTryLeftFiles: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_TRY_LEFT_FILES, projectId, sessionId),
+  keepTryLeftFiles: (projectId, sessionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.KEEP_TRY_LEFT_FILES, projectId, sessionId),
+  openTryAddress: (url) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_TRY_ADDRESS, url),
   sendBackHarnessTaskWork: (projectId, sessionId, reason, disposition, runAgainWith) =>
     ipcRenderer.invoke(
       IPC_CHANNELS.HARNESS_SEND_BACK_TASK_WORK,
@@ -964,6 +976,7 @@ const api: NexusAPI = {
     subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback),
   onAskNexusProgress: (callback) =>
     subscribe<AskNexusProgress>(IPC_CHANNELS.ON_ASK_NEXUS_PROGRESS, callback),
+  onTryRunChanged: (callback) => subscribe<TryRun>(IPC_CHANNELS.ON_TRY_RUN_CHANGED, callback),
   onWindowsAccentChanged: (callback) =>
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
   onLocaleChanged: (callback) => subscribe<LocaleInfo>(IPC_CHANNELS.ON_LOCALE_CHANGED, callback),

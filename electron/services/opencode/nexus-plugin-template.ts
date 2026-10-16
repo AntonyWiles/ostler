@@ -374,6 +374,9 @@ export default tool({
     )} },
     commentAnswers: { type: "array", items: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["done", "not-done"] }, note: { type: "string" }, path: { type: "string" }, startLine: { type: "number" }, endLine: { type: "number" } }, required: ["id", "status", "note"] }, description: ${JSON.stringify(
       `Optional; an empty list when your task was not sent back with line comments. ${COMMENT_ANSWERS_GUIDANCE}`
+    )} },
+    tryCommand: { type: "string", description: ${JSON.stringify(
+      `Optional; an empty string when there is none. ${REPORT_EXTRAS_GUIDANCE.tryCommand}`
     )} }${REVIEWER_RUNS_AVAILABLE ? FINDINGS_ARG : ''}
   },
   async execute(args) {
@@ -385,7 +388,7 @@ export default tool({
       const res = await fetch("http://127.0.0.1:" + bridgePort + "/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + bridgeSecret },
-        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough, commentAnswers: args.commentAnswers${REVIEWER_RUNS_AVAILABLE ? ', findings: args.findings' : ''} })
+        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough, commentAnswers: args.commentAnswers, tryCommand: args.tryCommand${REVIEWER_RUNS_AVAILABLE ? ', findings: args.findings' : ''} })
       });
       if (!res.ok) return "Error submitting completion report: HTTP " + res.status;
       return "Nexus completion report submitted.";
@@ -513,9 +516,9 @@ Call it even when the outcome is bad: if the task cannot be completed, call
 \`nexus_complete_task\` anyway and put the reason in \`blockers\`. A reported
 failure is a useful result; silence is not.
 
-## Pictures and a walkthrough
+## Pictures, a walkthrough and a try command
 
-Both are optional parts of \`nexus_complete_task\`, shown to the person when
+All three are optional parts of \`nexus_complete_task\`, shown to the person when
 they review your work:
 
 - **pictures**: when your change is something a person can see, take
@@ -525,6 +528,8 @@ they review your work:
 - **walkthrough**: when your change is large, where to start reading: up to
   ${MAX_WALKTHROUGH_STOPS} stops in order, each a changed file, the first and last line in its
   new version, and a note on what those lines do and why.
+- **tryCommand**: one command that lets the person see your change working,
+  such as \`npm run dev\`. Nexus shows it as a suggestion and never runs it.
 
 ## When you are stuck
 

@@ -5,6 +5,7 @@ import type {
 } from './nexus-api/harness-types'
 import { parseCommentAnswers } from './comment-answers'
 import { REVIEWER_RUNS_AVAILABLE } from './reviewer-runs'
+import { parseSuggestedTryCommand } from './try-it'
 
 /**
  * Pictures and a walkthrough in an agent's completion report (N9.1, decision
@@ -117,14 +118,15 @@ export function parseWalkthrough(value: unknown): HarnessWalkthroughStop[] {
 }
 
 /**
- * The extras of a raw report (pictures, a walkthrough, and answers to line
- * comments, N9.2b), as the report fields they become; empty ones are left out.
+ * The extras of a raw report (pictures, a walkthrough, answers to line
+ * comments, N9.2b, and a suggested try command, N9.4), as the report fields they become; empty ones are left out.
  */
 export function parseReportExtras(candidate: Record<string, unknown>): {
   pictureRequests?: HarnessReportPictureRequest[]
   walkthrough?: HarnessWalkthroughStop[]
   commentAnswers?: HarnessCommentAnswer[]
   findingRequests?: unknown[]
+  tryCommand?: string
 } {
   const pictureRequests = parsePictureRequests(candidate.pictures)
   // A reviewer's findings (N9.5a), checked against the diff when the review ends.
@@ -134,11 +136,14 @@ export function parseReportExtras(candidate: Record<string, unknown>): {
       : []
   const walkthrough = parseWalkthrough(candidate.walkthrough)
   const commentAnswers = parseCommentAnswers(candidate.commentAnswers)
+  // A suggestion only (N9.4): shown to the person, never run.
+  const tryCommand = parseSuggestedTryCommand(candidate.tryCommand)
   return {
     ...(pictureRequests.length > 0 ? { pictureRequests } : {}),
     ...(walkthrough.length > 0 ? { walkthrough } : {}),
     ...(commentAnswers.length > 0 ? { commentAnswers } : {}),
-    ...(findingRequests.length > 0 ? { findingRequests } : {})
+    ...(findingRequests.length > 0 ? { findingRequests } : {}),
+    ...(tryCommand ? { tryCommand } : {})
   }
 }
 
@@ -147,5 +152,7 @@ export const REPORT_EXTRAS_GUIDANCE = {
   pictures:
     'pictures (optional): up to 10 screenshots you took of your work, when the change is something a person can see. Each is a path relative to your folder (PNG, JPEG, GIF or WebP, 5 MB at most), as a string or { path, caption } with a caption of up to 200 characters. Save them in the .nexus-pictures folder inside your folder: Nexus keeps that folder out of your changes and copies the pictures out when your report arrives.',
   walkthrough:
-    'walkthrough (optional): for a large change, where to start reading. An ordered list of up to 30 stops, each { path, startLine, endLine, note }: a changed file relative to your folder, the first and last line in its new version, and a note of up to 1000 characters on what those lines do and why.'
+    'walkthrough (optional): for a large change, where to start reading. An ordered list of up to 30 stops, each { path, startLine, endLine, note }: a changed file relative to your folder, the first and last line in its new version, and a note of up to 1000 characters on what those lines do and why.',
+  tryCommand:
+    'tryCommand (optional): one command, up to 500 characters on one line, that lets a person see your change working, such as "npm run dev" or "npm test". Nexus shows it as a suggestion; it never runs it. The person decides whether to save it as the try command of the project.'
 } as const

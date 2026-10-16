@@ -71,6 +71,8 @@ import { appLog } from './logging'
 import { registerCodeWorkspaceHandlers } from '../ipc/code-workspace-handlers'
 import { registerProjectHandlers } from '../ipc/project-handlers'
 import { registerHarnessHandlers } from '../ipc/harness-handlers'
+import { registerTryItHandlers } from '../ipc/try-it-handlers'
+import { TryItService } from '../services/harness/try-it'
 import { registerAiHandlers } from '../ipc/ai-handlers'
 import { registerPlanningHandlers } from '../ipc/planning-handlers'
 import { registerTimeHandlers } from '../ipc/time-handlers'
@@ -180,6 +182,7 @@ let automationHttpServer!: AutomationHttpServer
 let agentEvents!: AgentEventStream
 let runGuidance!: RunGuidanceService
 let taskPlans!: TaskPlansService
+let tryIt!: TryItService
 let planningService!: PlanningService
 let peopleService!: PeopleService
 let daysOffService!: DaysOffService
@@ -728,6 +731,7 @@ async function stopServices(): Promise<void> {
   // Must run before harnessHttpServer/database shut down -- it still needs
   // both to record each stopped session's final state.
   await openCodeRunnerService?.stopAll()
+  await tryIt?.stopAll()
   if (libraryTextPassTimer) clearTimeout(libraryTextPassTimer)
   libraryTextPassTimer = null
   await libraryTextPass?.stop()
@@ -768,6 +772,7 @@ function registerHandlers(): void {
     validateProjectRelativePath
   })
 
+  registerTryItHandlers({ tryIt, getProject, notifyHarnessState })
   registerHarnessHandlers({
     configStore,
     harnessService,
@@ -1608,6 +1613,21 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   fileWatcher = new FileWatcherService()
   gitReader = new GitReaderService()
   harnessService = new HarnessService(dataDir, database)
+  // Try it (N9.4): the person's try command in a finished task's copy. Every
+  // verdict, from the app or the automation API, stops it first.
+  tryIt = new TryItService({
+    getProject,
+    findSession: (project, sessionId) => harnessService.findSession(project, sessionId),
+    ensureSetup: (project, sessionId, signal) =>
+      harnessService.ensureSessionSetup(project, sessionId, signal),
+    markWarningSeen: (projectId) => {
+      configStore.updateProject(projectId, { tryItWarningSeen: true })
+    },
+    notify: (run) => sendToRenderer(IPC_CHANNELS.ON_TRY_RUN_CHANGED, run)
+  })
+  harnessService.setBeforeVerdict((_project, sessionId, verdict) =>
+    tryIt.beforeVerdict(sessionId, verdict)
+  )
   // Every plan version and decision is kept with its task (N9.3b).
   taskPlans = new TaskPlansService(planningService.database)
   harnessService.setPlanListener((source, plan) => taskPlans.record(source, plan))

@@ -12,6 +12,7 @@ import {
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import type { AgentSetupSetting, ResolvedSetup } from '@shared/workspace-setup'
+import { MAX_TRY_COMMAND_LENGTH } from '@shared/try-it'
 import { useFeatures } from '../navigation/features'
 import {
   Button,
@@ -64,13 +65,23 @@ interface ProjectSettingsDialogProps {
   onClose: () => void
   /** Called after every saved change, so lists showing the project refresh. */
   onChanged: () => void
+  /**
+   * An agent's suggested try command (N9.4), filled into Try command for the
+   * person to save. Nothing is saved until they do.
+   */
+  suggestedTryCommand?: string
 }
 
 /**
  * One project's settings: name and colour, the folder, the board's tidy-up, and, while
  * agents are on, how agents run here. Changes save as they are made.
  */
-export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSettingsDialogProps) {
+export function ProjectSettingsDialog({
+  project,
+  onClose,
+  onChanged,
+  suggestedTryCommand
+}: ProjectSettingsDialogProps) {
   const features = useFeatures()
   const { toastUndo } = useToast()
   const stageNames = useProjectStageNames()
@@ -434,6 +445,7 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
             saveAutoRun={(updates) => void saveAutoRun(updates)}
             onSaved={done}
             setError={setError}
+            suggestedTryCommand={suggestedTryCommand}
           />
         )}
       </div>
@@ -464,7 +476,8 @@ function AgentGroup({
   autoRun,
   saveAutoRun,
   onSaved,
-  setError
+  setError,
+  suggestedTryCommand
 }: {
   project: RendererProject
   hasFolder: boolean
@@ -472,6 +485,7 @@ function AgentGroup({
   saveAutoRun: (updates: Partial<ProjectAutoDispatchConfig>) => void
   onSaved: (project: RendererProject) => void
   setError: (error: string | null) => void
+  suggestedTryCommand?: string
 }) {
   // Settings, for the model a project on "Same as Settings" uses and for
   // checking the project's own effort with its provider as Settings does.
@@ -597,6 +611,12 @@ function AgentGroup({
       <ConventionsGroup project={project} onSaved={onSaved} setError={setError} />
 
       <WorkspaceSetupGroup project={project} onSaved={onSaved} setError={setError} />
+      <TryCommandGroup
+        project={project}
+        suggested={suggestedTryCommand}
+        onSaved={onSaved}
+        setError={setError}
+      />
       <LimitsGroup project={project} onSaved={onSaved} setError={setError} />
     </>
   )
@@ -724,6 +744,75 @@ function WorkspaceSetupGroup({
           {t('projects:projectSettingsDialog.setupOffHint')}
         </p>
       )}
+    </Group>
+  )
+}
+
+/**
+ * Try it's command (N9.4): one line the person types or takes from an
+ * agent's suggestion, saved only when they click Save. Empty turns Try it off.
+ */
+function TryCommandGroup({
+  project,
+  suggested,
+  onSaved,
+  setError
+}: {
+  project: RendererProject
+  suggested?: string
+  onSaved: (project: RendererProject) => void
+  setError: (error: string | null) => void
+}) {
+  const saved = project.tryCommand ?? ''
+  const [draft, setDraft] = useState(suggested ?? saved)
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  useEffect(() => {
+    if (suggested === undefined) setDraft(saved)
+  }, [saved, suggested])
+  const changed = draft.trim() !== saved
+  const tooLong = draft.trim().length > MAX_TRY_COMMAND_LENGTH
+
+  const save = async () => {
+    if (!changed || tooLong) return
+    const result = await window.nexusAPI.updateProject(project.id, { tryCommand: draft })
+    if (!result.ok) return setFieldError(result.error)
+    setFieldError(null)
+    setError(null)
+    onSaved(result.value)
+  }
+
+  return (
+    <Group
+      title={t('projects:tryCommand.title')}
+      description={t('projects:tryCommand.description')}
+    >
+      <TextField
+        label={t('projects:tryCommand.label')}
+        value={draft}
+        placeholder={t('projects:tryCommand.placeholder')}
+        hint={
+          suggested !== undefined && draft === suggested && changed
+            ? t('projects:tryCommand.fromAgent')
+            : t('projects:tryCommand.hint')
+        }
+        error={fieldError ?? undefined}
+        maxLength={MAX_TRY_COMMAND_LENGTH}
+        autoFocus={suggested !== undefined}
+        onChange={(event) => setDraft(event.target.value.replace(/[\r\n]+/g, ' '))}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') void save()
+        }}
+      />
+      <div>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!changed || tooLong}
+          onClick={() => void save()}
+        >
+          {t('projects:tryCommand.save')}
+        </Button>
+      </div>
     </Group>
   )
 }

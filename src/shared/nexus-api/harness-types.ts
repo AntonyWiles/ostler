@@ -429,6 +429,11 @@ export interface HarnessTaskReport {
   /** Where to start reading a large change, stop by stop (N9.1). */
   walkthrough?: HarnessWalkthroughStop[]
   /**
+   * The command the agent suggests for Try it (N9.4), one line. Shown beside
+   * Use this command, never run: only a command the person saves runs.
+   */
+  tryCommand?: string
+  /**
    * The pictures as the agent named them, before Nexus copies them out. Only
    * between the report's arrival and the copy: never stored.
    */

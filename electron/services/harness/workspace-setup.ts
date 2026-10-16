@@ -9,6 +9,7 @@ import {
   type ResolvedSetup,
   type SetupInputs
 } from '@shared/workspace-setup'
+import { stripTerminalCodes } from '@shared/try-it'
 import type { HarnessContext } from './context'
 import {
   inheritableEnvironment,
@@ -121,12 +122,18 @@ export function describeProjectSetup(project: WatchedProject): ResolvedSetup {
 
 /** Strips terminal colour codes so a log tail reads as text. */
 function plain(line: string): string {
-  // eslint-disable-next-line no-control-regex
-  return line.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').trimEnd()
+  return stripTerminalCodes(line).trimEnd()
 }
 
-/** Spawns the command through the shell, because a custom command is a string and `.cmd` shims need it. */
-function defaultSpawnShell(command: string, cwd: string, env: NodeJS.ProcessEnv): ChildProcess {
+/**
+ * Spawns the command through the shell, because a custom command is a string
+ * and `.cmd` shims need it. Try it (N9.4) runs its command through this too.
+ */
+export function defaultSpawnShell(
+  command: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv
+): ChildProcess {
   if (process.platform === 'win32') {
     // `/s` plus our own outer quotes keeps the command's inner quotes intact,
     // which Node's default argument quoting would escape for the wrong parser.
@@ -176,6 +183,23 @@ async function checkWorktree(worktreePath: string): Promise<string | null> {
 function programName(command: string): string | null {
   const first = command.trim().split(/\s+/)[0]?.replace(/^"|"$/g, '')
   return first || null
+}
+
+/**
+ * The environment a command Nexus runs in a copy gets: workspace setup, and
+ * Try it (N9.4). The shared non-secret base plus CI=1 so installers never
+ * prompt. The embedded runner's own secrets are never passed: postinstall
+ * scripts run here. Other variables (a registry token, say) are inherited as
+ * Nexus always did.
+ */
+export function workspaceCommandEnvironment(worktreePath: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    ...inheritableEnvironment(),
+    ...slotBaseEnvironment(worktreePath),
+    CI: '1'
+  }
+  for (const key of RUNNER_SECRET_ENV) delete env[key]
+  return env
 }
 
 /** Where setup runs, and where its record is kept: a task's copy (simplify pass §2.1). */
@@ -240,15 +264,7 @@ export async function runWorkspaceSetup(
   }
   if (signal.aborted) return finish({ status: 'cancelled' })
 
-  // The shared non-secret base plus CI=1 so installers never prompt. The
-  // embedded runner's own secrets are never passed: postinstall scripts run here.
-  // Other variables (a registry token, say) are inherited as Nexus always did.
-  const env: NodeJS.ProcessEnv = {
-    ...inheritableEnvironment(),
-    ...slotBaseEnvironment(worktreePath),
-    CI: '1'
-  }
-  for (const key of RUNNER_SECRET_ENV) delete env[key]
+  const env = workspaceCommandEnvironment(worktreePath)
   const child = spawnShell(run.command, worktreePath, env)
   if (!child.pid) {
     return finish({ status: 'failed', failure: `Setup failed: \`${run.command}\` did not start` })

@@ -771,5 +771,19 @@
     "vcardFiles": "Contact cards (vCard)",
     "vcardTooLarge": "That file is larger than 5 MB, the most a contacts import reads",
     "vcardNoCards": "That file holds no contact cards"
+  },
+  "tryIt": {
+    "noCommand": "Set a try command in Project settings › Agents first",
+    "readWarning": "Read Try it's warning first",
+    "notFinished": "Try it runs once the agent has finished",
+    "noCopy": "This task has no copy any more",
+    "alreadyRunning": "Try it is already running for this task",
+    "notRun": "Try it has not run for this task",
+    "stopFirst": "Stop Try it first",
+    "leftFilesBeforeApply_one": "Try it left {{count}} changed file in the task's copy. Undo that change, or keep it, before you apply.",
+    "leftFilesBeforeApply_other": "Try it left {{count}} changed files in the task's copy. Undo those changes, or keep them, before you apply.",
+    "onlyLocalAddresses": "Only addresses on this computer open from Try it's output",
+    "statusUnreadable": "Could not read the copy's status: {{message}}",
+    "setupDidNotFinish": "Setup did not finish"
   }
 }

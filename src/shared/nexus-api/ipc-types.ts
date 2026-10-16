@@ -1,3 +1,4 @@
+import type { TryRun } from '../try-it'
 import type {
   CreatePlanningRuleInput,
   PlanningRule,
@@ -453,6 +454,13 @@ export const IPC_CHANNELS = {
   HARNESS_STOP_SESSION: 'nexus:harness-stop-session',
   HARNESS_APPLY_TASK_WORK: 'nexus:harness-apply-task-work',
   HARNESS_DISCARD_TASK_WORK: 'nexus:harness-discard-task-work',
+  // Try it (N9.4): the person's try command in a finished task's copy.
+  GET_TRY_RUN: 'nexus:get-try-run',
+  START_TRY_RUN: 'nexus:start-try-run',
+  STOP_TRY_RUN: 'nexus:stop-try-run',
+  UNDO_TRY_LEFT_FILES: 'nexus:undo-try-left-files',
+  KEEP_TRY_LEFT_FILES: 'nexus:keep-try-left-files',
+  OPEN_TRY_ADDRESS: 'nexus:open-try-address',
   HARNESS_SEND_BACK_TASK_WORK: 'nexus:harness-send-back-task-work',
   HARNESS_SAVE_REVIEW_DRAFTS: 'nexus:harness-save-review-drafts',
   HARNESS_BRING_BACK_TASK_WORK: 'nexus:harness-bring-back-task-work',
@@ -878,6 +886,7 @@ export const IPC_CHANNELS = {
   ON_NOTIFICATION: 'nexus:on-notification',
   ON_TASK_SPLIT_PROGRESS: 'nexus:on-task-split-progress',
   ON_ASK_NEXUS_PROGRESS: 'nexus:on-ask-nexus-progress',
+  ON_TRY_RUN_CHANGED: 'nexus:on-try-run-changed',
   ON_CODE_COMMAND_OUTPUT: 'nexus:on-code-command-output',
   ON_WINDOWS_ACCENT_CHANGED: 'nexus:on-windows-accent-changed',
   ON_LOCALE_CHANGED: 'nexus:on-locale-changed',
@@ -1216,6 +1225,22 @@ export interface NexusAPI {
   ): Promise<Result<HarnessApplyResult>>
   /** Discard (§3.3): deletes the copy, keeps its work for Bring back. */
   discardHarnessTaskWork(projectId: string, sessionId: string): Promise<Result<HarnessSession>>
+  /** Try it (N9.4): a session's run, or null when it has none. */
+  getTryRun(projectId: string, sessionId: string): Promise<Result<TryRun | null>>
+  /**
+   * Runs the project's try command in a finished task's copy, after its setup
+   * when that has not finished. `acknowledged` says the person accepted the
+   * warning just now; the first run in a project is refused without it.
+   */
+  startTryRun(projectId: string, sessionId: string, acknowledged: boolean): Promise<Result<TryRun>>
+  /** Stops the run and everything still running from the copy. */
+  stopTryRun(projectId: string, sessionId: string): Promise<Result<TryRun | null>>
+  /** Puts back only the files the run changed. */
+  undoTryLeftFiles(projectId: string, sessionId: string): Promise<Result<TryRun>>
+  /** Keeps the files the run changed, and stops listing them. */
+  keepTryLeftFiles(projectId: string, sessionId: string): Promise<Result<TryRun>>
+  /** Opens a local address from Try it's output in the default browser; any other is refused. */
+  openTryAddress(url: string): Promise<Result<void>>
   /** Send back (§3.3): the task returns to its agent with a note, in the same copy. */
   sendBackHarnessTaskWork(
     projectId: string,
@@ -2414,6 +2439,8 @@ export interface NexusAPI {
   onNotification(callback: (notification: NexusNotification) => void): () => void
   onTaskSplitProgress(callback: (job: TaskSplitJob) => void): () => void
   onAskNexusProgress(callback: (progress: AskNexusProgress) => void): () => void
+  /** A Try it run changed: its state, output or leftover files (N9.4). */
+  onTryRunChanged(callback: (run: TryRun) => void): () => void
   onCodeCommandOutput(callback: (event: CodeCommandOutputEvent) => void): () => void
   /** Windows' accent colour (`#RRGGBB`) whenever the user changes it. */
   onWindowsAccentChanged(callback: (color: string | null) => void): () => void
