@@ -2,11 +2,12 @@ import type { NavigateRequest } from './nexus-api'
 
 /**
  * Deep links (P8.2): `<BRAND.urlScheme>://inbox`, `…://quick-add`,
- * `…://task/<projectId>/<taskId>` and `…://project/<projectId>/<view>`.
- * Notifications, the jump list and links from other apps all use them.
+ * `…://weekly-review` (N1.5), `…://task/<projectId>/<taskId>` and
+ * `…://project/<projectId>/<view>`. Notifications, the jump list and links
+ * from other apps all use them.
  *
  * A link is untrusted input from any process on the machine, so the parser
- * accepts exactly these four shapes and nothing else: ids must be ids (UUIDs), a
+ * accepts exactly these five shapes and nothing else: ids must be ids (UUIDs), a
  * view must be one the registry knows, and there is no
  * query, fragment, path or extra segment. A link only ever navigates or opens
  * Quick add; it never changes anything.
@@ -46,6 +47,9 @@ export function parseDeepLink(
   const parts = rest.split('/')
   const [kind] = parts
   if (parts.length === 1 && kind === 'inbox') return { ok: true, request: { kind: 'inbox' } }
+  if (parts.length === 1 && kind === 'weekly-review') {
+    return { ok: true, request: { kind: 'weekly-review' } }
+  }
   if (parts.length === 1 && kind === 'quick-add') {
     return { ok: true, request: { kind: 'quick-add' } }
   }
@@ -70,6 +74,8 @@ export function deepLinkFor(request: NavigateRequest, scheme: string): string {
       return `${scheme}://inbox`
     case 'quick-add':
       return `${scheme}://quick-add`
+    case 'weekly-review':
+      return `${scheme}://weekly-review`
     case 'task':
       return `${scheme}://task/${request.projectId}/${request.taskId}`
     case 'project':

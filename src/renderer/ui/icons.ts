@@ -9,6 +9,8 @@ import './icons.css'
 export {
   Menu as AppMenu,
   BookOpen,
+  ClipboardCheck,
+  SkipForward,
   Signpost,
   Bug,
   CircleHelp,

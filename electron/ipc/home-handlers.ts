@@ -25,6 +25,7 @@ import {
   rescheduleOptions,
   type RescheduleRequest
 } from '../services/reschedule-service'
+import { reviewSteps, type WeeklyReviewService } from '../services/weekly-review-service'
 import { handleIpc } from './handle-ipc'
 
 export interface HomeHandlerDependencies {
@@ -39,6 +40,8 @@ export interface HomeHandlerDependencies {
   rescheduleService: RescheduleService
   /** My day (N1.4). */
   myDayService: MyDayService
+  /** Weekly review (N1.5). */
+  weeklyReviewService: WeeklyReviewService
   /** Resolves an enabled project or throws: the access check. */
   getProject(projectId: string): WatchedProject
   /** Something Home, the Inbox or the reminder timer reads changed. */
@@ -149,6 +152,7 @@ export function registerHomeHandlers({
   planningService,
   rescheduleService,
   myDayService,
+  weeklyReviewService,
   getProject,
   notifyHomeChanged
 }: HomeHandlerDependencies): void {
@@ -215,6 +219,16 @@ export function registerHomeHandlers({
     rescheduleService.planDependents(dependentMoves(moves))
   )
   handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
+  handleIpc(IPC_CHANNELS.GET_WEEKLY_REVIEW, async (_event, today: string) =>
+    weeklyReviewService.getReview({ today })
+  )
+  handleIpc(IPC_CHANNELS.FINISH_WEEKLY_REVIEW, async (_event, steps: unknown) => {
+    const record = weeklyReviewService.finish(reviewSteps(steps))
+    // Home's "Last review" and the reminder's Inbox entry change.
+    notifyHomeChanged()
+    return record
+  })
+  handleIpc(IPC_CHANNELS.GET_LAST_WEEKLY_REVIEW, async () => weeklyReviewService.last())
   handleIpc(IPC_CHANNELS.GET_BRIEFING, async (_event, since: unknown) =>
     briefingService.build({ since: briefingTime(since), until: Date.now() })
   )

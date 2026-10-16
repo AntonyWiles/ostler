@@ -125,5 +125,9 @@
     "openInboxSeeThem": "Open the Inbox to see them.",
     "missedWhileClosed_one": "{{count}} reminder while {{brand}} was closed",
     "missedWhileClosed_other": "{{count}} reminders while {{brand}} was closed"
+  },
+  "weeklyReview": {
+    "reminderTitle": "Time for your weekly review",
+    "reminderBody": "Go through every project, one step at a time."
   }
 }

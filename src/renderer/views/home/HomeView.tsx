@@ -19,7 +19,8 @@ import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useToday } from '../../hooks/useToday'
 import { usePrintMyWeek } from '../../hooks/usePrintMyWeek'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
-import { myWorkPath, projectPath, taskPath } from '../../navigation/paths'
+import { myWorkPath, projectPath, taskPath, weeklyReviewPath } from '../../navigation/paths'
+import { relativeTimeText } from '../../ui/date-text'
 import { PortfolioView } from '../planning/PortfolioView'
 import {
   Avatar,
@@ -37,6 +38,7 @@ import {
 } from '../../ui'
 import {
   CalendarClock,
+  ClipboardCheck,
   Ellipsis,
   FileDown,
   FolderKanban,
@@ -81,6 +83,11 @@ export function HomeView() {
   const printMyWeek = usePrintMyWeek()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
+  // Wrapped, so "not read yet" (null) differs from "no review yet" (record: null).
+  const lastReview = useHomeFeed(async () => {
+    const result = await window.nexusAPI.getLastWeeklyReview()
+    return result.ok ? { ok: true as const, value: { record: result.value } } : result
+  })
   const name = people.me?.name.split(/\s+/)[0]
   const hasOverdue = work.value?.today.some((task) => task.reason === 'overdue') ?? false
   const myDay = work.value?.myDay ?? []
@@ -122,30 +129,44 @@ export function HomeView() {
           </p>
         </div>
         {!empty && (
-          <Menu
-            label={t('views:briefing.menu')}
-            renderTrigger={(trigger) => (
-              <IconButton {...trigger} icon={Ellipsis} label={t('views:briefing.menu')} />
-            )}
-            items={[
-              ...BRIEFING_SPANS.map((hours) => ({
-                label: SPAN_LABELS[hours](),
-                icon: History,
-                onSelect: () => showWhatChanged(hours)
-              })),
-              { type: 'separator' as const },
-              {
-                label: t('views:myWeek.print'),
-                icon: Printer,
-                onSelect: () => void printMyWeek('printer')
-              },
-              {
-                label: t('views:myWeek.savePdf'),
-                icon: FileDown,
-                onSelect: () => void printMyWeek('pdf')
-              }
-            ]}
-          />
+          <div className="nexus-home-header-actions">
+            <span className="nexus-home-last-review">
+              {lastReview.value === null
+                ? ''
+                : lastReview.value.record
+                  ? t('views:weeklyReview.lastReview', {
+                      when: relativeTimeText(lastReview.value.record.finishedAt)
+                    })
+                  : t('views:weeklyReview.noReviewYet')}
+            </span>
+            <Button size="sm" icon={ClipboardCheck} onClick={() => navigate(weeklyReviewPath())}>
+              {t('views:weeklyReview.start')}
+            </Button>
+            <Menu
+              label={t('views:briefing.menu')}
+              renderTrigger={(trigger) => (
+                <IconButton {...trigger} icon={Ellipsis} label={t('views:briefing.menu')} />
+              )}
+              items={[
+                ...BRIEFING_SPANS.map((hours) => ({
+                  label: SPAN_LABELS[hours](),
+                  icon: History,
+                  onSelect: () => showWhatChanged(hours)
+                })),
+                { type: 'separator' as const },
+                {
+                  label: t('views:myWeek.print'),
+                  icon: Printer,
+                  onSelect: () => void printMyWeek('printer')
+                },
+                {
+                  label: t('views:myWeek.savePdf'),
+                  icon: FileDown,
+                  onSelect: () => void printMyWeek('pdf')
+                }
+              ]}
+            />
+          </div>
         )}
       </header>
 

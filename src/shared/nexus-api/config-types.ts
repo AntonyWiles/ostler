@@ -119,6 +119,12 @@ export interface NexusConfig {
     onAgentQuestion: boolean
     onReviewWaiting: boolean
     onBlocker: boolean
+    /**
+     * Weekly review reminder (N1.5, N13): the weekday (0 Sunday to 6 Saturday)
+     * and local time `HH:MM` it says it is time, or null for off.
+     */
+    weeklyReviewDay: number | null
+    weeklyReviewTime: string
   }
   git: {
     enabled: boolean
@@ -235,6 +241,8 @@ export type NotificationType =
   | 'blocker'
   /** A rule's "Notify me" (R6.2): asked for by the person who made the rule. */
   | 'rule'
+  /** The weekly review reminder (N1.5): it has its own day and time, off by default. */
+  | 'weekly_review'
 
 export interface NexusNotification {
   id: string
@@ -325,7 +333,10 @@ export const DEFAULT_CONFIG: NexusConfig = {
     onReminder: true,
     onAgentQuestion: true,
     onReviewWaiting: true,
-    onBlocker: true
+    onBlocker: true,
+    // Config migration 24 writes these into every config (N1.5): off.
+    weeklyReviewDay: null,
+    weeklyReviewTime: '16:00'
   },
   git: {
     enabled: true,

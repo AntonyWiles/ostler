@@ -177,6 +177,8 @@ import type {
   RescheduleQuery,
   NavigateRequest,
   NeedsYouEntry,
+  WeeklyReview,
+  WeeklyReviewRecord,
   PlanningRecurrence,
   PlanningRecurrenceInput,
   PlanningReminder
@@ -509,6 +511,9 @@ export const IPC_CHANNELS = {
   APPLY_FIND_REPLACE: 'nexus:apply-find-replace',
   REVERT_FIND_REPLACE: 'nexus:revert-find-replace',
   GET_NEEDS_YOU: 'nexus:get-needs-you',
+  GET_WEEKLY_REVIEW: 'nexus:get-weekly-review',
+  FINISH_WEEKLY_REVIEW: 'nexus:finish-weekly-review',
+  GET_LAST_WEEKLY_REVIEW: 'nexus:get-last-weekly-review',
   GET_BRIEFING: 'nexus:get-briefing',
   WRITE_BRIEFING: 'nexus:write-briefing',
   GET_GETTING_STARTED: 'nexus:get-getting-started',
@@ -1390,6 +1395,12 @@ export interface NexusAPI {
   ): Promise<Result<FindReplaceResult>>
   /** Blocked tasks, and while agents are on, their questions and reviews. */
   getNeedsYou(): Promise<Result<NeedsYouEntry[]>>
+  /** Weekly review (N1.5): every step's list across the enabled projects, for `today`. */
+  getWeeklyReview(today: string): Promise<Result<WeeklyReview>>
+  /** Records a finished review with each step's counts; it clears the reminder's Inbox entry. */
+  finishWeeklyReview(steps: WeeklyReviewRecord['steps']): Promise<Result<WeeklyReviewRecord>>
+  /** The last finished review, or null when there is none yet. */
+  getLastWeeklyReview(): Promise<Result<WeeklyReviewRecord | null>>
   /**
    * Since you were last here (N1.6): what happened from `since` to now across
    * the enabled projects, from Nexus's own records.

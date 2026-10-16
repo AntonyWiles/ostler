@@ -106,6 +106,9 @@ import { GithubLinkService } from '../services/github/github-link-service'
 import { registerGithubHandlers } from '../ipc/github-handlers'
 import { BRAND } from '@shared/brand'
 import { ReminderService } from '../services/reminder-service'
+import { WeeklyReviewService } from '../services/weekly-review-service'
+import { WeeklyReviewReminder, weeklyReviewSource } from '../services/weekly-review-reminder'
+import { inQuietHours } from '@shared/reminder-settings'
 import { LibraryService } from '../services/library-service'
 import { LibraryTextPass } from '../services/library-text-pass'
 import { BackupService } from '../services/backup-service'
@@ -179,6 +182,8 @@ let gettingStartedService!: GettingStartedService
 let reportService!: ReportService
 let inboxService!: InboxService
 let reminderService!: ReminderService
+let weeklyReviewService!: WeeklyReviewService
+let weeklyReviewReminder!: WeeklyReviewReminder
 let updateService!: UpdateService
 /** Set by main.ts: marks the quit as real, so a hidden window cannot hold up the installer. */
 let beforeUpdateInstall: () => void = () => {}
@@ -301,12 +306,15 @@ function startServices(): void {
   // What the Inbox holds now is not news; only what arrives after is.
   inboxService.refresh()
   reminderService.start()
+  weeklyReviewReminder.start()
   // Waking from sleep may have skipped the timer, or crossed a time zone.
   powerMonitor.on('resume', onSystemResume)
 }
 
 function onSystemResume(): void {
   reminderService.systemTimeChanged()
+  weeklyReviewReminder.fire()
+  weeklyReviewReminder.plan()
 }
 
 /**
@@ -501,6 +509,12 @@ function notifyConfigChanged(): void {
     lastReminderSettings = reminderKey
     reminderService?.settingsChanged()
   }
+  const { weeklyReviewDay, weeklyReviewTime } = configStore.get().notifications
+  const weeklyKey = `${weeklyReviewDay}|${weeklyReviewTime}`
+  if (weeklyKey !== lastWeeklyReviewSettings) {
+    lastWeeklyReviewSettings = weeklyKey
+    weeklyReviewReminder?.settingsChanged()
+  }
   notifyHomeChanged()
   // Before the menus and tray rebuild, so they are rebuilt in the new language.
   applyLanguageSetting(configStore.get().ui.language)
@@ -509,6 +523,7 @@ function notifyConfigChanged(): void {
 }
 
 let lastReminderSettings = ''
+let lastWeeklyReviewSettings = ''
 
 /** Model requests started or finished: the status bar's "AI busy". */
 function notifyAiActivity(activeRequests: number): void {
@@ -630,6 +645,7 @@ async function stopServices(): Promise<void> {
   homePushTimer = null
   powerMonitor.removeListener('resume', onSystemResume)
   reminderService?.stop()
+  weeklyReviewReminder?.stop()
   updateService?.stop()
   if (watcherStatusTimer) clearTimeout(watcherStatusTimer)
   watcherStatusTimer = null
@@ -802,6 +818,7 @@ function registerHandlers(): void {
     planningService,
     rescheduleService,
     myDayService,
+    weeklyReviewService,
     getProject,
     notifyHomeChanged
   })
@@ -1202,6 +1219,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   })
   const { dueReminders, reminderTime } = configStore.get().notifications
   lastReminderSettings = `${dueReminders}|${reminderTime}`
+  const { weeklyReviewDay, weeklyReviewTime } = configStore.get().notifications
+  lastWeeklyReviewSettings = `${weeklyReviewDay}|${weeklyReviewTime}`
   homeService = new HomeService({
     db: planningService.database,
     getProjects: () => configStore.getProjects(),
@@ -1266,6 +1285,26 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     'rules',
     ruleNoticeSource(planningService.database, () => configStore.getProjects())
   )
+  // Weekly review (N1.5, N13): the review's lists, and its reminder.
+  weeklyReviewService = new WeeklyReviewService({
+    db: planningService.database,
+    getProjects: () => configStore.getProjects(),
+    getMeId: () => planningService.humanActor().personId ?? null,
+    inboxCount: () => inboxService.list().items.length,
+    atRisk: (project) => reportService?.getReport(project, undefined).atRisk ?? null
+  })
+  inboxService.registerSource(
+    'weeklyReview',
+    weeklyReviewSource(planningService.database, () => configStore.get().notifications)
+  )
+  weeklyReviewReminder = new WeeklyReviewReminder({
+    db: planningService.database,
+    getSettings: () => configStore.get().notifications,
+    inQuietHours: (now) => inQuietHours(new Date(now), configStore.get().notifications),
+    notify: (title, body) =>
+      notificationService?.notify('weekly_review', title, body, null, { kind: 'weekly-review' }),
+    onDelivered: () => notifyHomeChanged()
+  })
   planningService.rules.setNoticeListener((notice) => {
     const project = configStore.getProjects().find((entry) => entry.id === notice.projectId)
     notificationService?.notify(

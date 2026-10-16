@@ -182,6 +182,8 @@ export type InboxItemKind =
   | 'rule'
   /** Backups could not be copied to the second place (N6.1). */
   | 'backupCopy'
+  /** It is time for the weekly review (N1.5). */
+  | 'weeklyReview'
 
 /**
  * One thing that happened and wants attention. Every source returns this
@@ -258,3 +260,74 @@ export type NavigateRequest =
   | { kind: 'project'; projectId: string; view: string }
   | { kind: 'inbox' }
   | { kind: 'quick-add' }
+  /** The weekly review (N1.5): its reminder's notification and Inbox entry open it. */
+  | { kind: 'weekly-review' }
+
+// ─── Weekly review (N1.5, N13) ──────────────────────────────────────────────
+
+/** The review's steps, in order. */
+export const WEEKLY_REVIEW_STEPS = [
+  'inbox',
+  'overdue',
+  'blocked',
+  'stale',
+  'someday',
+  'upcoming',
+  'milestones'
+] as const
+export type WeeklyReviewStepId = (typeof WEEKLY_REVIEW_STEPS)[number]
+
+/** What one step showed, and how many of those the person changed in it. */
+export interface WeeklyReviewStepCounts {
+  shown: number
+  changed: number
+}
+
+/** A finished review. */
+export interface WeeklyReviewRecord {
+  id: string
+  finishedAt: number
+  /** The steps the person went through; a skipped step is absent. */
+  steps: Partial<Record<WeeklyReviewStepId, WeeklyReviewStepCounts>>
+}
+
+/** A task in a review step, with the moment its step measures from. */
+export interface WeeklyReviewTask extends HomeTask {
+  /**
+   * Blocked: when it was last moved to Blocked. Nothing changed: when it was
+   * last updated. Someday: when it was made. Otherwise when it was last updated.
+   */
+  since: number
+}
+
+/** A milestone in a review step. */
+export interface WeeklyReviewMilestone {
+  projectId: string
+  projectName: string
+  projectColor: string
+  milestoneId: string
+  name: string
+  targetDate: string | null
+  /** Why it is at risk, in words (the reports' at-risk section); empty in the next two weeks. */
+  reason: string
+}
+
+/** One day of the next two weeks. */
+export interface WeeklyReviewDay {
+  date: string
+  tasks: HomeTask[]
+  milestones: WeeklyReviewMilestone[]
+}
+
+/** Every step's list, read across the enabled projects (`getWeeklyReview`). */
+export interface WeeklyReview {
+  today: string
+  /** Inbox items waiting (not archived). */
+  inboxCount: number
+  overdue: WeeklyReviewTask[]
+  blocked: WeeklyReviewTask[]
+  stale: WeeklyReviewTask[]
+  someday: WeeklyReviewTask[]
+  upcoming: WeeklyReviewDay[]
+  milestones: WeeklyReviewMilestone[]
+}
