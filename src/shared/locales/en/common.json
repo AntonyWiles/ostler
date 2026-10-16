@@ -251,7 +251,6 @@
   "itemLinks": {
     "deletedItem": "Deleted item",
     "deletedItem_comment": "Shown in place of a link whose task, milestone, decision or Library item no longer exists.",
-    "loading": "Loading…",
     "kinds": {
       "task": "Task",
       "milestone": "Milestone",

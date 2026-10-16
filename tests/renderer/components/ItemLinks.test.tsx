@@ -130,7 +130,7 @@ describe('typing [[ (N4.4a)', () => {
     const onClose = vi.fn()
     render(
       shell(
-        <Drawer open onClose={onClose} title="Holder">
+        <Drawer id="holder" open onClose={onClose} title="Holder">
           <Harness />
         </Drawer>
       )
