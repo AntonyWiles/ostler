@@ -84,9 +84,26 @@ export class ItemLinkIndex {
    * deleted comment, a binned task and its comments) are left out.
    */
   linkedFrom(kind: LinkTargetKind, id: string): LinkedFromEntry[] {
+    return this.read('l.target_id = ?', kind, id).map(toEntry)
+  }
+
+  /** What links to each of a project's items of one kind, in one query: lists with `linkedFrom`. */
+  linkedFromInProject(projectId: string, kind: LinkTargetKind): Map<string, LinkedFromEntry[]> {
+    const byTarget = new Map<string, LinkedFromEntry[]>()
+    for (const row of this.read('l.project_id = ?', kind, projectId)) {
+      byTarget.set(row.target_id, [...(byTarget.get(row.target_id) ?? []), toEntry(row)])
+    }
+    return byTarget
+  }
+
+  private read(
+    where: string,
+    kind: LinkTargetKind,
+    value: string
+  ): (LinkRow & { title: string; target_id: string })[] {
     const rows = this.db
       .prepare(
-        `SELECT l.source_kind, l.source_id, l.project_id,
+        `SELECT l.source_kind, l.source_id, l.project_id, l.target_id,
                 CASE l.source_kind
                   WHEN 'task' THEN t.title
                   WHEN 'comment' THEN ct.title
@@ -106,20 +123,14 @@ export class ItemLinkIndex {
          LEFT JOIN planning_work_items ct ON ct.id = c.work_item_id AND ct.deleted_at IS NULL
          LEFT JOIN planning_decisions d ON l.source_kind = 'decision' AND d.id = l.source_id
          LEFT JOIN library_items li ON l.source_kind = 'library' AND li.id = l.source_id
-         WHERE l.target_kind = ? AND l.target_id = ?
+         WHERE l.target_kind = ? AND ${where}
            AND NOT (l.source_kind = 'task' AND l.source_id = l.target_id AND l.target_kind = 'task')
          ORDER BY l.source_kind, l.source_id`
       )
-      .all(kind, id) as LinkRow[]
-    return rows
-      .filter((row): row is LinkRow & { title: string } => row.title !== null)
-      .map((row) => ({
-        sourceKind: row.source_kind,
-        sourceId: row.source_id,
-        projectId: row.project_id,
-        title: row.title,
-        workItemId: row.work_item_id
-      }))
+      .all(kind, value) as (LinkRow & { target_id: string })[]
+    return rows.filter(
+      (row): row is LinkRow & { title: string; target_id: string } => row.title !== null
+    )
   }
 
   /**
@@ -167,6 +178,16 @@ export class ItemLinkIndex {
         ...(item.status ? { status: item.status } : {})
       }
     })
+  }
+}
+
+function toEntry(row: LinkRow & { title: string }): LinkedFromEntry {
+  return {
+    sourceKind: row.source_kind,
+    sourceId: row.source_id,
+    projectId: row.project_id,
+    title: row.title,
+    workItemId: row.work_item_id
   }
 }
 

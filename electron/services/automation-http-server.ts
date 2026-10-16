@@ -141,6 +141,7 @@ import {
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
+import type { LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
 import { DEFAULT_RELEASE_NOTES_OPTIONS, type ReleaseNotes } from '@shared/release-notes'
 import { checkReleaseNotesOptions, releaseNotesFor } from './release-notes-service'
 import { PPTX_CONTENT_TYPE } from '@shared/export/timeline-pptx'
@@ -580,8 +581,10 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'GET',
     path: '/milestones',
-    description: 'List milestones for the project.',
-    response: '{ ok: true, value: PlanningMilestone[] }'
+    description:
+      'List milestones for the project. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+    response:
+      '{ ok: true, value: PlanningMilestone[] }; with ?include=linkedFrom, each also has linkedFrom: LinkedFromEntry[]'
   },
   {
     method: 'POST',
@@ -841,10 +844,11 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday is true|false; showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON.',
+      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday is true|false; showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
     request:
       '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
-    response: '{ ok: true, value: PlanningWorkItem[] }'
+    response:
+      '{ ok: true, value: PlanningWorkItem[] }; with ?include=linkedFrom, each also has linkedFrom: LinkedFromEntry[]'
   },
   {
     method: 'GET',
@@ -1712,6 +1716,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/links',
+    description:
+      'Backlinks (N4.4a): the texts of this project that link to one item. ?to=<kind>:<id> names it, kind one of task, milestone, decision or library. A link is ordinary Markdown in a task description, a comment, a decision (context, decision, alternatives or consequences) or a Library item (summary or body): [words](nexus-dashboard://<kind>/<projectId>/<id>), the item\u2019s deep link. Write one by writing that text through the usual routes (PATCH /work-items/:workItemId, POST /work-items/:workItemId/comments, PATCH /library/:itemId); the index is kept as each text is saved. Links to another project\u2019s items still open in the app but are not listed. Deleted comments and tasks in the recycle bin are left out. sourceKind says where the link is written; for a comment, title is its task\u2019s title and workItemId its task. An item that is not in this project is HTTP 400.',
+    request: '?to=task:<id> (or milestone:, decision:, library:). No body.',
+    response:
+      '{ ok: true, value: Array<{ sourceKind: "task" | "comment" | "decision" | "library", sourceId, projectId, title, workItemId: string | null }> }'
+  },
+  {
+    method: 'GET',
     path: '/work-items/:workItemId/links',
     description:
       'A task’s links besides waits-on (N2.4): "relates to", "duplicates" and "copied from", to other tasks of this project, read from this task’s end. role says how it reads here: relates (the same from both ends), duplicate-of or duplicated-by, copied-from or copied-to. Each has the other task’s id, title, status and otherClosed (archived, closed as won’t do or in the recycle bin). Links never move dates, raise conflicts, change the critical path, readiness or the agent queue: only dependencyIds (waits-on) do.',
@@ -1775,15 +1788,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/library',
     description:
-      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true.',
-    response: '{ ok: true, value: Array<LibraryItem & { humanOnly }> }'
+      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+    response: '{ ok: true, value: Array<LibraryItem & { humanOnly, linkedFrom? }> }'
   },
   {
     method: 'GET',
     path: '/library/:itemId',
     description:
-      'One library item with its readable text (markdown body, or text extracted from a document) and the work items it is a source of.',
-    response: '{ ok: true, value: LibraryItem & { humanOnly, text, sourceOf } }'
+      'One library item with its readable text (markdown body, or text extracted from a document) and the work items it is a source of. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+    response: '{ ok: true, value: LibraryItem & { humanOnly, text, sourceOf, linkedFrom? } }'
   },
   {
     method: 'GET',
@@ -2847,7 +2860,15 @@ export class AutomationHttpServer {
           value: this.releaseNotes(project, resource, id, req)
         })
       if (req.method === 'GET' && resource === 'milestones')
-        return respondJson(res, 200, { ok: true, value: this.planning.listMilestones(project.id) })
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.withLinkedFrom(
+            project,
+            'milestone',
+            new URL(req.url ?? '/', 'http://127.0.0.1').searchParams,
+            this.planning.listMilestones(project.id)
+          )
+        })
       if (req.method === 'GET' && resource === 'rules' && !id)
         return respondJson(res, 200, { ok: true, value: this.planning.rules.list(project.id) })
       if (req.method === 'GET' && resource === 'task-templates' && !id)
@@ -2874,12 +2895,27 @@ export class AutomationHttpServer {
       if (resource === 'work-items' && action === 'github-links') {
         return await this.handleGithubLinks(req, res, project, parts, body)
       }
+      if (req.method === 'GET' && resource === 'links' && !id) {
+        const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+        const [kind, targetId] = (params.get('to') ?? '').split(':')
+        if (!kind || !targetId)
+          throw new Refusal('Send ?to=<kind>:<id>, kind one of task, milestone, decision, library')
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.listLinkedFrom(kind, targetId, project.id)
+        })
+      }
       if (req.method === 'GET' && resource === 'work-items') {
         const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
         const scope = params.get('scope')
-        const items = this.projectedWorkItems(
+        const items = this.withLinkedFrom(
           project,
-          scope === 'archived' || scope === 'deleted' ? scope : 'live'
+          'task',
+          params,
+          this.projectedWorkItems(
+            project,
+            scope === 'archived' || scope === 'deleted' ? scope : 'live'
+          )
         )
         const filterText = params.get('filter')
         if (filterText === null) return respondJson(res, 200, { ok: true, value: items })
@@ -4366,19 +4402,25 @@ export class AutomationHttpServer {
       if (params.get('includeArchived') === 'true') query.includeArchived = true
       return respondJson(res, 200, {
         ok: true,
-        value: library.listItems(project.id, query).map(markLibraryItem)
+        value: this.withLinkedFrom(
+          project,
+          'library',
+          params,
+          library.listItems(project.id, query).map(markLibraryItem)
+        )
       })
     }
     if (req.method === 'GET' && id && !action) {
       const item = library.getItem(project.id, id)
-      return respondJson(res, 200, {
-        ok: true,
-        value: {
+      const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+      const [withLinks] = this.withLinkedFrom(project, 'library', params, [
+        {
           ...markLibraryItem(item),
           text: library.getItemText(project.id, id),
           sourceOf: library.listItemWorkItems(project.id, id)
         }
-      })
+      ])
+      return respondJson(res, 200, { ok: true, value: withLinks })
     }
     if (req.method === 'GET' && id && action === 'file' && parts.length === 5) {
       const stored = library.storedFile(project.id, id, 'file')
@@ -4501,6 +4543,22 @@ export class AutomationHttpServer {
       { kind: resource === 'milestones' ? 'milestone' : 'iteration', id },
       options
     )
+  }
+
+  /**
+   * `?include=linkedFrom` (N4.4a): each item with the texts that link to it,
+   * read for the whole list in one query. Without it the items are as they were.
+   */
+  private withLinkedFrom<T extends { id: string }>(
+    project: WatchedProject,
+    kind: LinkTargetKind,
+    params: URLSearchParams,
+    items: T[]
+  ): (T | (T & { linkedFrom: LinkedFromEntry[] }))[] {
+    const include = (params.get('include') ?? '').split(',').map((part) => part.trim())
+    if (!include.includes('linkedFrom')) return items
+    const linked = this.planning!.linkedFromInProject(project.id, kind)
+    return items.map((item) => ({ ...item, linkedFrom: linked.get(item.id) ?? [] }))
   }
 
   /** Work items with `status` set to the Board column, the same projection the UI uses. */

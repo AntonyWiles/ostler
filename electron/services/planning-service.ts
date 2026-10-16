@@ -2229,13 +2229,21 @@ export class PlanningService {
    * at it. The item must be in a known project; an id Nexus has never seen
    * (or one gone for good) has nothing linking to it worth showing.
    */
-  listLinkedFrom(kind: unknown, id: unknown): LinkedFromEntry[] {
+  listLinkedFrom(kind: unknown, id: unknown, inProject?: string): LinkedFromEntry[] {
     if (!isLinkTargetKind(kind)) throw new Refusal('Unknown kind of item')
     if (typeof id !== 'string' || !isEntityIdLike(id)) throw new Refusal('Item not found')
     const row = this.db.prepare(ITEM_PROJECT[kind]).get(id) as { project_id: string } | undefined
-    if (!row) throw new Refusal('Item not found')
+    // A caller that speaks for one project (the automation API) sees only its items.
+    if (!row || (inProject !== undefined && row.project_id !== inProject))
+      throw new Refusal('Item not found')
     this.requireProject(row.project_id)
     return this.search.links.linkedFrom(kind, id)
+  }
+
+  /** What links to each of a project's items of one kind (N4.4a), in one query. */
+  linkedFromInProject(projectId: string, kind: LinkTargetKind): Map<string, LinkedFromEntry[]> {
+    this.requireProject(projectId)
+    return this.search.links.linkedFromInProject(projectId, kind)
   }
 
   /**
