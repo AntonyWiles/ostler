@@ -31,6 +31,9 @@ import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectIconPicker } from './ProjectIconPicker'
 import type { ProjectIcon } from '@shared/project-icons'
+import { normalizeProjectStage, PROJECT_STAGES, type ProjectStage } from '@shared/project-stages'
+import { projectStageName } from './project-stage-name'
+import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectTaskTypesManager } from '../task-types/ProjectTaskTypesManager'
@@ -66,6 +69,7 @@ interface ProjectSettingsDialogProps {
 export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSettingsDialogProps) {
   const features = useFeatures()
   const { toastUndo } = useToast()
+  const stageNames = useProjectStageNames()
   const [current, setCurrent] = useState(project)
   const { projects, areas } = useNexus()
   const [name, setName] = useState(project.name)
@@ -121,7 +125,12 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
   }
 
   // Area and icon (N5.1) save as they are chosen, like the colour.
-  const saveAppearance = async (updates: { areaId?: string | null; icon?: ProjectIcon | null }) => {
+  // The stage (N5.3) saves the same way.
+  const saveAppearance = async (updates: {
+    areaId?: string | null
+    icon?: ProjectIcon | null
+    stage?: ProjectStage
+  }) => {
     const result = await window.nexusAPI.updateProject(current.id, updates)
     if (result.ok) done(result.value)
     else setError(result.error)
@@ -260,6 +269,16 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
               ]}
             />
           )}
+          <Select
+            label={t('projects:projectStages.stage')}
+            hint={t('projects:projectStages.stageHint')}
+            value={normalizeProjectStage(current.stage)}
+            onChange={(event) => void saveAppearance({ stage: event.target.value as ProjectStage })}
+            options={PROJECT_STAGES.map((stage) => ({
+              value: stage,
+              label: projectStageName(stage, stageNames.names)
+            }))}
+          />
         </Group>
 
         <Group

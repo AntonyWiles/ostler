@@ -46,6 +46,12 @@ import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeAreaName, normalizeAreas, type ProjectArea } from '@shared/project-areas'
 import { normalizeProjectIcon } from '@shared/project-icons'
 import {
+  DEFAULT_PROJECT_STAGE,
+  normalizeProjectStage,
+  normalizeProjectStageNames,
+  parseProjectStage
+} from '@shared/project-stages'
+import {
   isClockTime,
   isKeepRemindingMinutes,
   isWeekday,
@@ -529,6 +535,22 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (!isValidHotkey(desktop.snipHotkey)) desktop.snipHotkey = 'Ctrl+Alt+S'
       config.desktop = desktop
     }
+  },
+  {
+    // A board of projects (N5.3, N38): every project starts Active, and the
+    // board's four columns keep their default names until renamed.
+    version: 28,
+    name: 'project-stages',
+    up: (config) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      ui.projectStageNames = normalizeProjectStageNames(ui.projectStageNames)
+      config.ui = ui
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        project.stage = normalizeProjectStage(project.stage)
+      }
+    }
   }
 ]
 
@@ -659,12 +681,14 @@ export class ConfigStore {
       merged.desktop = normalizeDesktopSettings(merged.desktop)
       merged.updates = normalizeUpdateSettings(merged.updates)
       merged.areas = normalizeAreas(merged.areas)
+      merged.ui.projectStageNames = normalizeProjectStageNames(merged.ui.projectStageNames)
       const areaIds = new Set(merged.areas.map((area) => area.id))
 
       for (const project of merged.projects) {
         // An area that went away, or an icon this version does not know,
         // reads as none rather than breaking the sidebar.
         if (project.areaId && !areaIds.has(project.areaId)) project.areaId = null
+        project.stage = normalizeProjectStage(project.stage)
         try {
           project.icon = normalizeProjectIcon(project.icon)
         } catch {
@@ -838,7 +862,8 @@ export class ConfigStore {
     nextConfig.ui = {
       ...nextConfig.ui,
       zoom: normalizeZoomLevel(nextConfig.ui.zoom),
-      workingHours: normalizeWorkingHours(nextConfig.ui.workingHours)
+      workingHours: normalizeWorkingHours(nextConfig.ui.workingHours),
+      projectStageNames: normalizeProjectStageNames(nextConfig.ui.projectStageNames)
     }
     this.save(nextConfig)
     this.config = nextConfig
@@ -897,7 +922,8 @@ export class ConfigStore {
       agentLimits: { tokensPerDay: null, tokensPerMonth: null },
       githubRepository: '',
       areaId: null,
-      icon: details.icon ?? null
+      icon: details.icon ?? null,
+      stage: DEFAULT_PROJECT_STAGE
     }
 
     this.config.projects.push(newProject)
@@ -1089,6 +1115,9 @@ export class ConfigStore {
     }
     if (updates.areaId !== undefined) {
       updates = { ...updates, areaId: this.checkAreaId(updates.areaId) }
+    }
+    if (updates.stage !== undefined) {
+      updates = { ...updates, stage: parseProjectStage(updates.stage) }
     }
     Object.assign(project, updates)
     this.save()

@@ -27,6 +27,9 @@ import { useProjectActions } from './ProjectActions'
 import { HelpMenu } from './help/HelpMenu'
 import { dropProject, moveProject } from './sidebar-order'
 import { ProjectMark } from './ProjectMark'
+import { normalizeProjectStage } from '@shared/project-stages'
+import { projectStageName } from './project-stage-name'
+import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { PinnedSection } from '../pins/PinnedSection'
 import { useAreaActions } from './areas/useAreaActions'
 import { groupProjectsByArea, type ProjectArea, type ProjectAreaGroup } from '@shared/project-areas'
@@ -294,6 +297,7 @@ function ProjectList({
   const { toast } = useToast()
   const actions = useProjectActions()
   const areaActions = useAreaActions(areas)
+  const stageNames = useProjectStageNames()
   // Shown at once while the save is in flight; dropped when the pushed
   // project list arrives (or the save fails).
   const [pending, setPending] = useState<{
@@ -517,6 +521,13 @@ function ProjectList({
 
   const renderProject = (project: RendererProject) => {
     const active = project.id === currentProjectId
+    // On hold and Done (N5.3) are marked quietly; the order stays the person's.
+    const stage = normalizeProjectStage(project.stage)
+    const resting = stage === 'on-hold' || stage === 'done'
+    const stageWord = resting ? projectStageName(stage, stageNames.names) : null
+    const label = stageWord
+      ? t('projects:projectStages.sidebarLabel', { projectName: project.name, stage: stageWord })
+      : project.name
     return (
       <li
         key={project.id}
@@ -536,10 +547,10 @@ function ProjectList({
               else linkRefs.current.delete(project.id)
             }}
             to={projectPath(project.id)}
-            className={`nexus-sidebar-link project-link${active ? ' active' : ''}`}
+            className={`nexus-sidebar-link project-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
             aria-current={active ? 'page' : undefined}
-            aria-label={collapsed ? project.name : undefined}
-            title={collapsed ? project.name : undefined}
+            aria-label={collapsed ? label : undefined}
+            title={collapsed ? label : undefined}
             aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             draggable
             onDragStart={(event) => {
@@ -552,6 +563,7 @@ function ProjectList({
           >
             <ProjectMark project={project} className="project-color" />
             {!collapsed && <span className="project-name">{project.name}</span>}
+            {!collapsed && stageWord && <span className="project-stage-mark">{stageWord}</span>}
           </Link>
         </ContextMenu>
       </li>

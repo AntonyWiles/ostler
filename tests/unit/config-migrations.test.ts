@@ -1209,4 +1209,55 @@ describe('config migrations', () => {
       expect(kept.desktop).toEqual({ snipHotkey: 'Alt+F9', snipHotkeyEnabled: false })
     })
   })
+
+  describe('28 project-stages', () => {
+    const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 28)!
+    const defaultNames = { planning: '', active: '', 'on-hold': '', done: '' }
+
+    it('gives a new install the default column names', () => {
+      expect(new ConfigStore(configPath).get().ui.projectStageNames).toEqual(defaultNames)
+    })
+
+    it('makes every existing project Active and keeps the rest of ui', () => {
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          configVersion: 27,
+          ui: { theme: 'dark' },
+          projects: [
+            { id: 'a', name: 'A', path: null, color: '#fff', enabled: true },
+            { id: 'b', name: 'B', path: null, color: '#fff', enabled: false }
+          ]
+        })
+      )
+      const config = new ConfigStore(configPath).get()
+      expect(config.projects.map((project) => project.stage)).toEqual(['active', 'active'])
+      expect(config.ui.projectStageNames).toEqual(defaultNames)
+      expect(config.ui.theme).toBe('dark')
+      expect(onDisk().projects[1].stage).toBe('active')
+    })
+
+    it('keeps a stage and names it can read, and replaces the rest', () => {
+      const raw: Record<string, unknown> = {
+        ui: { projectStageNames: { planning: '  Ideas ', done: 7 } },
+        projects: [{ stage: 'on-hold' }, { stage: 'paused' }, 'not a project']
+      }
+      migration().up(raw, { newInstall: false })
+      expect((raw.ui as Record<string, unknown>).projectStageNames).toEqual({
+        ...defaultNames,
+        planning: 'Ideas'
+      })
+      expect(raw.projects).toEqual([{ stage: 'on-hold' }, { stage: 'active' }, 'not a project'])
+    })
+
+    it('sets and checks a stage through updateProject, and saves renamed columns', () => {
+      const store = new ConfigStore(configPath)
+      const project = store.registerProject({ name: 'P', folder: null })
+      expect(project.stage).toBe('active')
+      expect(store.updateProject(project.id, { stage: 'done' }).stage).toBe('done')
+      expect(() => store.updateProject(project.id, { stage: 'paused' as never })).toThrow(/stage/)
+      store.update({ ui: { projectStageNames: { ...defaultNames, 'on-hold': ' Summer ' } } })
+      expect(new ConfigStore(configPath).get().ui.projectStageNames['on-hold']).toBe('Summer')
+    })
+  })
 })
