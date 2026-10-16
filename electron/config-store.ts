@@ -14,6 +14,7 @@ import {
   isAIEffortLevel,
   normalizeBackupSettings,
   normalizeDesktopSettings,
+  isValidHotkey,
   DEFAULT_DESKTOP_SETTINGS,
   DEFAULT_UPDATE_SETTINGS,
   normalizeUpdateSettings,
@@ -278,7 +279,10 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     name: 'desktop',
     up: (config) => {
       const desktop: Record<string, unknown> = isRecord(config.desktop) ? config.desktop : {}
-      for (const [key, value] of Object.entries(DEFAULT_DESKTOP_SETTINGS)) {
+      // The settings as P8.2 shipped them: later ones (Snip to task, 27) have their own migration.
+      const { snipHotkeyEnabled: _snipOn, snipHotkey: _snipKey, ...shipped } =
+        DEFAULT_DESKTOP_SETTINGS
+      for (const [key, value] of Object.entries(shipped)) {
         if (typeof desktop[key] !== typeof value) desktop[key] = value
       }
       config.desktop = desktop
@@ -509,6 +513,18 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
       ui.workingHours = normalizeWorkingHours(ui.workingHours)
       config.ui = ui
+    }
+  },
+  {
+    // Snip to task (N4.2a, N32): its system-wide key is off for everyone, new
+    // installs too, with Ctrl+Alt+S ready for when the person turns it on.
+    version: 27,
+    name: 'snip-to-task-key',
+    up: (config) => {
+      const desktop: Record<string, unknown> = isRecord(config.desktop) ? config.desktop : {}
+      if (typeof desktop.snipHotkeyEnabled !== 'boolean') desktop.snipHotkeyEnabled = false
+      if (!isValidHotkey(desktop.snipHotkey)) desktop.snipHotkey = 'Ctrl+Alt+S'
+      config.desktop = desktop
     }
   }
 ]

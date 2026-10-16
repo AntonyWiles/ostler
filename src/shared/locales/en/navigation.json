@@ -262,7 +262,8 @@
       "calendarFile": "ics, calendar, outlook, google calendar, export, due dates",
       "printMyWeek": "print, paper, pdf, week, agenda, today, upcoming",
       "taskTemplate": "template, pattern, new task, repeat, checklist",
-      "findReplace": "rename, search, substitute, change text"
+      "findReplace": "rename, search, substitute, change text",
+      "snip": "screenshot, snip, capture, picture, screen"
     },
     "newTaskFromTemplate": "New task from template…",
     "findTaskTemplate": "Find a task template",
@@ -274,7 +275,8 @@
     "exportCalendarFile": "Export to calendar file…",
     "print": "Print",
     "findReplace": "Find and replace…",
-    "projectsInArea": "Projects · {{area}}"
+    "projectsInArea": "Projects · {{area}}",
+    "snipToTask": "Snip to task"
   },
   "statusBar": {
     "aiBusy": "AI busy",

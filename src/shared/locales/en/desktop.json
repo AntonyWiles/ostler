@@ -57,7 +57,8 @@
     "resumeRemindersPausedUntil": "Resume reminders (paused until {{time}})",
     "stopAllAi": "Stop all AI",
     "quit": "Quit {{brand}}",
-    "stopTimer": "Stop timer: {{task}}"
+    "stopTimer": "Stop timer: {{task}}",
+    "snipToTask": "Snip to task"
   },
   "jumpList": {
     "newTask": "New task",
@@ -74,7 +75,8 @@
     "anotherAppAlreadyUses": "Another app already uses {{accelerator}}. Choose a different key for Quick add in Settings › General.",
     "keyInUse": "{{accelerator}} is in use",
     "trayTooltipUnread_one": "{{brandFull}}: {{count}} in the Inbox",
-    "trayTooltipUnread_other": "{{brandFull}}: {{count}} in the Inbox"
+    "trayTooltipUnread_other": "{{brandFull}}: {{count}} in the Inbox",
+    "anotherAppAlreadyUsesSnip": "Another app already uses {{accelerator}}. Choose a different key for Snip to task in Settings › General."
   },
   "main": {
     "restoreFailed": "Restore failed",
@@ -131,5 +133,13 @@
   "weeklyReview": {
     "reminderTitle": "Time for your weekly review",
     "reminderBody": "Go through every project, one step at a time."
+  },
+  "snip": {
+    "fileName": "Screenshot {{date}} {{time}}",
+    "fileName_comment": "The Library file name of a snip, before \".png\": “Screenshot 14 March 2026 09.41”.",
+    "overlayLabel": "Snip to task: drag a rectangle",
+    "hint": "Drag a rectangle to snip it. Enter takes this whole screen. Esc or a right click cancels.",
+    "size": "{{width}} × {{height}}",
+    "alreadyUsed": "That snip is no longer waiting. Take another one."
   }
 }

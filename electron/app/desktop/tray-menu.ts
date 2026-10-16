@@ -1,7 +1,8 @@
 import { t } from '@shared/i18n'
 
 /**
- * The tray's menu (P8.2), as data, so it is testable: Open, Quick add, Inbox
+ * The tray's menu (P8.2), as data, so it is testable: Open, Quick add, Snip
+ * to task (N4.2a), Inbox
  * with its count, Pause reminders for 1 hour, Stop all AI (only while AI or
  * agents are on), and Quit. While a timer runs (R2.3), Stop timer comes
  * first, naming its task.
@@ -10,6 +11,7 @@ import { t } from '@shared/i18n'
 export type TrayAction =
   | 'open'
   | 'quick-add'
+  | 'snip'
   | 'inbox'
   | 'stop-timer'
   | 'pause-reminders'
@@ -49,6 +51,7 @@ export function buildTrayMenu(state: TrayMenuState): TrayMenuItem[] {
     ...timer,
     { label: t('desktop:trayMenu.open'), action: 'open' },
     { label: t('desktop:trayMenu.quickAdd'), action: 'quick-add' },
+    { label: t('desktop:trayMenu.snipToTask'), action: 'snip' },
     {
       label:
         state.unread > 0

@@ -21,7 +21,12 @@ import { installSqlProfiler, writeSqlProfile } from './app/sql-profiler'
 import { DesktopIntegration } from './app/desktop/desktop'
 import { createQuitController } from './app/desktop/lifecycle'
 import { appIconPath } from './app/desktop/icons'
-import { registerDesktopHandlers, registerEditFlushHandler } from './ipc/desktop-handlers'
+import {
+  registerDesktopHandlers,
+  registerEditFlushHandler,
+  registerSnipHandlers
+} from './ipc/desktop-handlers'
+import { IPC_CHANNELS } from '@shared/nexus-api'
 import { createEditFlusher } from './app/desktop/edit-flush'
 import {
   DatabaseTooNewError,
@@ -244,11 +249,23 @@ async function startApp(): Promise<void> {
       const ui = started.configStore.get().ui
       started.configStore.update({ ui: { ...ui, zoom: level } })
     },
+    saveSnip: async (projectId, workItemId, fileName, png) => {
+      const saved = await started.libraryService.saveSnip(projectId, workItemId, fileName, png)
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+          projectId,
+          field: 'library',
+          data: null
+        })
+      }
+      return saved.item
+    },
     dataDir,
     isDev
   })
   const integration = desktop
   registerDesktopHandlers(integration)
+  registerSnipHandlers(integration.snip, started.getProject)
   registerEditFlushHandler(editFlusher)
   services.setDesktopHooks({
     inboxChanged: () => integration.inboxChanged(),

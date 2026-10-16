@@ -177,6 +177,9 @@ function Shell() {
           case 'quick-add':
             quickAdd.open()
             return
+          case 'snip':
+            quickAdd.open({ snip: request.snip })
+            return
           case 'weekly-review':
             navigate(weeklyReviewPath())
             return

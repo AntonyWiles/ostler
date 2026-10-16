@@ -37,10 +37,11 @@ import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
 import { usePrintMyWeek } from '../hooks/usePrintMyWeek'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../lib/perf-marks'
-import { Dialog, Kbd, SearchField } from '../ui'
+import { Dialog, Kbd, SearchField, useToast } from '../ui'
 import {
   Bug,
   CalendarDays,
+  Camera,
   Copy,
   FileDown,
   FolderKanban,
@@ -109,6 +110,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const features = useFeatures()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
+  const { toast } = useToast()
   const askNexus = useAskNexus()
   const openSampleProject = useOpenSampleProject()
   const printMyWeek = usePrintMyWeek()
@@ -266,6 +268,24 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       run: () => {
         setOpen(false)
         quickAdd.open({ projectId: currentProject?.id ?? null })
+      }
+    })
+    // Snip to task (N4.2a): main hides this window first and waits for it to go.
+    list.push({
+      id: 'snip-to-task',
+      group: t('navigation:commandPalette.create'),
+      label: t('navigation:commandPalette.snipToTask'),
+      icon: Camera,
+      keywords: keywordList('navigation:commandPalette.keywords.snip'),
+      run: () => {
+        setOpen(false)
+        void window.nexusAPI.startSnip().then((result) => {
+          if (!result.ok)
+            toast({
+              title: t('tasks:quickAddForm.couldntSnip', { error: result.error }),
+              tone: 'danger'
+            })
+        })
       }
     })
     if (askNexus.available) {

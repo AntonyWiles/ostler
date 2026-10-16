@@ -17,6 +17,7 @@ import { t } from '@shared/i18n'
 import { projectSelectOptions } from '../areas/project-options'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
 import type { PlanningTaskType } from '@shared/nexus-api'
+import type { SnipPreview } from '@shared/snip'
 
 const TOKEN_WORDS: Record<QuickAddToken['kind'], string> = {
   get date() {
@@ -50,6 +51,10 @@ export interface QuickAddFormProps {
   autoFocus?: boolean
   /** The Home field sits inline; the dialog puts it in a dialog. */
   variant?: 'inline' | 'dialog'
+  /** Snip to task (N4.2a): the picture Add stores in the Library and attaches to the task. */
+  snip?: SnipPreview | null
+  /** Shows Cancel, which drops the snip. */
+  onCancel?: () => void
 }
 
 const LAST_PROJECT_KEY = 'nexus.quickAdd.project'
@@ -79,7 +84,9 @@ export function QuickAddForm({
   defaultProjectId,
   onCreated,
   autoFocus,
-  variant = 'inline'
+  variant = 'inline',
+  snip = null,
+  onCancel
 }: QuickAddFormProps) {
   const { projects, areas } = useNexus()
   const people = usePeople()
@@ -191,14 +198,24 @@ export function QuickAddForm({
           ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {}),
           ...(typeId ? { typeId } : {})
         })
-    setBusy(false)
     if (!result.ok) {
+      setBusy(false)
       setError(t('tasks:quickAddForm.couldntAddTask', { error: result.error }))
       return
     }
     writeLastProject(projectId)
     const project = open.find((entry) => entry.id === projectId)
     const task = 'workItem' in result.value ? result.value.workItem : result.value
+    // The snip is written to disk only now, with its task (N4.2a).
+    if (snip) {
+      const saved = await window.nexusAPI.saveSnipToTask(task.projectId, task.id, snip.snipId)
+      if (!saved.ok)
+        toast({
+          title: t('tasks:quickAddForm.couldntSaveSnip', { error: saved.error }),
+          tone: 'warning'
+        })
+    }
+    setBusy(false)
     const dropped = 'dropped' in result.value ? droppedText(result.value.dropped) : null
     if (dropped)
       toast({ title: t('tasks:taskTemplates.someLeftOut'), body: dropped, tone: 'warning' })
@@ -230,6 +247,13 @@ export function QuickAddForm({
 
   return (
     <form className={`quick-add quick-add--${variant}`} onSubmit={(event) => void submit(event)}>
+      {snip && (
+        <img
+          className="quick-add__snip"
+          src={snip.thumbnail}
+          alt={t('tasks:quickAddForm.snipPicture', { width: snip.width, height: snip.height })}
+        />
+      )}
       <div className="quick-add__row">
         <TextField
           ref={inputRef}
@@ -279,7 +303,16 @@ export function QuickAddForm({
         <Button type="submit" variant="primary" icon={Plus} loading={busy} disabled={busy}>
           {t('tasks:quickAddForm.addTask')}
         </Button>
-        <TasksFromTextButton projectId={projectId} visible={features.ai} onAdded={onCreated} />
+        {onCancel && (
+          <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
+            {t('tasks:quickAddForm.cancel')}
+          </Button>
+        )}
+        <TasksFromTextButton
+          projectId={projectId}
+          visible={features.ai && !snip}
+          onAdded={onCreated}
+        />
       </div>
       {(parsed.tokens.length > 0 || unknown.length > 0 || taskTypes.length > 0) && (
         <div className="quick-add__preview" aria-live="polite">

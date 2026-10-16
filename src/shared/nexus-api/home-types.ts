@@ -6,6 +6,7 @@ import type {
   PlanningWorkItemStatus
 } from './planning-types'
 import type { EstimateUnit } from './people-types'
+import type { SnipPreview } from '../snip'
 
 // ─── Home, Inbox, reminders and recurring tasks (P5.6) ──────────────────────
 
@@ -347,6 +348,8 @@ export type NavigateRequest =
   | { kind: 'project'; projectId: string; view: string }
   | { kind: 'inbox' }
   | { kind: 'quick-add' }
+  /** Snip to task (N4.2a): quick add opens with the picture just snipped. Never from a link. */
+  | { kind: 'snip'; snip: SnipPreview }
   /** The weekly review (N1.5): its reminder's notification and Inbox entry open it. */
   | { kind: 'weekly-review' }
 

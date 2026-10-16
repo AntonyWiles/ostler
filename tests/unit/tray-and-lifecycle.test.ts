@@ -31,12 +31,13 @@ describe('buildTrayMenu', () => {
     expect(labels(items)[0]).toBe('Stop timer: Q&&A with R&&D')
   })
 
-  it('holds Open, Quick add, Inbox with its count, Pause reminders, Stop all AI and Quit', () => {
+  it('holds Open, Quick add, Snip to task, Inbox with its count, Pause reminders, Stop all AI and Quit', () => {
     expect(
       labels(buildTrayMenu({ unread: 3, aiOn: true, remindersPausedUntil: null, time }))
     ).toEqual([
       'Open Nexus',
       'Quick add',
+      'Snip to task',
       'Inbox (3)',
       '—',
       'Pause reminders for 1 hour',

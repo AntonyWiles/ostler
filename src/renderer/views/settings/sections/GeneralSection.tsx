@@ -5,7 +5,7 @@ import type {
   ThemeSetting
 } from '@shared/nexus-api'
 import { useState, type KeyboardEvent } from 'react'
-import { isValidHotkey } from '@shared/nexus-api'
+import { isValidHotkey, sameHotkey } from '@shared/nexus-api'
 import { Radio, RadioGroup, Select, Switch, TextField } from '../../../ui'
 import { useFeatures } from '../../../navigation/features'
 import { accentTokens } from '../../../ui/theme/accent'
@@ -128,11 +128,18 @@ function ChoiceGroup<T extends string>({
  * moves on, and Escape puts the saved key back.
  */
 function HotkeyField({
+  label,
+  hint,
   value,
+  taken,
   disabled,
   onCommit
 }: {
+  label: string
+  hint: string
   value: string
+  /** Another system-wide key of Nexus's: this one cannot be the same (N4.2a). */
+  taken?: string
   disabled?: boolean
   onCommit(value: string): void
 }) {
@@ -162,14 +169,18 @@ function HotkeyField({
       setError(t('settings:general.useCtrlAltLetter'))
       return
     }
+    if (taken && sameHotkey(accelerator, taken)) {
+      setError(t('settings:general.notTheQuickAddKey'))
+      return
+    }
     setError(null)
     setDraft(null)
     if (accelerator !== value) onCommit(accelerator)
   }
   return (
     <TextField
-      label={t('settings:general.quickAddKey')}
-      hint={t('settings:general.selectBoxPressKeys')}
+      label={label}
+      hint={hint}
       value={draft ?? value}
       error={error ?? undefined}
       disabled={disabled}
@@ -225,9 +236,27 @@ function WindowsGroup() {
         }
       />
       <HotkeyField
+        label={t('settings:general.quickAddKey')}
+        hint={t('settings:general.selectBoxPressKeys')}
         value={desktop.quickAddHotkey}
         disabled={!desktop.quickAddHotkeyEnabled}
         onCommit={(quickAddHotkey) => void saveConfig({ desktop: { quickAddHotkey } })}
+      />
+      <Switch
+        label={t('settings:general.snipAnywhere')}
+        hint={t('settings:general.keyStartsSnip')}
+        checked={desktop.snipHotkeyEnabled}
+        onChange={(event) =>
+          void saveConfig({ desktop: { snipHotkeyEnabled: event.target.checked } })
+        }
+      />
+      <HotkeyField
+        label={t('settings:general.snipKey')}
+        hint={t('settings:general.snipKeyHint')}
+        value={desktop.snipHotkey}
+        taken={desktop.quickAddHotkey}
+        disabled={!desktop.snipHotkeyEnabled}
+        onCommit={(snipHotkey) => void saveConfig({ desktop: { snipHotkey } })}
       />
     </SettingsGroup>
   )

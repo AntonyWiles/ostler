@@ -731,7 +731,6 @@
     "keepsRemindingEvery": "Your reminder, keeps reminding every {{count}} minutes",
     "keepRemindingMe": "Keep reminding me",
     "keepRemindingHint": "The notification comes back until you finish the task, snooze it or stop it, and never after midnight.",
-    "every": "Every",
     "minutes": "{{count}} minutes",
     "until": "{{head}}, until {{until}}",
     "n1MoreTime": "{{head}}, 1 more time",
@@ -1118,11 +1117,17 @@
       "project": "Remove project {{value}}; \"{{text}}\" stays in the title"
     },
     "newValue": "{{value}} (new)",
-    "newValue_comment": "A label or person Quick add will create because it does not exist yet."
+    "newValue_comment": "A label or person Quick add will create because it does not exist yet.",
+    "snipPicture": "The snip, {{width}} × {{height}}",
+    "couldntSaveSnip": "The task was added, but its picture couldn’t be saved: {{error}}",
+    "cancel": "Cancel",
+    "couldntSnip": "Couldn’t snip the screen: {{error}}"
   },
   "quickAddProvider": {
     "quickAdd": "Quick add",
-    "typeTaskLabelPerson": "Type a task. #label, @person, !high, +Project and dates like \"tomorrow\" are picked out. It is assigned to you unless you name someone. {{keys}} opens this from anywhere."
+    "typeTaskLabelPerson": "Type a task. #label, @person, !high, +Project and dates like \"tomorrow\" are picked out. It is assigned to you unless you name someone. {{keys}} opens this from anywhere.",
+    "snipTitle": "Snip to task",
+    "snipDescription": "Type the task. The picture is saved in the project’s Library, for you only, and attached to the task. Cancel discards it."
   },
   "projectLabelsManager": {
     "noLabelsYetAdd": "No labels yet. Add one to a task and it appears here.",

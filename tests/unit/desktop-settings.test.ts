@@ -53,6 +53,47 @@ describe('the Quick add key', () => {
   })
 })
 
+describe('the Snip to task key (N4.2a)', () => {
+  it('is off with Ctrl+Alt+S ready, and a bad stored key falls back to it', () => {
+    expect(DEFAULT_DESKTOP_SETTINGS.snipHotkeyEnabled).toBe(false)
+    expect(DEFAULT_DESKTOP_SETTINGS.snipHotkey).toBe('Ctrl+Alt+S')
+    expect(normalizeDesktopSettings({ snipHotkey: 'S', snipHotkeyEnabled: 'yes' })).toEqual(
+      DEFAULT_DESKTOP_SETTINGS
+    )
+    expect(normalizeDesktopSettings({ snipHotkey: 'Alt+F9', snipHotkeyEnabled: true })).toEqual({
+      ...DEFAULT_DESKTOP_SETTINGS,
+      snipHotkey: 'Alt+F9',
+      snipHotkeyEnabled: true
+    })
+  })
+
+  it('refuses an invalid key with advice', () => {
+    expect(() => assertValidDesktopUpdate({ snipHotkey: 'S' })).toThrow(/Ctrl or Alt/)
+    expect(() => assertValidDesktopUpdate({ snipHotkey: 'Win+S' })).toThrow(/Ctrl or Alt/)
+    expect(() => assertValidDesktopUpdate({ snipHotkeyEnabled: 1 as never })).toThrow()
+    expect(() => assertValidDesktopUpdate({ snipHotkey: 'Ctrl+Alt+P' })).not.toThrow()
+  })
+
+  it('refuses the Quick add key, either way round and in any modifier order', () => {
+    const current = { ...DEFAULT_DESKTOP_SETTINGS }
+    expect(() => assertValidDesktopUpdate({ snipHotkey: 'Ctrl+Alt+N' }, current)).toThrow(
+      /Quick add key/
+    )
+    expect(() => assertValidDesktopUpdate({ snipHotkey: 'Alt+Ctrl+N' }, current)).toThrow(
+      /Quick add key/
+    )
+    expect(() => assertValidDesktopUpdate({ quickAddHotkey: 'Ctrl+Alt+S' }, current)).toThrow(
+      /Quick add key/
+    )
+    // Swapping both in one change is fine.
+    expect(() =>
+      assertValidDesktopUpdate({ quickAddHotkey: 'Ctrl+Alt+S', snipHotkey: 'Ctrl+Alt+N' }, current)
+    ).not.toThrow()
+    // Turning a key on or off is never refused for it.
+    expect(() => assertValidDesktopUpdate({ snipHotkeyEnabled: true }, current)).not.toThrow()
+  })
+})
+
 describe('normalizeMenuContext', () => {
   it('keeps a well-formed context and drops what is malformed', () => {
     expect(normalizeMenuContext(null)).toEqual(EMPTY_MENU_CONTEXT)

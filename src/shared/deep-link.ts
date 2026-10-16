@@ -74,6 +74,9 @@ export function deepLinkFor(request: NavigateRequest, scheme: string): string {
       return `${scheme}://inbox`
     case 'quick-add':
       return `${scheme}://quick-add`
+    // A snip's picture never travels in a link (N4.2a): the nearest is quick add.
+    case 'snip':
+      return `${scheme}://quick-add`
     case 'weekly-review':
       return `${scheme}://weekly-review`
     case 'task':

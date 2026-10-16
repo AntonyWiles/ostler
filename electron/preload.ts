@@ -730,6 +730,13 @@ const api: NexusAPI = {
   popupAppMenu: (position) => ipcRenderer.invoke(IPC_CHANNELS.POPUP_APP_MENU, position),
   getWindowChrome: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_CHROME),
   editsFlushed: (requestId) => ipcRenderer.invoke(IPC_CHANNELS.EDITS_FLUSHED, requestId),
+  startSnip: () => ipcRenderer.invoke(IPC_CHANNELS.SNIP_START),
+  getSnipPicture: (displayId) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_GET_PICTURE, displayId),
+  selectSnip: (selection) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_SELECT, selection),
+  cancelSnip: () => ipcRenderer.invoke(IPC_CHANNELS.SNIP_CANCEL),
+  saveSnipToTask: (projectId, workItemId, snipId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SNIP_SAVE, projectId, workItemId, snipId),
+  discardSnip: (snipId) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_DISCARD, snipId),
   reportFirstScreen: () => ipcRenderer.invoke(IPC_CHANNELS.APP_FIRST_SCREEN),
 
   // --- System ---
