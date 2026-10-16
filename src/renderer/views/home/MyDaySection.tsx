@@ -9,6 +9,9 @@ import { useReorderableList } from '../../hooks/useMyDay'
 import { Checkbox, IconButton, relativeDateText, useToast } from '../../ui'
 import { GripVertical, X } from '../../ui/icons'
 import { estimateText } from './my-day-text'
+import { clockTime } from '@shared/planning/time-blocks'
+import { blockLabel, blockTimeRange, lengthText, useTimeBlocks } from '../../hooks/useTimeBlocks'
+import '../../components/time-blocks/time-blocks.css'
 
 /**
  * My day on Home (N1.4): the tasks picked for today, in the person's order.
@@ -30,6 +33,14 @@ export function MyDaySection({
   // The order shown at once on a move; the reload brings the saved one.
   const [order, setOrder] = useState(tasks)
   useEffect(() => setOrder(tasks), [tasks])
+
+  // Blocking time never adds a task to My day; a task in it shows its block times.
+  const { blocks } = useTimeBlocks(today, today)
+  const timesOf = (taskId: string): string =>
+    blocks
+      .filter((block) => block.workItemId === taskId)
+      .map((block) => blockTimeRange(block))
+      .join(', ')
 
   const failed = (error: string) =>
     toast({ title: t('views:myDay.couldntChange'), body: error, tone: 'danger' })
@@ -80,70 +91,104 @@ export function MyDaySection({
     })
   }
 
-  if (order.length === 0) return <p className="nexus-home-quiet">{t('views:myDay.empty')}</p>
+  // Today's time blocks (N3.4a), every project's, in time order, above the list.
+  const blockList =
+    blocks.length > 0 ? (
+      <ul className="time-block-list nexus-my-day__blocks" aria-label={t('views:timeBlocks.today')}>
+        {blocks.map((block) => (
+          <li key={block.id}>
+            <Link
+              className="time-block-chip"
+              to={taskPath(block.projectId, block.workItemId)}
+              aria-label={`${blockLabel(block)}, ${lengthText(block.lengthMinutes)}`}
+            >
+              <span className="time-block-times">{clockTime(block.startMinute)}</span>
+              <span className="time-block-times">{lengthText(block.lengthMinutes)}</span>
+              <span className="time-block-chip__title">{block.title}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    ) : null
+
+  if (order.length === 0)
+    return (
+      <>
+        {blockList}
+        <p className="nexus-home-quiet">{t('views:myDay.empty')}</p>
+      </>
+    )
 
   return (
-    <ul className="nexus-home-tasks nexus-my-day" aria-label={t('views:myDay.tasks')}>
-      {order.map((task) => {
-        const row = rowProps(task)
-        const done = task.status === 'done'
-        const due = task.targetDate
-          ? relativeDateText(task.targetDate) || formatIsoDateShort(task.targetDate)
-          : null
-        const estimate = estimateText(task)
-        return (
-          <li
-            key={task.id}
-            {...row}
-            className={['nexus-home-task', 'nexus-my-day__task', done && 'is-done', row.className]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            <GripVertical className="nexus-my-day__grip" aria-hidden="true" />
-            <Checkbox
-              label={null}
-              aria-label={t(done ? 'views:myDay.markNotDone' : 'views:myDay.markDone', {
-                title: task.title
-              })}
-              checked={done}
-              disabled={task.linked}
-              onChange={(event) => void setDone(task, event.target.checked)}
-            />
-            <Link
-              className="nexus-home-task__title"
-              to={taskPath(task.projectId, task.id)}
-              data-my-day-id={task.id}
-              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-              title={t('views:myDay.move')}
-              onKeyDown={(event) => onKeyDown(event, task)}
+    <>
+      {blockList}
+      <ul className="nexus-home-tasks nexus-my-day" aria-label={t('views:myDay.tasks')}>
+        {order.map((task) => {
+          const row = rowProps(task)
+          const done = task.status === 'done'
+          const due = task.targetDate
+            ? relativeDateText(task.targetDate) || formatIsoDateShort(task.targetDate)
+            : null
+          const estimate = estimateText(task)
+          return (
+            <li
+              key={task.id}
+              {...row}
+              className={['nexus-home-task', 'nexus-my-day__task', done && 'is-done', row.className]
+                .filter(Boolean)
+                .join(' ')}
             >
-              {task.title}
-            </Link>
-            <span className="nexus-home-task__meta">
-              <span className="nexus-home-task__project">
-                <span
-                  className="nexus-home-task__dot"
-                  style={{ background: task.projectColor }}
-                  aria-hidden="true"
-                />
-                {task.projectName}
-              </span>
-              {due && (
-                <span className={task.targetDate! < today && !done ? 'is-overdue' : undefined}>
-                  {due}
-                </span>
-              )}
-              {estimate && <span>{estimate}</span>}
-              <IconButton
-                size="sm"
-                icon={X}
-                label={t('views:myDay.removeTask', { title: task.title })}
-                onClick={() => void remove(task)}
+              <GripVertical className="nexus-my-day__grip" aria-hidden="true" />
+              <Checkbox
+                label={null}
+                aria-label={t(done ? 'views:myDay.markNotDone' : 'views:myDay.markDone', {
+                  title: task.title
+                })}
+                checked={done}
+                disabled={task.linked}
+                onChange={(event) => void setDone(task, event.target.checked)}
               />
-            </span>
-          </li>
-        )
-      })}
-    </ul>
+              <Link
+                className="nexus-home-task__title"
+                to={taskPath(task.projectId, task.id)}
+                data-my-day-id={task.id}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                title={t('views:myDay.move')}
+                onKeyDown={(event) => onKeyDown(event, task)}
+              >
+                {task.title}
+              </Link>
+              <span className="nexus-home-task__meta">
+                <span className="nexus-home-task__project">
+                  <span
+                    className="nexus-home-task__dot"
+                    style={{ background: task.projectColor }}
+                    aria-hidden="true"
+                  />
+                  {task.projectName}
+                </span>
+                {due && (
+                  <span className={task.targetDate! < today && !done ? 'is-overdue' : undefined}>
+                    {due}
+                  </span>
+                )}
+                {estimate && <span>{estimate}</span>}
+                {timesOf(task.id) && (
+                  <span className="time-block-times">
+                    {t('views:timeBlocks.times', { times: timesOf(task.id) })}
+                  </span>
+                )}
+                <IconButton
+                  size="sm"
+                  icon={X}
+                  label={t('views:myDay.removeTask', { title: task.title })}
+                  onClick={() => void remove(task)}
+                />
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </>
   )
 }

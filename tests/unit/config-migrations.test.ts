@@ -1150,7 +1150,9 @@ describe('config migrations', () => {
     })
 
     it('replaces hours that cannot be read or end before they start', () => {
-      const raw: Record<string, unknown> = { ui: { workingHours: { start: '18:00', end: '08:00' } } }
+      const raw: Record<string, unknown> = {
+        ui: { workingHours: { start: '18:00', end: '08:00' } }
+      }
       migration().up(raw, { newInstall: false })
       expect(raw.ui).toEqual({ workingHours: { start: '09:00', end: '17:00' } })
     })

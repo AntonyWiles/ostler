@@ -23,6 +23,7 @@ import {
 import {
   Archive,
   Ban,
+  CalendarClock,
   Copy,
   Icon,
   LayoutTemplate,
@@ -49,6 +50,7 @@ import {
   TaskShowFromField,
   TaskStartDateField
 } from './TaskScheduleFields'
+import { TaskTimeBlocks } from '../../components/time-blocks/TaskTimeBlocks'
 import { TaskDependencies } from './TaskDependencies'
 import { TaskLinksSection } from './TaskLinksSection'
 import { DescriptionHistory } from './DescriptionHistory'
@@ -289,6 +291,13 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
                   icon: ListPlus,
                   hint: t('views:myDay.addHint'),
                   onSelect: () => void ws.addToMyDay(item)
+                },
+                // Time blocks (N3.4a).
+                {
+                  label: t('views:timeBlocks.menu'),
+                  icon: CalendarClock,
+                  hint: t('views:timeBlocks.menuHint'),
+                  onSelect: () => ws.setBlockTimeTarget(item)
                 }
               ]
             : []),
@@ -507,6 +516,7 @@ function DrawerBody({
           onFocus={() => ws.beginEdit('showFrom')}
           onBlur={() => ws.endEdit('showFrom')}
         />
+        <TaskTimeBlocks item={item} onBlockTime={() => ws.setBlockTimeTarget(item)} />
         <TaskEstimateField
           projectId={item.projectId}
           value={ws.editEstimate}

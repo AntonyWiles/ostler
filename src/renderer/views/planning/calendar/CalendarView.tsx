@@ -7,7 +7,18 @@ import {
   type KeyboardEvent,
   type ReactNode
 } from 'react'
-import type { CalendarOccurrence, PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type {
+  CalendarOccurrence,
+  PlanningMilestone,
+  PlanningWorkItem,
+  TimeBlock
+} from '@shared/nexus-api'
+import { clockTime, workingMinutes } from '@shared/planning/time-blocks'
+import { dayOffOn } from '@shared/planning/working-days'
+import { useConfig } from '../../../hooks/useConfig'
+import { blockLabel, useTimeBlockActions, useTimeBlocks } from '../../../hooks/useTimeBlocks'
+import { BlockCard } from '../../../components/time-blocks/BlockCard'
+import { WeekHours } from './WeekHours'
 import {
   compareIsoDates,
   formatIsoDate,
@@ -51,7 +62,8 @@ import {
   type CalendarDayOff,
   type CalendarItemPlace,
   type CalendarMode,
-  Tooltip
+  Tooltip,
+  useToast
 } from '../../../ui'
 import {
   CalendarDays,
@@ -80,6 +92,7 @@ type CalendarEntry =
   | { kind: 'task'; id: string; start: string; end: string; item: PlanningWorkItem }
   | { kind: 'milestone'; id: string; start: string; end: string; milestone: PlanningMilestone }
   | { kind: 'event'; id: string; start: string; end: string; occurrence: CalendarOccurrence }
+  | { kind: 'block'; id: string; start: string; end: string; block: TimeBlock }
 
 const MODES = [
   {
@@ -181,6 +194,7 @@ export function CalendarView({
   const { daysOff } = useDaysOff()
   const printMyWeek = usePrintMyWeek()
   const calendars = useCalendars()
+  const { toast } = useToast()
   const filters = useTaskView(ws.projectId, 'calendar', CALENDAR_VIEW_SPEC)
   const settings = filters.options
   const today = todayIsoDate()
@@ -222,6 +236,22 @@ export function CalendarView({
   const range = visibleRange(focusedDate, settings.mode)
   const occurrences = useCalendarEvents(range.from, range.to, showEvents)
   const dated = filtered.filter((item) => taskCalendarRange(item) !== null)
+  // Time blocks (N3.4a): the hours in Week; times beside their tasks in Month and Agenda.
+  const week = settings.mode === 'week'
+  const { config } = useConfig()
+  const hours = workingMinutes(config?.ui.workingHours)
+  const timeBlocks = useTimeBlocks(range.from, range.to, {
+    projectId: ws.projectId,
+    enabled: settings.mode !== 'year'
+  })
+  const blockActions = useTimeBlockActions(timeBlocks.reload)
+  const [openBlock, setOpenBlock] = useState<{ block: TimeBlock; anchor: HTMLElement } | null>(null)
+  const [refocusBlockId, setRefocusBlockId] = useState<string | null>(null)
+  const shownIds = useMemo(() => new Set(filtered.map((item) => item.id)), [filtered])
+  const blocks = useMemo(
+    () => timeBlocks.blocks.filter((block) => shownIds.has(block.workItemId)),
+    [timeBlocks.blocks, shownIds]
+  )
 
   const entries = useMemo<CalendarEntry[]>(() => {
     const flags: CalendarEntry[] = ws.milestones
@@ -241,16 +271,87 @@ export function CalendarView({
           compareIsoDates(a.end, b.end) ||
           a.item.title.localeCompare(b.item.title)
       )
-    const events: CalendarEntry[] = occurrences.map((occurrence) => ({
-      kind: 'event',
-      id: `event:${occurrence.id}`,
-      start: occurrence.startDate,
-      end: occurrence.endDate,
-      occurrence
-    }))
-    return [...flags, ...events, ...tasks]
-  }, [ws.milestones, dated, occurrences])
-  const work = useMemo(() => entries.filter((entry) => entry.kind !== 'event'), [entries])
+    // In Week, timed events and blocks are in the hours; the all-day row keeps the rest.
+    const events: CalendarEntry[] = occurrences
+      .filter((occurrence) => !week || occurrence.startTime === null)
+      .map((occurrence) => ({
+        kind: 'event',
+        id: `event:${occurrence.id}`,
+        start: occurrence.startDate,
+        end: occurrence.endDate,
+        occurrence
+      }))
+    const times: CalendarEntry[] = week
+      ? []
+      : blocks.map((block) => ({
+          kind: 'block',
+          id: `block:${block.id}`,
+          start: block.date,
+          end: block.date,
+          block
+        }))
+    return [...flags, ...events, ...times, ...tasks]
+  }, [ws.milestones, dated, occurrences, blocks, week])
+  const work = useMemo(
+    () => entries.filter((entry) => entry.kind !== 'event' && entry.kind !== 'block'),
+    [entries]
+  )
+
+  /** A block in Month and Agenda: its time, then its task ("09:00 Write the proposal"). */
+  const renderBlockChip = (block: TimeBlock, tabbable: boolean) => (
+    <button
+      type="button"
+      tabIndex={tabbable ? 0 : -1}
+      className="time-block-chip"
+      aria-label={blockLabel(block)}
+      aria-haspopup="dialog"
+      title={blockLabel(block)}
+      onClick={(event) => setOpenBlock({ block, anchor: event.currentTarget })}
+    >
+      <span className="time-block-times">{clockTime(block.startMinute)}</span>
+      <span className="time-block-chip__title">{block.title}</span>
+    </button>
+  )
+
+  /** The note a date field shows for a day off (N3.2), for a block's toast; it never blocks. */
+  const dayOffNote = (date: string, item: PlanningWorkItem | undefined): string | undefined => {
+    const off = dayOffOn(date, item?.assigneeId ?? null, daysOff)
+    if (!off) return undefined
+    if (off.personId === null) return t('common:daysOff.note', { name: off.name })
+    return t('common:daysOff.notePerson', {
+      name: off.name,
+      person: people.byId.get(off.personId)?.name ?? ''
+    })
+  }
+
+  const blockTask = (taskId: string, date: string, startMinute: number) => {
+    const item = ws.workItems.find((candidate) => candidate.id === taskId)
+    if (!item) return
+    void blockActions.create({ workItemId: item.id, date, startMinute }, dayOffNote(date, item))
+  }
+
+  const moveBlock = async (block: TimeBlock, date: string, startMinute: number) => {
+    if (date !== block.date) setFocusedDate(date)
+    setRefocusBlockId(block.id)
+    const moved = await blockActions.update(block, { date, startMinute })
+    if (moved && date !== block.date) {
+      const note = dayOffNote(
+        date,
+        ws.workItems.find((item) => item.id === block.workItemId)
+      )
+      if (note) toast({ title: note })
+    }
+  }
+
+  // After a keyboard move, focus goes back to the block where it now sits.
+  useEffect(() => {
+    if (!refocusBlockId) return
+    const button = rootRef.current?.querySelector<HTMLElement>(
+      `[data-block-id="${CSS.escape(refocusBlockId)}"] .time-block`
+    )
+    if (button && document.activeElement !== button) button.focus()
+    if (button) setRefocusBlockId(null)
+  }, [refocusBlockId, timeBlocks.blocks])
 
   /** An event: outlined, its calendar's colour as a thin mark, the time first. */
   const renderEvent = (occurrence: CalendarOccurrence, tabbable: boolean) => {
@@ -319,6 +420,7 @@ export function CalendarView({
 
   const renderEntry = (entry: CalendarEntry, place: CalendarItemPlace<CalendarEntry>) => {
     if (entry.kind === 'event') return renderEvent(entry.occurrence, place.tabbable)
+    if (entry.kind === 'block') return renderBlockChip(entry.block, place.tabbable)
     if (entry.kind === 'milestone') {
       const label = t('views:calendarView.milestone', {
         milestoneName: entry.milestone.name,
@@ -390,6 +492,7 @@ export function CalendarView({
   /** A row in Agenda: a milestone's flag, or a task with its usual row bits. */
   const renderAgendaEntry = (entry: CalendarEntry) => {
     if (entry.kind === 'event') return renderEvent(entry.occurrence, true)
+    if (entry.kind === 'block') return renderBlockChip(entry.block, true)
     if (entry.kind === 'milestone')
       return (
         <span className="calendar-agenda__milestone">
@@ -475,10 +578,11 @@ export function CalendarView({
       />
     )
   } else {
-    period = (
+    const grid = (
       <CalendarGrid<CalendarEntry>
         label={t('views:calendarView.calendar')}
-        className="calendar-view__grid"
+        className={week ? 'calendar-view__grid is-week-hours' : 'calendar-view__grid'}
+        maxLanes={week ? 4 : undefined}
         mode={settings.mode}
         focusedDate={focusedDate}
         onFocusedDateChange={setFocusedDate}
@@ -505,6 +609,28 @@ export function CalendarView({
           />
         )}
       />
+    )
+    period = week ? (
+      <>
+        {grid}
+        <WeekHours
+          days={calendarWeeks(focusedDate, 'week', localeWeekStart())[0]}
+          today={today}
+          workingHours={hours}
+          blocks={blocks}
+          events={occurrences.filter((occurrence) => occurrence.startTime !== null)}
+          renderEvent={(occurrence) => renderEvent(occurrence, true)}
+          onDropTask={blockTask}
+          onMoveBlock={(block, date, startMinute) => void moveBlock(block, date, startMinute)}
+          onResizeBlock={(block, lengthMinutes) => {
+            setRefocusBlockId(block.id)
+            void blockActions.update(block, { lengthMinutes })
+          }}
+          onOpenBlock={(block, anchor) => setOpenBlock({ block, anchor })}
+        />
+      </>
+    ) : (
+      grid
     )
   }
 
@@ -708,6 +834,18 @@ export function CalendarView({
           anchor={openEvent.anchor}
           projectId={ws.projectId}
           onClose={() => setOpenEvent(null)}
+        />
+      )}
+      {openBlock && (
+        <BlockCard
+          block={openBlock.block}
+          anchor={openBlock.anchor}
+          onClose={() => setOpenBlock(null)}
+          onOpenTask={(block) => {
+            const item = ws.workItems.find((candidate) => candidate.id === block.workItemId)
+            if (item) ws.openWorkItem(item)
+          }}
+          onRemove={(block) => void blockActions.remove(block)}
         />
       )}
       {adding && quickAddAnchor && (

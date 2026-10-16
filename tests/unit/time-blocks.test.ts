@@ -162,7 +162,11 @@ describe('TimeBlockService (N3.4a)', () => {
     const blocks = service()
     const block = blocks.create({ workItemId: task.id, date: '2026-10-19', startMinute: 540 })
     expect(blocks.update(block.id, { startMinute: 1410 }).lengthMinutes).toBe(30)
-    const moved = blocks.update(block.id, { date: '2026-10-21', startMinute: 600, lengthMinutes: 45 })
+    const moved = blocks.update(block.id, {
+      date: '2026-10-21',
+      startMinute: 600,
+      lengthMinutes: 45
+    })
     expect(moved).toMatchObject({ date: '2026-10-21', startMinute: 600, lengthMinutes: 45 })
     const removed = blocks.remove(block.id)
     expect(blocks.list({ from: '2026-10-01', to: '2026-10-31' })).toEqual([])

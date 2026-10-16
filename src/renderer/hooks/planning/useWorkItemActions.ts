@@ -690,6 +690,9 @@ export function useWorkItemActions(
     })
   }
 
+  /** The task Block time… is open for (N3.4a), or null while it is closed. */
+  const [blockTimeTarget, setBlockTimeTarget] = React.useState<PlanningWorkItem | null>(null)
+
   /** The tasks the Won't do dialog is open for (N1.2), or null while it is closed. */
   const [wontDoTargets, setWontDoTargets] = React.useState<PlanningWorkItem[] | null>(null)
 
@@ -820,6 +823,8 @@ export function useWorkItemActions(
     deleteWorkItem,
     deleteWorkItems,
     archiveWorkItem,
+    blockTimeTarget,
+    setBlockTimeTarget,
     wontDoTargets,
     setWontDoTargets,
     openWontDo,

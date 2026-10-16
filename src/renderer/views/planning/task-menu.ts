@@ -5,6 +5,7 @@ import { STATUS_ICONS } from '../../ui'
 import {
   Archive,
   Ban,
+  CalendarClock,
   Bot,
   Copy,
   Eye,
@@ -162,6 +163,13 @@ export function taskMenuItems(
             icon: ListPlus,
             hint: t('views:myDay.addHint'),
             onSelect: () => void ws.addToMyDay(item)
+          },
+          // Time blocks (N3.4a): the keyboard way to put the task into the week.
+          {
+            label: t('views:timeBlocks.menu'),
+            icon: CalendarClock,
+            hint: t('views:timeBlocks.menuHint'),
+            onSelect: () => ws.setBlockTimeTarget(item)
           }
         ]
       : []),
