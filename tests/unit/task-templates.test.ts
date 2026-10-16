@@ -245,6 +245,68 @@ describe('TaskTemplates', () => {
     expect(later.workItem.targetDate).toBe('2026-11-04')
   })
 
+  it('round trips checklist items’ dates and people: saved from a task, made again (N2.2)', () => {
+    addPerson('sam')
+    const task = service.createWorkItem(
+      'p1',
+      { title: 'Party', acceptanceCriteria: ['Confirm caterer', 'Send invitations', 'Cake'] },
+      human
+    )
+    service.setChecklistItemDetails(
+      task.id,
+      'Confirm caterer',
+      { dueDate: '2026-10-17', assigneeId: 'sam' },
+      human
+    )
+    service.setChecklistItemDetails(task.id, 'Send invitations', { dueDate: '2026-10-18' }, human)
+    const kept = service.taskTemplates.saveFromWorkItem(
+      task.id,
+      { scope: 'project', keepDates: true },
+      today
+    )
+    expect(kept.body.checklistDetails).toEqual([
+      { text: 'Confirm caterer', dueDate: '+2d', assigneeId: 'sam' },
+      { text: 'Send invitations', dueDate: '+3d', assigneeId: null }
+    ])
+    // Without dates, an item keeps only its person.
+    const dateless = service.taskTemplates.saveFromWorkItem(
+      task.id,
+      { scope: 'project', name: 'Party, no dates', keepDates: false },
+      today
+    )
+    expect(dateless.body.checklistDetails).toEqual([
+      { text: 'Confirm caterer', dueDate: null, assigneeId: 'sam' }
+    ])
+
+    const made = service.taskTemplates.use('p1', kept.id, human, {}, '2026-11-01')
+    expect(made.workItem.checklistDetails).toEqual([
+      { text: 'Confirm caterer', dueDate: '2026-11-03', assigneeId: 'sam' },
+      { text: 'Send invitations', dueDate: '2026-11-04', assigneeId: null }
+    ])
+    // A person who is gone is left off the item; an item no longer listed is skipped.
+    service.database.prepare("DELETE FROM people WHERE id = 'sam'").run()
+    const again = service.taskTemplates.use(
+      'p1',
+      kept.id,
+      human,
+      { acceptanceCriteria: ['Confirm caterer'] },
+      '2026-11-01'
+    )
+    expect(again.workItem.checklistDetails).toEqual([
+      { text: 'Confirm caterer', dueDate: '2026-11-03', assigneeId: null }
+    ])
+    expect(() =>
+      parseTaskTemplateBody(
+        body({ checklist: ['a'], checklistDetails: [{ text: 'b', dueDate: '+1d' }] })
+      )
+    ).toThrow(/b/)
+    expect(() =>
+      parseTaskTemplateBody(
+        body({ checklist: ['a'], checklistDetails: [{ text: 'a', dueDate: '2026-10-10' }] })
+      )
+    ).toThrow()
+  })
+
   it('drops a person who is gone and fields the project does not have, and says so', () => {
     const field = service.createField('p1', { name: 'Size', type: 'number' })
     const template = save('Everywhere', null, {

@@ -10,6 +10,7 @@ import {
   MAX_TASK_TEMPLATE_NAME_LENGTH,
   MAX_TASK_TEMPLATE_SUBTASKS,
   type TaskTemplateBody,
+  type TaskTemplateChecklistDetail,
   type TaskTemplateOverrides,
   type TaskTemplateSubtask
 } from './nexus-api/task-template-types'
@@ -107,6 +108,31 @@ function fieldValues(value: unknown): PlanningFieldValues {
   return result
 }
 
+/** Checklist items' details (N2.2): items on the checklist, once each, with something set. */
+function checklistDetails(value: unknown, checklist: string[]): TaskTemplateChecklistDetail[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > MAX_CHECKLIST_ITEMS) refuse('checklistDetailInvalid')
+  const seen = new Set<string>()
+  return value.flatMap((entry) => {
+    const input = shape(entry, 'checklistDetailInvalid')
+    onlyKeys(input, ['text', 'dueDate', 'assigneeId'])
+    if (typeof input.text !== 'string') refuse('checklistDetailInvalid')
+    const text = input.text.trim()
+    if (!checklist.includes(text)) refuse('checklistDetailNotListed', { text })
+    if (seen.has(text)) refuse('checklistDetailInvalid')
+    seen.add(text)
+    const assigneeId = input.assigneeId ?? null
+    if (
+      assigneeId !== null &&
+      (typeof assigneeId !== 'string' || !assigneeId || assigneeId.length > 100)
+    )
+      refuse('assigneeInvalid')
+    const dueDate = relativeDay(input.dueDate, 'checklistDetails.dueDate')
+    if (dueDate === null && assigneeId === null) return []
+    return [{ text, dueDate, assigneeId: assigneeId as string | null }]
+  })
+}
+
 function parseSubtask(value: unknown): TaskTemplateSubtask {
   // A subtask is only a title, description and checklist: a subtask of a
   // subtask, or anything else, is refused (one level deep).
@@ -123,6 +149,7 @@ const BODY_KEYS = [
   'title',
   'description',
   'checklist',
+  'checklistDetails',
   'labels',
   'priority',
   'estimate',
@@ -171,10 +198,13 @@ export function parseTaskTemplateBody(value: unknown): TaskTemplateBody {
   if (!Array.isArray(subtasks)) refuse('subtaskInvalid')
   if (subtasks.length > MAX_TASK_TEMPLATE_SUBTASKS)
     refuse('tooManySubtasks', { max: MAX_TASK_TEMPLATE_SUBTASKS })
+  const checklist = textList(input.checklist, MAX_CHECKLIST_ITEMS, MAX_CHECKLIST_TEXT, 'checklist')
+  const details = checklistDetails(input.checklistDetails, checklist)
   return {
     title: requiredText(input.title, MAX_TITLE, 'titleRequired'),
     description: optionalText(input.description, MAX_DESCRIPTION, 'description'),
-    checklist: textList(input.checklist, MAX_CHECKLIST_ITEMS, MAX_CHECKLIST_TEXT, 'checklist'),
+    checklist,
+    ...(details.length > 0 ? { checklistDetails: details } : {}),
     labels: textList(input.labels, MAX_LABELS, MAX_LABEL, 'labels'),
     priority: priority as PlanningPriority,
     estimate: estimate as number | null,
@@ -221,10 +251,19 @@ export function taskTemplateBodyFrom(
       if (shifted) values[fieldId] = shifted
     } else values[fieldId] = value
   }
+  const checklist = item.acceptanceCriteria.slice(0, MAX_CHECKLIST_ITEMS)
   return parseTaskTemplateBody({
     title: item.title,
     description: item.description,
-    checklist: item.acceptanceCriteria.slice(0, MAX_CHECKLIST_ITEMS),
+    checklist,
+    // An item's person always; its date only with `keepDates`, as the task's (N2.2).
+    checklistDetails: (item.checklistDetails ?? [])
+      .filter((detail) => checklist.includes(detail.text))
+      .map((detail) => ({
+        text: detail.text,
+        dueDate: day(detail.dueDate),
+        assigneeId: detail.assigneeId
+      })),
     labels: item.labels,
     priority: item.priority,
     estimate: item.estimate,

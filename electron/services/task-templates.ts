@@ -24,6 +24,7 @@ import {
   taskTemplateBodyFrom
 } from '@shared/task-templates'
 import { todayIsoDate } from '@shared/dates'
+import { resolvePackageDate } from '@shared/relative-dates'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 
@@ -49,6 +50,13 @@ export interface TaskTemplatesHost {
     actor: PlanningActor
   ): PlanningWorkItem
   runInTransaction<T>(operation: () => T): T
+  /** A checklist item's date and person (N2.2), through the one write path. */
+  setChecklistItemDetails(
+    workItemId: string,
+    text: string,
+    input: { dueDate: string | null; assigneeId: string | null },
+    actor: PlanningActor
+  ): PlanningWorkItem
   personExists(personId: string): boolean
   listFields(projectId: string): PlanningFieldDefinition[]
   /** Whether the field takes this value (a choice's option still exists, say). */
@@ -284,8 +292,20 @@ export class TaskTemplates {
       fieldValues[fieldId] = value
     }
     input.fieldValues = fieldValues
+    // Checklist items' dates count from `today`; a person who is gone is left off quietly (N2.2).
+    const details = (body.checklistDetails ?? []).flatMap((detail) => {
+      if (!(input.acceptanceCriteria ?? []).includes(detail.text)) return []
+      const dueDate = resolvePackageDate(detail.dueDate, today)
+      const assigneeId =
+        detail.assigneeId && this.host.personExists(detail.assigneeId) ? detail.assigneeId : null
+      return dueDate === null && assigneeId === null
+        ? []
+        : [{ text: detail.text, dueDate, assigneeId }]
+    })
     return this.host.runInTransaction(() => {
-      const workItem = this.host.createWorkItem(projectId, input, actor)
+      let workItem = this.host.createWorkItem(projectId, input, actor)
+      for (const { text, ...detail } of details)
+        workItem = this.host.setChecklistItemDetails(workItem.id, text, detail, actor)
       const subtasks = body.subtasks.map((subtask) =>
         this.host.createWorkItem(
           projectId,

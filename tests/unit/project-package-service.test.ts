@@ -992,3 +992,102 @@ describe('Task templates in the project file (N2.1)', () => {
     expect(check([{ name: 'Fine', body: { title: 'x' }, assigneeRef: 'p1' }])).toBe(true)
   })
 })
+
+describe('checklist item dates and people (N2.2)', () => {
+  it('carries them through export and import, by ref, and a template keeps them relative', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const items = planning.listWorkItems(project.id)
+    const hall = items.find((item) => item.title === 'Book the hall')!
+    const food = items.find((item) => item.title === 'Plan the food')!
+    planning.setChecklistItemDetails(
+      hall.id,
+      'Pay the deposit',
+      { dueDate: '2026-10-12', assigneeId: food.assigneeId },
+      planning.humanActor()
+    )
+
+    const exported = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(exported).ok).toBe(true)
+    const checklist = exported.tasks.find((task) => task.title === 'Book the hall')!.checklist
+    const joRef = exported.tasks.find((task) => task.title === 'Plan the food')!.assigneeRef
+    expect(checklist).toEqual([
+      { text: 'Call the hall', checked: true },
+      { text: 'Pay the deposit', checked: false, dueDate: '2026-10-12', assigneeRef: joRef }
+    ])
+
+    const { project: copy } = await service.createProjectFromPackage(exported, {}, TODAY)
+    const copied = planning.listWorkItems(copy.id)
+    const copiedHall = copied.find((item) => item.title === 'Book the hall')!
+    expect(copiedHall.checkedCriteria).toEqual(['Call the hall'])
+    expect(copiedHall.checklistDetails).toEqual([
+      {
+        text: 'Pay the deposit',
+        dueDate: '2026-10-12',
+        assigneeId: copied.find((item) => item.title === 'Plan the food')!.assigneeId
+      }
+    ])
+
+    const template = service.exportProjectAsPackage(project.id, {
+      kind: 'template',
+      relativeDates: true
+    })
+    expect(template.tasks.find((task) => task.title === 'Book the hall')!.checklist[1]).toEqual({
+      text: 'Pay the deposit',
+      checked: false,
+      dueDate: '+3d',
+      assigneeRef: expect.any(String)
+    })
+  })
+
+  it('carries a task template’s item dates and people, with people by ref', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const findSam = (projectId: string) =>
+      planning.listWorkItems(projectId).find((item) => item.title === 'Book the hall')!.assigneeId!
+    const sam = findSam(project.id)
+    planning.taskTemplates.save({
+      name: 'Party prep',
+      projectId: project.id,
+      body: {
+        title: 'Prep',
+        checklist: ['Confirm caterer', 'Send invitations'],
+        checklistDetails: [
+          { text: 'Confirm caterer', dueDate: '+2d', assigneeId: sam },
+          { text: 'Send invitations', dueDate: null, assigneeId: sam }
+        ]
+      }
+    })
+    const exported = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(exported).ok).toBe(true)
+    const [saved] = exported.taskTemplates!
+    expect(JSON.stringify(saved)).not.toContain(sam)
+    expect(saved.body.checklistDetails).toEqual([
+      { text: 'Confirm caterer', dueDate: '+2d', assigneeId: null }
+    ])
+    expect(Object.keys(saved.checklistAssigneeRefs!)).toEqual([
+      'Confirm caterer',
+      'Send invitations'
+    ])
+
+    const { project: copy } = await service.createProjectFromPackage(exported, {}, TODAY)
+    const samCopy = findSam(copy.id)
+    const [copied] = planning.taskTemplates.listOwn(copy.id)
+    expect(copied.body.checklistDetails).toEqual([
+      { text: 'Confirm caterer', dueDate: '+2d', assigneeId: samCopy },
+      { text: 'Send invitations', dueDate: null, assigneeId: samCopy }
+    ])
+  })
+
+  it('refuses an item naming a person the file lacks', () => {
+    const withItem = (item: object) =>
+      validateProjectPackage({ ...PARTY, tasks: [{ ref: 't1', title: 'x', checklist: [item] }] }).ok
+    expect(withItem({ text: 'a', assigneeRef: 'p9' })).toBe(false)
+    expect(withItem({ text: 'a', dueDate: 'soon' })).toBe(false)
+    expect(withItem({ text: 'a', dueDate: '+1d', assigneeRef: 'p1' })).toBe(true)
+  })
+})

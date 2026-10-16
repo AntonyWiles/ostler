@@ -18,7 +18,8 @@ import type {
   PlanningFieldDefinition,
   PlanningFieldValue,
   PlanningFieldValues,
-  PlanningFieldValuesInput
+  PlanningFieldValuesInput,
+  TaskTemplateBody
 } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
 import { MAX_GITHUB_LINKS_PER_TASK } from '@shared/nexus-api'
@@ -367,6 +368,11 @@ export class ProjectPackageService {
       taskIds.set(task.ref, item.id)
       for (const entry of task.checklist) {
         if (entry.checked) planning.setChecklistItemChecked(item.id, entry.text, true, actor)
+        // An item's date and person (N2.2); a person left out of the file is dropped.
+        const dueDate = entry.dueDate === undefined ? null : day(entry.dueDate)
+        const assigneeId = entry.assigneeRef ? (personIds.get(entry.assigneeRef) ?? null) : null
+        if (dueDate !== null || assigneeId !== null)
+          planning.setChecklistItemDetails(item.id, entry.text, { dueDate, assigneeId }, actor)
       }
       // Closed before its repeat is set, so it makes no next occurrence here.
       if (task.resolution === 'wont-do')
@@ -510,6 +516,7 @@ export class ProjectPackageService {
           body: {
             ...saved.body,
             assigneeId: saved.assigneeRef ? (personIds.get(saved.assigneeRef) ?? null) : null,
+            ...withChecklistPeople(saved.body, saved.checklistAssigneeRefs, personIds),
             fieldValues
           }
         })
@@ -789,6 +796,7 @@ export class ProjectPackageService {
         template,
         milestoneRef: item.milestoneId ? (milestoneRefs.get(item.milestoneId) ?? null) : null,
         assigneeRef: personRef(item.assigneeId),
+        personRef,
         day
       })
       const fieldValues = packageValues(item.fieldValues ?? {})
@@ -875,10 +883,26 @@ export class ProjectPackageService {
           const fieldValues = packageValues(saved.body.fieldValues, (value) =>
             isRelativeDate(value) ? value : null
           )
+          // Checklist items' people by ref too (N2.2); the body keeps their dates.
+          const checklistAssigneeRefs: Record<string, string> = {}
+          const details = (saved.body.checklistDetails ?? []).flatMap((detail) => {
+            const ref =
+              detail.assigneeId && peopleRepository.get(detail.assigneeId)
+                ? personRef(detail.assigneeId)
+                : null
+            if (ref) checklistAssigneeRefs[detail.text] = ref
+            return detail.dueDate ? [{ ...detail, assigneeId: null }] : []
+          })
           return {
             name: saved.name,
-            body: { ...saved.body, assigneeId: null, fieldValues: {} },
+            body: {
+              ...saved.body,
+              checklistDetails: details.length > 0 ? details : undefined,
+              assigneeId: null,
+              fieldValues: {}
+            },
             assigneeRef,
+            ...(Object.keys(checklistAssigneeRefs).length > 0 ? { checklistAssigneeRefs } : {}),
             ...(fieldValues ? { fieldValues } : {})
           }
         })
@@ -1005,9 +1029,11 @@ export class ProjectPackageService {
       template: boolean
       milestoneRef: string | null
       assigneeRef: string | null
+      personRef: (personId: string | null) => string | null
       day: (value: string | null) => PackageDate | null
     }
   ): PackageTask {
+    const details = new Map((item.checklistDetails ?? []).map((detail) => [detail.text, detail]))
     const recurrence = this.deps.planning.getRecurrence(item.id)
     const status: PlanningWorkItemStatus =
       context.template && item.status !== 'ready' ? 'backlog' : item.status
@@ -1020,10 +1046,17 @@ export class ProjectPackageService {
       status,
       priority: item.priority,
       labels: item.labels,
-      checklist: item.acceptanceCriteria.map((text) => ({
-        text,
-        checked: !context.template && item.checkedCriteria.includes(text)
-      })),
+      checklist: item.acceptanceCriteria.map((text) => {
+        const detail = details.get(text)
+        const dueDate = context.day(detail?.dueDate ?? null)
+        const assigneeRef = context.personRef(detail?.assigneeId ?? null)
+        return {
+          text,
+          checked: !context.template && item.checkedCriteria.includes(text),
+          ...(dueDate !== null ? { dueDate } : {}),
+          ...(assigneeRef !== null ? { assigneeRef } : {})
+        }
+      }),
       assigneeRef: context.assigneeRef,
       startDate: context.day(item.startDate),
       dueDate: context.day(item.targetDate),
@@ -1258,4 +1291,23 @@ function uniqueFileName(fileName: string, used: Set<string>): string {
 function refuseUnimportable(pkg: ProjectPackage): void {
   const checked = validateProjectPackage(pkg)
   if (!checked.ok) throw new Error(checked.error)
+}
+
+/** A template body with its checklist items' people put back from their refs (N2.2). */
+function withChecklistPeople(
+  body: TaskTemplateBody,
+  refs: Record<string, string> | undefined,
+  personIds: Map<string, string>
+): Pick<TaskTemplateBody, 'checklistDetails'> {
+  const byText = new Map((body.checklistDetails ?? []).map((detail) => [detail.text, detail]))
+  for (const [text, ref] of Object.entries(refs ?? {})) {
+    const assigneeId = personIds.get(ref) ?? null
+    if (!assigneeId) continue
+    byText.set(text, { text, dueDate: byText.get(text)?.dueDate ?? null, assigneeId })
+  }
+  const checklistDetails = body.checklist.flatMap((text) => {
+    const detail = byText.get(text)
+    return detail ? [detail] : []
+  })
+  return checklistDetails.length > 0 ? { checklistDetails } : {}
 }

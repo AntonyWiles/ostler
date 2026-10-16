@@ -361,6 +361,8 @@ export class PlanningService {
         ),
       createWorkItem: (projectId, input, actor) => this.createWorkItem(projectId, input, actor),
       runInTransaction: (operation) => this.runInTransaction(operation),
+      setChecklistItemDetails: (workItemId, text, input, actor) =>
+        this.setChecklistItemDetails(workItemId, text, input, actor),
       personExists: (personId) => this.people.get(personId) !== null,
       listFields: (projectId) => this.fields.list(projectId),
       fieldTakes: (projectId, fieldId, value) => {

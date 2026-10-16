@@ -563,6 +563,8 @@
     "assigneeInvalid": "The assignee must be a person's id.",
     "dateInvalid": "{{field}} must be days after the day the template is used, such as +3d or +2w.",
     "startAfterDue": "The start date can't be after the due date.",
+    "checklistDetailInvalid": "Checklist details must be a list of objects with an item's text, a due date such as +3d, and a person's id.",
+    "checklistDetailNotListed": "\"{{text}}\" has checklist details but isn't on the checklist.",
     "fieldValuesInvalid": "Custom field values must be an object of values by field id.",
     "fieldValueInvalid": "A custom field value must be text, a number, true or a list of option ids.",
     "nameRequired": "A task template needs a name.",

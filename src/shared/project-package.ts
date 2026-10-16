@@ -165,6 +165,10 @@ export type PackageFieldValue = string | number | boolean | string[]
 export interface PackageChecklistItem {
   text: string
   checked: boolean
+  /** The item's due date (N2.2); left out when it has none. */
+  dueDate?: PackageDate
+  /** The item's person, by ref (N2.2); left out when it has none. */
+  assigneeRef?: string
 }
 
 export interface PackageTask {
@@ -313,6 +317,11 @@ export interface PackageTaskTemplate {
   assigneeRef: string | null
   /** By field ref, as a task's are; a Date's value is relative. Left out when none. */
   fieldValues?: Record<string, PackageFieldValue>
+  /**
+   * Checklist items' people (N2.2), by item text to person ref; the body's
+   * item details carry only dates. Left out when none.
+   */
+  checklistAssigneeRefs?: Record<string, string>
 }
 
 /** A project's columns in the file (R2.4, D34): names by status id, and hidden statuses. */
@@ -568,10 +577,17 @@ function parseTask(value: unknown, path: string): PackageTask {
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
     const itemPath = `${path}.checklist[${index}]`
     const item = record(entry, itemPath)
-    fields(item, itemPath, ['text'], ['checked'])
+    fields(item, itemPath, ['text'], ['checked', 'dueDate', 'assigneeRef'])
     if (item.checked !== undefined && typeof item.checked !== 'boolean')
       fail(t('data:projectPackage.checkedMustTrueFalse', { itemPath }))
-    return { text: text(item.text, `${itemPath}.text`, 500, true), checked: item.checked === true }
+    const dueDate = date(item.dueDate, `${itemPath}.dueDate`)
+    const assigneeRef = optionalRef(item.assigneeRef, `${itemPath}.assigneeRef`)
+    return {
+      text: text(item.text, `${itemPath}.text`, 500, true),
+      checked: item.checked === true,
+      ...(dueDate !== null ? { dueDate } : {}),
+      ...(assigneeRef !== null ? { assigneeRef } : {})
+    }
   })
   const seen = new Set<string>()
   checklist.forEach((item, index) => {
@@ -1174,6 +1190,14 @@ function parsePackage(json: unknown): ProjectPackage {
   tasks.forEach((task, i) => {
     const path = `tasks[${i}]`
     resolves(task.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
+    task.checklist.forEach((item, c) =>
+      resolves(
+        item.assigneeRef ?? null,
+        personRefs,
+        `${path}.checklist[${c}].assigneeRef`,
+        'person'
+      )
+    )
     resolves(task.iterationRef ?? null, iterationRefs, `${path}.iterationRef`, 'iteration')
     if (task.recurrence && task.dueDate === null)
       fail(t('data:projectPackage.recurrenceNeedsTaskHave', { path }))
@@ -1199,6 +1223,11 @@ function parsePackage(json: unknown): ProjectPackage {
   taskTemplates.forEach((template, i) => {
     const path = `taskTemplates[${i}]`
     resolves(template.assigneeRef, personRefs, `${path}.assigneeRef`, 'person')
+    for (const [itemText, personRef] of Object.entries(template.checklistAssigneeRefs ?? {})) {
+      if (!template.body.checklist.includes(itemText))
+        fail(t('data:projectPackage.checklistPersonNotListed', { path, itemText }))
+      resolves(personRef, personRefs, `${path}.checklistAssigneeRefs`, 'person')
+    }
     checkFieldValues(template, path, fieldsByRef)
     const key = template.name.toLocaleLowerCase()
     if (templateNames.has(key))
@@ -1241,7 +1270,7 @@ function parsePackage(json: unknown): ProjectPackage {
  */
 function parseTaskTemplate(value: unknown, path: string): PackageTaskTemplate {
   const input = record(value, path)
-  fields(input, path, ['name', 'body'], ['assigneeRef', 'fieldValues'])
+  fields(input, path, ['name', 'body'], ['assigneeRef', 'fieldValues', 'checklistAssigneeRefs'])
   let name: string
   let body: TaskTemplateBody
   try {
@@ -1250,11 +1279,23 @@ function parseTaskTemplate(value: unknown, path: string): PackageTaskTemplate {
   } catch (error) {
     return fail(`${path}: ${error instanceof Error ? error.message : String(error)}`)
   }
-  if (body.assigneeId !== null || Object.keys(body.fieldValues).length > 0)
+  if (
+    body.assigneeId !== null ||
+    Object.keys(body.fieldValues).length > 0 ||
+    (body.checklistDetails ?? []).some((detail) => detail.assigneeId !== null)
+  )
     fail(t('data:projectPackage.taskTemplateByRef', { path }))
+  let checklistAssigneeRefs: Record<string, string> | undefined
+  if (input.checklistAssigneeRefs !== undefined && input.checklistAssigneeRefs !== null) {
+    const refs = record(input.checklistAssigneeRefs, `${path}.checklistAssigneeRefs`)
+    checklistAssigneeRefs = {}
+    for (const [itemText, personRef] of Object.entries(refs))
+      checklistAssigneeRefs[itemText] = ref(personRef, `${path}.checklistAssigneeRefs`)
+  }
   return {
     name,
     body,
+    ...(checklistAssigneeRefs ? { checklistAssigneeRefs } : {}),
     assigneeRef: optionalRef(input.assigneeRef, `${path}.assigneeRef`),
     ...(input.fieldValues === undefined || input.fieldValues === null
       ? {}

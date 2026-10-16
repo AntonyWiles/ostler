@@ -28,10 +28,22 @@ export interface TaskTemplateSubtask {
  * dropped and reported, never refused. Comments, activity, attachments,
  * dependencies and agent links never travel.
  */
+/**
+ * A checklist item's due date (relative, like the task's) and person in a
+ * template (N2.2), by the item's text.
+ */
+export interface TaskTemplateChecklistDetail {
+  text: string
+  dueDate: string | null
+  assigneeId: string | null
+}
+
 export interface TaskTemplateBody {
   title: string
   description: string
   checklist: string[]
+  /** Items with a due date or person (N2.2); absent when none has. */
+  checklistDetails?: TaskTemplateChecklistDetail[]
   labels: string[]
   priority: PlanningPriority
   estimate: number | null
