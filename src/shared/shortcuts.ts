@@ -133,6 +133,13 @@ export const SHORTCUTS = [
     group: 'dates'
   },
   { id: 'library-search', keys: 'Ctrl+F', group: 'library' },
+  {
+    id: 'library-make-task',
+    keys: 'Ctrl+Shift+K',
+    group: 'library',
+    allowInText: true,
+    allowInDialog: true
+  },
   { id: 'zoom-in', keys: 'Ctrl+=', group: 'anywhere' },
   { id: 'zoom-out', keys: 'Ctrl+-', group: 'anywhere' },
   { id: 'zoom-reset', keys: 'Ctrl+0', group: 'anywhere' }

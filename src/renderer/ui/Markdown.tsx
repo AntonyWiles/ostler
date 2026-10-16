@@ -80,6 +80,11 @@ export interface MarkdownProps {
   refreshKey?: unknown
   /** A class for a wrapping `div`; without one the Markdown has no wrapper. */
   className?: string
+  /**
+   * A control after a list item's words (N4.4b's Make a task), given the
+   * item's first line in the text, counted from 0; null for none.
+   */
+  listItemAction?: (line: number) => ReactNode
 }
 
 /**
@@ -89,7 +94,7 @@ export interface MarkdownProps {
  * status), whatever words the Markdown holds. A chip opens its item in Nexus;
  * an item that is gone reads "Deleted item".
  */
-export function Markdown({ children, refreshKey, className }: MarkdownProps) {
+export function Markdown({ children, refreshKey, className, listItemAction }: MarkdownProps) {
   const refs = useMemo(() => extractItemLinks(children, BRAND.urlScheme), [children])
   const info = useItemLinkInfo(refs, refreshKey)
   const components = useMemo<Components>(
@@ -104,9 +109,23 @@ export function Markdown({ children, refreshKey, className }: MarkdownProps) {
           )
         }
         return <ItemLinkChip target={ref} info={info.get(refKey(ref))} words={words} />
-      }
+      },
+      ...(listItemAction
+        ? {
+            li: ({ node, children: content, ...rest }) => {
+              const line = node?.position?.start.line
+              const action = line ? listItemAction(line - 1) : null
+              return (
+                <li {...rest}>
+                  {content}
+                  {action && <span className="ui-markdown-li-action">{action}</span>}
+                </li>
+              )
+            }
+          }
+        : {})
     }),
-    [info]
+    [info, listItemAction]
   )
   const body = (
     <ReactMarkdown

@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import { Markdown } from '../../../ui/Markdown'
 import { LinkedFrom } from '../../../components/LinkedFrom'
 import type {
@@ -20,7 +20,13 @@ import {
   TextField,
   useConfirm
 } from '../../../ui'
-import { Archive, ExternalLink, Pencil, Trash2 } from '../../../ui/icons'
+import { Archive, ExternalLink, ListPlus, Pencil, Trash2 } from '../../../ui/icons'
+import { IconButton } from '../../../ui/IconButton'
+import { isTaskableLine, noteLineParts, noteLines } from '@shared/note-line-tasks'
+import {
+  MakeLineTasksDialog,
+  type MakeLineTasksRequest
+} from '../../../components/line-tasks/MakeLineTasksDialog'
 import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { NoteActionsButton } from '../../../components/note-actions/NoteActionsDialog'
 import { MarkUpCopyButton } from '../../../components/markup/MarkUpCopyButton'
@@ -29,6 +35,10 @@ import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
 
 const PREVIEW_CHARS = 4000
+
+function isWrittenKind(kind: LibraryItem['kind']): boolean {
+  return kind === 'note' || kind === 'brief' || kind === 'guide'
+}
 
 interface LibraryDetailProps {
   item: LibraryItem
@@ -61,6 +71,24 @@ export function LibraryDetail({
   const [attachedTo, setAttachedTo] = useState<LibraryItemAttachmentLink[]>([])
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
+  const [lineTasks, setLineTasks] = useState<MakeLineTasksRequest | null>(null)
+  const canMakeTasks = isWrittenKind(item.kind) && !item.archivedAt
+  // View mode's Make a task (N4.4b): one task from one list item.
+  const listItemAction = useCallback(
+    (line: number) => {
+      const text = noteLines(item.body)[line]
+      if (text === undefined || !isTaskableLine(text)) return null
+      return (
+        <IconButton
+          size="sm"
+          icon={ListPlus}
+          label={t('library:lineTasks.makeTaskFromItem', { words: noteLineParts(text).words.trim() })}
+          onClick={() => setLineTasks({ body: item.body, from: line, to: line, mode: 'each' })}
+        />
+      )
+    },
+    [item.body]
+  )
 
   useEffect(() => {
     setSummary(item.summary)
@@ -153,7 +181,7 @@ export function LibraryDetail({
         )}
         {item.kind !== 'document' && item.body.trim() && (
           <div className="nexus-library-markdown">
-            <Markdown>
+            <Markdown listItemAction={canMakeTasks ? listItemAction : undefined}>
               {item.body.length > PREVIEW_CHARS
                 ? `${item.body.slice(0, PREVIEW_CHARS)}…`
                 : item.body}
@@ -170,6 +198,15 @@ export function LibraryDetail({
           </pre>
         )}
       </div>
+
+      {lineTasks && (
+        <MakeLineTasksDialog
+          item={item}
+          request={lineTasks}
+          onClose={() => setLineTasks(null)}
+          onMade={() => undefined}
+        />
+      )}
 
       <LinkedFrom kind="library" id={item.id} refreshKey={item.updatedAt} />
 
