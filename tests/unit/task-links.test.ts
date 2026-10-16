@@ -233,7 +233,7 @@ describe('Links between tasks (N2.4)', () => {
         dependencyIds: [],
         linkedHarnessTaskId: null
       })
-      expect(copy.orderKey > planning.getWorkItem(last.id).orderKey).toBe(true)
+      expect(copy.orderKey! > planning.getWorkItem(last.id).orderKey!).toBe(true)
       expect(planning.listComments(copy.id)).toEqual([])
       expect(link.role).toBe('copied-from')
       expect(roles(source)).toEqual([['copied-to', 'Write the guide (copy)']])
