@@ -11,6 +11,7 @@ import { MilestonesGlance } from '../planning/MilestonesGlance'
 import { RecentActivity } from '../planning/RecentActivity'
 import { AiSummarySection } from '../planning/AiSummarySection'
 import { ProjectBriefCard } from '../project-detail/ProjectBriefCard'
+import { BudgetCard } from '../../costs/BudgetCard'
 import { FolderOverview } from '../project-detail/FolderOverview'
 import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
 import { useNexus } from '../../context/NexusContext'
@@ -123,6 +124,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
           <RecentActivity ws={ws} />
         </div>
         <div className="overview__column">
+          <BudgetCard projectId={project.id} />
           <ProjectBriefCard projectId={project.id} />
           {features.ai && <AiSummarySection ws={ws} />}
           {features.ai && (

@@ -65,6 +65,7 @@ import { TaskActivitySection } from './TaskActivitySection'
 import { TaskRepeatSection } from './TaskRepeatSection'
 import { ReminderNudgeBar } from './ReminderNudgeBar'
 import { TaskTimeSection } from '../../time/TaskTimeSection'
+import { TaskCostsSection } from '../../costs/TaskCostsSection'
 import { TaskGithubSection } from '../../github/TaskGithubSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
@@ -670,6 +671,8 @@ function DrawerBody({
       <TaskRepeatSection item={item} />
 
       <TaskTimeSection item={item} />
+
+      <TaskCostsSection item={item} milestones={ws.milestones} />
 
       <TaskGithubSection key={item.id} item={item} />
 

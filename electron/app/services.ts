@@ -74,6 +74,7 @@ import { registerHarnessHandlers } from '../ipc/harness-handlers'
 import { registerAiHandlers } from '../ipc/ai-handlers'
 import { registerPlanningHandlers } from '../ipc/planning-handlers'
 import { registerTimeHandlers } from '../ipc/time-handlers'
+import { registerCostHandlers } from '../ipc/cost-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
@@ -800,6 +801,7 @@ function registerHandlers(): void {
     getProjects: () => configStore.getProjects(),
     getMainWindow: () => mainWindow
   })
+  registerCostHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
 
   registerPlanningWorkflowHandlers({
     aiPlanningService,

@@ -6,6 +6,14 @@ import {
 } from './status-updates'
 import { isProjectIcon, type ProjectIcon } from './project-icons'
 import {
+  COST_STATES,
+  isCurrencyCode,
+  MAX_COST_CATEGORY,
+  MAX_COST_DESCRIPTION,
+  MAX_MINOR_UNITS,
+  type CostState
+} from './money'
+import {
   MAX_COLUMN_NAME_LENGTH,
   MAX_RESOLUTION_REASON_LENGTH,
   PLANNING_RESOLUTIONS,
@@ -416,7 +424,35 @@ export interface ProjectPackage {
    * Left out when there are none, and always from templates.
    */
   statusUpdates?: PackageStatusUpdate[]
+  /** The budget and currency (N6.3a); left out when none was set. */
+  budget?: PackageBudget
+  /**
+   * Costs (N6.3a), by date. A template carries only planned ones, dated
+   * relative to the day it is used. Left out when there are none.
+   */
+  costs?: PackageCost[]
 }
+
+/** A project's budget in the file: minor units of its currency, or none. */
+export interface PackageBudget {
+  amount: number | null
+  currency: string
+}
+
+/** A cost in the file: its task and milestone by ref, when they travel too. */
+export interface PackageCost {
+  date: PackageDate
+  /** Whole minor units. */
+  amount: number
+  description: string
+  category?: string
+  taskRef?: string | null
+  milestoneRef?: string | null
+  state: CostState
+}
+
+/** At most this many costs travel. */
+const MAX_PACKAGE_COSTS = 20000
 
 /** A status update in the file: who posted it is a person by ref, or the automation API. */
 export interface PackageStatusUpdate {
@@ -1398,7 +1434,9 @@ function parsePackage(json: unknown): ProjectPackage {
       'taskTemplates',
       'linkIds',
       'pins',
-      'statusUpdates'
+      'statusUpdates',
+      'budget',
+      'costs'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1590,6 +1628,15 @@ function parsePackage(json: unknown): ProjectPackage {
   statusUpdates.forEach((update, i) =>
     resolves(update.personRef ?? null, personRefs, `statusUpdates[${i}].personRef`, 'person')
   )
+  const budget =
+    root.budget === undefined || root.budget === null ? null : parseBudget(root.budget, 'budget')
+  const costs = list(root.costs, 'costs', MAX_PACKAGE_COSTS).map((item, i) =>
+    parseCost(item, `costs[${i}]`)
+  )
+  costs.forEach((cost, i) => {
+    resolves(cost.taskRef ?? null, taskRefs, `costs[${i}].taskRef`, 'task')
+    resolves(cost.milestoneRef ?? null, milestoneRefs, `costs[${i}].milestoneRef`, 'milestone')
+  })
   const pins = parsePins(root.pins, {
     task: tasks.length,
     milestone: milestones.length,
@@ -1641,7 +1688,58 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
     ...(linkIds ? { linkIds } : {}),
     ...(pins.length > 0 ? { pins } : {}),
-    ...(statusUpdates.length > 0 ? { statusUpdates } : {})
+    ...(statusUpdates.length > 0 ? { statusUpdates } : {}),
+    ...(budget ? { budget } : {}),
+    ...(costs.length > 0 ? { costs } : {})
+  }
+}
+
+/** A whole number of minor units within the limit. */
+function minorUnits(value: unknown, path: string): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > MAX_MINOR_UNITS
+  )
+    fail(t('data:projectPackage.amountInvalid', { path }))
+  return value as number
+}
+
+/** The budget (N6.3a): an amount or null, and a currency `Intl` knows. */
+function parseBudget(value: unknown, path: string): PackageBudget {
+  const input = record(value, path)
+  fields(input, path, ['currency'], ['amount'])
+  if (!isCurrencyCode(input.currency))
+    fail(t('data:projectPackage.currencyInvalid', { path, describe: describe(input.currency) }))
+  return {
+    amount:
+      input.amount === undefined || input.amount === null
+        ? null
+        : minorUnits(input.amount, `${path}.amount`),
+    currency: input.currency as string
+  }
+}
+
+/** A cost (N6.3a): a date, an amount, words, and links by ref. */
+function parseCost(value: unknown, path: string): PackageCost {
+  const input = record(value, path)
+  fields(
+    input,
+    path,
+    ['date', 'amount', 'description'],
+    ['category', 'taskRef', 'milestoneRef', 'state']
+  )
+  const day = date(input.date, `${path}.date`)
+  if (day === null) fail(t('data:projectPackage.missing', { path, key: 'date' }))
+  return {
+    date: day!,
+    amount: minorUnits(input.amount, `${path}.amount`),
+    description: text(input.description, `${path}.description`, MAX_COST_DESCRIPTION, true),
+    category: text(input.category, `${path}.category`, MAX_COST_CATEGORY).trim(),
+    taskRef: optionalRef(input.taskRef, `${path}.taskRef`),
+    milestoneRef: optionalRef(input.milestoneRef, `${path}.milestoneRef`),
+    state: oneOf(input.state, [...COST_STATES], `${path}.state`, 'planned')
   }
 }
 

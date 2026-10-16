@@ -36,6 +36,7 @@ import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { StatusUpdateReminderFields } from './status-updates/StatusUpdateReminderFields'
 import type { UpdateReminder } from '@shared/status-updates'
+import { ProjectBudgetRow } from '../costs/ProjectBudgetRow'
 import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectTaskTypesManager } from '../task-types/ProjectTaskTypesManager'
@@ -286,6 +287,13 @@ export function ProjectSettingsDialog({ project, onClose, onChanged }: ProjectSe
             value={current.updateReminder}
             onChange={(updateReminder) => void saveAppearance({ updateReminder })}
           />
+        </Group>
+
+        <Group
+          title={t('projects:costs.budget')}
+          description={t('projects:costs.budgetSettingsDescription')}
+        >
+          <ProjectBudgetRow projectId={current.id} />
         </Group>
 
         <Group

@@ -14,6 +14,7 @@ import {
 const EXPECTED_TABLES = [
   'agent_runs',
   'ai_conversations',
+  'costs',
   'days_off',
   'git_events',
   'goal_check_ins',
@@ -60,6 +61,7 @@ const EXPECTED_TABLES = [
   'planning_time_entries',
   'planning_wip_limits',
   'planning_work_items',
+  'project_budgets',
   'reminders',
   'saved_views',
   'search_index',

@@ -18,6 +18,8 @@ import { todayIsoDate } from '@shared/dates'
 import { buildShareReport, normalizeShareReportOptions } from '@shared/export/share-report'
 import { allTaskCsvColumns, isTaskCsvColumn, tasksToCsv } from '@shared/export/task-csv'
 import { timeEntriesToCsv } from '@shared/export/time-csv'
+import { costsToCsv } from '@shared/export/costs-csv'
+import type { CostQuery } from '@shared/money'
 import { fieldIdOf } from '@shared/planning/list'
 import type { PlanningService } from './planning-service'
 import type { ReportService } from './report-service'
@@ -119,6 +121,35 @@ export function buildTimeEntriesCsv(
     now
   })
   return { text, entryCount: entries.length }
+}
+
+/**
+ * A project's costs as CSV (N6.3a) for the Costs view's Export costs to CSV
+ * and `GET /costs?format=csv`, with the same filters as the list.
+ */
+export function buildCostsCsv(
+  planning: PlanningService,
+  projectId: string,
+  query: CostQuery = {}
+): { text: string; costCount: number } {
+  const costs = planning.costs.list(projectId, query)
+  const { currency } = planning.costs.getBudget(projectId)
+  const titles = new Map(
+    (
+      planning.database
+        .prepare('SELECT id, title FROM planning_work_items WHERE project_id = ?')
+        .all(projectId) as { id: string; title: string }[]
+    ).map((row) => [row.id, row.title])
+  )
+  const milestones = new Map(
+    planning.listMilestones(projectId).map((milestone) => [milestone.id, milestone.name])
+  )
+  const text = costsToCsv(costs, {
+    currency,
+    taskTitle: (id) => titles.get(id) ?? null,
+    milestoneName: (id) => milestones.get(id) ?? null
+  })
+  return { text, costCount: costs.length }
 }
 
 function peopleNames(planning: PlanningService): Map<string, string> {

@@ -41,6 +41,7 @@ import { pins } from './0034-pins'
 import { statusUpdates } from './0035-status-updates'
 import { goalMeasures } from './0036-goal-measures'
 import { milestoneRounds } from './0037-milestone-rounds'
+import { budgetsAndCosts } from './0038-budgets-and-costs'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -83,7 +84,8 @@ export const MIGRATIONS: readonly Migration[] = [
   pins,
   statusUpdates,
   goalMeasures,
-  milestoneRounds
+  milestoneRounds,
+  budgetsAndCosts
 ]
 
 /** The schema version this build writes. */
