@@ -50,9 +50,7 @@ export function buildTasksCsv(
   const iterations = new Map(
     planning.iterations.list(project.id).map((iteration) => [iteration.id, iteration.name])
   )
-  const types = new Map(
-    planning.taskTypes.list(project.id).map((type) => [type.id, type.name])
-  )
+  const types = new Map(planning.taskTypes.list(project.id).map((type) => [type.id, type.name]))
   const known = new Set(fields.map((field) => field.id))
   const columns = Array.isArray(request?.columns)
     ? [

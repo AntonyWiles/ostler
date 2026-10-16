@@ -58,8 +58,7 @@ export class PlanningTaskTypes {
     const row =
       typeof typeId === 'string'
         ? (this.db.prepare('SELECT * FROM planning_task_types WHERE id = ?').get(typeId) as
-            | TaskTypeRow
-            | undefined)
+            TaskTypeRow | undefined)
         : undefined
     if (!row) throw new Refusal(t('errors:planningTaskTypes.notFound'))
     this.host.requireProject(row.project_id)
@@ -75,7 +74,11 @@ export class PlanningTaskTypes {
     return type
   }
 
-  create(projectId: string, input: CreatePlanningTaskTypeInput, now = Date.now()): PlanningTaskType {
+  create(
+    projectId: string,
+    input: CreatePlanningTaskTypeInput,
+    now = Date.now()
+  ): PlanningTaskType {
     this.host.requireProject(projectId)
     const existing = this.rows(projectId)
     if (existing.length >= MAX_TASK_TYPES)
@@ -160,7 +163,8 @@ export class PlanningTaskTypes {
   /** Undo for `delete`: the type as it was, and its tasks back to it where they still have none. */
   restore(deletion: PlanningTaskTypeDeletion): PlanningTaskType {
     const type = deletion?.taskType
-    if (!type || typeof type.id !== 'string') throw new Refusal(t('errors:planningTaskTypes.notFound'))
+    if (!type || typeof type.id !== 'string')
+      throw new Refusal(t('errors:planningTaskTypes.notFound'))
     this.host.requireProject(type.projectId)
     if (this.db.prepare('SELECT 1 FROM planning_task_types WHERE id = ?').get(type.id))
       throw new Refusal(t('errors:planningTaskTypes.alreadyRestored'))
@@ -194,8 +198,7 @@ export class PlanningTaskTypes {
   nameOf(typeId: string | null | undefined): string | null {
     if (!typeId) return null
     const row = this.db.prepare('SELECT name FROM planning_task_types WHERE id = ?').get(typeId) as
-      | { name: string }
-      | undefined
+      { name: string } | undefined
     return row?.name ?? null
   }
 
@@ -253,14 +256,13 @@ function requiredName(value: unknown): string {
     throw new Refusal(t('errors:planningTaskTypes.nameRequired'))
   const name = value.trim()
   if (name.length > MAX_TASK_TYPE_NAME_LENGTH)
-    throw new Refusal(
-      t('errors:planningTaskTypes.nameTooLong', { max: MAX_TASK_TYPE_NAME_LENGTH })
-    )
+    throw new Refusal(t('errors:planningTaskTypes.nameTooLong', { max: MAX_TASK_TYPE_NAME_LENGTH }))
   return name
 }
 
 function refuseTakenName(types: readonly PlanningTaskType[], name: string): void {
-  if (taskTypeByName(types, name)) throw new Refusal(t('errors:planningTaskTypes.nameTaken', { name }))
+  if (taskTypeByName(types, name))
+    throw new Refusal(t('errors:planningTaskTypes.nameTaken', { name }))
 }
 
 function iconName(value: unknown): string {

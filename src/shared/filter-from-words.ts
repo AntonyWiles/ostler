@@ -56,12 +56,7 @@ export interface FilterVocabulary {
 
 /** The lists `capVocabulary` can cut. */
 export type FilterVocabularyList =
-  | 'labels'
-  | 'milestones'
-  | 'goals'
-  | 'iterations'
-  | 'types'
-  | 'people'
+  'labels' | 'milestones' | 'goals' | 'iterations' | 'types' | 'people'
 
 /** Why part of the answer was left out, for the box to say in words. */
 export type FilterWordsNote =

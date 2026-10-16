@@ -338,10 +338,7 @@ export function usePlanningRecords(
   }, [projectId])
 
   /** Each type by id, built once per load: a card looks its type up, never searches (N2.7a). */
-  const taskTypeById = useMemo(
-    () => new Map(taskTypes.map((type) => [type.id, type])),
-    [taskTypes]
-  )
+  const taskTypeById = useMemo(() => new Map(taskTypes.map((type) => [type.id, type])), [taskTypes])
 
   const labelColor = useCallback(
     (name: string) => labelColors.get(name) ?? paletteColorFor(name),

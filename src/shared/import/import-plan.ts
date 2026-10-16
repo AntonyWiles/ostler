@@ -253,7 +253,10 @@ export function previewTotals(
       plan.tasks.map((task) => task.milestoneName),
       knownMilestone
     ),
-    newPeople: unique([...plan.tasks.map((task) => task.assigneeName), ...plan.people], knownPerson),
+    newPeople: unique(
+      [...plan.tasks.map((task) => task.assigneeName), ...plan.people],
+      knownPerson
+    ),
     newTypes: unique(
       plan.tasks.map((task) => task.typeName ?? null),
       has(known.types ?? [])

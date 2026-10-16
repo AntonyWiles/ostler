@@ -282,11 +282,7 @@ export function CreateRecordModal({
               value={ws.itemIterationId}
               onChange={ws.setItemIterationId}
             />
-            <TaskTypeField
-              types={ws.taskTypes}
-              value={ws.itemTypeId}
-              onChange={ws.setItemTypeId}
-            />
+            <TaskTypeField types={ws.taskTypes} value={ws.itemTypeId} onChange={ws.setItemTypeId} />
             <TextField
               label={t('tasks:createRecordModal.labels')}
               hint={t('tasks:createRecordModal.separateLabelsCommas')}

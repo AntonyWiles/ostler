@@ -207,9 +207,8 @@ export function registerPlanningHandlers({
   handleIpc(IPC_CHANNELS.DELETE_PLANNING_TASK_TYPE, (_event, typeId: string) =>
     planningService.taskTypes.delete(typeId)
   )
-  handleIpc(
-    IPC_CHANNELS.RESTORE_PLANNING_TASK_TYPE,
-    (_event, deletion: PlanningTaskTypeDeletion) => planningService.taskTypes.restore(deletion)
+  handleIpc(IPC_CHANNELS.RESTORE_PLANNING_TASK_TYPE, (_event, deletion: PlanningTaskTypeDeletion) =>
+    planningService.taskTypes.restore(deletion)
   )
   // Rules (R6.2): the service resolves each id and checks its project.
   projectIpc(IPC_CHANNELS.GET_PLANNING_RULES, (project) => planningService.rules.list(project.id))

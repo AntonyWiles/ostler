@@ -61,9 +61,10 @@ describe('PlanningService task types', () => {
       icon: 'flame'
     })
     expect(() => service.taskTypes.update(bug.id, { name: 'feature' })).toThrow(/already/)
-    expect(
-      service.taskTypes.reorder('p1', [feature.id, bug.id]).map((type) => type.name)
-    ).toEqual(['Feature', 'BUG'])
+    expect(service.taskTypes.reorder('p1', [feature.id, bug.id]).map((type) => type.name)).toEqual([
+      'Feature',
+      'BUG'
+    ])
     expect(() => service.taskTypes.reorder('p1', [feature.id])).toThrow()
   })
 

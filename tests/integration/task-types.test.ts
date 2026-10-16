@@ -125,9 +125,7 @@ describe('automation-http-server.ts task types (N2.7a)', () => {
       { name: 'Errand' },
       projects[1]
     )
-    expect((await call('PATCH', `/task-types/${theirs.value.id}`, { name: 'Mine' })).ok).toBe(
-      false
-    )
+    expect((await call('PATCH', `/task-types/${theirs.value.id}`, { name: 'Mine' })).ok).toBe(false)
     expect((await call('DELETE', `/task-types/${theirs.value.id}`)).ok).toBe(false)
     expect((await call('POST', '/work-items', { title: 'X', typeId: theirs.value.id })).ok).toBe(
       false
@@ -153,7 +151,10 @@ describe('automation-http-server.ts task types (N2.7a)', () => {
       encodeURIComponent(
         JSON.stringify({ match: 'all', conditions: [{ field: 'type', op: 'is', value }] })
       )
-    const typed = await call<PlanningWorkItem[]>('GET', `/work-items?filter=${filter([bug.value.id])}`)
+    const typed = await call<PlanningWorkItem[]>(
+      'GET',
+      `/work-items?filter=${filter([bug.value.id])}`
+    )
     expect(typed.value.map((item) => item.title)).toEqual(['Crash'])
     const untyped = await call<PlanningWorkItem[]>('GET', `/work-items?filter=${filter(['none'])}`)
     expect(untyped.value.map((item) => item.title)).toEqual(['Tidy'])

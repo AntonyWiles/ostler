@@ -1241,8 +1241,7 @@ describe('Task types in the project file and templates (N2.7a)', () => {
     expect(validateProjectPackage({ ...PARTY, taskTypes, tasks }).ok).toBe(true)
     expect(validateProjectPackage({ ...PARTY, tasks }).ok).toBe(false)
     expect(
-      validateProjectPackage({ ...PARTY, taskTypes: [...taskTypes, { ref: 'y2', name: 'bug' }] })
-        .ok
+      validateProjectPackage({ ...PARTY, taskTypes: [...taskTypes, { ref: 'y2', name: 'bug' }] }).ok
     ).toBe(false)
   })
 

@@ -366,13 +366,13 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         ? iterationLanes()
         : ws.boardGroupBy === 'type'
           ? typeLanes()
-        : ws.boardGroupBy === 'milestone'
-          ? milestoneLanes()
-          : ws.boardGroupBy === 'goal'
-            ? goalLanes()
-            : ws.boardGroupBy === 'origin'
-              ? originLanes()
-              : []
+          : ws.boardGroupBy === 'milestone'
+            ? milestoneLanes()
+            : ws.boardGroupBy === 'goal'
+              ? goalLanes()
+              : ws.boardGroupBy === 'origin'
+                ? originLanes()
+                : []
 
   /** One column, on the board or inside a lane. */
   const renderColumn = (
