@@ -113,6 +113,53 @@ export interface PlanningChecklistDetailInput {
   assigneeId?: string | null
 }
 
+/**
+ * The kinds of link between two tasks besides waits-on (N2.4, N19). None of
+ * them schedules anything: they are stored and typed apart from
+ * `dependencyIds`, and never part of `PlanningWorkItem`.
+ */
+export const PLANNING_LINK_KINDS = ['relates', 'duplicates', 'copied-from'] as const
+export type PlanningLinkKind = (typeof PLANNING_LINK_KINDS)[number]
+
+/**
+ * How a link reads from one of its tasks: "relates to" the same from both
+ * ends; a duplicate is a "duplicate of" its original, which is "duplicated
+ * by" it; a copy is "copied from" its original, which was "copied to" it.
+ */
+export type PlanningLinkRole =
+  'relates' | 'duplicate-of' | 'duplicated-by' | 'copied-from' | 'copied-to'
+
+/** One link as one of its tasks sees it, with the other task's title and state. */
+export interface PlanningTaskLink {
+  id: string
+  projectId: string
+  kind: PlanningLinkKind
+  role: PlanningLinkRole
+  /** The task this link was read from. */
+  workItemId: string
+  /** The task at the other end. */
+  otherWorkItemId: string
+  otherTitle: string
+  otherStatus: PlanningWorkItemStatus
+  /** The other task is archived (or closed as won't do) or in the recycle bin. */
+  otherClosed: boolean
+  createdAt: number
+}
+
+/** What Mark as duplicate did: the task closed as won't do and the link added. */
+export interface MarkDuplicateResult {
+  workItem: PlanningWorkItem
+  link: PlanningTaskLink
+  /** A queued agent task was cancelled so the task could close. */
+  cancelledTask: boolean
+}
+
+/** What Copy task made: the copy and its "copied from" link. */
+export interface CopyWorkItemResult {
+  workItem: PlanningWorkItem
+  link: PlanningTaskLink
+}
+
 export interface PlanningWorkItem {
   id: string
   projectId: string

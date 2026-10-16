@@ -2,6 +2,7 @@ import type {
   PlanningChangeField,
   PlanningColumnSettings,
   PlanningComment,
+  PlanningLinkRole,
   PlanningPriority,
   PlanningVerificationStatus,
   PlanningWorkItemStatus
@@ -10,6 +11,7 @@ import { parseIsoDate } from './dates'
 import { describeRecurrence, type RecurrenceRule } from './recurrence'
 import { taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { currentLanguage, t } from './i18n'
+import { LINK_ROLE_ORDER, linkRoleLabel } from './planning/links'
 
 /** What an agent run did, as the activity feed tells it (P5.2). */
 export type AgentActivityAction =
@@ -316,7 +318,22 @@ function changeSummary(
         due
       })
     }
+    case 'linked':
+    case 'unlinked': {
+      const link = (to ?? from ?? {}) as { role?: unknown; title?: unknown }
+      const relation = isLinkRole(link.role) ? linkRoleLabel(link.role) : ''
+      return t(
+        record.field === 'linked'
+          ? 'tasks:activitySummary.linked'
+          : 'tasks:activitySummary.unlinked',
+        { who, relation, quoted: quoted(String(link.title ?? '')) }
+      )
+    }
   }
+}
+
+function isLinkRole(value: unknown): value is PlanningLinkRole {
+  return typeof value === 'string' && LINK_ROLE_ORDER.includes(value as PlanningLinkRole)
 }
 
 function agentSummary(action: AgentActivityAction, who: string): string {

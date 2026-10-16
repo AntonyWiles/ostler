@@ -22,9 +22,11 @@ import {
 import {
   Archive,
   Ban,
+  Copy,
   Icon,
   LayoutTemplate,
   Lightbulb,
+  Link2,
   ListPlus,
   Plus,
   Sparkles,
@@ -47,6 +49,7 @@ import {
   TaskStartDateField
 } from './TaskScheduleFields'
 import { TaskDependencies } from './TaskDependencies'
+import { TaskLinksSection } from './TaskLinksSection'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
@@ -264,6 +267,18 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
             disabled: ws.busy,
             onSelect: () => setSavingTemplate(true)
           },
+          // Copy task (N2.4): a new task in Backlog with a link back.
+          ...(!item.deletedAt
+            ? [
+                {
+                  label: t('tasks:taskLinks.copy'),
+                  icon: Copy,
+                  disabled: ws.busy,
+                  hint: t('tasks:taskLinks.copyHint'),
+                  onSelect: () => void ws.copyWorkItem(item)
+                }
+              ]
+            : []),
           // My day (N1.4): picked for today, with undo in its toast.
           ...(!item.archivedAt && !item.deletedAt
             ? [
@@ -298,6 +313,14 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
                   disabled: ws.busy || ws.wontDoBlocker(item) !== null,
                   hint: ws.wontDoBlocker(item) ?? t('tasks:wontDo.menuHint'),
                   onSelect: () => ws.openWontDo([item])
+                },
+                // Mark as duplicate (N2.4): Won't do with a link to the original.
+                {
+                  label: t('tasks:taskLinks.markDuplicate'),
+                  icon: Link2,
+                  disabled: ws.busy || ws.wontDoBlocker(item) !== null,
+                  hint: ws.wontDoBlocker(item) ?? t('tasks:taskLinks.markDuplicateHint'),
+                  onSelect: () => ws.setDuplicateTarget(item)
                 }
               ]
             : []),
@@ -584,6 +607,8 @@ function DrawerBody({
       >
         <TaskDependencies ws={ws} item={item} openTask={openTask} />
       </TaskDrawerSection>
+
+      <TaskLinksSection ws={ws} item={item} openTask={openTask} />
 
       <TaskRepeatSection item={item} />
 

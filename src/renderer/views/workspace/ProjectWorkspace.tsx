@@ -118,6 +118,10 @@ const ExportTimelineSlidesDialog = lazyNamed(
   'ExportTimelineSlidesDialog'
 )
 const WontDoDialog = lazyNamed(() => import('../planning/WontDoDialog'), 'WontDoDialog')
+const MarkDuplicateDialog = lazyNamed(
+  () => import('../planning/MarkDuplicateDialog'),
+  'MarkDuplicateDialog'
+)
 const CreateRecordModal = lazyNamed(
   () => import('../planning/CreateRecordModal'),
   'CreateRecordModal'
@@ -568,6 +572,7 @@ function Workspace({
         {planAndSplit && ws.agentPlanGoal && <AgentPlanWizard ws={ws} />}
         {drawerWanted && <WorkItemDrawer ws={ws} />}
         {ws.wontDoTargets && <WontDoDialog ws={ws} targets={ws.wontDoTargets} />}
+        {ws.duplicateTarget && <MarkDuplicateDialog ws={ws} target={ws.duplicateTarget} />}
       </Suspense>
       <Suspense fallback={null}>
         {nextTasks.nextTasksDraft && (

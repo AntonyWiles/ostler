@@ -1,4 +1,6 @@
+import { MAX_RESOLUTION_REASON_LENGTH } from '@shared/nexus-api'
 import type {
+  MarkDuplicateResult,
   PlanningActor,
   PlanningWorkItem,
   WatchedProject,
@@ -186,5 +188,43 @@ export function wontDoOptions(input: unknown): WontDoOptions {
     reason: typeof reason === 'string' ? reason : '',
     includeSubtasks: includeSubtasks === true,
     cancelQueuedWork: cancelQueuedWork === true
+  }
+}
+
+/**
+ * Mark as duplicate (N2.4, N19): the one rule for the app and the automation
+ * API. Links this task to its original as "duplicates" and closes it as won't
+ * do with the reason "Duplicate of <title>" through `closeAsWontDo`, so every
+ * refusal of Won't do applies. The link is checked before anything closes and
+ * added once the task is closed, so a refusal changes nothing. Chains are
+ * never followed: the original may itself be a duplicate.
+ */
+export function markAsDuplicate(
+  planning: PlanningService,
+  harness: Pick<HarnessService, 'getState' | 'cancelTask'> | undefined,
+  project: WatchedProject,
+  workItemId: string,
+  originalId: unknown,
+  actor: PlanningActor,
+  options: Pick<WontDoOptions, 'cancelQueuedWork'> = {}
+): MarkDuplicateResult {
+  const item = planning.getWorkItem(workItemId)
+  if (item.projectId !== project.id) {
+    throw new Error('Planning work item belongs to another project')
+  }
+  const { to } = planning.checkWorkItemLink(item.id, originalId, 'duplicates')
+  const reason = t('tasks:taskLinks.duplicateReason', { title: to.title }).slice(
+    0,
+    MAX_RESOLUTION_REASON_LENGTH
+  )
+  const closed = closeAsWontDo(planning, harness, project, item.id, actor, {
+    reason,
+    cancelQueuedWork: options.cancelQueuedWork === true
+  })
+  const link = planning.addWorkItemLink(item.id, to.id, 'duplicates', actor)
+  return {
+    workItem: planning.getWorkItem(item.id),
+    link,
+    cancelledTask: closed.cancelledTask
   }
 }

@@ -246,7 +246,11 @@ import type {
   PlanningWorkItemPlacement,
   PlanningWorkItemScope,
   WontDoOptions,
-  WontDoResult
+  WontDoResult,
+  PlanningTaskLink,
+  PlanningLinkKind,
+  MarkDuplicateResult,
+  CopyWorkItemResult
 } from './planning-types'
 import type {
   CreateSavedViewInput,
@@ -466,6 +470,11 @@ export const IPC_CHANNELS = {
   SET_PLANNING_CHECKLIST_ITEM_CHECKED: 'nexus:set-planning-checklist-item-checked',
   SET_PLANNING_CHECKLIST_ITEM_DETAILS: 'nexus:set-planning-checklist-item-details',
   RENAME_PLANNING_CHECKLIST_ITEM: 'nexus:rename-planning-checklist-item',
+  GET_PLANNING_WORK_ITEM_LINKS: 'nexus:get-planning-work-item-links',
+  ADD_PLANNING_WORK_ITEM_LINK: 'nexus:add-planning-work-item-link',
+  REMOVE_PLANNING_WORK_ITEM_LINK: 'nexus:remove-planning-work-item-link',
+  MARK_PLANNING_WORK_ITEM_DUPLICATE: 'nexus:mark-planning-work-item-duplicate',
+  COPY_PLANNING_WORK_ITEM: 'nexus:copy-planning-work-item',
   GET_PLANNING_LABELS: 'nexus:get-planning-labels',
   SET_PLANNING_LABEL_COLOR: 'nexus:set-planning-label-color',
   RENAME_PLANNING_LABEL: 'nexus:rename-planning-label',
@@ -1260,6 +1269,22 @@ export interface NexusAPI {
   /** Takes an item out of the recycle bin, back to the Board (or archive). */
   restorePlanningWorkItem(workItemId: string): Promise<Result<PlanningWorkItem>>
   deletePlanningWorkItemForever(workItemId: string): Promise<Result<void>>
+  /** A task's links besides waits-on (N2.4), read from its end. */
+  getPlanningWorkItemLinks(workItemId: string): Promise<Result<PlanningTaskLink[]>>
+  /** Links this task to another of its project; never affects dates or agents. */
+  addPlanningWorkItemLink(
+    workItemId: string,
+    toWorkItemId: string,
+    kind: PlanningLinkKind
+  ): Promise<Result<PlanningTaskLink>>
+  removePlanningWorkItemLink(workItemId: string, linkId: string): Promise<Result<void>>
+  /** Links the task to its original and closes it as won't do, "Duplicate of …" (N2.4). */
+  markPlanningWorkItemDuplicate(
+    workItemId: string,
+    originalId: string
+  ): Promise<Result<MarkDuplicateResult>>
+  /** Copies a task into Backlog with a "copied from" link back (N2.4). */
+  copyPlanningWorkItem(workItemId: string): Promise<Result<CopyWorkItemResult>>
   /** Ticks or unticks one checklist item; the task's status never changes with it. */
   setPlanningChecklistItemChecked(
     workItemId: string,

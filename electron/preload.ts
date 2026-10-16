@@ -356,6 +356,16 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_WORK_ITEM, workItemId),
   deletePlanningWorkItemForever: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER, workItemId),
+  getPlanningWorkItemLinks: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_LINKS, workItemId),
+  addPlanningWorkItemLink: (workItemId, toWorkItemId, kind) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_PLANNING_WORK_ITEM_LINK, workItemId, toWorkItemId, kind),
+  removePlanningWorkItemLink: (workItemId, linkId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_PLANNING_WORK_ITEM_LINK, workItemId, linkId),
+  markPlanningWorkItemDuplicate: (workItemId, originalId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MARK_PLANNING_WORK_ITEM_DUPLICATE, workItemId, originalId),
+  copyPlanningWorkItem: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_PLANNING_WORK_ITEM, workItemId),
   setPlanningChecklistItemChecked: (workItemId, criterionText, checked) =>
     ipcRenderer.invoke(
       IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_CHECKED,

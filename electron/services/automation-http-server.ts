@@ -102,6 +102,7 @@ import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
 import {
   archiveWorkItem,
   closeAsWontDo,
+  markAsDuplicate,
   deleteWorkItem,
   deleteWorkItemForever,
   wontDoOptions
@@ -1479,6 +1480,50 @@ export const HELP_ROUTES: AutomationRoute[] = [
     exampleBody: { reason: 'No longer needed', includeSubtasks: true }
   },
   {
+    method: 'GET',
+    path: '/work-items/:workItemId/links',
+    description:
+      'A task’s links besides waits-on (N2.4): "relates to", "duplicates" and "copied from", to other tasks of this project, read from this task’s end. role says how it reads here: relates (the same from both ends), duplicate-of or duplicated-by, copied-from or copied-to. Each has the other task’s id, title, status and otherClosed (archived, closed as won’t do or in the recycle bin). Links never move dates, raise conflicts, change the critical path, readiness or the agent queue: only dependencyIds (waits-on) do.',
+    request: 'No body.',
+    response:
+      '{ ok: true, value: Array<{ id, projectId, kind: "relates" | "duplicates" | "copied-from", role, workItemId, otherWorkItemId, otherTitle, otherStatus, otherClosed: boolean, createdAt }> }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/links',
+    description:
+      'Link this task to another task of the same project, with an activity entry on both. kind "duplicates" makes this task a duplicate of toWorkItemId, and "copied-from" says this task was copied from it; "relates" reads the same both ways. Refused for a link to itself, to another project’s task or one in the recycle bin, an unknown kind, and a pair that already has a link of that kind, whichever way round. Deleting either task for good removes the link.',
+    request: 'JSON body: { toWorkItemId: string, kind: "relates" | "duplicates" | "copied-from" }.',
+    response: '{ ok: true, value: TaskLink (as GET /work-items/:workItemId/links lists them) }',
+    exampleBody: { toWorkItemId: '<work item id>', kind: 'relates' }
+  },
+  {
+    method: 'DELETE',
+    path: '/work-items/:workItemId/links/:linkId',
+    description:
+      'Remove a link from either of its tasks, with an activity entry on both. The tasks themselves are untouched.',
+    request: 'No body.',
+    response: '{ ok: true, value: { id: string, deleted: true } }'
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/duplicate-of',
+    description:
+      'Mark this task as a duplicate of originalId, as the app’s Mark as duplicate does: it adds a "duplicates" link and closes this task as won’t do with the reason "Duplicate of <original’s title>", by the same rule as POST /work-items/:workItemId/wont-do, so every refusal there applies (a Done task, one already closed or archived, running agent work, work waiting for review; queued agent work only with cancelQueuedWork: true). The link is checked first, so a refusal changes nothing. The original may itself be a duplicate: chains are never followed. To undo, POST /work-items/:workItemId/unarchive and DELETE the link.',
+    request: 'JSON body: { originalId: string, cancelQueuedWork?: boolean }.',
+    response:
+      '{ ok: true, value: { workItem: PlanningWorkItem, link: TaskLink, cancelledTask: boolean } }',
+    exampleBody: { originalId: '<work item id>' }
+  },
+  {
+    method: 'POST',
+    path: '/work-items/:workItemId/copy',
+    description:
+      'Copy a task, as the app’s Copy task does: a new task in Backlog at the end of the order, with the same title followed by "(copy)", description, checklist (unticked), labels, priority, estimate, assignee, start, due and show-from dates and custom field values, and a "copied-from" link back. Comments, activity, attachments, waits-on, milestone, iteration, subtasks and agent links are not copied. It is a create like POST /work-items, so rules see it as one.',
+    request: 'No body.',
+    response: '{ ok: true, value: { workItem: PlanningWorkItem, link: TaskLink } }'
+  },
+  {
     method: 'POST',
     path: '/work-items/:workItemId/restore',
     description:
@@ -2495,6 +2540,13 @@ export class AutomationHttpServer {
       if (resource === 'work-items' && (action === 'recurrence' || action === 'reminders')) {
         return this.handleRepeatAndReminders(req, res, project, parts, body)
       }
+      if (
+        resource === 'work-items' &&
+        id &&
+        (action === 'links' || action === 'duplicate-of' || action === 'copy')
+      ) {
+        return this.handleLinks(req, res, project, parts, body)
+      }
       if (req.method === 'GET' && resource === 'goals')
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (req.method === 'GET' && resource === 'milestones')
@@ -3065,6 +3117,63 @@ export class AutomationHttpServer {
     } else if (action === 'reminders' && extra && !stopRoute && req.method === 'DELETE') {
       planning.deleteReminder(id, extra)
       value = { id: extra, deleted: true }
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (mutated) {
+      this.recordMutation(
+        project,
+        `/${parts.slice(2).join('/')}`,
+        `${req.method} work item ${action}`
+      )
+      this.onPlanningChange?.(project)
+    }
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * Links between tasks (N2.4), Mark as duplicate and Copy task: the same
+   * calls the drawer and the task menu make, so activity and rules see them.
+   */
+  private handleLinks(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown> | null
+  ): void {
+    const planning = this.planning!
+    const [, , , id, action, extra] = parts
+    if (parts.length > 6 || (extra && action !== 'links'))
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (planning.getWorkItem(id).projectId !== project.id)
+      throw new Refusal('Planning work item belongs to another project')
+    let value: unknown
+    let mutated = true
+    if (action === 'links' && !extra && req.method === 'GET') {
+      value = planning.listWorkItemLinks(id)
+      mutated = false
+    } else if (action === 'links' && !extra && req.method === 'POST') {
+      value = planning.addWorkItemLink(id, body?.toWorkItemId, body?.kind, AUTOMATION_ACTOR)
+    } else if (action === 'links' && extra && req.method === 'DELETE') {
+      planning.removeWorkItemLink(id, extra, AUTOMATION_ACTOR)
+      value = { id: extra, deleted: true }
+    } else if (action === 'duplicate-of' && req.method === 'POST') {
+      const cancelQueuedWork = body?.cancelQueuedWork
+      if (cancelQueuedWork !== undefined && typeof cancelQueuedWork !== 'boolean')
+        throw new Refusal('cancelQueuedWork must be true or false')
+      // The same rule the app uses (planning-deletion.ts), so Won't do's refusals apply.
+      const result = markAsDuplicate(
+        planning,
+        this.harness,
+        project,
+        id,
+        body?.originalId,
+        AUTOMATION_ACTOR,
+        { cancelQueuedWork: cancelQueuedWork === true }
+      )
+      if (result.cancelledTask) this.onHarnessStateChange?.(project)
+      value = result
+    } else if (action === 'copy' && req.method === 'POST') {
+      value = planning.copyWorkItem(id, AUTOMATION_ACTOR)
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     if (mutated) {
       this.recordMutation(

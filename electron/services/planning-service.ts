@@ -23,6 +23,9 @@ import type {
   PlanningVerifiedBy,
   PlanningWipLimits,
   PlanningWorkItem,
+  PlanningLinkKind,
+  PlanningTaskLink,
+  CopyWorkItemResult,
   PlanningWorkItemOrigin,
   PlanningWorkItemPlacement,
   PlanningWorkItemScope,
@@ -89,6 +92,8 @@ import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'
 import { PlanningGithubLinks } from './planning-github-links'
 import { PlanningChecklistDetails, detailsInOrder } from './planning-checklist-details'
+import { PlanningTaskLinks, type TaskLinkRow } from './planning-task-links'
+import { isLinkKind, linkRole } from '@shared/planning/links'
 import { PlanningColumns } from './planning-columns'
 import { PlanningIterations } from './planning-iterations'
 import { PlanningRules } from './planning-rules'
@@ -275,6 +280,8 @@ export class PlanningService {
   readonly githubLinks: PlanningGithubLinks
   /** Checklist items' dates and people (N2.2), beside the ticks. */
   private readonly checklistDetails: PlanningChecklistDetails
+  /** Links between tasks besides waits-on (N2.4): never read by scheduling. */
+  private readonly taskLinks: PlanningTaskLinks
   /** A project's column names and hidden columns (R2.4), for every surface. */
   readonly columns: PlanningColumns
   /** Iterations (R6.1, D44): sprints and cycles, for every surface. */
@@ -324,6 +331,7 @@ export class PlanningService {
       changed: (projectId) => this.changed(projectId)
     })
     this.checklistDetails = new PlanningChecklistDetails(this.db)
+    this.taskLinks = new PlanningTaskLinks(this.db)
     this.githubLinks = new PlanningGithubLinks(this.db, (projectId) =>
       this.requireProject(projectId)
     )
@@ -2167,6 +2175,147 @@ export class PlanningService {
     return this.requireWorkItem(workItemId)
   }
 
+  /** One task's links besides waits-on (N2.4), read from its end. */
+  listWorkItemLinks(workItemId: string): PlanningTaskLink[] {
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    return this.taskLinks.forWorkItem(workItemId)
+  }
+
+  /** Every link in a project, as stored (the project file). */
+  listProjectLinks(projectId: string): TaskLinkRow[] {
+    this.requireProject(projectId)
+    return this.taskLinks.forProject(projectId)
+  }
+
+  /**
+   * Refuses a link that cannot be made (N2.4): an unknown kind, a task linked
+   * to itself, a task of another project or in the recycle bin, and a pair
+   * that already has a link of this kind, whichever way round. Mark as
+   * duplicate runs this before it closes anything.
+   */
+  checkWorkItemLink(
+    fromWorkItemId: string,
+    toWorkItemId: unknown,
+    kind: unknown
+  ): { from: PlanningWorkItem; to: PlanningWorkItem; kind: PlanningLinkKind } {
+    if (!isLinkKind(kind)) throw new Refusal(t('errors:planningService.linkKindInvalid'))
+    if (typeof toWorkItemId !== 'string' || !toWorkItemId)
+      throw new Refusal('toWorkItemId must be a task id')
+    const from = this.requireWorkItem(fromWorkItemId)
+    this.requireProject(from.projectId)
+    if (toWorkItemId === from.id) throw new Refusal(t('errors:planningService.linkToItself'))
+    const to = this.requireWorkItem(toWorkItemId)
+    if (to.projectId !== from.projectId)
+      throw new Refusal(t('errors:planningService.linkOtherProject'))
+    if (from.deletedAt || to.deletedAt)
+      throw new Refusal(t('errors:planningService.restoreItemRecycleBin'))
+    if (this.taskLinks.exists(kind, from.id, to.id))
+      throw new Refusal(t('errors:planningService.linkAlreadyExists'))
+    return { from, to, kind }
+  }
+
+  /**
+   * Links two tasks of one project (N2.4, N19), with an activity entry on
+   * each. The link points from this task: "duplicates" from the duplicate to
+   * its original, "copied-from" from the copy. Nothing about dates, conflicts
+   * or agents changes: only waits-on schedules.
+   */
+  addWorkItemLink(
+    fromWorkItemId: string,
+    toWorkItemId: unknown,
+    kind: unknown,
+    actor: PlanningActor
+  ): PlanningTaskLink {
+    const who = this.activity.requireActor(actor)
+    const checked = this.checkWorkItemLink(fromWorkItemId, toWorkItemId, kind)
+    const link: TaskLinkRow = {
+      id: uuidv4(),
+      projectId: checked.from.projectId,
+      fromWorkItemId: checked.from.id,
+      toWorkItemId: checked.to.id,
+      kind: checked.kind,
+      createdAt: Date.now()
+    }
+    this.db.transaction(() => {
+      this.taskLinks.insert(link)
+      this.recordLinkActivity('linked', link, checked.from, checked.to, who)
+    })()
+    this.changed(link.projectId)
+    return this.taskLinks.forWorkItem(checked.from.id).find((entry) => entry.id === link.id)!
+  }
+
+  /** Removes a link from either of its tasks (N2.4), with an activity entry on each. */
+  removeWorkItemLink(workItemId: string, linkId: unknown, actor: PlanningActor): void {
+    const who = this.activity.requireActor(actor)
+    const item = this.requireWorkItem(workItemId)
+    this.requireProject(item.projectId)
+    const link = typeof linkId === 'string' ? this.taskLinks.get(linkId) : null
+    if (!link || (link.fromWorkItemId !== item.id && link.toWorkItemId !== item.id))
+      throw new Refusal(t('errors:planningService.linkNotFound'))
+    const from = this.requireWorkItem(link.fromWorkItemId)
+    const to = this.requireWorkItem(link.toWorkItemId)
+    this.db.transaction(() => {
+      this.taskLinks.delete(link.id)
+      this.recordLinkActivity('unlinked', link, from, to, who)
+    })()
+    this.changed(link.projectId)
+  }
+
+  /** One entry on each end, worded from that end: "Duplicate of", "Duplicated by"… */
+  private recordLinkActivity(
+    field: 'linked' | 'unlinked',
+    link: TaskLinkRow,
+    from: PlanningWorkItem,
+    to: PlanningWorkItem,
+    who: PlanningActor
+  ): void {
+    const at = Date.now()
+    for (const [item, other, fromThisTask] of [
+      [from, to, true],
+      [to, from, false]
+    ] as const) {
+      const entry = { role: linkRole(link.kind, fromThisTask), id: other.id, title: other.title }
+      // Added: the link is the "to" value; removed: the "from" value.
+      if (field === 'linked') this.activity.recordChange(item, field, undefined, entry, who, at)
+      else this.activity.recordChange(item, field, entry, undefined, who, at)
+    }
+  }
+
+  /**
+   * Copy task (N2.4): a new task in Backlog, at the end, with the same title
+   * marked "(copy)", description, checklist (unticked), labels, priority,
+   * estimate, person, dates and custom field values, and a "copied from" link
+   * back. Comments, activity, attachments and agent links stay behind. It is
+   * a create like any other, so rules and repeats see it as one.
+   */
+  copyWorkItem(workItemId: string, actor: PlanningActor): CopyWorkItemResult {
+    const source = this.requireWorkItem(workItemId)
+    this.requireProject(source.projectId)
+    this.activity.requireActor(actor)
+    if (source.deletedAt) throw new Refusal(t('errors:planningService.restoreItemRecycleBin'))
+    const copy = this.createWorkItem(
+      source.projectId,
+      {
+        title: copyTitle(source.title),
+        description: source.description,
+        status: 'backlog',
+        priority: source.priority,
+        labels: source.labels,
+        acceptanceCriteria: source.acceptanceCriteria,
+        assigneeId: source.assigneeId,
+        estimate: source.estimate,
+        startDate: source.startDate,
+        targetDate: source.targetDate,
+        showFrom: source.showFrom ?? null,
+        fieldValues: source.fieldValues ?? {}
+      },
+      actor
+    )
+    const link = this.addWorkItemLink(copy.id, source.id, 'copied-from', actor)
+    return { workItem: copy, link }
+  }
+
   /** Moves the ticks of renamed checklist items to their new text. */
   private renameChecks(
     item: PlanningWorkItem,
@@ -3175,4 +3324,12 @@ function refuseWontDo(item: PlanningWorkItem): void {
   if (item.resolution === 'wont-do') throw new Refusal(t('errors:planningService.wontDoAlready'))
   if (item.status === 'done') throw new Refusal(t('errors:planningService.wontDoDone'))
   if (item.archivedAt) throw new Refusal(t('errors:planningService.wontDoArchived'))
+}
+
+/** A copy's title (N2.4): "Title (copy)", the original shortened to fit the 200 characters. */
+function copyTitle(title: string): string {
+  const marked = t('tasks:taskLinks.copySuffix', { title })
+  if (marked.length <= 200) return marked
+  const room = 200 - (marked.length - title.length) - 1
+  return t('tasks:taskLinks.copySuffix', { title: `${title.slice(0, Math.max(0, room))}…` })
 }
