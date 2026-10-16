@@ -34,7 +34,16 @@ export interface RecurrenceSettings {
   endsOn: string | null
   /** How many more occurrences may follow this one, or null for no limit. */
   remaining: number | null
+  /**
+   * Take turns (N2.3, N18): the people each new occurrence goes to, in order,
+   * by id, or null when the repeat keeps the done task's assignee.
+   */
+  rotation: string[] | null
+  /** Whose turn is next: an index into `rotation`, 0 when there is none. */
+  nextIndex: number
 }
+
+export const MAX_ROTATION_PEOPLE = 50
 
 export const MAX_RECURRENCE_INTERVAL = 99
 export const MAX_RECURRENCE_COUNT = 999
@@ -64,7 +73,90 @@ export function normalizeRecurrence(value: unknown): RecurrenceSettings {
   if (endsOn !== null && remaining !== null) {
     throw new Error(t('tasks:recurrence.repeatEndsDateAfter'))
   }
-  return { rule, endsOn, remaining }
+  const rotation = normalizeRotation(input.rotation)
+  let nextIndex = 0
+  if (input.nextIndex !== undefined && input.nextIndex !== null) {
+    if (
+      typeof input.nextIndex !== 'number' ||
+      !Number.isInteger(input.nextIndex) ||
+      input.nextIndex < 0 ||
+      input.nextIndex >= Math.max(1, rotation?.length ?? 0)
+    ) {
+      throw new Error(t('tasks:recurrence.nextIndexMustBe'))
+    }
+    nextIndex = input.nextIndex
+  }
+  return { rule, endsOn, remaining, rotation, nextIndex }
+}
+
+/** A rotation as sent: person ids, each once, in order; empty or absent is none. */
+export function normalizeRotation(value: unknown): string[] | null {
+  if (value === undefined || value === null) return null
+  if (
+    !Array.isArray(value) ||
+    value.length > MAX_ROTATION_PEOPLE ||
+    value.some((id) => typeof id !== 'string' || id.trim() === '')
+  ) {
+    throw new Error(t('tasks:recurrence.rotationMustBe', { MAX_ROTATION_PEOPLE }))
+  }
+  const ids = value as string[]
+  if (new Set(ids).size !== ids.length) throw new Error(t('tasks:recurrence.rotationListsTwice'))
+  return ids.length === 0 ? null : [...ids]
+}
+
+/** Whose turn it is: the person, their place in the rotation, and the index after them. */
+export interface RotationTurn {
+  personId: string
+  index: number
+  nextIndex: number
+  /** People whose turn it was but who are archived, passed over this time. */
+  passedOver: string[]
+}
+
+/**
+ * Who the next occurrence goes to (N2.3): the first person from `nextIndex`
+ * on, wrapping round, who is not archived. Null when everyone in it is
+ * archived (or unknown): the occurrence then keeps the done task's assignee.
+ * The service and the drawer's "Next: Alex" both ask this.
+ */
+export function nextInRotation(
+  rotation: readonly string[] | null,
+  nextIndex: number,
+  isArchived: (personId: string) => boolean
+): RotationTurn | null {
+  if (!rotation || rotation.length === 0) return null
+  const start = ((nextIndex % rotation.length) + rotation.length) % rotation.length
+  const passedOver: string[] = []
+  for (let step = 0; step < rotation.length; step += 1) {
+    const index = (start + step) % rotation.length
+    const personId = rotation[index]
+    if (isArchived(personId)) {
+      passedOver.push(personId)
+      continue
+    }
+    return { personId, index, nextIndex: (index + 1) % rotation.length, passedOver }
+  }
+  return null
+}
+
+/**
+ * Where the turn stands after the rotation is edited: the person who was
+ * next stays next while they are still in it; if they were taken out, the
+ * person now in their place is, so a removal never skips anyone.
+ */
+export function rotationIndexAfterEdit(
+  before: readonly string[] | null,
+  beforeIndex: number,
+  after: readonly string[] | null
+): number {
+  if (!after || after.length === 0) return 0
+  if (!before || before.length === 0) return 0
+  const next = before[beforeIndex % before.length]
+  const kept = after.indexOf(next)
+  if (kept >= 0) return kept
+  // Count the people before the removed one who are still in the rotation.
+  const ahead = before.slice(0, beforeIndex).filter((id) => after.includes(id)).length
+  return ahead % after.length
 }
 
 export function normalizeRule(value: unknown): RecurrenceRule {
@@ -208,7 +300,9 @@ export function advanceRecurrence(settings: RecurrenceSettings): RecurrenceSetti
   return {
     rule: settings.rule,
     endsOn: settings.endsOn,
-    remaining: settings.remaining === null ? null : Math.max(0, settings.remaining - 1)
+    remaining: settings.remaining === null ? null : Math.max(0, settings.remaining - 1),
+    rotation: settings.rotation,
+    nextIndex: settings.nextIndex
   }
 }
 

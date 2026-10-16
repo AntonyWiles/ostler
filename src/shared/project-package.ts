@@ -35,7 +35,7 @@ import {
   resolvePackageDate,
   type PackageDate
 } from './relative-dates'
-import { normalizeRecurrence, type RecurrenceRule } from './recurrence'
+import { MAX_ROTATION_PEOPLE, normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { t } from './i18n'
 import { parseRuleDefinition } from './planning/rules'
 import {
@@ -86,6 +86,10 @@ export interface PackageRecurrence {
   rule: RecurrenceRule
   endsOn: PackageDate | null
   remaining: number | null
+  /** Take turns (N2.3): people by ref, in order; left out when it does not. */
+  rotationRefs?: string[]
+  /** Whose turn is next, an index into `rotationRefs`; left out with it. */
+  nextIndex?: number
 }
 
 export interface PackagePerson {
@@ -548,16 +552,31 @@ function parseMilestone(value: unknown, path: string): PackageMilestone {
 function parseRecurrence(value: unknown, path: string): PackageRecurrence | null {
   if (value === undefined || value === null) return null
   const input = record(value, path)
-  fields(input, path, ['rule'], ['endsOn', 'remaining'])
+  fields(input, path, ['rule'], ['endsOn', 'remaining', 'rotationRefs', 'nextIndex'])
   const endsOn = date(input.endsOn, `${path}.endsOn`)
+  const rotationRefs =
+    input.rotationRefs === undefined || input.rotationRefs === null
+      ? null
+      : list(input.rotationRefs, `${path}.rotationRefs`, MAX_ROTATION_PEOPLE).map((entry, index) =>
+          ref(entry, `${path}.rotationRefs[${index}]`)
+        )
   try {
     // The one rule checker; a relative end date is checked as a placeholder day.
     const settings = normalizeRecurrence({
       rule: input.rule,
       endsOn: endsOn === null ? null : isRelativeDate(endsOn) ? '2000-01-01' : endsOn,
-      remaining: input.remaining ?? null
+      remaining: input.remaining ?? null,
+      rotation: rotationRefs,
+      nextIndex: input.nextIndex ?? null
     })
-    return { rule: settings.rule, endsOn, remaining: settings.remaining }
+    return {
+      rule: settings.rule,
+      endsOn,
+      remaining: settings.remaining,
+      ...(settings.rotation
+        ? { rotationRefs: settings.rotation, nextIndex: settings.nextIndex }
+        : {})
+    }
   } catch (error) {
     return fail(`${path}: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -1250,6 +1269,9 @@ function parsePackage(json: unknown): ProjectPackage {
     resolves(task.iterationRef ?? null, iterationRefs, `${path}.iterationRef`, 'iteration')
     if (task.recurrence && task.dueDate === null)
       fail(t('data:projectPackage.recurrenceNeedsTaskHave', { path }))
+    task.recurrence?.rotationRefs?.forEach((personRef, r) =>
+      resolves(personRef, personRefs, `${path}.recurrence.rotationRefs[${r}]`, 'person')
+    )
     checkFieldValues(task, path, fieldsByRef)
   })
   decisions.forEach((decision, i) =>

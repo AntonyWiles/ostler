@@ -31,6 +31,7 @@ import { keepReminding } from './0024-keep-reminding'
 import { checklistDetails } from './0025-checklist-details'
 import { taskLinks } from './0026-task-links'
 import { descriptionVersions } from './0027-description-versions'
+import { takeTurns } from './0028-take-turns'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -63,7 +64,8 @@ export const MIGRATIONS: readonly Migration[] = [
   keepReminding,
   checklistDetails,
   taskLinks,
-  descriptionVersions
+  descriptionVersions,
+  takeTurns
 ]
 
 /** The schema version this build writes. */

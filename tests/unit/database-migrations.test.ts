@@ -1050,6 +1050,35 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('adds take turns to the repeats of a version 27 database (N2.3)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 27))
+    const before = new Database(dbPath)
+    try {
+      before.pragma('foreign_keys = OFF')
+      before
+        .prepare(
+          `INSERT INTO planning_recurrences (work_item_id, project_id, rule, ends_on, remaining)
+           VALUES ('w', 'p', '{"every":"week","interval":1}', NULL, NULL)`
+        )
+        .run()
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(27)
+    const db = new Database(dbPath)
+    try {
+      // An existing repeat keeps its rule and does not take turns.
+      expect(
+        db.prepare('SELECT rule, rotation, next_index FROM planning_recurrences').get()
+      ).toEqual({ rule: '{"every":"week","interval":1}', rotation: null, next_index: 0 })
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

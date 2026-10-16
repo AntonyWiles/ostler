@@ -25,6 +25,8 @@ import {
 } from '../../ui'
 import { Bell, Icon, Plus, Repeat, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { TakeTurnsEditor, takeTurnsSummary } from './TakeTurnsEditor'
+import { usePeople } from '../../context/PeopleContext'
 import { TYPING_PAUSE_MS } from '../../hooks/planning/drawer-saves'
 import { t } from '@shared/i18n'
 import { formatDate, formatDateTime } from '@shared/format'
@@ -36,6 +38,7 @@ import { formatDate, formatDateTime } from '@shared/format'
  */
 export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
   const { toast } = useToast()
+  const people = usePeople()
   const [recurrence, setRecurrence] = useState<PlanningRecurrence | null>(null)
   const [reminders, setReminders] = useState<PlanningReminder[]>([])
   const [editingRepeat, setEditingRepeat] = useState(false)
@@ -85,6 +88,11 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
         <p className="task-drawer__muted">
           {recurrence ? repeatSummary(recurrence) : t('tasks:taskRepeatSection.doesNotRepeat')}
         </p>
+        {recurrence?.rotation && (
+          <p className="task-drawer__muted" data-testid="take-turns-summary">
+            {takeTurnsSummary(recurrence.rotation, recurrence.nextIndex, people)}
+          </p>
+        )}
       </TaskDrawerSection>
 
       <TaskDrawerSection
@@ -283,6 +291,7 @@ function RepeatDialog({
   )
   const [endsOn, setEndsOn] = useState(current?.endsOn ?? '')
   const [remaining, setRemaining] = useState<number | null>(current?.remaining ?? 5)
+  const [rotation, setRotation] = useState<string[] | null>(current?.rotation ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -319,7 +328,8 @@ function RepeatDialog({
     unit,
     ends,
     endsOn,
-    remaining
+    remaining,
+    rotation
   ])
   /** The settings the record holds, as of the last save (or as the dialog opened). */
   const savedKey = useRef(draftKey)
@@ -351,7 +361,9 @@ function RepeatDialog({
         ? {
             rule: next,
             endsOn: ends === 'on' ? endsOn : null,
-            remaining: ends === 'after' ? (remaining ?? 0) : null
+            remaining: ends === 'after' ? (remaining ?? 0) : null,
+            // No nextIndex: the service keeps the person who was next as next.
+            rotation: rotation && rotation.length > 0 ? rotation : null
           }
         : null
     )
@@ -521,6 +533,7 @@ function RepeatDialog({
             )}
           </RadioGroup>
         )}
+        {preset !== 'none' && <TakeTurnsEditor rotation={rotation} onChange={setRotation} />}
       </div>
     </Dialog>
   )
