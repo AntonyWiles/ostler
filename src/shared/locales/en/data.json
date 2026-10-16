@@ -303,6 +303,8 @@
     "description": "An .ics file you can import into Outlook, Google Calendar or any other calendar.",
     "whatIsIncluded": "Every task with a due date becomes an all-day event, from its start date when it has one. Dated milestones are included too. Each event links back to its task in {{appName}}.",
     "includeFinished": "Include finished tasks",
+    "includeBlocks": "Include time blocks",
+    "includeBlocksNote": "Each time block becomes an event at its time.",
     "cancel": "Cancel",
     "chooseWhere": "Choose where…",
     "exported": "Exported the calendar file for {{projectName}}",

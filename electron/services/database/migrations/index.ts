@@ -35,6 +35,7 @@ import { takeTurns } from './0028-take-turns'
 import { taskTypes } from './0029-task-types'
 import { daysOff } from './0030-days-off'
 import { outsideCalendars } from './0031-outside-calendars'
+import { timeBlocks } from './0032-time-blocks'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -71,7 +72,8 @@ export const MIGRATIONS: readonly Migration[] = [
   takeTurns,
   taskTypes,
   daysOff,
-  outsideCalendars
+  outsideCalendars,
+  timeBlocks
 ]
 
 /** The schema version this build writes. */

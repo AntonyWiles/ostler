@@ -7,6 +7,13 @@
       "hint": "Match Windows uses the first of your Windows languages that {{brand}} has, or English. Dates and numbers follow your Windows region.",
       "matchWindows": "Match Windows"
     },
+    "workingHours": {
+      "title": "Working hours",
+      "description": "The Calendar's Week opens on these hours and shades the rest of the day.",
+      "start": "Start",
+      "end": "End",
+      "endAfterStart": "The end must be after the start."
+    },
     "quickAddKey": "Quick add key",
     "selectBoxPressKeys": "Select the box and press the keys you want, such as Ctrl+Alt+N.",
     "windows": "Windows",

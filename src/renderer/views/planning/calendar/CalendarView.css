@@ -250,3 +250,18 @@
   justify-content: flex-end;
   gap: var(--space-200);
 }
+
+/* Week with hours (N3.4a): the all-day row stays short and lines up with
+   the hour grid's day columns, past its gutter of hour labels. */
+.calendar-view__grid.is-week-hours {
+  flex: none;
+  margin-left: calc(var(--space-1000) + var(--space-400));
+}
+
+.calendar-view__grid.is-week-hours .ui-calendar__week {
+  min-height: calc(var(--calendar-head) + 2 * var(--calendar-row));
+}
+
+.calendar-view__grid-area:has(.week-hours) {
+  gap: 0;
+}

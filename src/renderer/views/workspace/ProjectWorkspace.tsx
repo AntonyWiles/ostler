@@ -119,6 +119,10 @@ const ExportTimelineSlidesDialog = lazyNamed(
   'ExportTimelineSlidesDialog'
 )
 const WontDoDialog = lazyNamed(() => import('../planning/WontDoDialog'), 'WontDoDialog')
+const BlockTimeFor = lazyNamed(
+  () => import('../../components/time-blocks/BlockTimeDialog'),
+  'BlockTimeFor'
+)
 const MarkDuplicateDialog = lazyNamed(
   () => import('../planning/MarkDuplicateDialog'),
   'MarkDuplicateDialog'
@@ -576,6 +580,9 @@ function Workspace({
         {planAndSplit && ws.agentPlanGoal && <AgentPlanWizard ws={ws} />}
         {drawerWanted && <WorkItemDrawer ws={ws} />}
         {ws.wontDoTargets && <WontDoDialog ws={ws} targets={ws.wontDoTargets} />}
+        {ws.blockTimeTarget && (
+          <BlockTimeFor item={ws.blockTimeTarget} onClose={() => ws.setBlockTimeTarget(null)} />
+        )}
         {ws.duplicateTarget && <MarkDuplicateDialog ws={ws} target={ws.duplicateTarget} />}
       </Suspense>
       <Suspense fallback={null}>

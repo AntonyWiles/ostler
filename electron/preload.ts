@@ -501,6 +501,12 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.START_MY_DAY, date, workItemIds),
   letGoMyDay: (date, workItemIds) =>
     ipcRenderer.invoke(IPC_CHANNELS.LET_GO_MY_DAY, date, workItemIds),
+  getTimeBlocks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_TIME_BLOCKS, query),
+  createTimeBlock: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_TIME_BLOCK, input),
+  updateTimeBlock: (blockId, updates) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_TIME_BLOCK, blockId, updates),
+  removeTimeBlock: (blockId) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_TIME_BLOCK, blockId),
+  restoreTimeBlock: (block) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_TIME_BLOCK, block),
   previewReschedule: (query) => ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_RESCHEDULE, query),
   applyReschedule: (changes) => ipcRenderer.invoke(IPC_CHANNELS.APPLY_RESCHEDULE, changes),
   previewFindReplace: (projectId, request) =>

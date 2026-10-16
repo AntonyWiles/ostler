@@ -51,6 +51,7 @@ import {
   normalizeNotificationSettings
 } from '@shared/reminder-settings'
 import { normalizeZoomLevel } from '@shared/zoom'
+import { normalizeWorkingHours } from '@shared/planning/time-blocks'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 
 /**
@@ -498,6 +499,17 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         notifications.keepRemindingMinutes = 15
       config.notifications = notifications
     }
+  },
+  {
+    // Working hours (N3.4a, N28): the Calendar's Week opens on 09:00 to
+    // 17:00 and shades the rest, for everyone, new installs too.
+    version: 26,
+    name: 'working-hours',
+    up: (config) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      ui.workingHours = normalizeWorkingHours(ui.workingHours)
+      config.ui = ui
+    }
   }
 ]
 
@@ -804,7 +816,11 @@ export class ConfigStore {
     nextConfig.updates = normalizeUpdateSettings(nextConfig.updates)
     nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
     nextConfig.harness = normalizeAgentSettings(nextConfig.harness)
-    nextConfig.ui = { ...nextConfig.ui, zoom: normalizeZoomLevel(nextConfig.ui.zoom) }
+    nextConfig.ui = {
+      ...nextConfig.ui,
+      zoom: normalizeZoomLevel(nextConfig.ui.zoom),
+      workingHours: normalizeWorkingHours(nextConfig.ui.workingHours)
+    }
     this.save(nextConfig)
     this.config = nextConfig
     try {

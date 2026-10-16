@@ -92,6 +92,7 @@ import {
   findReplaceQuery
 } from './find-replace-service'
 import { MyDayService, myDayPlacement } from './my-day-service'
+import { TimeBlockService } from './time-block-service'
 import { lastWeeklyReview } from './weekly-review-service'
 import {
   MATRIX_BOXES,
@@ -1041,6 +1042,42 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/time-blocks',
+    description:
+      "List this project's time blocks from one date to another (inclusive, at most 400 days), in time order. A time block is time the person put aside for a task in the Calendar's Week: a local date, a start in minutes after local midnight and a length in minutes, so a 09:00 block stays at 09:00 across a clock change. A block is a plan, never a time entry. Blocks of tasks in the bin or archived are left out. workItemId keeps one task's blocks.",
+    request: 'Query: from: YYYY-MM-DD, to: YYYY-MM-DD, workItemId?: string',
+    response:
+      '{ ok: true, value: Array<{ id, projectId, workItemId, date, startMinute, lengthMinutes, createdAt, title, status }> }'
+  },
+  {
+    method: 'POST',
+    path: '/time-blocks',
+    description:
+      "Block time for a task of this project, as dragging it onto an hour does in the app. startMinute is minutes after local midnight on a quarter hour (0 to 1425). Without lengthMinutes, the block is as long as the task's estimate in hours (an hour in a points project or with no estimate), cut at midnight. A task can have several blocks, at most 200. Blocking time never changes the task's dates and never adds it to My day.",
+    request:
+      'JSON body: { workItemId: string, date: "YYYY-MM-DD", startMinute: number, lengthMinutes?: number (whole quarter hours, ending by midnight) }',
+    response:
+      '{ ok: true, value: { id, projectId, workItemId, date, startMinute, lengthMinutes, createdAt, title, status } }',
+    exampleBody: { workItemId: '<work-item-id>', date: '2026-10-20', startMinute: 540 }
+  },
+  {
+    method: 'PATCH',
+    path: '/time-blocks/:blockId',
+    description:
+      'Move a time block of this project or change its length. A move without lengthMinutes keeps the length, cut at midnight.',
+    request: 'JSON body: { date?: "YYYY-MM-DD", startMinute?: number, lengthMinutes?: number }',
+    response: '{ ok: true, value: TimeBlock }',
+    exampleBody: { startMinute: 600, lengthMinutes: 90 }
+  },
+  {
+    method: 'DELETE',
+    path: '/time-blocks/:blockId',
+    description:
+      'Remove a time block of this project. The task does not change. Returns the removed block.',
+    response: '{ ok: true, value: TimeBlock }'
+  },
+  {
+    method: 'GET',
     path: '/matrix',
     description:
       "The project's priority matrix, as the app's Matrix view sorts it: the open tasks the Board shows (live, not done or Won't do, not in Someday or shown from a later date) in four boxes. Important is priority high or critical; urgent is overdue or due within three days of date (today plus three), and a task with no due date is never urgent. Each box lists task ids in the view's order: due date (undated last), then priority, then title. To move a task between the important and the other boxes, change its priority with PATCH /work-items/:workItemId (the app sets high when a card goes up and medium when it goes down); to move it between urgent and not urgent, change its due date (targetDate). date (YYYY-MM-DD, the person's local date) defaults to the computer's local date.",
@@ -1491,7 +1528,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true. ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true; with ?blocks=true also each time block as a timed event in UTC (from its wall-clock time when exported, UID from the block’s id, the task’s link in the description). ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false. ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
     response:
       'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html. format=pptx: application/vnd.openxmlformats-officedocument.presentationml.presentation'
   },
@@ -2419,6 +2456,9 @@ export class AutomationHttpServer {
       if (resource === 'reviews' && id === 'last' && !action && req.method === 'GET') {
         if (!this.planning) throw new Error('Planning API unavailable')
         return respondJson(res, 200, { ok: true, value: lastWeeklyReview(this.planning.database) })
+      }
+      if (resource === 'time-blocks' && !action) {
+        return this.handleTimeBlocks(req, res, project, id, body)
       }
       if (resource === 'my-day' && !action) {
         return this.handleMyDay(req, res, project, id, body)
@@ -3825,7 +3865,8 @@ export class AutomationHttpServer {
         if (!this.planning) throw new Error('Planning API unavailable')
         // The app's own calendar file (D37): every dated task and milestone, finished ones on request.
         const { text } = buildProjectCalendarFile(this.planning, project, {
-          includeFinished: queryFlag(query, 'includeFinished', false)
+          includeFinished: queryFlag(query, 'includeFinished', false),
+          includeBlocks: queryFlag(query, 'blocks', false)
         })
         res.writeHead(200, {
           'Content-Type': 'text/calendar; charset=utf-8',
@@ -4664,6 +4705,71 @@ export class AutomationHttpServer {
       const removed = myDay.remove(workItemId, queryDate, project.id)
       this.recordMutation(project, '/my-day', 'automation-api my day remove')
       return respondJson(res, 200, { ok: true, value: { removed } })
+    }
+    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+  }
+
+  /**
+   * Time blocks (N3.4a): the same service the app's Calendar uses, kept to
+   * this token's project.
+   */
+  private handleTimeBlocks(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    blockId: string | undefined,
+    body: Record<string, unknown>
+  ): void {
+    if (!this.planning) throw new Error('Planning API unavailable')
+    const blocks = new TimeBlockService({
+      db: this.planning.database,
+      planning: this.planning,
+      getProjects: this.getProjects
+    })
+    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    if (req.method === 'GET' && !blockId) {
+      const from = params.get('from')
+      const to = params.get('to')
+      if (!from || !to) throw new Refusal('Send from and to (YYYY-MM-DD)')
+      const workItemId = params.get('workItemId') ?? undefined
+      return respondJson(res, 200, {
+        ok: true,
+        value: blocks.list({ from, to, projectId: project.id, workItemId })
+      })
+    }
+    if (req.method === 'GET' && blockId) {
+      return respondJson(res, 200, { ok: true, value: blocks.get(blockId, project.id) })
+    }
+    if (req.method === 'POST' && !blockId) {
+      const value = blocks.create(
+        {
+          workItemId: body.workItemId as string,
+          date: body.date as string,
+          startMinute: body.startMinute as number,
+          lengthMinutes: body.lengthMinutes as number | undefined
+        },
+        project.id
+      )
+      this.recordMutation(project, '/time-blocks', 'automation-api time block create')
+      return respondJson(res, 201, { ok: true, value })
+    }
+    if (req.method === 'PATCH' && blockId) {
+      const value = blocks.update(
+        blockId,
+        {
+          date: body.date as string | undefined,
+          startMinute: body.startMinute as number | undefined,
+          lengthMinutes: body.lengthMinutes as number | undefined
+        },
+        project.id
+      )
+      this.recordMutation(project, '/time-blocks', 'automation-api time block update')
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method === 'DELETE' && blockId) {
+      const value = blocks.remove(blockId, project.id)
+      this.recordMutation(project, '/time-blocks', 'automation-api time block remove')
+      return respondJson(res, 200, { ok: true, value })
     }
     return respondJson(res, 404, { ok: false, error: 'Unknown route' })
   }

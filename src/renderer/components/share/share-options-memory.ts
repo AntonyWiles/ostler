@@ -40,9 +40,15 @@ export function writeShareReportOptions(options: ShareReportOptions): void {
 
 export function readCalendarFileOptions(): Required<CalendarExportOptions> {
   const raw = read(CALENDAR_KEY) as CalendarExportOptions | null
-  return { includeFinished: raw?.includeFinished === true }
+  return {
+    includeFinished: raw?.includeFinished === true,
+    includeBlocks: raw?.includeBlocks === true
+  }
 }
 
 export function writeCalendarFileOptions(options: CalendarExportOptions): void {
-  write(CALENDAR_KEY, { includeFinished: options.includeFinished === true })
+  write(CALENDAR_KEY, {
+    includeFinished: options.includeFinished === true,
+    includeBlocks: options.includeBlocks === true
+  })
 }
