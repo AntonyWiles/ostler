@@ -493,14 +493,14 @@
   },
   "runModel": {
     "model": "Model for this run",
-    "externalChooseOwn": "For the built-in agent. A connected agent chooses its own model.",
+    "externalUsesOwn": "For the built-in agent. A connected agent uses the model set in that tool.",
     "default": {
       "run": "Default ({{model}})",
       "project": "Project default ({{model}})",
       "settings": "Same as Settings ({{model}})"
     },
     "modelWithEffort": "{{model}}, {{effort}} effort",
-    "chosenByAgent": "Model: chosen by the agent",
+    "setInConnectedAgent": "Model: set in the connected agent",
     "ranWith": "Model: {{model}}",
     "willRunWith": {
       "run": "Model: {{model}} (this run)",

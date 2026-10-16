@@ -24,7 +24,7 @@ export function describeRunModel(resolution: Pick<AgentModelResolution, 'model' 
 
 /**
  * The words a queue or run card shows for a task's model (D42): what an
- * embedded run used, "Chosen by the agent" for an external one, and for work
+ * embedded run used, "Set in the connected agent" for an external one, and for work
  * still waiting, what the built-in agent would use and where that comes from.
  */
 export function runModelLine(
@@ -32,7 +32,7 @@ export function runModelLine(
   session: HarnessSession | null | undefined,
   settings: AgentModelSettings | null
 ): string | null {
-  if (session?.provenance === 'external') return t('agents:runModel.chosenByAgent')
+  if (session?.provenance === 'external') return t('agents:runModel.setInConnectedAgent')
   if (session?.embeddedRuntime?.model) {
     return t('agents:runModel.ranWith', {
       model: describeRunModel({
@@ -81,7 +81,7 @@ export function RunModelPicker({
       <Select
         label={label ?? t('agents:runModel.model')}
         value={value.model}
-        hint={t('agents:runModel.externalChooseOwn')}
+        hint={t('agents:runModel.externalUsesOwn')}
         options={[
           {
             value: '',
