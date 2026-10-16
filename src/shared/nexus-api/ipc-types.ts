@@ -299,6 +299,7 @@ import type {
   SearchResult,
   UpdateSavedViewInput
 } from './search-types'
+import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from './item-link-types'
 import type {
   EventQuery,
   EventStats,
@@ -516,6 +517,8 @@ export const IPC_CHANNELS = {
   SET_PLANNING_CHECKLIST_ITEM_DETAILS: 'nexus:set-planning-checklist-item-details',
   RENAME_PLANNING_CHECKLIST_ITEM: 'nexus:rename-planning-checklist-item',
   GET_PLANNING_WORK_ITEM_LINKS: 'nexus:get-planning-work-item-links',
+  RESOLVE_ITEM_LINKS: 'nexus:resolve-item-links',
+  GET_LINKED_FROM: 'nexus:get-linked-from',
   GET_PLANNING_DESCRIPTION_VERSIONS: 'nexus:get-planning-description-versions',
   RESTORE_PLANNING_DESCRIPTION_VERSION: 'nexus:restore-planning-description-version',
   ADD_PLANNING_WORK_ITEM_LINK: 'nexus:add-planning-work-item-link',
@@ -1375,6 +1378,10 @@ export interface NexusAPI {
   deletePlanningWorkItemForever(workItemId: string): Promise<Result<void>>
   /** A task's links besides waits-on (N2.4), read from its end. */
   getPlanningWorkItemLinks(workItemId: string): Promise<Result<PlanningTaskLink[]>>
+  /** The current titles of the items a text links to (N4.4a): one call per rendered text. */
+  resolveItemLinks(refs: ItemLinkRef[]): Promise<Result<ItemLinkInfo[]>>
+  /** The texts that link to an item (N4.4a): its Linked from list. */
+  getLinkedFrom(kind: LinkTargetKind, id: string): Promise<Result<LinkedFromEntry[]>>
   /** A task's earlier descriptions (N2.6), newest first, with their text. */
   getPlanningDescriptionVersions(workItemId: string): Promise<Result<PlanningDescriptionVersion[]>>
   /** Makes a version's text the description, as a change of its own (N2.6). */

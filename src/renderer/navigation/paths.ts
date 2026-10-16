@@ -78,6 +78,28 @@ export function taskPath(projectId: string, taskId: string): string {
   return `/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`
 }
 
+/**
+ * Where a linked item opens (N4.4a), in place: a task in its drawer, a
+ * milestone in Milestones with its panel open, a decision in Decisions, a
+ * Library item in the Library. Search results and links in texts both use it.
+ */
+export function itemPath(
+  kind: 'task' | 'milestone' | 'decision' | 'library',
+  projectId: string,
+  id: string
+): string {
+  switch (kind) {
+    case 'task':
+      return taskPath(projectId, id)
+    case 'milestone':
+      return projectPath(projectId, 'milestones', { edit: `milestone:${id}` })
+    case 'decision':
+      return projectPath(projectId, 'decisions', { decision: id })
+    case 'library':
+      return projectPath(projectId, 'library', { item: id })
+  }
+}
+
 /** A user guide page (P8.1), or the guide's first page. */
 export function helpPath(page?: string): string {
   return page ? `/help/${encodeURIComponent(page)}` : '/help'

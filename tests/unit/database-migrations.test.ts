@@ -19,6 +19,7 @@ const EXPECTED_TABLES = [
   'harness_events',
   'import_batches',
   'inbox_state',
+  'item_links',
   'library_item_revisions',
   'library_items',
   'library_search',

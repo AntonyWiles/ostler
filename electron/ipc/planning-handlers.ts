@@ -510,6 +510,13 @@ export function registerPlanningHandlers({
       return planningService.restoreDescriptionVersion(workItemId, versionId, human())
     }
   )
+  // ─── Links in texts and backlinks (N4.4a) ───
+  handleIpc(IPC_CHANNELS.RESOLVE_ITEM_LINKS, async (_event, refs: unknown) =>
+    planningService.resolveItemLinks(refs)
+  )
+  handleIpc(IPC_CHANNELS.GET_LINKED_FROM, async (_event, kind: unknown, id: unknown) =>
+    planningService.listLinkedFrom(kind, id)
+  )
   // ─── Links between tasks (N2.4) ───
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_LINKS, async (_event, workItemId: string) => {
     workItemProject(workItemId)

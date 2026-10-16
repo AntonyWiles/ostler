@@ -8,6 +8,7 @@ import type {
 } from '@shared/nexus-api'
 import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
 import { LibraryRepository } from './database/library-repository'
+import { ItemLinkIndex } from './item-link-index'
 import { ftsMatchExpression, searchTerms } from './database/search-terms'
 import { t } from '@shared/i18n'
 
@@ -53,6 +54,8 @@ const lines = (...parts: string[]) => parts.filter((part) => part.trim() !== '')
 export class SearchService {
   private readonly ftsAvailable: boolean
   private readonly library: LibraryRepository
+  /** Which texts link to which items (N4.4a), kept with the search index. */
+  readonly links: ItemLinkIndex
 
   constructor(
     private readonly db: Database.Database,
@@ -62,6 +65,7 @@ export class SearchService {
       db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_index'").get()
     )
     this.library = new LibraryRepository(db)
+    this.links = new ItemLinkIndex(db)
   }
 
   get hasFullTextSearch(): boolean {
@@ -72,6 +76,8 @@ export class SearchService {
 
   /** Writes one record's current text into the index, or removes it when it is gone. */
   indexEntity(type: IndexedEntityType, id: string): void {
+    // The link index (N4.4a) is kept at the same write points, with or without FTS5.
+    this.links.reindex(type, id)
     if (!this.ftsAvailable) return
     this.db
       .prepare('DELETE FROM search_index WHERE entity_type = ? AND entity_id = ?')
@@ -90,6 +96,7 @@ export class SearchService {
    * call this before the task's row is deleted (its comments cascade).
    */
   removeEntity(type: IndexedEntityType, id: string): void {
+    this.links.remove(type, id)
     if (!this.ftsAvailable) return
     if (type === 'task') {
       const comments = this.db

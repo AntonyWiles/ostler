@@ -264,7 +264,7 @@ export class DesktopIntegration {
     }
     const request = parsed.request
     if (
-      (request.kind === 'task' || request.kind === 'project') &&
+      'projectId' in request &&
       !this.deps.getConfig().projects.some((project) => project.id === request.projectId)
     ) {
       appLog.warn(`Ignored a link to a project that does not exist: ${request.projectId}`)

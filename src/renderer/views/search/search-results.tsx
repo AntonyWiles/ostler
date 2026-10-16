@@ -5,7 +5,7 @@ import type {
   SearchResult,
   SearchSnippetPart
 } from '@shared/nexus-api'
-import { projectPath, taskPath } from '../../navigation/paths'
+import { itemPath, projectPath, taskPath } from '../../navigation/paths'
 import {
   FileText,
   Flag,
@@ -89,11 +89,9 @@ export function searchResultPath(result: SearchResult): string {
     case 'comment':
       return taskPath(result.projectId, result.workItemId ?? result.id)
     case 'library':
-      return projectPath(result.projectId, 'library', { item: result.id })
     case 'decision':
-      return projectPath(result.projectId, 'decisions', { decision: result.id })
     case 'milestone':
-      return projectPath(result.projectId, 'milestones', { edit: `milestone:${result.id}` })
+      return itemPath(result.type, result.projectId, result.id)
     case 'goal':
       return projectPath(result.projectId, 'milestones', { edit: `goal:${result.id}` })
   }

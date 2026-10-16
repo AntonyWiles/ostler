@@ -90,6 +90,13 @@ import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
+import { LINK_TARGET_KINDS } from '@shared/item-links'
+import type {
+  ItemLinkInfo,
+  ItemLinkRef,
+  LinkedFromEntry,
+  LinkTargetKind
+} from '@shared/nexus-api'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'
@@ -2221,6 +2228,38 @@ export class PlanningService {
     return this.taskLinks.forWorkItem(workItemId)
   }
 
+  /**
+   * What links to an item (N4.4a): the texts in its project whose links point
+   * at it. The item must be in a known project; an id Nexus has never seen
+   * (or one gone for good) has nothing linking to it worth showing.
+   */
+  listLinkedFrom(kind: unknown, id: unknown): LinkedFromEntry[] {
+    if (!isLinkTargetKind(kind)) throw new Refusal('Unknown kind of item')
+    if (typeof id !== 'string' || !isEntityIdLike(id)) throw new Refusal('Item not found')
+    const row = this.db.prepare(ITEM_PROJECT[kind]).get(id) as { project_id: string } | undefined
+    if (!row) throw new Refusal('Item not found')
+    this.requireProject(row.project_id)
+    return this.search.links.linkedFrom(kind, id)
+  }
+
+  /**
+   * The current titles of the items links point at (N4.4a), in one call per
+   * rendered text. Links to items in projects Nexus does not know read as
+   * deleted; refs that are not well formed are dropped.
+   */
+  resolveItemLinks(refs: unknown): ItemLinkInfo[] {
+    if (!Array.isArray(refs)) throw new Refusal('Links must be a list')
+    const clean = refs.filter(
+      (ref): ref is ItemLinkRef =>
+        typeof ref === 'object' &&
+        ref !== null &&
+        isLinkTargetKind((ref as ItemLinkRef).kind) &&
+        typeof (ref as ItemLinkRef).projectId === 'string' &&
+        typeof (ref as ItemLinkRef).id === 'string'
+    )
+    return this.search.links.resolve(clean, this.getProjectIds())
+  }
+
   /** A task's earlier descriptions (N2.6), newest first, with their text. */
   listDescriptionVersions(workItemId: string): PlanningDescriptionVersion[] {
     const item = this.requireWorkItem(workItemId)
@@ -3460,4 +3499,21 @@ function copyTitle(title: string): string {
   if (marked.length <= 200) return marked
   const room = 200 - (marked.length - title.length) - 1
   return t('tasks:taskLinks.copySuffix', { title: `${title.slice(0, Math.max(0, room))}…` })
+}
+
+function isLinkTargetKind(value: unknown): value is LinkTargetKind {
+  return typeof value === 'string' && (LINK_TARGET_KINDS as readonly string[]).includes(value)
+}
+
+/** Ids are UUIDs in the app, but test and imported data may use any short plain id. */
+function isEntityIdLike(value: string): boolean {
+  return /^[A-Za-z0-9-]{1,64}$/.test(value)
+}
+
+/** Which project an item is in, by kind (N4.4a). */
+const ITEM_PROJECT: Record<LinkTargetKind, string> = {
+  task: 'SELECT project_id FROM planning_work_items WHERE id = ?',
+  milestone: 'SELECT project_id FROM planning_milestones WHERE id = ?',
+  decision: 'SELECT project_id FROM planning_decisions WHERE id = ?',
+  library: 'SELECT project_id FROM library_items WHERE id = ?'
 }

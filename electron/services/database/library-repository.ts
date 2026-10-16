@@ -10,6 +10,7 @@ import type {
   LibraryTextLocation
 } from '@shared/nexus-api'
 import { ftsMatchExpression, likePattern, searchTerms } from './search-terms'
+import { ItemLinkIndex } from '../item-link-index'
 import { firstMatchOffset, locationAt } from '../library-text-location'
 
 /** Revisions kept per item; older ones are pruned on every save. */
@@ -88,8 +89,12 @@ export class LibraryRepository {
   private readonly ftsAvailable: boolean
 
   /** The file must already be migrated (`migrateNexusDatabase`); this class contains no schema. */
+  /** Which texts link to which items (N4.4a): a Library item's text is a source. */
+  private readonly links: ItemLinkIndex
+
   constructor(private readonly db: Database.Database) {
     this.ftsAvailable = this.detectFullTextSearch()
+    this.links = new ItemLinkIndex(db)
   }
 
   get hasFullTextSearch(): boolean {
@@ -414,7 +419,9 @@ export class LibraryRepository {
 
   // ─── Search ───────────────────────────────────────────────────────────────
 
+  /** Writes an item into search and, from its saved text, the link index (N4.4a). */
   indexItem(document: LibrarySearchDocument): void {
+    this.links.reindex('library', document.itemId)
     if (!this.ftsAvailable) return
     this.db.prepare('DELETE FROM library_search WHERE item_id = ?').run(document.itemId)
     this.db
@@ -435,6 +442,7 @@ export class LibraryRepository {
   }
 
   unindexItem(itemId: string): void {
+    this.links.remove('library', itemId)
     if (!this.ftsAvailable) return
     this.db.prepare('DELETE FROM library_search WHERE item_id = ?').run(itemId)
   }
