@@ -7,6 +7,7 @@ import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-type
 import type { PlanningRuleRunSummary } from './rule-types'
 import type { GoalCheckIn, GoalMeasure } from '../goal-measures'
 import type { MilestoneRepeat } from '../milestone-rounds'
+import type { PlanFirstChoice } from '../plan-first'
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
 
@@ -238,6 +239,12 @@ export interface PlanningWorkItem {
   /** Set only by the later, explicit human-confirmed harness handoff flow. */
   linkedHarnessTaskId: string | null
   autoQueue: boolean
+  /**
+   * Plan first (N9.3b): whether an agent on this task sends a plan before it
+   * changes anything. "default" follows the project's Agents plan first.
+   * Optional only for records built outside the database.
+   */
+  planFirst?: PlanFirstChoice
   /** Nesting parent for agent plan split subtasks (depth <= 3). Null for top-level items. */
   parentWorkItemId: string | null
   /** Human-readable agent plan split identity, e.g. "B4" or "B4.1.1". Empty for non-plan items. */
@@ -489,6 +496,8 @@ export interface CreatePlanningWorkItemInput {
   assigneeId?: string | null
   estimate?: number | null
   autoQueue?: boolean
+  /** Plan first (N9.3b): "default", "yes" or "no"; "default" when left out. */
+  planFirst?: PlanFirstChoice
   parentWorkItemId?: string | null
   taskCode?: string
   phaseCode?: string
@@ -546,6 +555,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'assigneeId'
     | 'estimate'
     | 'autoQueue'
+    | 'planFirst'
     | 'subtaskPhaseNumber'
     | 'subtaskPhaseName'
     | 'iterationId'

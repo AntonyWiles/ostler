@@ -67,6 +67,7 @@ import {
   toSession
 } from './harness/types'
 import type { HistoryOptions } from './project-history'
+import type { TaskPlanSource } from './task-plans-service'
 
 export type { HarnessTaskAction, HarnessAutomationOptions, GitWorktreeEntry } from './harness/types'
 
@@ -97,6 +98,7 @@ export class HarnessService {
   }
 
   private modelPrices: () => AgentModelPrice[] = () => []
+  private planListener: ((source: TaskPlanSource, plan: HarnessPlan) => void) | null = null
   private historyOptions: () => HistoryOptions & { retentionDays: number } = () => ({
     saveMyEdits: true,
     retentionDays: projectHistory.DEFAULT_RETENTION_DAYS
@@ -979,17 +981,29 @@ export class HarnessService {
     sessionId: string,
     plan: { steps?: unknown; files?: unknown; risks?: unknown }
   ): HarnessPlan {
-    return plans.submitPlan(this.ctx, project, sessionId, plan)
+    return this.planChanged(
+      project,
+      sessionId,
+      plans.submitPlan(this.ctx, project, sessionId, plan)
+    )
   }
 
   /** The person approves a session's pending plan, recording what changed before approval. */
   async approvePlan(project: WatchedProject, sessionId: string): Promise<HarnessPlan> {
-    return plans.approvePlan(this.ctx, project, sessionId)
+    return this.planChanged(
+      project,
+      sessionId,
+      await plans.approvePlan(this.ctx, project, sessionId)
+    )
   }
 
   /** The person asks for changes to a session's pending plan; the agent sends a new version. */
   requestPlanChanges(project: WatchedProject, sessionId: string, note: string): HarnessPlan {
-    return plans.requestPlanChanges(this.ctx, project, sessionId, note)
+    return this.planChanged(
+      project,
+      sessionId,
+      plans.requestPlanChanges(this.ctx, project, sessionId, note)
+    )
   }
 
   /**
@@ -997,7 +1011,56 @@ export class HarnessService {
    * stops an embedded agent's process first, as for `stopSession`.
    */
   async cancelPlan(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
-    return plans.cancelPlan(this.ctx, project, sessionId)
+    const session = await plans.cancelPlan(this.ctx, project, sessionId)
+    if (session.plan) this.planChanged(project, sessionId, session.plan)
+    return session
+  }
+
+  /**
+   * Stop from any surface (N9.3b): a run waiting on its plan is cancelled at
+   * the plan, so the plan reads "cancelled"; any other run stops as before.
+   * The caller stops an embedded agent's process first.
+   */
+  async stopRun(project: WatchedProject, sessionId: string): Promise<HarnessSession> {
+    if (this.getSessionPlan(project, sessionId)?.status === 'pending') {
+      const open = this.ctx
+        .loadState(project.id)
+        ?.sessions.find((session) => session.id === sessionId && session.status !== 'done')
+      if (open) return this.cancelPlan(project, sessionId)
+    }
+    return this.stopSession(project, sessionId)
+  }
+
+  /**
+   * Hears every plan sent or decided (N9.3b), with the run and task it is
+   * for, so plans can be kept with their tasks. One listener.
+   */
+  setPlanListener(listener: ((source: TaskPlanSource, plan: HarnessPlan) => void) | null): void {
+    this.planListener = listener
+  }
+
+  private planChanged(project: WatchedProject, sessionId: string, plan: HarnessPlan): HarnessPlan {
+    if (!this.planListener) return plan
+    try {
+      const state = this.ctx.loadState(project.id) ?? emptyState()
+      const session = state.sessions.find((item) => item.id === sessionId)
+      const taskId = session?.taskId ?? session?.assignedTaskId ?? null
+      const task =
+        state.tasks.find((item) => item.id === taskId) ??
+        state.tasks.find((item) => item.claimedBy === sessionId)
+      this.planListener(
+        {
+          projectId: project.id,
+          sessionId,
+          taskId: task?.id ?? taskId,
+          workItemId: task?.planningWorkItemId ?? null
+        },
+        plan
+      )
+    } catch (error) {
+      console.error(`Keeping plan version ${plan.version} of ${sessionId} failed:`, error)
+    }
+    return plan
   }
 
   /** Whether a session must still send a plan, or wait for one, before it changes files. */

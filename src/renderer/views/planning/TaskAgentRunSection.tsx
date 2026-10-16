@@ -10,6 +10,7 @@ import { Copy } from '../../ui/icons'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { TaskPlanFirst } from './TaskPlanFirst'
 import { SendGuidanceButton } from './SendGuidance'
 import { useTaskReview } from '../workspace/agents/useTaskReview'
 import { t } from '@shared/i18n'
@@ -67,6 +68,13 @@ export function TaskAgentRunSection({
         checked={ws.editAutoQueue}
         disabled={item.linkedHarnessTaskId !== null}
         onChange={(event) => ws.setEditAutoQueue(event.target.checked)}
+      />
+
+      <TaskPlanFirst
+        projectId={ws.projectId}
+        item={item}
+        onChanged={() => void ws.loadPlanning()}
+        onError={(error) => ws.setError(error)}
       />
 
       {task?.report && (

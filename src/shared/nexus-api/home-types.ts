@@ -217,7 +217,7 @@ export interface RescheduleQuery {
   personId?: string | null
 }
 
-export type NeedsYouKind = 'blocked' | 'question' | 'review'
+export type NeedsYouKind = 'blocked' | 'question' | 'review' | 'plan'
 
 /** Something waiting for the person (`getNeedsYou`). */
 export interface NeedsYouEntry {
@@ -227,12 +227,16 @@ export interface NeedsYouEntry {
   title: string
   /** The task it is about, when there is one. */
   taskId: string | null
+  /** A plan waiting for approval (N9.3b): the run that sent it. */
+  sessionId?: string
 }
 
 export type InboxItemKind =
   | 'reminder'
   | 'question'
   | 'review'
+  /** A plan waiting for approval (N9.3b). */
+  | 'plan'
   | 'blocker'
   | 'import'
   | 'update'
@@ -265,6 +269,8 @@ export interface InboxItem {
   createdAt: number
   /** The milestone it is about (a round, N5.7a), when there is one. */
   milestoneId?: string
+  /** The run whose plan waits for approval (a plan, N9.3b). */
+  sessionId?: string
   /**
    * A reminder that keeps reminding and still is (N1.7): the Inbox offers
    * Done and Stop reminding as well as Snooze.

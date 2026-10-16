@@ -12,6 +12,7 @@ import type { AgentRunChoice } from '@shared/agent-model'
 import { requireProjectFolder } from '@shared/project-folder'
 import { hiddenQueueRefusal } from '@shared/planning/show-from'
 import { todayIsoDate } from '@shared/dates'
+import { projectAgentsPlanFirst, resolvePlanFirst } from '@shared/plan-first'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 
@@ -69,10 +70,29 @@ export function queueWorkItemForHarness(
         workItem.id,
         workItem.autoQueue
       )
+  const planned = applyTaskPlanFirst(harness, project, workItem, task)
   if (options.runChoice) {
-    return { workItem, task: harness.setTaskRunModel(project, task.id, options.runChoice) }
+    return { workItem, task: harness.setTaskRunModel(project, planned.id, options.runChoice) }
   }
-  return { workItem, task }
+  return { workItem, task: planned }
+}
+
+/**
+ * Plan first (N9.3b): sets a queued task's `planFirst` from its work item's
+ * own choice, else the project's Agents plan first. Every path that queues a
+ * work item calls this, so the rule is the same for each. A task no longer
+ * waiting in the queue keeps what it had.
+ */
+export function applyTaskPlanFirst(
+  harness: HarnessService,
+  project: WatchedProject,
+  workItem: PlanningWorkItem,
+  task: HarnessTask
+): HarnessTask {
+  if (task.status !== 'pending') return task
+  const want = resolvePlanFirst(workItem.planFirst, projectAgentsPlanFirst(project))
+  if ((task.planFirst === true) === want) return task
+  return harness.setTaskPlanFirst(project, task.id, want)
 }
 
 /**

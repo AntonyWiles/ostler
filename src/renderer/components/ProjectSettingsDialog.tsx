@@ -513,6 +513,12 @@ function AgentGroup({
             })
           }}
         />
+        <Switch
+          label={t('projects:projectSettingsDialog.agentsPlanFirst')}
+          hint={t('projects:projectSettingsDialog.agentsPlanFirstHint')}
+          checked={autoRun.agentsPlanFirst === true}
+          onChange={(event) => saveAutoRun({ agentsPlanFirst: event.target.checked })}
+        />
         <NumberField
           label={t('projects:projectSettingsDialog.agentsOnce')}
           min={1}

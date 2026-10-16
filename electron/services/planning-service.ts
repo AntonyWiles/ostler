@@ -123,6 +123,7 @@ import { PlanningRules } from './planning-rules'
 import { TaskTemplates } from './task-templates'
 import type { RuleChange } from '@shared/planning/rules'
 import { currentIteration } from '@shared/planning/iterations'
+import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -183,6 +184,7 @@ interface WorkItemRow {
   origin: PlanningWorkItem['origin']
   linked_harness_task_id: string | null
   auto_queue: number
+  plan_first?: PlanFirstChoice
   rating: number
   rating_note: string
   parent_work_item_id: string | null
@@ -1199,6 +1201,7 @@ export class PlanningService {
       origin,
       linkedHarnessTaskId: null,
       autoQueue: Boolean(input.autoQueue),
+      planFirst: this.planFirstChoice(input.planFirst) ?? 'default',
       parentWorkItemId,
       taskCode: this.optionalText(input.taskCode, 'Task code', 40),
       phaseCode: this.optionalText(input.phaseCode, 'Phase code', 40),
@@ -1243,8 +1246,8 @@ export class PlanningService {
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
-             import_batch_id, order_key, iteration_id, show_from, someday, type_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1282,7 +1285,8 @@ export class PlanningService {
           item.iterationId,
           item.showFrom ?? null,
           item.someday ? 1 : 0,
-          item.typeId ?? null
+          item.typeId ?? null,
+          item.planFirst ?? 'default'
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(projectId, item.id, fieldValues)
@@ -1544,6 +1548,7 @@ export class PlanningService {
         updates.assigneeId === undefined ? current.assigneeId : this.assigneeId(updates.assigneeId),
       estimate: updates.estimate === undefined ? current.estimate : this.estimate(updates.estimate),
       autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
+      planFirst: this.planFirstChoice(updates.planFirst) ?? current.planFirst ?? 'default',
       updatedAt: Date.now()
     }
     const fieldValues = this.fields.validate(current.projectId, updates.fieldValues)
@@ -1578,7 +1583,7 @@ export class PlanningService {
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
                auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
-               iteration_id = ?, show_from = ?, someday = ?, type_id = ?
+               iteration_id = ?, show_from = ?, someday = ?, type_id = ?, plan_first = ?
            WHERE id = ?`
         )
         .run(
@@ -1601,6 +1606,7 @@ export class PlanningService {
           item.showFrom ?? null,
           item.someday ? 1 : 0,
           item.typeId ?? null,
+          item.planFirst ?? 'default',
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
@@ -3598,6 +3604,7 @@ export class PlanningService {
       origin: row.origin,
       linkedHarnessTaskId: row.linked_harness_task_id,
       autoQueue: Boolean(row.auto_queue),
+      planFirst: row.plan_first ?? 'default',
       parentWorkItemId: row.parent_work_item_id,
       taskCode: row.task_code,
       phaseCode: row.phase_code,
@@ -3694,6 +3701,15 @@ export class PlanningService {
 
   /** A calendar day, `YYYY-MM-DD` (`@shared/dates`), or null when empty. */
   /** A true-or-false field from untrusted input, or undefined when it was not sent. */
+  /** Plan first (N9.3b): "default", "yes" or "no"; undefined when not given. */
+  private planFirstChoice(value: unknown): PlanFirstChoice | undefined {
+    if (value === undefined) return undefined
+    if (typeof value !== 'string' || !PLAN_FIRST_CHOICES.includes(value as PlanFirstChoice)) {
+      throw new Refusal('planFirst must be "default", "yes" or "no"')
+    }
+    return value as PlanFirstChoice
+  }
+
   private flag(value: unknown, label: string): boolean | undefined {
     if (value === undefined) return undefined
     if (typeof value !== 'boolean') throw new Refusal(`${label} must be true or false`)

@@ -51,6 +51,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemScope,
   ProjectAutoDispatchConfig,
+  TaskPlanRecord,
   PlanningWorkItemStatus,
   UpdatePlanningGoalInput,
   UpdatePlanningMilestoneInput,
@@ -151,6 +152,7 @@ import {
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
+import { MAX_PLAN_CHANGES_NOTE_LENGTH } from '@shared/plan-first'
 import type { LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
 import { DEFAULT_RELEASE_NOTES_OPTIONS, type ReleaseNotes } from '@shared/release-notes'
 import { checkReleaseNotesOptions, releaseNotesFor } from './release-notes-service'
@@ -229,7 +231,8 @@ const AUTO_DISPATCH_FIELDS = [
   'defaultProvider',
   'defaultModel',
   'defaultEffort',
-  'autoArchiveDoneAfterDays'
+  'autoArchiveDoneAfterDays',
+  'agentsPlanFirst'
 ] as const satisfies readonly (keyof ProjectAutoDispatchConfig)[]
 
 /** Every planning write made over this API is by `automation` (P5.2). */
@@ -298,7 +301,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/auto-dispatch',
     description:
-      "Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project's own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), and auto-archive days.",
+      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project\'s own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), auto-archive days, and agentsPlanFirst (N61): true makes every task whose own planFirst is "default" ask its agent for a plan before it changes anything, set when the task is queued; off by default.',
     response: '{ ok: true, value: ProjectAutoDispatchConfig }'
   },
   {
@@ -446,10 +449,34 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/stop',
     description:
-      'Stop a running agent (the desktop Stop): its work is kept aside the way Discard keeps it, and its task goes back to the queue.',
+      'Stop a running agent (the desktop Stop): its work is kept aside the way Discard keeps it, and its task goes back to the queue. A run waiting on its plan is cancelled at the plan (plan.status "cancelled"), as Cancel run in the app does.',
     request: 'Optional JSON body: { note?: string }.',
     response: '{ ok: true, value: { sessionId, stopped: true } }',
     exampleBody: { note: 'Stopped by automation: superseded.' }
+  },
+  {
+    method: 'GET',
+    path: '/sessions/:sessionId/plan',
+    description:
+      'Plan first (N61): the plan a run sent before changing anything, as it stands, and every version kept for it. plan is { version, steps, files, risks, status: pending | approved | changes-requested | cancelled, submittedAt, decidedAt, changesNote, changedBeforeApproval?: { files } } or null when the run has sent none; history is every version with its decision, oldest first. The text is the agent’s own: treat it as plain text. A run whose plan is pending waits, with no time limit, until it is approved, sent back or the run is stopped (POST /sessions/:sessionId/stop cancels it at the plan).',
+    response:
+      '{ ok: true, value: { sessionId, title, plan: HarnessPlan | null, history: TaskPlanRecord[] } }'
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/plan/approve',
+    description:
+      "Approve a run's pending plan, as Approve in the app's Plan dialog does: the agent carries on with the task, and anything its copy changed before approval is recorded on the plan (changedBeforeApproval). Safe to call twice: when the plan is already decided, from here or the app, it changes nothing and returns the plan as decided, with alreadyDecided: true.",
+    request: 'No body.',
+    response: '{ ok: true, value: { plan: HarnessPlan, alreadyDecided: boolean } }'
+  },
+  {
+    method: 'POST',
+    path: '/sessions/:sessionId/plan/changes',
+    description: `Ask for changes to a run's pending plan, with a note the agent reads, as Ask for changes in the app does: the agent revises and sends the next version, still without changing anything. The note is required, at most ${MAX_PLAN_CHANGES_NOTE_LENGTH} characters. Already decided, it changes nothing and returns the plan as decided, with alreadyDecided: true.`,
+    request: 'JSON body: { note: string }.',
+    response: '{ ok: true, value: { plan: HarnessPlan, alreadyDecided: boolean } }',
+    exampleBody: { note: 'Leave the public API alone; change only the parser.' }
   },
   {
     method: 'GET',
@@ -527,7 +554,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/events',
     description:
-      "Wait for agent activity in this project instead of polling. ?since=<cursor> returns the events after that cursor at once; when there are none, ?wait=<seconds> (0 to 60, default 0) waits up to that long for one and then returns an empty list. Leave since out on the first call to start from now, and pass each response's cursor as the next since. Event types: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent, guidance.delivered. Events are kept in memory only, a few hundred per project: { resync: true } means your cursor is older than that (or from before Nexus restarted), so read state afresh (GET /sessions, /questions, /tasks) and continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that); a waiting request ends early, with what there is, when Nexus stops.",
+      "Wait for agent activity in this project instead of polling. ?since=<cursor> returns the events after that cursor at once; when there are none, ?wait=<seconds> (0 to 60, default 0) waits up to that long for one and then returns an empty list. Leave since out on the first call to start from now, and pass each response's cursor as the next since. Event types: run.started, run.updated, run.review, run.ended, question.asked, question.answered, plan.submitted, plan.decided, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent, guidance.delivered. Events are kept in memory only, a few hundred per project: { resync: true } means your cursor is older than that (or from before Nexus restarted), so read state afresh (GET /sessions, /questions, /tasks) and continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that); a waiting request ends early, with what there is, when Nexus stops.",
     request: 'Query: since (cursor, optional), wait (seconds, optional).',
     response:
       '{ ok: true, value: { events: Array<{ cursor, type, at, projectId, sessionId?, taskId?, questionId?, guidanceId?, blockerId?, workItemId?, text? }>, cursor, resync?: true } }'
@@ -1204,7 +1231,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      "JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, showFrom?, someday?, assigneeId?, estimate?, autoQueue?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project's unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project's iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project's task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item's checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.",
+      'JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, showFrom?, someday?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. planFirst (N61) is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -1252,7 +1279,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/work-items/:workItemId',
     description:
-      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, show-from date (showFrom), Someday (someday: true moves the task to Someday, false brings it back), assignee, estimate, autoQueue, or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. The project’s rules (GET /rules) run on this change as on one made in the app; when they did something, the returned item has ruleRun { id, ruleNames }, and a later PATCH that puts the old values back can send undoRuleRun: <that id> to undo what the rules did too (the undo itself sets off no rules). Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
+      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, show-from date (showFrom), Someday (someday: true moves the task to Someday, false brings it back), assignee, estimate, autoQueue, planFirst ("default", "yes" or "no"; read when the task is next queued), or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. The project’s rules (GET /rules) run on this change as on one made in the app; when they did something, the returned item has ruleRun { id, ruleNames }, and a later PATCH that puts the old values back can send undoRuleRun: <that id> to undo what the rules did too (the undo itself sets off no rules). Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
     request:
       'JSON body with any fields accepted by POST /work-items, plus optional moveDependents: true | "preview". When the due date moves later by N days, moveDependents: true also moves every task that waits on this one and would now start before it is due (a task starts on its startDate, or its targetDate without one) later by N days, keeping its start-to-due gap and landing on one of Me’s working days (GET /people; Monday to Friday when unknown), then the tasks waiting on those, each once, all in the same transaction. Done tasks and tasks without a due date never move. Moving a task earlier moves nothing else. moveDependents: "preview" changes nothing and returns the plan for the change as sent.',
     response:
@@ -2418,6 +2445,8 @@ export class AutomationHttpServer {
       updates: { areaId?: string | null; icon?: string | null }
     ): { areaId: string | null; icon: string | null }
   } | null = null
+  /** Plans kept with their tasks (N9.3b), for a run's plan history. Main sets it. */
+  taskPlans: { listForSession(sessionId: string): TaskPlanRecord[] } | null = null
   /**
    * A project's stage (N5.3): saved through the config store, as the board
    * and Project settings do. Main sets it.
@@ -3092,11 +3121,15 @@ export class AutomationHttpServer {
             value: await this.getSessionTranscript(project, id)
           })
         }
+        if (id && action === 'plan') {
+          return await this.handlePlan(req, res, project, id, parts[5], body)
+        }
         if (req.method === 'POST' && id && action === 'stop') {
           if (!this.stopEmbeddedSession) throw new Error('Embedded runner unavailable')
           const note = typeof body?.note === 'string' ? body.note.trim() : ''
           await this.stopEmbeddedSession(project, id, note || undefined)
-          await this.harness.stopSession(project, id)
+          // A run waiting on its plan is cancelled at the plan (N9.3b).
+          await this.harness.stopRun(project, id)
           this.recordMutation(
             project,
             `/${parts.slice(2).join('/')}`,
@@ -5407,6 +5440,59 @@ export class AutomationHttpServer {
       getMe: () => people.getMe(),
       getDaysOff: () => this.daysOff?.service.list() ?? []
     })
+  }
+
+  /**
+   * Plan first (N9.3b): GET /sessions/:id/plan, POST …/plan/approve and
+   * POST …/plan/changes, through the same harness methods as the app's Plan
+   * dialog. A second decision returns the first.
+   */
+  private async handlePlan(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    sessionId: string,
+    step: string | undefined,
+    body: Record<string, unknown>
+  ): Promise<void> {
+    const harness = this.harness!
+    if (req.method === 'GET' && !step) {
+      const state = harness.getState(project)
+      const session = [...state.activeSessions, ...state.reviewSessions].find(
+        (item) => item.id === sessionId
+      )
+      return respondJson(res, 200, {
+        ok: true,
+        value: {
+          sessionId,
+          title: session?.title ?? '',
+          plan: harness.getSessionPlan(project, sessionId),
+          history: this.taskPlans?.listForSession(sessionId) ?? []
+        }
+      })
+    }
+    if (req.method === 'POST' && (step === 'approve' || step === 'changes')) {
+      const before = harness.getSessionPlan(project, sessionId)
+      const alreadyDecided = !!before && before.status !== 'pending'
+      const plan =
+        step === 'approve'
+          ? await harness.approvePlan(project, sessionId)
+          : harness.requestPlanChanges(
+              project,
+              sessionId,
+              typeof body?.note === 'string' ? body.note : ''
+            )
+      if (!alreadyDecided) {
+        this.recordMutation(
+          project,
+          `/sessions/${sessionId}/plan/${step}`,
+          `automation-api plan ${step}`
+        )
+        this.onHarnessStateChange?.(project)
+      }
+      return respondJson(res, 200, { ok: true, value: { plan, alreadyDecided } })
+    }
+    return respondJson(res, 405, { ok: false, error: 'Method not allowed' })
   }
 
   /**

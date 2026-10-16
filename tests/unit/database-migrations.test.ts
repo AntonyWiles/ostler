@@ -70,6 +70,7 @@ const EXPECTED_TABLES = [
   'session_transcripts',
   'status_updates',
   'task_contacts',
+  'task_plans',
   'watch_events',
   'weekly_review_reminders',
   'weekly_reviews'

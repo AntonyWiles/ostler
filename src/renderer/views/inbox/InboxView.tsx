@@ -38,6 +38,7 @@ import {
   Download,
   Eye,
   FileInput,
+  ClipboardList,
   Gauge,
   HardDrive,
   Icon,
@@ -54,8 +55,15 @@ import './InboxView.css'
 import { joinSentences, t } from '@shared/i18n'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 import { ProjectMark } from '../../components/ProjectMark'
+import { PlanDialog } from '../planning/PlanDialog'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  plan: {
+    get label() {
+      return t('views:inboxView.plan')
+    },
+    icon: ClipboardList
+  },
   round: {
     get label() {
       return t('views:inboxView.round')
@@ -145,6 +153,8 @@ export function InboxView() {
   const feed = useHomeFeed(() => window.nexusAPI.getInbox())
   const undoImport = useUndoImport()
   const [show, setShow] = useState<'all' | 'unread'>('all')
+  // A plan waiting for approval opens in its dialog, here (N9.3b).
+  const [openPlan, setOpenPlan] = useState<{ projectId: string; sessionId: string } | null>(null)
   const list = feed.value
 
   /** Runs an Inbox change and shows its result at once. */
@@ -161,7 +171,9 @@ export function InboxView() {
         window.nexusAPI.setInboxRead([item.key], true),
         t('views:inboxView.couldntMarkRead')
       )
-    if (item.kind === 'update') navigate(settingsPath('about'))
+    if (item.kind === 'plan' && item.projectId && item.sessionId)
+      setOpenPlan({ projectId: item.projectId, sessionId: item.sessionId })
+    else if (item.kind === 'update') navigate(settingsPath('about'))
     else if (item.kind === 'backupCopy') navigate(settingsPath('data'))
     else if (item.kind === 'weeklyReview') navigate(weeklyReviewPath())
     else if (item.kind === 'statusUpdate' && item.projectId)
@@ -417,6 +429,14 @@ export function InboxView() {
           </ul>
         )}
       </div>
+      {openPlan && (
+        <PlanDialog
+          projectId={openPlan.projectId}
+          sessionId={openPlan.sessionId}
+          onClose={() => setOpenPlan(null)}
+          onDecided={() => void feed.reload()}
+        />
+      )}
     </div>
   )
 }

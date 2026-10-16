@@ -30,6 +30,7 @@ import {
 import { WalkthroughBar } from './WalkthroughBar'
 import { AgentReportModal } from './AgentReportModal'
 import { RejectWorkForm } from './RejectWorkForm'
+import { PlanVsChanges } from './PlanVsChanges'
 import { ATTACHED_BY_LABEL } from './useWorkItemAttachments'
 import { Badge, Button, Dialog, InlineAlert, useConfirm } from '../../ui'
 import { Eye, FileDiff, FolderCode, ScrollText, Signpost } from '../../ui/icons'
@@ -436,6 +437,17 @@ export function SessionReviewModal({
               sessionId={task?.claimedBy ?? s.id}
               pictures={pictures}
               leftOut={picturesLeftOut}
+            />
+          )}
+
+          {s.plan?.status === 'approved' && (
+            <PlanVsChanges
+              plan={s.plan}
+              changed={
+                diff
+                  ? [...diff.files.map((file) => file.path), ...(diff.uncommittedFiles ?? [])]
+                  : null
+              }
             />
           )}
 

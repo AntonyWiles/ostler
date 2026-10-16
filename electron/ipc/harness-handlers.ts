@@ -29,6 +29,7 @@ import { describeProjectSetup } from '../services/harness/workspace-setup'
 import { t } from '@shared/i18n'
 import { validateAgentRunChoice, validateRunAgainChoice } from '../services/agent-run-model'
 import type { RunGuidanceService } from '../services/run-guidance'
+import type { TaskPlansService } from '../services/task-plans-service'
 export interface HarnessHandlerDependencies {
   configStore: ConfigStore
   harnessService: HarnessService
@@ -39,6 +40,7 @@ export interface HarnessHandlerDependencies {
   notifyHarnessState(project: WatchedProject): void
   runGuidance: RunGuidanceService
   legacyMigration: LegacyAgentMigration
+  taskPlans: TaskPlansService
 }
 /** Registers the agent harness, workspace recovery, and dispatch-control IPC surface. */
 export function registerHarnessHandlers({
@@ -50,7 +52,8 @@ export function registerHarnessHandlers({
   getProject,
   notifyHarnessState,
   runGuidance,
-  legacyMigration
+  legacyMigration,
+  taskPlans
 }: HarnessHandlerDependencies): void {
   const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
 
@@ -181,6 +184,42 @@ export function registerHarnessHandlers({
       return question
     }
   )
+  // Plan first (N9.3b): the Plan dialog reads and decides through the same
+  // harness methods the automation API uses.
+  projectIpc(IPC_CHANNELS.HARNESS_GET_SESSION_PLAN, (project, sessionId: unknown) => {
+    if (typeof sessionId !== 'string' || !sessionId) throw new Error('A session is required')
+    const state = harnessService.getState(project)
+    const session = [...state.activeSessions, ...state.reviewSessions].find(
+      (item) => item.id === sessionId
+    )
+    return {
+      sessionId,
+      title: session?.title ?? '',
+      plan: harnessService.getSessionPlan(project, sessionId),
+      history: taskPlans.listForSession(sessionId)
+    }
+  })
+  mutatingIpc(IPC_CHANNELS.HARNESS_APPROVE_PLAN, (project, sessionId: unknown) => {
+    if (typeof sessionId !== 'string' || !sessionId) throw new Error('A session is required')
+    return harnessService.approvePlan(project, sessionId)
+  })
+  mutatingIpc(
+    IPC_CHANNELS.HARNESS_REQUEST_PLAN_CHANGES,
+    (project, sessionId: unknown, note: unknown) => {
+      if (typeof sessionId !== 'string' || !sessionId) throw new Error('A session is required')
+      return harnessService.requestPlanChanges(
+        project,
+        sessionId,
+        typeof note === 'string' ? note : ''
+      )
+    }
+  )
+  handleIpc(IPC_CHANNELS.LIST_WORK_ITEM_PLANS, async (_event, workItemId: unknown) => {
+    if (typeof workItemId !== 'string' || !workItemId) throw new Error('A task is required')
+    // Throws for an unknown task, as every work-item read does.
+    planningService.getWorkItem(workItemId)
+    return taskPlans.listForWorkItem(workItemId)
+  })
   mutatingIpc(IPC_CHANNELS.HARNESS_SEND_GUIDANCE, (project, sessionId: unknown, text: unknown) => {
     if (typeof sessionId !== 'string' || !sessionId || typeof text !== 'string') {
       throw new Error('A session and a message are required')
@@ -237,7 +276,8 @@ export function registerHarnessHandlers({
     if (openCodeRunnerService?.isRunning(sessionId)) {
       await openCodeRunnerService.stop(sessionId, 'Stopped by human.')
     }
-    const session = await harnessService.stopSession(project, sessionId)
+    // A run waiting on its plan is cancelled at the plan (N9.3b).
+    const session = await harnessService.stopRun(project, sessionId)
     const status = taskId ? harnessService.workItemStatusForTask(project, taskId) : null
     if (status) syncLinkedWorkItem(project.id, taskId, status)
     return session

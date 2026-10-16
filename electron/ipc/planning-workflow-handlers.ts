@@ -14,6 +14,7 @@ import type { TaskSplitJobService } from '../services/task-split-job-service'
 import type { HarnessService } from '../services/harness-service'
 import type { PlanningService } from '../services/planning-service'
 import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-parts'
+import { applyTaskPlanFirst } from '../services/task-intake'
 import { t } from '@shared/i18n'
 
 export interface PlanningWorkflowHandlerDependencies {
@@ -228,7 +229,7 @@ export function registerPlanningWorkflowHandlers({
           const handedOff = planningService.prepareHarnessHandoff(projectId, item.id)
           const taskId = handedOff.linkedHarnessTaskId
           if (!taskId) continue
-          harnessService.addTask(
+          const task = harnessService.addTask(
             project,
             handedOff.title,
             formatPlanningTaskDetails(handedOff),
@@ -237,6 +238,7 @@ export function registerPlanningWorkflowHandlers({
             handedOff.id,
             handedOff.autoQueue
           )
+          applyTaskPlanFirst(harnessService, project, handedOff, task)
         } catch (error) {
           console.error(`Failed to auto-queue agent plan task ${item.id}:`, error)
         }
