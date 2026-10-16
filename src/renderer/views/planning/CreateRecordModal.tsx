@@ -214,7 +214,12 @@ export function CreateRecordModal({
           </>
         )}
         {ws.createMode === 'decision' && (
-          <DecisionFields value={decision} onChange={changeDecision} workItems={ws.workItems} />
+          <DecisionFields
+            value={decision}
+            onChange={changeDecision}
+            workItems={ws.workItems}
+            projectId={ws.projectId}
+          />
         )}
         {ws.createMode === 'work-item' && (
           <>

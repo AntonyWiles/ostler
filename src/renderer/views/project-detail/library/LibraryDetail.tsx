@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
-import Markdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
+import { Markdown } from '../../../ui/Markdown'
+import { LinkedFrom } from '../../../components/LinkedFrom'
 import type {
   LibraryAiAccess,
   LibraryItem,
@@ -153,7 +153,7 @@ export function LibraryDetail({
         )}
         {item.kind !== 'document' && item.body.trim() && (
           <div className="nexus-library-markdown">
-            <Markdown rehypePlugins={[rehypeSanitize]}>
+            <Markdown>
               {item.body.length > PREVIEW_CHARS
                 ? `${item.body.slice(0, PREVIEW_CHARS)}…`
                 : item.body}
@@ -170,6 +170,8 @@ export function LibraryDetail({
           </pre>
         )}
       </div>
+
+      <LinkedFrom kind="library" id={item.id} refreshKey={item.updatedAt} />
 
       <div className="nexus-library-field">
         <span className="nexus-library-field-label" aria-hidden="true">

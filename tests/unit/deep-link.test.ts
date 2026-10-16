@@ -102,3 +102,30 @@ describe('findDeepLinkArgument', () => {
     expect(findDeepLinkArgument(['nexus.exe', '.'], SCHEME)).toBeNull()
   })
 })
+
+describe('item links (N4.4a)', () => {
+  it('accepts milestone, decision and Library links, and round-trips them', () => {
+    for (const kind of ['milestone', 'decision', 'library'] as const) {
+      const raw = `nexus-dashboard://${kind}/${PROJECT}/${TASK}`
+      expect(parse(raw)).toEqual({ ok: true, request: { kind, projectId: PROJECT, id: TASK } })
+      expect(deepLinkFor({ kind, projectId: PROJECT, id: TASK }, SCHEME)).toBe(raw)
+    }
+  })
+
+  it('refuses everything else about them', () => {
+    for (const raw of [
+      `nexus-dashboard://milestone/${PROJECT}/${TASK}?edit=1`,
+      `nexus-dashboard://decision/${PROJECT}/${TASK}#top`,
+      `nexus-dashboard://library/${PROJECT}/not-an-id`,
+      `nexus-dashboard://library/bad/${TASK}`,
+      `nexus-dashboard://library/${PROJECT}`,
+      `nexus-dashboard://library/${PROJECT}/${TASK}/extra`,
+      `nexus-dashboard://goal/${PROJECT}/${TASK}`,
+      `nexus-dashboard://comment/${PROJECT}/${TASK}`,
+      `nexus-dashboard://milestone/${PROJECT}/${TASK}/${'a'.repeat(120)}`,
+      `other-scheme://library/${PROJECT}/${TASK}`
+    ]) {
+      expect(parse(raw).ok, raw).toBe(false)
+    }
+  })
+})

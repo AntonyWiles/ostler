@@ -90,6 +90,9 @@ import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
+import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
+import { BRAND } from '@shared/brand'
+import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
 import { TimeTracking } from './time-tracking'
@@ -2221,6 +2224,141 @@ export class PlanningService {
     return this.taskLinks.forWorkItem(workItemId)
   }
 
+  /**
+   * What links to an item (N4.4a): the texts in its project whose links point
+   * at it. The item must be in a known project; an id Nexus has never seen
+   * (or one gone for good) has nothing linking to it worth showing.
+   */
+  listLinkedFrom(kind: unknown, id: unknown, inProject?: string): LinkedFromEntry[] {
+    if (!isLinkTargetKind(kind)) throw new Refusal('Unknown kind of item')
+    if (typeof id !== 'string' || !isEntityIdLike(id)) throw new Refusal('Item not found')
+    const row = this.db.prepare(ITEM_PROJECT[kind]).get(id) as { project_id: string } | undefined
+    // A caller that speaks for one project (the automation API) sees only its items.
+    if (!row || (inProject !== undefined && row.project_id !== inProject))
+      throw new Refusal('Item not found')
+    this.requireProject(row.project_id)
+    return this.search.links.linkedFrom(kind, id)
+  }
+
+  /** What links to each of a project's items of one kind (N4.4a), in one query. */
+  linkedFromInProject(projectId: string, kind: LinkTargetKind): Map<string, LinkedFromEntry[]> {
+    this.requireProject(projectId)
+    return this.search.links.linkedFromInProject(projectId, kind)
+  }
+
+  /**
+   * The current titles of the items links point at (N4.4a), in one call per
+   * rendered text. Links to items in projects Nexus does not know read as
+   * deleted; refs that are not well formed are dropped.
+   */
+  resolveItemLinks(refs: unknown): ItemLinkInfo[] {
+    if (!Array.isArray(refs)) throw new Refusal('Links must be a list')
+    const clean = refs.filter(
+      (ref): ref is ItemLinkRef =>
+        typeof ref === 'object' &&
+        ref !== null &&
+        isLinkTargetKind((ref as ItemLinkRef).kind) &&
+        typeof (ref as ItemLinkRef).projectId === 'string' &&
+        typeof (ref as ItemLinkRef).id === 'string'
+    )
+    return this.search.links.resolve(clean, this.getProjectIds())
+  }
+
+  /**
+   * Points the links in a new project's texts at its own items (N4.4a): the
+   * project file's import, once every record is written. Only the URLs change,
+   * never the words; the search and link indexes are kept with them.
+   */
+  rewriteItemLinks(projectId: string, maps: ItemLinkIdMaps): void {
+    const scheme = BRAND.urlScheme
+    const like = `%${scheme}://%`
+    const rewrite = (text: string) => rewriteItemLinks(text, scheme, maps)
+    this.db.transaction(() => {
+      const tasks = this.db
+        .prepare(
+          'SELECT id, description FROM planning_work_items WHERE project_id = ? AND description LIKE ?'
+        )
+        .all(projectId, like) as { id: string; description: string }[]
+      for (const task of tasks) {
+        const next = rewrite(task.description)
+        if (next === task.description) continue
+        this.db
+          .prepare('UPDATE planning_work_items SET description = ? WHERE id = ?')
+          .run(next, task.id)
+        this.search.indexEntity('task', task.id)
+      }
+      const comments = this.db
+        .prepare('SELECT id, body FROM planning_comments WHERE project_id = ? AND body LIKE ?')
+        .all(projectId, like) as { id: string; body: string }[]
+      for (const comment of comments) {
+        const next = rewrite(comment.body)
+        if (next === comment.body) continue
+        this.db.prepare('UPDATE planning_comments SET body = ? WHERE id = ?').run(next, comment.id)
+        this.search.indexEntity('comment', comment.id)
+      }
+      const decisions = this.db
+        .prepare(
+          `SELECT id, context, decision, alternatives_considered, consequences
+           FROM planning_decisions WHERE project_id = ?`
+        )
+        .all(projectId) as {
+        id: string
+        context: string
+        decision: string
+        alternatives_considered: string
+        consequences: string
+      }[]
+      for (const row of decisions) {
+        const next = {
+          context: rewrite(row.context),
+          decision: rewrite(row.decision),
+          alternatives: rewrite(row.alternatives_considered),
+          consequences: rewrite(row.consequences)
+        }
+        if (
+          next.context === row.context &&
+          next.decision === row.decision &&
+          next.alternatives === row.alternatives_considered &&
+          next.consequences === row.consequences
+        )
+          continue
+        this.db
+          .prepare(
+            `UPDATE planning_decisions
+             SET context = ?, decision = ?, alternatives_considered = ?, consequences = ?
+             WHERE id = ?`
+          )
+          .run(next.context, next.decision, next.alternatives, next.consequences, row.id)
+        this.search.indexEntity('decision', row.id)
+      }
+      const library = this.db
+        .prepare(
+          'SELECT id, summary, body, revision FROM library_items WHERE project_id = ? AND (summary LIKE ? OR body LIKE ?)'
+        )
+        .all(projectId, like, like) as {
+        id: string
+        summary: string
+        body: string
+        revision: number
+      }[]
+      for (const item of library) {
+        const summary = rewrite(item.summary)
+        const body = rewrite(item.body)
+        if (summary === item.summary && body === item.body) continue
+        this.db
+          .prepare('UPDATE library_items SET summary = ?, body = ? WHERE id = ?')
+          .run(summary, body, item.id)
+        // The item's first revision is the text it was imported with.
+        this.db
+          .prepare(
+            'UPDATE library_item_revisions SET summary = ?, body = ? WHERE item_id = ? AND revision = ?'
+          )
+          .run(summary, body, item.id, item.revision)
+        this.search.links.reindex('library', item.id)
+      }
+    })()
+  }
+
   /** A task's earlier descriptions (N2.6), newest first, with their text. */
   listDescriptionVersions(workItemId: string): PlanningDescriptionVersion[] {
     const item = this.requireWorkItem(workItemId)
@@ -3460,4 +3598,21 @@ function copyTitle(title: string): string {
   if (marked.length <= 200) return marked
   const room = 200 - (marked.length - title.length) - 1
   return t('tasks:taskLinks.copySuffix', { title: `${title.slice(0, Math.max(0, room))}…` })
+}
+
+function isLinkTargetKind(value: unknown): value is LinkTargetKind {
+  return typeof value === 'string' && (LINK_TARGET_KINDS as readonly string[]).includes(value)
+}
+
+/** Ids are UUIDs in the app, but test and imported data may use any short plain id. */
+function isEntityIdLike(value: string): boolean {
+  return /^[A-Za-z0-9-]{1,64}$/.test(value)
+}
+
+/** Which project an item is in, by kind (N4.4a). */
+const ITEM_PROJECT: Record<LinkTargetKind, string> = {
+  task: 'SELECT project_id FROM planning_work_items WHERE id = ?',
+  milestone: 'SELECT project_id FROM planning_milestones WHERE id = ?',
+  decision: 'SELECT project_id FROM planning_decisions WHERE id = ?',
+  library: 'SELECT project_id FROM library_items WHERE id = ?'
 }

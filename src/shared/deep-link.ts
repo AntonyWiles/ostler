@@ -2,12 +2,14 @@ import type { NavigateRequest } from './nexus-api'
 
 /**
  * Deep links (P8.2): `<BRAND.urlScheme>://inbox`, `…://quick-add`,
- * `…://weekly-review` (N1.5), `…://task/<projectId>/<taskId>` and
- * `…://project/<projectId>/<view>`. Notifications, the jump list and links
- * from other apps all use them.
+ * `…://weekly-review` (N1.5), `…://task/<projectId>/<taskId>`,
+ * `…://project/<projectId>/<view>`, and (N4.4a) `…://milestone/<projectId>/<id>`,
+ * `…://decision/<projectId>/<id>` and `…://library/<projectId>/<id>`.
+ * Notifications, the jump list, links in texts and links from other apps all
+ * use them.
  *
  * A link is untrusted input from any process on the machine, so the parser
- * accepts exactly these five shapes and nothing else: ids must be ids (UUIDs), a
+ * accepts exactly these eight shapes and nothing else: ids must be ids (UUIDs), a
  * view must be one the registry knows, and there is no
  * query, fragment, path or extra segment. A link only ever navigates or opens
  * Quick add; it never changes anything.
@@ -21,6 +23,14 @@ const MAX_LINK_LENGTH = 200
 
 export function isEntityId(value: string): boolean {
   return ID.test(value)
+}
+
+/** The kinds of item besides a task a link can point at (N4.4a). */
+export const ITEM_LINK_KINDS = ['milestone', 'decision', 'library'] as const
+export type ItemLinkKind = (typeof ITEM_LINK_KINDS)[number]
+
+function isItemLinkKind(kind: string): kind is ItemLinkKind {
+  return (ITEM_LINK_KINDS as readonly string[]).includes(kind)
 }
 
 export type DeepLinkResult = { ok: true; request: NavigateRequest } | { ok: false; reason: string }
@@ -58,6 +68,11 @@ export function parseDeepLink(
     if (!isEntityId(projectId) || !isEntityId(taskId)) return { ok: false, reason: 'bad id' }
     return { ok: true, request: { kind: 'task', projectId, taskId } }
   }
+  if (parts.length === 3 && isItemLinkKind(kind)) {
+    const [, projectId, id] = parts
+    if (!isEntityId(projectId) || !isEntityId(id)) return { ok: false, reason: 'bad id' }
+    return { ok: true, request: { kind, projectId, id } }
+  }
   if (parts.length === 3 && kind === 'project') {
     const [, projectId, view] = parts
     if (!isEntityId(projectId)) return { ok: false, reason: 'bad id' }
@@ -83,6 +98,10 @@ export function deepLinkFor(request: NavigateRequest, scheme: string): string {
       return `${scheme}://task/${request.projectId}/${request.taskId}`
     case 'project':
       return `${scheme}://project/${request.projectId}/${request.view}`
+    case 'milestone':
+    case 'decision':
+    case 'library':
+      return `${scheme}://${request.kind}/${request.projectId}/${request.id}`
   }
 }
 

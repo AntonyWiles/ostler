@@ -36,6 +36,7 @@ import { taskTypes } from './0029-task-types'
 import { daysOff } from './0030-days-off'
 import { outsideCalendars } from './0031-outside-calendars'
 import { timeBlocks } from './0032-time-blocks'
+import { itemLinks } from './0033-item-links'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -73,7 +74,8 @@ export const MIGRATIONS: readonly Migration[] = [
   taskTypes,
   daysOff,
   outsideCalendars,
-  timeBlocks
+  timeBlocks,
+  itemLinks
 ]
 
 /** The schema version this build writes. */

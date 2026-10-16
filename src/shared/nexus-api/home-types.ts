@@ -352,6 +352,8 @@ export type NavigateRequest =
   | { kind: 'snip'; snip: SnipPreview }
   /** The weekly review (N1.5): its reminder's notification and Inbox entry open it. */
   | { kind: 'weekly-review' }
+  /** A milestone, decision or Library item (N4.4a): links in texts and from outside Nexus. */
+  | { kind: 'milestone' | 'decision' | 'library'; projectId: string; id: string }
 
 // ─── Weekly review (N1.5, N13) ──────────────────────────────────────────────
 

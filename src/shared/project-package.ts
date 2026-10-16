@@ -53,6 +53,7 @@ import {
 } from './nexus-api/rule-types'
 import { githubLinkUrl, parseGithubReference } from './github/github-reference'
 import { isLinkKind } from './planning/links'
+import { isEntityId } from './deep-link'
 import { MAX_TASK_TEMPLATES, type TaskTemplateBody } from './nexus-api/task-template-types'
 import { parseTaskTemplateBody, parseTaskTemplateName } from './task-templates'
 
@@ -348,6 +349,25 @@ export interface ProjectPackage {
   library: PackageLibraryItem[]
   /** The project's own task templates (N2.1); left out when it has none. */
   taskTemplates?: PackageTaskTemplate[]
+  /**
+   * The ids the exported items had (N4.4a), so an import can point links in
+   * texts at the new items. Left out when no text holds a link.
+   */
+  linkIds?: PackageLinkIds
+}
+
+/**
+ * Links in texts travel as written, with the exporting project's ids. These
+ * lists say which id each item had, in the order of the package's own lists
+ * (`tasks`, `milestones`, `decisions`, `library`); an empty entry is an item
+ * no link can name.
+ */
+export interface PackageLinkIds {
+  projectId: string
+  tasks: string[]
+  milestones: string[]
+  decisions: string[]
+  library: string[]
 }
 
 /**
@@ -1168,7 +1188,8 @@ function parsePackage(json: unknown): ProjectPackage {
       'taskLinks',
       'columns',
       'library',
-      'taskTemplates'
+      'taskTemplates',
+      'linkIds'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1341,6 +1362,12 @@ function parsePackage(json: unknown): ProjectPackage {
     resolves(link.taskRef, taskRefs, `githubLinks[${i}].taskRef`, 'task')
   })
   const taskLinks = keptTaskLinks(rawTaskLinks, taskRefs)
+  const linkIds = parseLinkIds(root.linkIds, {
+    tasks: tasks.length,
+    milestones: milestones.length,
+    decisions: decisions.length,
+    library: library.length
+  })
   const templateNames = new Set<string>()
   taskTemplates.forEach((template, i) => {
     const path = `taskTemplates[${i}]`
@@ -1383,7 +1410,36 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(taskLinks.length > 0 ? { taskLinks } : {}),
     ...(columns ? { columns } : {}),
     library,
-    ...(taskTemplates.length > 0 ? { taskTemplates } : {})
+    ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
+    ...(linkIds ? { linkIds } : {})
+  }
+}
+
+/**
+ * The exported items' ids (N4.4a). Only a hint for rewriting links, so a
+ * malformed one is dropped rather than refusing the file: links then stay as
+ * written. Each list is cut to its own list's length; an entry that is not an
+ * id becomes empty.
+ */
+function parseLinkIds(
+  value: unknown,
+  lengths: Record<'tasks' | 'milestones' | 'decisions' | 'library', number>
+): PackageLinkIds | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const input = value as Record<string, unknown>
+  if (typeof input.projectId !== 'string' || !isEntityId(input.projectId)) return null
+  const ids = (key: keyof typeof lengths): string[] => {
+    const raw = Array.isArray(input[key]) ? (input[key] as unknown[]) : []
+    return raw
+      .slice(0, lengths[key])
+      .map((entry) => (typeof entry === 'string' && isEntityId(entry) ? entry : ''))
+  }
+  return {
+    projectId: input.projectId,
+    tasks: ids('tasks'),
+    milestones: ids('milestones'),
+    decisions: ids('decisions'),
+    library: ids('library')
   }
 }
 

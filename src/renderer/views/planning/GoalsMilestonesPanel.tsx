@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LinkedFrom } from '../../components/LinkedFrom'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
 import type {
   AIMilestoneAdvisory,
@@ -675,6 +676,7 @@ function RecordEditDialog({
         />
         {!isGoal && <SuccessCriteriaEditor items={criteria} onChange={setCriteria} />}
       </form>
+      {!isGoal && <LinkedFrom kind="milestone" id={editing.record.id} onOpen={onClose} />}
     </Dialog>
   )
 }

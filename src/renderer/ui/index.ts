@@ -67,6 +67,13 @@ export { StatusBadge, STATUS_ICONS, type StatusBadgeProps } from './StatusBadge'
 export { PriorityIcon, PRIORITY_ICONS, type PriorityIconProps } from './PriorityIcon'
 export { Chip, type ChipProps } from './Chip'
 export {
+  Markdown,
+  markdownUrlTransform,
+  itemKindLabel,
+  ITEM_LINK_ICONS,
+  type MarkdownProps
+} from './Markdown'
+export {
   FilterBuilder,
   type FilterBuilderProps,
   type FilterChoice,

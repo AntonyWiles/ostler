@@ -72,6 +72,7 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
       }
     >
       <CommentComposer
+        projectId={item.projectId}
         onSubmit={async (body) => {
           const result = await window.nexusAPI.addPlanningComment(item.id, body)
           if (!result.ok) {
