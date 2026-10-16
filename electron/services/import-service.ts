@@ -1118,6 +1118,7 @@ const RESTORABLE_KEYS = [
   'estimate',
   'milestoneId',
   'iterationId',
+  'typeId',
   'labels',
   'acceptanceCriteria',
   'fieldValues'
