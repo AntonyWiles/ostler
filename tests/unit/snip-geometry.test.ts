@@ -72,13 +72,11 @@ describe('cropping a capture by a dragged rectangle', () => {
 
   it('gives nothing for a rectangle wholly off the display, or an empty one', () => {
     const capture = { width: 1920, height: 1080 }
-    expect(cropToCapturePixels({ x: 2000, y: 0, width: 50, height: 50 }, at100, capture)).toBe(
+    expect(cropToCapturePixels({ x: 2000, y: 0, width: 50, height: 50 }, at100, capture)).toBe(null)
+    expect(cropToCapturePixels({ x: 10, y: 10, width: 0, height: 50 }, at100, capture)).toBe(null)
+    expect(cropToCapturePixels({ x: Number.NaN, y: 0, width: 5, height: 5 }, at100, capture)).toBe(
       null
     )
-    expect(cropToCapturePixels({ x: 10, y: 10, width: 0, height: 50 }, at100, capture)).toBe(null)
-    expect(
-      cropToCapturePixels({ x: Number.NaN, y: 0, width: 5, height: 5 }, at100, capture)
-    ).toBe(null)
   })
 
   it("follows the capture's own size when it is not the display's full scale", () => {

@@ -56,10 +56,7 @@ export function parseSnipHash(hash: string): { displayId: number } | null {
 }
 
 /** The rectangle between two points, whichever way the drag went. */
-export function rectBetween(
-  a: { x: number; y: number },
-  b: { x: number; y: number }
-): SnipRect {
+export function rectBetween(a: { x: number; y: number }, b: { x: number; y: number }): SnipRect {
   return {
     x: Math.min(a.x, b.x),
     y: Math.min(a.y, b.y),

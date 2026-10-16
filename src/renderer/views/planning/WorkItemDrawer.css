@@ -382,6 +382,16 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
+/* An attached picture's thumbnail (N4.2a). */
+.task-library-list__thumb {
+  flex: 0 0 auto;
+  width: var(--control-height-lg);
+  height: var(--control-height-sm);
+  margin: var(--space-100) 0;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+}
+
 /* Reordering subtasks by dragging (D31): the dragged row, and where it will land. */
 .task-subtasks__row.is-dragging {
   opacity: 0.5;

@@ -280,8 +280,11 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     up: (config) => {
       const desktop: Record<string, unknown> = isRecord(config.desktop) ? config.desktop : {}
       // The settings as P8.2 shipped them: later ones (Snip to task, 27) have their own migration.
-      const { snipHotkeyEnabled: _snipOn, snipHotkey: _snipKey, ...shipped } =
-        DEFAULT_DESKTOP_SETTINGS
+      const {
+        snipHotkeyEnabled: _snipOn,
+        snipHotkey: _snipKey,
+        ...shipped
+      } = DEFAULT_DESKTOP_SETTINGS
       for (const [key, value] of Object.entries(shipped)) {
         if (typeof desktop[key] !== typeof value) desktop[key] = value
       }

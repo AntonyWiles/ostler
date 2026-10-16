@@ -115,9 +115,9 @@ describe('Snip to task', () => {
     const { controller, crops, delivered, events } = setUp()
     const task = planning.createWorkItem(PROJECT, { title: 'Fix the chart' }, human)
     await controller.start()
-    expect(controller.select({ displayId: 2, rect: { x: 10, y: 20, width: 100, height: 50 } })).toBe(
-      true
-    )
+    expect(
+      controller.select({ displayId: 2, rect: { x: 10, y: 20, width: 100, height: 50 } })
+    ).toBe(true)
     expect(crops).toEqual([{ x: 15, y: 30, width: 150, height: 75 }])
     expect(events.at(-1)).toBe('overlays closed')
     expect(controller.active).toBe(false)

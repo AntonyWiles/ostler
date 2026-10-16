@@ -62,7 +62,12 @@ export interface DesktopDependencies {
   /** Saves the page zoom as `ui.zoom` (P9.2). */
   saveZoom(level: number): void
   /** Snip to task (N4.2a): stores a snip in the Library and attaches it to the task. */
-  saveSnip(projectId: string, workItemId: string, fileName: string, png: Uint8Array): Promise<unknown>
+  saveSnip(
+    projectId: string,
+    workItemId: string,
+    fileName: string,
+    png: Uint8Array
+  ): Promise<unknown>
   /** The data folder, for development runs that register the shell (`--nexus-user-data`). */
   dataDir: string
   isDev: boolean

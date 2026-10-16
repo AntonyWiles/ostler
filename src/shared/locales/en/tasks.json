@@ -1991,5 +1991,9 @@
     "polished": "Polished with AI. Change an option to start again from the tasks.",
     "missing_one": "This version leaves out {{count}} task: {{titles}}",
     "missing_other": "This version leaves out {{count}} tasks: {{titles}}"
+  },
+  "workItemAttachedFiles": {
+    "title": "Attachments",
+    "remove": "Remove {{title}} from this task"
   }
 }

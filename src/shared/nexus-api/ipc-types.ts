@@ -1943,7 +1943,11 @@ export interface NexusAPI {
   /** Esc or a right click on an overlay: every overlay closes and nothing is kept. */
   cancelSnip(): Promise<Result<void>>
   /** Quick add's Add: stores the waiting snip in the project's Library, human only, and attaches it. */
-  saveSnipToTask(projectId: string, workItemId: string, snipId: string): Promise<Result<LibraryItem>>
+  saveSnipToTask(
+    projectId: string,
+    workItemId: string,
+    snipId: string
+  ): Promise<Result<LibraryItem>>
   /** Quick add's Cancel: the waiting snip is dropped, unsaved. */
   discardSnip(snipId: string): Promise<Result<void>>
 

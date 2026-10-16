@@ -84,6 +84,15 @@ function renderPage(table) {
     lines.push('')
   }
   lines.push(
+    '## From any app',
+    '',
+    'These keys work while you are in another app, once you turn them on in Settings › General.',
+    'Both start off, and you choose the keys.',
+    '',
+    '- **Quick add from anywhere** (`Ctrl` + `Alt` + `N` suggested): opens quick add',
+    '- **Snip to task** (`Ctrl` + `Alt` + `S` suggested): drag a rectangle on the screen, and quick',
+    '  add opens with the picture. `Enter` takes the whole screen; `Esc` or a right click cancels',
+    '',
     'Tooltips in the app show the same keys. In menus, the keys for an item are shown on its right.',
     ''
   )

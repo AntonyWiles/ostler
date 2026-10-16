@@ -2438,3 +2438,94 @@ test('prints my week to a PDF from Home', async () => {
     fs.rmSync(pdfPath, { force: true })
   }
 })
+
+test('snips the screen to a task from the command palette and finds the picture in its drawer (N4.2a)', async () => {
+  await launchApp({
+    id: 'snip-project',
+    name: 'Website',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    estimateUnit: 'points'
+  })
+  await expect(window.getByRole('heading', { level: 1 })).toContainText(
+    /Good (morning|afternoon|evening)/
+  )
+  // A stubbed capture: no real screen is ever read. Each display gets a plain
+  // picture at its own full resolution, as desktopCapturer would give it.
+  await app.evaluate(({ desktopCapturer, nativeImage, screen }) => {
+    const pixel = nativeImage.createFromDataURL(
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+    )
+    desktopCapturer.getSources = (async () =>
+      screen.getAllDisplays().map((display) => ({
+        id: `screen:${display.id}`,
+        name: 'Screen',
+        display_id: String(display.id),
+        appIcon: null,
+        thumbnail: pixel.resize({
+          width: Math.round(display.bounds.width * display.scaleFactor),
+          height: Math.round(display.bounds.height * display.scaleFactor)
+        })
+      }))) as unknown as typeof desktopCapturer.getSources
+  })
+
+  const overlayOpened = app.waitForEvent('window', {
+    predicate: (page) => page.url().includes('#/snip/')
+  })
+  await window.keyboard.press('Control+K')
+  await window.getByRole('combobox', { name: 'Command palette search' }).fill('Snip to task')
+  await window
+    .getByRole('option', { name: /Snip to task/ })
+    .first()
+    .click()
+
+  const overlay = await overlayOpened
+  await expect(
+    overlay.getByRole('application', { name: 'Snip to task: drag a rectangle' })
+  ).toBeVisible()
+  await expect(overlay.locator('.snip-overlay__picture')).toBeVisible()
+  await overlay.mouse.move(100, 100)
+  await overlay.mouse.down()
+  await overlay.mouse.move(260, 220, { steps: 5 })
+  await expect(overlay.getByTestId('snip-selection')).toBeVisible()
+  await overlay.mouse.up()
+
+  const dialog = window.getByRole('dialog', { name: 'Snip to task' })
+  await expect(dialog.getByRole('img', { name: /^The snip, / })).toBeVisible()
+  const field = dialog.getByRole('textbox', { name: 'Quick add a task' })
+  await expect(field).toHaveValue('')
+  await field.fill('The chart is upside down')
+  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  const stored = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const items = await api.getPlanningWorkItems('snip-project')
+    const task = items.ok
+      ? items.value.find((item) => item.title === 'The chart is upside down')
+      : null
+    const library = await api.listLibraryItems('snip-project', {})
+    const attachments = task ? await api.listWorkItemAttachments('snip-project', task.id) : null
+    return {
+      library: library.ok ? library.value : [],
+      attached: attachments?.ok ? attachments.value.map((entry) => entry.item.id) : []
+    }
+  })
+  expect(stored.library).toHaveLength(1)
+  expect(stored.library[0]).toMatchObject({ kind: 'image', aiAccess: 'human-only' })
+  expect(stored.library[0].file?.fileName).toMatch(/^Screenshot .+\.png$/)
+  expect(stored.attached).toEqual([stored.library[0].id])
+
+  // The toast opens the task; its drawer lists the picture.
+  await notifications().getByRole('button', { name: 'Open' }).click()
+  await expect(window.getByRole('textbox', { name: 'Title' })).toHaveValue(
+    'The chart is upside down'
+  )
+  await expect(window.getByText(stored.library[0].title, { exact: true })).toBeVisible()
+})
