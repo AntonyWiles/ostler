@@ -50,7 +50,9 @@ afterEach(() => {
 })
 
 async function importPicture(name = 'Login page.png') {
-  const [result] = await library.importFiles(PROJECT, [{ fileName: name, bytes: PNG }])
+  const [result] = await library.importFiles(PROJECT, [
+    { fileName: name, mimeType: 'image/png', bytes: PNG }
+  ])
   return result.item
 }
 

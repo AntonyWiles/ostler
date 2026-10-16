@@ -66,6 +66,8 @@ function layout() {
 }
 
 beforeEach(() => {
+  // jsdom has no canvas: the editor draws nothing, as when a context is lost.
+  HTMLCanvasElement.prototype.getContext = (() => null) as never
   flattened.length = 0
   onSave.mockClear()
   onClose.mockClear()

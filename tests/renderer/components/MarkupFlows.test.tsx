@@ -74,7 +74,11 @@ async function addABox() {
   fireEvent.mouseUp(document, { clientX: 100, clientY: 100 })
 }
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  // jsdom has no canvas: the editor draws nothing, as when a context is lost.
+  HTMLCanvasElement.prototype.getContext = (() => null) as never
+  localStorage.clear()
+})
 
 describe('Mark up from quick add', () => {
   it('replaces the snip before Add, and Add saves the marked-up one', async () => {
