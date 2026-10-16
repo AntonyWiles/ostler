@@ -59,6 +59,7 @@ import { approvedAttachmentIds, libraryItemIds } from '../services/library-ai-pa
 import {
   archiveWorkItem,
   closeAsWontDo,
+  markAsDuplicate,
   deleteWorkItem,
   deleteWorkItemForever,
   wontDoOptions
@@ -470,6 +471,46 @@ export function registerPlanningHandlers({
   handleIpc(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER, async (_event, workItemId: string) => {
     deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId, human())
     return undefined
+  })
+  // ─── Links between tasks (N2.4) ───
+  handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_LINKS, async (_event, workItemId: string) => {
+    workItemProject(workItemId)
+    return planningService.listWorkItemLinks(workItemId)
+  })
+  handleIpc(
+    IPC_CHANNELS.ADD_PLANNING_WORK_ITEM_LINK,
+    async (_event, workItemId: string, toWorkItemId: unknown, kind: unknown) => {
+      workItemProject(workItemId)
+      return planningService.addWorkItemLink(workItemId, toWorkItemId, kind, human())
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.REMOVE_PLANNING_WORK_ITEM_LINK,
+    async (_event, workItemId: string, linkId: unknown) => {
+      workItemProject(workItemId)
+      planningService.removeWorkItemLink(workItemId, linkId, human())
+      return undefined
+    }
+  )
+  handleIpc(
+    IPC_CHANNELS.MARK_PLANNING_WORK_ITEM_DUPLICATE,
+    async (_event, workItemId: string, originalId: unknown) => {
+      const project = workItemProject(workItemId)
+      const result = markAsDuplicate(
+        planningService,
+        harnessService,
+        project,
+        workItemId,
+        originalId,
+        human()
+      )
+      if (result.cancelledTask) notifyHarnessState(project)
+      return result
+    }
+  )
+  handleIpc(IPC_CHANNELS.COPY_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+    workItemProject(workItemId)
+    return planningService.copyWorkItem(workItemId, human())
   })
   // ─── Comments and activity (P5.2) ───
   projectIpc(

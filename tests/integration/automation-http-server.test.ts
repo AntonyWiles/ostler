@@ -1648,6 +1648,91 @@ describe('automation-http-server.ts task queue routes', () => {
     ).toMatchObject({ status: 'active', resolution: null })
   })
 
+  it('links tasks, marks a duplicate and copies a task (N2.4)', async () => {
+    const base = `/automation/${project.id}/work-items`
+    const human = { kind: 'human' as const }
+    const original = planning.createWorkItem(project.id, { title: 'Login fails' }, human)
+    const other = planning.createWorkItem(project.id, { title: 'Sign-in broken' }, human)
+    const third = planning.createWorkItem(
+      project.id,
+      { title: 'Write the guide', labels: ['docs'], acceptanceCriteria: ['Outline'] },
+      human
+    )
+    type Link = { id: string; kind: string; role: string; otherWorkItemId: string }
+
+    const added = await call('POST', `${base}/${original.id}/links`, {
+      toWorkItemId: third.id,
+      kind: 'relates'
+    })
+    expect(added.status).toBe(200)
+    const link = (await json<{ value: Link }>(added)).value
+    expect(link).toMatchObject({ kind: 'relates', role: 'relates', otherWorkItemId: third.id })
+    // Read from the other end too.
+    const fromThird = (
+      await json<{ value: Link[] }>(await call('GET', `${base}/${third.id}/links`))
+    ).value
+    expect(fromThird.map((entry) => [entry.role, entry.otherWorkItemId])).toEqual([
+      ['relates', original.id]
+    ])
+    // Refusals: twice, itself, a bad kind.
+    expect(
+      (
+        await call('POST', `${base}/${third.id}/links`, {
+          toWorkItemId: original.id,
+          kind: 'relates'
+        })
+      ).status
+    ).toBe(400)
+    expect(
+      (await call('POST', `${base}/${third.id}/links`, { toWorkItemId: third.id, kind: 'relates' }))
+        .status
+    ).toBe(400)
+    expect(
+      (await call('POST', `${base}/${third.id}/links`, { toWorkItemId: other.id, kind: 'blocks' }))
+        .status
+    ).toBe(400)
+    const removed = await call('DELETE', `${base}/${third.id}/links/${link.id}`)
+    expect(removed.status).toBe(200)
+    expect(planning.listWorkItemLinks(original.id)).toEqual([])
+
+    // Mark as duplicate: linked and closed as won't do.
+    const marked = await call('POST', `${base}/${other.id}/duplicate-of`, {
+      originalId: original.id
+    })
+    expect(marked.status).toBe(200)
+    const result = (
+      await json<{
+        value: { workItem: { resolution: string; resolutionReason: string }; link: Link }
+      }>(marked)
+    ).value
+    expect(result.workItem).toMatchObject({
+      resolution: 'wont-do',
+      resolutionReason: 'Duplicate of Login fails'
+    })
+    expect(result.link.role).toBe('duplicate-of')
+    const done = planning.createWorkItem(project.id, { title: 'Done', status: 'done' }, human)
+    expect(
+      (await call('POST', `${base}/${done.id}/duplicate-of`, { originalId: original.id })).status
+    ).toBe(400)
+    expect(planning.listWorkItemLinks(done.id)).toEqual([])
+
+    // Copy task.
+    const copied = await call('POST', `${base}/${third.id}/copy`)
+    expect(copied.status).toBe(200)
+    const copy = (
+      await json<{
+        value: { workItem: { title: string; status: string; labels: string[] }; link: Link }
+      }>(copied)
+    ).value
+    expect(copy.workItem).toMatchObject({
+      title: 'Write the guide (copy)',
+      status: 'backlog',
+      labels: ['docs']
+    })
+    expect(copy.link).toMatchObject({ kind: 'copied-from', role: 'copied-from' })
+    expect((await call('POST', `${base}/missing/copy`)).status).toBeGreaterThanOrEqual(400)
+  })
+
   it('refuses won’t do for queued agent work unless asked to cancel it (N1.2)', async () => {
     const item = planning.createWorkItem(
       project.id,
