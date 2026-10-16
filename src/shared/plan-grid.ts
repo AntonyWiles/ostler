@@ -40,6 +40,8 @@ export interface PlanRow {
   milestoneId: string
   /** An iteration id (R6.1), or '' or absent for none. */
   iterationId?: string
+  /** A task type id (N2.7a), or '' or absent for none. */
+  typeId?: string
   /** Comma-separated labels, as the create form takes them. */
   labels: string
   /** From a `!high` in a pasted line; the grid has no priority column. */
@@ -181,6 +183,7 @@ export function planBatchRows(rows: PlanRow[]): PlanningWorkItemBatchRow[] {
     if (fieldValues.length > 0) batchRow.fieldValues = Object.fromEntries(fieldValues)
     if (row.milestoneId) batchRow.milestoneId = row.milestoneId
     if (row.iterationId) batchRow.iterationId = row.iterationId
+    if (row.typeId) batchRow.typeId = row.typeId
     if (parent !== null) batchRow.parentRef = refOf(parent)
     if (dependencyRefs.length > 0) batchRow.dependencyRefs = dependencyRefs
     if (dependencyIds.length > 0) batchRow.dependencyIds = dependencyIds

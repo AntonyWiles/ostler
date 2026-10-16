@@ -15,6 +15,8 @@ import { droppedText, useTaskTemplates } from '../../task-templates/useTaskTempl
 import './QuickAdd.css'
 import { t } from '@shared/i18n'
 import { projectSelectOptions } from '../areas/project-options'
+import { TaskTypeField } from '../../task-types/TaskTypeField'
+import type { PlanningTaskType } from '@shared/nexus-api'
 
 const TOKEN_WORDS: Record<QuickAddToken['kind'], string> = {
   get date() {
@@ -93,6 +95,9 @@ export function QuickAddForm({
     return open.find((project) => project.id === wanted)?.id ?? open[0]?.id ?? ''
   })
   const [labels, setLabels] = useState<string[]>([])
+  /** The chosen project's task types (N2.7a), and the one picked in the preview. */
+  const [taskTypes, setTaskTypes] = useState<PlanningTaskType[]>([])
+  const [typeId, setTypeId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Add to My day (N1.4): kept ticked for the next task, until unticked.
@@ -137,6 +142,13 @@ export function QuickAddForm({
     void window.nexusAPI.getPlanningLabels(projectId).then((result) => {
       if (!cancelled && result.ok) setLabels(result.value.map((label) => label.name))
     })
+    // A type belongs to its project: another project starts with none picked.
+    setTypeId('')
+    setTaskTypes([])
+    if (typeof window.nexusAPI.getPlanningTaskTypes === 'function')
+      void window.nexusAPI.getPlanningTaskTypes(projectId).then((result) => {
+        if (!cancelled && result.ok) setTaskTypes(result.value)
+      })
     return () => {
       cancelled = true
     }
@@ -168,14 +180,16 @@ export function QuickAddForm({
           ...(parsed.labels.length > 0 ? { labels: parsed.labels } : {}),
           ...(parsed.priority ? { priority: parsed.priority } : {}),
           ...(assigneeId ? { assigneeId } : {}),
-          ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {})
+          ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {}),
+          ...(typeId ? { typeId } : {})
         })
       : await window.nexusAPI.createPlanningWorkItem(projectId, {
           title: parsed.title,
           labels: parsed.labels,
           ...(parsed.priority ? { priority: parsed.priority } : {}),
           ...(assigneeId ? { assigneeId } : {}),
-          ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {})
+          ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {}),
+          ...(typeId ? { typeId } : {})
         })
     setBusy(false)
     if (!result.ok) {
@@ -203,6 +217,7 @@ export function QuickAddForm({
     setText('')
     setIgnored([])
     setTemplateId('')
+    setTypeId('')
     onCreated?.()
     inputRef.current?.focus()
   }
@@ -266,8 +281,15 @@ export function QuickAddForm({
         </Button>
         <TasksFromTextButton projectId={projectId} visible={features.ai} onAdded={onCreated} />
       </div>
-      {(parsed.tokens.length > 0 || unknown.length > 0) && (
+      {(parsed.tokens.length > 0 || unknown.length > 0 || taskTypes.length > 0) && (
         <div className="quick-add__preview" aria-live="polite">
+          <TaskTypeField
+            size="sm"
+            className="quick-add__type"
+            types={taskTypes}
+            value={typeId}
+            onChange={setTypeId}
+          />
           {parsed.tokens.length > 0 && (
             <ul className="quick-add__chips" aria-label={t('tasks:quickAddForm.whatQuickAddFound')}>
               {parsed.tokens.map((token) => (

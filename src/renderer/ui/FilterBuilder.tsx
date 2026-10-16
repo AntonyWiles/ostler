@@ -48,6 +48,8 @@ export interface FilterChoices {
   labels: FilterChoice[]
   /** The project's iterations (R6.1); without any, Iteration is not offered. */
   iterations?: FilterChoice[]
+  /** The project's task types (N2.7a); without any, Type is not offered. */
+  types?: FilterChoice[]
 }
 
 export interface FilterBuilderProps {
@@ -113,7 +115,9 @@ export function FilterBuilder({
       !hiddenFields.includes(spec.field) &&
       (spec.field !== 'resolution' || offerResolution) &&
       // A project without iterations is not offered the field (R6.1).
-      (spec.field !== 'iteration' || (choices.iterations?.length ?? 0) > 0)
+      (spec.field !== 'iteration' || (choices.iterations?.length ?? 0) > 0) &&
+      // Nor one without task types (N2.7a).
+      (spec.field !== 'type' || (choices.types?.length ?? 0) > 0)
   )
   const query = fieldQuery.trim().toLowerCase()
   const shownCustom = customFields.filter((field) => field.name.toLowerCase().includes(query))
@@ -372,6 +376,11 @@ function ConditionEditor({
           { value: ITERATION_CURRENT, label: t('common:filterBuilder.currentIteration') },
           { value: 'none', label: t('common:filterBuilder.noIteration') },
           ...(choices.iterations ?? [])
+        ]
+      case 'types':
+        return [
+          { value: 'none', label: t('common:filterBuilder.noType') },
+          ...(choices.types ?? [])
         ]
       case 'options':
         return (custom?.options ?? []).map((option) => ({ value: option.id, label: option.name }))

@@ -1090,7 +1090,11 @@ function agentAttachmentsFor(projectId: string, workItemId: string): WorkItemAtt
 
 /** `formatPlanningTaskDetails` with the work item's attachments: what every queued task is copied from. */
 function planningTaskDetails(item: PlanningWorkItem): string {
-  return formatPlanningTaskDetails(item, agentAttachmentsFor(item.projectId, item.id))
+  return formatPlanningTaskDetails(
+    item,
+    agentAttachmentsFor(item.projectId, item.id),
+    planningService.taskTypes.nameOf(item.typeId)
+  )
 }
 
 /**

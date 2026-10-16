@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { MAX_TASK_TYPES, TASK_TYPE_ICONS } from '../../src/shared/task-types'
 import { createMigratedDatabase } from '../helpers/database'
+import { formatPlanningTaskDetails } from '../../electron/services/task-intake'
 
 /** Task types (N2.7a, N22) as the planning service keeps them. */
 describe('PlanningService task types', () => {
@@ -100,6 +101,18 @@ describe('PlanningService task types', () => {
     expect(items.get(a.id)!.updatedAt).toBe(before)
     expect(items.get(b.id)!.typeId).toBe(chore.id)
     expect(() => service.taskTypes.restore(deletion)).toThrow(/already/)
+  })
+
+  it("puts the type's name in the task text every agent receives", () => {
+    const bug = service.taskTypes.create('p1', { name: 'Bug' })
+    const typed = service.createWorkItem('p1', { title: 'Crash', typeId: bug.id }, human)
+    const plain = service.createWorkItem('p1', { title: 'Tidy' }, human)
+    const text = (item: typeof typed) =>
+      formatPlanningTaskDetails(item, [], service.taskTypes.nameOf(item.typeId))
+    expect(text(typed)).toContain('Type: Bug')
+    expect(text(plain)).not.toContain('Type:')
+    service.taskTypes.delete(bug.id)
+    expect(service.taskTypes.nameOf(bug.id)).toBeNull()
   })
 
   it('finds a type by name, making it when there is none', () => {

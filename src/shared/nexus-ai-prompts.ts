@@ -697,6 +697,7 @@ export function buildFilterFromWordsUserPrompt(input: {
     `MILESTONES: ${names(vocabulary.milestones)}`,
     `GOALS: ${names(vocabulary.goals)}`,
     `ITERATIONS: ${names(vocabulary.iterations)}`,
+    `TYPES: ${names(vocabulary.types ?? [])}`,
     'Return JSON only with this exact shape:',
     '{"match":"all","conditions":[{"field":"string","op":"string","value":"..."}]}',
     'Return {"match":"all","conditions":[]} when the request describes no filter.',

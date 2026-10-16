@@ -1,4 +1,5 @@
 import { IterationField } from '../../iterations/IterationField'
+import { TaskTypeField } from '../../task-types/TaskTypeField'
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
@@ -455,6 +456,13 @@ function DrawerBody({
           error={saveErrorOf(ws, 'priority')}
           onChange={(event) => ws.setEditPriority(event.target.value as PlanningPriority)}
           options={PRIORITY_OPTIONS}
+        />
+        <TaskTypeField
+          size="sm"
+          types={ws.taskTypes}
+          value={ws.editTypeId}
+          error={saveErrorOf(ws, 'typeId')}
+          onChange={ws.setEditTypeId}
         />
         <Select
           label={t('tasks:workItemDrawer.milestone')}

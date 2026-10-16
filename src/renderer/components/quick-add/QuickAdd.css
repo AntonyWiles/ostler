@@ -75,3 +75,8 @@
   align-self: center;
   white-space: nowrap;
 }
+
+/* The task type picker (N2.7a): no syntax to learn, so it sits in the preview. */
+.quick-add__type {
+  max-width: calc(var(--space-800) * 4);
+}

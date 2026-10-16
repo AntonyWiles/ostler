@@ -179,7 +179,8 @@
     "isEmpty": "is empty",
     "isSet": "is set",
     "currentIteration": "The current iteration",
-    "noIteration": "No iteration"
+    "noIteration": "No iteration",
+    "noType": "No type"
   },
   "inlineAlert": {
     "dismiss": "Dismiss"

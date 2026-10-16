@@ -105,6 +105,7 @@ export type TaskTemplateOverrides = Partial<
     | 'acceptanceCriteria'
     | 'milestoneId'
     | 'iterationId'
+    | 'typeId'
     | 'assigneeId'
     | 'startDate'
     | 'targetDate'

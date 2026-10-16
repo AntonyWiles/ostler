@@ -149,6 +149,7 @@ export function useWorkItemActions(
           status: createForm.itemStatus,
           milestoneId: createForm.itemMilestoneId || null,
           iterationId: createForm.itemIterationId || null,
+          typeId: createForm.itemTypeId || null,
           priority: createForm.itemPriority,
           labels: splitList(createForm.itemLabels, ','),
           acceptanceCriteria: splitList(createForm.itemCriteria, '\n'),
@@ -359,6 +360,44 @@ export function useWorkItemActions(
    * transaction (the same apply as Reschedule), with one undo for all, then
    * the offer to move what waits on them. A start date stays where it is.
    */
+  /**
+   * Sets or clears the type of every selected task (N2.7a), through the same
+   * update as the drawer, and offers undo, which puts each task's own type back.
+   */
+  const bulkSetType = async (itemIds: string[], typeId: string | null) => {
+    const before = new Map<string, string | null>()
+    for (const itemId of itemIds) {
+      const item = workItems.find((candidate) => candidate.id === itemId)
+      if (item && (item.typeId ?? null) !== typeId) before.set(item.id, item.typeId ?? null)
+    }
+    if (before.size === 0) return
+    await runBusy(t('tasks:useWorkItemActions.couldntUpdateSelectedTasks'), async () => {
+      const changed: string[] = []
+      for (const itemId of before.keys()) {
+        const result = await window.nexusAPI.updatePlanningWorkItem(itemId, { typeId })
+        if (result.ok) {
+          changed.push(itemId)
+          replaceItem(result.value)
+        } else setError(result.error)
+      }
+      if (changed.length === 0) return
+      toastUndo(
+        typeId
+          ? t('tasks:taskTypes.setOn', { count: changed.length })
+          : t('tasks:taskTypes.clearedOn', { count: changed.length }),
+        async () => {
+          for (const itemId of changed) {
+            const undone = await window.nexusAPI.updatePlanningWorkItem(itemId, {
+              typeId: before.get(itemId) ?? null
+            })
+            if (!undone.ok) setError(undone.error)
+          }
+          await loadPlanning()
+        }
+      )
+    })
+  }
+
   const bulkSetDueDate = async (itemIds: string[], targetDate: string | null) => {
     const changes: RescheduleChange[] = []
     for (const itemId of itemIds) {
@@ -770,6 +809,7 @@ export function useWorkItemActions(
     moveWorkItem,
     placeWorkItem,
     bulkUpdateWorkItems,
+    bulkSetType,
     updateWorkItemInline,
     rescheduleWorkItem,
     quickAddWorkItem,

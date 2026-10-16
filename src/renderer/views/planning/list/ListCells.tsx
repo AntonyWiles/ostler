@@ -46,6 +46,7 @@ import { cardDue } from '../card-due'
 import { CustomFieldInput } from '../CustomFieldInput'
 import type { ListColumnId, ListColumnKey } from './list-settings'
 import { t } from '@shared/i18n'
+import { TaskTypeIconFor } from '../../../task-types/TaskTypeIcon'
 
 /** The most an estimate may be. */
 const MAX_ESTIMATE = 1000
@@ -506,6 +507,7 @@ export function listColumns(
             ) : (
               row.depth > 0 && <span className="list-cell__twig" aria-hidden="true" />
             )}
+            <TaskTypeIconFor typeId={row.item.typeId} types={ws.taskTypeById} />
             {isEditing(row, 'title') ? (
               <TitleEditor
                 initial={row.item.title}

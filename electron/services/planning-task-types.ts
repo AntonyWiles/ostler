@@ -190,6 +190,15 @@ export class PlanningTaskTypes {
     return restored
   }
 
+  /** A type's name by id, or null for none or a type that is gone: what agents read (N2.7a). */
+  nameOf(typeId: string | null | undefined): string | null {
+    if (!typeId) return null
+    const row = this.db.prepare('SELECT name FROM planning_task_types WHERE id = ?').get(typeId) as
+      | { name: string }
+      | undefined
+    return row?.name ?? null
+  }
+
   /**
    * The project's type with this name, made if it has none (CSV import and
    * the project file name types, as labels are named).

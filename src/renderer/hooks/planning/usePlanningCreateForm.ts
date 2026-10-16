@@ -31,6 +31,7 @@ export function usePlanningCreateForm() {
   const [itemPriority, setItemPriority] = useState<PlanningPriority>('medium')
   const [itemMilestoneId, setItemMilestoneId] = useState('')
   const [itemIterationId, setItemIterationId] = useState('')
+  const [itemTypeId, setItemTypeId] = useState('')
   const [itemLabels, setItemLabels] = useState('')
   const [itemCriteria, setItemCriteria] = useState('')
   const [itemAutoQueue, setItemAutoQueue] = useState(false)
@@ -75,6 +76,7 @@ export function usePlanningCreateForm() {
     setItemPriority('medium')
     setItemMilestoneId('')
     setItemIterationId('')
+    setItemTypeId('')
     setItemLabels('')
     setItemCriteria('')
     setItemAutoQueue(false)
@@ -154,6 +156,8 @@ export function usePlanningCreateForm() {
     itemMilestoneId,
     itemIterationId,
     setItemIterationId,
+    itemTypeId,
+    setItemTypeId,
     setItemMilestoneId,
     itemLabels,
     setItemLabels,

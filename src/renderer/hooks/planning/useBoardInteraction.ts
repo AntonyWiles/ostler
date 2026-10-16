@@ -235,6 +235,8 @@ export type BoardGroupBy =
   | 'assignee'
   /** One lane per iteration (R6.1). */
   | 'iteration'
+  /** One lane per task type (N2.7a). */
+  | 'type'
   | `field:${string}`
 
 /** The Board's own options in its saved views: grouping and sort. */
@@ -252,7 +254,8 @@ const BOARD_GROUPS: readonly BoardGroupBy[] = [
   'goal',
   'origin',
   'assignee',
-  'iteration'
+  'iteration',
+  'type'
 ]
 const BOARD_SORTS: readonly BoardSortBy[] = ['manual', 'priority', 'targetDate', 'title', 'created']
 

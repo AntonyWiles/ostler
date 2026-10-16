@@ -1,4 +1,5 @@
 import { iterationOptions } from '../../iterations/IterationField'
+import { taskTypeOptions } from '../../task-types/TaskTypeField'
 import {
   useEffect,
   useMemo,
@@ -488,6 +489,7 @@ export function PlanGridDialog({
                 <th scope="col">{t('tasks:planGrid.columns.waitsOn')}</th>
                 <th scope="col">{t('tasks:planGrid.columns.milestone')}</th>
                 {ws.iterations.length > 0 && <th scope="col">{t('tasks:iterations.field')}</th>}
+                {ws.taskTypes.length > 0 && <th scope="col">{t('tasks:taskTypes.field')}</th>}
                 <th scope="col">{t('tasks:planGrid.columns.labels')}</th>
                 {fieldColumns.map((field) => (
                   <th key={field.id} scope="col">
@@ -638,6 +640,18 @@ export function PlanGridDialog({
                             updateRow(row.id, { iterationId: event.target.value })
                           }
                           options={iterationOptions(ws.iterations, row.iterationId || null)}
+                        />
+                      </td>
+                    )}
+                    {ws.taskTypes.length > 0 && (
+                      <td>
+                        <Select
+                          label={cellName(t('tasks:taskTypes.field'))}
+                          hideLabel
+                          size="sm"
+                          value={row.typeId ?? ''}
+                          onChange={(event) => updateRow(row.id, { typeId: event.target.value })}
+                          options={taskTypeOptions(ws.taskTypes)}
                         />
                       </td>
                     )}

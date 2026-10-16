@@ -3,6 +3,7 @@ import { assertResult } from '../../utils/unwrap-result'
 import { paletteColorFor } from '@shared/project-colors'
 import { inManualOrder } from '@shared/planning/board'
 import type {
+  PlanningTaskType,
   HarnessProjectState,
   PlanningAggregateMetrics,
   PlanningBlockerWithWorkItem,
@@ -90,6 +91,8 @@ export function usePlanningRecords(
   const [fields, setFields] = useState<PlanningFieldDefinition[]>([])
   /** The project's iterations (R6.1), oldest first; empty for most projects. */
   const [iterations, setIterations] = useState<PlanningIteration[]>([])
+  /** The project's task types (N2.7a), in its order; empty for most projects. */
+  const [taskTypes, setTaskTypes] = useState<PlanningTaskType[]>([])
   const [loading, setLoading] = useState(false)
   /** The project whose records are loaded: `loaded` is true once the first load lands. */
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
@@ -147,7 +150,8 @@ export function usePlanningRecords(
           labelResult,
           commentCountResult,
           fieldResult,
-          iterationResult
+          iterationResult,
+          taskTypeResult
         ] = await Promise.all([
           window.nexusAPI.getPlanningGoals(projectId),
           window.nexusAPI.getPlanningMilestones(projectId),
@@ -167,6 +171,9 @@ export function usePlanningRecords(
             : null,
           typeof window.nexusAPI.getPlanningIterations === 'function'
             ? window.nexusAPI.getPlanningIterations(projectId)
+            : null,
+          typeof window.nexusAPI.getPlanningTaskTypes === 'function'
+            ? window.nexusAPI.getPlanningTaskTypes(projectId)
             : null
         ])
         assertResult(goalResult)
@@ -206,6 +213,7 @@ export function usePlanningRecords(
         if (commentCountResult?.ok) setCommentCounts(commentCountResult.value)
         setFields(fieldResult?.ok ? fieldResult.value : [])
         setIterations(iterationResult?.ok ? iterationResult.value : [])
+        setTaskTypes(taskTypeResult?.ok ? taskTypeResult.value : [])
         loadedProjectId.current = projectId
         setLoadedFor(projectId)
       } catch (loadError) {
@@ -329,6 +337,12 @@ export function usePlanningRecords(
     }
   }, [projectId])
 
+  /** Each type by id, built once per load: a card looks its type up, never searches (N2.7a). */
+  const taskTypeById = useMemo(
+    () => new Map(taskTypes.map((type) => [type.id, type])),
+    [taskTypes]
+  )
+
   const labelColor = useCallback(
     (name: string) => labelColors.get(name) ?? paletteColorFor(name),
     [labelColors]
@@ -340,6 +354,8 @@ export function usePlanningRecords(
     workItems,
     fields,
     iterations,
+    taskTypes,
+    taskTypeById,
     labelColor,
     lastStatusChangeAt,
     projectMetrics,

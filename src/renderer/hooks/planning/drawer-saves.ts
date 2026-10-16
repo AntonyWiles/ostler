@@ -25,6 +25,7 @@ export type DrawerField =
   | 'priority'
   | 'milestoneId'
   | 'iterationId'
+  | 'typeId'
   | 'targetDate'
   | 'startDate'
   | 'showFrom'
@@ -63,6 +64,7 @@ export const DRAWER_FIELDS: readonly DrawerField[] = [
   'priority',
   'milestoneId',
   'iterationId',
+  'typeId',
   'targetDate',
   'startDate',
   'showFrom',
@@ -123,6 +125,7 @@ export function normalizeSavedValue(field: DrawerField, value: unknown): unknown
       return String(value ?? '').trim()
     case 'milestoneId':
     case 'iterationId':
+    case 'typeId':
     case 'targetDate':
     case 'startDate':
     case 'showFrom':
@@ -176,6 +179,8 @@ export function savedValueOf(
       return item.milestoneId
     case 'iterationId':
       return item.iterationId ?? null
+    case 'typeId':
+      return item.typeId ?? null
     case 'targetDate':
       return item.targetDate
     case 'startDate':

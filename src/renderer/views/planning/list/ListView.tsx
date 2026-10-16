@@ -267,7 +267,8 @@ function ListViewOptions({
   onGroupBy,
   hideDone,
   onHideDone,
-  fields
+  fields,
+  hasTypes
 }: {
   /** No column sort: the project's manual order (D31), the Board's own. */
   manual: boolean
@@ -277,6 +278,8 @@ function ListViewOptions({
   hideDone: boolean
   onHideDone: (value: boolean) => void
   fields: readonly PlanningFieldDefinition[]
+  /** The project has task types (N2.7a), so Group by offers Type. */
+  hasTypes: boolean
 }) {
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
@@ -319,7 +322,7 @@ function ListViewOptions({
           size="sm"
           value={groupBy}
           onChange={(event) => onGroupBy(event.target.value as ListGroupBy)}
-          options={listGroupByOptions(fields).map((option) => ({
+          options={listGroupByOptions(fields, { hasTypes, current: groupBy }).map((option) => ({
             value: option.value,
             label: option.label
           }))}
@@ -471,6 +474,7 @@ export function ListView({
     milestones: ws.milestones,
     people: people.all,
     fields: ws.fields,
+    taskTypes: ws.taskTypes,
     columns: ws.statusWords.columns
   })
   const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
@@ -686,6 +690,7 @@ export function ListView({
               hideDone={filters.hideDone}
               onHideDone={filters.setHideDone}
               fields={ws.fields}
+              hasTypes={ws.taskTypes.length > 0}
             />
             <IconButton
               icon={Replace}

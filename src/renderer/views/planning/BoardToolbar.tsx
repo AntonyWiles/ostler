@@ -75,6 +75,10 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
             ...(ws.iterations.length > 0 || ws.boardGroupBy === 'iteration'
               ? [{ value: 'iteration', label: t('tasks:iterations.field') }]
               : []),
+            // And once it has a task type (N2.7a).
+            ...(ws.taskTypes.length > 0 || ws.boardGroupBy === 'type'
+              ? [{ value: 'type', label: t('tasks:taskTypes.field') }]
+              : []),
             ...ws.fields
               .filter(isGroupableField)
               .map((field) => ({ value: fieldColumnId(field.id), label: field.name }))

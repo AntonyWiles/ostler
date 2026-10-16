@@ -28,6 +28,7 @@ export const CARD_WORKSPACE_INPUTS = [
   'labelColor',
   'projectedStatus',
   'fields',
+  'taskTypeById',
   'boardCardFields'
 ] as const satisfies ReadonlyArray<keyof PlanningWorkspace>
 

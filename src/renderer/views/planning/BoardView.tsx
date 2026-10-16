@@ -2,7 +2,7 @@ import { iterationDates, iterationStatusLabel } from '../../iterations/iteration
 import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { dropIndex } from '@shared/planning/board'
-import { fieldIdOf, groupByField, isGroupableField } from '@shared/planning/list'
+import { fieldIdOf, groupByField, groupTasks, isGroupableField } from '@shared/planning/list'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { MemoPlanningCard } from './PlanningCard'
 import { BoardColumnItems } from './BoardColumnItems'
@@ -340,6 +340,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     ]
   }
 
+  // The project's types in its order, then the tasks with none (N2.7a): the List's grouping.
+  const typeLanes = (): Swimlane[] =>
+    groupTasks(ws.filteredWorkItems, 'type', {
+      projectedStatus: ws.projectedStatus,
+      milestones: ws.milestones,
+      people: [],
+      taskTypes: ws.taskTypes
+    }).map((group) => ({ id: group.key, title: group.label, items: group.items }))
+
   const fieldLanes = (): Swimlane[] =>
     groupField
       ? groupByField(ws.filteredWorkItems, groupField).map((group) => ({
@@ -355,6 +364,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       ? assigneeLanes()
       : ws.boardGroupBy === 'iteration'
         ? iterationLanes()
+        : ws.boardGroupBy === 'type'
+          ? typeLanes()
         : ws.boardGroupBy === 'milestone'
           ? milestoneLanes()
           : ws.boardGroupBy === 'goal'
