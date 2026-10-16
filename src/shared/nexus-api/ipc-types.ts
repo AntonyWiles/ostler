@@ -248,6 +248,7 @@ import type {
   WontDoOptions,
   WontDoResult,
   PlanningTaskLink,
+  PlanningDescriptionVersion,
   PlanningLinkKind,
   MarkDuplicateResult,
   CopyWorkItemResult
@@ -471,6 +472,8 @@ export const IPC_CHANNELS = {
   SET_PLANNING_CHECKLIST_ITEM_DETAILS: 'nexus:set-planning-checklist-item-details',
   RENAME_PLANNING_CHECKLIST_ITEM: 'nexus:rename-planning-checklist-item',
   GET_PLANNING_WORK_ITEM_LINKS: 'nexus:get-planning-work-item-links',
+  GET_PLANNING_DESCRIPTION_VERSIONS: 'nexus:get-planning-description-versions',
+  RESTORE_PLANNING_DESCRIPTION_VERSION: 'nexus:restore-planning-description-version',
   ADD_PLANNING_WORK_ITEM_LINK: 'nexus:add-planning-work-item-link',
   REMOVE_PLANNING_WORK_ITEM_LINK: 'nexus:remove-planning-work-item-link',
   MARK_PLANNING_WORK_ITEM_DUPLICATE: 'nexus:mark-planning-work-item-duplicate',
@@ -1271,6 +1274,15 @@ export interface NexusAPI {
   deletePlanningWorkItemForever(workItemId: string): Promise<Result<void>>
   /** A task's links besides waits-on (N2.4), read from its end. */
   getPlanningWorkItemLinks(workItemId: string): Promise<Result<PlanningTaskLink[]>>
+  /** A task's earlier descriptions (N2.6), newest first, with their text. */
+  getPlanningDescriptionVersions(
+    workItemId: string
+  ): Promise<Result<PlanningDescriptionVersion[]>>
+  /** Makes a version's text the description, as a change of its own (N2.6). */
+  restorePlanningDescriptionVersion(
+    workItemId: string,
+    versionId: number
+  ): Promise<Result<PlanningWorkItem>>
   /** Links this task to another of its project; never affects dates or agents. */
   addPlanningWorkItemLink(
     workItemId: string,

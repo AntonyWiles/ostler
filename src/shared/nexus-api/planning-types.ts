@@ -1,3 +1,4 @@
+import type { ActivityActor } from './activity-types'
 import type { AIProvider } from './ai-types'
 import type { GithubLink } from './github-types'
 import type { HarnessTask } from './harness-types'
@@ -144,6 +145,27 @@ export interface PlanningTaskLink {
   /** The other task is archived (or closed as won't do) or in the recycle bin. */
   otherClosed: boolean
   createdAt: number
+}
+
+/** How many description versions a task keeps (N2.6, N21); older ones are deleted. */
+export const MAX_DESCRIPTION_VERSIONS = 50
+
+/**
+ * One earlier text of a task's description (N2.6, N21): what it said before
+ * a sitting of changes by one actor began. It stays on this PC: never in CSV,
+ * the project file or a template.
+ */
+export interface PlanningDescriptionVersion {
+  id: number
+  projectId: string
+  workItemId: string
+  /** The description as it was before this sitting's first change. */
+  text: string
+  /** Who made the sitting's changes, named as activity names them. */
+  actor: ActivityActor
+  /** The sitting's first and last change. */
+  startedAt: number
+  endedAt: number
 }
 
 /** What Mark as duplicate did: the task closed as won't do and the link added. */
