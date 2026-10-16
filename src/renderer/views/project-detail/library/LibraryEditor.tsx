@@ -9,7 +9,14 @@ import {
 import { useDismissable } from '../../../hooks/useDismissable'
 import { useItemLinkPicker } from '../../../hooks/useItemLinkPicker'
 import { KIND_LABEL, relativeTime } from './libraryUi'
-import { Button, ContextMenu, InlineAlert, SegmentedControl, TextField, useConfirm } from '../../../ui'
+import {
+  Button,
+  ContextMenu,
+  InlineAlert,
+  SegmentedControl,
+  TextField,
+  useConfirm
+} from '../../../ui'
 import { ListPlus, RotateCcw } from '../../../ui/icons'
 import { selectedLineRange, type LineTaskMode } from '@shared/note-line-tasks'
 import { resolveShortcut, shortcut } from '../../../navigation/shortcuts'

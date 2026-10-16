@@ -82,7 +82,9 @@ export function LibraryDetail({
         <IconButton
           size="sm"
           icon={ListPlus}
-          label={t('library:lineTasks.makeTaskFromItem', { words: noteLineParts(text).words.trim() })}
+          label={t('library:lineTasks.makeTaskFromItem', {
+            words: noteLineParts(text).words.trim()
+          })}
           onClick={() => setLineTasks({ body: item.body, from: line, to: line, mode: 'each' })}
         />
       )

@@ -92,13 +92,7 @@ const shell = (ui: ReactElement) => (
 function renderEditor(onSaved = vi.fn()) {
   render(
     shell(
-      <LibraryEditor
-        projectId={P}
-        item={note()}
-        kind="note"
-        onClose={() => {}}
-        onSaved={onSaved}
-      />
+      <LibraryEditor projectId={P} item={note()} kind="note" onClose={() => {}} onSaved={onSaved} />
     )
   )
   return screen.getByRole('textbox', { name: /Text/ }) as HTMLTextAreaElement
@@ -181,9 +175,7 @@ describe('Make a task (N4.4b)', () => {
         />
       )
     )
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Make a task from "send the draft !high"' })
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Make a task from "send the draft !high"' }))
     const dialog = await screen.findByRole('dialog', { name: 'Make a task' })
     expect(within(dialog).queryByRole('radiogroup')).toBeNull()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Make 1 task' }))
