@@ -2455,6 +2455,84 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
     ).toMatchObject({ status: 400, error: 'checked must be true or false' })
   })
 
+  it('dates, assigns and renames a checklist item, keeping its tick (N2.2)', async () => {
+    const sam = await call<{ id: string }>('POST', '/people', { name: 'Sam' })
+    const created = await call<{ id: string }>('POST', '/work-items', {
+      title: 'Party',
+      acceptanceCriteria: ['Book caterer', 'Send invitations']
+    })
+    const id = created.value.id
+    type Item = {
+      acceptanceCriteria: string[]
+      checkedCriteria: string[]
+      checklistDetails: { text: string; dueDate: string | null; assigneeId: string | null }[]
+    }
+    const dated = await call<Item>('POST', `/work-items/${id}/checklist`, {
+      text: 'Book caterer',
+      dueDate: '2099-01-09',
+      assigneeId: sam.value.id,
+      checked: true
+    })
+    expect(dated.value).toMatchObject({
+      checkedCriteria: ['Book caterer'],
+      checklistDetails: [{ text: 'Book caterer', dueDate: '2099-01-09', assigneeId: sam.value.id }]
+    })
+    const renamed = await call<Item>('POST', `/work-items/${id}/checklist`, {
+      text: 'Book caterer',
+      renameTo: 'Confirm caterer'
+    })
+    expect(renamed.value).toMatchObject({
+      acceptanceCriteria: ['Confirm caterer', 'Send invitations'],
+      checkedCriteria: ['Confirm caterer'],
+      checklistDetails: [
+        { text: 'Confirm caterer', dueDate: '2099-01-09', assigneeId: sam.value.id }
+      ]
+    })
+    const listed = await call<Array<{ id: string } & Item>>('GET', '/work-items')
+    expect(listed.value.find((item) => item.id === id)!.checklistDetails).toEqual(
+      renamed.value.checklistDetails
+    )
+    const cleared = await call<Item>('POST', `/work-items/${id}/checklist`, {
+      text: 'Confirm caterer',
+      assigneeId: null
+    })
+    expect(cleared.value.checklistDetails).toEqual([
+      { text: 'Confirm caterer', dueDate: '2099-01-09', assigneeId: null }
+    ])
+    // Replacing the list drops the state of an item whose text is gone.
+    const replaced = await call<Item>('PATCH', `/work-items/${id}`, {
+      acceptanceCriteria: ['Confirm the caterer', 'Send invitations']
+    })
+    expect(replaced.value).toMatchObject({ checkedCriteria: [], checklistDetails: [] })
+    expect(
+      await call('POST', `/work-items/${id}/checklist`, { text: 'Send invitations' })
+    ).toMatchObject({ status: 400, error: 'Send checked, dueDate, assigneeId or renameTo' })
+    expect(
+      await call('POST', `/work-items/${id}/checklist`, {
+        text: 'Send invitations',
+        dueDate: 'Friday'
+      })
+    ).toMatchObject({ status: 400 })
+    expect(
+      await call('POST', `/work-items/${id}/checklist`, {
+        text: 'Send invitations',
+        renameTo: 'Confirm the caterer'
+      })
+    ).toMatchObject({ status: 400 })
+    // A refused part leaves the rest undone: one transaction.
+    expect(
+      await call('POST', `/work-items/${id}/checklist`, {
+        text: 'Send invitations',
+        renameTo: 'Post invitations',
+        assigneeId: 'ghost'
+      })
+    ).toMatchObject({ status: 400 })
+    expect(planning.getWorkItem(id).acceptanceCriteria).toEqual([
+      'Confirm the caterer',
+      'Send invitations'
+    ])
+  })
+
   it('moves a task before or after another, or to the start or end of a status, and lists in that order (D31)', async () => {
     const make = async (title: string, status = 'ready') =>
       (await call<{ id: string }>('POST', '/work-items', { title, status })).value.id

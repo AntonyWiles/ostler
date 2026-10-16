@@ -700,7 +700,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/task-templates',
     description:
-      'List the task templates this project can use (N16): its own and those for every project, by name. A task template is one task, with its subtasks one level deep, saved to make again. Its body holds title, description, checklist (list of text), labels, priority, estimate, assigneeId (a person id), fieldValues (custom field values by field id), startDate and dueDate (days after the day it is used: "+3d", "+2w", or null) and subtasks ([{ title, description, checklist }]). projectId is null for a template every project can use. Comments, activity, attachments, dependencies and agent links never travel.',
+      'List the task templates this project can use (N16): its own and those for every project, by name. A task template is one task, with its subtasks one level deep, saved to make again. Its body holds title, description, checklist (list of text), checklistDetails (items’ due dates and people: [{ text, dueDate, assigneeId }], the date relative like dueDate), labels, priority, estimate, assigneeId (a person id), fieldValues (custom field values by field id), startDate and dueDate (days after the day it is used: "+3d", "+2w", or null) and subtasks ([{ title, description, checklist }]). projectId is null for a template every project can use. Comments, activity, attachments, dependencies and agent links never travel.',
     response:
       '{ ok: true, value: Array<{ id, projectId: string | null, name, body, createdAt, updatedAt }> }'
   },
@@ -1002,10 +1002,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/work-items/:workItemId/checklist',
     description:
-      "Tick or untick one item of a work item's checklist (its acceptance criteria), by its exact text. Only the tick changes: the item's status does not, and agents still receive every item as an acceptance criterion.",
-    request: 'JSON body: { text: string, checked: boolean }.',
+      "Change one item of a work item's checklist (its acceptance criteria), named by its exact text, in one transaction: renameTo renames it and carries its tick, due date and person to the new text; dueDate (YYYY-MM-DD, or null to clear) and assigneeId (a person id from GET /people, or null) set its date and person; checked ticks or unticks it. Send at least one. Fields left out keep their values. The task's status never changes with a tick. A dated item shows on its person's Home (Today, Upcoming) and My work, whoever the task is assigned to; an item with a date and nobody counts on Me's Today, as a task does. The work item's checklistDetails lists the items with a date or person: [{ text, dueDate, assigneeId }]. Items are keyed by their text: two alike are one item, and renaming to another item's text is refused. A PATCH /work-items that replaces acceptanceCriteria drops the tick, date and person of every item whose text is gone; rename with renameTo to keep them. Agents still receive every item as a plain acceptance criterion, without dates or people.",
+    request:
+      'JSON body: { text: string, checked?: boolean, dueDate?: string | null, assigneeId?: string | null, renameTo?: string }.',
     response: '{ ok: true, value: PlanningWorkItem }',
-    exampleBody: { text: 'Checklist is reviewed by the crew', checked: true }
+    exampleBody: {
+      text: 'Checklist is reviewed by the crew',
+      dueDate: '2026-10-23',
+      checked: false
+    }
   },
   {
     method: 'GET',
@@ -2717,8 +2722,42 @@ export class AutomationHttpServer {
         if (this.planning.getWorkItem(id).projectId !== project.id)
           throw new Refusal('Planning work item belongs to another project')
         if (typeof body.text !== 'string') throw new Refusal('text is required')
-        if (typeof body.checked !== 'boolean') throw new Refusal('checked must be true or false')
-        value = this.planning.setChecklistItemChecked(id, body.text, body.checked, AUTOMATION_ACTOR)
+        const { checked, dueDate, assigneeId, renameTo } = body
+        if (checked !== undefined && typeof checked !== 'boolean')
+          throw new Refusal('checked must be true or false')
+        if (renameTo !== undefined && typeof renameTo !== 'string')
+          throw new Refusal('renameTo must be text')
+        if (
+          checked === undefined &&
+          dueDate === undefined &&
+          assigneeId === undefined &&
+          renameTo === undefined
+        )
+          throw new Refusal('Send checked, dueDate, assigneeId or renameTo')
+        const workItemId = id
+        const planning = this.planning
+        // One item, one transaction (N2.2): rename first, so the rest reach the new text.
+        value = planning.runInTransaction(() => {
+          let text = body.text as string
+          let item = planning.getWorkItem(workItemId)
+          if (renameTo !== undefined) {
+            item = planning.renameChecklistItem(workItemId, text, renameTo, AUTOMATION_ACTOR)
+            text = renameTo.trim()
+          }
+          if (dueDate !== undefined || assigneeId !== undefined)
+            item = planning.setChecklistItemDetails(
+              workItemId,
+              text,
+              {
+                ...(dueDate !== undefined ? { dueDate: dueDate as string | null } : {}),
+                ...(assigneeId !== undefined ? { assigneeId: assigneeId as string | null } : {})
+              },
+              AUTOMATION_ACTOR
+            )
+          if (checked !== undefined)
+            item = planning.setChecklistItemChecked(workItemId, text, checked, AUTOMATION_ACTOR)
+          return item
+        })
       } else if (req.method === 'PATCH' && resource === 'columns' && !id) {
         // This API runs only while agents are on (httpServerPorts), so a
         // project with a folder keeps Ready and In review (D34).
