@@ -13,6 +13,7 @@ import { Popover } from './Popover'
 import { cx } from './cx'
 import {
   calendarWeeks,
+  dayOffWords,
   isWeekend,
   itemsOnDay,
   layoutWeek,
@@ -20,6 +21,7 @@ import {
   monthOf,
   shiftPeriod,
   startOfWeek,
+  type CalendarDayOff,
   type CalendarMode,
   type CalendarSegment,
   type CalendarSpan,
@@ -66,6 +68,11 @@ export interface CalendarGridProps<T extends CalendarSpan> {
   renderDayAction?: (date: string, tabbable: boolean) => ReactNode
   /** Rows of items a day shows before "+N more". Default 3 in a month, 12 in a week. */
   maxLanes?: number
+  /**
+   * A day off on a day (N3.2): everyone's is shaded and named, a person's
+   * leave is a quiet note. Shaded apart from weekends, and always in words.
+   */
+  dayOff?: (date: string) => CalendarDayOff | null
   className?: string
 }
 
@@ -107,6 +114,7 @@ export function CalendarGrid<T extends CalendarSpan>({
   onDayActivate,
   renderDayAction,
   maxLanes,
+  dayOff,
   className
 }: CalendarGridProps<T>) {
   const weekStart = useMemo(() => weekStartProp ?? localeWeekStart(), [weekStartProp])
@@ -240,9 +248,12 @@ export function CalendarGrid<T extends CalendarSpan>({
                 const own = segments.filter((segment) => segment.column === column)
                 const more = hidden.get(date) ?? []
                 const total = itemsOnDay(items, date).length
+                const off = dayOff?.(date) ?? null
+                const offWords = dayOffWords(off)
                 const dayLabel = [
                   longDate(date),
                   isToday ? 'today' : null,
+                  offWords.label,
                   total === 1
                     ? t('common:calendarGrid.n1Item')
                     : total > 1
@@ -263,6 +274,7 @@ export function CalendarGrid<T extends CalendarSpan>({
                     className={cx(
                       'ui-calendar__day',
                       isWeekend(date) && 'is-weekend',
+                      off?.name && 'is-day-off',
                       outside && 'is-outside',
                       isToday && 'is-today',
                       dropDate === date && 'is-drop-target'
@@ -291,6 +303,18 @@ export function CalendarGrid<T extends CalendarSpan>({
                         </span>
                       ) : (
                         <span />
+                      )}
+                      {offWords.note && (
+                        <span
+                          className={cx(
+                            'ui-calendar__day-off',
+                            !off?.name && 'ui-calendar__day-off--person'
+                          )}
+                          aria-hidden="true"
+                          title={offWords.note}
+                        >
+                          {offWords.note}
+                        </span>
                       )}
                       {renderDayAction?.(date, focused)}
                     </div>

@@ -1,5 +1,6 @@
 import { isoDaysBetween, isoWeekday, shiftIsoDate } from '@shared/dates'
-import { formatLocale } from '@shared/i18n'
+import { formatLocale, t } from '@shared/i18n'
+import { formatList } from '@shared/format'
 
 /**
  * The calendar's arithmetic (CalendarGrid, P5.4): which days a month or week
@@ -91,6 +92,40 @@ export function shiftPeriod(anchor: string, mode: CalendarMode, step: number): s
   const month = (index % 12) + 1
   const first = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`
   return shiftIsoDate(first, Math.min(d, daysInMonth(first)) - 1)
+}
+
+/**
+ * What a calendar says about a day off (N3.2): everyone's day off by name
+ * (a bank holiday), and the people whose leave covers it. The view decides
+ * both through `@shared/planning/working-days`; the grids only show them.
+ */
+export interface CalendarDayOff {
+  /** Everyone's day off, or null. */
+  name: string | null
+  /** People away that day, by name. */
+  people: string[]
+}
+
+/**
+ * A day off's words: `label` for the day's accessible name ("day off:
+ * Christmas Day, Sam off") and `note`, the short text shown on the day.
+ */
+export function dayOffWords(dayOff: CalendarDayOff | null | undefined): {
+  label: string | null
+  note: string | null
+} {
+  if (!dayOff) return { label: null, note: null }
+  const people =
+    dayOff.people.length === 0
+      ? null
+      : dayOff.people.length === 1
+        ? t('common:daysOff.personOff', { person: dayOff.people[0] })
+        : t('common:daysOff.peopleOff', { people: formatList(dayOff.people) })
+  const named = dayOff.name ? t('common:daysOff.dayOffLabel', { name: dayOff.name }) : null
+  return {
+    label: [named, people].filter(Boolean).join(', ') || null,
+    note: dayOff.name ?? people
+  }
 }
 
 /** Whether a day is a Saturday or Sunday. */

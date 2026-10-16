@@ -40,6 +40,8 @@ import { AgentEventStream } from '../services/agent-events'
 import { RunGuidanceService } from '../services/run-guidance'
 import { PlanningService } from '../services/planning-service'
 import { PeopleService } from '../services/people-service'
+import { DaysOffService } from '../services/days-off-service'
+import { registerDaysOffHandlers } from '../ipc/days-off-handlers'
 import { AIPlanningService } from '../services/ai-planning-service'
 import { ProjectAiSettingsService } from '../services/project-ai-settings'
 import { TaskSplitJobService } from '../services/task-split-job-service'
@@ -162,6 +164,7 @@ let agentEvents!: AgentEventStream
 let runGuidance!: RunGuidanceService
 let planningService!: PlanningService
 let peopleService!: PeopleService
+let daysOffService!: DaysOffService
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
@@ -544,6 +547,14 @@ function osUserName(): string {
 }
 
 /** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
+function notifyDaysOffChanged(): void {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'daysOff',
+    data: null
+  })
+}
+
 function notifyPeopleChanged(): void {
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
@@ -663,6 +674,7 @@ async function stopServices(): Promise<void> {
   automationHttpServer.stop()
   planningService.close()
   peopleService.close()
+  daysOffService.close()
   libraryService.close()
   database.close()
 }
@@ -809,6 +821,11 @@ function registerHandlers(): void {
       })
   })
   registerPeopleHandlers({ peopleService, notifyPeopleChanged })
+  registerDaysOffHandlers({
+    daysOffService,
+    getMainWindow: () => mainWindow,
+    notifyDaysOffChanged
+  })
   registerHomeHandlers({
     homeService,
     briefingService,
@@ -1242,7 +1259,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getProjects: () => configStore.getProjects(),
     getPerson: (id) =>
       peopleService.list({ includeArchived: true }).find((p) => p.id === id) ?? null,
-    getMe: () => peopleService.getMe()
+    getMe: () => peopleService.getMe(),
+    getDaysOff: () => daysOffService.list()
   })
   briefingService = new BriefingService({
     db: planningService.database,
@@ -1383,6 +1401,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getQuietHours: () => configStore.get().notifications
   })
   peopleService = new PeopleService(databasePath)
+  daysOffService = new DaysOffService(databasePath, {
+    personExists: (id) => peopleService.exists(id)
+  })
   // Someone is always Me, so "Assign to me" works from the first run (P8.1
   // asks for a name instead).
   try {
@@ -1771,6 +1792,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       return { areaId: project.areaId ?? null, icon: project.icon ?? null }
     }
   }
+  automationHttpServer.daysOff = { service: daysOffService, notify: notifyDaysOffChanged }
   automationHttpServer.getBriefing = (project, since, until) =>
     briefingService.build({ since, until, projectIds: [project.id] }).projects[0] ?? null
   automationHttpServer.github = githubLinkService

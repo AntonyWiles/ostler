@@ -15,6 +15,7 @@ import { PersonAvatar } from '../../planning/AssigneeField'
 import { Badge, Button, Checkbox, NumberField, TextField, useToast } from '../../../ui'
 import { workloadPath } from '../../../navigation/paths'
 import { SettingsGroup, useSettings } from '../settings-form'
+import { DaysOffGroup } from './DaysOffGroup'
 import { t } from '@shared/i18n'
 
 /**
@@ -166,6 +167,7 @@ export function PeopleSection() {
           </Button>
         </form>
       </SettingsGroup>
+      <DaysOffGroup />
     </>
   )
 }

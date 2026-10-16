@@ -791,6 +791,7 @@
     "current": "this week",
     "hours": "{{hours}} h",
     "hoursOf": "{{hours}} h of {{capacity}} h",
+    "capacityAfterDaysOff": "capacity {{hours}} h of {{capacity}} h: {{daysOff}}",
     "overBy": "over by {{hours}} h",
     "noCapacity": "no capacity set",
     "tasks_one": "{{count}} task",

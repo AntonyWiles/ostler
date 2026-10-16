@@ -100,6 +100,13 @@
     "more_one": "{{count}} more: {{names}}",
     "more_other": "{{count}} more: {{names}}"
   },
+  "daysOff": {
+    "note": "{{name}}: a day off",
+    "notePerson": "{{name}}: a day off for {{person}}",
+    "dayOffLabel": "day off: {{name}}",
+    "personOff": "{{person}} off",
+    "peopleOff": "{{people}} off"
+  },
   "calendarGrid": {
     "more": "+{{moreCount}} more",
     "more2": "{{moreCount}} more on {{longDate}}",

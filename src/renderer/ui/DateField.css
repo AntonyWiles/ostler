@@ -32,6 +32,12 @@
   font-size: var(--text-body-sm);
 }
 
+.ui-date-field__note {
+  margin: var(--space-100) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
 .ui-date-field__relative.is-overdue {
   color: var(--color-danger);
 }

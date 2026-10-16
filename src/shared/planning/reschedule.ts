@@ -1,8 +1,9 @@
 import type { EstimateUnit, PlanningPriority, PlanningWorkItem } from '../nexus-api'
 import { DEFAULT_WORKING_DAYS } from '../nexus-api'
-import { compareIsoDates, isIsoDate, isoDaysBetween, isoWeekday, shiftIsoDate } from '../dates'
+import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate } from '../dates'
 import { shiftTaskDates } from './calendar'
 import { dependencyConflicts } from './timeline'
+import { workingDaysAfter, type DayOffSpan } from './working-days'
 
 /**
  * Reschedule overdue work (N1.3, decision N11): the new dates for a pile of
@@ -64,6 +65,10 @@ export interface RescheduleContext {
   weeklyCapacityHours: number | null
   /** Their working days as ISO weekdays, 1 Monday to 7 Sunday; Monday to Friday when left out. */
   workingDays?: readonly number[]
+  /** Whose tasks they are (null for nobody): their leave is skipped when spreading. */
+  personId?: string | null
+  /** Days off (N3.2): everyone's and the person's are skipped when spreading. */
+  daysOff?: readonly DayOffSpan[]
   /** The person's other open work, by due date (the tasks being moved are left out). */
   dueWork?: readonly RescheduleDueWork[]
   /** Tasks the moved ones wait on, and tasks that wait on them, as they are now. */
@@ -111,27 +116,19 @@ const PRIORITY_RANK: Record<PlanningPriority, number> = {
   low: 3
 }
 
-/** An ISO weekday, 1 Monday to 7 Sunday. */
-function isoWeekdayNumber(date: string): number {
-  const day = isoWeekday(date)
-  return day === 0 ? 7 : day
-}
-
-/** The next `count` working days after `today`. */
+/**
+ * The next `count` working days after `today`, by the one rule
+ * (`working-days.ts`): the person's working days, without everyone's days
+ * off and the person's own.
+ */
 export function nextWorkingDays(
   today: string,
   count: number,
-  workingDays: readonly number[] = DEFAULT_WORKING_DAYS
+  workingDays: readonly number[] = DEFAULT_WORKING_DAYS,
+  daysOff: readonly DayOffSpan[] = [],
+  personId: string | null = null
 ): string[] {
-  const valid = workingDays.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7)
-  const allowed = new Set(valid.length > 0 ? valid : DEFAULT_WORKING_DAYS)
-  const days: string[] = []
-  let date = today
-  while (days.length < count) {
-    date = shiftIsoDate(date, 1)
-    if (allowed.has(isoWeekdayNumber(date))) days.push(date)
-  }
-  return days
+  return workingDaysAfter(today, count, personId, { workingDays, daysOff })
 }
 
 /** What a task weighs on a day: its hours, or one hour when it has no hour estimate. */
@@ -208,7 +205,13 @@ export function planReschedule(
     const count = options.days ?? DEFAULT_SPREAD_DAYS
     if (!Number.isInteger(count) || count < 1 || count > MAX_SPREAD_DAYS)
       throw new Error(`Spread over 1 to ${MAX_SPREAD_DAYS} working days`)
-    days = nextWorkingDays(today, count, context.workingDays)
+    days = nextWorkingDays(
+      today,
+      count,
+      context.workingDays,
+      context.daysOff,
+      context.personId ?? null
+    )
     const spread = spreadDueDates(dated, days, context)
     dueFor = (task) => spread.get(task.id)!
   } else {

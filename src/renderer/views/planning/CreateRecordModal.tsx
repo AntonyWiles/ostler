@@ -304,9 +304,14 @@ export function CreateRecordModal({
                 className="create-task__assignee"
               />
               <div className="dialog-form__row">
-                <TaskStartDateField value={ws.itemStartDate} onChange={ws.setItemStartDate} />
+                <TaskStartDateField
+                  value={ws.itemStartDate}
+                  assigneeId={ws.itemAssigneeId}
+                  onChange={ws.setItemStartDate}
+                />
                 <TaskDueDateField
                   value={ws.itemTargetDate}
+                  assigneeId={ws.itemAssigneeId}
                   startDate={ws.itemStartDate}
                   onChange={ws.setItemTargetDate}
                 />

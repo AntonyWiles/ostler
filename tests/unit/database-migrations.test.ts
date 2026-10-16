@@ -14,6 +14,7 @@ import {
 const EXPECTED_TABLES = [
   'agent_runs',
   'ai_conversations',
+  'days_off',
   'git_events',
   'harness_events',
   'import_batches',
@@ -1105,6 +1106,37 @@ describe('migrateNexusDatabase', () => {
       // Names are unique within a project, whatever their case.
       expect(() => insert.run('y2', 'p1', 'bug', 'bug', '#ef4444', 1)).toThrow()
       insert.run('y3', 'p2', 'Bug', 'bug', '#ef4444', 0)
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds days off to a version 29 database, keeping its people (N3.2)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 29))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO people (id, name, initials, color, is_me, created_at, updated_at) VALUES ('sam', 'Sam', '', '#3b82f6', 0, 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(29)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT name FROM people').all()).toEqual([{ name: 'Sam' }])
+      const insert = db.prepare(
+        'INSERT INTO days_off (id, person_id, first_date, last_date, name, source_file, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, 1)'
+      )
+      insert.run('d1', null, '2026-12-25', '2026-12-25', 'Christmas Day', 'england.ics')
+      insert.run('d2', 'sam', '2026-08-03', '2026-08-14', 'Leave', null)
+      expect(
+        db
+          .prepare('SELECT id FROM days_off WHERE first_date <= ? AND last_date >= ? ORDER BY id')
+          .all('2026-12-31', '2026-08-10')
+      ).toEqual([{ id: 'd1' }, { id: 'd2' }])
     } finally {
       db.close()
     }

@@ -116,6 +116,14 @@
   fill: var(--color-surface-sunken);
 }
 
+/* A day off (N3.2): a weekend's tint with an outline, so it reads apart. */
+.ui-timeline__day-off {
+  fill: var(--color-surface-sunken);
+  stroke: var(--color-border-strong);
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
+}
+
 .ui-timeline__today {
   stroke: var(--color-accent);
   stroke-width: 2;

@@ -33,6 +33,7 @@ import { taskLinks } from './0026-task-links'
 import { descriptionVersions } from './0027-description-versions'
 import { takeTurns } from './0028-take-turns'
 import { taskTypes } from './0029-task-types'
+import { daysOff } from './0030-days-off'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -67,7 +68,8 @@ export const MIGRATIONS: readonly Migration[] = [
   taskLinks,
   descriptionVersions,
   takeTurns,
-  taskTypes
+  taskTypes,
+  daysOff
 ]
 
 /** The schema version this build writes. */

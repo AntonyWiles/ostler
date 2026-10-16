@@ -1,4 +1,10 @@
-import type { PlanningActor, PlanningWorkItem, Person, WatchedProject } from '@shared/nexus-api'
+import type {
+  DayOff,
+  PlanningActor,
+  PlanningWorkItem,
+  Person,
+  WatchedProject
+} from '@shared/nexus-api'
 import { isIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import {
@@ -36,6 +42,8 @@ export interface RescheduleServiceDependencies {
   getProjects(): WatchedProject[]
   getPerson(id: string): Person | null
   getMe(): Person | null
+  /** Days off (N3.2), which spreading skips; none when left out. */
+  getDaysOff?(): readonly DayOff[]
 }
 
 /** What to plan. */
@@ -149,6 +157,8 @@ export class RescheduleService {
       today: request.today,
       weeklyCapacityHours: person?.weeklyCapacityHours ?? null,
       workingDays: person?.workingDays,
+      personId: person?.id ?? null,
+      daysOff: options.mode === 'spread' ? (this.deps.getDaysOff?.() ?? []) : [],
       dueWork,
       related
     })

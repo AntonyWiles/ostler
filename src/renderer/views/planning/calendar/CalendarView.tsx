@@ -12,6 +12,8 @@ import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { shortcut, useShortcuts } from '../../../navigation/shortcuts'
 import { usePeople } from '../../../context/PeopleContext'
+import { useDaysOff } from '../../../context/DaysOffContext'
+import { everyonesDayOffOn, peopleOffOn } from '@shared/planning/working-days'
 import { usePrintMyWeek } from '../../../hooks/usePrintMyWeek'
 import {
   Button,
@@ -33,6 +35,7 @@ import {
   localeWeekStart,
   shiftPeriod,
   startOfWeek,
+  type CalendarDayOff,
   type CalendarItemPlace,
   type CalendarMode,
   Tooltip
@@ -151,6 +154,7 @@ export function CalendarView({
   toolbarEnd?: ReactNode
 }) {
   const people = usePeople()
+  const { daysOff } = useDaysOff()
   const printMyWeek = usePrintMyWeek()
   const filters = useTaskView(ws.projectId, 'calendar', CALENDAR_VIEW_SPEC)
   const settings = filters.options
@@ -206,6 +210,22 @@ export function CalendarView({
       )
     return [...flags, ...tasks]
   }, [ws.milestones, dated])
+
+  // Days off (N3.2), by the one rule: everyone's are named; a person's leave
+  // shows only when that person has tasks in this project.
+  const dayOff = useMemo(() => {
+    const assignees = new Set(
+      ws.workItems.map((item) => item.assigneeId).filter((id): id is string => !!id)
+    )
+    return (date: string): CalendarDayOff | null => {
+      const everyone = everyonesDayOffOn(date, daysOff)
+      const away = peopleOffOn(date, daysOff)
+        .filter((personId) => assignees.has(personId))
+        .map((personId) => people.byId.get(personId)?.name)
+        .filter((name): name is string => !!name)
+      return everyone || away.length > 0 ? { name: everyone?.name ?? null, people: away } : null
+    }
+  }, [daysOff, ws.workItems, people.byId])
 
   // After a keyboard move, focus goes back to the task where it now sits.
   useEffect(() => {
@@ -376,6 +396,7 @@ export function CalendarView({
         today={today}
         onFocusedDateChange={setFocusedDate}
         onOpenDay={openWeekAt}
+        dayOff={dayOff}
       />
     )
   } else if (settings.mode === 'agenda') {
@@ -385,6 +406,7 @@ export function CalendarView({
         focusedDate={focusedDate}
         today={today}
         renderItem={renderAgendaEntry}
+        dayOff={dayOff}
       />
     )
   } else {
@@ -400,6 +422,7 @@ export function CalendarView({
         renderItem={renderEntry}
         canDrag={(entry) => entry.kind === 'task'}
         onDrop={onDrop}
+        dayOff={dayOff}
         onDayActivate={(date) => {
           if (!entries.some((entry) => entry.start <= date && entry.end >= date)) setAdding(date)
         }}

@@ -17,6 +17,11 @@ export interface DateFieldProps extends FieldChromeProps {
   min?: string
   max?: string
   disabled?: boolean
+  /**
+   * A quiet note under the date that never blocks it, such as the day off it
+   * falls on ("Christmas Day: a day off"). Read with the field.
+   */
+  note?: string
   id?: string
   /** Focus leaving or arriving in the date input itself (not the quick-pick button). */
   onFocus?: (event: FocusEvent<HTMLInputElement>) => void
@@ -39,13 +44,20 @@ export function DateField({
   min,
   max,
   disabled,
+  note,
   id,
   onFocus,
   onBlur
 }: DateFieldProps) {
-  const relativeId = `${useId()}-relative`
+  const baseId = useId()
+  const relativeId = `${baseId}-relative`
+  const noteId = `${baseId}-note`
   const relative = value ? relativeDateText(value, { due }) : ''
-  const ids = useFieldIds(id, { hint, error }, relative ? relativeId : undefined)
+  const ids = useFieldIds(
+    id,
+    { hint, error },
+    [relative ? relativeId : null, note ? noteId : null].filter(Boolean).join(' ') || undefined
+  )
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   const days = value ? daysFromToday(value) : null
@@ -102,6 +114,11 @@ export function DateField({
           </span>
         )}
       </div>
+      {note && (
+        <p id={noteId} className="ui-date-field__note">
+          {note}
+        </p>
+      )}
       <Popover
         open={open}
         onClose={() => setOpen(false)}

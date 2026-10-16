@@ -7,12 +7,13 @@ import type {
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
 import { formatIsoDate, isIsoDate, shiftIsoDate } from '@shared/dates'
-import { formatNumber } from '@shared/format'
+import { formatList, formatNumber } from '@shared/format'
 import { dayRange } from '@shared/time/timesheet'
 import {
   UNASSIGNED,
   computeWorkload,
   hoursOver,
+  weekCapacityHours,
   loggedHoursByWeek,
   workloadWeekStart,
   workloadWeeks,
@@ -23,6 +24,7 @@ import { PERF_MARKS } from '@shared/perf-marks'
 import { t } from '@shared/i18n'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
+import { useDaysOff } from '../../context/DaysOffContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useToday } from '../../hooks/useToday'
 import { useRenderedMark } from '../../lib/perf-marks'
@@ -79,6 +81,7 @@ function number(hours: number): string {
 export function WorkloadView() {
   const navigate = useNavigate()
   const people = usePeople()
+  const { daysOff } = useDaysOff()
   const { projects, areas } = useNexus()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
@@ -139,9 +142,10 @@ export function WorkloadView() {
       computeWorkload(tasks ?? [], {
         weeks,
         today,
-        workingDays: (personId) => people.byId.get(personId)?.workingDays
+        workingDays: (personId) => people.byId.get(personId)?.workingDays,
+        daysOff
       }),
-    [tasks, weeks, today, people.byId]
+    [tasks, weeks, today, people.byId, daysOff]
   )
   const loggedRows = useMemo(
     () => loggedHoursByWeek(logged, pastWeeks, Date.now()),
@@ -173,9 +177,16 @@ export function WorkloadView() {
   const shift = (count: number) =>
     setParams({ week: shiftIsoDate(first, count * 7) }, { replace: true })
 
+  /** A person's capacity in a week, less their days off (N3.2); null without one. */
+  const capacityIn = (person: Person | null, week: string) =>
+    week === UNSCHEDULED || !person
+      ? null
+      : weekCapacityHours(person.weeklyCapacityHours, week, person.id, person.workingDays, daysOff)
+
   /** What a cell says, in words: the same text is its accessible name. */
   const summary = (person: Person | null, week: string, cell: WorkloadCell) => {
-    const capacity = person?.weeklyCapacityHours ?? null
+    const weekCapacity = capacityIn(person, week)
+    const capacity = weekCapacity?.hours ?? null
     const lines: SummaryLine[] = []
     const push = (text: string, kind: SummaryLine['kind'] = 'minor') => lines.push({ text, kind })
     const loggedHours = week !== UNSCHEDULED ? loggedRows.get(person?.id ?? UNASSIGNED)?.[week] : 0
@@ -191,6 +202,14 @@ export function WorkloadView() {
       )
       const over = hoursOver(cell.hours, capacity)
       if (over > 0) push(t('views:workload.overBy', { hours: number(over) }), 'over')
+      if (weekCapacity && weekCapacity.daysOff.length > 0 && person?.weeklyCapacityHours != null)
+        push(
+          t('views:workload.capacityAfterDaysOff', {
+            hours: number(capacity),
+            capacity: number(person.weeklyCapacityHours),
+            daysOff: formatList([...new Set(weekCapacity.daysOff.map((day) => day.name))])
+          })
+        )
     }
     if (cell.taskCount > 0) {
       push(
@@ -203,7 +222,7 @@ export function WorkloadView() {
   }
 
   const renderCell = (person: Person | null, week: string, cell: WorkloadCell) => {
-    const capacity = week === UNSCHEDULED ? null : (person?.weeklyCapacityHours ?? null)
+    const capacity = capacityIn(person, week)?.hours ?? null
     const past = week !== UNSCHEDULED && week < currentWeek
     const over = past ? 0 : hoursOver(cell.hours, capacity)
     const lines = summary(person, week, cell)

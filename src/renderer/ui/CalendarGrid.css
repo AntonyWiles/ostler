@@ -89,6 +89,33 @@
   background: var(--color-surface-sunken);
 }
 
+/* A day off (N3.2): striped, not just tinted, so it reads apart from a
+   weekend; its name is on the day and in its accessible name. */
+.ui-calendar__day.is-day-off {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-sunken) 0 var(--space-100),
+    transparent var(--space-100) var(--space-200)
+  );
+}
+
+.ui-calendar__day-off {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 var(--space-100);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-calendar__day-off--person {
+  font-weight: var(--weight-regular);
+  font-style: italic;
+}
+
 .ui-calendar__day.is-drop-target {
   background: var(--color-accent-subtle);
 }

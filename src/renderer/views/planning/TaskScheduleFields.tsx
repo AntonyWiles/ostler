@@ -4,6 +4,7 @@ import { MAX_ESTIMATE } from '@shared/nexus-api'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { DateField, NumberField, type DateFieldProps } from '../../ui'
+import { useDayOffNote } from '../../hooks/useDayOffNote'
 import { t } from '@shared/i18n'
 
 /**
@@ -18,19 +19,24 @@ type SaveFieldProps = Pick<DateFieldProps, 'onFocus' | 'onBlur'> & { saveError?:
 
 export function TaskStartDateField({
   value,
+  assigneeId,
   onChange,
   saveError,
   ...focus
 }: {
   value: string
+  /** Whose days off the date is checked against (N3.2), besides everyone's. */
+  assigneeId?: string | null
   onChange: (value: string) => void
 } & SaveFieldProps) {
+  const note = useDayOffNote(value, assigneeId)
   return (
     <DateField
       label={t('tasks:workItemDrawer.startDate')}
       value={value}
       onChange={onChange}
       due={false}
+      note={note}
       error={saveError}
       {...focus}
     />
@@ -72,6 +78,7 @@ export function TaskShowFromField({
 
 export function TaskDueDateField({
   value,
+  assigneeId,
   startDate,
   done = false,
   onChange,
@@ -80,6 +87,8 @@ export function TaskDueDateField({
   ...focus
 }: {
   value: string
+  /** Whose days off the date is checked against (N3.2), besides everyone's. */
+  assigneeId?: string | null
   /** The start date, to check the due date against. */
   startDate: string
   /** A finished task's due date is not overdue. */
@@ -87,12 +96,14 @@ export function TaskDueDateField({
   onChange: (value: string) => void
   className?: string
 } & SaveFieldProps) {
+  const note = useDayOffNote(value, assigneeId)
   return (
     <DateField
       label={t('tasks:workItemDrawer.dueDate')}
       value={value}
       onChange={onChange}
       due={!done}
+      note={note}
       className={className}
       error={
         saveError ??

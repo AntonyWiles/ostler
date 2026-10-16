@@ -484,6 +484,7 @@ function DrawerBody({
         />
         <TaskStartDateField
           value={ws.editStartDate}
+          assigneeId={ws.editAssigneeId}
           onChange={ws.setEditStartDate}
           saveError={saveErrorOf(ws, 'startDate')}
           onFocus={() => ws.beginEdit('startDate')}
@@ -491,6 +492,7 @@ function DrawerBody({
         />
         <TaskDueDateField
           value={ws.editTargetDate}
+          assigneeId={ws.editAssigneeId}
           startDate={ws.editStartDate}
           done={ws.editStatus === 'done'}
           onChange={ws.setEditTargetDate}

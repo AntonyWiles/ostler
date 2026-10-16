@@ -5,6 +5,7 @@ import {
   countWorkingDays,
   hoursOver,
   loggedHoursByWeek,
+  weekCapacityHours,
   workloadWeeks,
   type WorkloadTaskInput
 } from '../../src/shared/planning/workload'
@@ -179,5 +180,34 @@ describe('loggedHoursByWeek', () => {
     )
     expect(logged.get('ada')).toEqual({ '2026-10-12': 3.5 })
     expect(logged.get(UNASSIGNED)).toEqual({ '2026-10-19': 1 })
+  })
+})
+
+describe('computeWorkload: days off (N3.2)', () => {
+  const daysOff = [
+    { personId: null, firstDate: '2026-10-21', lastDate: '2026-10-21', name: 'Holiday' },
+    { personId: 'ada', firstDate: '2026-10-22', lastDate: '2026-10-23', name: 'Leave' }
+  ]
+
+  it('spreads an estimate only over the assignee’s working days that are not off', () => {
+    // 19 to 27 Oct: Ada works the 19th, 20th, 26th and 27th.
+    const rows = computeWorkload(
+      [task({ startDate: '2026-10-19', targetDate: '2026-10-27', estimate: 8 })],
+      { weeks, today, workingDays: () => undefined, daysOff }
+    )
+    expect(hoursPerWeek(rows)).toEqual([0, 4, 4])
+  })
+
+  it('gives a week with days off less capacity', () => {
+    expect(weekCapacityHours(40, '2026-10-19', 'ada', [1, 2, 3, 4, 5], daysOff)).toEqual({
+      hours: 16,
+      daysOff: [
+        { date: '2026-10-21', name: 'Holiday' },
+        { date: '2026-10-22', name: 'Leave' },
+        { date: '2026-10-23', name: 'Leave' }
+      ]
+    })
+    expect(weekCapacityHours(40, '2026-10-19', 'bob', undefined, daysOff)?.hours).toBe(32)
+    expect(weekCapacityHours(null, '2026-10-19', 'ada', undefined, daysOff)).toBeNull()
   })
 })
