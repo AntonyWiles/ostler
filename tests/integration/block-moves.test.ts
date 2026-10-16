@@ -9,7 +9,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import type { CalendarOccurrence, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 
-const PORT = 18997
+const PORT = 18979
 // 1 March 2027 is a Monday, in the future, so Fill my day starts at 09:00.
 const DAY = '2027-03-01'
 const human = { kind: 'human' as const }
