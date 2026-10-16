@@ -2,6 +2,7 @@ import type { AgentUsageLimits, ProjectAutoDispatchConfig } from './harness-type
 import type { AgentSetupSetting } from '../workspace-setup'
 import type { EstimateUnit } from './people-types'
 import type { ProjectIcon } from '../project-icons'
+import type { ProjectStage } from '../project-stages'
 
 // ─── Project Types ──────────────────────────────────────────────────────────
 
@@ -53,6 +54,12 @@ export interface WatchedProject {
   areaId?: string | null
   /** An icon from the curated set beside the colour (N5.1), or null. Config migration 23 writes null. */
   icon?: ProjectIcon | null
+  /**
+   * Where the project is in its life (N5.3, N38): Home's board of projects.
+   * On hold and Done step out of the daily lists (`isProjectInPlay`); it is
+   * not archiving and not `enabled`. Config migration 28 writes 'active'.
+   */
+  stage?: ProjectStage
 }
 
 /** The longest project conventions text a project may hold (D25). */

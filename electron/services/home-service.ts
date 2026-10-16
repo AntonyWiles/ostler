@@ -15,6 +15,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
+import { isProjectInPlay } from '@shared/project-stages'
 import { UPCOMING_DAYS } from '@shared/nexus-api'
 import { matchesFilter, type TaskFilter } from '@shared/task-filter'
 import { isNewToday } from '@shared/planning/show-from'
@@ -91,6 +92,15 @@ export class HomeService {
   }
 
   /**
+   * The projects Today, Upcoming and My work read (N5.3, N38): enabled, and
+   * Planning or Active. An On hold or Done project's tasks come back the
+   * moment it moves back to Active.
+   */
+  private inPlayProjects(): WatchedProject[] {
+    return this.deps.getProjects().filter(isProjectInPlay)
+  }
+
+  /**
    * Today: overdue, due today, in progress and shown from today, assigned to Me, or to nobody.
    * Upcoming: due in the next seven days and assigned to Me (an unassigned
    * task is not counted as mine there). Done, archived and deleted tasks are
@@ -98,7 +108,7 @@ export class HomeService {
    */
   getMyWork({ today }: { today: string }): MyWork {
     if (!isIsoDate(today)) throw new Error('today must use YYYY-MM-DD')
-    const projects = this.enabledProjects()
+    const projects = this.inPlayProjects()
     if (projects.length === 0)
       return { today: [], todayItems: [], upcoming: [], myDay: [], leftOver: null }
     const { today: todayTasks, upcoming } = this.todayAndUpcoming(projects, today)
@@ -128,7 +138,7 @@ export class HomeService {
    */
   getPlanMyDay({ today }: { today: string }): PlanMyDayCandidates {
     if (!isIsoDate(today)) throw new Error('today must use YYYY-MM-DD')
-    const projects = this.enabledProjects()
+    const projects = this.inPlayProjects()
     const meId = this.deps.getMeId()
     if (projects.length === 0) return { myDay: [], leftOver: null, today: [], highPriority: [] }
     const byId = new Map(projects.map((project) => [project.id, project]))
@@ -228,13 +238,13 @@ export class HomeService {
    */
   getAssignedTasks(query: AssignedTasksQuery): AssignedTask[] {
     if (!isIsoDate(query.today)) throw new Error('today must use YYYY-MM-DD')
-    return queryAssignedTasks(this.deps.db, this.enabledProjects(), query, this.deps.getMeId())
+    return queryAssignedTasks(this.deps.db, this.inPlayProjects(), query, this.deps.getMeId())
   }
 
   /** My work's dated checklist items for one person (N2.2), in one query. */
   getAssignedChecklistItems(query: AssignedChecklistItemsQuery): HomeChecklistItem[] {
     if (!isIsoDate(query.today)) throw new Error('today must use YYYY-MM-DD')
-    const projects = this.enabledProjects().filter(
+    const projects = this.inPlayProjects().filter(
       (project) => !query.projectId || project.id === query.projectId
     )
     return queryChecklistItems(this.deps.db, projects, {

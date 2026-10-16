@@ -5,6 +5,7 @@ import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
 import { reminderMissed } from './planning-reminders'
 import { t } from '@shared/i18n'
+import { isProjectInPlay } from '@shared/project-stages'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 import { agentLimitMessage, limitPeriods, reachedLimit } from '@shared/agent-run-history'
 
@@ -87,7 +88,8 @@ export function blockerSource(
   getProjects: () => WatchedProject[]
 ): InboxSource {
   return () => {
-    const projects = getProjects().filter((project) => project.enabled)
+    // A nudge, so On hold and Done projects stay quiet (N5.3, N38).
+    const projects = getProjects().filter(isProjectInPlay)
     if (projects.length === 0) return []
     const rows = db
       .prepare(

@@ -7,6 +7,7 @@ import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-t
 import type { LanguageSetting } from './locale-types'
 import type { DueReminderMode } from './home-types'
 import type { ProjectArea } from '../project-areas'
+import type { ProjectStageNames } from '../project-stages'
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
 import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
 
@@ -110,6 +111,11 @@ export interface NexusConfig {
      * rest shaded. Config migration 26 writes 09:00 to 17:00.
      */
     workingHours: WorkingHours
+    /**
+     * The board of projects' column names (N5.3, N38), '' for the default in
+     * the interface language. Display only. Config migration 28 writes ''.
+     */
+    projectStageNames: ProjectStageNames
   }
   notifications: {
     enabled: boolean
@@ -335,7 +341,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     // Config migration 14 writes this into every config (P11.1).
     language: 'system',
     // Config migration 26 writes this into every config (N3.4a).
-    workingHours: { start: '09:00', end: '17:00' }
+    workingHours: { start: '09:00', end: '17:00' },
+    // Config migration 28 writes this into every config (N5.3).
+    projectStageNames: { planning: '', active: '', 'on-hold': '', done: '' }
   },
   notifications: {
     enabled: true,
