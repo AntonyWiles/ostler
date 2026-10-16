@@ -46,6 +46,7 @@ import { fieldValueText, hasFieldValue } from '@shared/planning/custom-fields'
 import './PlanningCard.css'
 import { t } from '@shared/i18n'
 import { hiddenReason } from '@shared/planning/show-from'
+import { checklistDateLabel, nextDatedChecklistItem } from '@shared/planning/checklist-details'
 import { formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { formatDateTime, formatList } from '@shared/format'
 
@@ -136,6 +137,8 @@ export function PlanningCard({
   })
   const assignee = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
   const checklistTotal = item.acceptanceCriteria.length
+  // The next dated checklist item, when it comes before the task's own due date (N2.2).
+  const nextItem = nextDatedChecklistItem(item)
   const checklistDone = item.checkedCriteria.length
   // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
   const menuItems = () => taskMenuItems(item, ws, features, timer)
@@ -361,6 +364,14 @@ export function PlanningCard({
               <Icon icon={ListChecks} />
               {checklistDone}/{checklistTotal}
               <VisuallyHidden> {t('tasks:planningCard.checklistItemsDone')}</VisuallyHidden>
+            </span>
+          )}
+          {nextItem && (
+            <span className="task-card__next-item">
+              {t('tasks:planningCard.nextItem', {
+                text: nextItem.text,
+                date: checklistDateLabel(nextItem.dueDate)
+              })}
             </span>
           )}
           {commentCount > 0 && (

@@ -341,3 +341,62 @@ describe('HomeView', () => {
     await waitFor(() => expect(letGoMyDay).toHaveBeenCalledWith(shiftIsoDate(today, -1), ['t9']))
   })
 })
+
+describe('Home checklist items (N2.2)', () => {
+  const today = todayIsoDate()
+  const item = (text: string, dueDate: string, overdue = false) => ({
+    workItemId: 'party',
+    projectId: 'web',
+    projectName: 'Website',
+    projectColor: '#3b82f6',
+    taskTitle: 'Plan the party',
+    text,
+    dueDate,
+    assigneeId: null,
+    overdue
+  })
+
+  it('lists dated items on Today and Upcoming as "item, in task", and ticks one there', async () => {
+    let ticked = false
+    const work = (): MyWork => ({
+      today: [],
+      todayItems: ticked ? [] : [item('Confirm caterer', shiftIsoDate(today, -1), true)],
+      upcoming: [
+        {
+          date: shiftIsoDate(today, 2),
+          tasks: [],
+          items: [item('Send invitations', shiftIsoDate(today, 2))]
+        }
+      ],
+      myDay: [],
+      leftOver: null
+    })
+    const setPlanningChecklistItemChecked = vi.fn(async () => {
+      ticked = true
+      return { ok: true as const, value: {} as never }
+    })
+    installNexusApi({
+      getMyWork: async () => ({ ok: true, value: work() }),
+      getNeedsYou: async () => ({ ok: true, value: [] }),
+      getPlanningLabels: async () => ({ ok: true, value: [] }),
+      setPlanningChecklistItemChecked
+    })
+    renderAt(<HomeView />)
+    const link = await screen.findByRole('link', { name: 'Confirm caterer, in Plan the party' })
+    expect(link).toHaveAttribute('href', '/projects/web/tasks/party')
+    expect(screen.getByText('Overdue by 1 day')).toHaveClass('is-overdue')
+    expect(
+      screen.getByRole('link', { name: 'Send invitations, in Plan the party' })
+    ).toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Done: Confirm caterer, in Plan the party' })
+    )
+    await waitFor(() =>
+      expect(setPlanningChecklistItemChecked).toHaveBeenCalledWith('party', 'Confirm caterer', true)
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'Confirm caterer, in Plan the party' })).toBeNull()
+    )
+  })
+})

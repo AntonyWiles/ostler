@@ -305,6 +305,47 @@
   margin-right: var(--space-100);
 }
 
+/* An item's date and person (N2.2): the button shows on hover and focus, chips when set. */
+.task-checklist__details {
+  opacity: 0;
+}
+
+.task-checklist__row:hover .task-checklist__details,
+.task-checklist__row:focus-within .task-checklist__details,
+.task-checklist__details[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.task-checklist__chips {
+  display: inline-flex;
+  gap: var(--space-050);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.task-checklist__chip {
+  padding: 0 var(--space-150);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.task-checklist__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  padding: var(--space-300);
+  min-width: 16rem;
+}
+
 /* Lists of linked things: dependencies, subtasks, decisions, Library items. */
 
 .task-dependencies {

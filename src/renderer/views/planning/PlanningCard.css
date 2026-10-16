@@ -217,6 +217,15 @@
   color: var(--color-success);
 }
 
+/* The next dated checklist item (N2.2): one line, cut short when long. */
+.task-card__next-item {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Time logged (R2.3): the warning colour once it passes the estimate. */
 .task-card__time.is-over {
   color: var(--color-warning);

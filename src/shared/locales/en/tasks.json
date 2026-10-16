@@ -415,6 +415,7 @@
     "canQueuedNowStarts_other": "Can be queued now; starts once the {{count}} tasks it depends on are done"
   },
   "planningCard": {
+    "nextItem": "Next: {{text}}, {{date}}",
     "actions": "Actions for {{itemTitle}}",
     "select": "Select {{itemTitle}}",
     "open": "Open {{itemTitle}}",
@@ -544,7 +545,16 @@
     "itemNumber": "Checklist item {{number}}",
     "moveUp": "Move item {{number}} up",
     "moveDown": "Move item {{number}} down",
-    "deleteItem": "Delete item {{number}}"
+    "deleteItem": "Delete item {{number}}",
+    "sameAsAnother": "Same as another item: they'll be one item when saved."
+  },
+  "checklistItemDetails": {
+    "open": "Date and person for {{text}}",
+    "openSet": "Date and person for {{text}}: {{details}}",
+    "panel": "Date and person for item {{number}}",
+    "dueDate": "Due date",
+    "person": "Person",
+    "clear": "Clear date and person"
   },
   "taskDependencies": {
     "waits": "Waits on",

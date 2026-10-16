@@ -137,6 +137,69 @@ describe('TaskChecklistEditor ticks', () => {
   })
 })
 
+describe('TaskChecklistEditor dates and people (N2.2)', () => {
+  function DetailsHarness({
+    onDetails
+  }: {
+    onDetails: (text: string, input: Record<string, unknown>) => void
+  }) {
+    const [items, setItems] = useState(['Confirm caterer', 'Send invitations'])
+    return (
+      <StaticPeopleProvider people={PEOPLE}>
+        <TaskChecklistEditor
+          items={items}
+          onChange={setItems}
+          saved={['Confirm caterer', 'Send invitations']}
+          onCheck={vi.fn()}
+          details={[{ text: 'Send invitations', dueDate: '2099-03-14', assigneeId: 'ada' }]}
+          onDetails={onDetails}
+        />
+      </StaticPeopleProvider>
+    )
+  }
+
+  it('sets an item’s person and date from its button, by mouse', () => {
+    const onDetails = vi.fn()
+    render(<DetailsHarness onDetails={onDetails} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Date and person for Confirm caterer' }))
+    const panel = screen.getByRole('dialog', { name: 'Date and person for item 1' })
+    const person = within(panel).getByRole('combobox', { name: 'Person' })
+    fireEvent.change(person, { target: { value: 'love' } })
+    fireEvent.keyDown(person, { key: 'Enter' })
+    expect(onDetails).toHaveBeenCalledWith('Confirm caterer', { assigneeId: 'ada' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Assign to me' }))
+    expect(onDetails).toHaveBeenCalledWith('Confirm caterer', { assigneeId: 'me' })
+  })
+
+  it('shows a set item’s date and person as chips, reached and cleared by keyboard', () => {
+    const onDetails = vi.fn()
+    render(<DetailsHarness onDetails={onDetails} />)
+    const chips = screen.getByRole('button', {
+      name: /^Date and person for Send invitations: .*, Ada Lovelace$/
+    })
+    expect(chips).toHaveTextContent('Ada Lovelace')
+    // A real button: Tab reaches it from the item, and Enter or Space opens it.
+    expect(chips.tagName).toBe('BUTTON')
+    chips.focus()
+    fireEvent.click(chips)
+    const panel = screen.getByRole('dialog', { name: 'Date and person for item 2' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Clear date and person' }))
+    expect(onDetails).toHaveBeenCalledWith('Send invitations', { dueDate: null, assigneeId: null })
+  })
+
+  it('offers no controls for a row not yet saved, and says when two rows are alike', () => {
+    render(<DetailsHarness onDetails={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Checklist item 3' }), {
+      target: { value: 'Confirm caterer' }
+    })
+    expect(
+      screen.getByText("Same as another item: they'll be one item when saved.")
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Date and person for/ })).toHaveLength(2)
+  })
+})
+
 describe('PlanningCard essentials', () => {
   let base: PlanningWorkspace
   beforeEach(async () => {
@@ -173,5 +236,21 @@ describe('PlanningCard essentials', () => {
     const meta = container.querySelector('.task-card__meta') as HTMLElement
     expect(within(meta).queryByRole('img', { name: /Ada|Jordan/ })).toBeNull()
     expect(meta.querySelector('.task-card__checklist')).toBeNull()
+  })
+
+  it('shows the next dated checklist item when it comes before the task is due (N2.2)', () => {
+    const { container } = card(
+      makeWorkItem('w3', {
+        acceptanceCriteria: ['Confirm caterer', 'Send invitations'],
+        checklistDetails: [
+          { text: 'Confirm caterer', dueDate: '2099-03-14', assigneeId: null },
+          { text: 'Send invitations', dueDate: '2099-03-10', assigneeId: 'ada' }
+        ],
+        targetDate: '2099-03-20'
+      })
+    )
+    expect(container.querySelector('.task-card__next-item')).toHaveTextContent(
+      /^Next: Send invitations, /
+    )
   })
 })

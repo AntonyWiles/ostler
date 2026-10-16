@@ -9,6 +9,7 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type {
   AssignedTask,
+  HomeChecklistItem,
   PlanningMilestone,
   PlanningPriority,
   PlanningWorkItemStatus,
@@ -28,6 +29,7 @@ import { ESTIMATE_UNIT_SHORT, TASK_PRIORITIES, taskPriorityLabel } from '@shared
 import { visibleStatuses } from '@shared/board-columns'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { t } from '@shared/i18n'
+import { ChecklistItemRows } from '../home/ChecklistItemRows'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useAllProjectColumns, useStatusLabelFor } from '../../context/ColumnsContext'
@@ -41,6 +43,7 @@ import {
   Checkbox,
   DataTable,
   EmptyState,
+  Section,
   FilterBuilder,
   InlineAlert,
   MenuList,
@@ -201,6 +204,15 @@ export function MyWorkView() {
     [askedKey]
   )
   const tasks = work.value
+  // The person's dated checklist items (N2.2), whoever the task belongs to.
+  const itemsKey = JSON.stringify({ personId: personId ?? '', projectId, today })
+  const items = useHomeFeed<HomeChecklistItem[]>(
+    () =>
+      personId
+        ? window.nexusAPI.getAssignedChecklistItems(JSON.parse(itemsKey))
+        : Promise.resolve({ ok: true, value: [] }),
+    [itemsKey]
+  )
   useRenderedMark(PERF_MARKS.myWorkRendered, tasks !== null, askedKey, {
     count: tasks?.length ?? 0
   })
@@ -737,6 +749,14 @@ export function MyWorkView() {
           <InlineAlert tone="danger">
             {t('views:myWork.couldntLoad', { error: work.error })}
           </InlineAlert>
+        )}
+        {(items.value?.length ?? 0) > 0 && (
+          <Section
+            title={t('views:myWork.checklistItems')}
+            description={t('views:myWork.checklistItemsBody')}
+          >
+            <ChecklistItemRows items={items.value!} onChanged={() => void items.reload()} />
+          </Section>
         )}
         <div className="list-view">
           {toolbar}

@@ -192,6 +192,26 @@ export function savedValueOf(
   }
 }
 
+export interface ChecklistRename {
+  from: string
+  to: string
+}
+
+/**
+ * The one item renamed between two saved checklists (N2.2): the same length,
+ * one place whose text changed to one not elsewhere on the list. Null for any
+ * other change (added, removed, moved, or more than one edited).
+ */
+export function checklistRename(before: string[], after: string[]): ChecklistRename | null {
+  if (before.length !== after.length) return null
+  const changed = before.flatMap((text, index) => (text !== after[index] ? [index] : []))
+  if (changed.length !== 1) return null
+  const from = before[changed[0]!]!
+  const to = after[changed[0]!]!
+  if (before.includes(to) || after.includes(from)) return null
+  return { from, to }
+}
+
 /** The update the main process receives for one field. */
 export function patchFor(field: DrawerField, value: unknown): UpdatePlanningWorkItemInput {
   const fieldId = customFieldId(field)
@@ -324,13 +344,16 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     itemId: string,
     record: boolean,
     ownSession: number,
-    undoRuleRun?: string
+    undoRuleRun?: string,
+    rename?: ChecklistRename | null
   ) => {
     try {
-      const result = await window.nexusAPI.updatePlanningWorkItem(itemId, {
-        ...patchFor(field, value),
-        ...(undoRuleRun ? { undoRuleRun } : {})
-      })
+      const result = rename
+        ? await window.nexusAPI.renamePlanningChecklistItem(itemId, rename.from, rename.to)
+        : await window.nexusAPI.updatePlanningWorkItem(itemId, {
+            ...patchFor(field, value),
+            ...(undoRuleRun ? { undoRuleRun } : {})
+          })
       if (!result.ok) {
         remember(field, { itemId, value, before, record, message: result.error })
         return
@@ -376,13 +399,25 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     undoRuleRun?: string
   ) => {
     const normalized = normalizeSavedValue(field, value)
+    // One checklist item's text edited since the last save: a rename, so its
+    // tick, date and person go with it (N2.2). Anything else replaces the list.
+    const item = latest.current.item
+    const sent = requested.current.has(field)
+      ? requested.current.get(field)
+      : item && item.id === itemId
+        ? savedValueOf(item, field, latest.current.statusOf)
+        : undefined
+    const rename =
+      field === 'acceptanceCriteria' && !undoRuleRun && Array.isArray(sent)
+        ? checklistRename(sent as string[], normalized as string[])
+        : null
     requested.current.set(field, normalized)
     inFlight.current.set(field, (inFlight.current.get(field) ?? 0) + 1)
     jobs.current += 1
     syncStatus()
     const ownSession = session.current
     queue.current = queue.current.then(() =>
-      save(field, normalized, before, itemId, record, ownSession, undoRuleRun)
+      save(field, normalized, before, itemId, record, ownSession, undoRuleRun, rename)
     )
   }
 

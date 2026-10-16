@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import type {
   AIWorkItemImprovement,
+  PlanningChecklistDetailInput,
   PlanningFieldValue,
   PlanningFieldValues,
   PlanningPriority,
@@ -310,6 +311,26 @@ export function useWorkItemDrawer(
     )
   }
 
+  /** Sets a saved checklist item's due date or person (N2.2) straight away, like a tick. */
+  const setChecklistItemDetails = async (
+    criterionText: string,
+    input: PlanningChecklistDetailInput
+  ) => {
+    if (!selectedWorkItemId) return
+    const result = await window.nexusAPI.setPlanningChecklistItemDetails(
+      selectedWorkItemId,
+      criterionText,
+      input
+    )
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    setWorkItems((current) =>
+      current.map((item) => (item.id === result.value.id ? result.value : item))
+    )
+  }
+
   // Each setter shows the value and saves it. Typing (`pause`) waits for the
   // pause; a picker, toggle or finished list edit (`now`) saves at once.
   const setEditTitle = (value: string) => {
@@ -426,6 +447,7 @@ export function useWorkItemDrawer(
     editEstimate: estimateValue,
     setEditEstimate,
     setChecklistItemChecked,
+    setChecklistItemDetails,
     editLabels: labelsValue,
     setEditLabels,
     editCriteria: criteriaValue,

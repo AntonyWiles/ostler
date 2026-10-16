@@ -52,6 +52,7 @@ import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
 import { PlanMyDayDialog } from '../../components/my-day/PlanMyDayDialog'
 import { useAddToMyDay } from '../../hooks/useMyDay'
 import { MyDaySection } from './MyDaySection'
+import { ChecklistItemRows } from './ChecklistItemRows'
 import { listDayName } from './my-day-text'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
@@ -89,8 +90,10 @@ export function HomeView() {
     return result.ok ? { ok: true as const, value: { record: result.value } } : result
   })
   const name = people.me?.name.split(/\s+/)[0]
-  const hasOverdue = work.value?.today.some((task) => task.reason === 'overdue') ?? false
+  const hasOverdueTask = work.value?.today.some((task) => task.reason === 'overdue') ?? false
   const myDay = work.value?.myDay ?? []
+  // Dated checklist items (N2.2); overdue ones count as overdue.
+  const todayItems = work.value?.todayItems ?? []
   const myDayIds = new Set(myDay.map((task) => task.id))
   const planButton = (
     <Button size="sm" icon={Sunrise} onClick={() => setPlanning(true)}>
@@ -219,7 +222,7 @@ export function HomeView() {
               actions={
                 <>
                   {myDay.length === 0 && planButton}
-                  {hasOverdue && (
+                  {hasOverdueTask && (
                     <Button size="sm" icon={CalendarClock} onClick={() => setRescheduling(true)}>
                       {t('views:reschedule.open')}
                     </Button>
@@ -230,14 +233,17 @@ export function HomeView() {
             >
               {work.value === null ? (
                 <Skeleton lines={3} />
-              ) : work.value.today.length === 0 ? (
+              ) : work.value.today.length === 0 && todayItems.length === 0 ? (
                 <p className="nexus-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
               ) : (
-                <TaskRows
-                  tasks={withoutMyDay(work.value.today, myDay)}
-                  myDayIds={myDayIds}
-                  onChanged={() => void work.reload()}
-                />
+                <>
+                  <TaskRows
+                    tasks={withoutMyDay(work.value.today, myDay)}
+                    myDayIds={myDayIds}
+                    onChanged={() => void work.reload()}
+                  />
+                  <ChecklistItemRows items={todayItems} onChanged={() => void work.reload()} />
+                </>
               )}
             </Section>
 
@@ -256,6 +262,11 @@ export function HomeView() {
                     <TaskRows
                       tasks={day.tasks}
                       myDayIds={myDayIds}
+                      onChanged={() => void work.reload()}
+                    />
+                    <ChecklistItemRows
+                      items={day.items ?? []}
+                      showDue={false}
                       onChanged={() => void work.reload()}
                     />
                   </section>

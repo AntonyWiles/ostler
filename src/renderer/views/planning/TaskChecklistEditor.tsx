@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
+import type { PlanningChecklistDetail, PlanningChecklistDetailInput } from '@shared/nexus-api'
 import { Button, Checkbox, IconButton, ProgressBar, TextField } from '../../ui'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from '../../ui/icons'
+import { ChecklistItemDetails } from './ChecklistItemDetails'
 import { t } from '@shared/i18n'
 
 /** "3 of 5 done": the checklist's progress, counted over the saved items. */
@@ -18,6 +20,10 @@ export function checklistProgressText(done: number, total: number): string {
  * the last save is ticked once the task is saved. Typing a row's text saves
  * after a pause (`onChange` with `typed`); adding, moving or deleting a row
  * saves at once (D30).
+ *
+ * A saved item can have a due date and a person (N2.2, `onDetails`), set from
+ * the button beside it and shown as chips. Items are keyed by their text, so
+ * a row typed the same as another says it will be one item.
  */
 export function TaskChecklistEditor({
   items,
@@ -26,7 +32,9 @@ export function TaskChecklistEditor({
   checked = [],
   onCheck,
   onTextFocus,
-  onTextBlur
+  onTextBlur,
+  details = [],
+  onDetails
 }: {
   items: string[]
   /** `typed` is true when the change is a row's text being typed. */
@@ -39,11 +47,17 @@ export function TaskChecklistEditor({
   /** A row's text gained or lost focus: leaving it saves what was typed. */
   onTextFocus?: () => void
   onTextBlur?: () => void
+  /** Saved items' due dates and people (N2.2). */
+  details?: PlanningChecklistDetail[]
+  /** Sets one saved item's date or person; without it, no controls show. */
+  onDetails?: (text: string, input: PlanningChecklistDetailInput) => void
 }) {
   const inputs = useRef<Array<HTMLInputElement | null>>([])
   const focusNext = useRef<number | null>(null)
   const checkedSet = new Set(checked)
   const doneCount = saved.filter((text) => checkedSet.has(text)).length
+  const detailOf = new Map(details.map((detail) => [detail.text, detail]))
+  const trimmed = items.map((entry) => entry.trim())
 
   useEffect(() => {
     if (focusNext.current === null) return
@@ -89,6 +103,9 @@ export function TaskChecklistEditor({
             const text = entry.trim()
             const tickable = onCheck !== undefined && text !== '' && saved.includes(text)
             const isChecked = tickable && checkedSet.has(text)
+            const duplicate = text !== '' && trimmed.indexOf(text) < index
+            const detailed =
+              onDetails !== undefined && text !== '' && !duplicate && saved.includes(text)
             return (
               <li
                 key={index}
@@ -119,6 +136,7 @@ export function TaskChecklistEditor({
                   hideLabel
                   value={entry}
                   placeholder={t('tasks:taskChecklistEditor.somethingCheck')}
+                  hint={duplicate ? t('tasks:taskChecklistEditor.sameAsAnother') : undefined}
                   onFocus={onTextFocus}
                   onBlur={onTextBlur}
                   onChange={(event) =>
@@ -136,6 +154,14 @@ export function TaskChecklistEditor({
                     }
                   }}
                 />
+                {detailed && (
+                  <ChecklistItemDetails
+                    text={text}
+                    number={index + 1}
+                    detail={detailOf.get(text)}
+                    onChange={(input) => onDetails(text, input)}
+                  />
+                )}
                 <IconButton
                   size="sm"
                   icon={ChevronUp}

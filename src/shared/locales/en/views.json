@@ -17,6 +17,12 @@
     "findSomethingWith": "Find something with <kbd/>",
     "findSomethingWith_comment": "<kbd/> is the command palette key, Ctrl+K."
   },
+  "checklistItemRows": {
+    "items": "Checklist items",
+    "itemInTask": "{{text}}, in {{taskTitle}}",
+    "done": "Done: {{text}}, in {{taskTitle}}",
+    "couldntTick": "Couldn't tick “{{text}}”"
+  },
   "homeView": {
     "seeAllMyWork": "See all my work",
     "addProjectBegin": "Add a project to begin",
@@ -812,6 +818,8 @@
     "close": "Close"
   },
   "myWork": {
+    "checklistItems": "Checklist items",
+    "checklistItemsBody": "Dated checklist items for this person, in tasks that are still open.",
     "title": "My work",
     "subtitle": "Every open task assigned to a person, across your projects.",
     "todayOnHome": "Today’s work is on Home.",

@@ -187,3 +187,31 @@ describe('task drawer saves as you go (D30)', () => {
     expect(updatePlanningWorkItem).toHaveBeenLastCalledWith('a', { description: '' })
   })
 })
+
+describe('task drawer checklist renames (N2.2)', () => {
+  it('saves an edit to one item’s text as a rename, and its undo renames back', async () => {
+    const { hook, item, updatePlanningWorkItem } = await workspaceWith()
+    const renamePlanningChecklistItem = vi.fn(async (id: string, _from: string, to: string) => ({
+      ok: true as const,
+      value: { ...item, id, acceptanceCriteria: [to] }
+    }))
+    window.nexusAPI.renamePlanningChecklistItem = renamePlanningChecklistItem
+    act(() => hook.result.current.setEditCriteria(['One more'], true))
+    await waitFor(() => expect(renamePlanningChecklistItem).toHaveBeenCalledTimes(1), {
+      timeout: TYPING_PAUSE_MS + 1000
+    })
+    expect(renamePlanningChecklistItem).toHaveBeenCalledWith('a', 'One', 'One more')
+    act(() => {
+      hook.result.current.undoLastSave()
+    })
+    await waitFor(() => expect(renamePlanningChecklistItem).toHaveBeenCalledTimes(2))
+    expect(renamePlanningChecklistItem).toHaveBeenLastCalledWith('a', 'One more', 'One')
+    // Adding an item replaces the list, as before.
+    act(() => hook.result.current.setEditCriteria(['One', 'Two']))
+    await waitFor(() =>
+      expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', {
+        acceptanceCriteria: ['One', 'Two']
+      })
+    )
+  })
+})

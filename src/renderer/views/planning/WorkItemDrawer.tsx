@@ -565,6 +565,8 @@ function DrawerBody({
           saved={item.acceptanceCriteria}
           checked={item.checkedCriteria}
           onCheck={(text, checked) => void ws.setChecklistItemChecked(text, checked)}
+          details={item.checklistDetails}
+          onDetails={(text, input) => void ws.setChecklistItemDetails(text, input)}
           onTextFocus={() => ws.beginEdit('acceptanceCriteria')}
           onTextBlur={() => ws.endEdit('acceptanceCriteria')}
         />
