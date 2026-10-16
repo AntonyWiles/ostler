@@ -30,7 +30,7 @@ import { resolvedTheme } from '../appearance'
 import { USER_DATA_ARGUMENT } from '../data-dir'
 import { focusWindow } from '../window'
 import { SnipController } from './snip'
-import { captureDisplays, hideForSnip, openSnipOverlays } from './snip-electron'
+import { captureDisplays, hideForSnip, openSnipOverlays, snipImageFromPng } from './snip-electron'
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
@@ -106,6 +106,7 @@ export class DesktopIntegration {
       deliver: (preview) => this.navigate({ kind: 'snip', snip: preview }),
       save: (projectId, workItemId, fileName, png) =>
         this.deps.saveSnip(projectId, workItemId, fileName, png),
+      imageFromPng: snipImageFromPng,
       now: () => new Date(),
       warn: (message) => appLog.warn(message)
     })

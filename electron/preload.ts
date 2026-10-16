@@ -742,6 +742,18 @@ const api: NexusAPI = {
   saveSnipToTask: (projectId, workItemId, snipId) =>
     ipcRenderer.invoke(IPC_CHANNELS.SNIP_SAVE, projectId, workItemId, snipId),
   discardSnip: (snipId) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_DISCARD, snipId),
+  getSnipFullPicture: (snipId) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_GET_FULL_PICTURE, snipId),
+  replaceSnip: (snipId, png) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_REPLACE, snipId, png),
+  getLibraryImage: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_GET_IMAGE, projectId, itemId),
+  saveMarkedUpCopy: (projectId, itemId, workItemId, png) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.LIBRARY_SAVE_MARKED_UP_COPY,
+      projectId,
+      itemId,
+      workItemId,
+      png
+    ),
   reportFirstScreen: () => ipcRenderer.invoke(IPC_CHANNELS.APP_FIRST_SCREEN),
 
   // --- System ---

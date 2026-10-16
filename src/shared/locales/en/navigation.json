@@ -156,6 +156,22 @@
     "dates": "Calendar and Timeline",
     "library": "Library"
   },
+  "markupShortcutsHeading": "Marking up a picture",
+  "markupShortcuts": {
+    "select": "Select, to move and change marks",
+    "arrow": "Arrow",
+    "box": "Box",
+    "highlight": "Highlight",
+    "text": "Text",
+    "blur": "Blur, for anything private",
+    "undo": "Undo",
+    "redo": "Redo",
+    "next-mark": "Move to the next mark",
+    "move": "Move the selected mark",
+    "move-far": "Move the selected mark further",
+    "resize": "Resize the selected mark",
+    "delete": "Delete the selected mark"
+  },
   "shortcuts": {
     "palette": "Command palette and search",
     "new-task": "Quick add, in the current project if there is one",

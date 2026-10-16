@@ -42,6 +42,7 @@ import {
   validateProjectId
 } from './storage-paths'
 import { t } from '@shared/i18n'
+import { isMarkableImage, isPng, markedUpFileName } from '@shared/markup'
 import { readFileText, textSourceFor, type TextSource } from './library-file-text'
 import { OFFICE_MIME, officeKind } from './office-text'
 
@@ -792,6 +793,65 @@ export class LibraryService {
     this.repository.upsertAttachment(projectId, item.id, workItemId, 'human', item.revision)
     this.notifyAttachmentsChanged(projectId, [workItemId])
     return { item, attachments: this.listWorkItemAttachments(projectId, workItemId) }
+  }
+
+  /**
+   * Mark up a copy (N4.2b): a raster image's stored bytes, for the editor's
+   * canvas. Ids only; the path is resolved here.
+   */
+  readImage(projectId: string, itemId: string): { bytes: Uint8Array; mimeType: string } {
+    const item = this.getItem(projectId, itemId)
+    if (!isMarkableImage(item) || !item.file) throw new Error('Only a picture can be marked up')
+    const bytes = fs.readFileSync(this.originalFilePath(projectId, item.id))
+    return { bytes: new Uint8Array(bytes), mimeType: item.file.mimeType }
+  }
+
+  /**
+   * Mark up a copy (N4.2b, N32): stores a marked-up PNG as a new Library
+   * image, "<name> (marked up).png", with the original's AI access, and
+   * attaches it to the task named or, from the Library (`workItemId` null),
+   * to every task the original is attached to. The original item and its
+   * file are never changed. Like a snip, the copy is attached as `human`
+   * even when it is human only: `agentAttachments` still never gives it to
+   * an agent. A task already at the cap is skipped from the Library, and
+   * refused when it is the task named.
+   */
+  async saveMarkedUpCopy(
+    projectId: string,
+    itemId: string,
+    workItemId: string | null,
+    png: Uint8Array
+  ): Promise<LibraryItem> {
+    const original = this.getItem(projectId, itemId)
+    if (!isMarkableImage(original) || !original.file) {
+      throw new Error('Only a picture can be marked up')
+    }
+    if (!(png instanceof Uint8Array) || !isPng(png)) throw new Error('A marked-up copy is a PNG')
+    const targets =
+      workItemId === null
+        ? this.listItemAttachments(projectId, original.id).map((link) => link.workItemId)
+        : [workItemId]
+    for (const target of targets) this.assertWorkItemInProject(projectId, target)
+    const full = (target: string) =>
+      this.repository.countAttachments(target) >= LIBRARY_MAX_TASK_ATTACHMENTS
+    if (workItemId !== null && full(workItemId)) {
+      throw new Error(t('errors:libraryService.workItemCanCarry', { LIBRARY_MAX_TASK_ATTACHMENTS }))
+    }
+    const { item } = await this.importFile(
+      projectId,
+      markedUpFileName(original.file.fileName),
+      png,
+      original.aiAccess
+    )
+    if (item.kind !== 'image') throw new Error('A marked-up copy is a PNG')
+    const attached = targets.filter(
+      (target) => this.repository.hasAttachment(item.id, target) || !full(target)
+    )
+    for (const target of attached) {
+      this.repository.upsertAttachment(projectId, item.id, target, 'human', item.revision)
+    }
+    if (attached.length > 0) this.notifyAttachmentsChanged(projectId, attached)
+    return item
   }
 
   /** Attaches an AI-visible item for a work item's agent. Re-attaching refreshes the revision. */

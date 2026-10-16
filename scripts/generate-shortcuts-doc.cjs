@@ -37,6 +37,11 @@ function loadTable(file = TABLE, stringsFile = STRINGS) {
   }
   return {
     ...table,
+    markupHeading: label('navigation:markupShortcutsHeading'),
+    markupShortcuts: (table.MARKUP_SHORTCUTS ?? []).map((entry) => ({
+      ...entry,
+      label: label(table.markupShortcutLabelKey(entry.id))
+    })),
     shortcutGroups: () =>
       table.shortcutGroups().map((group) => ({
         ...group,
@@ -79,6 +84,14 @@ function renderPage(table) {
     // A list, not a table: the app renders the guide without table support.
     lines.push(`## ${group.label}`, '')
     for (const entry of group.shortcuts) {
+      lines.push(`- ${keysMarkdown(entry.keys)}: ${entry.label}`)
+    }
+    lines.push('')
+  }
+  // Mark up a picture (N4.2b): keys that work only inside its editor.
+  if (table.markupShortcuts && table.markupShortcuts.length > 0) {
+    lines.push(`## ${table.markupHeading}`, '')
+    for (const entry of table.markupShortcuts) {
       lines.push(`- ${keysMarkdown(entry.keys)}: ${entry.label}`)
     }
     lines.push('')

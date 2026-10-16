@@ -153,6 +153,36 @@ export function shortcutGroups(): {
 }
 
 /**
+ * Mark up a picture (N4.2b): the editor's own keys. They work only while the
+ * editor is open and focus is not in one of its fields, so the app-wide
+ * handler above never sees them. Kept here so the editor's buttons, their
+ * tooltips and the user guide read one list. Each label is the key
+ * `navigation:markupShortcuts.<id>`; the tools' ids are the editor's tools.
+ */
+export const MARKUP_SHORTCUTS = [
+  { id: 'select', keys: 'V' },
+  { id: 'arrow', keys: 'A' },
+  { id: 'box', keys: 'R' },
+  { id: 'highlight', keys: 'H' },
+  { id: 'text', keys: 'T' },
+  { id: 'blur', keys: 'B' },
+  { id: 'undo', keys: 'Ctrl+Z' },
+  { id: 'redo', keys: 'Ctrl+Y' },
+  { id: 'next-mark', keys: 'Tab' },
+  { id: 'move', keys: 'Arrow keys' },
+  { id: 'move-far', keys: 'Shift+Arrow keys' },
+  { id: 'resize', keys: 'Alt+Arrow keys' },
+  { id: 'delete', keys: 'Delete' }
+] as const
+
+export type MarkupShortcutId = (typeof MARKUP_SHORTCUTS)[number]['id']
+
+/** The translation key of a mark-up key's label. */
+export function markupShortcutLabelKey(id: string): string {
+  return `navigation:markupShortcuts.${id}`
+}
+
+/**
  * An entry's keys as an Electron accelerator ("Ctrl+K" → "CmdOrCtrl+K"), or
  * null for keys a menu does not show: sequences ("G then H"), ranges
  * ("Ctrl+1–9"), alternatives, and single keys ("?", "J"), which work only

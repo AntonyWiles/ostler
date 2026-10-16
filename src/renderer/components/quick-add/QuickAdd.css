@@ -82,6 +82,14 @@
 }
 
 /* Snip to task (N4.2a): the picture Add attaches, as a thumbnail. */
+/* The snip and its Mark up button (N4.2b). */
+.quick-add__snip-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
 .quick-add__snip {
   align-self: flex-start;
   max-width: 100%;

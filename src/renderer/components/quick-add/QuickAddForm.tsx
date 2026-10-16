@@ -9,7 +9,8 @@ import { TasksFromTextButton } from '../tasks-from-text/TasksFromTextDialog'
 import { taskPath } from '../../navigation/paths'
 import { Button, Checkbox, Chip, Select, TextField, useToast } from '../../ui'
 import { useAddToMyDay } from '../../hooks/useMyDay'
-import { Plus } from '../../ui/icons'
+import { Highlighter, Plus } from '../../ui/icons'
+import { MarkupEditor } from '../markup/MarkupEditor'
 import { TaskTemplateSelect } from '../../task-templates/TaskTemplateSelect'
 import { droppedText, useTaskTemplates } from '../../task-templates/useTaskTemplates'
 import './QuickAdd.css'
@@ -85,9 +86,13 @@ export function QuickAddForm({
   onCreated,
   autoFocus,
   variant = 'inline',
-  snip = null,
+  snip: givenSnip = null,
   onCancel
 }: QuickAddFormProps) {
+  // Mark up (N4.2b) replaces the waiting snip; its preview follows here.
+  const [snip, setSnip] = useState<SnipPreview | null>(givenSnip)
+  const [markingUp, setMarkingUp] = useState(false)
+  useEffect(() => setSnip(givenSnip), [givenSnip])
   const { projects, areas } = useNexus()
   const people = usePeople()
   const features = useFeatures()
@@ -248,11 +253,40 @@ export function QuickAddForm({
   return (
     <form className={`quick-add quick-add--${variant}`} onSubmit={(event) => void submit(event)}>
       {snip && (
-        <img
-          className="quick-add__snip"
-          src={snip.thumbnail}
-          alt={t('tasks:quickAddForm.snipPicture', { width: snip.width, height: snip.height })}
-        />
+        <div className="quick-add__snip-row">
+          <img
+            className="quick-add__snip"
+            src={snip.thumbnail}
+            alt={t('tasks:quickAddForm.snipPicture', { width: snip.width, height: snip.height })}
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Highlighter}
+            disabled={busy}
+            onClick={() => setMarkingUp(true)}
+          >
+            {t('library:markup.markUp')}
+          </Button>
+          <MarkupEditor
+            open={markingUp}
+            title={t('library:markup.snipTitle')}
+            saveLabel={t('library:markup.useThisPicture')}
+            load={async () => {
+              const picture = await window.nexusAPI.getSnipFullPicture(snip.snipId)
+              if (!picture.ok) throw new Error(picture.error)
+              return picture.value
+            }}
+            onSave={async (png) => {
+              const replaced = await window.nexusAPI.replaceSnip(snip.snipId, png)
+              if (!replaced.ok) return t('library:markup.couldntSave', { error: replaced.error })
+              setSnip(replaced.value)
+              setMarkingUp(false)
+              return null
+            }}
+            onClose={() => setMarkingUp(false)}
+          />
+        </div>
       )}
       <div className="quick-add__row">
         <TextField
