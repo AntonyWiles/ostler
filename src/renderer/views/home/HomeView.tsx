@@ -28,7 +28,7 @@ import {
   weeklyReviewPath
 } from '../../navigation/paths'
 import { relativeTimeText } from '../../ui/date-text'
-import { PortfolioView } from '../planning/PortfolioView'
+import { HomeProjects, ProjectsLayoutSwitch, useProjectsLayout } from './HomeProjects'
 import {
   Avatar,
   Badge,
@@ -86,6 +86,7 @@ export function HomeView() {
   const [creatingProject, setCreatingProject] = useState(false)
   const [rescheduling, setRescheduling] = useState(false)
   const [planning, setPlanning] = useState(false)
+  const [projectsLayout, setProjectsLayout] = useProjectsLayout()
   const people = usePeople()
   const today = useToday()
   const printMyWeek = usePrintMyWeek()
@@ -295,9 +296,14 @@ export function HomeView() {
 
           <Section
             title={t('views:homeView.projects')}
-            actions={<Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>}
+            actions={
+              <>
+                <ProjectsLayoutSwitch value={projectsLayout} onChange={setProjectsLayout} />
+                <Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>
+              </>
+            }
           >
-            <PortfolioView projects={projects} areas={areas} />
+            <HomeProjects projects={projects} areas={areas} layout={projectsLayout} />
           </Section>
         </>
       )}

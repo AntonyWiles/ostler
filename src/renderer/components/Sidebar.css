@@ -266,3 +266,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* On hold and Done projects (N5.3): marked quietly, never moved. */
+.project-link.is-resting .project-name {
+  color: var(--color-text-secondary);
+}
+
+.project-stage-mark {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}

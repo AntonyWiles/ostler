@@ -40,6 +40,23 @@ export interface PortfolioProjectSummary {
   reviewSessions: number
   risks: PortfolioRiskFlag[]
   readiness: { pass: number; warning: number; fail: number }
+  /** The open milestone with the soonest date (N5.3), or null when none has one. */
+  nextMilestone: { id: string; name: string; targetDate: string } | null
+}
+
+/** The open (planned or active) milestone with the soonest date, for the board of projects. */
+export function nextMilestone(
+  milestones: PlanningMilestone[]
+): PortfolioProjectSummary['nextMilestone'] {
+  let next: PortfolioProjectSummary['nextMilestone'] = null
+  for (const milestone of milestones) {
+    if (milestone.status !== 'planned' && milestone.status !== 'active') continue
+    if (!milestone.targetDate) continue
+    if (next === null || milestone.targetDate < next.targetDate) {
+      next = { id: milestone.id, name: milestone.name, targetDate: milestone.targetDate }
+    }
+  }
+  return next
 }
 
 export interface PortfolioSummary {
@@ -115,7 +132,8 @@ export function aggregatePortfolio(inputs: PortfolioProjectInput[]): PortfolioSu
       activeSessions: harness?.activeSessions.length ?? 0,
       reviewSessions: harness?.reviewSessions.length ?? 0,
       risks: derivePortfolioRisks(input),
-      readiness
+      readiness,
+      nextMilestone: nextMilestone(input.milestones)
     }
   })
   return {
