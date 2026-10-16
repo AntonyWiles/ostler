@@ -36,6 +36,7 @@ import {
   validateProjectPackage,
   type PackageDate,
   type PackageLibraryItem,
+  type PackageLinkIds,
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
@@ -424,8 +425,9 @@ export class ProjectPackageService {
 
     for (const label of pkg.labels) planning.setLabelColor(projectId, label.name, label.color)
 
+    const decisionIds: string[] = []
     for (const decision of pkg.decisions) {
-      planning.createDecision(projectId, {
+      const created = planning.createDecision(projectId, {
         title: decision.title,
         context: decision.context,
         decision: decision.decision,
@@ -434,6 +436,7 @@ export class ProjectPackageService {
         date: day(decision.date) ?? undefined,
         linkedWorkItemIds: decision.taskRefs.map((ref) => taskIds.get(ref)!)
       })
+      decisionIds.push(created.id)
     }
 
     for (const comment of pkg.comments) {
@@ -564,8 +567,10 @@ export class ProjectPackageService {
 
     // Documents and images are files beside the package: the importer adds them afterwards.
     const libraryRepository = new LibraryRepository(planning.database)
-    for (const item of pkg.library.filter((entry) => PACKAGE_TEXT_KINDS.includes(entry.kind))) {
-      insertLibraryTextItem(libraryRepository, projectId, {
+    const libraryIds: (string | null)[] = pkg.library.map(() => null)
+    for (const [index, item] of pkg.library.entries()) {
+      if (!PACKAGE_TEXT_KINDS.includes(item.kind)) continue
+      const created = insertLibraryTextItem(libraryRepository, projectId, {
         kind: item.kind as 'brief' | 'guide' | 'note' | 'link',
         title: item.title,
         summary: item.summary,
@@ -573,6 +578,32 @@ export class ProjectPackageService {
         url: item.url ?? undefined,
         aiAccess: item.aiAccess ?? undefined,
         tags: item.tags
+      })
+      libraryIds[index] = created.id
+    }
+
+    // Links in texts to the file's own items now point at the new ones (N4.4a).
+    if (pkg.linkIds) {
+      const { linkIds } = pkg
+      const pairs = (old: string[], made: (string | null | undefined)[]) =>
+        new Map(
+          old.flatMap((id, index) => (id && made[index] ? [[id, made[index]!] as const] : []))
+        )
+      planning.rewriteItemLinks(projectId, {
+        fromProjectId: linkIds.projectId,
+        toProjectId: projectId,
+        ids: {
+          task: pairs(
+            linkIds.tasks,
+            pkg.tasks.map((task) => taskIds.get(task.ref))
+          ),
+          milestone: pairs(
+            linkIds.milestones,
+            pkg.milestones.map((milestone) => milestoneIds.get(milestone.ref))
+          ),
+          decision: pairs(linkIds.decisions, decisionIds),
+          library: pairs(linkIds.library, libraryIds)
+        }
       })
     }
     if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
@@ -989,27 +1020,28 @@ export class ProjectPackageService {
           .map((label) => ({ name: label.name, color: label.color }))
       : []
 
+    const decisionRecords = include.decisions
+      ? planning.listDecisions(projectId).sort(byOrder(idsInOrder('planning_decisions')))
+      : []
     const decisions = include.decisions
-      ? planning
-          .listDecisions(projectId)
-          .sort(byOrder(idsInOrder('planning_decisions')))
-          .map((decision) => ({
-            title: decision.title,
-            context: decision.context,
-            decision: decision.decision,
-            alternatives: decision.alternativesConsidered,
-            consequences: decision.consequences,
-            date: day(decision.date),
-            taskRefs: decision.linkedWorkItemIds.flatMap((id) =>
-              taskRefs.has(id) ? [taskRefs.get(id)!] : []
-            )
-          }))
+      ? decisionRecords.map((decision) => ({
+          title: decision.title,
+          context: decision.context,
+          decision: decision.decision,
+          alternatives: decision.alternativesConsidered,
+          consequences: decision.consequences,
+          date: day(decision.date),
+          taskRefs: decision.linkedWorkItemIds.flatMap((id) =>
+            taskRefs.has(id) ? [taskRefs.get(id)!] : []
+          )
+        }))
       : []
 
     // A template carries text items only; a full export also lists its files,
     // which `exportProjectFile` packs into `library/` beside the package.
     const files: ExportedLibraryFile[] = []
     const usedNames = new Set<string>()
+    const libraryItemIds: string[] = []
     const library: PackageLibraryItem[] = include.library
       ? new LibraryRepository(db)
           .listItems(projectId, { includeArchived: false }, null)
@@ -1031,6 +1063,7 @@ export class ProjectPackageService {
               file = `library/${uniqueFileName(item.file!.fileName, usedNames)}`
               files.push({ file, sourcePath })
             }
+            libraryItemIds.push(item.id)
             return [
               {
                 kind: item.kind,
@@ -1049,6 +1082,29 @@ export class ProjectPackageService {
     // The Board's column names and hidden columns (R2.4), when not the standard ones.
     const columns = planning.columns.get(projectId)
     const hasColumns = Object.keys(columns.names).length > 0 || columns.hidden.length > 0
+
+    // The ids links in texts name (N4.4a), only when some text holds a link.
+    const scheme = `${BRAND.urlScheme}://`
+    const linked = [
+      ...tasks.map((task) => task.description),
+      ...comments.map((comment) => comment.body),
+      ...decisions.flatMap((d) => [d.context, d.decision, d.alternatives, d.consequences]),
+      ...library.flatMap((item) => [item.summary, item.body])
+    ].some((text) => text.includes(scheme))
+    const linkIds: PackageLinkIds | null = linked
+      ? {
+          projectId,
+          tasks: items.map((item) => item.id),
+          milestones: include.milestones
+            ? planning
+                .listMilestones(projectId)
+                .sort(byOrder(idsInOrder('planning_milestones')))
+                .map((milestone) => milestone.id)
+            : [],
+          decisions: decisionRecords.map((decision) => decision.id),
+          library: libraryItemIds
+        }
+      : null
 
     const pkg: ProjectPackage = {
       format: PROJECT_PACKAGE_FORMAT,
@@ -1078,7 +1134,8 @@ export class ProjectPackageService {
       ...(taskLinks.length > 0 ? { taskLinks } : {}),
       ...(hasColumns ? { columns } : {}),
       library,
-      ...(taskTemplates.length > 0 ? { taskTemplates } : {})
+      ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
+      ...(linkIds ? { linkIds } : {})
     }
     return { pkg, files }
   }

@@ -1258,3 +1258,78 @@ describe('Task types in the project file and templates (N2.7a)', () => {
     }
   })
 })
+
+describe('links in texts (N4.4a)', () => {
+  const scheme = 'nexus-dashboard'
+  const url = (kind: string, projectId: string, id: string) =>
+    `${scheme}://${kind}/${projectId}/${id}`
+
+  it('points links at the new items when a project file is imported as a new project', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const tasks = planning.listWorkItems(project.id)
+    const hall = tasks.find((task) => task.title === 'Book the hall')!
+    const invites = tasks.find((task) => task.title === 'Send invites')!
+    const milestone = planning.listMilestones(project.id).find((m) => m.name === 'Party day')!
+    const decision = planning.listDecisions(project.id)[0]
+    const note = library.listItems(project.id)[0]
+    const elsewhere = url('task', '5a1d0f3e-0000-4000-8000-000000000009', hall.id)
+    const me = planning.humanActor()
+    planning.updateWorkItem(
+      invites.id,
+      {
+        description: `After [the hall](${url('task', project.id, hall.id)}), see [far](${elsewhere})`
+      },
+      me
+    )
+    planning.addComment(hall.id, `For [day](${url('milestone', project.id, milestone.id)})`, me)
+    planning.updateDecision(decision.id, {
+      consequences: `[note](${url('library', project.id, note.id)})`
+    })
+    library.updateItem(project.id, note.id, {
+      body: `[why](${url('decision', project.id, decision.id)})`
+    })
+
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.linkIds?.projectId).toBe(project.id)
+    expect(validateProjectPackage(JSON.parse(JSON.stringify(file))).ok).toBe(true)
+    // Links travel as written.
+    expect(file.tasks.find((task) => task.title === 'Send invites')!.description).toContain(hall.id)
+
+    const { project: copy } = await service.createProjectFromPackage(file, {}, TODAY)
+    const copyTasks = planning.listWorkItems(copy.id)
+    const newHall = copyTasks.find((task) => task.title === 'Book the hall')!
+    const newInvites = copyTasks.find((task) => task.title === 'Send invites')!
+    const newMilestone = planning.listMilestones(copy.id).find((m) => m.name === 'Party day')!
+    const newDecision = planning.listDecisions(copy.id)[0]
+    const newNote = library.listItems(copy.id)[0]
+
+    expect(newInvites.description).toBe(
+      `After [the hall](${url('task', copy.id, newHall.id)}), see [far](${elsewhere})`
+    )
+    expect(planning.listComments(newHall.id)[0].body).toBe(
+      `For [day](${url('milestone', copy.id, newMilestone.id)})`
+    )
+    expect(newDecision.consequences).toBe(`[note](${url('library', copy.id, newNote.id)})`)
+    expect(library.getItem(copy.id, newNote.id).body).toBe(
+      `[why](${url('decision', copy.id, newDecision.id)})`
+    )
+    // The index follows: each new item knows what links to it; the old ones are untouched.
+    const sources = (kind: 'task' | 'decision', id: string) =>
+      planning.listLinkedFrom(kind, id).map((entry) => entry.sourceId)
+    expect(sources('task', newHall.id)).toEqual([newInvites.id])
+    expect(sources('decision', newDecision.id)).toEqual([newNote.id])
+    expect(sources('task', hall.id)).toEqual([invites.id])
+  })
+
+  it('leaves out the ids when no text holds a link', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.linkIds).toBeUndefined()
+  })
+})

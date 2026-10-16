@@ -90,7 +90,8 @@ import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
-import { LINK_TARGET_KINDS } from '@shared/item-links'
+import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
+import { BRAND } from '@shared/brand'
 import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
@@ -2253,6 +2254,101 @@ export class PlanningService {
         typeof (ref as ItemLinkRef).id === 'string'
     )
     return this.search.links.resolve(clean, this.getProjectIds())
+  }
+
+  /**
+   * Points the links in a new project's texts at its own items (N4.4a): the
+   * project file's import, once every record is written. Only the URLs change,
+   * never the words; the search and link indexes are kept with them.
+   */
+  rewriteItemLinks(projectId: string, maps: ItemLinkIdMaps): void {
+    const scheme = BRAND.urlScheme
+    const like = `%${scheme}://%`
+    const rewrite = (text: string) => rewriteItemLinks(text, scheme, maps)
+    this.db.transaction(() => {
+      const tasks = this.db
+        .prepare(
+          'SELECT id, description FROM planning_work_items WHERE project_id = ? AND description LIKE ?'
+        )
+        .all(projectId, like) as { id: string; description: string }[]
+      for (const task of tasks) {
+        const next = rewrite(task.description)
+        if (next === task.description) continue
+        this.db
+          .prepare('UPDATE planning_work_items SET description = ? WHERE id = ?')
+          .run(next, task.id)
+        this.search.indexEntity('task', task.id)
+      }
+      const comments = this.db
+        .prepare('SELECT id, body FROM planning_comments WHERE project_id = ? AND body LIKE ?')
+        .all(projectId, like) as { id: string; body: string }[]
+      for (const comment of comments) {
+        const next = rewrite(comment.body)
+        if (next === comment.body) continue
+        this.db.prepare('UPDATE planning_comments SET body = ? WHERE id = ?').run(next, comment.id)
+        this.search.indexEntity('comment', comment.id)
+      }
+      const decisions = this.db
+        .prepare(
+          `SELECT id, context, decision, alternatives_considered, consequences
+           FROM planning_decisions WHERE project_id = ?`
+        )
+        .all(projectId) as {
+        id: string
+        context: string
+        decision: string
+        alternatives_considered: string
+        consequences: string
+      }[]
+      for (const row of decisions) {
+        const next = {
+          context: rewrite(row.context),
+          decision: rewrite(row.decision),
+          alternatives: rewrite(row.alternatives_considered),
+          consequences: rewrite(row.consequences)
+        }
+        if (
+          next.context === row.context &&
+          next.decision === row.decision &&
+          next.alternatives === row.alternatives_considered &&
+          next.consequences === row.consequences
+        )
+          continue
+        this.db
+          .prepare(
+            `UPDATE planning_decisions
+             SET context = ?, decision = ?, alternatives_considered = ?, consequences = ?
+             WHERE id = ?`
+          )
+          .run(next.context, next.decision, next.alternatives, next.consequences, row.id)
+        this.search.indexEntity('decision', row.id)
+      }
+      const library = this.db
+        .prepare(
+          'SELECT id, summary, body, revision FROM library_items WHERE project_id = ? AND (summary LIKE ? OR body LIKE ?)'
+        )
+        .all(projectId, like, like) as {
+        id: string
+        summary: string
+        body: string
+        revision: number
+      }[]
+      for (const item of library) {
+        const summary = rewrite(item.summary)
+        const body = rewrite(item.body)
+        if (summary === item.summary && body === item.body) continue
+        this.db
+          .prepare('UPDATE library_items SET summary = ?, body = ? WHERE id = ?')
+          .run(summary, body, item.id)
+        // The item's first revision is the text it was imported with.
+        this.db
+          .prepare(
+            'UPDATE library_item_revisions SET summary = ?, body = ? WHERE item_id = ? AND revision = ?'
+          )
+          .run(summary, body, item.id, item.revision)
+        this.search.links.reindex('library', item.id)
+      }
+    })()
   }
 
   /** A task's earlier descriptions (N2.6), newest first, with their text. */
