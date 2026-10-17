@@ -58,7 +58,9 @@ import {
   type PackageTimeEntry,
   type PackageGithubLink,
   type PackageTaskLink,
-  type ProjectPackage
+  type ProjectPackage,
+  packageDependencyLink,
+  packageDependsOnLinks
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
 import { taskTypeByName } from '@shared/task-types'
@@ -433,7 +435,10 @@ export class ProjectPackageService {
           priority: task.priority,
           labels: task.labels,
           acceptanceCriteria: task.checklist.map((entry) => entry.text),
-          dependencyIds: task.dependsOnRefs.map((ref) => taskIds.get(ref)!),
+          dependencyLinks: task.dependsOnRefs.map((ref) => ({
+            id: taskIds.get(ref)!,
+            ...packageDependencyLink(task, ref)
+          })),
           targetDate: day(task.dueDate),
           startDate: day(task.startDate),
           showFrom: task.showFrom === undefined ? null : day(task.showFrom),
@@ -1606,6 +1611,7 @@ export class ProjectPackageService {
       dependsOnRefs: item.dependencyIds.flatMap((id) =>
         taskRefs.has(id) ? [taskRefs.get(id)!] : []
       ),
+      ...packageDependsOnLinks(item, taskRefs),
       recurrence: recurrence
         ? {
             rule: recurrence.rule,

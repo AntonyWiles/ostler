@@ -1392,3 +1392,78 @@ describe('pins in the project file (N5.2a)', () => {
     expect(checked.ok && checked.value.pins).toEqual([{ kind: 'task', index: 0 }])
   })
 })
+
+describe('Waits-on types and lag in the project file (N7.2a)', () => {
+  const human = { kind: 'human' as const }
+
+  it('carries each link’s type and lag through export, import and a template', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const byTitle = new Map(planning.listWorkItems(project.id).map((item) => [item.title, item]))
+    const hall = byTitle.get('Book the hall')!
+    const invites = byTitle.get('Send invites')!
+    const food = byTitle.get('Plan the food')!
+    planning.updateWorkItem(
+      invites.id,
+      {
+        dependencyLinks: [
+          { id: hall.id, type: 'start-to-start', lagDays: 2 },
+          { id: food.id, type: 'finish-to-finish', lagDays: -1 }
+        ]
+      },
+      human
+    )
+
+    const pkg = service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    expect(validateProjectPackage(pkg).ok).toBe(true)
+    const exported = pkg.tasks.find((task) => task.title === 'Send invites')!
+    expect(exported.dependsOnLinks).toEqual([
+      { ref: exported.dependsOnRefs[0], type: 'start-to-start', lagDays: 2 },
+      { ref: exported.dependsOnRefs[1], type: 'finish-to-finish', lagDays: -1 }
+    ])
+    // A plain link writes nothing extra.
+    expect(pkg.tasks.find((task) => task.title === 'Buy snacks')!.dependsOnLinks).toBeUndefined()
+
+    const { project: copy } = await service.createProjectFromPackage(pkg, {}, TODAY)
+    const copied = new Map(planning.listWorkItems(copy.id).map((item) => [item.title, item]))
+    expect(copied.get('Send invites')!.dependencyLinks).toEqual([
+      { id: copied.get('Book the hall')!.id, type: 'start-to-start', lagDays: 2 },
+      { id: copied.get('Plan the food')!.id, type: 'finish-to-finish', lagDays: -1 }
+    ])
+    expect(copied.get('Buy snacks')!.dependencyLinks).toEqual([
+      { id: copied.get('Buy drinks')!.id, type: 'finish-to-start', lagDays: 0 }
+    ])
+
+    const saved = service.saveProjectAsTemplate(project.id, { name: 'Typed links' })
+    const template = service.getTemplatePackage(saved.id)
+    expect(template.tasks.find((task) => task.title === 'Send invites')!.dependsOnLinks).toEqual(
+      exported.dependsOnLinks
+    )
+  })
+
+  it('reads an old file without types as finish to start, 0 days', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
+    const items = new Map(planning.listWorkItems(project.id).map((item) => [item.title, item]))
+    expect(items.get('Send invites')!.dependencyLinks).toEqual([
+      { id: items.get('Book the hall')!.id, type: 'finish-to-start', lagDays: 0 }
+    ])
+  })
+
+  it('reads an unknown type or a lag out of range as finish to start, 0 days', () => {
+    const result = validateProjectPackage({
+      ...PARTY,
+      tasks: PARTY.tasks.map((task) =>
+        task.ref === 't2'
+          ? {
+              ...task,
+              dependsOnLinks: [
+                { ref: 't1', type: 'start-to-finish', lagDays: 999 },
+                { ref: 't1', type: 'start-to-start', lagDays: 1 }
+              ]
+            }
+          : task
+      )
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.value.tasks[1].dependsOnLinks).toBeUndefined()
+  })
+})

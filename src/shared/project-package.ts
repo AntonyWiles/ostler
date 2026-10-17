@@ -1,4 +1,10 @@
 import { isScore } from './planning/idea-scores'
+import {
+  dependencyLinksOf,
+  isPlainDependencyLink,
+  normalisedDependencyLink,
+  type DependencyLinkSource
+} from './planning/dependency-links'
 import type { Result } from './nexus-api/common-types'
 import {
   CONTACT_LIMITS,
@@ -27,6 +33,7 @@ import {
   MAX_COLUMN_NAME_LENGTH,
   MAX_RESOLUTION_REASON_LENGTH,
   PLANNING_RESOLUTIONS,
+  type PlanningDependencyType,
   type PlanningGoalStatus,
   type PlanningLinkKind,
   type PlanningIterationStatus,
@@ -288,6 +295,12 @@ export interface PackageTask {
   dueDate: PackageDate | null
   estimate: number | null
   dependsOnRefs: string[]
+  /**
+   * The type and lag of each link in `dependsOnRefs` that is not finish to
+   * start with no lag (N7.2a); left out when there are none. A file without
+   * it, or a link it does not list, is finish to start, 0 days.
+   */
+  dependsOnLinks?: PackageDependencyLink[]
   recurrence: PackageRecurrence | null
   /** Custom field values by field ref (R2.2); left out when the task has none. */
   fieldValues?: Record<string, PackageFieldValue>
@@ -999,6 +1012,7 @@ function parseTask(value: unknown, path: string): PackageTask {
       'dueDate',
       'estimate',
       'dependsOnRefs',
+      'dependsOnLinks',
       'recurrence',
       'fieldValues',
       'iterationRef',
@@ -1063,6 +1077,7 @@ function parseTask(value: unknown, path: string): PackageTask {
         )
       )
     ],
+    ...parseDependsOnLinks(input.dependsOnLinks, `${path}.dependsOnLinks`),
     recurrence: parseRecurrence(input.recurrence, `${path}.recurrence`),
     ...parseResolution(input, path),
     ...parseShowFrom(input, path),
@@ -1525,6 +1540,65 @@ function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
     tags: textList(input.tags, `${path}.tags`, 20, 40),
     file: isFile ? file : null
   }
+}
+
+/** One waits-on link's type and lag in a project file (N7.2a). */
+export interface PackageDependencyLink {
+  ref: string
+  type: PlanningDependencyType
+  lagDays: number
+}
+
+/**
+ * A task's `dependsOnLinks`: each names a ref; a type or lag this build does
+ * not know reads as finish to start, 0 days, so a file is never refused over
+ * one. Links that are plain are dropped, and a ref listed twice keeps its first.
+ */
+function parseDependsOnLinks(
+  value: unknown,
+  path: string
+): { dependsOnLinks?: PackageDependencyLink[] } {
+  if (value === undefined || value === null) return {}
+  const links: PackageDependencyLink[] = []
+  const seen = new Set<string>()
+  list(value, path, 100).forEach((entry, index) => {
+    const itemPath = `${path}[${index}]`
+    const item = record(entry, itemPath)
+    fields(item, itemPath, ['ref'], ['type', 'lagDays'])
+    const link = normalisedDependencyLink({
+      id: ref(item.ref, `${itemPath}.ref`),
+      type: item.type,
+      lagDays: item.lagDays
+    })
+    if (seen.has(link.id)) return
+    seen.add(link.id)
+    if (isPlainDependencyLink(link)) return
+    links.push({ ref: link.id, type: link.type, lagDays: link.lagDays })
+  })
+  return links.length > 0 ? { dependsOnLinks: links } : {}
+}
+
+/** The type and lag a file gives the link to `ref`: finish to start, 0 days when it gives none. */
+export function packageDependencyLink(
+  task: Pick<PackageTask, 'dependsOnLinks'>,
+  ref: string
+): Pick<PackageDependencyLink, 'type' | 'lagDays'> {
+  const link = task.dependsOnLinks?.find((entry) => entry.ref === ref)
+  return link ? { type: link.type, lagDays: link.lagDays } : { type: 'finish-to-start', lagDays: 0 }
+}
+
+/** What a file writes for a task's links with a type or lag: nothing when all are plain. */
+export function packageDependsOnLinks(
+  item: DependencyLinkSource,
+  refs: ReadonlyMap<string, string>
+): { dependsOnLinks?: PackageDependencyLink[] } {
+  const links = dependencyLinksOf(item).flatMap((link) => {
+    const ref = refs.get(link.id)
+    return ref && !isPlainDependencyLink(link)
+      ? [{ ref, type: link.type, lagDays: link.lagDays }]
+      : []
+  })
+  return links.length > 0 ? { dependsOnLinks: links } : {}
 }
 
 /**

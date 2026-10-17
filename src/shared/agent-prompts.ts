@@ -169,7 +169,7 @@ GET  /milestones                          list milestones
 POST /milestones                          {name, outcome?, goalId?, targetDate?, successCriteria?}
 PATCH /milestones/:milestoneId            same fields, all optional
 GET  /work-items                          list work items
-POST /work-items                          {title, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, autoQueue?}
+POST /work-items                          {title, description?, status?, priority?, milestoneId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, autoQueue?}
 PATCH /work-items/:workItemId             same fields as POST
 GET  /blockers                            list blockers (each includes its work item)
 POST /blockers                            {workItemId, description, resolutionOptions?}
