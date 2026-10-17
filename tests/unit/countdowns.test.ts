@@ -4,7 +4,11 @@ import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateNexusDatabase
+} from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 import {
   COUNTDOWN_MAX,
@@ -92,7 +96,7 @@ describe('the countdown migration (N5.2b)', () => {
     db.close()
 
     const result = await migrateNexusDatabase(dbPath, options)
-    expect(result.to).toBe(56)
+    expect(result.to).toBe(LATEST_SCHEMA_VERSION)
     const after = new Database(dbPath)
     expect(after.prepare('SELECT countdown FROM pins').all()).toEqual([{ countdown: 0 }])
     after.close()

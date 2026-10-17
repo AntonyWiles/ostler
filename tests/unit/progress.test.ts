@@ -10,7 +10,11 @@ import {
   queryFinishedTasks,
   trackedTime
 } from '../../electron/services/progress-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateNexusDatabase
+} from '../../electron/services/database/migrations'
 import { CONFIG_MIGRATIONS, ConfigStore } from '../../electron/config-store'
 import {
   buildYearInReview,
@@ -59,7 +63,7 @@ describe('progress migrations (N3.6)', () => {
     insert.run('open', 'Next', 'active', 1_700_000_000_500)
     before.close()
     const result = await migrateNexusDatabase(file, options, MIGRATIONS)
-    expect(result).toMatchObject({ from: 47, to: 56 })
+    expect(result).toMatchObject({ from: 47, to: LATEST_SCHEMA_VERSION })
     const db = new Database(file)
     try {
       expect(

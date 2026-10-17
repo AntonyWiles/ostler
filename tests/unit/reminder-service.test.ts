@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
 import { PlanningService } from '../../electron/services/planning-service'
-import { ReminderService } from '../../electron/services/reminder-service'
+import { ReminderService, reminderTaskReader } from '../../electron/services/reminder-service'
 import { inQuietHours } from '../../src/shared/reminder-settings'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -28,10 +28,8 @@ describe('reminders (P5.6)', () => {
     new ReminderService({
       reminders: planning.reminders,
       getProjects: () => projects,
-      getTask: (id) => {
-        const item = planning.getWorkItem(id)
-        return { title: item.title, targetDate: item.targetDate }
-      },
+      // The reader the app wires in (electron/app/services.ts).
+      getTask: reminderTaskReader(planning),
       replanDueReminders: () => planning.replanDueReminders(),
       notify,
       onDelivered: delivered,
@@ -209,5 +207,68 @@ describe('reminders (P5.6)', () => {
   it('refuses a custom reminder in the past', () => {
     const task = planning.createWorkItem('p1', { title: 'Call' }, human)
     expect(() => planning.addReminder(task.id, Date.now() - 1000)).toThrow('in the future')
+  })
+
+  describe('the task a reminder shows', () => {
+    it('reads the title and due date of a live task', () => {
+      const task = planning.createWorkItem(
+        'p1',
+        { title: 'Pay invoice', targetDate: '2026-10-07' },
+        human
+      )
+      expect(reminderTaskReader(planning)(task.id)).toEqual({
+        title: 'Pay invoice',
+        targetDate: '2026-10-07'
+      })
+    })
+
+    it('stays quiet for an archived task, a recycled one and one that is gone', () => {
+      const read = reminderTaskReader(planning)
+      const archived = planning.createWorkItem('p1', { title: 'Archived' }, human)
+      planning.archiveWorkItem(archived.id, human)
+      const recycled = planning.createWorkItem('p1', { title: 'Recycled' }, human)
+      planning.moveWorkItemToBin(recycled.id, human)
+      expect(read(archived.id)).toBeNull()
+      expect(read(recycled.id)).toBeNull()
+      expect(read('no-such-task')).toBeNull()
+    })
+
+    it('shows no notification for a reminder whose task was archived or recycled since it was planned', () => {
+      const archived = planning.createWorkItem(
+        'p1',
+        { title: 'Archived', targetDate: '2026-10-07' },
+        human
+      )
+      const recycled = planning.createWorkItem(
+        'p1',
+        { title: 'Recycled', targetDate: '2026-10-07' },
+        human
+      )
+      const kept = planning.createWorkItem('p1', { title: 'Kept', targetDate: '2026-10-07' }, human)
+      // The task leaves the plan behind the reminder's back: the reader is the last guard.
+      const gone = new Set([archived.id, recycled.id])
+      const live = reminderTaskReader(planning)
+      const reminders = new ReminderService({
+        reminders: planning.reminders,
+        getProjects: () => projects,
+        getTask: (id) => {
+          if (!gone.has(id)) return live(id)
+          if (id === archived.id) planning.archiveWorkItem(id, human)
+          else planning.moveWorkItemToBin(id, human)
+          gone.delete(id)
+          return live(id)
+        },
+        replanDueReminders: () => {},
+        notify,
+        onDelivered: delivered,
+        timeZone: () => zone
+      })
+      reminders.start()
+      vi.advanceTimersByTime(60 * 60 * 1000)
+      expect(notify).toHaveBeenCalledTimes(1)
+      expect(notify.mock.calls[0][2]).toBe('Kept')
+      expect(notify.mock.calls[0][4]).toEqual({ kind: 'task', projectId: 'p1', taskId: kept.id })
+      reminders.stop()
+    })
   })
 })

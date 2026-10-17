@@ -22,7 +22,8 @@ const projectRoot = path.resolve(__dirname, '..')
 const LOCALES = path.join(projectRoot, 'src', 'shared', 'locales')
 const SOURCE_LANGUAGE = 'en'
 const DEFAULT_NAMESPACE = 'common'
-const CODE_ROOTS = ['src', 'electron']
+// scripts/: the user guide's shortcuts page is written from strings (generate-shortcuts-doc.cjs).
+const CODE_ROOTS = ['src', 'electron', 'scripts']
 
 /**
  * Files in src/renderer that may hold raw text, by path relative to

@@ -13,6 +13,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
+import { LATEST_SCHEMA_VERSION } from '../../electron/services/database/migrations'
 import { statusDraftInput } from '../../electron/services/status-update-draft'
 import { ASK_RECORD_TYPES } from '../../electron/services/ask-nexus-sources'
 import { openContactAddress, openExternalUrl } from '../../electron/app/security'
@@ -136,7 +137,7 @@ describe('the contacts migration (N6.5)', () => {
       'role',
       'created_at'
     ])
-    expect(db.pragma('user_version', { simple: true })).toBe(56)
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA_VERSION)
     db.close()
   })
 })

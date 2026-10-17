@@ -143,7 +143,7 @@ import { GithubClient } from '../services/github/github-client'
 import { GithubLinkService } from '../services/github/github-link-service'
 import { registerGithubHandlers } from '../ipc/github-handlers'
 import { BRAND } from '@shared/brand'
-import { ReminderService } from '../services/reminder-service'
+import { ReminderService, reminderTaskReader } from '../services/reminder-service'
 import { queueDueScheduledTasks } from '../services/scheduled-agent-tasks'
 import { WeeklyReviewService } from '../services/weekly-review-service'
 import { WeeklyReviewReminder, weeklyReviewSource } from '../services/weekly-review-reminder'
@@ -1677,16 +1677,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   reminderService = new ReminderService({
     reminders: planningService.reminders,
     getProjects: () => configStore.getProjects(),
-    getTask: (workItemId) => {
-      try {
-        const item = planningService.getWorkItem(workItemId)
-        // An archived or recycled task has nothing to open: its reminder stays quiet.
-        if (item.archivedAt || item.deletedAt) return null
-        return { title: item.title, targetDate: item.targetDate }
-      } catch {
-        return null
-      }
-    },
+    getTask: reminderTaskReader(planningService),
     replanDueReminders: () => planningService.replanDueReminders(),
     runDueRules: () => {
       const projectIds = configStore

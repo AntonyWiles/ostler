@@ -447,7 +447,6 @@
     },
     "paletteGroup": "How much to show",
     "paletteShow": "Show {{level}}",
-    "paletteCurrent": "Showing now",
     "keywords": "level, simple, basic, advanced, more, less, hide, show, everything, essentials, standard",
     "moreAt": "More in {{level}}…",
     "someHidden": "Some fields are hidden at {{level}}. A field that has a value always shows.",

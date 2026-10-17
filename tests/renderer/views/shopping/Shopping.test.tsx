@@ -14,7 +14,7 @@ import { BudgetCard } from '@renderer/costs/BudgetCard'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { ProjectViewProps } from '@renderer/navigation/view-props'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
-import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import { AnnouncerProvider, ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { installNexusApi } from '../../fixtures/nexus-api'
 
 const project = {
@@ -149,9 +149,11 @@ function wrap(element: ReactElement) {
   return render(
     <MemoryRouter initialEntries={['/projects/p1/shopping']}>
       <StaticFeaturesProvider value={{ agents: false, ai: false }}>
-        <ToastProvider>
-          <ConfirmProvider>{element}</ConfirmProvider>
-        </ToastProvider>
+        <AnnouncerProvider>
+          <ToastProvider>
+            <ConfirmProvider>{element}</ConfirmProvider>
+          </ToastProvider>
+        </AnnouncerProvider>
       </StaticFeaturesProvider>
     </MemoryRouter>
   )
@@ -213,7 +215,7 @@ describe('the Shopping list (N6.3b)', () => {
     })
   })
 
-  it('moves an item within its group with Alt+Up and Alt+Down', async () => {
+  it('moves an item within its group with Alt+Up and Alt+Down, and says so', async () => {
     wrap(<ShoppingView {...viewProps} />)
     const jonesList = await screen.findByRole('list', { name: 'Jones Hardware' })
     const brackets = within(jonesList).getAllByRole('listitem')[1]
@@ -223,6 +225,10 @@ describe('the Shopping list (N6.3b)', () => {
         'Brackets',
         'Wall plugs'
       ])
+    )
+    // Focus stays on the row, so the move is said in the live region.
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer]')?.textContent?.trim()).toBe('Moved Brackets')
     )
     const moved = within(screen.getByRole('list', { name: 'Jones Hardware' })).getAllByRole(
       'listitem'

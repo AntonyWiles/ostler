@@ -29,6 +29,7 @@ import {
   InlineAlert,
   Select,
   TextField,
+  useAnnounce,
   useToast
 } from '../../ui'
 import {
@@ -85,6 +86,7 @@ function draftQuantity(text: string): number | null {
  */
 export function ShoppingView({ project, ws }: ProjectViewProps) {
   const { toast, toastUndo } = useToast()
+  const announce = useAnnounce()
   const { items, error, reload } = useShopping(project.id)
   const { summary, reload: reloadSummary } = useMoneySummary(project.id)
   const { contacts } = useContacts()
@@ -170,7 +172,10 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
       item,
       step < 0 ? { beforeId: neighbour.id } : { afterId: neighbour.id }
     )
-    if (placed) focusRow(item.id)
+    if (!placed) return
+    focusRow(item.id)
+    // Focus stays on the row, so a screen reader would hear nothing of the move.
+    announce(t('projects:shopping.moved', { name: item.name }))
   }
 
   const remove = async (item: ShoppingItem) => {
@@ -265,7 +270,10 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
     setDragging(null)
     if (!id || id === target.id) return
     const item = items.find((entry) => entry.id === id)
-    if (item) void update(item, { beforeId: target.id })
+    if (!item) return
+    void update(item, { beforeId: target.id }).then((placed) => {
+      if (placed) announce(t('projects:shopping.moved', { name: item.name }))
+    })
   }
 
   const editRow = (item: ShoppingItem) =>
