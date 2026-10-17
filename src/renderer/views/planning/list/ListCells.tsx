@@ -45,6 +45,7 @@ import { AssigneeField, PersonAvatar } from '../AssigneeField'
 import { TaskLabelsField } from '../TaskLabelsField'
 import { cardDue } from '../card-due'
 import { CustomFieldInput } from '../CustomFieldInput'
+import { AiValueMark } from '../AiFieldMark'
 import type { ListColumnId, ListColumnKey } from './list-settings'
 import { t } from '@shared/i18n'
 import { taskIdLabel, taskKey } from '@shared/task-key'
@@ -353,6 +354,10 @@ export function fieldListColumns(
       const display = (row: ListTreeRow) => {
         const value = row.item.fieldValues?.[field.id]
         if (value === undefined) return null
+        // A value Nexus AI filled (N8.4) carries its sparkle and says so.
+        const mark = (
+          <AiValueMark fill={row.item.fieldFills?.[field.id]} item={row.item} focusable={false} />
+        )
         if (field.type === 'choice' || field.type === 'choices') {
           const ids = Array.isArray(value) ? value : [String(value)]
           const options = field.options.filter((option) => ids.includes(option.id))
@@ -364,6 +369,7 @@ export function fieldListColumns(
                 </Chip>
               ))}
               {options.length > 2 && <span className="list-cell__more">+{options.length - 2}</span>}
+              {mark}
             </span>
           )
         }
@@ -375,6 +381,7 @@ export function fieldListColumns(
         ) : (
           <span className="list-cell__text" title={text}>
             {text}
+            {mark}
           </span>
         )
       }

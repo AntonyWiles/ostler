@@ -57,6 +57,7 @@ import { personalGoals } from './0050-personal-goals'
 import { shoppingList } from './0051-shopping-list'
 import { dependencyTypes } from './0052-dependency-types'
 import { baselines } from './0053-baselines'
+import { aiFields } from './0054-ai-fields'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -115,7 +116,8 @@ export const MIGRATIONS: readonly Migration[] = [
   personalGoals,
   shoppingList,
   dependencyTypes,
-  baselines
+  baselines,
+  aiFields
 ]
 
 /** The schema version this build writes. */

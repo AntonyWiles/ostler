@@ -19,6 +19,7 @@ import type {
   PlanningFieldValue,
   PlanningFieldValues,
   PlanningFieldValuesInput,
+  PlanningFieldFills,
   TaskTemplateBody,
   PinKind
 } from '@shared/nexus-api'
@@ -394,7 +395,8 @@ export class ProjectPackageService {
           options: field.options.map((option) => ({
             name: option.name,
             ...(option.color ? { color: option.color } : {})
-          }))
+          })),
+          ...(field.aiInstruction ? { aiInstruction: field.aiInstruction } : {})
         })
       fieldIds.set(field.ref, created)
       for (const option of field.options) {
@@ -461,6 +463,13 @@ export class ProjectPackageService {
         { number: withTimeEntries ? task.number : null }
       )
       taskIds.set(task.ref, item.id)
+      // Values Nexus AI filled (N8.4) stay marked as its, with the text they came from.
+      const aiFills: PlanningFieldFills = {}
+      for (const [fieldRef, fill] of Object.entries(task.aiFills ?? {})) {
+        const field = fieldIds.get(fieldRef)
+        if (field) aiFills[field.id] = { filledBy: 'nexus-ai', sourceHash: fill.sourceHash }
+      }
+      if (Object.keys(aiFills).length > 0) planning.markFieldFills(item.id, aiFills)
       for (const entry of task.checklist) {
         if (entry.checked) planning.setChecklistItemChecked(item.id, entry.text, true, actor)
         // An item's date and person (N2.2); a person left out of the file is dropped.
@@ -1119,7 +1128,8 @@ export class ProjectPackageService {
           const optionRef = `o${optionIndex + 1}`
           optionRefs.set(option.id, optionRef)
           return { ref: optionRef, name: option.name, color: option.color || null }
-        })
+        }),
+        ...(field.aiInstruction ? { aiInstruction: field.aiInstruction } : {})
       }
     })
     const fieldDefs = new Map(planning.listFields(projectId).map((field) => [field.id, field]))
@@ -1179,7 +1189,20 @@ export class ProjectPackageService {
       const roundSourceRef =
         !template && item.roundSourceId ? taskRefs.get(item.roundSourceId) : undefined
       const withRound = roundSourceRef ? { ...withType, roundSourceRef } : withType
-      return fieldValues ? { ...withRound, fieldValues } : withRound
+      // Which of those values Nexus AI filled (N8.4), with the text they came from.
+      const aiFills: NonNullable<PackageTask['aiFills']> = {}
+      for (const [fieldId, fill] of Object.entries(item.fieldFills ?? {})) {
+        const ref = fieldRefs.get(fieldId)
+        if (
+          ref &&
+          fieldValues?.[ref] !== undefined &&
+          fill.filledBy === 'nexus-ai' &&
+          fill.sourceHash
+        )
+          aiFills[ref] = { sourceHash: fill.sourceHash }
+      }
+      const withValues = fieldValues ? { ...withRound, fieldValues } : withRound
+      return Object.keys(aiFills).length > 0 ? { ...withValues, aiFills } : withValues
     })
 
     const comments = include.comments

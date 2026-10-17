@@ -1320,6 +1320,44 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('adds AI field instructions and who filled each value, the person by default (N8.4)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 53))
+    const before = new Database(dbPath)
+    before.exec(`
+      INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at)
+        VALUES ('t1', 'p1', 'Paint', 'ready', 'medium', 'human', 1, 1);
+      INSERT INTO planning_fields (id, project_id, name, type, options, position, created_at)
+        VALUES ('f1', 'p1', 'Room', 'text', '[]', 0, 1);
+      INSERT INTO planning_field_values (project_id, work_item_id, field_id, text_value)
+        VALUES ('p1', 't1', 'f1', 'Hall');
+    `)
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(53)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT ai_instruction, ai_auto_fill FROM planning_fields').get()).toEqual({
+        ai_instruction: null,
+        ai_auto_fill: 0
+      })
+      expect(db.prepare('SELECT filled_by, source_hash FROM planning_field_values').get()).toEqual({
+        filled_by: 'person',
+        source_hash: null
+      })
+      const instruct = db.prepare("UPDATE planning_fields SET ai_instruction = ? WHERE id = 'f1'")
+      instruct.run('Which room is this for?')
+      expect(() => instruct.run('x'.repeat(501))).toThrow()
+      expect(() => instruct.run('  ')).toThrow()
+      expect(() =>
+        db.prepare("UPDATE planning_field_values SET filled_by = 'agent'").run()
+      ).toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

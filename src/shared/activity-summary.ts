@@ -361,6 +361,10 @@ function changeSummary(
         quoted: quoted(String(round.name ?? ''))
       })
     }
+    case 'aiFilled': {
+      const filled = (to ?? {}) as { name?: unknown }
+      return t('tasks:activitySummary.aiFilled', { who, name: String(filled.name ?? '') })
+    }
     case 'linked':
     case 'unlinked': {
       const link = (to ?? from ?? {}) as { role?: unknown; title?: unknown }

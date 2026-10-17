@@ -46,3 +46,10 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Fill with AI (N8.4): the switch, the instruction and what is sent. */
+.project-fields__ai {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}

@@ -1744,7 +1744,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/fields',
     description:
-      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }]. A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key.",
+      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }], and aiInstruction (N8.4): an AI field's instruction for Nexus AI, or null for an ordinary field (only text and choice fields have one). A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key. Who filled each value is in the task's fieldFills, by field id: { filledBy: \"person\" | \"nexus-ai\", sourceHash } (sourceHash is a hash of the task's title, description and checklist that Nexus AI filled the value from, null for the person's). A value written through this API is the person's. Filling with Nexus AI is in the app only, never in this API.",
     response: '{ ok: true, value: PlanningFieldDefinition[] }'
   },
   {
@@ -1753,7 +1753,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       "Add a custom field (at most 20 per project, 50 options per field, names up to 80 characters and unique in the project). A field's type cannot change after it is made.",
     request:
-      'JSON body: { name: string, type: "text" | "number" | "date" | "choice" | "choices" | "checkbox", options?: [{ name, color? }] }',
+      'JSON body: { name: string, type: "text" | "number" | "date" | "choice" | "choices" | "checkbox", options?: [{ name, color? }], aiInstruction?: string | null (text and choice only, up to 500 characters) }',
     response: '{ ok: true, value: PlanningFieldDefinition }',
     exampleBody: {
       name: 'Size',
@@ -1765,8 +1765,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/fields/:fieldId',
     description:
-      'Rename a field, or change its options. options is the whole new list in order: keep an option by sending its id (renaming it never touches values); an option left out is removed and comes off every task.',
-    request: 'JSON body: { name?: string, options?: [{ id?, name, color? }] }',
+      'Rename a field, change its options, or give it an AI instruction (aiInstruction; null or "" makes it an ordinary field again, and its values stay). options is the whole new list in order: keep an option by sending its id (renaming it never touches values); an option left out is removed and comes off every task.',
+    request:
+      'JSON body: { name?: string, options?: [{ id?, name, color? }], aiInstruction?: string | null }',
     response: '{ ok: true, value: PlanningFieldDefinition }',
     exampleBody: { name: 'T-shirt size' }
   },

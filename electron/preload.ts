@@ -471,6 +471,12 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_FIELD, projectId, fieldId),
   restorePlanningField: (projectId, deletion) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_FIELD, projectId, deletion),
+  suggestAiFieldValue: (projectId, workItemId, fieldId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SUGGEST_AI_FIELD_VALUE, projectId, workItemId, fieldId),
+  applyAiFieldFills: (projectId, fieldId, fills, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.APPLY_AI_FIELD_FILLS, projectId, fieldId, fills, options),
+  restoreAiFieldFills: (projectId, undo) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_AI_FIELD_FILLS, projectId, undo),
   getTaskTimeEntries: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_TIME_ENTRIES, projectId, workItemId),
   getTimeTotals: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TIME_TOTALS, projectId),

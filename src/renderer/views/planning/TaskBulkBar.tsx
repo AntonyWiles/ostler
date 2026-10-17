@@ -2,7 +2,9 @@ import { useRef, useState } from 'react'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, DateField, Popover, Select, TextField, Toolbar, useToast } from '../../ui'
-import { Ban, Bot, CalendarDays, Lightbulb, Tag, Trash2, Undo2, X } from '../../ui/icons'
+import { Ban, Bot, CalendarDays, Lightbulb, Square, Tag, Trash2, Undo2, X } from '../../ui/icons'
+import { isAiField } from '@shared/planning/ai-fields'
+import { useAiFieldFill } from '../../hooks/planning/useAiFieldFill'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { useFeatures } from '../../navigation/features'
 import { usePeople } from '../../context/PeopleContext'
@@ -46,6 +48,14 @@ export function TaskBulkBar({
   const closable = selected.filter((item) => canCloseAsWontDo(item, ws.projectedStatus(item)))
 
   const finish = () => onClear()
+
+  // Fill with AI (N8.4): an AI field on every selected task, one at a time, with Stop.
+  const aiFields = features.ai ? ws.fields.filter(isAiField) : []
+  const aiFill = useAiFieldFill({
+    projectId: ws.projectId,
+    taskTypes: ws.taskTypes,
+    reload: ws.loadPlanning
+  })
 
   const moveTo = async (status: PlanningWorkItemStatus) => {
     const movable = selected.filter((item) => !item.linkedHarnessTaskId)
@@ -257,6 +267,35 @@ export function TaskBulkBar({
           </Button>
         </div>
       </Popover>
+      {aiFields.length > 0 &&
+        (aiFill.progress ? (
+          <span className="task-bulk-bar__ai-progress" role="status">
+            {t('tasks:aiFields.fillingProgress', {
+              name: aiFill.progress.fieldName,
+              done: aiFill.progress.done,
+              total: aiFill.progress.total
+            })}
+            <Button size="sm" variant="secondary" icon={Square} onClick={aiFill.stop}>
+              {t('tasks:aiFields.stop')}
+            </Button>
+          </span>
+        ) : (
+          <Select
+            label={t('tasks:aiFields.fillWithAi')}
+            hideLabel
+            size="sm"
+            value=""
+            disabled={ws.busy}
+            onChange={(event) => {
+              const field = aiFields.find((candidate) => candidate.id === event.target.value)
+              if (field) void aiFill.fill(field, selected)
+            }}
+            options={[
+              { value: '', label: t('tasks:aiFields.fillWithAi'), disabled: true },
+              ...aiFields.map((field) => ({ value: field.id, label: field.name }))
+            ]}
+          />
+        ))}
       {features.agents && queueable.length > 0 && (
         <Button
           size="sm"

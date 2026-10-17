@@ -4,6 +4,8 @@ import type {
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   PlanningFieldDeletion,
+  PlanningFieldFiller,
+  PlanningFieldFills,
   PlanningFieldOption,
   PlanningFieldOptionInput,
   PlanningFieldType,
@@ -20,6 +22,7 @@ import {
   PLANNING_FIELD_TYPES
 } from '@shared/nexus-api'
 import { hasOptions, normalizeFieldValue } from '@shared/planning/custom-fields'
+import { normalizeAiInstruction } from '@shared/planning/ai-fields'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
@@ -32,6 +35,7 @@ interface FieldRow {
   options: string
   position: number
   created_at: number
+  ai_instruction: string | null
 }
 
 interface ValueRow {
@@ -40,6 +44,21 @@ interface ValueRow {
   text_value: string | null
   number_value: number | null
 }
+
+interface FillRow {
+  work_item_id: string
+  field_id: string
+  filled_by: PlanningFieldFiller
+  source_hash: string | null
+}
+
+/** Who fills a write's values (N8.4): the person, unless it saves Nexus AI's suggestion. */
+export interface FieldFiller {
+  filledBy: PlanningFieldFiller
+  sourceHash: string | null
+}
+
+const PERSON: FieldFiller = { filledBy: 'person', sourceHash: null }
 
 /**
  * Custom fields (R2.2, D32): a project's field definitions and its tasks'
@@ -98,7 +117,8 @@ export class PlanningFields {
       type,
       options: hasOptions(type) ? this.options(name, input.options ?? [], []) : [],
       position: existing.length,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      aiInstruction: normalizeAiInstruction(type, input.aiInstruction)
     }
     this.insert(field)
     return field
@@ -125,11 +145,17 @@ export class PlanningFields {
       input.options === undefined
         ? current.options
         : this.options(name, input.options, current.options)
-    const field = { ...current, name, options }
+    const aiInstruction =
+      input.aiInstruction === undefined
+        ? (current.aiInstruction ?? null)
+        : normalizeAiInstruction(current.type, input.aiInstruction)
+    const field = { ...current, name, options, aiInstruction }
     this.db.transaction(() => {
       this.db
-        .prepare('UPDATE planning_fields SET name = ?, options = ? WHERE id = ?')
-        .run(field.name, JSON.stringify(field.options), field.id)
+        .prepare(
+          'UPDATE planning_fields SET name = ?, options = ?, ai_instruction = ? WHERE id = ?'
+        )
+        .run(field.name, JSON.stringify(field.options), field.aiInstruction, field.id)
       const kept = new Set(options.map((option) => option.id))
       const removed = current.options.filter((option) => !kept.has(option.id))
       const drop = this.db.prepare(
@@ -183,7 +209,8 @@ export class PlanningFields {
       ...field,
       name: this.fieldName(field.name, existing, null),
       options: hasOptions(field.type) ? this.options(field.name, field.options, field.options) : [],
-      position: Math.min(Math.max(0, Math.floor(field.position)), existing.length)
+      position: Math.min(Math.max(0, Math.floor(field.position)), existing.length),
+      aiInstruction: normalizeAiInstruction(field.type, field.aiInstruction)
     }
     const live = this.db.prepare(
       'SELECT 1 FROM planning_work_items WHERE id = ? AND project_id = ?'
@@ -208,8 +235,8 @@ export class PlanningFields {
   private insert(field: PlanningFieldDefinition): void {
     this.db
       .prepare(
-        `INSERT INTO planning_fields (id, project_id, name, type, options, position, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO planning_fields (id, project_id, name, type, options, position, created_at, ai_instruction)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         field.id,
@@ -218,7 +245,8 @@ export class PlanningFields {
         field.type,
         JSON.stringify(field.options),
         field.position,
-        field.createdAt
+        field.createdAt,
+        field.aiInstruction ?? null
       )
   }
 
@@ -309,6 +337,30 @@ export class PlanningFields {
     return collect(rows, fields).get(workItemId) ?? {}
   }
 
+  /** Who filled every value in a project (N8.4), in one query: task id → fills. */
+  fillsForProject(projectId: string): Map<string, PlanningFieldFills> {
+    return collectFills(
+      this.db
+        .prepare(
+          'SELECT DISTINCT work_item_id, field_id, filled_by, source_hash FROM planning_field_values WHERE project_id = ?'
+        )
+        .all(projectId) as FillRow[]
+    )
+  }
+
+  /** Who filled one task's values. */
+  fillsForWorkItem(workItemId: string): PlanningFieldFills {
+    return (
+      collectFills(
+        this.db
+          .prepare(
+            'SELECT DISTINCT work_item_id, field_id, filled_by, source_hash FROM planning_field_values WHERE work_item_id = ?'
+          )
+          .all(workItemId) as FillRow[]
+      ).get(workItemId) ?? {}
+    )
+  }
+
   /**
    * Checks values a write sends (by field id) and returns them in stored form,
    * with `null` for a value to clear. Refuses an unknown field, or a value the
@@ -331,11 +383,16 @@ export class PlanningFields {
     return result
   }
 
-  /** Writes checked values (from `validate`) for one task. */
+  /**
+   * Writes checked values (from `validate`) for one task. Every write is the
+   * person's, so editing a value Nexus AI filled makes it theirs (N8.4);
+   * only saving Nexus AI's suggestion passes `filler`.
+   */
   write(
     projectId: string,
     workItemId: string,
-    values: Map<string, PlanningFieldValue | null>
+    values: Map<string, PlanningFieldValue | null>,
+    filler: FieldFiller = PERSON
   ): void {
     if (values.size === 0) return
     const fields = new Map(this.list(projectId).map((field) => [field.id, field]))
@@ -346,32 +403,48 @@ export class PlanningFields {
       const field = fields.get(fieldId)
       if (!field) continue
       clear.run(workItemId, fieldId)
-      if (value !== null) this.writeValue(projectId, workItemId, field, value)
+      if (value !== null) this.writeValue(projectId, workItemId, field, value, filler)
     }
+  }
+
+  /**
+   * Marks values already written as filled by someone else (N8.4): a project
+   * file or template bringing Nexus AI's values with who filled them, or an
+   * undo putting a mark back. Values with no row are left alone.
+   */
+  markFilled(workItemId: string, fills: PlanningFieldFills): void {
+    const mark = this.db.prepare(
+      'UPDATE planning_field_values SET filled_by = ?, source_hash = ? WHERE work_item_id = ? AND field_id = ?'
+    )
+    for (const [fieldId, fill] of Object.entries(fills))
+      mark.run(fill.filledBy, fill.sourceHash, workItemId, fieldId)
   }
 
   private writeValue(
     projectId: string,
     workItemId: string,
     field: PlanningFieldDefinition,
-    value: PlanningFieldValue
+    value: PlanningFieldValue,
+    filler: FieldFiller = PERSON
   ): void {
     const insert = this.db.prepare(
-      `INSERT INTO planning_field_values (project_id, work_item_id, field_id, text_value, number_value)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO planning_field_values (project_id, work_item_id, field_id, text_value, number_value, filled_by, source_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
+    const run = (text: string | null, number: number | null) =>
+      insert.run(projectId, workItemId, field.id, text, number, filler.filledBy, filler.sourceHash)
     switch (field.type) {
       case 'number':
-        insert.run(projectId, workItemId, field.id, null, Number(value))
+        run(null, Number(value))
         break
       case 'checkbox':
-        insert.run(projectId, workItemId, field.id, null, 1)
+        run(null, 1)
         break
       case 'choices':
-        for (const id of value as string[]) insert.run(projectId, workItemId, field.id, id, null)
+        for (const id of value as string[]) run(id, null)
         break
       default:
-        insert.run(projectId, workItemId, field.id, String(value), null)
+        run(String(value), null)
     }
   }
 
@@ -403,8 +476,19 @@ function toDefinition(row: FieldRow): PlanningFieldDefinition {
     type: row.type,
     options,
     position: row.position,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    aiInstruction: row.ai_instruction ?? null
   }
+}
+
+function collectFills(rows: FillRow[]): Map<string, PlanningFieldFills> {
+  const byTask = new Map<string, PlanningFieldFills>()
+  for (const row of rows) {
+    let fills = byTask.get(row.work_item_id)
+    if (!fills) byTask.set(row.work_item_id, (fills = {}))
+    fills[row.field_id] = { filledBy: row.filled_by, sourceHash: row.source_hash ?? null }
+  }
+  return byTask
 }
 
 /** Value rows as task id → values, read by each field's type. */

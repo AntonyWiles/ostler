@@ -55,6 +55,7 @@ import {
   MAX_FIELD_OPTION_LENGTH,
   MAX_FIELD_OPTIONS,
   MAX_FIELD_TEXT_LENGTH,
+  MAX_AI_INSTRUCTION_LENGTH,
   MAX_PROJECT_FIELDS,
   PLANNING_FIELD_TYPES,
   type PlanningFieldType
@@ -268,6 +269,8 @@ export interface PackageField {
   name: string
   type: PlanningFieldType
   options: { ref: string; name: string; color: string | null }[]
+  /** An AI field's instruction (N8.4), Text and Choice only; left out for an ordinary field. */
+  aiInstruction?: string
 }
 
 export type PackageFieldValue = string | number | boolean | string[]
@@ -305,6 +308,12 @@ export interface PackageTask {
   recurrence: PackageRecurrence | null
   /** Custom field values by field ref (R2.2); left out when the task has none. */
   fieldValues?: Record<string, PackageFieldValue>
+  /**
+   * The values Nexus AI filled (N8.4), by field ref, with the hash of the
+   * task text each was filled from; left out when none. The rest are the
+   * person's.
+   */
+  aiFills?: Record<string, { sourceHash: string }>
   /** The iteration it is in (R6.1); left out when none. */
   iterationRef?: string
   /** Its task type (N2.7a), by ref; left out when none. */
@@ -1045,6 +1054,7 @@ function parseTask(value: unknown, path: string): PackageTask {
       'dependsOnLinks',
       'recurrence',
       'fieldValues',
+      'aiFills',
       'iterationRef',
       'typeRef',
       'resolution',
@@ -1129,8 +1139,25 @@ function parseTask(value: unknown, path: string): PackageTask {
             input.fieldValues,
             `${path}.fieldValues`
           ) as PackageTask['fieldValues']
-        })
+        }),
+    ...parseAiFills(input.aiFills, `${path}.aiFills`)
   }
+}
+
+/** A task's `aiFills` (N8.4): by field ref, each with an 8-digit hex hash. */
+function parseAiFills(value: unknown, path: string): Pick<PackageTask, 'aiFills'> {
+  if (value === undefined || value === null) return {}
+  const input = record(value, path)
+  const fills: NonNullable<PackageTask['aiFills']> = {}
+  for (const [fieldRef, entry] of Object.entries(input)) {
+    const entryPath = `${path}.${fieldRef}`
+    const fill = record(entry, entryPath)
+    fields(fill, entryPath, ['sourceHash'], [])
+    if (typeof fill.sourceHash !== 'string' || !/^[0-9a-f]{8}$/.test(fill.sourceHash))
+      fail(t('data:projectPackage.fieldValueWrong', { path: entryPath, describe: describe(entry) }))
+    fills[ref(fieldRef, entryPath)] = { sourceHash: fill.sourceHash }
+  }
+  return Object.keys(fills).length > 0 ? { aiFills: fills } : {}
 }
 
 const ITERATION_STATUSES: PlanningIterationStatus[] = ['planned', 'active', 'finished']
@@ -1298,8 +1325,14 @@ function parseColumns(value: unknown): PackageColumns {
 
 function parseField(value: unknown, path: string): PackageField {
   const input = record(value, path)
-  fields(input, path, ['ref', 'name', 'type'], ['options'])
+  fields(input, path, ['ref', 'name', 'type'], ['options', 'aiInstruction'])
   const type = oneOf(input.type, [...PLANNING_FIELD_TYPES], `${path}.type`, 'text')
+  const aiInstruction =
+    input.aiInstruction === undefined || input.aiInstruction === null
+      ? ''
+      : text(input.aiInstruction, `${path}.aiInstruction`, MAX_AI_INSTRUCTION_LENGTH, false)
+  if (aiInstruction && type !== 'text' && type !== 'choice')
+    fail(t('data:projectPackage.aiInstructionOnlyTextChoice', { path }))
   const options = list(input.options, `${path}.options`, MAX_FIELD_OPTIONS).map((entry, i) => {
     const optionPath = `${path}.options[${i}]`
     const option = record(entry, optionPath)
@@ -1317,7 +1350,8 @@ function parseField(value: unknown, path: string): PackageField {
     ref: ref(input.ref, `${path}.ref`),
     name: text(input.name, `${path}.name`, MAX_FIELD_NAME_LENGTH, true),
     type,
-    options
+    options,
+    ...(aiInstruction.trim() ? { aiInstruction: aiInstruction.trim() } : {})
   }
 }
 

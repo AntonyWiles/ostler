@@ -793,3 +793,20 @@ button.task-library-list__open:hover .task-library-list__title {
   color: var(--color-text-muted);
   font-size: var(--text-body-sm);
 }
+
+/* Under an AI field (N8.4): who filled it, and Fill with AI. */
+.task-custom-fields__ai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-200);
+  margin-top: var(--space-100);
+}
+
+.task-custom-fields__ai-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-050);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}

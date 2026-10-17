@@ -1,4 +1,4 @@
-import type { FocusEvent } from 'react'
+import type { FocusEvent, ReactNode } from 'react'
 import {
   MAX_FIELD_TEXT_LENGTH,
   type PlanningFieldDefinition,
@@ -6,6 +6,8 @@ import {
   type PlanningWorkItem
 } from '@shared/nexus-api'
 import { Checkbox, DateField, NumberField, Select, TextField } from '../../ui'
+import { isAiField } from '@shared/planning/ai-fields'
+import { AiFieldSparkle } from './AiFieldMark'
 import './CustomFieldInput.css'
 import { t } from '@shared/i18n'
 
@@ -44,11 +46,21 @@ export function CustomFieldInput({
   onFocus,
   onBlur
 }: CustomFieldInputProps) {
+  // An AI field (N8.4) shows its sparkle beside its name.
+  const named: ReactNode =
+    isAiField(field) && !hideLabel ? (
+      <>
+        {label}
+        <AiFieldSparkle field={field} />
+      </>
+    ) : (
+      label
+    )
   switch (field.type) {
     case 'text':
       return (
         <TextField
-          label={label}
+          label={named}
           hideLabel={hideLabel}
           value={typeof value === 'string' ? value : ''}
           maxLength={MAX_FIELD_TEXT_LENGTH}
@@ -99,7 +111,7 @@ export function CustomFieldInput({
     case 'choice':
       return (
         <Select
-          label={label}
+          label={named}
           hideLabel={hideLabel}
           value={typeof value === 'string' ? value : ''}
           error={error}

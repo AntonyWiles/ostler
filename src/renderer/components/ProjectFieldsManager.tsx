@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  MAX_AI_INSTRUCTION_LENGTH,
   MAX_FIELD_NAME_LENGTH,
   MAX_FIELD_OPTION_LENGTH,
   MAX_FIELD_OPTIONS,
@@ -11,7 +12,10 @@ import {
 } from '@shared/nexus-api'
 import { PROJECT_COLORS, paletteColorFor } from '@shared/project-colors'
 import { fieldTypeLabel, hasOptions } from '@shared/planning/custom-fields'
-import { Button, IconButton, Select, TextField, useToast } from '../ui'
+import { canHaveAiInstruction } from '@shared/planning/ai-fields'
+import { Button, Checkbox, IconButton, Select, TextArea, TextField, useToast } from '../ui'
+import { useFeatures } from '../navigation/features'
+import { AiFieldSparkle } from '../views/planning/AiFieldMark'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from '../ui/icons'
 import { projectColorName } from './ProjectColorPicker'
 import './ProjectLabelsManager.css'
@@ -113,7 +117,10 @@ export function ProjectFieldsManager({
               </li>
             ) : (
               <li key={field.id} className="project-labels__row">
-                <span className="project-labels__name">{field.name}</span>
+                <span className="project-labels__name">
+                  {field.name}
+                  <AiFieldSparkle field={field} />
+                </span>
                 <span className="project-labels__count">
                   {hasOptions(field.type)
                     ? t('tasks:customFields.typeWithOptions', {
@@ -161,7 +168,8 @@ export function ProjectFieldsManager({
               const result = await window.nexusAPI.createPlanningField(projectId, {
                 name: input.name ?? '',
                 type: input.type ?? 'text',
-                options: input.options
+                options: input.options,
+                ...(input.aiInstruction ? { aiInstruction: input.aiInstruction } : {})
               })
               if (!result.ok) return onError(result.error)
               await saved()
@@ -194,6 +202,8 @@ interface FieldEditorInput {
   name?: string
   type?: PlanningFieldType
   options?: PlanningFieldOptionInput[]
+  /** Left out while Nexus AI is off, so an instruction is kept as it is. */
+  aiInstruction?: string | null
 }
 
 /** Adds a field (no `field`) or edits one: its name and, for choice fields, its options. */
@@ -213,6 +223,11 @@ function FieldEditor({
   )
   const [busy, setBusy] = useState(false)
   const choice = hasOptions(type)
+  const features = useFeatures()
+  // Fill with AI (N8.4): Text and Choice fields, offered while Nexus AI is set up.
+  const aiOffered = features.ai && canHaveAiInstruction(type)
+  const [aiOn, setAiOn] = useState(Boolean(field?.aiInstruction))
+  const [instruction, setInstruction] = useState(field?.aiInstruction ?? '')
 
   const setOption = (index: number, change: Partial<PlanningFieldOptionInput>) =>
     setOptions((list) =>
@@ -241,7 +256,10 @@ function FieldEditor({
       await onSave({
         name: name.trim(),
         type: field ? undefined : type,
-        options: choice ? kept : undefined
+        options: choice ? kept : undefined,
+        ...(aiOffered
+          ? { aiInstruction: aiOn && instruction.trim() ? instruction.trim() : null }
+          : {})
       })
     } finally {
       setBusy(false)
@@ -372,6 +390,32 @@ function FieldEditor({
             </p>
           )}
         </fieldset>
+      )}
+      {aiOffered && (
+        <div className="project-fields__ai">
+          <Checkbox
+            label={t('tasks:aiFields.fillWithAi')}
+            hint={t('tasks:aiFields.fillWithAiHint')}
+            checked={aiOn}
+            onChange={(event) => setAiOn(event.target.checked)}
+          />
+          {aiOn && (
+            <>
+              <TextArea
+                label={t('tasks:aiFields.instruction')}
+                hint={t('tasks:aiFields.instructionHelp')}
+                value={instruction}
+                maxLength={MAX_AI_INSTRUCTION_LENGTH}
+                rows={2}
+                onChange={(event) => setInstruction(event.target.value)}
+              />
+              {type === 'choice' && (
+                <p className="nexus-project-settings-muted">{t('tasks:aiFields.choiceNote')}</p>
+              )}
+              <p className="nexus-project-settings-muted">{t('tasks:aiFields.whatIsSent')}</p>
+            </>
+          )}
+        </div>
       )}
       <div className="project-labels__editor-actions">
         <Button size="sm" variant="secondary" onClick={onCancel}>

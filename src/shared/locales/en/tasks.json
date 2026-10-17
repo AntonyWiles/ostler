@@ -1308,7 +1308,8 @@
     "addedTaskIteration": "{{who}} put the task in iteration {{quoted}}",
     "movedTaskIteration": "{{who}} moved the task from iteration {{quoted}} to {{quoted2}}",
     "setType": "{{who}} made the task a {{quoted}}",
-    "clearedType": "{{who}} cleared the task's type"
+    "clearedType": "{{who}} cleared the task's type",
+    "aiFilled": "{{who}} filled {{name}}"
   },
   "health": {
     "track": "On track",
@@ -2414,5 +2415,35 @@
     "isDeleted": "This task is in the recycle bin.",
     "isMissing": "This task is not in {{brand}} any more.",
     "projectRemoved": "This task's project was removed from {{brand}}."
+  },
+  "aiFields": {
+    "fillWithAi": "Fill with AI",
+    "fillWithAiHint": "{{aiName}} fills this field from each task’s title, description and checklist, when you ask it to.",
+    "instruction": "Instruction for {{aiName}}",
+    "instructionHelp": "Say what to put in the field, as you would to a person. For example: “Which room is this for?”, “Summarise the task in one line”, “Who is the supplier?”",
+    "choiceNote": "The answer must be one of this field’s options. Any other answer is left empty.",
+    "whatIsSent": "Each request sends the field’s name, this instruction and its options, and the task’s title, description and checklist. Nothing else.",
+    "aiField": "AI field",
+    "filledByAi": "Filled by {{aiName}}",
+    "mayBeOutOfDate": "May be out of date",
+    "fillAgain": "Fill again",
+    "fillingProgress": "Filling {{name}}: {{done}} of {{total}}",
+    "stop": "Stop",
+    "filled": "{{aiName}} filled {{name}}",
+    "filledMany_one": "{{aiName}} filled {{name}} on {{count}} task",
+    "filledMany_other": "{{aiName}} filled {{name}} on {{count}} tasks",
+    "stopped": "Stopped. What was filled is kept.",
+    "notAnOption": "{{aiName}}’s answer wasn’t one of the options, so {{name}} is left empty.",
+    "notAnOptionMany_one": "{{count}} answer wasn’t one of the options and was left empty.",
+    "notAnOptionMany_other": "{{count}} answers weren’t one of the options and were left empty.",
+    "noAnswer": "{{aiName}} had no answer for {{name}}.",
+    "couldNotFill": "Couldn’t fill {{name}}",
+    "replaceTitle_one": "Replace {{count}} value you entered?",
+    "replaceTitle_other": "Replace {{count}} values you entered?",
+    "replaceBody": "{{aiName}} will fill {{name}} on these tasks too. Keep yours to fill only the empty ones and those {{aiName}} filled before.",
+    "replace": "Replace",
+    "keepMine": "Keep mine",
+    "tooMany": "Select up to {{max}} tasks to fill with AI.",
+    "nothingToFill": "Nothing to fill: every selected task has a value you entered."
   }
 }

@@ -125,9 +125,13 @@ import {
   type TriageSuggestion
 } from '@shared/triage-suggestions'
 import {
+  buildAiFieldFillUserPrompt,
   buildTriageSuggestionUserPrompt,
+  NEXUS_AI_FIELD_FILL_SYSTEM_PROMPT,
   NEXUS_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT
 } from '@shared/nexus-ai-prompts'
+import type { AiFieldSuggestion, PlanningFieldDefinition } from '@shared/nexus-api'
+import { aiFieldRequest, aiFieldSourceHash, readAiFieldAnswer } from '@shared/planning/ai-fields'
 
 /** A model's plain-text answer, without a code fence around it. */
 function plainAnswer(response: string): string {
@@ -823,6 +827,52 @@ export class AIPlanningService {
       return readTriageSuggestion(parsed, input.workItemId, input.labels, input.candidates)
     } catch {
       throw unusableAnswer(t('errors:triageSuggestions.unusable'))
+    }
+  }
+
+  /**
+   * AI fields (N8.4): Nexus AI's answer for one task's AI field. Sends only
+   * the field's name, instruction and options and the task's title,
+   * description and checklist (`aiFieldRequest`), read after the gate.
+   * Writes nothing: this service has no way to save a value, and the
+   * person's Fill with AI saves the suggestion through the planning service.
+   */
+  async suggestAiFieldValue(
+    projectId: string,
+    buildInput: () => {
+      field: PlanningFieldDefinition
+      item: Pick<PlanningWorkItem, 'id' | 'title' | 'description' | 'acceptanceCriteria'>
+    }
+  ): Promise<AiFieldSuggestion> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    const { field, item } = buildInput()
+    const request = aiFieldRequest(field, item)
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_FIELD_FILL_SYSTEM_PROMPT },
+        { role: 'user', content: buildAiFieldFillUserPrompt(request) }
+      ],
+      { model, maxTokens: Math.max(config.ai.maxTokens || 0, 512), temperature: 0.1, stream: true }
+    )) {
+      response += chunk
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(extractJsonObject(response))
+    } catch {
+      throw unusableAnswer(t('errors:aiFields.unusable'))
+    }
+    if (!parsed || typeof parsed !== 'object' || !('answer' in parsed))
+      throw unusableAnswer(t('errors:aiFields.unusable'))
+    const { value, note } = readAiFieldAnswer(field, (parsed as { answer: unknown }).answer)
+    return {
+      workItemId: item.id,
+      fieldId: field.id,
+      value,
+      note,
+      sourceHash: aiFieldSourceHash(item)
     }
   }
 

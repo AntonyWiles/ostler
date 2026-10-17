@@ -80,7 +80,8 @@ const GATED: Partial<Record<ChannelKey, unknown[]>> = {
       options: { groupBy: 'none', descriptions: false, subtasks: false }
     }
   ],
-  SUGGEST_AI_TRIAGE: [P, ITEM]
+  SUGGEST_AI_TRIAGE: [P, ITEM],
+  SUGGEST_AI_FIELD_VALUE: [P, ITEM, 'field-1']
 }
 
 /** AI-named channels that send nothing about a project to a model, and why. */
@@ -123,7 +124,9 @@ const NOT_GATED: Partial<Record<ChannelKey, string>> = {
   TASK_REVIEW_ACCEPT: 'creates a task from a stored review; no model call',
   TASK_REVIEW_DISMISS: 'dismisses a stored review',
   LIBRARY_GET_AI_CONTEXT_SUMMARY: 'says what the Library would send; no model call',
-  ACCEPT_TASK_STATUS_REVIEW: 'applies a stored review; no model call'
+  ACCEPT_TASK_STATUS_REVIEW: 'applies a stored review; no model call',
+  APPLY_AI_FIELD_FILLS: "saves the person's chosen suggestions; no model call",
+  RESTORE_AI_FIELD_FILLS: 'undoes a fill; no model call'
 }
 
 /** Names that mark a channel as AI's: every match must be classified above. */
