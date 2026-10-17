@@ -39,6 +39,7 @@ import { usePrintMyWeek } from '../../../hooks/usePrintMyWeek'
 import { useCalendars } from '../../../context/CalendarsContext'
 import { useCalendarEvents } from '../../../hooks/useCalendarEvents'
 import { EventCard, eventLabel } from '../../../components/calendar-events/EventCard'
+import { StaleCalendarNote } from '../../../components/calendar-events/StaleCalendarNote'
 import {
   Button,
   CalendarGrid,
@@ -695,11 +696,14 @@ export function CalendarView({
       end={
         <>
           {calendars.calendars.length > 0 && settings.mode !== 'year' && (
-            <Switch
-              label={t('views:calendarEvents.showMyCalendars')}
-              checked={settings.showCalendars}
-              onChange={(event) => update({ showCalendars: event.target.checked })}
-            />
+            <>
+              <Switch
+                label={t('views:calendarEvents.showMyCalendars')}
+                checked={settings.showCalendars}
+                onChange={(event) => update({ showCalendars: event.target.checked })}
+              />
+              {settings.showCalendars && <StaleCalendarNote />}
+            </>
           )}
           <Checkbox
             label={t('views:calendarView.showDone')}

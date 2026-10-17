@@ -295,7 +295,7 @@
   },
   "calendars": {
     "title": "Calendars",
-    "description": "Calendar files exported from Outlook, Google Calendar or Apple Calendar. Their events show beside your tasks in the Calendar and on Home, read-only. {{brand}} reads a file only when you add or reload it.",
+    "description": "Calendar files exported from Outlook, Google Calendar or Apple Calendar, or a calendar's private link. Their events show beside your tasks in the Calendar and on Home, read-only. {{brand}} reads a file only when you add or reload it.",
     "add": "Add a calendar file…",
     "none": "No calendars yet. Export your calendar as an .ics file, then add it here to see your meetings beside your tasks.",
     "read_one": "{{count}} event read",
@@ -325,7 +325,23 @@
     "addButton": "Add calendar",
     "previewNone": "This file has no events {{brand}} can show.",
     "shownOnceHint": "Some repeating events use a rule {{brand}} does not follow, so they show only on their first day.",
-    "privacy": "{{brand}} keeps this file where it is and reads it again only when you choose Reload. Its events are never searched or exported."
+    "privacy": "{{brand}} keeps this file where it is and reads it again only when you choose Reload. Its events are never searched or exported.",
+    "subscribeLink": "Subscribe to a calendar link…",
+    "linkTitle": "Subscribe to a calendar link",
+    "replaceTitle": "Replace the link for {{name}}",
+    "linkField": "Calendar address",
+    "linkHint": "Copy your calendar's private address: in Outlook it is under Shared calendars › Publish a calendar (the ICS link), in Google Calendar under the calendar's settings › Secret address in iCal format, and in Apple's iCloud Calendar under Share Calendar › Public Calendar. Anyone with the address can read the calendar, so keep it to yourself.",
+    "linkPrivacy": "{{brand}} fetches only this address: now, a minute after it starts, every hour while it runs, and when you choose Refresh. It sends nothing else. The link is stored encrypted and never shown again in full.",
+    "subscribe": "Subscribe",
+    "replaceButton": "Replace link",
+    "replaceLabel": "Replace the link for {{name}}",
+    "refresh": "Refresh",
+    "refreshLabel": "Refresh {{name}} from its link",
+    "updated": "updated {{when}}",
+    "neverUpdated": "not updated yet",
+    "failedLine": "Last try {{when}} failed: {{reason}}",
+    "subscribed": "Subscribed to {{name}}: {{counts}}",
+    "linkReplaced": "Replaced the link for {{name}}"
   },
   "daysOff": {
     "title": "Days off",

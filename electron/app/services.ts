@@ -44,6 +44,9 @@ import { DaysOffService } from '../services/days-off-service'
 import { registerDaysOffHandlers } from '../ipc/days-off-handlers'
 import { OutsideCalendarService } from '../services/outside-calendar-service'
 import { readCalendarFile, registerOutsideCalendarHandlers } from '../ipc/outside-calendar-handlers'
+import { fetchCalendarLink } from '../services/calendar-link-fetch'
+import { CalendarLinkSchedule } from '../services/calendar-link-schedule'
+import { decryptApiKey, encryptApiKey } from '../safe-storage'
 import { AIPlanningService } from '../services/ai-planning-service'
 import { ProjectAiSettingsService } from '../services/project-ai-settings'
 import { TaskSplitJobService } from '../services/task-split-job-service'
@@ -191,6 +194,7 @@ let planningService!: PlanningService
 let peopleService!: PeopleService
 let daysOffService!: DaysOffService
 let outsideCalendarService!: OutsideCalendarService
+let calendarLinkSchedule: CalendarLinkSchedule | null = null
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
@@ -324,6 +328,8 @@ function startServices(): void {
   })
   // The start-up update check waits for the first screen too (P10.1).
   void deferredStartup.run('update check', () => updateService.start())
+  // Subscribed calendar links (N3.3b): a minute after the first screen, then hourly.
+  void deferredStartup.run('calendar links', () => calendarLinkSchedule?.start())
   // Library files the current text reader has not read, once, in the background (N4.5).
   void deferredStartup.run('library text', () => {
     libraryTextPassTimer = setTimeout(() => {
@@ -747,6 +753,7 @@ async function stopServices(): Promise<void> {
   planningService.close()
   peopleService.close()
   daysOffService.close()
+  calendarLinkSchedule?.stop()
   outsideCalendarService.close()
   libraryService.close()
   database.close()
@@ -1607,7 +1614,17 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     personExists: (id) => peopleService.exists(id)
   })
   outsideCalendarService = new OutsideCalendarService(databasePath, {
-    readFile: readCalendarFile
+    readFile: readCalendarFile,
+    // A calendar link is a secret (N3.3b): encrypted, never kept in plain text.
+    sealLink: encryptApiKey,
+    openLink: decryptApiKey,
+    fetchLink: (link, conditions) =>
+      fetchCalendarLink(link, conditions, { userAgent: BRAND.fullName })
+  })
+  calendarLinkSchedule = new CalendarLinkSchedule({
+    hasLinks: () => outsideCalendarService.hasLinks(),
+    refreshLinks: () => outsideCalendarService.refreshLinks(),
+    onRefreshed: notifyCalendarsChanged
   })
   // Someone is always Me, so "Assign to me" works from the first run (P8.1
   // asks for a name instead).

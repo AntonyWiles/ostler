@@ -138,3 +138,12 @@
   justify-content: flex-end;
   gap: var(--space-200);
 }
+
+/* A calendar link that has not updated for a day (N3.3b): a quiet note beside the switch. */
+.calendar-stale-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}

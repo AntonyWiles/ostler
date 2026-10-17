@@ -14,8 +14,9 @@ export interface OutsideCalendar {
   name: string
   /** A label colour from the palette (`PROJECT_COLORS`). */
   color: string
-  kind: 'file'
-  /** The file it was read from, or null when its text came through the automation API. */
+  /** `link` (N3.3b): a private calendar address Nexus fetches on a schedule. */
+  kind: OutsideCalendarKind
+  /** The file it was read from, or null when its text came through the automation API (or for a link). */
   path: string | null
   hidden: boolean
   /** When its events were last read, ms. */
@@ -26,6 +27,49 @@ export interface OutsideCalendar {
   shownOnceCount: number
   createdAt: number
   updatedAt: number
+  /**
+   * A link calendar's address, shortened for display ("outlook.office365.com/…/calendar.ics").
+   * The full address never leaves the main process. Absent or null for a file.
+   */
+  linkShown?: string | null
+  /** When a fetch last succeeded (a 304 counts), ms; null before the first. */
+  fetchedAt?: number | null
+  /** Why the last try failed, or null when it worked. */
+  failure?: CalendarLinkFailure | null
+  failedAt?: number | null
+}
+
+export type OutsideCalendarKind = 'file' | 'link'
+
+/**
+ * Why fetching a calendar link failed, shown in plain words. Never carries
+ * the address or the raw error text.
+ * - `unreachable`: no answer, or the connection failed
+ * - `timeout`: no answer in 30 seconds
+ * - `refused`: the server said no (401, 403, 404, 410): the link may no longer be shared
+ * - `server`: any other bad answer
+ * - `tooBig`: more than 20 MB
+ * - `notCalendar`: the answer is not a calendar Nexus can read
+ * - `notHttps`: the address, or a redirect, was not https
+ * - `redirects`: more than three redirects
+ * - `pasteAgain`: this computer cannot open the saved link (a backup from another PC)
+ */
+export type CalendarLinkFailure =
+  | 'unreachable'
+  | 'timeout'
+  | 'refused'
+  | 'server'
+  | 'tooBig'
+  | 'notCalendar'
+  | 'notHttps'
+  | 'redirects'
+  | 'pasteAgain'
+
+export interface AddCalendarLinkInput {
+  /** An `https://` or `webcal://` address. A secret: never returned. */
+  link: string
+  name: string
+  color?: string
 }
 
 /**
@@ -124,6 +168,10 @@ export interface CalendarEventsQuery {
 /** A calendar and its time zones, as kept. */
 export interface StoredCalendar extends OutsideCalendar {
   timeZones: IcsTimeZone[]
+  /** A link calendar's address, encrypted (`encryptApiKey`); null for a file. Main only. */
+  linkSecret?: string | null
+  etag?: string | null
+  lastModified?: string | null
 }
 
 /** The longest name a calendar may have. */

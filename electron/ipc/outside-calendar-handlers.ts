@@ -4,6 +4,7 @@ import path from 'node:path'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   AddCalendarFileInput,
+  AddCalendarLinkInput,
   CalendarEventsQuery,
   ChosenCalendarFile,
   UpdateCalendarInput
@@ -56,7 +57,7 @@ export function registerOutsideCalendarHandlers({
     handler: (...args: TArgs) => TResult
   ) =>
     handleIpc(channel, async (_event, ...args: TArgs) => {
-      const result = handler(...args)
+      const result = await handler(...args)
       notifyCalendarsChanged()
       return result
     })
@@ -83,6 +84,16 @@ export function registerOutsideCalendarHandlers({
   )
   mutating(IPC_CHANNELS.RESTORE_OUTSIDE_CALENDAR, (calendarId: string) =>
     outsideCalendarService.restore(calendarId)
+  )
+  // Calendar links (N3.3b): main fetches; the renderer never does, and never gets the link back.
+  mutating(IPC_CHANNELS.ADD_CALENDAR_LINK, (input: AddCalendarLinkInput) =>
+    outsideCalendarService.addLink(input)
+  )
+  mutating(IPC_CHANNELS.REFRESH_CALENDAR_LINK, (calendarId: string) =>
+    outsideCalendarService.refresh(calendarId)
+  )
+  mutating(IPC_CHANNELS.REPLACE_CALENDAR_LINK, (calendarId: string, link: string) =>
+    outsideCalendarService.replaceLink(calendarId, link)
   )
 
   handleIpc(IPC_CHANNELS.CHOOSE_CALENDAR_FILE, async (): Promise<ChosenCalendarFile | null> => {

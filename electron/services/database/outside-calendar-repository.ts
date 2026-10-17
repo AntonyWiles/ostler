@@ -1,5 +1,10 @@
 import type Database from 'better-sqlite3'
-import type { CalendarEventRecord, IcsTimeZone, StoredCalendar } from '@shared/nexus-api'
+import type {
+  CalendarEventRecord,
+  CalendarLinkFailure,
+  IcsTimeZone,
+  StoredCalendar
+} from '@shared/nexus-api'
 
 interface CalendarRow {
   id: string
@@ -16,7 +21,26 @@ interface CalendarRow {
   removed_at: number | null
   created_at: number
   updated_at: number
+  link_secret: string | null
+  link_shown: string | null
+  etag: string | null
+  last_modified: string | null
+  fetched_at: number | null
+  failed_at: number | null
+  failure: string | null
 }
+
+const FAILURES: ReadonlySet<string> = new Set<CalendarLinkFailure>([
+  'unreachable',
+  'timeout',
+  'refused',
+  'server',
+  'tooBig',
+  'notCalendar',
+  'notHttps',
+  'redirects',
+  'pasteAgain'
+])
 
 interface EventRow {
   id: string
@@ -49,7 +73,7 @@ function toCalendar(row: CalendarRow): StoredCalendar {
     id: row.id,
     name: row.name,
     color: row.color,
-    kind: 'file',
+    kind: row.kind === 'link' ? 'link' : 'file',
     path: row.path,
     hidden: row.hidden === 1,
     loadedAt: row.loaded_at,
@@ -58,7 +82,14 @@ function toCalendar(row: CalendarRow): StoredCalendar {
     shownOnceCount: row.shown_once_count,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    timeZones: parseJson<IcsTimeZone[]>(row.time_zones, [])
+    timeZones: parseJson<IcsTimeZone[]>(row.time_zones, []),
+    linkSecret: row.link_secret,
+    linkShown: row.link_shown,
+    etag: row.etag,
+    lastModified: row.last_modified,
+    fetchedAt: row.fetched_at,
+    failedAt: row.failed_at,
+    failure: row.failure && FAILURES.has(row.failure) ? (row.failure as CalendarLinkFailure) : null
   }
 }
 
@@ -79,6 +110,19 @@ function toEvent(row: EventRow): CalendarEventRecord {
     exdates: parseJson<string[]>(row.exdates, []),
     cancelled: row.cancelled === 1
   }
+}
+
+/** A link calendar's columns, in table order (all null for a file). */
+function linkValues(calendar: StoredCalendar): (string | number | null)[] {
+  return [
+    calendar.linkSecret ?? null,
+    calendar.linkShown ?? null,
+    calendar.etag ?? null,
+    calendar.lastModified ?? null,
+    calendar.fetchedAt ?? null,
+    calendar.failedAt ?? null,
+    calendar.failure ?? null
+  ]
 }
 
 /** An event with the days it can touch, for range queries. */
@@ -115,13 +159,15 @@ export class OutsideCalendarRepository {
     this.db
       .prepare(
         `INSERT INTO outside_calendars (id, name, color, kind, path, hidden, loaded_at, read_count,
-           skipped_count, shown_once_count, time_zones, removed_at, created_at, updated_at)
-         VALUES (?, ?, ?, 'file', ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`
+           skipped_count, shown_once_count, time_zones, removed_at, created_at, updated_at,
+           link_secret, link_shown, etag, last_modified, fetched_at, failed_at, failure)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         calendar.id,
         calendar.name,
         calendar.color,
+        calendar.kind,
         calendar.path,
         calendar.hidden ? 1 : 0,
         calendar.loadedAt,
@@ -130,7 +176,8 @@ export class OutsideCalendarRepository {
         calendar.shownOnceCount,
         JSON.stringify(calendar.timeZones),
         calendar.createdAt,
-        calendar.updatedAt
+        calendar.updatedAt,
+        ...linkValues(calendar)
       )
   }
 
@@ -138,7 +185,9 @@ export class OutsideCalendarRepository {
     this.db
       .prepare(
         `UPDATE outside_calendars SET name = ?, color = ?, path = ?, hidden = ?, loaded_at = ?,
-           read_count = ?, skipped_count = ?, shown_once_count = ?, time_zones = ?, updated_at = ?
+           read_count = ?, skipped_count = ?, shown_once_count = ?, time_zones = ?, updated_at = ?,
+           link_secret = ?, link_shown = ?, etag = ?, last_modified = ?, fetched_at = ?,
+           failed_at = ?, failure = ?
          WHERE id = ?`
       )
       .run(
@@ -152,6 +201,7 @@ export class OutsideCalendarRepository {
         calendar.shownOnceCount,
         JSON.stringify(calendar.timeZones),
         calendar.updatedAt,
+        ...linkValues(calendar),
         calendar.id
       )
   }
