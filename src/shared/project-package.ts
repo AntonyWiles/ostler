@@ -139,6 +139,8 @@ export interface PackageRecurrence {
   rotationRefs?: string[]
   /** Whose turn is next, an index into `rotationRefs`; left out with it. */
   nextIndex?: number
+  /** Go to agents when it comes round (N9.7); left out when it does not. */
+  goToAgents?: true
 }
 
 export interface PackagePerson {
@@ -1004,7 +1006,9 @@ function parseMilestoneRepeat(value: unknown, path: string): PackageMilestoneRep
 function parseRecurrence(value: unknown, path: string): PackageRecurrence | null {
   if (value === undefined || value === null) return null
   const input = record(value, path)
-  fields(input, path, ['rule'], ['endsOn', 'remaining', 'rotationRefs', 'nextIndex'])
+  fields(input, path, ['rule'], ['endsOn', 'remaining', 'rotationRefs', 'nextIndex', 'goToAgents'])
+  if (input.goToAgents !== undefined && typeof input.goToAgents !== 'boolean')
+    return fail(`${path}.goToAgents must be true or false`)
   const endsOn = date(input.endsOn, `${path}.endsOn`)
   const rotationRefs =
     input.rotationRefs === undefined || input.rotationRefs === null
@@ -1027,7 +1031,8 @@ function parseRecurrence(value: unknown, path: string): PackageRecurrence | null
       remaining: settings.remaining,
       ...(settings.rotation
         ? { rotationRefs: settings.rotation, nextIndex: settings.nextIndex }
-        : {})
+        : {}),
+      ...(input.goToAgents === true ? { goToAgents: true as const } : {})
     }
   } catch (error) {
     return fail(`${path}: ${error instanceof Error ? error.message : String(error)}`)

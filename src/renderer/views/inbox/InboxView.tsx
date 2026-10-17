@@ -78,6 +78,12 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
     },
     icon: Repeat
   },
+  scheduled: {
+    get label() {
+      return t('views:inboxView.scheduled')
+    },
+    icon: Repeat
+  },
   commit: {
     get label() {
       return t('views:inboxView.commit')

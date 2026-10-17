@@ -40,7 +40,8 @@ describe('Repeat dialog', () => {
       endsOn: null,
       remaining: null,
       rotation: null,
-      nextIndex: 0
+      nextIndex: 0,
+      goToAgents: false
     })
     expect(repeats.value).toBe('monthly')
   })
@@ -68,7 +69,8 @@ const turns = (rotation: string[] | null, nextIndex = 0): PlanningRecurrence => 
   endsOn: null,
   remaining: null,
   rotation,
-  nextIndex
+  nextIndex,
+  goToAgents: false
 })
 
 /** The Repeat section with these people, and the recurrence the drawer loads. */
@@ -89,6 +91,48 @@ async function renderTurns(recurrence: PlanningRecurrence, people: Person[]) {
   )
   return { setPlanningRecurrence }
 }
+
+describe('Go to agents when it comes round (N9.7)', () => {
+  const weekly = turns(null)
+
+  it('is hidden without agents or a linked folder, and never sent', async () => {
+    const { setPlanningRecurrence } = await renderTurns({ ...weekly, goToAgents: true }, [])
+    expect(screen.queryByTestId('goes-to-agents-summary')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Change…' }))
+    await screen.findByLabelText('Repeats')
+    expect(screen.queryByRole('switch', { name: /Go to agents/ })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Repeats'), { target: { value: 'daily' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(setPlanningRecurrence).toHaveBeenCalled())
+    expect(setPlanningRecurrence.mock.calls.at(-1)![1]).not.toHaveProperty('goToAgents')
+  })
+
+  it('turns on with agents and a folder, says what it does, and saves', async () => {
+    const setPlanningRecurrence = vi.fn(async (_id: string, input: unknown) => ({
+      ok: true as const,
+      value: { ...weekly, ...(input as object) }
+    }))
+    installNexusApi({
+      getPlanningRecurrence: async () => ({ ok: true, value: weekly }),
+      getPlanningReminders: async () => ({ ok: true, value: [] }),
+      setPlanningRecurrence
+    })
+    render(
+      <TaskRepeatSection
+        item={makeWorkItem('a', { title: 'Update the dependencies' })}
+        canGoToAgents
+      />
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Change…' }))
+    const toggle = await screen.findByRole('switch', { name: /Go to agents when it comes round/ })
+    expect(screen.getByText(/queued for agents on its start date/)).toBeTruthy()
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(setPlanningRecurrence).toHaveBeenCalled())
+    expect(setPlanningRecurrence.mock.calls.at(-1)![1]).toMatchObject({ goToAgents: true })
+    expect(await screen.findByTestId('goes-to-agents-summary')).toBeTruthy()
+  })
+})
 
 const SAM = person('sam', 'Sam')
 const ALEX = person('alex', 'Alex')

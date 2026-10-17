@@ -93,6 +93,7 @@ export function RunningNowSection({
                       {t('agents:playbooks.fromPlaybook', { name: task.playbook.name })}
                     </small>
                   )}
+                  {task?.scheduled && <small>{t('agents:playbooks.scheduled')}</small>}
                   {session.plan?.status === 'pending' && (
                     <small>{t('agents:planFirst.runWaits')}</small>
                   )}

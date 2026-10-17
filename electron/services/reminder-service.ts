@@ -34,6 +34,8 @@ export interface ReminderServiceDependencies {
   runDueRules?(): void
   /** Makes the rounds whose start date has come (N5.7a), on this schedule. */
   startDueRounds?(): void
+  /** Queues the repeating tasks that go to agents and whose day has come (N9.7), on this schedule. */
+  queueScheduledTasks?(): void
   notify(
     type: NotificationType,
     title: string,
@@ -91,6 +93,7 @@ export class ReminderService {
     this.zone = this.timeZone()
     this.runDueRules()
     this.startDueRounds()
+    this.queueScheduledTasks()
     this.deliverMissed()
     this.plan()
     this.hourly = setInterval(() => this.check(), REMINDER_CHECK_MS)
@@ -169,6 +172,7 @@ export class ReminderService {
     }
     this.runDueRules()
     this.startDueRounds()
+    this.queueScheduledTasks()
     this.fire()
     this.plan()
   }
@@ -188,6 +192,15 @@ export class ReminderService {
       this.deps.startDueRounds?.()
     } catch (error) {
       console.error('Starting due rounds failed:', error)
+    }
+  }
+
+  /** Scheduled agent tasks (N9.7) are queued at start and with every hourly check; a failure waits for the next. */
+  private queueScheduledTasks(): void {
+    try {
+      this.deps.queueScheduledTasks?.()
+    } catch (error) {
+      console.error('Queuing scheduled agent tasks failed:', error)
     }
   }
 

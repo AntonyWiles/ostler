@@ -490,7 +490,8 @@ export class ProjectPackageService {
             rule: task.recurrence.rule,
             endsOn: day(task.recurrence.endsOn),
             remaining: task.recurrence.remaining,
-            ...(rotation.length > 0 ? { rotation, nextIndex: task.recurrence.nextIndex ?? 0 } : {})
+            ...(rotation.length > 0 ? { rotation, nextIndex: task.recurrence.nextIndex ?? 0 } : {}),
+            ...(task.recurrence.goToAgents ? { goToAgents: true } : {})
           },
           actor
         )
@@ -1703,7 +1704,8 @@ export class ProjectPackageService {
                   rotationRefs: recurrence.rotation.map((id) => context.personRef(id)!),
                   nextIndex: recurrence.nextIndex
                 }
-              : {})
+              : {}),
+            ...(recurrence.goToAgents ? { goToAgents: true as const } : {})
           }
         : null,
       ...(item.showFrom ? { showFrom: context.day(item.showFrom)! } : {}),

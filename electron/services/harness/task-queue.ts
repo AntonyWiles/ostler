@@ -161,6 +161,26 @@ export function setTaskPlaybook(
   return { ...updated }
 }
 
+/**
+ * Scheduled agent tasks (N9.7): marks a task its repeat's schedule queued,
+ * so its queue and run cards say "Scheduled". Changes nothing an agent may do.
+ */
+export function setTaskScheduled(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string
+): HarnessTask {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    const task = state.tasks.find((candidate) => candidate.id === taskId)
+    if (!task) throw new Error('Harness task not found')
+    task.scheduled = true
+    updated = task
+  })
+  if (!updated) throw new Error('Harness task update failed')
+  return { ...updated }
+}
+
 export function updateTask(
   ctx: HarnessContext,
   project: WatchedProject,

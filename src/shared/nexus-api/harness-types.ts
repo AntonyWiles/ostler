@@ -661,6 +661,8 @@ export interface HarnessTask {
   reviewOf?: HarnessReviewOf
   /** Queued by Run playbook (N9.6b): the playbook it came from, as it was named then. */
   playbook?: HarnessTaskPlaybook
+  /** Queued by its repeat's schedule (N9.7): "Scheduled" on its queue and run cards. */
+  scheduled?: true
 }
 
 /** The playbook a queued task came from (N9.6b). */

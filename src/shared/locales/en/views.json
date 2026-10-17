@@ -194,6 +194,7 @@
   },
   "inboxView": {
     "round": "Round started",
+    "scheduled": "Scheduled for agents",
     "commit": "Commit fixes a task",
     "markAsDone": "Mark as done",
     "dismiss": "Dismiss",

@@ -314,7 +314,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'GET',
     path: '/tasks',
-    description: 'List the project harness task queue.',
+    description:
+      'List the project harness task queue. A task its repeat queued on schedule (N9.7, goToAgents on POST /work-items/:workItemId/recurrence) carries scheduled: true.',
     response: '{ ok: true, value: HarnessTask[] }'
   },
   {
@@ -1971,17 +1972,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/recurrence',
     description:
-      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next.',
+      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next. goToAgents (N9.7, off by default) makes each occurrence go to agents when it comes round: on its start date (or its due date, without one), once, Nexus moves it from backlog to ready and queues it for agents on the normal queue path (the queued task has scheduled: true), and it lands in review as usual; nothing is applied without the person. It moves with the rule, as does the task’s planFirst choice. It is checked when Nexus starts and every hour, so a day missed while Nexus was closed is caught up once, never once per day. When agents are off, the project has no linked folder, or the task is already queued or running, it is not queued and stays an ordinary task; the Inbox says why. The task’s scheduledQueue { outcome: "queued" | "agentsOff" | "noFolder" | "alreadyQueued" | "refused", at, note? } says what its schedule did. Whether queued work starts by itself is the project’s auto-dispatch (GET /auto-dispatch), and usage limits apply as to any run.',
     response:
-      '{ ok: true, value: { workItemId, projectId, rule: { every, interval, weekdays?, monthDay? }, endsOn, remaining, rotation: string[] | null, nextIndex } | null }'
+      '{ ok: true, value: { workItemId, projectId, rule: { every, interval, weekdays?, monthDay? }, endsOn, remaining, rotation: string[] | null, nextIndex, goToAgents: boolean } | null }'
   },
   {
     method: 'POST',
     path: '/work-items/:workItemId/recurrence',
     description:
-      'Make a task repeat, or change how. every is day, week, month or year; interval is every 1 to 99 of them; weekdays (week only) are 0 (Sunday) to 6 (Saturday), default the due date’s weekday; monthDay (month or year only) is 1 to 31, and lands on the last day of shorter months. End it on a date (endsOn, YYYY-MM-DD) or after a number of further occurrences (remaining), not both; leave both out to repeat forever. Take turns: rotation is up to 50 person ids (from GET /people), each once, in order; null or [] for none. nextIndex (0 to rotation length − 1) says whose turn is next; leave it out to keep the person who was next as next (if they were taken out, the person after them).',
+      'Make a task repeat, or change how. every is day, week, month or year; interval is every 1 to 99 of them; weekdays (week only) are 0 (Sunday) to 6 (Saturday), default the due date’s weekday; monthDay (month or year only) is 1 to 31, and lands on the last day of shorter months. End it on a date (endsOn, YYYY-MM-DD) or after a number of further occurrences (remaining), not both; leave both out to repeat forever. Take turns: rotation is up to 50 person ids (from GET /people), each once, in order; null or [] for none. nextIndex (0 to rotation length − 1) says whose turn is next; leave it out to keep the person who was next as next (if they were taken out, the person after them). goToAgents: true makes each occurrence go to agents when it comes round (see GET); leave it out to keep it as it was (off for a new repeat).',
     request:
-      'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, endsOn?: string | null, remaining?: number | null, rotation?: string[] | null, nextIndex?: number }.',
+      'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, endsOn?: string | null, remaining?: number | null, rotation?: string[] | null, nextIndex?: number, goToAgents?: boolean }.',
     response: '{ ok: true, value: PlanningRecurrence }',
     exampleBody: { rule: { every: 'week', interval: 2, weekdays: [1, 4] }, remaining: 10 }
   },
