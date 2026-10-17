@@ -65,6 +65,7 @@ import {
 } from './ListCells'
 import {
   LIST_VIEW_SPEC,
+  isListColumnShown,
   withFieldColumns,
   type ListColumnId,
   type ListColumnKey,
@@ -433,9 +434,8 @@ export function ListView({
     ...columnsById,
     ...fieldColumnsById
   }
-  // The ID column (N9.8a) shows once the project has a prefix to make IDs with.
   const shown = (column: ListViewSettings['columns'][number]) =>
-    column.visible && (column.id !== 'key' || taskPrefix !== null)
+    isListColumnShown(column, taskPrefix !== null)
   const visibleColumns = [
     ...settings.columns
       .filter((column) => shown(column) && allColumns[column.id])

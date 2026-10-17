@@ -129,6 +129,14 @@ export function normalizeListSettings(value: unknown): ListViewSettings {
 }
 
 /**
+ * Whether a column shows: chosen, and for the ID column (N9.8a), only once
+ * the project has a prefix to make IDs with. The List and its printout share it.
+ */
+export function isListColumnShown(column: ListColumnSetting, hasTaskIds: boolean): boolean {
+  return column.visible && (column.id !== 'key' || hasTaskIds)
+}
+
+/**
  * The List's state lives in its saved views (P5.7). `LIST_SETTINGS_KEY` is
  * where P5.3 kept it in localStorage; the first load moves it into the
  * project's default view.

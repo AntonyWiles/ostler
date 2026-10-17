@@ -29,7 +29,11 @@ import { formatDate } from '@shared/format'
 import type { PrintRoute } from '@shared/print-route'
 import { applyTaskFilters } from '../../hooks/useTaskFilters'
 import { sortRows, type RowComparer } from '../../ui/data-table-sort'
-import { normalizeListSettings, withFieldColumns } from '../planning/list/list-settings'
+import {
+  isListColumnShown,
+  normalizeListSettings,
+  withFieldColumns
+} from '../planning/list/list-settings'
 import { normalizeTimelineSettings } from '../planning/timeline/timeline-settings'
 import { buildTimelineRows } from '../planning/timeline/timeline-rows'
 import './PrintPage.css'
@@ -257,7 +261,9 @@ function PrintList({
   milestoneName: (id: string | null) => string
 }) {
   const settings = withFieldColumns(normalizeListSettings(data.config?.options ?? {}), data.fields)
-  const columns = settings.columns.filter((column) => column.visible).map((column) => column.id)
+  const columns = settings.columns
+    .filter((column) => isListColumnShown(column, Boolean(data.project.taskPrefix)))
+    .map((column) => column.id)
   const sorting = listComparers({
     status: (item) => item.status,
     personName,
