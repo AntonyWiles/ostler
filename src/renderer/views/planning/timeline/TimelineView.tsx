@@ -9,6 +9,7 @@ import {
   type TimelineEdit
 } from '@shared/planning/timeline'
 import { criticalPath, type CriticalPathTask } from '@shared/planning/critical-path'
+import { dependencyLinksOf } from '@shared/planning/dependency-links'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
@@ -35,7 +36,9 @@ import {
   type TimelineArrowSpec,
   type TimelineGridHandle,
   type TimelineZoom,
-  Tooltip
+  Tooltip,
+  linkTypeForEnds,
+  useToast
 } from '../../../ui'
 import {
   ChartGantt,
@@ -48,6 +51,8 @@ import {
 } from '../../../ui/icons'
 import { TaskFilterFields } from '../TaskFilterFields'
 import { CriticalPathPanel } from './CriticalPathPanel'
+import { LinkPopover, useTimelineLinks, type LinkPopoverState } from './TimelineLinks'
+import { timelineLinkWords } from '../dependency-link-words'
 import {
   conflictText,
   keyboardBarEdit,
@@ -153,6 +158,9 @@ export function TimelineView({
   const rootRef = useRef<HTMLDivElement | null>(null)
   const gridRef = useRef<TimelineGridHandle | null>(null)
   const today = todayIsoDate()
+  const { toast } = useToast()
+  const links = useTimelineLinks(ws)
+  const [linkPopover, setLinkPopover] = useState<LinkPopoverState | null>(null)
 
   const update = (next: Partial<TimelineViewSettings>) => filters.setOptions(next)
   const toggleGroup = (key: string) =>
@@ -235,25 +243,26 @@ export function TimelineView({
     return rows.flatMap((row) => {
       if (row.kind !== 'task' || !row.bar) return []
       const mine = conflicts.get(row.item.id) ?? []
-      return row.item.dependencyIds
-        .filter((dependencyId) => shown.has(dependencyId) && dependencyId !== row.item.id)
-        .map((dependencyId) => {
+      // Each link from its true ends, with its lag (N7.2b); conflicts by N7.2a's rule.
+      return dependencyLinksOf(row.item)
+        .filter((link) => shown.has(link.id) && link.id !== row.item.id)
+        .map((link) => {
+          const dependencyId = link.id
           const conflict = mine.find((candidate) => candidate.dependencyId === dependencyId)
           const dependency = byId.get(dependencyId)!
           return {
             id: `${dependencyId}->${row.item.id}`,
             from: dependencyId,
             to: row.item.id,
+            type: link.type,
+            lagDays: link.lagDays,
             tone: conflict ? ('warning' as const) : ('default' as const),
             strong:
               slackById.get(dependencyId)?.critical === true &&
               slackById.get(row.item.id)?.critical === true,
             title: conflict
               ? `${row.item.title}: ${conflictText(dependency.title, conflict)}`
-              : t('views:timelineView.depends', {
-                  itemTitle: row.item.title,
-                  dependencyTitle: dependency.title
-                })
+              : timelineLinkWords(link, row.item.title, dependency.title)
           }
         })
     })
@@ -317,6 +326,63 @@ export function TimelineView({
     setRefocusId(bar.item.id)
     edit(bar.item, keyEdit.kind, keyEdit.days)
   }
+
+  // Links drawn on the Timeline (N7.2b): the ends give the type; a popover confirms it.
+  const onLinkDraw = (
+    from: TimelineEntryBar,
+    fromEnd: 'start' | 'end',
+    to: TimelineEntryBar,
+    toEnd: 'start' | 'end',
+    element: Element
+  ) => {
+    if (from.kind !== 'task' || to.kind !== 'task') return
+    const type = linkTypeForEnds(fromEnd, toEnd)
+    if (!type) {
+      toast({ title: t('views:timelineView.startToFinishRefused'), tone: 'info' })
+      return
+    }
+    if (to.item.dependencyIds.includes(from.item.id)) {
+      toast({
+        title: t('views:timelineView.alreadyLinked', {
+          itemTitle: to.item.title,
+          title: from.item.title
+        }),
+        tone: 'info'
+      })
+      return
+    }
+    setLinkPopover({ kind: 'new', anchor: element, dependency: from.item, item: to.item, type })
+  }
+
+  const onArrowActivate = (arrow: TimelineArrowSpec, element: Element) => {
+    const item = byId.get(arrow.to)
+    const dependency = byId.get(arrow.from)
+    const link = item && dependencyLinksOf(item).find((candidate) => candidate.id === arrow.from)
+    if (!item || !dependency || !link) return
+    setLinkPopover({ kind: 'edit', anchor: element, dependency, item, link })
+  }
+
+  const barMenu = (bar: TimelineEntryBar) =>
+    bar.kind !== 'task'
+      ? []
+      : [
+          {
+            label: t('views:timelineView.linkTo'),
+            onSelect: () => {
+              const anchor = rootRef.current?.querySelector(
+                `[data-bar-id="${CSS.escape(bar.item.id)}"]`
+              )
+              if (!anchor) return
+              setLinkPopover({
+                kind: 'new',
+                anchor,
+                dependency: bar.item,
+                item: null,
+                type: 'finish-to-start'
+              })
+            }
+          }
+        ]
 
   const barLabel = (bar: TimelineEntryBar): string => {
     if (bar.kind === 'milestone') return milestoneBarLabel(bar.name, bar.start)
@@ -643,6 +709,15 @@ export function TimelineView({
             renderBar={renderBar}
             barLabel={barLabel}
             arrows={arrows}
+            onArrowActivate={onArrowActivate}
+            selectedArrowId={
+              linkPopover?.kind === 'edit'
+                ? `${linkPopover.dependency.id}->${linkPopover.item.id}`
+                : null
+            }
+            canLink={(bar) => bar.kind === 'task'}
+            onLinkDraw={onLinkDraw}
+            barMenu={barMenu}
             range={range}
             daysOff={offDays}
             today={today}
@@ -663,6 +738,15 @@ export function TimelineView({
           />
           {criticalPanel}
         </div>
+        {linkPopover && (
+          <LinkPopover
+            key={`${linkPopover.kind}:${linkPopover.dependency.id}:${linkPopover.item?.id ?? ''}`}
+            state={linkPopover}
+            items={ws.workItems}
+            links={links}
+            onClose={() => setLinkPopover(null)}
+          />
+        )}
       </>
     )
   }

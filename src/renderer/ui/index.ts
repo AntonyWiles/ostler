@@ -132,6 +132,16 @@ export {
   type TimelineBarGeometry
 } from './TimelineGrid'
 export {
+  lagLabel,
+  linkEnds,
+  linkRoute,
+  linkTypeForEnds,
+  type TimelineBarEnd,
+  type TimelineLinkBox,
+  type TimelineLinkRoute,
+  type TimelineLinkType
+} from './timeline-links'
+export {
   TIMELINE_ZOOMS,
   dateToX,
   dayWidth,

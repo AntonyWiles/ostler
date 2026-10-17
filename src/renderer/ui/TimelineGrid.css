@@ -215,7 +215,92 @@
   fill: color-mix(in srgb, var(--color-text) 18%, transparent);
 }
 
+/* Links (N7.2b): their own layer behind the rows, focusable when they can be
+   edited, with a wide invisible stroke so they are easy to hit. */
+.ui-timeline__links {
+  position: absolute;
+  top: 0;
+  overflow: visible;
+}
+
+.ui-timeline__link {
+  outline: none;
+}
+
+.ui-timeline__link.is-interactive {
+  cursor: pointer;
+}
+
+.ui-timeline__link-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+
+.ui-timeline__link.is-interactive:hover .ui-timeline__arrow,
+.ui-timeline__link.is-selected .ui-timeline__arrow {
+  stroke-width: 3;
+}
+
+.ui-timeline__link:focus-visible .ui-timeline__link-hit,
+.ui-timeline__link.is-selected .ui-timeline__link-hit {
+  stroke: color-mix(in srgb, var(--color-focus) 28%, transparent);
+}
+
+.ui-timeline__link:focus-visible .ui-timeline__arrow {
+  stroke: var(--color-focus);
+}
+
+.ui-timeline__lag {
+  fill: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 3;
+}
+
+.ui-timeline__link-draft {
+  stroke: var(--color-focus);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+/* Link handles: just outside each end, so they never get in the way of
+   dragging the bar or its resize edges. */
+.ui-timeline__link-handle {
+  cursor: crosshair;
+  opacity: 0;
+}
+
+.ui-timeline__link-handle-hit {
+  fill: transparent;
+}
+
+.ui-timeline__link-handle-dot {
+  fill: var(--color-surface);
+  stroke: var(--color-focus);
+  stroke-width: 2;
+}
+
+.ui-timeline__bar:hover .ui-timeline__link-handle,
+.ui-timeline__bar:focus-visible .ui-timeline__link-handle,
+.ui-timeline__links.is-linking ~ .ui-timeline__row .ui-timeline__link-handle {
+  opacity: 1;
+}
+
 @media (forced-colors: active) {
+  .ui-timeline__link-handle-dot {
+    stroke: Highlight;
+  }
+
+  .ui-timeline__lag {
+    fill: CanvasText;
+  }
+
   .ui-timeline__arrow,
   .ui-timeline__today {
     stroke: CanvasText;

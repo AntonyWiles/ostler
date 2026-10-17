@@ -329,6 +329,38 @@ ul.critical-path__list {
   color: var(--color-text-muted);
 }
 
+/* The link into a chain's next task, in words (N7.2b). */
+.critical-path__link {
+  display: block;
+  padding: var(--space-050) var(--space-200);
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+
+/* The Timeline's link popover (N7.2b). */
+.timeline-link-popover__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.timeline-link-popover__words,
+.timeline-link-popover__note {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+
+.timeline-link-popover__actions {
+  display: flex;
+  gap: var(--space-150);
+  justify-content: flex-end;
+}
+
+.timeline-link-popover__remove {
+  margin-right: auto;
+}
+
 @media (forced-colors: active) {
   .timeline-bar__track,
   .timeline-bar__marker,
