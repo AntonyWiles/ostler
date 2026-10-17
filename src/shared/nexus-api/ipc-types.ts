@@ -2580,7 +2580,7 @@ export interface NexusAPI {
   selectSnip(selection: SnipSelection): Promise<Result<boolean>>
   /** Esc or a right click on an overlay: every overlay closes and nothing is kept. */
   cancelSnip(): Promise<Result<void>>
-  /** Quick add's Add: stores the waiting snip in the project's Library, human only, and attaches it. */
+  /** Quick add's Add: stores the waiting snip in the project's Library, When selected, and attaches it. */
   saveSnipToTask(
     projectId: string,
     workItemId: string,

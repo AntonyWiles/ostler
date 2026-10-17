@@ -23,7 +23,10 @@ const MAX_QUERY_CHARS = 80
 const FALLBACK_MIN_LENGTH = 4
 const FALLBACK_MAX_WORDS = 8
 
-/** The record types Ask Nexus searches: every type Nexus's search has. */
+/**
+ * The record types Ask Nexus searches in each project: every project type
+ * Nexus's search has. Contacts, which belong to no project, are searched once.
+ */
 export const ASK_RECORD_TYPES = [
   'task',
   'comment',

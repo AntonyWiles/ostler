@@ -90,8 +90,8 @@ export function AskNexusTurnView({
                 <span className="ask-nexus__title">{sourceTitle(source)}</span>
                 <span className="ask-nexus__meta">
                   {source.type === 'file' ? t('ai:askNexus.file') : SEARCH_TYPES[source.type].label}
-                  {' · '}
-                  {projectName(source.projectId)}
+                  {/* A contact belongs to no project. */}
+                  {source.projectId ? ` · ${projectName(source.projectId)}` : null}
                 </span>
               </button>
             </li>

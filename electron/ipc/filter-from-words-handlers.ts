@@ -28,8 +28,8 @@ export interface FilterFromWordsHandlerDependencies {
 
 /**
  * The project's names for Describe it (N8.1): statuses in the project's own
- * words, priorities, labels, milestones, goals, iterations and people. Names
- * only: nothing about a task.
+ * words, priorities, labels, milestones, goals, iterations, people and
+ * contacts. Names only: nothing about a task.
  */
 export function filterVocabulary(
   planningService: PlanningService,
@@ -56,7 +56,10 @@ export function filterVocabulary(
       name: person.name,
       initials: person.initials,
       isMe: person.isMe
-    }))
+    })),
+    contacts: planningService.contacts
+      .list()
+      .map((contact) => ({ id: contact.id, name: contact.name }))
   }
 }
 

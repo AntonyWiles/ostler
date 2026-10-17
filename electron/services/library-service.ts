@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { nativeImage, type NativeImage } from 'electron'
 import {
   DEFAULT_AI_ACCESS,
+  SNIP_AI_ACCESS,
   LIBRARY_CONTEXT_BUDGET_CHARS,
   LIBRARY_MAX_ALWAYS_IMAGES,
   LIBRARY_MAX_EXTRACTED_CHARS,
@@ -793,12 +794,12 @@ export class LibraryService {
 
   /**
    * Snip to task (N4.2a, N32): stores a screen snip the person just took as a
-   * PNG in the project's Library, human only, and attaches it to the task
-   * they made with it, as `human`. A human-only item is never given to an
-   * agent (`agentAttachments` skips it), so this is the one attach that does
-   * not need the item to be AI-visible; the cap still applies. A snip the
-   * Library already holds (the same picture) is attached as it is, keeping
-   * the AI access the person gave it. Nothing is written until this runs.
+   * PNG in the project's Library, When selected, and attaches it to the task
+   * they made with it, as `human`, through the ordinary gate
+   * (`attachToWorkItem`), so the task's agent is given it as any attachment.
+   * A snip the Library already holds (the same picture) keeps the AI access
+   * the person gave it; one they set to Human only is refused by the gate.
+   * Nothing is written until this runs.
    */
   async saveSnip(
     projectId: string,
@@ -812,11 +813,10 @@ export class LibraryService {
     if (this.repository.countAttachments(workItemId) >= LIBRARY_MAX_TASK_ATTACHMENTS) {
       throw new Error(t('errors:libraryService.workItemCanCarry', { LIBRARY_MAX_TASK_ATTACHMENTS }))
     }
-    const { item } = await this.importFile(projectId, fileName, png, 'human-only')
+    const { item } = await this.importFile(projectId, fileName, png, SNIP_AI_ACCESS)
     if (item.kind !== 'image') throw new Error('A snip is stored as a PNG')
-    this.repository.upsertAttachment(projectId, item.id, workItemId, 'human', item.revision)
-    this.notifyAttachmentsChanged(projectId, [workItemId])
-    return { item, attachments: this.listWorkItemAttachments(projectId, workItemId) }
+    const attachments = this.attachToWorkItem(projectId, workItemId, item.id, 'human')
+    return { item, attachments }
   }
 
   /**
@@ -835,9 +835,9 @@ export class LibraryService {
    * image, "<name> (marked up).png", with the original's AI access, and
    * attaches it to the task named or, from the Library (`workItemId` null),
    * to every task the original is attached to. The original item and its
-   * file are never changed. Like a snip, the copy is attached as `human`
-   * even when it is human only: `agentAttachments` still never gives it to
-   * an agent. A task already at the cap is skipped from the Library, and
+   * file are never changed. The copy is attached as `human` even when it is
+   * human only, as its original may be: `agentAttachments` still never gives
+   * it to an agent. A task already at the cap is skipped from the Library, and
    * refused when it is the task named.
    */
   async saveMarkedUpCopy(

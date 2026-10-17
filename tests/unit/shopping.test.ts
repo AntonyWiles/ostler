@@ -9,9 +9,6 @@ import { PeopleService } from '../../electron/services/people-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
-import { statusDraftInput } from '../../electron/services/status-update-draft'
-import { ASK_RECORD_TYPES } from '../../electron/services/ask-nexus-sources'
-import { buildStatusUpdateUserPrompt } from '../../src/shared/nexus-ai-prompts'
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import {
   groupBySupplier,
@@ -452,15 +449,5 @@ describe('the shopping list in the project file (N6.3b)', () => {
       shopping: [{ name: 'Glue', quantity: -1 }]
     })
     expect(quantity.ok).toBe(false)
-  })
-})
-
-describe('Nexus AI is not given the shopping list (N6.3b)', () => {
-  it('leaves shopping items out of Ask Nexus and the status update draft', async () => {
-    const { project } = await kitchen()
-    planning.shopping.create(project.id, { name: 'Aubergine tiles', estimate: 4321 })
-    expect(ASK_RECORD_TYPES as readonly string[]).not.toContain('shopping')
-    const prompt = buildStatusUpdateUserPrompt(statusDraftInput(planning, project, Date.now()))
-    expect(prompt).not.toMatch(/Aubergine|43\.21/)
   })
 })

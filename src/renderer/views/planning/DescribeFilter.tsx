@@ -13,7 +13,7 @@ export function describeFilterNote(note: FilterWordsNote): string {
   switch (note.kind) {
     case 'unknownName':
       // Only fields whose values are names (status, priority, assignee,
-      // labels, milestone, goal, iteration) give this note; each has a key.
+      // labels, milestone, goal, iteration, contact) give this note; each has a key.
       return t(`tasks:describeFilter.unknown.${note.field}`, { name: note.name })
     case 'unusable':
       return t('tasks:describeFilter.unusable', {

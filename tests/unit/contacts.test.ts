@@ -13,10 +13,9 @@ import { PeopleService } from '../../electron/services/people-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
-import { statusDraftInput } from '../../electron/services/status-update-draft'
-import { ASK_RECORD_TYPES } from '../../electron/services/ask-nexus-sources'
+import { filterVocabulary } from '../../electron/ipc/filter-from-words-handlers'
 import { openContactAddress, openExternalUrl } from '../../electron/app/security'
-import { buildStatusUpdateUserPrompt } from '../../src/shared/nexus-ai-prompts'
+import { buildFilterFromWordsUserPrompt } from '../../src/shared/nexus-ai-prompts'
 import {
   contactMatches,
   isContactAddress,
@@ -24,7 +23,7 @@ import {
   telHref,
   websiteHref
 } from '../../src/shared/contacts'
-import { filterGrammar, readFilterAnswer } from '../../src/shared/filter-from-words'
+import { capVocabulary, filterGrammar, readFilterAnswer } from '../../src/shared/filter-from-words'
 import { matchesFilter, parseTaskFilter } from '../../src/shared/task-filter'
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
@@ -412,7 +411,7 @@ describe('the project file carries contacts (N6.5)', () => {
   })
 })
 
-describe('contacts are not People, and Nexus AI is not given them (N6.5)', () => {
+describe('contacts are not People (N6.5)', () => {
   it('never lists a contact among people, and refuses one as an assignee', async () => {
     const { flowers } = await wedding()
     const before = people.list({ includeArchived: true }).length
@@ -421,30 +420,52 @@ describe('contacts are not People, and Nexus AI is not given them (N6.5)', () =>
     expect(people.exists(rosa.id)).toBe(false)
     expect(() => planning.updateWorkItem(flowers.id, { assigneeId: rosa.id }, HUMAN)).toThrow()
   })
+})
 
-  it('leaves contacts out of the AI filter grammar, Ask Nexus and the status update draft', async () => {
+describe('Nexus AI may read contacts: Describe it filters by contact', () => {
+  it('offers the contacts by name, as it offers people, and maps a named one to its id', async () => {
     const { project, flowers } = await wedding()
     const rosa = florist()
     planning.contacts.link(flowers.id, rosa.id, 'supplier')
-    // The grammar names the field only to say it is not available.
-    expect(filterGrammar()).toContain('- contact hasAny: not available, never use this field')
+    expect(filterGrammar()).toContain('- contact hasAny: a list of names from CONTACTS')
+    expect(filterGrammar()).not.toMatch(/not available|never use/)
+
+    const vocabulary = filterVocabulary(planning, people, project.id)
+    expect(vocabulary.contacts).toContainEqual({ id: rosa.id, name: 'Rosa Bloom' })
     expect(
-      readFilterAnswer(
-        { conditions: [{ field: 'contact', op: 'hasAny', value: [rosa.id] }] },
-        {
-          statuses: [],
-          priorities: [],
-          labels: [],
-          milestones: [],
-          goals: [],
-          iterations: [],
-          types: [],
-          people: []
-        }
-      ).filter.conditions
-    ).toEqual([])
-    expect(ASK_RECORD_TYPES as readonly string[]).not.toContain('contact')
-    const prompt = buildStatusUpdateUserPrompt(statusDraftInput(planning, project, Date.now()))
-    expect(prompt).not.toMatch(/Rosa|Bloom|7700/)
+      buildFilterFromWordsUserPrompt({ text: 'Rosa', today: TODAY, weekStart: 1, vocabulary })
+    ).toContain('CONTACTS: ["Rosa Bloom"]')
+
+    const answer = readFilterAnswer(
+      {
+        conditions: [
+          { field: 'contact', op: 'hasAny', value: ['rosa bloom', 'Rosa Bloom:supplier', 'Ivy'] }
+        ]
+      },
+      vocabulary
+    )
+    expect(answer.filter.conditions).toEqual([
+      { field: 'contact', op: 'hasAny', value: [rosa.id, `${rosa.id}:supplier`] }
+    ])
+    expect(answer.notes).toEqual([{ kind: 'unknownName', field: 'contact', name: 'Ivy' }])
+  })
+
+  it('caps the contacts sent like any other list', () => {
+    const contacts = Array.from({ length: 205 }, (_, index) => ({
+      id: `c${index}`,
+      name: `Contact ${index}`
+    }))
+    const { vocabulary, notes } = capVocabulary({
+      statuses: [],
+      priorities: [],
+      labels: [],
+      milestones: [],
+      goals: [],
+      iterations: [],
+      people: [],
+      contacts
+    })
+    expect(vocabulary.contacts).toHaveLength(200)
+    expect(notes).toEqual([{ kind: 'cut', list: 'contacts', sent: 200 }])
   })
 })

@@ -20,6 +20,12 @@ export const DEFAULT_AI_ACCESS: Record<LibraryItemKind, LibraryAiAccess> = {
   note: 'human-only'
 }
 
+/** A note started as meeting notes: When selected, so Find actions works on it at once. */
+export const MEETING_NOTES_AI_ACCESS: LibraryAiAccess = 'when-selected'
+
+/** A picture from Snip to task: When selected, attached to its task through the usual gate. */
+export const SNIP_AI_ACCESS: LibraryAiAccess = 'when-selected'
+
 /** Text budget for the full sections of one AI request's library context. */
 export const LIBRARY_CONTEXT_BUDGET_CHARS = 100_000
 /** Images from 'always' items included in one request. */

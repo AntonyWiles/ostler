@@ -53,6 +53,7 @@ export function registerAskNexusHandlers({
     getConfig,
     search: (query, options) => planningService.search.search(query, options),
     records: planningService,
+    getContact: (contactId) => planningService.contacts.get(contactId),
     aiVisibleItem: (projectId, itemId) => libraryService.aiVisibleItem(projectId, itemId),
     personName: (personId) => {
       try {
