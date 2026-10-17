@@ -141,7 +141,14 @@
     "statusUpdateBody": "Say how the project is going: On track, At risk or Off track.",
     "toTriage_one": "{{count}} to triage · {{projectName}}",
     "toTriage_other": "{{count}} to triage · {{projectName}}",
-    "toTriageBody": "Accept each one, park it in Someday, close it or move it."
+    "toTriageBody": "Accept each one, park it in Someday, close it or move it.",
+    "scheduledQueued": "Queued for agents: {{title}}",
+    "scheduledNotQueued": "Not queued for agents: {{title}}",
+    "scheduledBody": "{{why}} · {{projectName}}",
+    "scheduledAgentsOff": "Not queued: agents are off",
+    "scheduledNoFolder": "Not queued: the project has no linked folder",
+    "scheduledAlreadyQueued": "Not queued: it is already queued or running",
+    "scheduledRefused": "Not queued: {{reason}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Open the Inbox to see them.",

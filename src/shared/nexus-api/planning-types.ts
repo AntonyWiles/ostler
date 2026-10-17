@@ -17,6 +17,18 @@ import type { PlanFirstChoice } from '../plan-first'
 
 export type PlanningGoalStatus = 'active' | 'achieved' | 'archived'
 export type PlanningMilestoneStatus = 'planned' | 'active' | 'complete' | 'archived'
+/** What a repeat's schedule did with an occurrence (N9.7). */
+export type PlanningScheduledQueueOutcome =
+  'queued' | 'agentsOff' | 'noFolder' | 'alreadyQueued' | 'refused'
+
+export interface PlanningScheduledQueue {
+  outcome: PlanningScheduledQueueOutcome
+  /** When, in ms. */
+  at: number
+  /** Why it was refused ('refused' only). */
+  note?: string
+}
+
 export type PlanningWorkItemStatus = 'backlog' | 'ready' | 'active' | 'blocked' | 'review' | 'done'
 
 export interface PlanningStatusTransition {
@@ -287,6 +299,12 @@ export interface PlanningWorkItem {
    * Optional only for records built outside the database.
    */
   planFirst?: PlanFirstChoice
+  /**
+   * Scheduled agent tasks (N9.7): what this occurrence's repeat did, once,
+   * when its start date (or due date) came: queued it for agents, or why not.
+   * Absent until then, and for a task whose repeat does not go to agents.
+   */
+  scheduledQueue?: PlanningScheduledQueue
   /**
    * The task's number (N9.8a, N66), unique within its project and never
    * reused: with the project's `taskPrefix` it makes the task's ID, SHOP-12

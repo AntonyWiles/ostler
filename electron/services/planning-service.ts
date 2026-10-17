@@ -46,6 +46,7 @@ import type {
   PlanningComment,
   PlanningRecurrence,
   PlanningRecurrenceInput,
+  PlanningScheduledQueueOutcome,
   PlanningReminder,
   PlanningReminderOptions,
   CreatePlanningFieldInput,
@@ -208,6 +209,9 @@ interface WorkItemRow {
   linked_harness_task_id: string | null
   auto_queue: number
   plan_first?: PlanFirstChoice
+  scheduled_queue?: PlanningScheduledQueueOutcome | null
+  scheduled_queue_at?: number | null
+  scheduled_queue_note?: string | null
   number?: number | null
   rating: number
   rating_note: string
@@ -248,6 +252,7 @@ interface RecurrenceRow {
   remaining: number | null
   rotation: string | null
   next_index: number
+  go_to_agents?: number
 }
 
 interface ChecklistCheckRow {
@@ -3231,6 +3236,11 @@ export class PlanningService {
     const who = this.activity.requireActor(actor)
     const before = this.getRecurrence(workItemId)
     const settings = input === null ? null : this.recurrenceFromInput(input, before)
+    // Go to agents (N9.7): left out, it stays as it was.
+    const given = input?.goToAgents
+    if (given !== undefined && typeof given !== 'boolean')
+      throw new Refusal('goToAgents must be true or false')
+    const goToAgents = given ?? before?.goToAgents ?? false
     const sameRepeat =
       before !== null &&
       settings !== null &&
@@ -3240,7 +3250,7 @@ export class PlanningService {
     const afterTurns = settings?.rotation ?? null
     this.db.transaction(() => {
       const at = Date.now()
-      if (settings) this.writeRecurrence(item, settings)
+      if (settings) this.writeRecurrence(item, settings, goToAgents)
       else this.db.prepare('DELETE FROM planning_recurrences WHERE work_item_id = ?').run(item.id)
       if ((before || settings) && !sameRepeat)
         this.activity.recordChange(
@@ -3286,16 +3296,18 @@ export class PlanningService {
 
   private writeRecurrence(
     item: Pick<PlanningWorkItem, 'id' | 'projectId'>,
-    settings: RecurrenceSettings
+    settings: RecurrenceSettings,
+    goToAgents: boolean
   ): void {
     this.db
       .prepare(
         `INSERT INTO planning_recurrences
-           (work_item_id, project_id, rule, ends_on, remaining, rotation, next_index)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+           (work_item_id, project_id, rule, ends_on, remaining, rotation, next_index, go_to_agents)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(work_item_id) DO UPDATE SET
            rule = excluded.rule, ends_on = excluded.ends_on, remaining = excluded.remaining,
-           rotation = excluded.rotation, next_index = excluded.next_index`
+           rotation = excluded.rotation, next_index = excluded.next_index,
+           go_to_agents = excluded.go_to_agents`
       )
       .run(
         item.id,
@@ -3304,7 +3316,8 @@ export class PlanningService {
         settings.endsOn,
         settings.remaining,
         settings.rotation ? JSON.stringify(settings.rotation) : null,
-        settings.rotation ? settings.nextIndex : 0
+        settings.rotation ? settings.nextIndex : 0,
+        goToAgents ? 1 : 0
       )
   }
 
@@ -3318,7 +3331,8 @@ export class PlanningService {
         remaining: row.remaining,
         rotation: row.rotation ? (JSON.parse(row.rotation) as unknown) : null,
         nextIndex: row.next_index
-      })
+      }),
+      goToAgents: row.go_to_agents === 1
     }
   }
 
@@ -3378,6 +3392,8 @@ export class PlanningService {
         targetDate: dueDate,
         startDate: done.startDate ? shiftIsoDate(done.startDate, shift) : null,
         showFrom: done.showFrom ? shiftIsoDate(done.showFrom, shift) : null,
+        // A repeat copies the task's plan-first choice (N9.7).
+        planFirst: done.planFirst ?? 'default',
         status: 'backlog'
       },
       actor,
@@ -3385,7 +3401,8 @@ export class PlanningService {
     )
     const advanced = advanceRecurrence(settings)
     if (turn) advanced.nextIndex = turn.nextIndex
-    this.writeRecurrence(next, advanced)
+    // Go to agents moves with the rule; the new occurrence has not been queued by it yet.
+    this.writeRecurrence(next, advanced, settings.goToAgents)
     this.db.prepare('DELETE FROM planning_recurrences WHERE work_item_id = ?').run(done.id)
     this.db
       .prepare('UPDATE planning_work_items SET recurred_to_id = ? WHERE id = ?')
@@ -3400,6 +3417,51 @@ export class PlanningService {
     this.activity.recordChange(done, 'repeated', { id: done.id }, link, actor, at)
     this.activity.recordChange(next, 'repeated', { id: done.id }, link, actor, at)
     return next
+  }
+
+  /**
+   * Scheduled agent tasks (N9.7): open occurrences whose repeat goes to
+   * agents, whose start date (or due date, without one) is `today` or
+   * earlier, and whose schedule has not acted on them yet. A repeat has one
+   * open occurrence at a time, so scheduled work never piles up.
+   */
+  dueScheduledOccurrences(projectIds: string[], today: string): PlanningWorkItem[] {
+    if (projectIds.length === 0) return []
+    const rows = this.db
+      .prepare(
+        `SELECT item.id FROM planning_recurrences recurrence
+         JOIN planning_work_items item ON item.id = recurrence.work_item_id
+         WHERE recurrence.go_to_agents = 1 AND item.scheduled_queue IS NULL
+           AND item.status != 'done' AND item.archived_at IS NULL AND item.deleted_at IS NULL
+           AND COALESCE(item.start_date, item.target_date) <= ?
+           AND item.project_id IN (${projectIds.map(() => '?').join(', ')})
+         ORDER BY COALESCE(item.start_date, item.target_date), item.created_at`
+      )
+      .all(today, ...projectIds) as { id: string }[]
+    return rows.map((row) => this.getWorkItem(row.id))
+  }
+
+  /**
+   * Records, once, what an occurrence's schedule did (N9.7). False when it
+   * was already recorded: the caller then does nothing, so no occurrence is
+   * queued or noted twice.
+   */
+  recordScheduledQueue(
+    workItemId: string,
+    outcome: PlanningScheduledQueueOutcome,
+    at: number,
+    note: string | null = null
+  ): boolean {
+    const item = this.getWorkItem(workItemId)
+    const changes = this.db
+      .prepare(
+        `UPDATE planning_work_items
+         SET scheduled_queue = ?, scheduled_queue_at = ?, scheduled_queue_note = ?
+         WHERE id = ? AND scheduled_queue IS NULL`
+      )
+      .run(outcome, at, note, item.id).changes
+    if (changes > 0) this.changed(item.projectId)
+    return changes > 0
   }
 
   /** A task's reminders still to come, then any that keeps reminding now (N1.7). */
@@ -3974,6 +4036,15 @@ export class PlanningService {
       linkedHarnessTaskId: row.linked_harness_task_id,
       autoQueue: Boolean(row.auto_queue),
       planFirst: row.plan_first ?? 'default',
+      ...(row.scheduled_queue && row.scheduled_queue_at
+        ? {
+            scheduledQueue: {
+              outcome: row.scheduled_queue,
+              at: row.scheduled_queue_at,
+              ...(row.scheduled_queue_note ? { note: row.scheduled_queue_note } : {})
+            }
+          }
+        : {}),
       number: row.number ?? null,
       key: taskKey(this.getTaskPrefix(row.project_id), row.number),
       parentWorkItemId: row.parent_work_item_id,

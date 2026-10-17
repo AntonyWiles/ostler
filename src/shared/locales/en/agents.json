@@ -874,6 +874,8 @@
     "ranBody": "From playbook {{name}}.",
     "modelNotOffered": "{{model}} is no longer offered, so this run uses the project's default model.",
     "fromPlaybook": "From playbook {{name}}",
+    "scheduled": "Scheduled",
+    "scheduled_comment": "On a queued task or run that a repeating task queued for agents on its start date (N9.7).",
     "loading": "Reading the agent settings…"
   }
 }

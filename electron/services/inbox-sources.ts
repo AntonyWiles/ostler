@@ -5,8 +5,10 @@ import type {
   HarnessSession,
   InboxItem,
   NeedsYouReviewer,
+  PlanningScheduledQueueOutcome,
   WatchedProject
 } from '@shared/nexus-api'
+import { describeRecurrence, normalizeRule } from '@shared/recurrence'
 import { shiftIsoDate, toIsoDate } from '@shared/dates'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
@@ -385,6 +387,92 @@ export function roundSource(
       milestoneId: row.id,
       createdAt: row.round_started_by_schedule_at
     }))
+  }
+}
+
+/** How long a scheduled queuing's note stays in the Inbox. */
+const SCHEDULED_INBOX_DAYS = 30
+
+/** Why an occurrence's schedule did not queue it (N9.7), as the Inbox says it. */
+export function scheduledQueueText(
+  outcome: PlanningScheduledQueueOutcome,
+  note: string | null
+): string {
+  switch (outcome) {
+    case 'agentsOff':
+      return t('desktop:inboxSources.scheduledAgentsOff')
+    case 'noFolder':
+      return t('desktop:inboxSources.scheduledNoFolder')
+    case 'alreadyQueued':
+      return t('desktop:inboxSources.scheduledAlreadyQueued')
+    case 'refused':
+      return t('desktop:inboxSources.scheduledRefused', { reason: note ?? '' })
+    case 'queued':
+      return ''
+  }
+}
+
+/**
+ * Scheduled agent tasks (N9.7): one note per occurrence its repeat's schedule
+ * acted on, "Queued for agents: Update the dependencies" with how it repeats,
+ * or "Not queued for agents: …" with why, opening the task, until archived or
+ * a month old. Review follows as for any run.
+ */
+export function scheduledQueueSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[],
+  now: () => number = Date.now
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    const rows = db
+      .prepare(
+        `SELECT item.id, item.project_id, item.title, item.scheduled_queue,
+                item.scheduled_queue_at, item.scheduled_queue_note, recurrence.rule
+         FROM planning_work_items item
+         LEFT JOIN planning_recurrences recurrence ON recurrence.work_item_id = item.id
+         WHERE item.scheduled_queue IS NOT NULL AND item.scheduled_queue_at >= ?
+           AND item.archived_at IS NULL AND item.deleted_at IS NULL
+           AND item.project_id IN (${placeholders(projects)})`
+      )
+      .all(
+        now() - SCHEDULED_INBOX_DAYS * 24 * 60 * 60 * 1000,
+        ...projects.map((project) => project.id)
+      ) as {
+      id: string
+      project_id: string
+      title: string
+      scheduled_queue: PlanningScheduledQueueOutcome
+      scheduled_queue_at: number
+      scheduled_queue_note: string | null
+      rule: string | null
+    }[]
+    return rows.map((row): InboxItem => {
+      const projectName = names.get(row.project_id) ?? ''
+      const queued = row.scheduled_queue === 'queued'
+      let repeat = ''
+      try {
+        repeat = row.rule ? describeRecurrence(normalizeRule(JSON.parse(row.rule) as unknown)) : ''
+      } catch {
+        repeat = ''
+      }
+      const why = queued
+        ? repeat
+        : scheduledQueueText(row.scheduled_queue, row.scheduled_queue_note)
+      return {
+        key: `scheduled:${row.id}`,
+        kind: 'scheduled',
+        title: queued
+          ? t('desktop:inboxSources.scheduledQueued', { title: row.title })
+          : t('desktop:inboxSources.scheduledNotQueued', { title: row.title }),
+        body: why ? t('desktop:inboxSources.scheduledBody', { why, projectName }) : projectName,
+        projectId: row.project_id,
+        taskId: row.id,
+        createdAt: row.scheduled_queue_at
+      }
+    })
   }
 }
 

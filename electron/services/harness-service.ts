@@ -986,6 +986,11 @@ export class HarnessService {
     return taskQueue.setTaskPlaybook(this.ctx, project, taskId, playbook)
   }
 
+  /** Scheduled agent tasks (N9.7): a queued task its repeat's schedule queued. */
+  setTaskScheduled(project: WatchedProject, taskId: string): HarnessTask {
+    return taskQueue.setTaskScheduled(this.ctx, project, taskId)
+  }
+
   setTaskHold(project: WatchedProject, taskId: string, hold: boolean): HarnessTask {
     return taskQueue.setTaskHold(this.ctx, project, taskId, hold)
   }

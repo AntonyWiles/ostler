@@ -37,6 +37,8 @@ export function queueWorkItemForHarness(
      * instructions, added to the task's details under "Playbook instructions".
      */
     playbook?: QueuedPlaybook
+    /** Queued by its repeat's schedule (N9.7): its cards say "Scheduled". */
+    scheduled?: boolean
   } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   const sourceItem = planning.getWorkItem(workItemId)
@@ -83,6 +85,7 @@ export function queueWorkItemForHarness(
       templateId: options.playbook.templateId,
       name: options.playbook.name
     })
+  if (options.scheduled) queued = harness.setTaskScheduled(project, queued.id)
   return { workItem, task: queued }
 }
 

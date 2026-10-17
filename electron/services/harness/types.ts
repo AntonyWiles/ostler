@@ -56,6 +56,8 @@ export interface StoredTask {
   reviewOf?: HarnessReviewOf
   /** Run playbook (N9.6b), set only through `setTaskPlaybook` (`task-queue.ts`). */
   playbook?: HarnessTaskPlaybook
+  /** Queued by its repeat's schedule (N9.7), set only through `setTaskScheduled` (`task-queue.ts`). */
+  scheduled?: true
 }
 
 export interface StoredHarnessState {

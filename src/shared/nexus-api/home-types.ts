@@ -261,6 +261,8 @@ export type InboxItemKind =
   | 'commit'
   /** Tasks wait in a project's To triage (N4.3a): one item per project. */
   | 'triage'
+  /** A repeating task's occurrence was queued for agents by its schedule, or could not be (N9.7). */
+  | 'scheduled'
 
 /**
  * One thing that happened and wants attention. Every source returns this
@@ -346,6 +348,11 @@ export interface PlanningRecurrence {
   rotation: string[] | null
   /** Whose turn is next, an index into `rotation`. */
   nextIndex: number
+  /**
+   * Go to agents when it comes round (N9.7, N65): each occurrence is queued
+   * for agents once, on its start date (or its due date). Moves with the rule.
+   */
+  goToAgents: boolean
 }
 
 /** What `setPlanningRecurrence` accepts. Null removes the repeat. */
@@ -357,6 +364,8 @@ export interface PlanningRecurrenceInput {
   rotation?: string[] | null
   /** Whose turn is next. Left out, the person who was next stays next. */
   nextIndex?: number
+  /** Go to agents when it comes round (N9.7). Left out, it stays as it was (off for a new repeat). */
+  goToAgents?: boolean
 }
 
 /** "Remind me about due tasks" (Settings › Notifications). */

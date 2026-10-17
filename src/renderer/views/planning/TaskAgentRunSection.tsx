@@ -105,6 +105,7 @@ export function TaskAgentRunSection({
           {t('agents:playbooks.fromPlaybook', { name: task.playbook.name })}
         </p>
       )}
+      {task?.scheduled && <p className="task-drawer__muted">{t('agents:playbooks.scheduled')}</p>}
       {task && runModelLine(task, session, modelSettings) && (
         <div className="task-drawer__panel task-drawer__panel--row">
           <div>

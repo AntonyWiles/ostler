@@ -34,9 +34,16 @@ import { formatDate, formatDateTime } from '@shared/format'
 /**
  * The drawer's Repeat and Reminders (P5.6). Both apply at once, like a
  * checklist tick, rather than waiting for Save: they are their own records,
- * not fields of the task.
+ * not fields of the task. `canGoToAgents` (agents on and the project has a
+ * linked folder) offers Go to agents when it comes round (N9.7).
  */
-export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
+export function TaskRepeatSection({
+  item,
+  canGoToAgents = false
+}: {
+  item: PlanningWorkItem
+  canGoToAgents?: boolean
+}) {
   const { toast } = useToast()
   const people = usePeople()
   const [recurrence, setRecurrence] = useState<PlanningRecurrence | null>(null)
@@ -91,6 +98,11 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
         {recurrence?.rotation && (
           <p className="task-drawer__muted" data-testid="take-turns-summary">
             {takeTurnsSummary(recurrence.rotation, recurrence.nextIndex, people)}
+          </p>
+        )}
+        {canGoToAgents && recurrence?.goToAgents && (
+          <p className="task-drawer__muted" data-testid="goes-to-agents-summary">
+            {t('tasks:taskRepeatSection.goesToAgents')}
           </p>
         )}
       </TaskDrawerSection>
@@ -158,6 +170,7 @@ export function TaskRepeatSection({ item }: { item: PlanningWorkItem }) {
         <RepeatDialog
           item={item}
           current={recurrence}
+          canGoToAgents={canGoToAgents}
           onClose={() => setEditingRepeat(false)}
           onSaved={setRecurrence}
         />
@@ -200,11 +213,13 @@ export function repeatSummary(
 function RepeatDialog({
   item,
   current,
+  canGoToAgents,
   onClose,
   onSaved
 }: {
   item: PlanningWorkItem
   current: PlanningRecurrence | null
+  canGoToAgents: boolean
   onClose: () => void
   onSaved: (next: PlanningRecurrence | null) => void
 }) {
@@ -218,11 +233,12 @@ function RepeatDialog({
   const [endsOn, setEndsOn] = useState(current?.endsOn ?? '')
   const [remaining, setRemaining] = useState<number | null>(current?.remaining ?? 5)
   const [rotation, setRotation] = useState<string[] | null>(current?.rotation ?? null)
+  const [goToAgents, setGoToAgents] = useState(current?.goToAgents ?? false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   /** The rule's settings as one value: a change to any of them is a change to save. */
-  const draftKey = JSON.stringify([...draft.parts, ends, endsOn, remaining, rotation])
+  const draftKey = JSON.stringify([...draft.parts, ends, endsOn, remaining, rotation, goToAgents])
   /** The settings the record holds, as of the last save (or as the dialog opened). */
   const savedKey = useRef(draftKey)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -255,7 +271,9 @@ function RepeatDialog({
             endsOn: ends === 'on' ? endsOn : null,
             remaining: ends === 'after' ? (remaining ?? 0) : null,
             // No nextIndex: the service keeps the person who was next as next.
-            rotation: rotation && rotation.length > 0 ? rotation : null
+            rotation: rotation && rotation.length > 0 ? rotation : null,
+            // Hidden without agents or a folder: left out, it stays as it was.
+            ...(canGoToAgents ? { goToAgents } : {})
           }
         : null
     )
@@ -372,6 +390,14 @@ function RepeatDialog({
           </RadioGroup>
         )}
         {preset !== 'none' && <TakeTurnsEditor rotation={rotation} onChange={setRotation} />}
+        {preset !== 'none' && canGoToAgents && (
+          <Switch
+            label={t('tasks:taskRepeatSection.goToAgents')}
+            hint={t('tasks:taskRepeatSection.goToAgentsHint')}
+            checked={goToAgents}
+            onChange={(event) => setGoToAgents(event.target.checked)}
+          />
+        )}
       </div>
     </Dialog>
   )

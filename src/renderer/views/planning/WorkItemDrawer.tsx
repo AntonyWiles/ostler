@@ -40,6 +40,8 @@ import { SaveTaskTemplateDialog } from '../../task-templates/SaveTaskTemplateDia
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { useFeatures } from '../../navigation/features'
+import { useProjectList } from '../../context/NexusContext'
+import { projectFolder } from '@shared/project-folder'
 import { useWritingHelp, WritingHelpLayout } from '../../components/WritingHelp'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
 import { WorkItemAttachmentsSection } from './WorkItemAttachmentsSection'
@@ -448,6 +450,7 @@ function DrawerBody({
 }) {
   // Agent and AI controls appear only while their feature is on (D10, D11).
   const features = useFeatures()
+  const project = useProjectList().find((candidate) => candidate.id === item.projectId)
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const writingHelp = useWritingHelp({
@@ -720,7 +723,10 @@ function DrawerBody({
         className="task-drawer__section"
       />
 
-      <TaskRepeatSection item={item} />
+      <TaskRepeatSection
+        item={item}
+        canGoToAgents={features.agents && !!project && projectFolder(project) !== null}
+      />
 
       <TaskTimeSection item={item} />
 

@@ -93,6 +93,16 @@ const MIXED = [
   task('t3', 'Also finished', 'complete')
 ]
 
+describe('ExecutionQueueSection scheduled tasks (N9.7)', () => {
+  it('says "Scheduled" on a task its repeat queued, and nothing on one queued by hand', () => {
+    renderQueue([
+      { ...task('t1', 'Update the dependencies', 'pending'), scheduled: true },
+      task('t2', 'Fix the login', 'pending')
+    ])
+    expect(screen.getAllByText('Scheduled')).toHaveLength(1)
+  })
+})
+
 describe('ExecutionQueueSection completed tasks', () => {
   it('hides completed tasks by default', () => {
     renderQueue(MIXED)

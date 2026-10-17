@@ -62,9 +62,9 @@ describe('migration 55', () => {
       .run()
     before.close()
     const result = await migrateNexusDatabase(dbPath, options)
-    expect(result.to).toBe(55)
+    expect(result.to).toBe(56)
     const db = new Database(dbPath)
-    expect(db.pragma('user_version', { simple: true })).toBe(55)
+    expect(db.pragma('user_version', { simple: true })).toBe(56)
     expect(
       db.prepare("SELECT playbook FROM planning_task_templates WHERE id = 't1'").get()
     ).toEqual({ playbook: 0 })

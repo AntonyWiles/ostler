@@ -721,6 +721,9 @@
     "summaryEveryoneArchived": "Take turns: {{names}}. Everyone is archived, so the next occurrence keeps this task’s assignee"
   },
   "taskRepeatSection": {
+    "goToAgents": "Go to agents when it comes round",
+    "goToAgentsHint": "Each occurrence is queued for agents on its start date (or its due date when it has none) and lands in review as usual. Nothing is applied without you.",
+    "goesToAgents": "Goes to agents when it comes round",
     "repeat": "Repeat",
     "whenMarkTaskDone": "When you mark this task done, the next one is created with the same title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone. Dependencies, agent links, subtasks, comments and attachments are not copied.",
     "reminders": "Reminders",
