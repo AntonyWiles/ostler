@@ -780,6 +780,7 @@ function registerHandlers(): void {
   registerTriageHandlers({
     planningService,
     libraryService,
+    aiPlanningService,
     getProject,
     notifyHarnessState
   })

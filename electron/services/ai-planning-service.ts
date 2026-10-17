@@ -117,6 +117,16 @@ import {
   type PolishedReleaseNotes,
   type ReleaseNotes
 } from '@shared/release-notes'
+import {
+  readTriageSuggestion,
+  triageSuggestionRequest,
+  type TriageCandidate,
+  type TriageSuggestion
+} from '@shared/triage-suggestions'
+import {
+  buildTriageSuggestionUserPrompt,
+  NEXUS_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT
+} from '@shared/nexus-ai-prompts'
 
 /** A model's plain-text answer, without a code fence around it. */
 function plainAnswer(response: string): string {
@@ -762,6 +772,56 @@ export class AIPlanningService {
       draft: notes.markdown,
       suggestion,
       missingTitles: missingTaskTitles(notes.taskTitles, suggestion)
+    }
+  }
+
+  /**
+   * Triage suggestions (N4.3b): a priority, labels and likely duplicates for a
+   * task in To triage. The candidates come from Nexus's search on this PC,
+   * found by `buildInput` after the gate; only the task's title and
+   * description, the project's label names and the candidates' titles and
+   * statuses are sent. Stores nothing: the answer is checked data the person
+   * uses or ignores.
+   */
+  async suggestForTriage(
+    projectId: string,
+    buildInput: () => {
+      workItemId: string
+      item: { title: string; description: string }
+      labels: string[]
+      candidates: TriageCandidate[]
+    }
+  ): Promise<TriageSuggestion> {
+    const config = this.getConfig()
+    const { provider, model } = requireAi(config, projectId)
+    // Built after the gate, so nothing is searched for a request that cannot go.
+    const input = buildInput()
+    const request = triageSuggestionRequest(input.item, input.labels, input.candidates)
+    let response = ''
+    for await (const chunk of provider.chat(
+      [
+        { role: 'system', content: NEXUS_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT },
+        { role: 'user', content: buildTriageSuggestionUserPrompt(request) }
+      ],
+      {
+        model,
+        maxTokens: Math.max(config.ai.maxTokens || 0, 1024),
+        temperature: 0.2,
+        stream: true
+      }
+    )) {
+      response += chunk
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(extractJsonObject(response))
+    } catch {
+      throw unusableAnswer(t('errors:triageSuggestions.unusable'))
+    }
+    try {
+      return readTriageSuggestion(parsed, input.workItemId, input.labels, input.candidates)
+    } catch {
+      throw unusableAnswer(t('errors:triageSuggestions.unusable'))
     }
   }
 

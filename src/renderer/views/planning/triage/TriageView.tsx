@@ -26,6 +26,15 @@ import { usePeople } from '../../../context/PeopleContext'
 import { useStatusWords } from '../../../context/ColumnsContext'
 import { libraryFileUrl } from '../../project-detail/library/libraryUi'
 import { TriageDialogs, type TriageDialog } from './TriageDialogs'
+import { useFeatures } from '../../../navigation/features'
+import type { TriageSuggestion } from '@shared/triage-suggestions'
+import { markTriagedDuplicate } from './triage-actions'
+import {
+  SuggestButton,
+  TriageSuggestionLine,
+  useTriageSuggestions,
+  type SuggestionState
+} from './triage-suggestions'
 import '../TaskToolbar.css'
 import './TriageView.css'
 
@@ -35,6 +44,8 @@ export interface TriageWorkspace {
   /** The project's planned tasks: what Duplicate of… offers. */
   workItems: PlanningWorkItem[]
   milestones: PlanningMilestone[]
+  /** Opens a task in the drawer: a suggested duplicate's Open (N4.3b). */
+  openWorkItem?: (item: PlanningWorkItem) => void
 }
 
 /** The decisions, each with its key (shown on its button). */
@@ -111,6 +122,8 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
   const rowRefs = useRef(new Map<string, HTMLLIElement>())
   const focusIndex = useRef(0)
   const projectId = ws.projectId
+  const features = useFeatures()
+  const suggestions = useTriageSuggestions(projectId)
 
   const load = useCallback(async () => {
     const result = await window.nexusAPI.getTriage(projectId)
@@ -175,6 +188,37 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
     await decided(index)
   }
 
+  /** Use (N4.3b): the suggested priority and labels fill the row; Accept saves them. */
+  const applySuggestion = (item: PlanningWorkItem, suggestion: TriageSuggestion) => {
+    const current = draft(item)
+    const labels = current.labels
+      .split(',')
+      .map((label) => label.trim())
+      .filter(Boolean)
+    for (const label of suggestion.labels) if (!labels.includes(label)) labels.push(label)
+    setDraft(item, {
+      ...(suggestion.priority ? { priority: suggestion.priority } : {}),
+      labels: labels.join(', ')
+    })
+    toast({ title: t('tasks:triageSuggest.used') })
+  }
+
+  const duplicateOf = async (item: PlanningWorkItem, originalId: string, index: number) => {
+    if (busyId) return
+    setBusyId(item.id)
+    const failure = await markTriagedDuplicate(item, originalId, toastUndo)
+    setBusyId(null)
+    if (failure) return failed(failure)
+    suggestions.dismiss(item.id)
+    await decided(index)
+  }
+
+  const opener = (workItemId: string) => {
+    const found = ws.workItems.find((candidate) => candidate.id === workItemId)
+    const open = ws.openWorkItem
+    return found && open ? () => open(found) : null
+  }
+
   const decide = (decision: Decision, item: PlanningWorkItem, index: number) => {
     if (busyId) return
     if (decision === 'accept') void accept(item, index)
@@ -205,6 +249,27 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
         <span className="task-toolbar__count" aria-live="polite">
           {t('tasks:triage.count', { count: items.length })}
         </span>
+        {features.ai && items.length > 0 && (
+          <span className="triage-view__suggest-all">
+            {suggestions.run ? (
+              <>
+                <span aria-live="polite">{t('tasks:triageSuggest.progress', suggestions.run)}</span>
+                <Button size="sm" variant="secondary" onClick={suggestions.stop}>
+                  {t('tasks:triageSuggest.stop')}
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="ai"
+                title={t('tasks:triageSuggest.suggestHint')}
+                onClick={() => void suggestions.suggestAll(items)}
+              >
+                {t('tasks:triageSuggest.suggestAll')}
+              </Button>
+            )}
+          </span>
+        )}
       </Toolbar>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       {list && items.length === 0 ? (
@@ -233,6 +298,18 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
                 }}
                 onKeyDown={(event) => onRowKey(event, item, index)}
                 onDecide={(decision) => decide(decision, item, index)}
+                suggestion={
+                  features.ai
+                    ? {
+                        state: suggestions.states[item.id],
+                        onSuggest: () => void suggestions.suggest(item),
+                        onUse: (suggestion) => applySuggestion(item, suggestion),
+                        onDuplicate: (originalId) => void duplicateOf(item, originalId, index),
+                        onOpen: opener,
+                        onDismiss: () => suggestions.dismiss(item.id)
+                      }
+                    : null
+                }
               />
             ))}
           </ul>
@@ -259,7 +336,8 @@ function TriageRow({
   busy,
   rowRef,
   onKeyDown,
-  onDecide
+  onDecide,
+  suggestion
 }: {
   item: PlanningWorkItem
   index: number
@@ -271,6 +349,15 @@ function TriageRow({
   rowRef: (element: HTMLLIElement | null) => void
   onKeyDown: (event: KeyboardEvent<HTMLLIElement>) => void
   onDecide: (decision: Decision) => void
+  /** Suggest (N4.3b); null while Nexus AI is off. */
+  suggestion: {
+    state: SuggestionState | undefined
+    onSuggest: () => void
+    onUse: (suggestion: TriageSuggestion) => void
+    onDuplicate: (originalId: string) => void
+    onOpen: (workItemId: string) => (() => void) | null
+    onDismiss: () => void
+  } | null
 }) {
   const people = usePeople()
   const words = useStatusWords(item.projectId)
@@ -375,7 +462,20 @@ function TriageRow({
         {button('wontDo', t('tasks:triage.wontDo'), 'secondary')}
         {button('duplicate', t('tasks:triage.duplicate'), 'secondary')}
         {button('move', t('tasks:triage.move'), 'secondary')}
+        {suggestion && (
+          <SuggestButton item={item} state={suggestion.state} onSuggest={suggestion.onSuggest} />
+        )}
       </div>
+      {suggestion && (
+        <TriageSuggestionLine
+          item={item}
+          state={suggestion.state}
+          onUse={suggestion.onUse}
+          onDuplicate={suggestion.onDuplicate}
+          onOpen={suggestion.onOpen}
+          onDismiss={suggestion.onDismiss}
+        />
+      )}
     </li>
   )
 }
