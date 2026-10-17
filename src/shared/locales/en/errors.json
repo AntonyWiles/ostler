@@ -307,6 +307,26 @@
     "chooseFile": "Add a calendar file",
     "calendarFile": "Calendar file"
   },
+  "calendarLinks": {
+    "needsLink": "Paste the calendar's private address first",
+    "badLink": "This doesn't look like a calendar address. Copy it again from your calendar's sharing settings.",
+    "notHttps": "{{brand}} only subscribes to secure addresses, starting https:// or webcal://",
+    "credentials": "A calendar address can't hold a user name or password",
+    "cannotEncrypt": "Windows can't encrypt the link on this computer, so {{brand}} can't save it",
+    "notLink": "This calendar is a file, not a link",
+    "useRefresh": "This calendar comes from a link: use Refresh instead",
+    "failure": {
+      "unreachable": "Could not reach it",
+      "timeout": "It took too long to answer",
+      "refused": "The address was refused: check it is still shared",
+      "server": "The calendar's server had a problem",
+      "tooBig": "The calendar is too big: more than 20 MB",
+      "notCalendar": "What came back is not a calendar",
+      "notHttps": "The address moved somewhere that isn't secure",
+      "redirects": "The address moved too many times",
+      "pasteAgain": "Paste the link again: this computer can't open the saved one"
+    }
+  },
   "peopleService": {
     "chooseSomeoneElseBefore": "Choose someone else as you before archiving yourself",
     "unarchivePersonFirst": "Unarchive this person first",

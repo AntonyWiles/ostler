@@ -188,6 +188,7 @@ import type {
 } from './days-off-types'
 import type {
   AddCalendarFileInput,
+  AddCalendarLinkInput,
   CalendarEventsQuery,
   CalendarOccurrence,
   ChosenCalendarFile,
@@ -638,6 +639,9 @@ export const IPC_CHANNELS = {
   UPDATE_OUTSIDE_CALENDAR: 'nexus:update-outside-calendar',
   REMOVE_OUTSIDE_CALENDAR: 'nexus:remove-outside-calendar',
   RESTORE_OUTSIDE_CALENDAR: 'nexus:restore-outside-calendar',
+  ADD_CALENDAR_LINK: 'nexus:add-calendar-link',
+  REFRESH_CALENDAR_LINK: 'nexus:refresh-calendar-link',
+  REPLACE_CALENDAR_LINK: 'nexus:replace-calendar-link',
   GET_CALENDAR_EVENTS: 'nexus:get-calendar-events',
   GET_MY_WORK: 'nexus:get-my-work',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
@@ -1738,6 +1742,15 @@ export interface NexusAPI {
   /** Removes a calendar; `restoreOutsideCalendar` is the undo, until Nexus next starts. */
   removeOutsideCalendar(calendarId: string): Promise<Result<OutsideCalendar>>
   restoreOutsideCalendar(calendarId: string): Promise<Result<OutsideCalendar>>
+  /**
+   * Subscribes to a calendar link (N3.3b): main fetches it once, then on its
+   * schedule. The link is stored encrypted and never comes back.
+   */
+  addCalendarLink(input: AddCalendarLinkInput): Promise<Result<OutsideCalendar>>
+  /** Fetches a link calendar now. A failure is recorded on the calendar, not returned as an error. */
+  refreshCalendarLink(calendarId: string): Promise<Result<OutsideCalendar>>
+  /** Replaces a link calendar's address; kept only if the new one can be fetched. */
+  replaceCalendarLink(calendarId: string, link: string): Promise<Result<OutsideCalendar>>
   /** The shown calendars' events between two dates, in the person's time zone. */
   getCalendarEvents(query: CalendarEventsQuery): Promise<Result<CalendarOccurrence[]>>
   /** Home's Today and Upcoming across every enabled project; `today` is `YYYY-MM-DD`. */

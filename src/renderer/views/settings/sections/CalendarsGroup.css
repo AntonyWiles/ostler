@@ -44,3 +44,10 @@
 .nexus-calendars__error {
   color: var(--color-danger);
 }
+
+/* A link calendar's last failed try (N3.3b). */
+.nexus-calendars__failure {
+  display: block;
+  color: var(--color-danger);
+  font-size: var(--text-caption);
+}

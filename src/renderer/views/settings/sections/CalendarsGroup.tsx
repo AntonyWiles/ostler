@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { MAX_CALENDAR_NAME, type ChosenCalendarFile, type OutsideCalendar } from '@shared/nexus-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
-import { formatDateTime } from '@shared/format'
+import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { useCalendars } from '../../../context/CalendarsContext'
 import { Badge, Button, Dialog, TextField, useToast } from '../../../ui'
 import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
+import { CalendarLinkDialog } from './CalendarLinkDialog'
 import { SettingsGroup, useSettings } from '../settings-form'
 import './CalendarsGroup.css'
 
@@ -26,6 +27,13 @@ export function calendarCounts(
     .join(', ')
 }
 
+/** A link calendar's last update: "updated 5 minutes ago", or "not updated yet". */
+export function linkUpdatedText(calendar: OutsideCalendar, now = Date.now()): string {
+  return calendar.fetchedAt
+    ? t('settings:calendars.updated', { when: formatRelativeTime(calendar.fetchedAt, now) })
+    : t('settings:calendars.neverUpdated')
+}
+
 /**
  * Settings › General › Calendars (N3.3a, decision N26): calendar files whose
  * events show read-only beside tasks in the Calendar and on Home. Add a
@@ -33,14 +41,20 @@ export function calendarCounts(
  * the person names it and picks a colour. Each calendar can be reloaded
  * from the same file, hidden, renamed, or removed with undo. Nexus reads the
  * file only then, and never copies it.
+ *
+ * Subscribe to a calendar link… (N3.3b, decision N27) adds a private
+ * calendar address that main fetches on its schedule. A saved link shows
+ * only shortened (`linkShown`), with Refresh, Replace link, when it last
+ * updated and, after a failed try, why.
  */
 export function CalendarsGroup() {
   const { markSaved, setError } = useSettings()
   const { calendars, refresh } = useCalendars()
-  const { toastUndo } = useToast()
+  const { toast, toastUndo } = useToast()
   const [file, setFile] = useState<ChosenCalendarFile | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [linkDialog, setLinkDialog] = useState<{ replacing?: OutsideCalendar } | null>(null)
 
   const changed = async <T,>(result: { ok: true; value: T } | { ok: false; error: string }) => {
     if (!result.ok) {
@@ -65,7 +79,11 @@ export function CalendarsGroup() {
 
   const reload = async (calendar: OutsideCalendar) => {
     setBusy(calendar.id)
-    await changed(await window.nexusAPI.reloadOutsideCalendar(calendar.id))
+    await changed(
+      await (calendar.kind === 'link'
+        ? window.nexusAPI.refreshCalendarLink(calendar.id)
+        : window.nexusAPI.reloadOutsideCalendar(calendar.id))
+    )
     setBusy(null)
   }
 
@@ -82,9 +100,14 @@ export function CalendarsGroup() {
       title={t('settings:calendars.title')}
       description={t('settings:calendars.description')}
       actions={
-        <Button size="sm" onClick={() => void chooseFile()}>
-          {t('settings:calendars.add')}
-        </Button>
+        <>
+          <Button size="sm" onClick={() => void chooseFile()}>
+            {t('settings:calendars.add')}
+          </Button>
+          <Button size="sm" onClick={() => setLinkDialog({})}>
+            {t('settings:calendars.subscribeLink')}
+          </Button>
+        </>
       }
     >
       {calendars.length === 0 ? (
@@ -120,10 +143,23 @@ export function CalendarsGroup() {
                   <span className="nexus-settings-person-capacity">
                     {calendarCounts(calendar)}
                     {' · '}
-                    {t('settings:calendars.loaded', {
-                      when: formatDateTime(calendar.loadedAt)
-                    })}
+                    {calendar.kind === 'link'
+                      ? linkUpdatedText(calendar)
+                      : t('settings:calendars.loaded', {
+                          when: formatDateTime(calendar.loadedAt)
+                        })}
                   </span>
+                  {calendar.kind === 'link' && calendar.linkShown && (
+                    <span className="nexus-calendars__path">{calendar.linkShown}</span>
+                  )}
+                  {calendar.kind === 'link' && calendar.failure && (
+                    <span className="nexus-calendars__failure">
+                      {t('settings:calendars.failedLine', {
+                        when: formatRelativeTime(calendar.failedAt ?? Date.now()),
+                        reason: t(`errors:calendarLinks.failure.${calendar.failure}`)
+                      })}
+                    </span>
+                  )}
                   {calendar.path && (
                     <span className="nexus-calendars__path" title={calendar.path}>
                       {calendar.path}
@@ -131,7 +167,26 @@ export function CalendarsGroup() {
                   )}
                 </span>
                 <div className="nexus-settings-person-actions">
-                  {calendar.path && (
+                  {calendar.kind === 'link' && (
+                    <>
+                      <Button
+                        size="sm"
+                        loading={busy === calendar.id}
+                        aria-label={t('settings:calendars.refreshLabel', { name: calendar.name })}
+                        onClick={() => void reload(calendar)}
+                      >
+                        {t('settings:calendars.refresh')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        aria-label={t('settings:calendars.replaceLabel', { name: calendar.name })}
+                        onClick={() => setLinkDialog({ replacing: calendar })}
+                      >
+                        {t('settings:calendars.replaceButton')}
+                      </Button>
+                    </>
+                  )}
+                  {calendar.kind !== 'link' && calendar.path && (
                     <Button
                       size="sm"
                       loading={busy === calendar.id}
@@ -178,6 +233,32 @@ export function CalendarsGroup() {
             )
           )}
         </ul>
+      )}
+      {linkDialog && (
+        <CalendarLinkDialog
+          replacing={linkDialog.replacing}
+          used={new Set(calendars.map((calendar) => calendar.color))}
+          onClose={() => setLinkDialog(null)}
+          onDone={async (calendar) => {
+            const replacing = linkDialog.replacing
+            setLinkDialog(null)
+            await refresh()
+            markSaved()
+            if (replacing) {
+              toast({ title: t('settings:calendars.linkReplaced', { name: calendar.name }) })
+              return
+            }
+            toastUndo(
+              t('settings:calendars.subscribed', {
+                name: calendar.name,
+                counts: calendarCounts(calendar)
+              }),
+              async () => {
+                await changed(await window.nexusAPI.removeOutsideCalendar(calendar.id))
+              }
+            )
+          }}
+        />
       )}
       {file && (
         <AddDialog

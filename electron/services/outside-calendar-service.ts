@@ -3,7 +3,9 @@ import { v4 as uuidv4 } from 'uuid'
 import {
   MAX_CALENDAR_NAME,
   MAX_EVENTS_RANGE_DAYS,
+  type AddCalendarLinkInput,
   type AddCalendarTextInput,
+  type CalendarLinkFailure,
   type CalendarEventsQuery,
   type CalendarFilePreview,
   type CalendarOccurrence,
@@ -18,10 +20,18 @@ import { DAY_MS, parseRRule, wallDate, wallFromKey } from '@shared/calendar/ics-
 import { isIanaZone, systemTimeZone } from '@shared/calendar/ics-time'
 import { PROJECT_COLORS, isHexColor } from '@shared/project-colors'
 import { t } from '@shared/i18n'
+import { Refusal } from '@shared/refusal'
 import {
   OutsideCalendarRepository,
   type EventWithBounds
 } from './database/outside-calendar-repository'
+import {
+  CalendarLinkError,
+  normaliseCalendarLink,
+  shortenCalendarLink,
+  type CalendarLinkConditions,
+  type CalendarLinkResult
+} from './calendar-link-fetch'
 
 export interface OutsideCalendarServiceDependencies {
   /** Reads a calendar file the person chose, after a size check. Main only. */
@@ -29,13 +39,27 @@ export interface OutsideCalendarServiceDependencies {
   /** The person's IANA time zone; the computer's by default. */
   timeZone?(): string
   now?(): number
+  /**
+   * Calendar links (N3.3b). `sealLink` encrypts a link for the database
+   * (`encryptApiKey`: it throws when Windows cannot encrypt, so the link is
+   * not saved); `openLink` decrypts it (throws on another computer).
+   * `fetchLink` is `fetchCalendarLink` in the app and a stub in tests.
+   */
+  sealLink?(link: string): string
+  openLink?(secret: string): string
+  fetchLink?(link: string, conditions: CalendarLinkConditions): Promise<CalendarLinkResult>
 }
 
-/** A calendar as callers see it: its stored time zones stay inside. */
+/** A calendar as callers see it: its stored time zones and link stay inside. */
 function shown(calendar: StoredCalendar): OutsideCalendar {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { timeZones, ...rest } = calendar
+  const { timeZones, linkSecret, etag, lastModified, ...rest } = calendar
   return rest
+}
+
+/** A link failure in plain words, for an error the person sees. */
+export function calendarLinkFailureText(reason: CalendarLinkFailure): string {
+  return t(`errors:calendarLinks.failure.${reason}`)
 }
 
 /**
@@ -50,6 +74,9 @@ function shown(calendar: StoredCalendar): OutsideCalendar {
 export class OutsideCalendarService {
   private readonly db: Database.Database
   private readonly repository: OutsideCalendarRepository
+  /** Link fetches run one after another, never at once. */
+  private queue: Promise<unknown> = Promise.resolve()
+  private readonly pending = new Map<string, Promise<OutsideCalendar>>()
 
   constructor(
     dbPath: string,
@@ -104,13 +131,122 @@ export class OutsideCalendarService {
   /** Reads the calendar's file again and replaces its events. */
   reload(id: string): OutsideCalendar {
     const calendar = this.require(id)
+    if (calendar.kind === 'link') throw new Refusal(t('errors:calendarLinks.useRefresh'))
     if (!calendar.path) throw new Error(t('errors:outsideCalendars.noFile'))
     return this.replace(calendar, this.deps.readFile(calendar.path))
   }
 
   /** Replaces a calendar's events from new `.ics` text. */
   replaceText(id: string, text: string): OutsideCalendar {
-    return this.replace(this.require(id), text)
+    const calendar = this.require(id)
+    if (calendar.kind === 'link') throw new Refusal(t('errors:calendarLinks.useRefresh'))
+    return this.replace(calendar, text)
+  }
+
+  /**
+   * Subscribes to a calendar link (N3.3b): checks the name, colour and
+   * address, encrypts the address (refused when Windows cannot), fetches it
+   * once and adds the calendar only if what came back is a calendar.
+   */
+  async addLink(input: AddCalendarLinkInput): Promise<OutsideCalendar> {
+    const name = this.name(input?.name)
+    const color = input?.color === undefined ? this.nextColor() : this.color(input.color)
+    const link = normaliseCalendarLink(input?.link)
+    const secret = this.seal(link)
+    const fetched = await this.enqueue(() => this.fetchFresh(link))
+    const read = this.readFetched(fetched.text)
+    const now = this.now()
+    const calendar: StoredCalendar = {
+      id: uuidv4(),
+      name,
+      color,
+      kind: 'link',
+      path: null,
+      hidden: false,
+      loadedAt: now,
+      readCount: read.readCount,
+      skippedCount: read.skippedCount,
+      shownOnceCount: read.shownOnceCount,
+      createdAt: now,
+      updatedAt: now,
+      timeZones: read.timeZones,
+      linkSecret: secret,
+      linkShown: shortenCalendarLink(link),
+      etag: fetched.etag,
+      lastModified: fetched.lastModified,
+      fetchedAt: now,
+      failedAt: null,
+      failure: null
+    }
+    this.db.transaction(() => {
+      this.repository.insert(calendar)
+      this.repository.replaceEvents(calendar.id, this.withBounds(read))
+    })()
+    return shown(calendar)
+  }
+
+  /**
+   * Replaces a link calendar's address. The new one is fetched first and
+   * kept only if it works; the old link and events stay otherwise.
+   */
+  async replaceLink(id: string, link: unknown): Promise<OutsideCalendar> {
+    const current = this.requireLink(id)
+    const address = normaliseCalendarLink(link)
+    const secret = this.seal(address)
+    const fetched = await this.enqueue(() => this.fetchFresh(address))
+    const read = this.readFetched(fetched.text)
+    const latest = this.requireLink(current.id)
+    const now = this.now()
+    return this.store(
+      {
+        ...latest,
+        linkSecret: secret,
+        linkShown: shortenCalendarLink(address),
+        etag: fetched.etag,
+        lastModified: fetched.lastModified,
+        fetchedAt: now,
+        failedAt: null,
+        failure: null
+      },
+      read
+    )
+  }
+
+  /**
+   * Fetches a link calendar now, asking only for what changed since the last
+   * fetch. A failure keeps the last events and is recorded on the calendar
+   * with its reason; it is not thrown. A refresh already waiting for this
+   * calendar is shared.
+   */
+  refresh(id: string): Promise<OutsideCalendar> {
+    const calendar = this.requireLink(id)
+    const waiting = this.pending.get(calendar.id)
+    if (waiting) return waiting
+    const run = this.enqueue(() => this.refreshNow(calendar.id)).finally(() =>
+      this.pending.delete(calendar.id)
+    )
+    this.pending.set(calendar.id, run)
+    return run
+  }
+
+  /** Whether any calendar is a link: with none, the schedule fetches nothing. */
+  hasLinks(): boolean {
+    return this.repository.list().some((calendar) => calendar.kind === 'link')
+  }
+
+  /** Fetches every link calendar, one after another (the schedule's pass). */
+  async refreshLinks(): Promise<number> {
+    let count = 0
+    for (const calendar of this.repository.list()) {
+      if (calendar.kind !== 'link') continue
+      try {
+        await this.refresh(calendar.id)
+        count += 1
+      } catch {
+        // Removed meanwhile: nothing to record.
+      }
+    }
+    return count
   }
 
   update(id: string, updates: UpdateCalendarInput): OutsideCalendar {
@@ -219,6 +355,135 @@ export class OutsideCalendarService {
       this.repository.replaceEvents(current.id, this.withBounds(read))
     })()
     return shown(next)
+  }
+
+  private async refreshNow(id: string): Promise<OutsideCalendar> {
+    // Read again: it may have changed or gone while it waited its turn.
+    const calendar = this.requireLink(id)
+    let link: string
+    try {
+      if (!calendar.linkSecret) throw new Error('No link stored')
+      link = this.openLink(calendar.linkSecret)
+    } catch {
+      // A backup restored on another computer cannot open the link.
+      return this.failed(calendar, 'pasteAgain')
+    }
+    let fetched: CalendarLinkResult
+    try {
+      fetched = await this.fetch(link, { etag: calendar.etag, lastModified: calendar.lastModified })
+    } catch (error) {
+      return this.failed(
+        this.requireLink(id),
+        error instanceof CalendarLinkError ? error.reason : 'unreachable'
+      )
+    }
+    const latest = this.requireLink(id)
+    const now = this.now()
+    if (fetched.notModified) {
+      const next: StoredCalendar = { ...latest, fetchedAt: now, failedAt: null, failure: null }
+      this.repository.update(next)
+      return shown(next)
+    }
+    let read: IcsCalendarRead
+    try {
+      read = this.read(fetched.text)
+    } catch {
+      return this.failed(latest, 'notCalendar')
+    }
+    return this.store(
+      {
+        ...latest,
+        etag: fetched.etag,
+        lastModified: fetched.lastModified,
+        fetchedAt: now,
+        failedAt: null,
+        failure: null
+      },
+      read
+    )
+  }
+
+  /** Records why a fetch failed; the calendar's events stay as they were. */
+  private failed(calendar: StoredCalendar, reason: CalendarLinkFailure): OutsideCalendar {
+    const next: StoredCalendar = { ...calendar, failedAt: this.now(), failure: reason }
+    this.repository.update(next)
+    return shown(next)
+  }
+
+  /** Saves a calendar with new events, in one transaction. */
+  private store(calendar: StoredCalendar, read: IcsCalendarRead): OutsideCalendar {
+    const now = this.now()
+    const next: StoredCalendar = {
+      ...calendar,
+      loadedAt: now,
+      readCount: read.readCount,
+      skippedCount: read.skippedCount,
+      shownOnceCount: read.shownOnceCount,
+      timeZones: read.timeZones,
+      updatedAt: now
+    }
+    this.db.transaction(() => {
+      this.repository.update(next)
+      this.repository.replaceEvents(calendar.id, this.withBounds(read))
+    })()
+    return shown(next)
+  }
+
+  /** A first fetch (add or replace): a failure is an error in plain words. */
+  private async fetchFresh(
+    link: string
+  ): Promise<{ text: string; etag: string | null; lastModified: string | null }> {
+    let fetched: CalendarLinkResult
+    try {
+      fetched = await this.fetch(link, {})
+    } catch (error) {
+      throw new Refusal(
+        calendarLinkFailureText(error instanceof CalendarLinkError ? error.reason : 'unreachable')
+      )
+    }
+    // No conditions were sent, so a 304 is a confused server.
+    if (fetched.notModified) throw new Refusal(calendarLinkFailureText('server'))
+    return fetched
+  }
+
+  private fetch(link: string, conditions: CalendarLinkConditions): Promise<CalendarLinkResult> {
+    if (!this.deps.fetchLink) return Promise.reject(new CalendarLinkError('unreachable'))
+    return this.deps.fetchLink(link, conditions)
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task, task)
+    this.queue = run.catch(() => undefined)
+    return run
+  }
+
+  private seal(link: string): string {
+    if (!this.deps.sealLink) throw new Refusal(t('errors:calendarLinks.cannotEncrypt'))
+    try {
+      return this.deps.sealLink(link)
+    } catch {
+      throw new Refusal(t('errors:calendarLinks.cannotEncrypt'))
+    }
+  }
+
+  private openLink(secret: string): string {
+    if (!this.deps.openLink) throw new Error('Links cannot be opened here')
+    return this.deps.openLink(secret)
+  }
+
+  private requireLink(id: string): StoredCalendar {
+    const calendar = this.require(id)
+    if (calendar.kind !== 'link') throw new Refusal(t('errors:calendarLinks.notLink'))
+    return calendar
+  }
+
+  /** What a link gave, read as a file is; anything else is "not a calendar". */
+  private readFetched(text: string): IcsCalendarRead {
+    try {
+      return this.read(text)
+    } catch {
+      throw new Refusal(calendarLinkFailureText('notCalendar'))
+    }
   }
 
   private read(text: string): IcsCalendarRead {

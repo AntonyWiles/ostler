@@ -531,6 +531,11 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_OUTSIDE_CALENDAR, calendarId),
   restoreOutsideCalendar: (calendarId) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_OUTSIDE_CALENDAR, calendarId),
+  addCalendarLink: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_CALENDAR_LINK, input),
+  refreshCalendarLink: (calendarId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REFRESH_CALENDAR_LINK, calendarId),
+  replaceCalendarLink: (calendarId, link) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REPLACE_CALENDAR_LINK, calendarId, link),
   getCalendarEvents: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_CALENDAR_EVENTS, query),
   setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
   getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
