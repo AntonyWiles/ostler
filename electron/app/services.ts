@@ -159,7 +159,12 @@ import { applyLanguageSetting } from './locale'
 import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
 import { t } from '@shared/i18n'
 import { agentRunStateLabel, sessionRunState } from '@shared/agent-run-state'
-import { askingWindow, broadcastToWindows, registerNexusWindow } from '../services/send-to-window'
+import {
+  askingWindow,
+  broadcastToWindows,
+  createOtherWindowsNotifier,
+  registerNexusWindow
+} from '../services/send-to-window'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { rewriteLiveListBody } from '../services/live-lists'
 
@@ -1417,7 +1422,18 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     return project ? triageOn(project) : false
   })
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
-  planningService.setChangedListener(() => notifyHomeChanged())
+  // A task written in one window shows in every other window at once (N5.8a).
+  const tellOtherWindows = createOtherWindowsNotifier((projectId, except) =>
+    broadcastToWindows(
+      IPC_CHANNELS.ON_PROJECT_STATE_CHANGE,
+      { projectId, field: 'planning', data: null },
+      except
+    )
+  )
+  planningService.setChangedListener((projectId) => {
+    notifyHomeChanged()
+    tellOtherWindows(projectId)
+  })
   // A time entry or the timer changed anywhere: the window, the tray and the jump list (R2.3).
   // Focus (N3.5): a countdown on the one timer, in memory only.
   focusService = new FocusService({

@@ -36,8 +36,36 @@ export function openNexusWindows(): BrowserWindow[] {
  * anywhere at once. Replies meant for one window (an AI stream, a navigation
  * request) use `sendToWindow` instead.
  */
-export function broadcastToWindows(channel: string, payload: unknown): void {
-  for (const win of openNexusWindows()) sendToWindow(win, channel, payload)
+export function broadcastToWindows(
+  channel: string,
+  payload: unknown,
+  except: BrowserWindow | null = null
+): void {
+  for (const win of openNexusWindows()) if (win !== except) sendToWindow(win, channel, payload)
+}
+
+/**
+ * A change one window made through IPC, for the other windows (N5.8a): the
+ * window that made it reloads itself, as it always has, and keeps its undo;
+ * the others are told once, after the handler's writes, that the project's
+ * tasks changed. Changes from the APIs and agents are pushed as before.
+ */
+export function createOtherWindowsNotifier(
+  send: (projectId: string, except: BrowserWindow) => void
+): (projectId: string) => void {
+  let pending: { projectId: string; asker: BrowserWindow }[] = []
+  return (projectId) => {
+    const asker = askingWindow()
+    if (!asker || openNexusWindows().length < 2) return
+    if (pending.some((entry) => entry.projectId === projectId && entry.asker === asker)) return
+    pending.push({ projectId, asker })
+    if (pending.length > 1) return
+    setImmediate(() => {
+      const due = pending
+      pending = []
+      for (const entry of due) send(entry.projectId, entry.asker)
+    })
+  }
 }
 
 // ─── The window that asked ───────────────────────────────────────────────────

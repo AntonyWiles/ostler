@@ -27,6 +27,7 @@ vi.mock('electron', () => ({ ...fake.electron, default: fake.electron }))
 import {
   askingWindow,
   broadcastToWindows,
+  createOtherWindowsNotifier,
   openNexusWindows,
   registerNexusWindow,
   sendToWindow
@@ -102,6 +103,36 @@ describe('every Nexus window (N5.8a)', () => {
     expect(main.sent).toEqual([{ channel: 'nexus:on-ai-stream-chunk', payload: 'chunk' }])
     // Outside an IPC call, nobody asked: callers fall back to the main window.
     expect(askingWindow()).toBeNull()
+    main.close()
+    popOut.close()
+  })
+
+  it('tells the other windows, once, about tasks one window changed', async () => {
+    const main = fakeWindow('main')
+    const popOut = fakeWindow('pop-out')
+    registerNexusWindow(main as never)
+    registerNexusWindow(popOut as never)
+    const told: string[] = []
+    const notify = createOtherWindowsNotifier((projectId, except) => {
+      broadcastToWindows('nexus:on-project-state-change', { projectId }, except)
+      told.push(projectId)
+    })
+    handleIpc('test:write', () => {
+      // One move writes the task several times.
+      notify('p1')
+      notify('p1')
+      notify('p2')
+    })
+    await fake.handlers.get('test:write')!({ sender: popOut.webContents })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(told).toEqual(['p1', 'p2'])
+    // The window that made the change reloads itself; only the other one is told.
+    expect(popOut.sent).toEqual([])
+    expect(main.sent).toHaveLength(2)
+    // A change from the APIs or an agent is pushed by its own path, not here.
+    notify('p1')
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(told).toEqual(['p1', 'p2'])
     main.close()
     popOut.close()
   })
