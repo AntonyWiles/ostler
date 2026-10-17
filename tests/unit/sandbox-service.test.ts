@@ -38,7 +38,19 @@ describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)
     while (children.some(isRunning) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+    // The hidden console host Windows starts for the child shares its current
+    // folder and can outlive it by a moment under load. While any process sits
+    // in the folder, rmSync fails at once with EPERM: Node does not retry that
+    // one, whatever maxRetries says. So try again until the folder is free.
+    for (;;) {
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+        return
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EPERM' || Date.now() > deadline) throw error
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+    }
   }, 30_000)
 
   it('reports Windows as supported', () => {
