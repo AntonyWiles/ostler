@@ -94,11 +94,31 @@ function scriptKind(file) {
 }
 
 /**
+ * Parses one file. Parsing is most of the checker's time, so `check` parses
+ * each file once and hands the tree to both passes. JSDoc is left unparsed:
+ * `ts.forEachChild` never visits it, so neither pass could see it anyway.
+ * Parent pointers are not set (`setParentNodes: false`); a pass that needs a
+ * node's parent tracks it while it walks.
+ */
+function parse(source, file) {
+  return ts.createSourceFile(
+    file,
+    source,
+    { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone },
+    false,
+    scriptKind(file)
+  )
+}
+
+/**
  * Raw text in one renderer file: JSX text nodes and literal strings in text
  * props. Returns `{ line, message }` problems.
  */
 function checkRendererSource(source, file = 'file.tsx') {
-  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind(file))
+  return rendererProblems(parse(source, file))
+}
+
+function rendererProblems(sf) {
   const problems = []
   const report = (node, message) => {
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
@@ -117,7 +137,9 @@ function checkRendererSource(source, file = 'file.tsx') {
     if (ts.isParenthesizedExpression(node)) return literalText(node.expression)
     return null
   }
-  const visit = (node) => {
+  // The parent is passed down rather than read from `node.parent`: `parse`
+  // skips setting parent pointers, which costs a quarter of the parse.
+  const visit = (node, parent) => {
     if (ts.isJsxText(node)) {
       const text = jsxText(node.text)
       if (hasWords(text)) report(node, `raw JSX text "${text.slice(0, 60)}"`)
@@ -130,23 +152,27 @@ function checkRendererSource(source, file = 'file.tsx') {
     } else if (
       ts.isJsxExpression(node) &&
       node.expression &&
-      (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+      parent &&
+      (ts.isJsxElement(parent) || ts.isJsxFragment(parent))
     ) {
       const text = literalText(node.expression)
       if (text && hasWords(text)) report(node, `raw JSX string "${text.slice(0, 60)}"`)
     }
-    ts.forEachChild(node, visit)
+    ts.forEachChild(node, (child) => visit(child, node))
   }
-  visit(sf)
+  visit(sf, undefined)
   return problems
 }
 
 /** Keys a source file uses: exact keys and run-time prefixes, each `ns:key`. */
 function keysInSource(source, file = 'file.tsx') {
+  return sourceKeys(parse(source, file))
+}
+
+function sourceKeys(sf) {
   const exact = new Set()
   const prefixes = new Set()
   const qualify = (key) => (key.includes(':') ? key : `${DEFAULT_NAMESPACE}:${key}`)
-  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind(file))
   const add = (node) => {
     if (!node) return
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -238,13 +264,37 @@ function loadLocales(root = LOCALES) {
   return languages
 }
 
-/** Whether English has `key`, directly or as plural forms. */
-function hasKey(english, key) {
-  if (english.has(key)) return true
-  // Plural forms (`key_one`) and contexts (`key_hours`, `key_hours_one`).
-  return [...english.keys()].some(
-    (candidate) => candidate.startsWith(`${key}_`) && !candidate.endsWith('_comment')
-  )
+/** Every `key.slice(0, i)` where `key[i]` is `separator`: the key's heads. */
+function heads(key, separator) {
+  const out = []
+  for (let i = key.indexOf(separator); i !== -1; i = key.indexOf(separator, i + 1)) {
+    out.push(key.slice(0, i))
+  }
+  return out
+}
+
+/**
+ * Lookups over English's keys, built once per check so that each question is
+ * a set lookup rather than a scan of every key (the scans grew with the
+ * number of strings times the number of keys used, and had become about a
+ * third of the checker's time).
+ *   - `hasKey(key)`: English has `key`, directly or as plural forms and
+ *     contexts (`key_one`, `key_hours`, `key_hours_one`; not `key_comment`).
+ *   - `hasKeysUnder(prefix)`: some English key starts with `prefix.`.
+ */
+function englishIndex(english) {
+  const underscoreHeads = new Set()
+  const dotHeads = new Set()
+  for (const candidate of english.keys()) {
+    if (!candidate.endsWith('_comment')) {
+      for (const head of heads(candidate, '_')) underscoreHeads.add(head)
+    }
+    for (const head of heads(candidate, '.')) dotHeads.add(head)
+  }
+  return {
+    hasKey: (key) => english.has(key) || underscoreHeads.has(key),
+    hasKeysUnder: (prefix) => dotHeads.has(prefix)
+  }
 }
 
 function placeholders(text) {
@@ -256,6 +306,7 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
   const warnings = []
   const languages = loadLocales(locales)
   const english = languages.get(SOURCE_LANGUAGE) ?? new Map()
+  const { hasKey, hasKeysUnder } = englishIndex(english)
 
   const used = new Set()
   const prefixes = new Set()
@@ -263,20 +314,20 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
     for (const file of walk(path.join(root, codeRoot))) {
       const source = fs.readFileSync(file, 'utf8')
       const relative = path.relative(root, file).replace(/\\/g, '/')
-      const keys = keysInSource(source, file)
+      const sf = parse(source, file)
+      const keys = sourceKeys(sf)
       for (const key of keys.exact) {
         used.add(key)
-        if (!hasKey(english, key)) errors.push(`${relative}: unknown key ${key}`)
+        if (!hasKey(key)) errors.push(`${relative}: unknown key ${key}`)
       }
       for (const prefix of keys.prefixes) {
         prefixes.add(prefix)
-        const some = [...english.keys()].some((key) => key.startsWith(`${prefix}.`))
-        if (!some) errors.push(`${relative}: no keys under ${prefix}`)
+        if (!hasKeysUnder(prefix)) errors.push(`${relative}: no keys under ${prefix}`)
       }
       if (relative.startsWith('src/renderer/') && /\.tsx?$/.test(relative)) {
         const inRenderer = relative.slice('src/renderer/'.length)
         if (ALLOWLIST[inRenderer]) continue
-        for (const problem of checkRendererSource(source, file)) {
+        for (const problem of rendererProblems(sf)) {
           errors.push(`${relative}:${problem.line}: ${problem.message}`)
         }
       }
@@ -299,8 +350,9 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
     const names = ['fullName', 'aiName', 'name']
       .map((name) => new RegExp(`\\b${name}:\\s*'([^']*)'`).exec(brand)?.[1])
       .filter(Boolean)
+      .map((name) => ({ name, pattern: new RegExp(`\\b${name}\\b`) }))
     for (const [key, text] of english) {
-      const named = names.find((name) => new RegExp(`\\b${name}\\b`).test(text))
+      const named = names.find(({ pattern }) => pattern.test(text))?.name
       if (named)
         errors.push(`en: ${key} names "${named}"; use {{brand}}, {{brandFull}} or {{aiName}}`)
     }
@@ -309,15 +361,17 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
   for (const key of english.keys()) {
     if (key.endsWith('_comment')) {
       const target = key.slice(0, -'_comment'.length)
-      if (!hasKey(english, target)) errors.push(`en: ${key} comments on a key that does not exist`)
+      if (!hasKey(target)) errors.push(`en: ${key} comments on a key that does not exist`)
       continue
     }
     const base = key.replace(PLURAL_SUFFIX, '')
+    // Used directly, through a key it is a plural or context of (`used_…`),
+    // or under a run-time prefix (`prefix.…`).
     const isUsed =
       used.has(key) ||
       used.has(base) ||
-      [...used].some((usedKey) => key.startsWith(`${usedKey}_`)) ||
-      [...prefixes].some((prefix) => key.startsWith(`${prefix}.`))
+      heads(key, '_').some((head) => used.has(head)) ||
+      heads(key, '.').some((head) => prefixes.has(head))
     if (!isUsed) warnings.push(`en: unused key ${key}`)
   }
 
@@ -331,8 +385,9 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
         errors.push(`${language}: ${key} is not in English`)
         continue
       }
+      const translated = placeholders(text)
       const missing = [...placeholders(source)].filter(
-        (name) => name !== 'count' && !placeholders(text).has(name)
+        (name) => name !== 'count' && !translated.has(name)
       )
       if (missing.length > 0) {
         errors.push(`${language}: ${key} leaves out {{${missing.join('}}, {{')}}}`)
