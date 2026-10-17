@@ -35,6 +35,11 @@ export interface Pin {
   /** Manual order within its place (`order-key.ts`); internal, moves send neighbours. */
   orderKey: string
   createdAt: number
+  /**
+   * The pin shows as a countdown (N5.2b): on Home, in the tray menu and in the
+   * jump list. Main always sends it; left out, it is off.
+   */
+  countdown?: boolean
 }
 
 /** A pin as it shows: its target's current title, read when it is listed. */
@@ -53,6 +58,22 @@ export interface PinView extends Pin {
   url?: string | null
   /** A saved view's type: the view it opens in. */
   viewType?: SavedViewType
+  /** A milestone's target date or a task's due date, `YYYY-MM-DD`; null when it has none. */
+  date?: string | null
+  /** The milestone is complete or the task is done. */
+  done?: boolean
+  /** The countdown in words ("12 days to Launch") while it shows as one; null otherwise. */
+  countdownText?: string | null
+}
+
+/** Turns a pin's countdown on or off (N5.2b). */
+export interface SetPinCountdownInput {
+  countdown: boolean
+  /**
+   * When three already count down, the pin whose countdown to turn off in the
+   * same change; without it, a fourth is refused.
+   */
+  replacePinId?: string
 }
 
 export interface CreatePinInput {

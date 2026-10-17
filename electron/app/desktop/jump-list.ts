@@ -12,6 +12,9 @@ import { t } from '@shared/i18n'
  * While a timer runs (R2.3), Stop timer is the first task. It is not a link
  * (a link only ever navigates): it starts Nexus with `STOP_TIMER_ARGUMENT`,
  * which the running Nexus receives the same way.
+ *
+ * Countdowns (N5.2b) come in their own category, before the recent projects:
+ * "12 days to Launch", each opening its task or milestone through its link.
  */
 
 /** The argument the jump list's Stop timer starts Nexus with. */
@@ -28,6 +31,8 @@ export interface JumpListOptions {
   recentProjects: { id: string; name: string }[]
   /** A timer runs: offer Stop timer. */
   timerRunning?: boolean
+  /** Countdowns, worded, with the item each opens (N5.2b); at most three. */
+  countdowns?: readonly { label: string; request: NavigateRequest }[]
 }
 
 /** How many recent projects the list shows. */
@@ -88,6 +93,16 @@ export function buildJumpList(options: JumpListOptions): JumpListCategory[] {
       ]
     }
   ]
+  const countdowns = options.countdowns ?? []
+  if (countdowns.length > 0) {
+    categories.push({
+      type: 'custom',
+      name: t('desktop:jumpList.countdowns'),
+      items: countdowns.map((countdown) =>
+        linkTask(options, countdown.label, countdown.label, countdown.request)
+      )
+    })
+  }
   const recent = options.recentProjects.slice(0, JUMP_LIST_RECENT_PROJECTS)
   if (recent.length > 0) {
     categories.push({

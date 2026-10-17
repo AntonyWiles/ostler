@@ -66,6 +66,7 @@ import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
 import { GettingStartedCard } from './GettingStartedCard'
 import { BriefingCard } from './BriefingCard'
 import { ProgressCard } from './ProgressCard'
+import { HomeCountdowns } from './HomeCountdowns'
 import { useShowProgress } from '../../hooks/useShowProgress'
 import { BRIEFING_SPANS, openHome, writeLastLooked, type BriefingSpan } from './last-looked'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
@@ -211,6 +212,7 @@ export function HomeView() {
       ) : (
         <>
           <GettingStartedCard />
+          <HomeCountdowns today={today} />
           <QuickAddForm />
 
           {work.value?.leftOver && (

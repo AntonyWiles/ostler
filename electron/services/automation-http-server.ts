@@ -1089,9 +1089,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/pins',
     description:
-      "List this project's pins (N5.2a): its Overview's shortcuts (place: overview) and the person's sidebar pins that point at this project's items (place: sidebar), each in its own order. A pin is a pointer: title is the target's current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view's title is null (the app names it from targetId).",
+      'List this project\'s pins (N5.2a): its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view\'s title is null (the app names it from targetId). Countdowns (N5.2b): countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ), null while it is not a countdown.',
     response:
-      '{ ok: true, value: { overview: PinView[], sidebar: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, exists, title, archived, status?, libraryKind?, url?, viewType? })'
+      '{ ok: true, value: { overview: PinView[], sidebar: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, countdown, exists, title, archived, status?, libraryKind?, url?, viewType?, date?, done?, countdownText? }; date, done and countdownText only on task and milestone pins)'
   },
   {
     method: 'POST',
@@ -1108,6 +1108,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/pins/:pinId',
     description: 'Unpin. The item the pin pointed at is not changed.',
     response: '{ ok: true, value: Pin } (what was unpinned)'
+  },
+  {
+    method: 'PATCH',
+    path: '/pins/:pinId',
+    description:
+      "Turn a pin's countdown on or off (N5.2b), as Show as countdown and Stop the countdown do in the app. Only a pin of a milestone with a target date or a task with a due date can count down. At most 3 items count down at once, across every project: turning on a fourth is refused unless replacePinId names one of the three to turn off in the same change. Turning a countdown off turns it off for the item in both places it may be pinned.",
+    request: 'JSON body: { countdown: boolean, replacePinId?: string }',
+    response: '{ ok: true, value: PinView } (with countdownText while it counts down)',
+    exampleBody: { countdown: true }
   },
   {
     method: 'POST',
@@ -4835,6 +4844,13 @@ export class AutomationHttpServer {
     } else if (req.method === 'DELETE' && id && !action) {
       ownPin(id)
       value = pins.delete(id)
+    } else if (req.method === 'PATCH' && id && !action) {
+      ownPin(id)
+      const { countdown, replacePinId } = body
+      if (typeof countdown !== 'boolean') throw new Refusal('countdown must be true or false')
+      if (replacePinId !== undefined && typeof replacePinId !== 'string')
+        throw new Refusal('replacePinId must be a pin id')
+      value = pins.setCountdown(id, { countdown, replacePinId })
     } else if (req.method === 'POST' && id && action === 'move') {
       ownPin(id)
       const { beforeId, afterId } = body

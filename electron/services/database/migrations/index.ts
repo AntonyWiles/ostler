@@ -52,6 +52,7 @@ import { triage } from './0045-triage'
 import { taskTypeFields } from './0046-task-type-fields'
 import { calendarLinks } from './0047-calendar-links'
 import { milestoneCompletedAt } from './0048-milestone-completed-at'
+import { pinCountdowns } from './0049-pin-countdowns'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -105,7 +106,8 @@ export const MIGRATIONS: readonly Migration[] = [
   triage,
   taskTypeFields,
   calendarLinks,
-  milestoneCompletedAt
+  milestoneCompletedAt,
+  pinCountdowns
 ]
 
 /** The schema version this build writes. */

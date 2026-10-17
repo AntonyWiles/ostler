@@ -324,7 +324,14 @@ import type {
 } from './search-types'
 import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from './item-link-types'
 import type { LiveListResult } from '../live-list'
-import type { CreatePinInput, ListPinsQuery, MovePinInput, Pin, PinView } from './pin-types'
+import type {
+  CreatePinInput,
+  ListPinsQuery,
+  MovePinInput,
+  Pin,
+  PinView,
+  SetPinCountdownInput
+} from './pin-types'
 import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../status-updates'
 import type { Cost, CostInput, CostQuery, MoneySummary, ProjectBudget } from '../money'
 import type { Billing, BillingSettings, TimeReport, UnmarkedBilling } from '../time/billing'
@@ -729,6 +736,8 @@ export const IPC_CHANNELS = {
   DELETE_PIN: 'nexus:delete-pin',
   RESTORE_PIN: 'nexus:restore-pin',
   MOVE_PIN: 'nexus:move-pin',
+  SET_PIN_COUNTDOWN: 'nexus:set-pin-countdown',
+  LIST_COUNTDOWNS: 'nexus:list-countdowns',
   LIST_STATUS_UPDATES: 'nexus:list-status-updates',
   LATEST_STATUS_UPDATES: 'nexus:latest-status-updates',
   POST_STATUS_UPDATE: 'nexus:post-status-update',
@@ -1971,6 +1980,10 @@ export interface NexusAPI {
   deletePin(pinId: string): Promise<Result<Pin>>
   restorePin(pin: Pin): Promise<Result<PinView>>
   movePin(pinId: string, input: MovePinInput): Promise<Result<PinView>>
+  /** Turns a pin's countdown on or off (N5.2b); at most three at once. */
+  setPinCountdown(pinId: string, input: SetPinCountdownInput): Promise<Result<PinView>>
+  /** Every countdown, in pin order, worded (N5.2b). */
+  listCountdowns(): Promise<Result<PinView[]>>
   /** A project's status updates (N5.5), newest first: the diary. */
   listStatusUpdates(projectId: string): Promise<Result<StatusUpdate[]>>
   /** Each project's latest status update, by project id, in one call (Home's cards). */

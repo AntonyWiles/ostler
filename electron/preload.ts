@@ -648,6 +648,9 @@ const api: NexusAPI = {
   deletePin: (pinId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_PIN, pinId),
   restorePin: (pin) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PIN, pin),
   movePin: (pinId, input) => ipcRenderer.invoke(IPC_CHANNELS.MOVE_PIN, pinId, input),
+  setPinCountdown: (pinId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_PIN_COUNTDOWN, pinId, input),
+  listCountdowns: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_COUNTDOWNS),
   listStatusUpdates: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_STATUS_UPDATES, projectId),
   latestStatusUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.LATEST_STATUS_UPDATES),
   postStatusUpdate: (projectId, input) =>

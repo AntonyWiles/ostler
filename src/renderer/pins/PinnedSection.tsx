@@ -75,6 +75,7 @@ export function PinnedSection({
       onSelect: () => moveBy(pin, 1)
     },
     { type: 'separator' },
+    ...pins.countdownItems(pin),
     {
       label: t('common:pins.unpin'),
       icon: PinOff,

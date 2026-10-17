@@ -10,11 +10,21 @@ import type {
   PinPlace,
   PinView,
   PlanningWorkItemStatus,
-  SavedViewType
+  SavedViewType,
+  SetPinCountdownInput
 } from '@shared/nexus-api'
 import { PIN_KINDS, PIN_PLACES, PIN_SIDEBAR_MAX } from '@shared/nexus-api'
 import { orderKeyBetween } from '@shared/planning/order-key'
 import { Refusal } from '@shared/refusal'
+import { todayIsoDate } from '@shared/dates'
+import { COUNTDOWN_MAX, countdownWords } from '@shared/planning/countdown'
+import type { DayOffSpan } from '@shared/planning/working-days'
+
+/** What a countdown is worded with: the person's local date and everyone's days off. */
+export interface CountdownContext {
+  today: string
+  daysOff: readonly DayOffSpan[]
+}
 
 interface PinRow {
   id: string
@@ -24,6 +34,7 @@ interface PinRow {
   target_id: string
   order_key: string
   created_at: number
+  countdown: number
 }
 
 /** A project view's id: the app names it; main checks only its shape (the registry is the list). */
@@ -38,15 +49,19 @@ interface TargetRow {
   library_kind?: LibraryItemKind
   url?: string | null
   view_type?: SavedViewType
+  date?: string | null
+  done?: number
 }
 
 /** One query per kind, for every pin of that kind: titles are read, never stored (N37). */
 const TARGETS: Record<Exclude<PinKind, 'project-view'>, (marks: string) => string> = {
   task: (marks) =>
-    `SELECT id, project_id, title, status, (archived_at IS NOT NULL) AS archived
+    `SELECT id, project_id, title, status, (archived_at IS NOT NULL) AS archived,
+       target_date AS date, (status = 'done') AS done
      FROM planning_work_items WHERE id IN (${marks}) AND deleted_at IS NULL`,
   milestone: (marks) =>
-    `SELECT id, project_id, name AS title FROM planning_milestones WHERE id IN (${marks})`,
+    `SELECT id, project_id, name AS title, target_date AS date, (status = 'complete') AS done
+     FROM planning_milestones WHERE id IN (${marks})`,
   decision: (marks) =>
     `SELECT id, project_id, title FROM planning_decisions WHERE id IN (${marks})`,
   library: (marks) =>
@@ -73,11 +88,119 @@ export function isPinKind(value: unknown): value is PinKind {
  * item leaves the pin, which then shows as gone.
  */
 export class PinService {
+  /** Today and the days off a countdown is worded with (N5.2b); set by the app. */
+  private countdownContext: () => CountdownContext = () => ({
+    today: todayIsoDate(),
+    daysOff: []
+  })
+
   constructor(
     private readonly db: Database.Database,
     private readonly getProjectIds: () => string[],
     private readonly changed: (projectId: string) => void = () => {}
   ) {}
+
+  /** Where today and the days off come from when a countdown is worded. */
+  setCountdownContext(context: () => CountdownContext): void {
+    this.countdownContext = context
+  }
+
+  /**
+   * Every countdown (N5.2b), in pin order: the sidebar's, then each project's
+   * Overview's. A target pinned in both places counts down once.
+   */
+  countdowns(): PinView[] {
+    const known = this.getProjectIds()
+    if (known.length === 0) return []
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM pins WHERE countdown = 1
+         AND project_id IN (${known.map(() => '?').join(', ')})
+         ORDER BY place = 'overview', CASE WHEN place = 'overview' THEN project_id END, order_key`
+      )
+      .all(...known) as PinRow[]
+    const seen = new Set<string>()
+    const unique = rows.filter((row) => {
+      const key = `${row.kind}:${row.target_id}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    return this.resolve(unique.map(toPin))
+  }
+
+  /**
+   * Turns a pin's countdown on or off (N5.2b). Only a pin of a milestone with
+   * a target date or a task with a due date counts down, and at most
+   * `COUNTDOWN_MAX` items at once: a fourth is refused unless `replacePinId`
+   * names one of the three to turn off in the same change.
+   */
+  setCountdown(pinId: string, input: SetPinCountdownInput): PinView {
+    const pin = this.get(pinId)
+    if (!input || typeof input !== 'object' || typeof input.countdown !== 'boolean')
+      throw new Refusal('Send { countdown: true } or { countdown: false }')
+    if (input.replacePinId !== undefined && typeof input.replacePinId !== 'string')
+      throw new Refusal('replacePinId must be a pin id')
+    const sameTarget = this.db
+      .prepare('SELECT id FROM pins WHERE kind = ? AND target_id = ? AND project_id = ?')
+      .all(pin.kind, pin.targetId, pin.projectId) as { id: string }[]
+    if (!input.countdown) {
+      // Off for the item: a target pinned in both places stops counting down in both.
+      this.db
+        .prepare(
+          `UPDATE pins SET countdown = 0 WHERE id IN (${sameTarget.map(() => '?').join(', ')})`
+        )
+        .run(...sameTarget.map((row) => row.id))
+      this.changed(pin.projectId)
+      return this.resolve([{ ...pin, countdown: false }])[0]
+    }
+    const [view] = this.resolve([pin])
+    if (pin.kind !== 'task' && pin.kind !== 'milestone')
+      throw new Refusal('Only a pinned milestone or task can show as a countdown')
+    if (!view.exists) throw new Refusal(`${KIND_NAMES[pin.kind]} not found`)
+    if (!view.date)
+      throw new Refusal(
+        pin.kind === 'task'
+          ? 'Give the task a due date before it can show as a countdown'
+          : 'Give the milestone a target date before it can show as a countdown'
+      )
+    if (pin.countdown) return view
+    const others = this.countdowns().filter(
+      (other) => !(other.kind === pin.kind && other.targetId === pin.targetId)
+    )
+    let replaced: PinView | null = null
+    if (others.length >= COUNTDOWN_MAX) {
+      if (input.replacePinId === undefined)
+        throw new Refusal(
+          `At most ${COUNTDOWN_MAX} countdowns show at once. Turn one off first, or send replacePinId.`
+        )
+      replaced = others.find((other) => other.id === input.replacePinId) ?? null
+      if (!replaced) {
+        // The id may be the other place's pin of a counting-down target.
+        const named = this.db.prepare('SELECT * FROM pins WHERE id = ?').get(input.replacePinId) as
+          PinRow | undefined
+        replaced =
+          (named &&
+            others.find(
+              (other) => other.kind === named.kind && other.targetId === named.target_id
+            )) ??
+          null
+      }
+      if (!replaced) throw new Refusal('replacePinId is not one of the countdowns')
+    }
+    this.db.transaction(() => {
+      if (replaced)
+        this.db
+          .prepare(
+            'UPDATE pins SET countdown = 0 WHERE kind = ? AND target_id = ? AND project_id = ?'
+          )
+          .run(replaced.kind, replaced.targetId, replaced.projectId)
+      this.db.prepare('UPDATE pins SET countdown = 1 WHERE id = ?').run(pin.id)
+    })()
+    if (replaced && replaced.projectId !== pin.projectId) this.changed(replaced.projectId)
+    this.changed(pin.projectId)
+    return this.resolve([{ ...pin, countdown: true }])[0]
+  }
 
   /** The sidebar's pins, or one project's Overview's, in order, with their targets' current titles. */
   list(query: ListPinsQuery): PinView[] {
@@ -141,7 +264,8 @@ export class PinService {
       kind: input.kind,
       targetId: input.targetId,
       orderKey: orderKeyBetween(this.lastKey(place, projectId), null),
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      countdown: false
     }
     this.insert(pin)
     this.changed(projectId)
@@ -189,9 +313,19 @@ export class PinService {
         typeof pin.orderKey === 'string' && /^[0-9A-Za-z]*[1-9A-Za-z]$/.test(pin.orderKey) && !taken
           ? pin.orderKey
           : orderKeyBetween(this.lastKey(place, pin.projectId), null),
-      createdAt: Number.isFinite(pin.createdAt) ? pin.createdAt : Date.now()
+      createdAt: Number.isFinite(pin.createdAt) ? pin.createdAt : Date.now(),
+      countdown: false
     }
     this.insert(restored)
+    // Its countdown comes back too, while there is room for it (N5.2b).
+    if (pin.countdown === true) {
+      try {
+        this.setCountdown(restored.id, { countdown: true })
+        restored.countdown = true
+      } catch {
+        // Three others count down now, or its date has gone: it comes back without one.
+      }
+    }
     this.changed(restored.projectId)
     return this.resolve([restored])[0]
   }
@@ -261,6 +395,7 @@ export class PinService {
 
   /** The pins with their targets' current titles, in one query per kind. */
   resolve(pins: Pin[]): PinView[] {
+    let context: CountdownContext | null = null
     const found = new Map<string, TargetRow>()
     const byKind = new Map<Exclude<PinKind, 'project-view'>, string[]>()
     for (const pin of pins) {
@@ -282,6 +417,18 @@ export class PinService {
       // A target must still be in the pin's project: a pin cannot borrow another project's item.
       if (!row || row.project_id !== pin.projectId)
         return { ...pin, exists: false, title: null, archived: false }
+      const dated = pin.kind === 'task' || pin.kind === 'milestone'
+      const date = dated ? (row.date ?? null) : undefined
+      const done = dated ? Boolean(row.done) : undefined
+      let countdownText: string | null | undefined = dated ? null : undefined
+      if (dated && pin.countdown && date) {
+        context ??= this.countdownContext()
+        countdownText = countdownWords(
+          { title: row.title, date, done: Boolean(done) },
+          context.today,
+          { daysOff: context.daysOff }
+        )
+      }
       return {
         ...pin,
         exists: true,
@@ -289,7 +436,8 @@ export class PinService {
         archived: Boolean(row.archived),
         ...(row.status ? { status: row.status } : {}),
         ...(row.library_kind ? { libraryKind: row.library_kind, url: row.url ?? null } : {}),
-        ...(row.view_type ? { viewType: row.view_type } : {})
+        ...(row.view_type ? { viewType: row.view_type } : {}),
+        ...(dated ? { date, done, countdownText } : {})
       }
     })
   }
@@ -365,10 +513,19 @@ export class PinService {
   private insert(pin: Pin): void {
     this.db
       .prepare(
-        `INSERT INTO pins (id, place, project_id, kind, target_id, order_key, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO pins (id, place, project_id, kind, target_id, order_key, created_at, countdown)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(pin.id, pin.place, pin.projectId, pin.kind, pin.targetId, pin.orderKey, pin.createdAt)
+      .run(
+        pin.id,
+        pin.place,
+        pin.projectId,
+        pin.kind,
+        pin.targetId,
+        pin.orderKey,
+        pin.createdAt,
+        pin.countdown ? 1 : 0
+      )
   }
 }
 
@@ -389,6 +546,7 @@ function toPin(row: PinRow): Pin {
     kind: row.kind,
     targetId: row.target_id,
     orderKey: row.order_key,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    countdown: row.countdown === 1
   }
 }
