@@ -40,6 +40,11 @@ export interface TimelineBarSpec {
   shape?: 'bar' | 'start' | 'milestone'
   /** Whether the bar can be dragged and its ends moved (`bar` shape only). */
   editable?: boolean
+  /**
+   * Drawn only, never focused or clicked, and hidden from assistive tech: a
+   * mark whose words another bar's name carries (a baseline, N7.4).
+   */
+  decorative?: boolean
 }
 
 /** An arrow from the end of one bar to the start of another. */
@@ -375,6 +380,17 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
     const box = geometry(bar)
     const shape = bar.shape ?? 'bar'
     const resizable = bar.editable && shape === 'bar'
+    if (bar.decorative)
+      return (
+        <g
+          key={bar.id}
+          className="ui-timeline__mark"
+          aria-hidden="true"
+          transform={`translate(${box.x} 0)`}
+        >
+          {renderBar(bar, box)}
+        </g>
+      )
     return (
       <g
         key={bar.id}

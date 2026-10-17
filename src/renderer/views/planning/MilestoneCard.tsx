@@ -247,7 +247,8 @@ export function MilestoneCard({
   onDelete,
   onWriteReleaseNotes,
   rounds,
-  costTotal
+  costTotal,
+  baselineText
 }: {
   ws: PlanningWorkspace
   milestone: PlanningMilestone
@@ -265,6 +266,8 @@ export function MilestoneCard({
   rounds?: RoundActions
   /** The milestone's costs (N6.3a), formatted; absent when it has none. */
   costTotal?: string
+  /** How far it has moved against a baseline (N7.4), in words; absent with none. */
+  baselineText?: string | null
 }) {
   const features = useFeatures()
   // Real counts: these checks used to be handed zeroes, so they passed on
@@ -389,6 +392,7 @@ export function MilestoneCard({
           onChange={(event) => onStatusChange(event.target.value as PlanningMilestoneStatus)}
         />
       </div>
+      {baselineText && <p className="milestone-card__baseline">{baselineText}</p>}
 
       <div className="milestone-card__next" aria-label={t('tasks:milestoneCard.nextStep')}>
         <p>

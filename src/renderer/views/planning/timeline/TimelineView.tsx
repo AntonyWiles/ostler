@@ -38,6 +38,7 @@ import {
   Tooltip
 } from '../../../ui'
 import {
+  Camera,
   ChartGantt,
   ChevronDown,
   ChevronRight,
@@ -67,6 +68,20 @@ import {
   type TimelineViewSettings
 } from './timeline-settings'
 export { conflictText } from './timeline-drawing'
+import { compareBaseline, planItemDates } from '@shared/planning/baselines'
+import { useBaseline, useBaselines } from '../baselines/useBaselines'
+import {
+  baselineSummaryWords,
+  milestoneBaselineWords,
+  taskBaselineWords
+} from '../baselines/baseline-words'
+import {
+  BaselineMark,
+  baselineBarFor,
+  baselineChanges,
+  type BaselineBar
+} from '../baselines/timeline-baseline'
+import { SaveBaselineDialog } from '../baselines/BaselineDialogs'
 import '../TaskToolbar.css'
 import './TimelineView.css'
 import { t } from '@shared/i18n'
@@ -91,6 +106,9 @@ const ZOOMS = [
     }
   }
 ] as const
+
+/** What the Timeline's grid draws: tasks, milestones, and a baseline's marks (N7.4). */
+type TimelineBar = TimelineEntryBar | BaselineBar
 
 const GROUPINGS = [
   {
@@ -150,6 +168,7 @@ export function TimelineView({
   const [showDone, setShowDone] = useState(false)
   const [showTable, setShowTable] = useState(false)
   const [refocusId, setRefocusId] = useState<string | null>(null)
+  const [savingBaseline, setSavingBaseline] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const gridRef = useRef<TimelineGridHandle | null>(null)
   const today = todayIsoDate()
@@ -221,9 +240,38 @@ export function TimelineView({
     return entry ? criticalPathWords(entry) : []
   }
 
-  const barsByRow = useMemo(() => timelineEntryBars(rows), [rows])
+  // Compare with (N7.4): the chosen baseline against the live plan, by the one rule.
+  const { baselines, reload: reloadBaselines } = useBaselines(ws.projectId)
+  const chosenBaseline = baselines.find((entry) => entry.id === settings.compareWith) ?? null
+  const baselineRecord = useBaseline(ws.projectId, chosenBaseline?.id ?? null)
+  const comparison = useMemo(() => {
+    if (!baselineRecord || !chosenBaseline) return null
+    return compareBaseline(
+      { ...baselineRecord, name: chosenBaseline.name },
+      planItemDates(
+        ws.workItems.filter((item) => !item.archivedAt && !item.deletedAt),
+        ws.milestones.filter((milestone) => milestone.status !== 'archived')
+      )
+    )
+  }, [baselineRecord, chosenBaseline, ws.workItems, ws.milestones])
+  const changes = useMemo(() => baselineChanges(comparison), [comparison])
+  const baselineWords = (item: PlanningWorkItem): string[] =>
+    comparison ? [taskBaselineWords(changes.get(`task:${item.id}`), comparison.name)] : []
+
+  const barsByRow = useMemo(() => {
+    const map = timelineEntryBars(rows)
+    if (!comparison) return map as Map<string, TimelineBar[]>
+    const withBaseline = new Map<string, TimelineBar[]>()
+    for (const row of rows) {
+      const mark = baselineBarFor(row, changes)
+      const bars: TimelineBar[] = map.get(row.id) ?? []
+      // The baseline's mark first, so today's bar is drawn over it.
+      if (mark || bars.length > 0) withBaseline.set(row.id, mark ? [mark, ...bars] : bars)
+    }
+    return withBaseline
+  }, [rows, comparison, changes])
   const barsFor = useMemo(() => {
-    const empty: TimelineEntryBar[] = []
+    const empty: TimelineBar[] = []
     return (row: TimelineRow) => barsByRow.get(row.id) ?? empty
   }, [barsByRow])
 
@@ -308,7 +356,7 @@ export function TimelineView({
   const edit = (item: PlanningWorkItem, kind: TimelineEdit, days: number) =>
     void rescheduleOnTimeline(ws.rescheduleWorkItem, item, kind, days)
 
-  const onBarKeyDown = (event: KeyboardEvent<SVGGElement>, bar: TimelineEntryBar) => {
+  const onBarKeyDown = (event: KeyboardEvent<SVGGElement>, bar: TimelineBar) => {
     if (bar.kind !== 'task') return
     const keyEdit = keyboardBarEdit(event)
     if (!keyEdit) return
@@ -318,19 +366,30 @@ export function TimelineView({
     edit(bar.item, keyEdit.kind, keyEdit.days)
   }
 
-  const barLabel = (bar: TimelineEntryBar): string => {
-    if (bar.kind === 'milestone') return milestoneBarLabel(bar.name, bar.start)
+  const barLabel = (bar: TimelineBar): string => {
+    if (bar.kind === 'baseline') return ''
+    if (bar.kind === 'milestone') {
+      const label = milestoneBarLabel(bar.name, bar.start)
+      const words =
+        comparison &&
+        milestoneBaselineWords(changes.get(`milestone:${bar.milestoneId}`), comparison.name)
+      return words ? `${label}, ${words}` : label
+    }
     const status = ws.projectedStatus(bar.item)
     return taskBarLabel(bar.item, ws.statusWords.label(status), status, [
       ...slackWords(bar.item),
-      ...conflictWords(bar.item)
+      ...conflictWords(bar.item),
+      ...baselineWords(bar.item)
     ])
   }
 
-  const renderBar = (bar: TimelineEntryBar, box: { width: number; height: number }) => {
+  const renderBar = (bar: TimelineBar, box: { width: number; height: number }) => {
+    if (bar.kind === 'baseline') return <BaselineMark bar={bar} box={box} />
     if (bar.kind === 'milestone') return <MilestoneDiamond box={box} label={barLabel(bar)} />
-    // With Show critical path on, the tooltip says how far the task can slip.
-    const tooltip = critical && slackById.has(bar.item.id) && <title>{barLabel(bar)}</title>
+    // With Show critical path or Compare with on, the tooltip says how far the task can slip or has moved.
+    const tooltip = ((critical && slackById.has(bar.item.id)) || comparison) && (
+      <title>{barLabel(bar)}</title>
+    )
     return (
       <TaskBar
         bar={bar}
@@ -499,6 +558,9 @@ export function TimelineView({
           >
             {t('views:timelineView.showTable')}
           </Button>
+          <Button size="sm" variant="ghost" icon={Camera} onClick={() => setSavingBaseline(true)}>
+            {t('views:baselines.save')}
+          </Button>
           {toolbarEnd}
         </>
       }
@@ -551,7 +613,26 @@ export function TimelineView({
           onChange={(event) => update({ criticalFor: event.target.value || null })}
         />
       )}
+      {baselines.length > 0 && (
+        <Select
+          label={t('views:baselines.compareWith')}
+          size="sm"
+          className="timeline-view__compare-with"
+          options={[
+            { value: '', label: t('views:baselines.compareNone') },
+            ...baselines.map((entry) => ({ value: entry.id, label: entry.name }))
+          ]}
+          value={chosenBaseline?.id ?? ''}
+          onChange={(event) => update({ compareWith: event.target.value || null })}
+        />
+      )}
     </div>
+  )
+
+  const baselineSummary = comparison && (
+    <p className="timeline-view__baseline-summary" role="status">
+      {baselineSummaryWords(comparison)}
+    </p>
   )
 
   const criticalPanel = critical && !showTable && (
@@ -626,7 +707,7 @@ export function TimelineView({
           </InlineAlert>
         )}
         <div className="timeline-view__body">
-          <TimelineGrid<TimelineRow, TimelineEntryBar>
+          <TimelineGrid<TimelineRow, TimelineBar>
             ref={gridRef}
             label={t('views:timelineView.timeline')}
             className="timeline-view__grid"
@@ -671,7 +752,18 @@ export function TimelineView({
     <div ref={rootRef} className="timeline-view" aria-busy={ws.loading}>
       {nav}
       {toolbar}
+      {baselineSummary}
       {body}
+      {savingBaseline && (
+        <SaveBaselineDialog
+          projectId={ws.projectId}
+          onClose={() => setSavingBaseline(false)}
+          onSaved={(saved) => {
+            update({ compareWith: saved.id })
+            void reloadBaselines()
+          }}
+        />
+      )}
     </div>
   )
 }
