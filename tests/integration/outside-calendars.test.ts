@@ -11,8 +11,9 @@ import type {
   WatchedProject
 } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18996
+let PORT = 0
 
 const project: WatchedProject = {
   id: 'calendar-project',
@@ -66,8 +67,7 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
       planning
     )
     server.calendars = { service: calendars, notify: () => notified++ }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

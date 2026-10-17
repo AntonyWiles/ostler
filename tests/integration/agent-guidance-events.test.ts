@@ -11,9 +11,10 @@ import { RunGuidanceService } from '../../electron/services/run-guidance'
 import type { AgentEvent, HarnessGuidance, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
+import { startOnFreePort } from '../helpers/http-port'
 
-const HARNESS_PORT = 18961
-const AUTOMATION_PORT = 18962
+let HARNESS_PORT = 0
+let AUTOMATION_PORT = 0
 
 interface EventPage {
   events: AgentEvent[]
@@ -96,9 +97,8 @@ describe('guidance and agent events over HTTP', () => {
           guidance.send(target, sessionId, text, 'automation')
       }
     )
-    harnessServer.start(HARNESS_PORT)
-    automationServer.start(AUTOMATION_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    HARNESS_PORT = await startOnFreePort((port) => harnessServer.start(port))
+    AUTOMATION_PORT = await startOnFreePort((port) => automationServer.start(port))
   })
 
   afterEach(() => {

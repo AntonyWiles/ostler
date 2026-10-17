@@ -22,9 +22,10 @@ import { resolveProjectConventions } from '../../electron/services/project-conve
 import type { ProjectLesson, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
+import { startOnFreePort } from '../helpers/http-port'
 
-const AUTOMATION_PORT = 19061
-const HARNESS_PORT = 19062
+let AUTOMATION_PORT = 0
+let HARNESS_PORT = 0
 const TOKEN = 'lessons-token'
 
 describe('lessons over the automation API and to connected agents (N9.6a)', () => {
@@ -85,15 +86,14 @@ describe('lessons over the automation API and to connected agents (N9.6a)', () =
       undefined,
       conventions
     )
-    automation.start(AUTOMATION_PORT)
+    AUTOMATION_PORT = await startOnFreePort((port) => automation.start(port))
     harness = new HarnessHttpServer(
       () => store.getProjects(),
       harnessService,
       () => {},
       path.join(root, 'data')
     )
-    harness.start(HARNESS_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    HARNESS_PORT = await startOnFreePort((port) => harness.start(port))
   })
 
   afterEach(() => {

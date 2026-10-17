@@ -6,8 +6,9 @@ import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/autom
 import { PlanningService } from '../../electron/services/planning-service'
 import type { PlanningWorkItem, TriageMoveResult, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19101
+let PORT = 0
 
 function watched(id: string, token: string, triageCaptures: boolean): WatchedProject {
   return {
@@ -55,8 +56,7 @@ describe('automation-http-server.ts triage (N4.3a)', () => {
         return enabled
       }
     }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

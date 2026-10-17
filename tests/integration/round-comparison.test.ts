@@ -11,6 +11,7 @@ import type {
 } from '../../src/shared/nexus-api'
 import { IPC_CHANNELS } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -25,7 +26,7 @@ const { PlanningService } = await import('../../electron/services/planning-servi
 const { ReportService } = await import('../../electron/services/report-service')
 const { registerReportHandlers } = await import('../../electron/ipc/report-handlers')
 
-const PORT = 19018
+let PORT = 0
 const PROJECT = '5b0f3c2e-8f61-4c3e-9a51-2d7c4e1b9a10'
 const OTHER = '9e4a1d70-2c3b-4f8e-8b6d-0a1f2e3d4c5b'
 const RULE = { every: 'month', interval: 1, monthDay: 1 }
@@ -87,8 +88,7 @@ describe('GET /milestones/:milestoneId/rounds (N5.7b)', () => {
       undefined,
       reports
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

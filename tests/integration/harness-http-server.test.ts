@@ -16,8 +16,9 @@ import { syncHttpServers } from '../../electron/services/agents-switch'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { resolveProjectConventions } from '../../electron/services/project-conventions'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18934
+let PORT = 0
 
 describe('harness-http-server.ts', () => {
   let root: string
@@ -53,8 +54,7 @@ describe('harness-http-server.ts', () => {
       () => {},
       path.join(root, 'data')
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
@@ -527,8 +527,7 @@ describe('harness-http-server.ts', () => {
         path.join(root, 'data'),
         planningService
       )
-      server.start(PORT)
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      PORT = await startOnFreePort((port) => server.start(port))
     })
 
     afterEach(() => planningService.close())

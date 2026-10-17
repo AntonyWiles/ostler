@@ -2263,7 +2263,7 @@ export class PlanningService {
     const now = Date.now()
     const linkedWorkItemIds = this.uniqueIds(input.linkedWorkItemIds)
     this.validateLinkedWorkItems(projectId, linkedWorkItemIds)
-    const today = new Date().toISOString().slice(0, 10)
+    const today = todayIsoDate()
     const decision: PlanningDecision = {
       id: uuidv4(),
       projectId,

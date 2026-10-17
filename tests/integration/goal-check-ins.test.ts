@@ -11,8 +11,9 @@ import type {
   WatchedProject
 } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19014
+let PORT = 0
 const PROJECT = '6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b'
 const OTHER = '3f333df6-90a4-4fda-8dd3-9485d27cee36'
 
@@ -59,8 +60,7 @@ describe('goal measures and check-ins over the automation API (N5.6a)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

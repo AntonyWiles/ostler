@@ -12,8 +12,9 @@ import type {
   UnmarkedBilling
 } from '../../src/shared/time/billing'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19039
+let PORT = 0
 const PROJECT = '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d'
 const OTHER = '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d'
 
@@ -54,8 +55,7 @@ describe('billable time over the automation API (N6.4)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

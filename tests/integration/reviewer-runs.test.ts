@@ -9,6 +9,7 @@ import { HarnessHttpServer } from '../../electron/services/harness-http-server'
 import type { HarnessReviewOf, HarnessSession, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
+import { startOnFreePort } from '../helpers/http-port'
 
 /** Reviewer runs (N9.5a), on as N9.5b will ship them: an external reviewer over the harness API. */
 vi.mock('../../src/shared/reviewer-runs', async (importOriginal) => ({
@@ -16,7 +17,7 @@ vi.mock('../../src/shared/reviewer-runs', async (importOriginal) => ({
   REVIEWER_RUNS_AVAILABLE: true
 }))
 
-const HARNESS_PORT = 18993
+let HARNESS_PORT = 0
 
 describe('reviewer runs over the harness API', { timeout: 30_000 }, () => {
   let root: string
@@ -51,8 +52,7 @@ describe('reviewer runs over the harness API', { timeout: 30_000 }, () => {
       () => {},
       path.join(root, 'data')
     )
-    server.start(HARNESS_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    HARNESS_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(async () => {

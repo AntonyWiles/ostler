@@ -8,8 +8,9 @@ import type { OutsideCalendarService } from '../../electron/services/outside-cal
 import { PlanningService } from '../../electron/services/planning-service'
 import type { CalendarOccurrence, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18979
+let PORT = 0
 // 1 March 2027 is a Monday, in the future, so Fill my day starts at 09:00.
 const DAY = '2027-03-01'
 const human = { kind: 'human' as const }
@@ -74,8 +75,7 @@ describe('blocks that move routes (N3.4b)', () => {
       } as unknown as OutsideCalendarService,
       notify: () => {}
     }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

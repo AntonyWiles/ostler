@@ -18,8 +18,9 @@ import type {
 } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
+import { startOnFreePort } from '../helpers/http-port'
 
-const AUTOMATION_PORT = 19051
+let AUTOMATION_PORT = 0
 
 const PLAN = {
   steps: ['Read src/app.ts', 'Change the greeting'],
@@ -95,8 +96,7 @@ describe('plans over the automation API', { timeout: 30_000 }, () => {
       }
     )
     server.taskPlans = plans
-    server.start(AUTOMATION_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    AUTOMATION_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

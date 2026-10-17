@@ -8,6 +8,7 @@ import { agentColumnsLocked } from '@shared/board-columns'
 import { Refusal } from '@shared/refusal'
 import { clipForModel, perRecordBudget } from '@shared/ai-evidence'
 import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
+import { todayIsoDate } from '@shared/dates'
 import type {
   UpdatePlanningColumnSettingsInput,
   PlanningChecklistDetailInput,
@@ -863,7 +864,7 @@ export function registerPlanningHandlers({
       // Descriptions share one budget, so a milestone with one task sends that
       // task whole rather than a fixed slice of it.
       const descriptionLimit = perRecordBudget(linkedItems.length, 24000, 800, 6000)
-      const today = new Date().toISOString().slice(0, 10)
+      const today = todayIsoDate()
       const doneCount = linkedItems.filter((item) => item.status === 'done').length
       // The same rule as the card's badge, so the review never contradicts it.
       const health = milestoneHealth({

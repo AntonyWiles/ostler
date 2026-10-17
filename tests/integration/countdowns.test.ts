@@ -6,8 +6,9 @@ import { AutomationHttpServer } from '../../electron/services/automation-http-se
 import { PlanningService } from '../../electron/services/planning-service'
 import type { PinView, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19173
+let PORT = 0
 const PROJECT = '0f8fad5b-d9cb-469f-a165-70867728950e'
 /** A fixed today, a Monday: the words never depend on the real date. */
 const TODAY = '2026-03-02'
@@ -47,8 +48,7 @@ describe('countdowns over the automation API (N5.2b)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

@@ -12,8 +12,9 @@ import {
   type WatchedProject
 } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19151
+let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
   return {
@@ -55,8 +56,7 @@ describe('focus routes (N3.5)', () => {
       planning
     )
     server.focus = focus
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

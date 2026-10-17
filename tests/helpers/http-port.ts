@@ -19,7 +19,12 @@ export async function startOnFreePort(start: (port: number) => void): Promise<nu
   return port
 }
 
-function freePort(): Promise<number> {
+/**
+ * A port the system has just handed out and nothing listens on, for a test
+ * that needs an address where no server answers. `PORT + 1` is not that: in
+ * a parallel run another file's server may have been given it.
+ */
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = net.createServer()
     probe.once('error', reject)

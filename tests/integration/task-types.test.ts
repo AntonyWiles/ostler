@@ -11,8 +11,9 @@ import type {
   WatchedProject
 } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18957
+let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
   return {
@@ -47,8 +48,7 @@ describe('automation-http-server.ts task types (N2.7a)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

@@ -7,8 +7,9 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18997
+let PORT = 0
 const human = { kind: 'human' as const }
 const today = '2026-10-16'
 
@@ -61,8 +62,7 @@ describe('automation-http-server.ts GET /matrix (N7.5)', () => {
       undefined,
       { service: people, notify: () => {} }
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

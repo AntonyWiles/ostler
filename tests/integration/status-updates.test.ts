@@ -8,8 +8,9 @@ import { ReportService } from '../../electron/services/report-service'
 import type { StatusUpdate, WatchedProject } from '../../src/shared/nexus-api'
 import { normalizeUpdateReminder, parseUpdateReminder } from '../../src/shared/status-updates'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19012
+let PORT = 0
 const PROJECT = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const OTHER = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
 
@@ -75,8 +76,7 @@ describe('status updates over the automation API (N5.5)', () => {
         return target.updateReminder
       }
     }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

@@ -7,8 +7,9 @@ import { PlanningService } from '../../electron/services/planning-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import type { FindReplacePreview, FindReplaceResult } from '../../src/shared/planning/find-replace'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18985
+let PORT = 0
 const human = { kind: 'human' as const }
 
 function watched(id: string, token: string): WatchedProject {
@@ -44,8 +45,7 @@ describe('automation-http-server.ts find and replace routes (N2.5)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

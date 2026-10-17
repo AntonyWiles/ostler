@@ -13,8 +13,9 @@ import type {
 } from '../../src/shared/nexus-api'
 import type { ReleaseNotes } from '../../src/shared/release-notes'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18963 // 18961 is agent-guidance-events.test.ts's harness port; files run in parallel
+let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
   return {
@@ -49,8 +50,7 @@ describe('automation-http-server.ts release notes (N9.9)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

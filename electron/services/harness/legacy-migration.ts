@@ -9,6 +9,7 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
+import { todayIsoDate } from '@shared/dates'
 import { backupTimestamp } from '../database/backup-timestamp'
 import { countKeptReferences, currentVersion, ensureRepository } from '../project-history'
 import {
@@ -335,7 +336,7 @@ export class LegacyAgentMigration {
     control: string
   ): Promise<void> {
     const git = simpleGit(folder)
-    const date = new Date().toISOString().slice(0, 10)
+    const date = todayIsoDate()
     const branchName = `nexus/${date}-earlier-agent-work`
     try {
       await git.raw(['fetch', '--no-tags', control, `+nexus/control:refs/heads/${branchName}`])
@@ -410,7 +411,7 @@ export class LegacyAgentMigration {
       this.dataDir,
       'legacy',
       projectId.replace(/[^a-zA-Z0-9._-]+/g, '-'),
-      new Date().toISOString().slice(0, 10)
+      todayIsoDate()
     )
     fs.mkdirSync(target, { recursive: true })
     const moves: [string, string][] = LEGACY_PROJECT_ENTRIES.map((entry) => [

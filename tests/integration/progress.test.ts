@@ -7,8 +7,9 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { ProgressService, trackedTime } from '../../electron/services/progress-service'
 import type { ProgressWeek, WatchedProject, YearInReview } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19161
+let PORT = 0
 const human = { kind: 'human' as const }
 
 const at = (date: string) => {
@@ -58,8 +59,7 @@ describe('progress routes (N3.6)', () => {
       planning
     )
     server.progress = service
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
