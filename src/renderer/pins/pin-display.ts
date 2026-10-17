@@ -8,6 +8,7 @@ import {
   ListChecks,
   Milestone,
   Scale,
+  Target,
   type LucideIcon
 } from '../ui/icons'
 import { t } from '@shared/i18n'
@@ -16,7 +17,20 @@ const KIND_ICONS: Record<Exclude<PinKind, 'project-view' | 'library'>, LucideIco
   task: ListChecks,
   milestone: Milestone,
   decision: Scale,
-  'saved-view': Layers
+  'saved-view': Layers,
+  'personal-goal': Target
+}
+
+/**
+ * Whether a pin shows: its project is one on screen, or it belongs to no
+ * project (a goal of one's own, N5.6b). A disabled project's pins are left
+ * out, as its project is.
+ */
+export function pinShown(
+  pin: Pick<PinView, 'kind' | 'projectId'>,
+  projectIds: { has(id: string): boolean }
+): boolean {
+  return pin.kind === 'personal-goal' || projectIds.has(pin.projectId)
 }
 
 function projectView(id: string) {

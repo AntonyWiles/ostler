@@ -98,6 +98,7 @@ import { registerSearchHandlers } from '../ipc/search-handlers'
 import { registerPinHandlers } from '../ipc/pin-handlers'
 import { registerStatusUpdateHandlers } from '../ipc/status-update-handlers'
 import { registerGoalCheckInHandlers } from '../ipc/goal-check-in-handlers'
+import { registerPersonalGoalHandlers } from '../ipc/personal-goal-handlers'
 import { statusUpdateReminderSource } from '../services/status-update-reminder'
 import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
 import { todayIsoDate } from '@shared/dates'
@@ -998,6 +999,15 @@ function registerHandlers(): void {
         .map((project) => project.id)
   })
   registerGoalCheckInHandlers({
+    planningService,
+    getProject,
+    getProjectIds: () =>
+      configStore
+        .getProjects()
+        .filter((project) => project.enabled)
+        .map((project) => project.id)
+  })
+  registerPersonalGoalHandlers({
     planningService,
     getProject,
     getProjectIds: () =>

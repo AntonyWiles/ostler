@@ -13,7 +13,7 @@ import type {
   SavedViewType,
   SetPinCountdownInput
 } from '@shared/nexus-api'
-import { PIN_KINDS, PIN_PLACES, PIN_SIDEBAR_MAX } from '@shared/nexus-api'
+import { PERSONAL_PIN_PROJECT, PIN_KINDS, PIN_PLACES, PIN_SIDEBAR_MAX } from '@shared/nexus-api'
 import { orderKeyBetween } from '@shared/planning/order-key'
 import { Refusal } from '@shared/refusal'
 import { todayIsoDate } from '@shared/dates'
@@ -69,7 +69,16 @@ const TARGETS: Record<Exclude<PinKind, 'project-view'>, (marks: string) => strin
      FROM library_items WHERE id IN (${marks})`,
   'saved-view': (marks) =>
     `SELECT id, project_id, name AS title, view_type FROM saved_views
-     WHERE id IN (${marks}) AND is_default = 0`
+     WHERE id IN (${marks}) AND is_default = 0`,
+  // A goal of one's own (N5.6b) is in no project; it counts down to its measure's target date.
+  'personal-goal': (marks) =>
+    `SELECT id, '' AS project_id, title, measure_target_date AS date, (status <> 'active') AS done
+     FROM personal_goals WHERE id IN (${marks})`
+}
+
+/** The kinds that have a date and can count down (N5.2b, N5.6b). */
+function isDated(kind: PinKind): boolean {
+  return kind === 'task' || kind === 'milestone' || kind === 'personal-goal'
 }
 
 export function isPinPlace(value: unknown): value is PinPlace {
@@ -110,8 +119,7 @@ export class PinService {
    * Overview's. A target pinned in both places counts down once.
    */
   countdowns(): PinView[] {
-    const known = this.getProjectIds()
-    if (known.length === 0) return []
+    const known = this.known()
     const rows = this.db
       .prepare(
         `SELECT * FROM pins WHERE countdown = 1
@@ -155,14 +163,18 @@ export class PinService {
       return this.resolve([{ ...pin, countdown: false }])[0]
     }
     const [view] = this.resolve([pin])
-    if (pin.kind !== 'task' && pin.kind !== 'milestone')
-      throw new Refusal('Only a pinned milestone or task can show as a countdown')
+    if (!isDated(pin.kind))
+      throw new Refusal(
+        'Only a pinned milestone or task, or a goal of your own, can show as a countdown'
+      )
     if (!view.exists) throw new Refusal(`${KIND_NAMES[pin.kind]} not found`)
     if (!view.date)
       throw new Refusal(
         pin.kind === 'task'
           ? 'Give the task a due date before it can show as a countdown'
-          : 'Give the milestone a target date before it can show as a countdown'
+          : pin.kind === 'milestone'
+            ? 'Give the milestone a target date before it can show as a countdown'
+            : 'Give the goal a measure with a target date before it can show as a countdown'
       )
     if (pin.countdown) return view
     const others = this.countdowns().filter(
@@ -205,8 +217,7 @@ export class PinService {
   /** The sidebar's pins, or one project's Overview's, in order, with their targets' current titles. */
   list(query: ListPinsQuery): PinView[] {
     const place = this.parsePlace(query?.place)
-    const known = this.getProjectIds()
-    if (known.length === 0) return []
+    const known = this.known()
     let rows: PinRow[]
     if (place === 'overview') {
       const projectId = this.requireProject(query.projectId)
@@ -233,8 +244,13 @@ export class PinService {
   get(pinId: string): Pin {
     if (typeof pinId !== 'string') throw new Refusal('Pin not found')
     const row = this.db.prepare('SELECT * FROM pins WHERE id = ?').get(pinId) as PinRow | undefined
-    if (!row || !this.getProjectIds().includes(row.project_id)) throw new Refusal('Pin not found')
+    if (!row || !this.known().includes(row.project_id)) throw new Refusal('Pin not found')
     return toPin(row)
+  }
+
+  /** The projects Nexus knows, and no project: the pins of goals of one's own (N5.6b). */
+  private known(): string[] {
+    return [...this.getProjectIds(), PERSONAL_PIN_PROJECT]
   }
 
   /**
@@ -249,6 +265,8 @@ export class PinService {
       throw new Refusal(`A pin's kind must be one of: ${PIN_KINDS.join(', ')}`)
     if (typeof input.targetId !== 'string' || !input.targetId)
       throw new Refusal('Send the targetId of the item to pin')
+    if (input.kind === 'personal-goal' && place !== 'sidebar')
+      throw new Refusal('A goal of your own pins to the sidebar only')
     const projectId = this.targetProject(input.kind, input.targetId, input.projectId)
     const existing = this.db
       .prepare(
@@ -290,7 +308,10 @@ export class PinService {
     const place = this.parsePlace(pin.place)
     if (!isPinKind(pin.kind) || typeof pin.targetId !== 'string')
       throw new Refusal('Nothing to restore')
-    this.requireProject(pin.projectId)
+    if (pin.kind === 'personal-goal') {
+      if (pin.projectId !== PERSONAL_PIN_PROJECT || place !== 'sidebar')
+        throw new Refusal('Nothing to restore')
+    } else this.requireProject(pin.projectId)
     const duplicate = this.db
       .prepare(
         'SELECT * FROM pins WHERE place = ? AND project_id = ? AND kind = ? AND target_id = ?'
@@ -417,7 +438,7 @@ export class PinService {
       // A target must still be in the pin's project: a pin cannot borrow another project's item.
       if (!row || row.project_id !== pin.projectId)
         return { ...pin, exists: false, title: null, archived: false }
-      const dated = pin.kind === 'task' || pin.kind === 'milestone'
+      const dated = isDated(pin.kind)
       const date = dated ? (row.date ?? null) : undefined
       const done = dated ? Boolean(row.done) : undefined
       let countdownText: string | null | undefined = dated ? null : undefined
@@ -449,7 +470,7 @@ export class PinService {
       return this.requireProject(projectId)
     }
     const row = this.db.prepare(TARGETS[kind]('?')).get(targetId) as TargetRow | undefined
-    if (!row || !this.getProjectIds().includes(row.project_id))
+    if (!row || !this.known().includes(row.project_id))
       throw new Refusal(`${KIND_NAMES[kind]} not found`)
     if (projectId !== undefined && projectId !== row.project_id)
       throw new Refusal(`${KIND_NAMES[kind]} not found`)
@@ -458,8 +479,7 @@ export class PinService {
 
   private checkRoom(place: PinPlace): void {
     if (place !== 'sidebar') return
-    const known = this.getProjectIds()
-    if (known.length === 0) return
+    const known = this.known()
     const { n } = this.db
       .prepare(
         `SELECT COUNT(*) AS n FROM pins WHERE place = 'sidebar'
@@ -535,7 +555,8 @@ const KIND_NAMES: Record<PinKind, string> = {
   decision: 'Decision',
   library: 'Library item',
   'saved-view': 'Saved view',
-  'project-view': 'Project view'
+  'project-view': 'Project view',
+  'personal-goal': 'Goal'
 }
 
 function toPin(row: PinRow): Pin {

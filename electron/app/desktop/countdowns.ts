@@ -24,7 +24,7 @@ export function countdownEntries(
   const entries: CountdownEntry[] = []
   for (const pin of pins) {
     if (!pin.countdown || !pin.exists || !pin.date || pin.title === null) continue
-    if (pin.kind !== 'task' && pin.kind !== 'milestone') continue
+    if (pin.kind !== 'task' && pin.kind !== 'milestone' && pin.kind !== 'personal-goal') continue
     entries.push({
       pinId: pin.id,
       label: countdownWords(
@@ -35,7 +35,9 @@ export function countdownEntries(
       request:
         pin.kind === 'task'
           ? { kind: 'task', projectId: pin.projectId, taskId: pin.targetId }
-          : { kind: 'milestone', projectId: pin.projectId, id: pin.targetId }
+          : pin.kind === 'milestone'
+            ? { kind: 'milestone', projectId: pin.projectId, id: pin.targetId }
+            : { kind: 'personal-goal', id: pin.targetId }
     })
   }
   return entries

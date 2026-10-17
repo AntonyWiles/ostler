@@ -377,6 +377,8 @@ export type NavigateRequest =
   | { kind: 'status-update'; projectId: string }
   /** A milestone, decision or Library item (N4.4a): links in texts and from outside Nexus. */
   | { kind: 'milestone' | 'decision' | 'library'; projectId: string; id: string }
+  /** A goal of one's own (N5.6b) in the Goals view: its countdown in the tray and jump list. */
+  | { kind: 'personal-goal'; id: string }
 
 // ─── Weekly review (N1.5, N13) ──────────────────────────────────────────────
 

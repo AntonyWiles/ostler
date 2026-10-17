@@ -19,6 +19,7 @@ import {
   weeklyReviewPath,
   timelineOverviewPath,
   contactsPath,
+  goalsPath,
   settingsPath
 } from '../navigation/paths'
 import { shortcut } from '../navigation/shortcuts'
@@ -106,6 +107,7 @@ export function Sidebar({
     if (id === 'weekly-review') return weeklyReviewPath()
     if (id === 'timeline-overview') return timelineOverviewPath()
     if (id === 'contacts') return contactsPath()
+    if (id === 'goals') return goalsPath()
     if (id === 'help') return helpPath()
     return agentsDestination(projects, currentProjectId, activity.byProject)
   }

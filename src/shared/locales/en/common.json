@@ -295,7 +295,8 @@
       "decision": "Decision",
       "library": "Library item",
       "saved-view": "Saved view",
-      "project-view": "View"
+      "project-view": "View",
+      "personal-goal": "Goal"
     },
     "openLinkTitle": "Open this link?",
     "openLinkBody": "{{url}}\n\n“{{name}}” opens in your browser.",

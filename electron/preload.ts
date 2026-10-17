@@ -721,6 +721,23 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_GOAL_CHECK_IN, goalId, date),
   restoreGoalCheckIn: (goalId, checkIn) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_GOAL_CHECK_IN, goalId, checkIn),
+  listPersonalGoals: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_PERSONAL_GOALS),
+  createPersonalGoal: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PERSONAL_GOAL, input),
+  updatePersonalGoal: (id, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PERSONAL_GOAL, id, input),
+  deletePersonalGoal: (id) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_PERSONAL_GOAL, id),
+  restorePersonalGoal: (deleted) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PERSONAL_GOAL, deleted),
+  recordPersonalGoalCheckIn: (id, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RECORD_PERSONAL_GOAL_CHECK_IN, id, input),
+  deletePersonalGoalCheckIn: (id, date) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PERSONAL_GOAL_CHECK_IN, id, date),
+  restorePersonalGoalCheckIn: (id, checkIn) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PERSONAL_GOAL_CHECK_IN, id, checkIn),
+  setGoalCountsTowards: (goalId, personalGoalId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_GOAL_COUNTS_TOWARDS, goalId, personalGoalId),
+  listGoalsCountsTowards: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_GOALS_COUNTS_TOWARDS, projectId),
+  listLinkableProjectGoals: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_LINKABLE_PROJECT_GOALS),
   queuePlanningWorkItem: (projectId, workItemId, runChoice) =>
     ipcRenderer.invoke(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM, projectId, workItemId, runChoice),
   queuePlanningWorkItems: (projectId, workItemIds) =>

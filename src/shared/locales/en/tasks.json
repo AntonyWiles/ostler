@@ -2270,6 +2270,24 @@
     "glance": "{{title}}: {{value}}",
     "glanceLabel": "Goals with numbers"
   },
+  "countsTowards": {
+    "menu": "Counts towards…",
+    "line": "Counts towards {{goal}}",
+    "lineNotCounting": "Linked to {{goal}}, but doesn’t count: the units or directions differ",
+    "open": "Open {{goal}} in Goals",
+    "dialogTitle": "{{title}} counts towards…",
+    "dialogBody": "A goal of your own in “{{unit}}” that goes the same way. Its value becomes the sum of the latest values of the project goals that count towards it.",
+    "dialogNeedsMeasure": "Give this goal a measure first. Then it can count towards a goal of your own with the same unit.",
+    "dialogNone": "No goal of your own has a measure in “{{unit}}” that goes the same way. Add one in Goals.",
+    "label": "Goal of your own",
+    "nothing": "Nothing",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "{{title}} counts towards {{goal}}",
+    "removed": "{{title}} no longer counts towards {{goal}}",
+    "couldntSave": "Couldn’t change what the goal counts towards",
+    "noUnit": "no unit"
+  },
   "rounds": {
     "dialogTitle": "Repeat this round",
     "dialogDescription": "When the next round of {{name}} comes round, {{brand}} makes a new milestone with a fresh copy of its tasks.",

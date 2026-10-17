@@ -9,8 +9,13 @@ export type PinPlace = 'sidebar' | 'overview'
 
 export const PIN_PLACES: readonly PinPlace[] = ['sidebar', 'overview']
 
-/** What a pin points at. A project view's target id is the view's id (`board`, `library`…). */
-export type PinKind = 'task' | 'milestone' | 'decision' | 'library' | 'saved-view' | 'project-view'
+/**
+ * What a pin points at. A project view's target id is the view's id (`board`, `library`…).
+ * A goal of one's own (`personal-goal`, N5.6b) belongs to no project: it pins
+ * to the sidebar only, and its pin's `projectId` is `PERSONAL_PIN_PROJECT`.
+ */
+export type PinKind =
+  'task' | 'milestone' | 'decision' | 'library' | 'saved-view' | 'project-view' | 'personal-goal'
 
 export const PIN_KINDS: readonly PinKind[] = [
   'task',
@@ -18,8 +23,12 @@ export const PIN_KINDS: readonly PinKind[] = [
   'decision',
   'library',
   'saved-view',
-  'project-view'
+  'project-view',
+  'personal-goal'
 ]
+
+/** The `projectId` of a pin of something in no project: a goal of one's own (N5.6b). */
+export const PERSONAL_PIN_PROJECT = ''
 
 /** The sidebar holds at most this many pins. */
 export const PIN_SIDEBAR_MAX = 20
@@ -58,9 +67,12 @@ export interface PinView extends Pin {
   url?: string | null
   /** A saved view's type: the view it opens in. */
   viewType?: SavedViewType
-  /** A milestone's target date or a task's due date, `YYYY-MM-DD`; null when it has none. */
+  /**
+   * A milestone's target date, a task's due date or a goal of one's own's
+   * measure's target date, `YYYY-MM-DD`; null when it has none.
+   */
   date?: string | null
-  /** The milestone is complete or the task is done. */
+  /** The milestone is complete, the task is done, or the goal of one's own is no longer active. */
   done?: boolean
   /** The countdown in words ("12 days to Launch") while it shows as one; null otherwise. */
   countdownText?: string | null

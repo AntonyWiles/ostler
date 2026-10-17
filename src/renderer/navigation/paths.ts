@@ -63,6 +63,11 @@ export function contactsPath(contactId?: string | null): string {
   return withQuery('/contacts', { contact: contactId })
 }
 
+/** Goals of one's own (N5.6b), with one goal shown when `goal` names it. */
+export function goalsPath(goalId?: string | null): string {
+  return withQuery('/goals', { goal: goalId })
+}
+
 /** The weekly review (N1.5). */
 export function weeklyReviewPath(): string {
   return '/weekly-review'
@@ -129,6 +134,7 @@ export type AppLocation =
   | { kind: 'workload' }
   | { kind: 'weekly-review' }
   | { kind: 'contacts' }
+  | { kind: 'goals' }
   | { kind: 'timeline-overview' }
   | { kind: 'project'; projectId: string; view: ProjectViewId | null }
   | { kind: 'task'; projectId: string; taskId: string }
@@ -146,6 +152,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'workload') return { kind: 'workload' }
   if (parts.length === 1 && parts[0] === 'weekly-review') return { kind: 'weekly-review' }
   if (parts.length === 1 && parts[0] === 'contacts') return { kind: 'contacts' }
+  if (parts.length === 1 && parts[0] === 'goals') return { kind: 'goals' }
   if (parts.length === 1 && parts[0] === 'timeline') return { kind: 'timeline-overview' }
   if (parts[0] === 'help' && parts.length <= 2) return { kind: 'help', page: parts[1] ?? null }
   if (parts[0] === 'settings' && parts.length <= 2) {

@@ -28,6 +28,7 @@ import {
   weeklyReviewPath,
   timelineOverviewPath,
   contactsPath,
+  goalsPath,
   settingsPath
 } from '../navigation/paths'
 import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
@@ -71,7 +72,7 @@ import { useTimer } from '../time/TimerProvider'
 import { useFocus } from '../time/FocusProvider'
 import { usePins, type PinTarget } from '../pins/PinsProvider'
 import { useOpenPin } from '../pins/useOpenPin'
-import { pinExists, pinIcon, pinKindLabel, pinTitle } from '../pins/pin-display'
+import { pinExists, pinIcon, pinKindLabel, pinShown, pinTitle } from '../pins/pin-display'
 import './CommandPalette.css'
 import { groupProjectsByArea } from '@shared/project-areas'
 import { isProjectIcon } from '@shared/project-icons'
@@ -238,7 +239,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       const key = `${pin.kind}:${pin.projectId}:${pin.targetId}`
       if (seen.has(key) || !pinExists(pin)) return false
       seen.add(key)
-      return projects.some((project) => project.id === pin.projectId)
+      return pinShown(pin, new Set(projects.map((project) => project.id)))
     })
     for (const pin of pinned) {
       list.push({
@@ -525,13 +526,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
                           ? timelineOverviewPath()
                           : view.id === 'contacts'
                             ? contactsPath()
-                            : view.id === 'help'
-                              ? helpPath()
-                              : agentsDestination(
-                                  projects,
-                                  currentProject?.id ?? null,
-                                  activity.byProject
-                                )
+                            : view.id === 'goals'
+                              ? goalsPath()
+                              : view.id === 'help'
+                                ? helpPath()
+                                : agentsDestination(
+                                    projects,
+                                    currentProject?.id ?? null,
+                                    activity.byProject
+                                  )
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,

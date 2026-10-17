@@ -161,8 +161,8 @@ export function GoalCheckInDialog({
 }: {
   goalTitle: string
   unit: string
-  /** The check-in being edited; its date can't change (one a day). */
-  checkIn: GoalCheckIn | null
+  /** The check-in being edited (a goal of one's own's too, N5.6b); its date can't change (one a day). */
+  checkIn: Pick<GoalCheckIn, 'date' | 'value' | 'note'> | null
   today: string
   onClose: () => void
   onSave: (input: GoalCheckInInput) => Promise<boolean>

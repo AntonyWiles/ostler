@@ -1453,7 +1453,8 @@ export class ProjectPackageService {
       .overviewPins(projectId)
       .flatMap((pin): PackagePin[] => {
         if (pin.kind === 'project-view') return [{ kind: 'project-view', viewId: pin.targetId }]
-        if (pin.kind === 'saved-view') return []
+        // Goals of one's own (N5.6b) never travel; they pin to the sidebar only anyway.
+        if (pin.kind === 'saved-view' || pin.kind === 'personal-goal') return []
         const index = placeOf[pin.kind].indexOf(pin.targetId)
         return index === -1 ? [] : [{ kind: pin.kind, index }]
       })

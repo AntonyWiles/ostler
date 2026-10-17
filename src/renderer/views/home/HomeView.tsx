@@ -25,6 +25,7 @@ import {
   projectPath,
   taskPath,
   timelineOverviewPath,
+  goalsPath,
   weeklyReviewPath
 } from '../../navigation/paths'
 import { relativeTimeText } from '../../ui/date-text'
@@ -313,6 +314,7 @@ export function HomeView() {
               <>
                 <ProjectsLayoutSwitch value={projectsLayout} onChange={setProjectsLayout} />
                 <Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>
+                <Link to={goalsPath()}>{t('views:goals.open')}</Link>
               </>
             }
           >
