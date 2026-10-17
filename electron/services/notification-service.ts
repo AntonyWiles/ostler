@@ -17,7 +17,8 @@ const UNLIMITED: readonly NotificationType[] = [
   'review_waiting',
   'blocker',
   'rule',
-  'weekly_review'
+  'weekly_review',
+  'focus'
 ]
 
 /** How many unclicked notifications are held so their clicks still arrive. */
@@ -115,11 +116,22 @@ export class NotificationService {
     sendToWindow(this.mainWindow, IPC_CHANNELS.ON_NOTIFICATION, payload)
   }
 
-  /** The one gate every desktop notification passes. */
+  /** True while a focus counts down (N3.5): notifications wait, as in quiet hours. */
+  private focusHolds: () => boolean = () => false
+
+  setFocusHold(holds: () => boolean): void {
+    this.focusHolds = holds
+  }
+
+  /**
+   * The one gate every desktop notification passes. Quiet hours and a focus
+   * hold desktop notifications only: Inbox items are recorded either way.
+   */
   shouldNotify(type: NotificationType, projectId: string | null): boolean {
     const config = this.getConfig()
     const settings = config.notifications
     if (!settings.enabled) return false
+    if (this.focusHolds()) return false
     if (
       projectId &&
       !config.projects.some((project) => project.id === projectId && project.enabled)
@@ -145,6 +157,7 @@ export class NotificationService {
         return settings.onBlocker
       case 'info':
       case 'rule':
+      case 'focus':
         return true
       case 'weekly_review':
         return settings.weeklyReviewDay !== null

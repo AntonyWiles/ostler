@@ -4,6 +4,7 @@ import { CommandPalette } from '../components/CommandPalette'
 import { Sidebar } from '../components/Sidebar'
 import { StatusBar } from '../components/StatusBar'
 import { TimerProvider } from '../time/TimerProvider'
+import { FocusProvider } from '../time/FocusProvider'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { NewProjectWizardLazy as NewProjectWizard } from '../components/NewProjectWizardLazy'
 import { useNexus } from '../context/NexusContext'
@@ -80,9 +81,11 @@ export function AppShell() {
         <AskNexusProvider>
           <HelpProvider>
             <TimerProvider>
-              <PinsProvider>
-                <Shell />
-              </PinsProvider>
+              <FocusProvider>
+                <PinsProvider>
+                  <Shell />
+                </PinsProvider>
+              </FocusProvider>
             </TimerProvider>
           </HelpProvider>
         </AskNexusProvider>

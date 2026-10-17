@@ -42,6 +42,7 @@ import {
   Undo2
 } from '../../ui/icons'
 import { useTimer } from '../../time/TimerProvider'
+import { useFocus } from '../../time/FocusProvider'
 import { timeAgainstEstimate } from '@shared/time/estimate'
 import { cardPropsEqual } from './card-memo'
 import { CardGithubLinks } from '../../github/CardGithubLinks'
@@ -132,6 +133,7 @@ export function PlanningCard({
   // Time logged (R2.3): against the estimate in an hours project, alone in a points one.
   const estimateUnit = useProjectEstimateUnit(item.projectId)
   const timer = useTimer()
+  const focusApi = useFocus()
   const timing = timer.running?.workItemId === item.id
   const time = timeAgainstEstimate(ws.timeTotals?.[item.id] ?? 0, item.estimate, estimateUnit)
   const due = item.targetDate ? cardDue(item.targetDate, status === 'done') : null
@@ -155,7 +157,7 @@ export function PlanningCard({
   const taskId = useTaskId(item)
   const taskIdItems = useTaskIdMenuItems(item)
   const menuItems = () => [
-    ...taskMenuItems(item, ws, features, timer),
+    ...taskMenuItems(item, ws, features, timer, focusApi),
     ...taskIdItems(),
     ...pinEntries(pins, {
       kind: 'task',

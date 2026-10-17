@@ -9,10 +9,11 @@ import { useProjectEstimateUnit } from '../context/NexusContext'
 import { usePeople } from '../context/PeopleContext'
 import { timesheetPath } from '../navigation/paths'
 import { Button, Checkbox, IconButton, useToast } from '../ui'
-import { CalendarDays, Pencil, Play, Plus, Square, Trash2 } from '../ui/icons'
+import { CalendarDays, Pencil, Play, Plus, Square, Target, Trash2 } from '../ui/icons'
 import { TaskDrawerSection } from '../views/planning/TaskDrawerSection'
 import { TimeEntryEditor } from './TimeEntryEditor'
 import { useNow, useTimer } from './TimerProvider'
+import { useFocus } from './FocusProvider'
 import './time.css'
 import '../billing/billing.css'
 import { t } from '@shared/i18n'
@@ -26,6 +27,7 @@ import { t } from '@shared/i18n'
 export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
   const people = usePeople()
   const timer = useTimer()
+  const focus = useFocus()
   const navigate = useNavigate()
   const { toast, toastUndo } = useToast()
   const [entries, setEntries] = useState<TimeEntry[]>([])
@@ -90,6 +92,18 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
                 {t('tasks:time.startTimer')}
               </Button>
             )
+          )}
+          {!closed && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Target}
+              onClick={() =>
+                focus.ask({ projectId: item.projectId, workItemId: item.id, title: item.title })
+              }
+            >
+              {t('tasks:focus.focus')}
+            </Button>
           )}
           {!closed && (
             <Button size="sm" variant="ghost" icon={Plus} onClick={() => setEditing('new')}>

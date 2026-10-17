@@ -1,4 +1,5 @@
 import { DEFAULT_CONFIG, DUE_REMINDER_MODES, type NexusConfig } from './nexus-api'
+import { normalizeFocusSettings } from './focus'
 import type { DueReminderMode } from './nexus-api'
 import { isoWeekday, parseIsoDate, shiftIsoDate, toIsoDate } from './dates'
 import { t } from './i18n'
@@ -140,6 +141,7 @@ export function normalizeNotificationSettings(value: NotificationSettings): Noti
       : defaults.weeklyReviewTime,
     keepRemindingMinutes: isKeepRemindingMinutes(value.keepRemindingMinutes)
       ? value.keepRemindingMinutes
-      : defaults.keepRemindingMinutes
+      : defaults.keepRemindingMinutes,
+    focus: normalizeFocusSettings(value.focus)
   }
 }

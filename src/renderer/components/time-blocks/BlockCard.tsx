@@ -3,16 +3,18 @@ import { formatIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { useProjectList } from '../../context/NexusContext'
 import { useTimer } from '../../time/TimerProvider'
+import { useFocus } from '../../time/FocusProvider'
 import { blockTimeRange } from '../../hooks/useTimeBlocks'
 import { Button, Popover, StatusBadge } from '../../ui'
-import { CalendarClock, PanelRightOpen, Timer, Trash2 } from '../../ui/icons'
+import { CalendarClock, PanelRightOpen, Target, Timer, Trash2 } from '../../ui/icons'
 import { isBlockPassed, wallMoment } from '@shared/planning/free-time'
 import './time-blocks.css'
 
 /**
  * A time block's card (N3.4a): the task's title, project, time and status,
- * and Open task, Start (the task's timer, R2.3) and Remove (with undo in its
- * toast). Starting the timer never changes the block: a block is a plan.
+ * and Open task, Start (the task's timer, R2.3), Focus (N3.5) and Remove
+ * (with undo in its toast). Starting the timer never changes the block: a
+ * block is a plan.
  */
 export function BlockCard({
   block,
@@ -31,6 +33,7 @@ export function BlockCard({
   onMoveToFree?: (block: TimeBlock) => void
 }) {
   const timer = useTimer()
+  const focus = useFocus()
   const project = useProjectList().find((candidate) => candidate.id === block.projectId)
   const running = timer.running?.workItemId === block.workItemId
   const passed = isBlockPassed(block, wallMoment(new Date()))
@@ -84,6 +87,21 @@ export function BlockCard({
           }}
         >
           {running ? t('views:timeBlocks.running') : t('views:timeBlocks.start')}
+        </Button>
+        <Button
+          size="sm"
+          icon={Target}
+          disabled={block.status === 'done'}
+          onClick={() => {
+            onClose()
+            focus.ask({
+              projectId: block.projectId,
+              workItemId: block.workItemId,
+              title: block.title
+            })
+          }}
+        >
+          {t('tasks:focus.focus')}
         </Button>
         <Button
           size="sm"

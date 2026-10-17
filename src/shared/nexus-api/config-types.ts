@@ -10,6 +10,7 @@ import type { ProjectArea } from '../project-areas'
 import type { ProjectStageNames } from '../project-stages'
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
 import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
+import { DEFAULT_FOCUS_SETTINGS, type FocusSettings } from './focus-types'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
@@ -148,6 +149,8 @@ export interface NexusConfig {
      * One of `KEEP_REMINDING_MINUTES`.
      */
     keepRemindingMinutes: number
+    /** Focus (N3.5, N29): the lengths offered, the break and the chime. */
+    focus: FocusSettings
   }
   git: {
     enabled: boolean
@@ -266,6 +269,8 @@ export type NotificationType =
   | 'rule'
   /** The weekly review reminder (N1.5): it has its own day and time, off by default. */
   | 'weekly_review'
+  /** A focus finished (N3.5): shown whenever notifications are on. */
+  | 'focus'
 
 export interface NexusNotification {
   id: string
@@ -365,7 +370,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     weeklyReviewDay: null,
     weeklyReviewTime: '16:00',
     // Config migration 25 writes this into every config (N1.7).
-    keepRemindingMinutes: 15
+    keepRemindingMinutes: 15,
+    // Config migration 35 writes this into every config (N3.5).
+    focus: DEFAULT_FOCUS_SETTINGS
   },
   git: {
     enabled: true,

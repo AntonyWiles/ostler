@@ -17,7 +17,8 @@ import type {
   NavigateRequest,
   AppCommand,
   UpdateState,
-  LocaleInfo
+  LocaleInfo,
+  FocusChange
 } from '@shared/nexus-api'
 import type { TryRun } from '@shared/try-it'
 
@@ -490,6 +491,11 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UNDO_TIMER_START, startedId, stoppedId),
   resolveInterruptedTimer: (choice) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_INTERRUPTED_TIMER, choice),
+  getFocus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_FOCUS),
+  startFocus: (projectId, workItemId, minutes) =>
+    ipcRenderer.invoke(IPC_CHANNELS.START_FOCUS, projectId, workItemId, minutes),
+  stopFocus: () => ipcRenderer.invoke(IPC_CHANNELS.STOP_FOCUS),
+  chooseFocusEnd: (choice) => ipcRenderer.invoke(IPC_CHANNELS.CHOOSE_FOCUS_END, choice),
   getPlanningActivity: (projectId, workItemId, query) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_ACTIVITY, projectId, workItemId, query),
   getPlanningProjectActivity: (projectId, query) =>
@@ -1004,6 +1010,7 @@ const api: NexusAPI = {
   onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
   onTimeChange: (callback) =>
     subscribe<{ projectId: string }>(IPC_CHANNELS.ON_TIME_CHANGE, callback),
+  onFocusChange: (callback) => subscribe<FocusChange>(IPC_CHANNELS.ON_FOCUS_CHANGE, callback),
 
   // --- Values ---
   // Main passes it through webPreferences.additionalArguments (window.ts).

@@ -58,6 +58,11 @@
     "stopAllAi": "Stop all AI",
     "quit": "Quit {{brand}}",
     "stopTimer": "Stop timer: {{task}}",
+    "stopFocus": "Stop focus",
+    "focusTooltip_one": "Focus: {{count}} min left on {{task}}",
+    "focusTooltip_other": "Focus: {{count}} min left on {{task}}",
+    "breakTooltip_one": "Break: {{count}} min left",
+    "breakTooltip_other": "Break: {{count}} min left",
     "snipToTask": "Snip to task"
   },
   "jumpList": {
@@ -150,5 +155,8 @@
     "hint": "Drag a rectangle to snip it. Enter takes this whole screen. Esc or a right click cancels.",
     "size": "{{width}} × {{height}}",
     "alreadyUsed": "That snip is no longer waiting. Take another one."
+  },
+  "focus": {
+    "finished": "Focus finished: {{task}}"
   }
 }

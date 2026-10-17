@@ -291,7 +291,16 @@
     "off": "Off",
     "dueDate": "On the due date",
     "dayBefore": "The day before",
-    "dayBeforeDueDate": "The day before and on the due date"
+    "dayBeforeDueDate": "The day before and on the due date",
+    "focus": "Focus",
+    "focusDescription": "A countdown on a task's timer. While it runs, desktop notifications wait, as in quiet hours; Inbox items still arrive.",
+    "focusFirstLength": "First length offered",
+    "focusSecondLength": "Second length offered",
+    "focusLengthHint": "From 5 to 180 minutes. You can pick another length each time.",
+    "focusBreak": "Break",
+    "focusChime": "Chime when a focus or a break ends",
+    "focusChimeHint": "A soft chime made by {{brand}}; it follows Windows' volume and mute.",
+    "minutesUnit": "min"
   },
   "calendars": {
     "title": "Calendars",

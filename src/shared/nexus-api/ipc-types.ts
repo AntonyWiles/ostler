@@ -210,6 +210,7 @@ import type {
   TimeTotals,
   UpdateTimeEntryInput
 } from './time-types'
+import type { FocusChange, FocusChoice, FocusState } from './focus-types'
 import type {
   InboxList,
   InboxSnooze,
@@ -610,6 +611,10 @@ export const IPC_CHANNELS = {
   STOP_TIMER: 'nexus:stop-timer',
   UNDO_TIMER_START: 'nexus:undo-timer-start',
   RESOLVE_INTERRUPTED_TIMER: 'nexus:resolve-interrupted-timer',
+  GET_FOCUS: 'nexus:get-focus',
+  START_FOCUS: 'nexus:start-focus',
+  STOP_FOCUS: 'nexus:stop-focus',
+  CHOOSE_FOCUS_END: 'nexus:choose-focus-end',
   GET_PLANNING_ACTIVITY: 'nexus:get-planning-activity',
   GET_PLANNING_PROJECT_ACTIVITY: 'nexus:get-planning-project-activity',
   GET_PLANNING_COMMENT_COUNTS: 'nexus:get-planning-comment-counts',
@@ -912,6 +917,7 @@ export const IPC_CHANNELS = {
   ON_APP_COMMAND: 'nexus:on-app-command',
   ON_UPDATE_STATE: 'nexus:on-update-state',
   ON_TIME_CHANGE: 'nexus:on-time-change',
+  ON_FOCUS_CHANGE: 'nexus:on-focus-change',
   ON_FLUSH_EDITS: 'nexus:on-flush-edits',
 
   // Windows integration (P8.2)
@@ -1687,6 +1693,18 @@ export interface NexusAPI {
   undoTimerStart(startedId: string, stoppedId: string | null): Promise<Result<TimerState>>
   /** Keeps a timer found running at start, or stops it at the time Nexus closed (D33). */
   resolveInterruptedTimer(choice: 'keep' | 'stop'): Promise<Result<TimerState>>
+  /** The focus (N3.5), or null. */
+  getFocus(): Promise<Result<FocusState | null>>
+  /** Starts a focus: the task's timer (a running one stops, for undo) and the countdown. */
+  startFocus(
+    projectId: string,
+    workItemId: string,
+    minutes: number
+  ): Promise<Result<{ focus: FocusState; timer: TimerStart }>>
+  /** Stops the focus, and the task's timer with it. */
+  stopFocus(): Promise<Result<null>>
+  /** Once focus ended: a break, keep going, or stop at the moment it ended. */
+  chooseFocusEnd(choice: FocusChoice): Promise<Result<FocusState | null>>
   /** A task's comments, changes, status moves and agent runs, newest first (P5.2). */
   getPlanningActivity(
     projectId: string,
@@ -2509,6 +2527,8 @@ export interface NexusAPI {
   onUpdateState(callback: (state: UpdateState) => void): () => void
   /** A time entry or the timer changed, from any surface (R2.3). */
   onTimeChange(callback: (change: { projectId: string }) => void): () => void
+  /** The focus started, ended, finished or its break changed, from any surface (N3.5). */
+  onFocusChange(callback: (change: FocusChange) => void): () => void
   /**
    * Nexus is quitting: save edits still waiting for their pause, then answer
    * with `editsFlushed(requestId)` (R1.5, D30).

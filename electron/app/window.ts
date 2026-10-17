@@ -79,6 +79,9 @@ export function createWindow(
     }
   })
 
+  // A window driven by tests or agents stays silent too: no focus chime (N3.5).
+  if (offScreen) win.webContents.setAudioMuted(true)
+
   // Show when ready to prevent flash
   trackWindowState(win)
   win.on('ready-to-show', () => {
