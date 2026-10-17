@@ -28,7 +28,7 @@
       - button /\d+ tasks; click to edit WIP limit/
       - button "Select all in Backlog"
       - button "New task in Backlog"
-      - article "Buy the food":
+      - article /Buy the food, [A-Z]{2,5}-\d+/:
         - checkbox "Select Buy the food"
         - heading "Buy the food" [level=3]
         - button "Open Buy the food"

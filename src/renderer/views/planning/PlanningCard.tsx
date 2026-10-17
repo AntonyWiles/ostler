@@ -10,6 +10,7 @@ import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
 import { taskAccessibleName, useTaskId, useTaskIdMenuItems } from './task-id'
+import { taskIdLabel } from '@shared/task-key'
 import {
   Badge,
   Button,
@@ -348,7 +349,7 @@ export function PlanningCard({
         <div className="task-card__meta">
           {taskId && (
             <span className="task-card__id" aria-hidden="true">
-              {taskId}
+              {taskIdLabel(taskId)}
             </span>
           )}
           {hidden && (

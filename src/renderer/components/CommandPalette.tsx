@@ -73,7 +73,7 @@ import { groupProjectsByArea } from '@shared/project-areas'
 import { isProjectIcon } from '@shared/project-icons'
 import { PROJECT_ICON_GLYPHS } from './project-icon-glyphs'
 import { keywordList, t } from '@shared/i18n'
-import { parseTaskKey } from '@shared/task-key'
+import { parseTaskKey, taskIdLabel } from '@shared/task-key'
 
 interface Command {
   id: string
@@ -663,7 +663,12 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
             : result.title,
         icon: kind.icon,
         // A task's ID (N9.8a) beside its project's name.
-        hint: [result.key, project?.name].filter(Boolean).join(' · ') || undefined,
+        hint: result.key
+          ? t('tasks:taskId.withProject', {
+              id: taskIdLabel(result.key),
+              project: project?.name ?? ''
+            })
+          : project?.name,
         snippet: result.snippet,
         run: () => {
           navigate(searchResultPath(result))

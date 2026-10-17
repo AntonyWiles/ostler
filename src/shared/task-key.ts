@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 /**
  * Task IDs (N9.8a, N66): each project has a short prefix, two to five capital
  * letters, and each task a number that is never reused, so a task reads as
@@ -82,6 +84,11 @@ export function taskKey(
 ): string | null {
   if (!prefix || typeof number !== 'number' || !Number.isInteger(number) || number < 1) return null
   return `${prefix}-${number}`
+}
+
+/** A task's ID as the interface shows it, through its message so a language can place it. */
+export function taskIdLabel(id: string): string {
+  return t('tasks:taskId.shown', { id })
 }
 
 /**

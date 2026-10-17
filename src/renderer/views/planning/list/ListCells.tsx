@@ -46,7 +46,7 @@ import { cardDue } from '../card-due'
 import { CustomFieldInput } from '../CustomFieldInput'
 import type { ListColumnId, ListColumnKey } from './list-settings'
 import { t } from '@shared/i18n'
-import { taskKey } from '@shared/task-key'
+import { taskIdLabel, taskKey } from '@shared/task-key'
 import { TaskTypeIconFor } from '../../../task-types/TaskTypeIcon'
 
 /** The most an estimate may be. */
@@ -477,7 +477,7 @@ export function listColumns(
       ...sortBy('key'),
       cell: (row) => {
         const id = taskKey(context.taskPrefix, row.item.number)
-        return id ? <span className="list-cell__key tabular-nums">{id}</span> : null
+        return id ? <span className="list-cell__key tabular-nums">{taskIdLabel(id)}</span> : null
       }
     },
     title: {

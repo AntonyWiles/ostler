@@ -2141,6 +2141,10 @@
     "copyId": "Copy ID",
     "copyBranchName": "Copy branch name",
     "copied": "Copied {{text}}",
-    "copyFailed": "Couldn’t copy"
+    "copyFailed": "Couldn’t copy",
+    "shown": "{{id}}",
+    "shown_comment": "A task's ID, such as SHOP-12, where it shows on its own.",
+    "withProject": "{{id}} · {{project}}",
+    "withProject_comment": "A task result's ID and its project's name in the command palette."
   }
 }

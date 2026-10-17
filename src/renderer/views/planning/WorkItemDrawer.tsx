@@ -59,6 +59,7 @@ import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
 import { useTaskId, useTaskIdMenuItems } from './task-id'
+import { taskIdLabel } from '@shared/task-key'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
@@ -250,7 +251,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
 function TaskIdBadge({ item }: { item: PlanningWorkItem }) {
   const id = useTaskId(item)
   if (!id) return null
-  return <span className="task-drawer__id">{id}</span>
+  return <span className="task-drawer__id">{taskIdLabel(id)}</span>
 }
 
 /** The status, as a Select that reads like a StatusBadge. A queued task moves through the queue. */

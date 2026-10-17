@@ -1,6 +1,6 @@
 - dialog "Buy the food":
   - banner:
-    - text: Status
+    - text: /[A-Z]{2,5}-\d+ Status/
     - combobox "Status":
       - option "Backlog" [selected]
       - option "Ready"

@@ -25,6 +25,7 @@ import './SearchView.css'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../../lib/perf-marks'
 import { joinSentences, t } from '@shared/i18n'
+import { taskIdLabel } from '@shared/task-key'
 import { projectSelectOptions } from '../../components/areas/project-options'
 import { ProjectMark } from '../../components/ProjectMark'
 
@@ -221,7 +222,7 @@ export function SearchView() {
                   aria-selected={index === activeIndex}
                   aria-label={joinSentences([
                     t('views:searchView.resultName', { kind: kind.label, title: result.title }),
-                    result.key,
+                    result.key && taskIdLabel(result.key),
                     excerpt,
                     place,
                     project?.name
@@ -245,7 +246,9 @@ export function SearchView() {
                   </span>
                   <span className="nexus-search__meta">
                     {place && <span>{place}</span>}
-                    {result.key && <span className="nexus-search__key">{result.key}</span>}
+                    {result.key && (
+                      <span className="nexus-search__key">{taskIdLabel(result.key)}</span>
+                    )}
                     <span>{kind.label}</span>
                     {project && (
                       <span className="nexus-search__project">
