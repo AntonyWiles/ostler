@@ -1,4 +1,4 @@
-import type { PrintableView, PrintRequest, SavedViewConfig } from './nexus-api'
+import type { PrintableView, PrintRequest, ProgressWeekStart, SavedViewConfig } from './nexus-api'
 import { isIsoDate } from './dates'
 
 /**
@@ -149,4 +149,29 @@ export function parseTimeReportHash(hash: string): TimeReportPrintRoute | null {
   } catch {
     return null
   }
+}
+
+/**
+ * Your year (N3.6): `/print/year-in-review?year=YYYY&weekStart=0-6`, the
+ * calendar year and the renderer's week start, so the busiest week starts
+ * on the same day as the Calendar's weeks.
+ */
+export interface YearInReviewPrintRoute {
+  year: number
+  weekStart: ProgressWeekStart
+}
+
+export function yearInReviewHashPath(route: YearInReviewPrintRoute): string {
+  if (!Number.isInteger(route?.year) || route.year < 1970 || route.year > 9999)
+    throw new Error('year must be a year such as 2026')
+  if (!Number.isInteger(route.weekStart) || route.weekStart < 0 || route.weekStart > 6)
+    throw new Error('weekStart must be 0 to 6')
+  return `/print/year-in-review?year=${route.year}&weekStart=${route.weekStart}`
+}
+
+/** Reads a hash path (without the `#`); null when it is not Your year's route. */
+export function parseYearInReviewHash(hash: string): YearInReviewPrintRoute | null {
+  const match = /^\/print\/year-in-review\?year=(\d{4})&weekStart=([0-6])$/.exec(hash)
+  if (!match || Number(match[1]) < 1970) return null
+  return { year: Number(match[1]), weekStart: Number(match[2]) as ProgressWeekStart }
 }

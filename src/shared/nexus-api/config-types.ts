@@ -117,6 +117,11 @@ export interface NexusConfig {
      * the interface language. Display only. Config migration 28 writes ''.
      */
     projectStageNames: ProjectStageNames
+    /**
+     * Show my progress (N3.6, N30): Home's progress card and Your year. Off
+     * until the person turns it on; config migration 36 writes false.
+     */
+    showProgress: boolean
   }
   notifications: {
     enabled: boolean
@@ -348,7 +353,9 @@ export const DEFAULT_CONFIG: NexusConfig = {
     // Config migration 26 writes this into every config (N3.4a).
     workingHours: { start: '09:00', end: '17:00' },
     // Config migration 28 writes this into every config (N5.3).
-    projectStageNames: { planning: '', active: '', 'on-hold': '', done: '' }
+    projectStageNames: { planning: '', active: '', 'on-hold': '', done: '' },
+    // Config migration 36 writes this into every config (N3.6).
+    showProgress: false
   },
   notifications: {
     enabled: true,

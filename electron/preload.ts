@@ -97,6 +97,7 @@ const api: NexusAPI = {
   printProjectView: (projectId, request) =>
     ipcRenderer.invoke(IPC_CHANNELS.PRINT_PROJECT_VIEW, projectId, request),
   printMyWeek: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_MY_WEEK, request),
+  printYearInReview: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_YEAR_IN_REVIEW, request),
   printTimelineOverview: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.PRINT_TIMELINE_OVERVIEW, request),
   printRoundComparison: (request) =>
@@ -545,6 +546,8 @@ const api: NexusAPI = {
   getCalendarEvents: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_CALENDAR_EVENTS, query),
   setMe: (personId) => ipcRenderer.invoke(IPC_CHANNELS.SET_ME, personId),
   getMyWork: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_MY_WORK, today),
+  getHomeProgress: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_HOME_PROGRESS, query),
+  getYearInReview: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_YEAR_IN_REVIEW, query),
   getAssignedTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_TASKS, query),
   getAssignedChecklistItems: (query) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_CHECKLIST_ITEMS, query),

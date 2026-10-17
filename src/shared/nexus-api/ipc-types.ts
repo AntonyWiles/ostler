@@ -212,6 +212,13 @@ import type {
 } from './time-types'
 import type { FocusChange, FocusChoice, FocusState } from './focus-types'
 import type {
+  HomeProgress,
+  HomeProgressQuery,
+  YearInReview,
+  YearInReviewPrintRequest,
+  YearInReviewQuery
+} from './progress-types'
+import type {
   InboxList,
   InboxSnooze,
   MyWork,
@@ -649,6 +656,9 @@ export const IPC_CHANNELS = {
   REPLACE_CALENDAR_LINK: 'nexus:replace-calendar-link',
   GET_CALENDAR_EVENTS: 'nexus:get-calendar-events',
   GET_MY_WORK: 'nexus:get-my-work',
+  GET_HOME_PROGRESS: 'nexus:get-home-progress',
+  GET_YEAR_IN_REVIEW: 'nexus:get-year-in-review',
+  PRINT_YEAR_IN_REVIEW: 'nexus:print-year-in-review',
   GET_ASSIGNED_TASKS: 'nexus:get-assigned-tasks',
   GET_ASSIGNED_CHECKLIST_ITEMS: 'nexus:get-assigned-checklist-items',
   GET_WORKLOAD_TASKS: 'nexus:get-workload-tasks',
@@ -1079,6 +1089,8 @@ export interface NexusAPI {
   printProjectView(projectId: string, request: PrintRequest): Promise<Result<string | null>>
   /** Prints my week (Home's Today and Upcoming, N3.1b), or saves it as a PDF; the PDF's path, or null. */
   printMyWeek(request: MyWeekPrintRequest): Promise<Result<string | null>>
+  /** Prints Your year (N3.6), or saves it as a PDF; the PDF's path, or null. */
+  printYearInReview(request: YearInReviewPrintRequest): Promise<Result<string | null>>
   /** Prints the Timeline across projects (N5.4) with every row, or saves it as a PDF; the PDF's path, or null. */
   printTimelineOverview(request: TimelineOverviewPrintRequest): Promise<Result<string | null>>
   /** Prints Compare rounds (N5.7b) with every round and task, or saves it as a PDF; the PDF's path, or null. */
@@ -1773,6 +1785,10 @@ export interface NexusAPI {
   getCalendarEvents(query: CalendarEventsQuery): Promise<Result<CalendarOccurrence[]>>
   /** Home's Today and Upcoming across every enabled project; `today` is `YYYY-MM-DD`. */
   getMyWork(today: string): Promise<Result<MyWork>>
+  /** Home's progress card (N3.6): this week, eight weeks and the streak, in one query. */
+  getHomeProgress(query: HomeProgressQuery): Promise<Result<HomeProgress>>
+  /** Your year (N3.6) across every enabled project. */
+  getYearInReview(query: YearInReviewQuery): Promise<Result<YearInReview>>
   /** My work (R3.1): every live task assigned to a person, across the enabled projects. */
   getAssignedTasks(query: AssignedTasksQuery): Promise<Result<AssignedTask[]>>
   /** My work's dated checklist items for the person (N2.2); the query's other fields are ignored. */

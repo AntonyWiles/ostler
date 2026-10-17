@@ -7,6 +7,11 @@
       "hint": "Match Windows uses the first of your Windows languages that {{brand}} has, or English. Dates and numbers follow your Windows region.",
       "matchWindows": "Match Windows"
     },
+    "progress": {
+      "title": "Progress",
+      "show": "Show my progress",
+      "hint": "Home shows the tasks you finished this week, the last eight weeks and how many working days in a row you finished something. Your year prints a year of finished work. Nothing is scored."
+    },
     "workingHours": {
       "title": "Working hours",
       "description": "The Calendar's Week opens on these hours and shades the rest of the day.",

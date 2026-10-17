@@ -103,6 +103,8 @@ import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-upd
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, plansWaiting, type AgentAttention } from '../services/home-service'
+import { ProgressService, trackedTime } from '../services/progress-service'
+import { registerProgressHandlers } from '../ipc/progress-handlers'
 import { TaskPlansService } from '../services/task-plans-service'
 import { RescheduleService } from '../services/reschedule-service'
 import { MyDayService } from '../services/my-day-service'
@@ -211,6 +213,7 @@ let taskSplitJobService!: TaskSplitJobService
 let taskReviewService!: import('../services/task-review-service').TaskReviewService
 let projectRuntimeController!: ProjectRuntimeController
 let homeService!: HomeService
+let progressService!: ProgressService
 let rescheduleService!: RescheduleService
 let myDayService!: MyDayService
 let timeBlockService!: TimeBlockService
@@ -971,6 +974,7 @@ function registerHandlers(): void {
     notifyHomeChanged
   })
 
+  registerProgressHandlers({ progressService })
   registerSearchHandlers({ planningService, getProject })
   registerPinHandlers({ planningService })
   registerStatusUpdateHandlers({
@@ -1458,6 +1462,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getMeId: () => planningService.humanActor().personId ?? null,
     agentsOn: () => configStore.get().harness.enabled,
     agentAttention
+  })
+  progressService = new ProgressService({
+    db: planningService.database,
+    getProjects: () => configStore.getProjects(),
+    getMe: () => peopleService.getMe(),
+    getDaysOff: () => daysOffService.list(),
+    getTimeEntries: trackedTime(planningService.time, () => peopleService.getMe()?.id ?? null)
   })
   myDayService = new MyDayService({
     db: planningService.database,
@@ -2111,6 +2122,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   }
   automationHttpServer.getBriefing = (project, since, until) =>
     briefingService.build({ since, until, projectIds: [project.id] }).projects[0] ?? null
+  automationHttpServer.progress = progressService
   automationHttpServer.github = githubLinkService
   automationHttpServer.focus = focusService
   automationHttpServer.taskPlans = taskPlans
