@@ -60,6 +60,9 @@ export interface ImportTaskDraft {
   showFrom?: string | null
   /** In Someday (N1.1a). */
   someday?: boolean
+  /** An idea's scores (N1.1b), 1 to 5. */
+  impact?: number | null
+  effort?: number | null
   estimate: number | null
   /** Matched to a milestone by name (any case), or created. */
   milestoneName: string | null

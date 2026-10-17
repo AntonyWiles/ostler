@@ -124,6 +124,7 @@ import { PlanningRules } from './planning-rules'
 import { TaskTemplates } from './task-templates'
 import type { RuleChange } from '@shared/planning/rules'
 import { currentIteration } from '@shared/planning/iterations'
+import { readScore, type ScoreField } from '@shared/planning/idea-scores'
 import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
 
@@ -213,6 +214,8 @@ interface WorkItemRow {
   resolution_reason?: string
   show_from?: string | null
   someday?: number
+  impact?: number | null
+  effort?: number | null
 }
 
 interface RecurrenceRow {
@@ -1211,6 +1214,8 @@ export class PlanningService {
       startDate: this.calendarDate(input.startDate, 'Start date'),
       showFrom: this.calendarDate(input.showFrom, 'Show from date'),
       someday: this.flag(input.someday, 'Someday') ?? false,
+      impact: this.score(input.impact, 'impact') ?? null,
+      effort: this.score(input.effort, 'effort') ?? null,
       assigneeId: this.assigneeId(input.assigneeId),
       estimate: this.estimate(input.estimate),
       checkedCriteria: [],
@@ -1266,8 +1271,9 @@ export class PlanningService {
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
-             import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first, number)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first, number,
+             impact, effort)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1307,7 +1313,9 @@ export class PlanningService {
           item.someday ? 1 : 0,
           item.typeId ?? null,
           item.planFirst ?? 'default',
-          item.number
+          item.number,
+          item.impact ?? null,
+          item.effort ?? null
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(projectId, item.id, fieldValues)
@@ -1565,6 +1573,14 @@ export class PlanningService {
           ? (current.showFrom ?? null)
           : this.calendarDate(updates.showFrom, 'Show from date'),
       someday: this.flag(updates.someday, 'Someday') ?? Boolean(current.someday),
+      impact:
+        updates.impact === undefined
+          ? (current.impact ?? null)
+          : this.score(updates.impact, 'impact'),
+      effort:
+        updates.effort === undefined
+          ? (current.effort ?? null)
+          : this.score(updates.effort, 'effort'),
       assigneeId:
         updates.assigneeId === undefined ? current.assigneeId : this.assigneeId(updates.assigneeId),
       estimate: updates.estimate === undefined ? current.estimate : this.estimate(updates.estimate),
@@ -1604,7 +1620,8 @@ export class PlanningService {
            SET milestone_id = ?, title = ?, description = ?, status = ?, priority = ?, labels = ?,
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
                auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
-               iteration_id = ?, show_from = ?, someday = ?, type_id = ?, plan_first = ?
+               iteration_id = ?, show_from = ?, someday = ?, type_id = ?, plan_first = ?,
+               impact = ?, effort = ?
            WHERE id = ?`
         )
         .run(
@@ -1628,6 +1645,8 @@ export class PlanningService {
           item.someday ? 1 : 0,
           item.typeId ?? null,
           item.planFirst ?? 'default',
+          item.impact ?? null,
+          item.effort ?? null,
           item.id
         )
       this.replaceDependencies(item.id, item.dependencyIds)
@@ -3705,6 +3724,8 @@ export class PlanningService {
       resolutionReason: row.resolution_reason ?? '',
       showFrom: row.show_from ?? null,
       someday: Boolean(row.someday),
+      impact: row.impact ?? null,
+      effort: row.effort ?? null,
       ...(row.round_source_id ? { roundSourceId: row.round_source_id } : {})
     }
   }
@@ -3791,6 +3812,18 @@ export class PlanningService {
     if (value === undefined) return undefined
     if (typeof value !== 'boolean') throw new Refusal(`${label} must be true or false`)
     return value
+  }
+
+  /**
+   * An idea's score (N1.1b, the one rule in `idea-scores.ts`): null clears
+   * it, and only a whole number from 1 to 5 is kept; 0, 6, 2.5 and text are
+   * refused.
+   */
+  private score(value: unknown, field: ScoreField): number | null {
+    if (value === undefined) return null
+    const read = readScore(value)
+    if (!read.ok) throw new Refusal(t(`errors:planningService.${field}MustScore`))
+    return read.value
   }
 
   private calendarDate(value: unknown, label: string): string | null {

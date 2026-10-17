@@ -126,7 +126,9 @@
     "startDateAfterDue": "The start date is after the due date",
     "personDoesNotExist": "That person does not exist",
     "estimateMustNumber": "The estimate must be a number",
-    "estimateMust0": "The estimate must be from 0 to {{MAX_ESTIMATE}}"
+    "estimateMust0": "The estimate must be from 0 to {{MAX_ESTIMATE}}",
+    "impactMustScore": "Impact must be a whole number from 1 to 5, or empty",
+    "effortMustScore": "Effort must be a whole number from 1 to 5, or empty"
   },
   "libraryService": {
     "onlyBriefsGuidesNotes": "Only briefs, guides, notes and links can be created directly",

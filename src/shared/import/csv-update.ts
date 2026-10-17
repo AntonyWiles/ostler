@@ -1,3 +1,4 @@
+import { isScore } from '../planning/idea-scores'
 import type {
   CsvColumnMap,
   CsvField,
@@ -108,7 +109,9 @@ const IMPORT_FIELD: Partial<Record<TaskCsvColumn, CsvField>> = {
   labels: 'labels',
   checklist: 'checklist',
   showFrom: 'showFrom',
-  someday: 'someday'
+  someday: 'someday',
+  impact: 'impact',
+  effort: 'effort'
 }
 
 const lower = (value: string) => value.trim().toLowerCase()
@@ -140,7 +143,7 @@ export function csvUpdateColumns(
   const guessed = guessColumns([...headers])
   for (const [column, field] of Object.entries(IMPORT_FIELD) as [TaskCsvColumn, CsvField][]) {
     const index = guessed[field]
-    if (index !== null && result[index] === null && !result.includes(column)) result[index] = column
+    if (index != null && result[index] === null && !result.includes(column)) result[index] = column
   }
   return result
 }
@@ -267,6 +270,13 @@ function readCell(
       const someday = TRUE_WORDS.includes(word) ? true : FALSE_WORDS.includes(word) ? false : null
       if (someday === null) throw new Unreadable(t('data:editInExcel.notYesNo', { text: value }))
       return someday === Boolean(task.someday) ? null : { someday }
+    }
+    case 'impact':
+    case 'effort': {
+      const score = value ? Number(value) : null
+      if (score !== null && !isScore(score))
+        throw new Unreadable(t('data:editInExcel.notScore', { text: value }))
+      return score === (task[column] ?? null) ? null : { [column]: score }
     }
     case 'estimate': {
       const number = value

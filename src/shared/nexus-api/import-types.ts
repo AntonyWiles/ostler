@@ -62,6 +62,9 @@ export type CsvField =
   | 'showFrom'
   /** In Someday (N1.1a): a filled cell other than "no", "false" or "0". */
   | 'someday'
+  /** An idea's scores (N1.1b): a whole number from 1 to 5. */
+  | 'impact'
+  | 'effort'
   | 'checklist'
   /** The other tool's id for the row, which parents and dependencies name (R4.2). */
   | 'key'
@@ -75,7 +78,12 @@ export type CsvField =
   | 'done'
 
 /** Column mapping: each field to a header's index, or null for none. */
-export type CsvColumnMap = Record<CsvField, number | null>
+/**
+ * Each field's column, or null. Impact and Effort (N1.1b) came later: a map
+ * made before them may leave them out, which reads as not mapped.
+ */
+export type CsvColumnMap = Record<Exclude<CsvField, 'impact' | 'effort'>, number | null> &
+  Partial<Record<'impact' | 'effort', number | null>>
 
 /** The other tools whose CSV exports Nexus recognises (R4.2). */
 export type CsvPresetId = 'asana' | 'jira' | 'linear' | 'planner' | 'todoist'

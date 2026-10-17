@@ -38,6 +38,9 @@ export type PlanningChangeField =
   | 'showFrom'
   | 'someday'
   | 'estimate'
+  /** An idea's scores (N1.1b); the values are 1 to 5 or null. */
+  | 'impact'
+  | 'effort'
   | 'milestone'
   | 'iteration'
   /** Its task type (N2.7a); the values are type ids or null. */

@@ -9,6 +9,7 @@ import type {
 } from '@shared/nexus-api'
 import { formatIsoDate, formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { hiddenReason } from '@shared/planning/show-from'
+import type { ScoreField } from '@shared/planning/idea-scores'
 import {
   fieldColumnId,
   fieldComparer,
@@ -55,8 +56,8 @@ const MAX_ESTIMATE = 1000
 /** The cell being edited: its task and column. */
 export interface ListEditing {
   rowId: string
-  /** A built-in column or a custom field's (R2.2). */
-  columnId: ListColumnKey
+  /** A built-in column or a custom field's (R2.2), or the Someday view's scores (N1.1b). */
+  columnId: ListColumnKey | ScoreField
 }
 
 /** What every cell reads: the workspace, people and the editing state. */
