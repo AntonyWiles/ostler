@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RendererProject } from '@shared/nexus-api'
 import { needsTryWarning, outputSegments, type TryRun } from '@shared/try-it'
 import { t } from '@shared/i18n'
@@ -85,7 +85,10 @@ export function TryItPanel({
   }, [projectId, sessionId])
 
   const running = tryRunIsLive(run)
-  useEffect(() => onRunningChange?.(running), [running, onRunningChange])
+  // A layout effect, so the word reaches the parent in the same commit that
+  // shows "Running": a close that comes before passive effects flush (a busy
+  // machine) must still ask.
+  useLayoutEffect(() => onRunningChange?.(running), [running, onRunningChange])
 
   // Follow the output while it is at the bottom.
   const lineCount = run?.lines.length ?? 0
