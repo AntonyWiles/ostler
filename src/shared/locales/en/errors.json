@@ -26,6 +26,7 @@
     "exportTasksCsv": "Export tasks to CSV",
     "savePdf": "Save as PDF",
     "myWeekFile": "My week {{date}}",
+    "yearInReviewFile": "Your year {{year}}",
     "timelineOverviewFile": "Timeline across projects",
     "importTemplate": "Import a template",
     "templateProject": "{{brand}} template or project",

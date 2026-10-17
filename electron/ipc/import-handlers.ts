@@ -19,7 +19,8 @@ import type {
   TaskValuesRestore,
   TimelineSlidesExportOptions,
   TrelloImportOptions,
-  WatchedProject
+  WatchedProject,
+  YearInReviewPrintRequest
 } from '@shared/nexus-api'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
 import {
@@ -27,7 +28,8 @@ import {
   myWeekHashPath,
   printHashPath,
   roundsHashPath,
-  timelineOverviewHashPath
+  timelineOverviewHashPath,
+  yearInReviewHashPath
 } from '@shared/print-route'
 import { isRoundMeasure, roundComparisonCsv } from '@shared/export/rounds-csv'
 import { formatIsoDate } from '@shared/dates'
@@ -397,6 +399,29 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     fs.writeFileSync(chosen, pdf)
     return chosen
   })
+
+  // Print Your year (N3.6): the year's finished work on A4 portrait, for the person only.
+  handleIpc(
+    IPC_CHANNELS.PRINT_YEAR_IN_REVIEW,
+    async (_event, request: YearInReviewPrintRequest) => {
+      if (!request || (request.output !== 'pdf' && request.output !== 'printer'))
+        throw new Error('Choose a printer or a PDF')
+      const hash = yearInReviewHashPath({ year: request.year, weekStart: request.weekStart })
+      if (request.output === 'printer') {
+        await renderPrintWindow(hash, printContents)
+        return null
+      }
+      const chosen = await saveTo(
+        t('errors:importHandlers.savePdf'),
+        `${safeFileName(t('errors:importHandlers.yearInReviewFile', { year: request.year }))}.pdf`,
+        [{ name: 'PDF', extensions: ['pdf'] }]
+      )
+      if (!chosen) return null
+      const pdf = await renderPrintWindow(hash, (contents) => pdfOf(contents, app.getLocale()))
+      fs.writeFileSync(chosen, pdf)
+      return chosen
+    }
+  )
 
   // Print the Timeline across projects (N5.4): every row of the projects shown.
   handleIpc(

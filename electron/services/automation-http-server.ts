@@ -8,6 +8,8 @@ import {
   type ProjectStage
 } from '@shared/project-stages'
 import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
+import { isProgressWeekStart } from '@shared/planning/progress'
+import type { ProgressService } from './progress-service'
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
 import { appendFileSync, createReadStream, mkdirSync, rmSync, statSync } from 'fs'
 import { Readable, Writable } from 'stream'
@@ -1866,6 +1868,21 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/progress',
+    description:
+      'Tasks finished per week in this project, by the rule Home’s progress card uses: a task counts once, at its latest move to Done, if it is still Done, assigned to Me or to nobody, and not deleted (archived tasks count; a reopened task does not). ?from= and ?to= are local days (YYYY-MM-DD, both required, at most ten years apart); weeks run from the week holding from to the week holding to, and only finishes from from to to count. ?weekStart= is the first day of the week, 0 (Sunday) to 6 (Saturday), Monday (1) by default. Read only; a disabled project has nothing finished.',
+    response: '{ ok: true, value: { from, to, weekStart, weeks: Array<{ weekStart, count }> } }'
+  },
+  {
+    method: 'GET',
+    path: '/year-in-review',
+    description:
+      'This project’s part of Your year for ?year= (required, such as 2026), from the same rule as /progress: tasks and milestones finished each month (months is January to December; approximate is true when a milestone that month was complete before Nexus kept completion times, so its time is its last update), the busiest week (?weekStart= as for /progress), whether the project was finished that year (no open tasks left, its last task finished that year), and time tracked by Me or by no one by month (seconds; time is null when none was tracked). years lists the years with finished work. Read only.',
+    response:
+      '{ ok: true, value: { year, years, totalTasks, totalMilestones, months: Array<{ month, tasks, milestones, approximate }>, busiestWeek: { weekStart, count } | null, projectsFinished: Array<{ projectId, projectName, finishedOn }>, topProjects: Array<{ projectId, projectName, count }>, time: { byMonth: number[], byProject, totalSeconds } | null } }'
+  },
+  {
+    method: 'GET',
     path: '/activity',
     description:
       'The same history across every task in the project, newest first. Page with ?limit= and ?before=<nextBefore>.',
@@ -2621,6 +2638,8 @@ export class AutomationHttpServer {
   getBriefing:
     ((project: WatchedProject, since: number, until: number) => BriefingProject | null) | null =
     null
+  /** Progress and your year (N3.6): the app's own `ProgressService`; main sets it. */
+  progress: ProgressService | null = null
   /**
    * Days off (N3.2): global, like people; main sets it. `notify` pushes
    * ON_PROJECT_STATE_CHANGE with field 'daysOff'.
@@ -3481,6 +3500,37 @@ export class AutomationHttpServer {
         return respondJson(res, 200, {
           ok: true,
           value: { since, until, project: this.getBriefing(project, since, until) }
+        })
+      }
+      if ((resource === 'progress' || resource === 'year-in-review') && !id && !action) {
+        if (req.method !== 'GET')
+          return respondJson(res, 405, { ok: false, error: 'Progress is read only.' })
+        if (!this.progress) throw new Error('Progress unavailable')
+        const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+        const rawWeekStart = params.get('weekStart')
+        const weekStart =
+          rawWeekStart === null ? 1 : /^\d$/.test(rawWeekStart) ? Number(rawWeekStart) : NaN
+        if (!isProgressWeekStart(weekStart))
+          throw new Refusal('weekStart must be a weekday number, 0 (Sunday) to 6 (Saturday)')
+        if (resource === 'progress') {
+          const from = params.get('from') ?? ''
+          const to = params.get('to') ?? ''
+          return respondJson(res, 200, {
+            ok: true,
+            value: {
+              from,
+              to,
+              weekStart,
+              weeks: this.progress.weeks(project.id, from, to, weekStart)
+            }
+          })
+        }
+        const rawYear = params.get('year')
+        const year = rawYear !== null && /^\d{4}$/.test(rawYear) ? Number(rawYear) : NaN
+        if (!Number.isInteger(year)) throw new Refusal('year must be a year such as ?year=2026')
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.progress.year({ year, weekStart }, [project.id])
         })
       }
       if (!this.planning)

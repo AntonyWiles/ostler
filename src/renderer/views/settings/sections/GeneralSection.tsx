@@ -401,6 +401,15 @@ export function GeneralSection() {
 
       <WorkingHoursGroup />
 
+      <SettingsGroup title={t('settings:general.progress.title')}>
+        <Switch
+          label={t('settings:general.progress.show')}
+          hint={t('settings:general.progress.hint')}
+          checked={config.ui.showProgress === true}
+          onChange={(event) => void saveConfig({ ui: { showProgress: event.target.checked } })}
+        />
+      </SettingsGroup>
+
       <CalendarsGroup />
 
       <WindowsGroup />

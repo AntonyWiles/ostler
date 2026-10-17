@@ -195,7 +195,7 @@ describe('status updates (N5.5)', () => {
       before.close()
       const result = await migrateNexusDatabase(file, options, MIGRATIONS)
       expect(result.from).toBe(34)
-      expect(result.to).toBe(47)
+      expect(result.to).toBe(48)
       const db = new Database(file)
       try {
         expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([

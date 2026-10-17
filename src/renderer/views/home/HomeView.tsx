@@ -65,6 +65,8 @@ import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewPr
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
 import { GettingStartedCard } from './GettingStartedCard'
 import { BriefingCard } from './BriefingCard'
+import { ProgressCard } from './ProgressCard'
+import { useShowProgress } from '../../hooks/useShowProgress'
 import { BRIEFING_SPANS, openHome, writeLastLooked, type BriefingSpan } from './last-looked'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
 import { PlanDialog } from '../planning/PlanDialog'
@@ -93,6 +95,8 @@ export function HomeView() {
   const people = usePeople()
   const today = useToday()
   const printMyWeek = usePrintMyWeek()
+  // Show my progress (N3.6): while it is off, Home asks for nothing more.
+  const showProgress = useShowProgress()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   // Wrapped, so "not read yet" (null) differs from "no review yet" (record: null).
@@ -286,6 +290,8 @@ export function HomeView() {
               )}
             </Section>
           </div>
+
+          {showProgress && <ProgressCard today={today} />}
 
           <Section title={t('views:homeView.needs')}>
             {needs.value === null ? (

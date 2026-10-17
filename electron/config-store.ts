@@ -666,6 +666,17 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       notifications.focus = normalizeFocusSettings(notifications.focus)
       config.notifications = notifications
     }
+  },
+  {
+    // Progress and your year (N3.6, N30): Show my progress starts off, for
+    // everyone, new installs too.
+    version: 36,
+    name: 'show-progress',
+    up: (config) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      if (typeof ui.showProgress !== 'boolean') ui.showProgress = false
+      config.ui = ui
+    }
   }
 ]
 
@@ -980,7 +991,8 @@ export class ConfigStore {
       ...nextConfig.ui,
       zoom: normalizeZoomLevel(nextConfig.ui.zoom),
       workingHours: normalizeWorkingHours(nextConfig.ui.workingHours),
-      projectStageNames: normalizeProjectStageNames(nextConfig.ui.projectStageNames)
+      projectStageNames: normalizeProjectStageNames(nextConfig.ui.projectStageNames),
+      showProgress: nextConfig.ui.showProgress === true
     }
     this.save(nextConfig)
     this.config = nextConfig

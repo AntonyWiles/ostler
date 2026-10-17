@@ -294,6 +294,7 @@
       "savedView": "saved view, filter",
       "calendarFile": "ics, calendar, outlook, google calendar, export, due dates",
       "printMyWeek": "print, paper, pdf, week, agenda, today, upcoming",
+      "printYearInReview": "print, paper, pdf, year, review, progress, finished, done",
       "taskTemplate": "template, pattern, new task, repeat, checklist",
       "findReplace": "rename, search, substitute, change text",
       "snip": "screenshot, snip, capture, picture, screen",

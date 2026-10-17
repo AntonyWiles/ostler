@@ -37,6 +37,8 @@ import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
 import { usePrintMyWeek } from '../hooks/usePrintMyWeek'
+import { usePrintYearInReview } from '../hooks/usePrintYearInReview'
+import { useShowProgress } from '../hooks/useShowProgress'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../lib/perf-marks'
 import { Dialog, Kbd, SearchField, useToast } from '../ui'
@@ -134,6 +136,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const askNexus = useAskNexus()
   const openSampleProject = useOpenSampleProject()
   const printMyWeek = usePrintMyWeek()
+  const printYearInReview = usePrintYearInReview()
+  const showProgress = useShowProgress()
   const help = useOptionalHelp()
   const navigate = useNavigate()
   const location = useLocation()
@@ -480,6 +484,25 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       })
     }
 
+    // Your year (N3.6), this year, while Show my progress is on.
+    if (showProgress) {
+      for (const output of ['printer', 'pdf'] as const) {
+        list.push({
+          id: `print-year-in-review:${output}`,
+          group: t('navigation:commandPalette.print'),
+          label: t(
+            output === 'printer' ? 'views:yearInReview.print' : 'views:yearInReview.savePdf'
+          ),
+          icon: output === 'printer' ? Printer : FileDown,
+          keywords: keywordList('navigation:commandPalette.keywords.printYearInReview'),
+          run: () => {
+            setOpen(false)
+            void printYearInReview(new Date().getFullYear(), output)
+          }
+        })
+      }
+    }
+
     for (const view of globalViews(viewContext(features), 'all')) {
       const to =
         view.id === 'home'
@@ -672,6 +695,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     activity.byProject,
     openSampleProject,
     printMyWeek,
+    printYearInReview,
+    showProgress,
     help,
     timer,
     focus,
