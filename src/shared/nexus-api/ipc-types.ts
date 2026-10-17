@@ -40,6 +40,12 @@ import type { FilterFromWordsRequest, FilterFromWordsResult } from '../filter-fr
 import type { PolishedReleaseNotes, PolishReleaseNotesRequest } from '../release-notes'
 import type { TriageSuggestion } from '../triage-suggestions'
 import type {
+  AiFieldFillInput,
+  AiFieldFillResult,
+  AiFieldFillUndo,
+  AiFieldSuggestion
+} from './field-types'
+import type {
   AddNoteActionsInput,
   AddNoteActionsResult,
   NoteActionsDraft,
@@ -631,6 +637,9 @@ export const IPC_CHANNELS = {
   REORDER_PLANNING_FIELDS: 'nexus:reorder-planning-fields',
   DELETE_PLANNING_FIELD: 'nexus:delete-planning-field',
   RESTORE_PLANNING_FIELD: 'nexus:restore-planning-field',
+  SUGGEST_AI_FIELD_VALUE: 'nexus:suggest-ai-field-value',
+  APPLY_AI_FIELD_FILLS: 'nexus:apply-ai-field-fills',
+  RESTORE_AI_FIELD_FILLS: 'nexus:restore-ai-field-fills',
   GET_TASK_TIME_ENTRIES: 'nexus:get-task-time-entries',
   GET_TIME_TOTALS: 'nexus:get-time-totals',
   LIST_TIME_ENTRIES: 'nexus:list-time-entries',
@@ -1745,6 +1754,24 @@ export interface NexusAPI {
     projectId: string,
     deletion: PlanningFieldDeletion
   ): Promise<Result<PlanningFieldDefinition>>
+  /**
+   * AI fields (N8.4): Nexus AI's answer for one task's AI field. Saves
+   * nothing; `applyAiFieldFills` saves it when the person asked to fill.
+   */
+  suggestAiFieldValue(
+    projectId: string,
+    workItemId: string,
+    fieldId: string
+  ): Promise<Result<AiFieldSuggestion>>
+  /** Saves Nexus AI's values for one AI field on the person's Fill with AI: one undo. */
+  applyAiFieldFills(
+    projectId: string,
+    fieldId: string,
+    fills: AiFieldFillInput[],
+    options?: { replacePersonValues?: boolean }
+  ): Promise<Result<AiFieldFillResult>>
+  /** Undoes `applyAiFieldFills` with its `before`. */
+  restoreAiFieldFills(projectId: string, undo: AiFieldFillUndo): Promise<Result<string[]>>
   /** A task's time entries, newest first (R2.3). */
   getTaskTimeEntries(projectId: string, workItemId: string): Promise<Result<TimeEntry[]>>
   /** Seconds logged per task in a project, finished entries only: one call for every card. */

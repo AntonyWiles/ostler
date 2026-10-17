@@ -3,7 +3,11 @@ import type { AIProvider } from './ai-types'
 import type { GithubLink } from './github-types'
 import type { HarnessTask } from './harness-types'
 import type { AIDraftSource, LibraryItem } from './library-types'
-import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-types'
+import type {
+  PlanningFieldFills,
+  PlanningFieldValues,
+  PlanningFieldValuesInput
+} from './field-types'
 import type { PlanningRuleRunSummary } from './rule-types'
 import type { GoalCheckIn, GoalMeasure } from '../goal-measures'
 import type { MilestoneRepeat } from '../milestone-rounds'
@@ -383,6 +387,11 @@ export interface PlanningWorkItem {
    * has no key. Loaded with the task in one query per project.
    */
   fieldValues?: PlanningFieldValues
+  /**
+   * Who filled each of its values (N8.4), by field id: the person, or Nexus
+   * AI with the hash of the text it was filled from. Loaded with the values.
+   */
+  fieldFills?: PlanningFieldFills
   /**
    * Its GitHub issues and pull requests (R4.4, D40), with the title and state
    * cached from the last fetch. Absent when it links none. Loaded with the

@@ -52,6 +52,14 @@
   white-space: nowrap;
 }
 
+/* Fill with AI's progress and Stop (N8.4). */
+.task-bulk-bar__ai-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-200);
+  white-space: nowrap;
+}
+
 .task-bulk-bar__popover {
   display: flex;
   flex-direction: column;

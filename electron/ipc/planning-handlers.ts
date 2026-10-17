@@ -9,6 +9,7 @@ import { Refusal } from '@shared/refusal'
 import { clipForModel, perRecordBudget } from '@shared/ai-evidence'
 import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'
 import { todayIsoDate } from '@shared/dates'
+import { taskTypeOf, typeShowsField } from '@shared/task-type-fields'
 import type {
   UpdatePlanningColumnSettingsInput,
   PlanningChecklistDetailInput,
@@ -35,6 +36,8 @@ import type {
   PlanningLabelDeletion,
   CreatePlanningFieldInput,
   PlanningFieldDeletion,
+  AiFieldFillInput,
+  AiFieldFillUndo,
   UpdatePlanningFieldInput,
   ActivityQuery,
   PlanningComment,
@@ -482,6 +485,36 @@ export function registerPlanningHandlers({
   )
   labelIpc(IPC_CHANNELS.RESTORE_PLANNING_FIELD, (project, deletion: PlanningFieldDeletion) =>
     planningService.restoreField(project.id, deletion)
+  )
+  // AI fields (N8.4, N58 choice A). Suggest passes the AI gate first and
+  // saves nothing; the field and task are read after it. Apply is the
+  // person's Fill with AI: it saves the suggestions and makes no AI call.
+  projectIpc(
+    IPC_CHANNELS.SUGGEST_AI_FIELD_VALUE,
+    (project, workItemId: unknown, fieldId: unknown) =>
+      aiPlanningService.suggestAiFieldValue(project.id, () => {
+        if (typeof workItemId !== 'string' || typeof fieldId !== 'string')
+          throw new Error('Send a task id and a field id')
+        const item = planningService.getWorkItem(workItemId)
+        if (item.projectId !== project.id)
+          throw new Error('That task belongs to a different project.')
+        const field = planningService.getField(project.id, fieldId)
+        const type = taskTypeOf(planningService.taskTypes.list(project.id), item.typeId)
+        if (!typeShowsField(type, field.id))
+          throw new Error(t('errors:aiFields.hiddenByType', { name: field.name }))
+        return { field, item }
+      })
+  )
+  labelIpc(
+    IPC_CHANNELS.APPLY_AI_FIELD_FILLS,
+    (project, fieldId: string, fills: AiFieldFillInput[], options?: unknown) =>
+      planningService.applyAiFieldFills(project.id, fieldId, fills, {
+        replacePersonValues:
+          (options as { replacePersonValues?: unknown } | undefined)?.replacePersonValues === true
+      })
+  )
+  labelIpc(IPC_CHANNELS.RESTORE_AI_FIELD_FILLS, (project, undo: AiFieldFillUndo) =>
+    planningService.restoreAiFieldFills(project.id, undo)
   )
   handleIpc(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) =>
     archiveWorkItem(

@@ -51,6 +51,10 @@ import type {
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   PlanningFieldDeletion,
+  PlanningFieldFills,
+  AiFieldFillInput,
+  AiFieldFillResult,
+  AiFieldFillUndo,
   UpdatePlanningFieldInput,
   PlanningDependencyLink,
   PlanningDependencyType
@@ -126,6 +130,7 @@ import { BRAND } from '@shared/brand'
 import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
+import { PlanningAiFills } from './planning-ai-fills'
 import { TimeTracking } from './time-tracking'
 import { PlanningGithubLinks } from './planning-github-links'
 import { PlanningChecklistDetails, detailsInOrder } from './planning-checklist-details'
@@ -333,6 +338,8 @@ export class PlanningService {
   private readonly order: PlanningOrder
   /** Custom fields (R2.2): definitions and values. */
   private readonly fields: PlanningFields
+  /** Saving Nexus AI's values for AI fields (N8.4), on the person's Fill with AI. */
+  private readonly aiFills: PlanningAiFills
   readonly reminders: PlanningReminders
   /** Time tracking (R2.3): entries and the one timer, for every surface. */
   readonly time: TimeTracking
@@ -486,6 +493,21 @@ export class PlanningService {
       templateRemoved: (templateId) => this.taskTypes.removeTemplate(templateId),
       templateRestored: (template, typeIds) => this.taskTypes.restoreTemplate(template, typeIds),
       templateMoved: (templateId, projectId) => this.taskTypes.templateMoved(templateId, projectId)
+    })
+    this.aiFills = new PlanningAiFills(this.db, {
+      fields: this.fields,
+      getWorkItem: (workItemId) => {
+        try {
+          return this.requireWorkItem(workItemId)
+        } catch {
+          return null
+        }
+      },
+      listTaskTypes: (projectId) => this.taskTypes.list(projectId),
+      recordChange: (item, field, from, to, actor, at) =>
+        this.activity.recordChange(item, field, from, to, actor, at),
+      reindexTask: (taskId) => this.search.indexEntity('task', taskId),
+      changed: (projectId) => this.changed(projectId)
     })
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds, getTaskPrefix)
@@ -1156,6 +1178,7 @@ export class PlanningService {
     const details = this.checklistDetails.forProject(projectId)
     // One query for the whole project's custom field values, never one per task.
     const fieldValues = this.fields.valuesForProject(projectId)
+    const fieldFills = this.fields.fillsForProject(projectId)
     const githubLinks = this.githubLinks.byWorkItem(projectId)
     const recurring = new Set(
       (
@@ -1176,6 +1199,7 @@ export class PlanningService {
         details.get(row.id)
       ),
       fieldValues: fieldValues.get(row.id) ?? {},
+      fieldFills: fieldFills.get(row.id) ?? {},
       ...withGithubLinks(githubLinks.get(row.id) ?? [])
     }))
   }
@@ -1321,12 +1345,16 @@ export class PlanningService {
       importBatchId,
       orderKey: '',
       fieldValues: {},
+      fieldFills: {},
       iterationId,
       typeId
     }
     const fieldValues = this.fields.validate(projectId, input.fieldValues)
     for (const [fieldId, value] of fieldValues)
-      if (value !== null) item.fieldValues![fieldId] = value
+      if (value !== null) {
+        item.fieldValues![fieldId] = value
+        item.fieldFills![fieldId] = { filledBy: 'person', sourceHash: null }
+      }
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     onField('dependencyIds', () =>
       this.validateDependencies(item.id, projectId, item.dependencyIds, {
@@ -1680,10 +1708,18 @@ export class PlanningService {
     const fieldValues = this.fields.validate(current.projectId, updates.fieldValues)
     if (fieldValues.size > 0) {
       const merged = { ...(current.fieldValues ?? {}) }
+      // A value written here is the person's (N8.4), even one Nexus AI filled.
+      const fills = { ...(current.fieldFills ?? {}) }
       for (const [fieldId, value] of fieldValues)
-        if (value === null) delete merged[fieldId]
-        else merged[fieldId] = value
+        if (value === null) {
+          delete merged[fieldId]
+          delete fills[fieldId]
+        } else {
+          merged[fieldId] = value
+          fills[fieldId] = { filledBy: 'person', sourceHash: null }
+        }
       item.fieldValues = merged
+      item.fieldFills = fills
     }
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     // Ticks belong to texts: a tick whose text left the list goes with it.
@@ -2964,6 +3000,34 @@ export class PlanningService {
     return deletion
   }
 
+  /**
+   * Saves Nexus AI's suggested values for an AI field (N8.4): only when the
+   * person clicked Fill with AI. One transaction and one undo for the batch.
+   */
+  applyAiFieldFills(
+    projectId: string,
+    fieldId: string,
+    fills: AiFieldFillInput[],
+    options: { replacePersonValues?: boolean } = {}
+  ): AiFieldFillResult {
+    this.requireProject(projectId)
+    return this.aiFills.apply(projectId, fieldId, fills, options)
+  }
+
+  /** Undoes `applyAiFieldFills`: the values, and who filled them, as they were. */
+  restoreAiFieldFills(projectId: string, undo: AiFieldFillUndo): string[] {
+    this.requireProject(projectId)
+    return this.aiFills.restore(projectId, undo)
+  }
+
+  /**
+   * Marks values a project file or template brought as filled by Nexus AI
+   * (N8.4). Only values the task has are marked.
+   */
+  markFieldFills(workItemId: string, fills: PlanningFieldFills): void {
+    this.fields.markFilled(workItemId, fills)
+  }
+
   /** Undoes `deleteField`: the field and every value it had, on tasks that still exist. */
   restoreField(projectId: string, deletion: PlanningFieldDeletion): PlanningFieldDefinition {
     this.requireProject(projectId)
@@ -3543,6 +3607,7 @@ export class PlanningService {
         this.checklistDetails.forWorkItem(id)
       ),
       fieldValues: this.fields.valuesForWorkItem(row.project_id, id),
+      fieldFills: this.fields.fillsForWorkItem(id),
       ...withGithubLinks(this.githubLinks.listForWorkItem(id))
     }
   }

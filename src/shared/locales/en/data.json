@@ -287,6 +287,7 @@
     "taskTypeNameTwice": "taskTypes[{{index}}].name '{{name}}' is listed twice",
     "recurrenceNeedsTaskHave": "{{path}}.recurrence needs the task to have a dueDate",
     "optionsOnlyChoice": "{{path}}: only Choice and Choices fields have options",
+    "aiInstructionOnlyTextChoice": "{{path}}: only Text and Choice fields can have an AI instruction",
     "fieldValueWrong": "{{path}}: {{describe}} is not a value this field takes",
     "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice",
     "taskTemplateNameTwice": "{{path}}: the task template {{name}} is listed twice",

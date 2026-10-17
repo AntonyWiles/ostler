@@ -67,6 +67,8 @@ export type PlanningChangeField =
   | 'unlinked'
   /** Copied into a new round of its milestone (N5.7a); the value is `{ id, name }`. */
   | 'round'
+  /** Nexus AI filled an AI field (N8.4), when the person asked; the value is `{ fieldId, name }`. */
+  | 'aiFilled'
 
 /** Who wrote a comment. Nothing writes `agent` yet: agents cannot comment (P5.2). */
 export type CommentAuthorKind = 'human' | 'agent' | 'nexus-ai' | 'automation' | 'rule'

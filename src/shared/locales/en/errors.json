@@ -839,5 +839,14 @@
   },
   "commitLinks": {
     "taskNotFound": "That task isn't in this project."
+  },
+  "aiFields": {
+    "instructionNeedsText": "An AI field’s instruction must be text.",
+    "onlyTextOrChoice": "Only Text and Choice fields can be filled with AI.",
+    "instructionTooLong": "An AI field’s instruction can be up to {{max}} characters.",
+    "notAnAiField": "“{{name}}” has no instruction for {{aiName}}.",
+    "unusable": "{{aiName}}’s answer for this field could not be read. Try again.",
+    "hiddenByType": "This task’s type does not show “{{name}}”.",
+    "tooMany": "Fill with AI works on up to {{max}} tasks at a time."
   }
 }
