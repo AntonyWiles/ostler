@@ -105,7 +105,6 @@ export const FEATURE_LEVELS = {
   'task:subtasks': 'standard',
   'task:dependencies': 'standard',
   'task:links': 'standard',
-  'task:repeat': 'standard',
   'task:time': 'standard',
   'task:contacts': 'standard',
   'task:scores': 'everything',
@@ -113,7 +112,6 @@ export const FEATURE_LEVELS = {
 
   // The task's own menu.
   'task-menu:save-template': 'standard',
-  'task-menu:copy-link': 'standard',
   'task-menu:block-time': 'standard',
   'task-menu:wont-do': 'standard',
   'task-menu:mark-duplicate': 'everything'

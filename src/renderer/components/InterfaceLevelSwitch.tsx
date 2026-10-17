@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { INTERFACE_LEVELS, type InterfaceLevel } from '@shared/interface-level'
+import { INTERFACE_LEVELS, nextLevel, type InterfaceLevel } from '@shared/interface-level'
 import { useInterfaceLevel } from '../navigation/interface-level'
 import { useOptionalHelp } from '../help/HelpProvider'
-import { Button, Icon, Popover, Radio, RadioGroup, Tooltip } from '../ui'
+import { Button, Icon, Popover, Radio, RadioGroup, Tooltip, type MenuItem } from '../ui'
 import { Grid2x2, Grid3x3, Square, type LucideIcon } from '../ui/icons'
 import { t } from '@shared/i18n'
 import './InterfaceLevelSwitch.css'
@@ -124,5 +124,40 @@ export function SidebarLevelSwitch({ collapsed }: { collapsed: boolean }) {
         )}
       </Popover>
     </>
+  )
+}
+
+/**
+ * The last entry of a menu the level has shortened: "More in Standard…",
+ * which shows the next level up. Null at Everything.
+ */
+export function useMoreAtNextLevel(): MenuItem | null {
+  const { level, setLevel } = useInterfaceLevel()
+  const next = nextLevel(level)
+  if (!next) return null
+  return {
+    label: t('navigation:interfaceLevel.moreAt', { level: levelName(next) }),
+    icon: LEVEL_ICONS[next],
+    hint: levelDescription(next),
+    onSelect: () => void setLevel(next)
+  }
+}
+
+/**
+ * A quiet line under a form the level has shortened, such as the task
+ * drawer's fields: what is left out is one click away. Nothing at Everything.
+ */
+export function HiddenAtLevelNote() {
+  const { level, setLevel } = useInterfaceLevel()
+  const next = nextLevel(level)
+  if (!next) return null
+  return (
+    <p className="interface-level-hidden-note">
+      <Icon icon={LEVEL_ICONS[level]} />
+      <span>{t('navigation:interfaceLevel.someHidden', { level: levelName(level) })}</span>
+      <Button size="sm" variant="ghost" onClick={() => void setLevel(next)}>
+        {t('navigation:interfaceLevel.showLevel', { level: levelName(next) })}
+      </Button>
+    </p>
   )
 }

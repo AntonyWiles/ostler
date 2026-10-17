@@ -114,6 +114,18 @@ export function useInterfaceLevel(): InterfaceLevelState {
 }
 
 /**
+ * The rule as a function, for a list of menu items or fields that each ask:
+ * `shown('task:start-date', Boolean(startDate))`.
+ */
+export function useLevelRule(): (feature: LevelledFeature, inUse?: boolean) => boolean {
+  const { level } = useInterfaceLevel()
+  return useCallback(
+    (feature: LevelledFeature, inUse = false) => isShownAt(level, feature, inUse),
+    [level]
+  )
+}
+
+/**
  * Whether `feature` is offered at the person's level: the one rule in
  * `@shared/interface-level`. `inUse` (it holds data) always shows it.
  */

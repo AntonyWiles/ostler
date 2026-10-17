@@ -17,6 +17,7 @@ import { useFocus } from './FocusProvider'
 import './time.css'
 import '../billing/billing.css'
 import { t } from '@shared/i18n'
+import { useShown } from '../navigation/interface-level'
 
 /**
  * The drawer's Time section (R2.3): start or stop the timer on this task, the
@@ -70,6 +71,8 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
   const total = entries.reduce((sum, entry) => sum + entrySeconds(entry, now), 0)
   const summary = timeAgainstEstimate(total, item.estimate, unit)
   const closed = Boolean(item.archivedAt) || Boolean(item.deletedAt)
+  const shown = useShown('task:time', entries.length > 0 || editing !== null)
+  if (!shown) return null
 
   return (
     <TaskDrawerSection

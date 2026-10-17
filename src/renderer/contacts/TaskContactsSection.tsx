@@ -17,6 +17,7 @@ import { Mail, Phone, Plus, X } from '../ui/icons'
 import { TaskDrawerSection } from '../views/planning/TaskDrawerSection'
 import { openContact, useContacts } from './useContacts'
 import './contacts.css'
+import { useShown } from '../navigation/interface-level'
 
 /**
  * The drawer's Contacts section (N6.5): who asked for the task, who supplies
@@ -87,11 +88,13 @@ export function TaskContactsSection({ item }: { item: PlanningWorkItem }) {
     )
   }
 
+  const shown = useShown('task:contacts', (links?.length ?? 0) > 0 || adding)
   const open = async (id: string, how: { kind: 'call' | 'email'; index: number }) => {
     const problem = await openContact(id, how)
     if (problem) fail(t('views:contacts.couldNotOpen'), problem)
   }
 
+  if (!shown) return null
   return (
     <TaskDrawerSection
       title={t('tasks:taskContacts.title')}

@@ -75,6 +75,8 @@ import { TaskCommitsSection } from './TaskCommitsSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
+import { useLevelRule } from '../../navigation/interface-level'
+import { HiddenAtLevelNote } from '../../components/InterfaceLevelSwitch'
 import { TriageDrawerSuggestions } from './triage/TriageDrawerSuggestions'
 import './WorkItemDrawer.css'
 import { useFlushOnQuit } from '../../shell/flush-on-quit'
@@ -284,6 +286,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
   const [savingTemplate, setSavingTemplate] = useState(false)
   const pins = usePins()
   const taskIdItems = useTaskIdMenuItems(item)
+  const shown = useLevelRule()
   return (
     <>
       <Menu
@@ -291,12 +294,16 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
         placement="bottom-end"
         items={[
           // Task templates (N2.1): the task and its subtasks, to make again.
-          {
-            label: t('tasks:taskTemplates.saveAs'),
-            icon: LayoutTemplate,
-            disabled: ws.busy,
-            onSelect: () => setSavingTemplate(true)
-          },
+          ...(shown('task-menu:save-template')
+            ? [
+                {
+                  label: t('tasks:taskTemplates.saveAs'),
+                  icon: LayoutTemplate,
+                  disabled: ws.busy,
+                  onSelect: () => setSavingTemplate(true)
+                }
+              ]
+            : []),
           // Copy task (N2.4): a new task in Backlog with a link back.
           ...(!item.deletedAt
             ? [
@@ -319,12 +326,16 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
                   onSelect: () => void ws.addToMyDay(item)
                 },
                 // Time blocks (N3.4a).
-                {
-                  label: t('views:timeBlocks.menu'),
-                  icon: CalendarClock,
-                  hint: t('views:timeBlocks.menuHint'),
-                  onSelect: () => ws.setBlockTimeTarget(item)
-                }
+                ...(shown('task-menu:block-time')
+                  ? [
+                      {
+                        label: t('views:timeBlocks.menu'),
+                        icon: CalendarClock,
+                        hint: t('views:timeBlocks.menuHint'),
+                        onSelect: () => ws.setBlockTimeTarget(item)
+                      }
+                    ]
+                  : [])
               ]
             : []),
           // Someday (N1.1a); Bring back is also in the banner above the fields.
@@ -342,7 +353,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
                 hint: t('tasks:someday.moveToHint'),
                 onSelect: () => void ws.setSomeday([item], true)
               },
-          ...(canCloseAsWontDo(item, ws.projectedStatus(item))
+          ...(canCloseAsWontDo(item, ws.projectedStatus(item)) && shown('task-menu:wont-do')
             ? [
                 {
                   label: t('tasks:wontDo.menu'),
@@ -350,8 +361,12 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
                   disabled: ws.busy || ws.wontDoBlocker(item) !== null,
                   hint: ws.wontDoBlocker(item) ?? t('tasks:wontDo.menuHint'),
                   onSelect: () => ws.openWontDo([item])
-                },
-                // Mark as duplicate (N2.4): Won't do with a link to the original.
+                }
+              ]
+            : []),
+          // Mark as duplicate (N2.4): Won't do with a link to the original.
+          ...(canCloseAsWontDo(item, ws.projectedStatus(item)) && shown('task-menu:mark-duplicate')
+            ? [
                 {
                   label: t('tasks:taskLinks.markDuplicate'),
                   icon: Link2,
@@ -449,6 +464,18 @@ function DrawerBody({
   const linkedDecisions = ws.decisions.filter((decision) =>
     decision.linkedWorkItemIds.includes(item.id)
   )
+  // How much to show: a field the level leaves out still shows when it holds a value.
+  const shown = useLevelRule()
+  const hasSubtasks = ws.workItems.some((candidate) => candidate.parentWorkItemId === item.id)
+  const somethingHidden = [
+    shown('task:start-date', Boolean(ws.editStartDate)),
+    shown('task:show-from', Boolean(ws.editShowFrom)),
+    shown('task:milestone', Boolean(ws.editMilestoneId)),
+    shown('task:estimate', ws.editEstimate !== null),
+    shown('task:scores', item.impact != null || item.effort != null),
+    shown('task:subtasks', hasSubtasks),
+    shown('task:dependencies', ws.editDependencyIds.length > 0)
+  ].includes(false)
 
   return (
     <>
@@ -519,17 +546,19 @@ function DrawerBody({
           error={saveErrorOf(ws, 'typeId')}
           onChange={ws.setEditTypeId}
         />
-        <Select
-          label={t('tasks:workItemDrawer.milestone')}
-          size="sm"
-          value={ws.editMilestoneId}
-          error={saveErrorOf(ws, 'milestoneId')}
-          onChange={(event) => ws.setEditMilestoneId(event.target.value)}
-          options={[
-            { value: '', label: t('tasks:workItemDrawer.noMilestone') },
-            ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
-          ]}
-        />
+        {shown('task:milestone', Boolean(ws.editMilestoneId)) && (
+          <Select
+            label={t('tasks:workItemDrawer.milestone')}
+            size="sm"
+            value={ws.editMilestoneId}
+            error={saveErrorOf(ws, 'milestoneId')}
+            onChange={(event) => ws.setEditMilestoneId(event.target.value)}
+            options={[
+              { value: '', label: t('tasks:workItemDrawer.noMilestone') },
+              ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
+            ]}
+          />
+        )}
         <IterationField
           size="sm"
           iterations={ws.iterations}
@@ -537,14 +566,16 @@ function DrawerBody({
           error={saveErrorOf(ws, 'iterationId')}
           onChange={ws.setEditIterationId}
         />
-        <TaskStartDateField
-          value={ws.editStartDate}
-          assigneeId={ws.editAssigneeId}
-          onChange={ws.setEditStartDate}
-          saveError={saveErrorOf(ws, 'startDate')}
-          onFocus={() => ws.beginEdit('startDate')}
-          onBlur={() => ws.endEdit('startDate')}
-        />
+        {shown('task:start-date', Boolean(ws.editStartDate)) && (
+          <TaskStartDateField
+            value={ws.editStartDate}
+            assigneeId={ws.editAssigneeId}
+            onChange={ws.setEditStartDate}
+            saveError={saveErrorOf(ws, 'startDate')}
+            onFocus={() => ws.beginEdit('startDate')}
+            onBlur={() => ws.endEdit('startDate')}
+          />
+        )}
         <TaskDueDateField
           value={ws.editTargetDate}
           assigneeId={ws.editAssigneeId}
@@ -555,26 +586,32 @@ function DrawerBody({
           onFocus={() => ws.beginEdit('targetDate')}
           onBlur={() => ws.endEdit('targetDate')}
         />
-        <TaskShowFromField
-          value={ws.editShowFrom}
-          onChange={ws.setEditShowFrom}
-          saveError={saveErrorOf(ws, 'showFrom')}
-          onFocus={() => ws.beginEdit('showFrom')}
-          onBlur={() => ws.endEdit('showFrom')}
-        />
+        {shown('task:show-from', Boolean(ws.editShowFrom)) && (
+          <TaskShowFromField
+            value={ws.editShowFrom}
+            onChange={ws.setEditShowFrom}
+            saveError={saveErrorOf(ws, 'showFrom')}
+            onFocus={() => ws.beginEdit('showFrom')}
+            onBlur={() => ws.endEdit('showFrom')}
+          />
+        )}
         <TaskTimeBlocks item={item} onBlockTime={() => ws.setBlockTimeTarget(item)} />
-        <TaskEstimateField
-          projectId={item.projectId}
-          value={ws.editEstimate}
-          onChange={ws.setEditEstimate}
-          saveError={saveErrorOf(ws, 'estimate')}
-          onFocus={() => ws.beginEdit('estimate')}
-          onBlur={() => ws.endEdit('estimate')}
-        />
-        <TaskScoreFields
-          item={item}
-          onSave={(patch) => void ws.updateWorkItemInline(item, patch)}
-        />
+        {shown('task:estimate', ws.editEstimate !== null) && (
+          <TaskEstimateField
+            projectId={item.projectId}
+            value={ws.editEstimate}
+            onChange={ws.setEditEstimate}
+            saveError={saveErrorOf(ws, 'estimate')}
+            onFocus={() => ws.beginEdit('estimate')}
+            onBlur={() => ws.endEdit('estimate')}
+          />
+        )}
+        {shown('task:scores', item.impact != null || item.effort != null) && (
+          <TaskScoreFields
+            item={item}
+            onSave={(patch) => void ws.updateWorkItemInline(item, patch)}
+          />
+        )}
         <div className="task-drawer__field-wide">
           <TaskLabelsField
             labels={ws.editLabels}
@@ -585,6 +622,7 @@ function DrawerBody({
         </div>
         {item.parentWorkItemId && <PhaseFields ws={ws} item={item} />}
       </div>
+      {somethingHidden && <HiddenAtLevelNote />}
 
       <TaskCustomFieldsSection ws={ws} />
 
@@ -676,18 +714,22 @@ function DrawerBody({
         />
       </TaskDrawerSection>
 
-      <TaskSubtasksSection ws={ws} item={item} openTask={openTask} />
+      {shown('task:subtasks', hasSubtasks) && (
+        <TaskSubtasksSection ws={ws} item={item} openTask={openTask} />
+      )}
 
-      <TaskDrawerSection
-        title={t('tasks:workItemDrawer.dependencies')}
-        description={
-          item.parentWorkItemId
-            ? t('tasks:workItemDrawer.tasksPhaseMustDone')
-            : t('tasks:workItemDrawer.tasksMustDoneBefore')
-        }
-      >
-        <TaskDependencies ws={ws} item={item} openTask={openTask} />
-      </TaskDrawerSection>
+      {shown('task:dependencies', ws.editDependencyIds.length > 0) && (
+        <TaskDrawerSection
+          title={t('tasks:workItemDrawer.dependencies')}
+          description={
+            item.parentWorkItemId
+              ? t('tasks:workItemDrawer.tasksPhaseMustDone')
+              : t('tasks:workItemDrawer.tasksMustDoneBefore')
+          }
+        >
+          <TaskDependencies ws={ws} item={item} openTask={openTask} />
+        </TaskDrawerSection>
+      )}
 
       <TaskLinksSection ws={ws} item={item} openTask={openTask} />
 

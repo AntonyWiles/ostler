@@ -22,6 +22,8 @@ import {
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
+import { useLevelRule } from '../../navigation/interface-level'
+import { useMoreAtNextLevel } from '../../components/InterfaceLevelSwitch'
 import { projectViewKeys, shortcut, useShortcuts } from '../../navigation/shortcuts'
 import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
@@ -447,6 +449,9 @@ function Workspace({
   )
 
   const pins = usePins()
+  // How much to show: the rarer tools wait for Standard or Everything.
+  const shown = useLevelRule()
+  const moreAtNextLevel = useMoreAtNextLevel()
   const onShow = openable.find((entry) => entry.id === view) ?? tabs[0]
   const moreItems: MenuEntry[] = [
     ...moreViews.map((entry) => ({
@@ -455,20 +460,28 @@ function Workspace({
       onSelect: () => setView(entry.id)
     })),
     { type: 'separator' as const },
-    {
-      label: t('navigation:projectWorkspace.planTasks'),
-      icon: Plus,
-      onSelect: () => ws.setPlanGridOpen(true)
-    },
-    {
-      label: t('navigation:projectWorkspace.findReplace'),
-      icon: Replace,
-      shortcut: shortcut('find-replace').keys,
-      onSelect: () => ws.setFindReplaceOpen(true)
-    },
-    ...actions.items(project, ['postUpdate']),
+    ...(shown('more:plan-tasks')
+      ? [
+          {
+            label: t('navigation:projectWorkspace.planTasks'),
+            icon: Plus,
+            onSelect: () => ws.setPlanGridOpen(true)
+          }
+        ]
+      : []),
+    ...(shown('more:find-replace')
+      ? [
+          {
+            label: t('navigation:projectWorkspace.findReplace'),
+            icon: Replace,
+            shortcut: shortcut('find-replace').keys,
+            onSelect: () => ws.setFindReplaceOpen(true)
+          }
+        ]
+      : []),
+    ...(shown('more:post-update') ? actions.items(project, ['postUpdate']) : []),
     // Pins (N5.2a): the view on show, to the sidebar or this project's Overview.
-    ...(pins.available
+    ...(pins.available && shown('more:pins')
       ? [
           {
             type: 'group' as const,
@@ -487,12 +500,18 @@ function Workspace({
         ]
       : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['settings', 'template']),
+    ...actions.items(project, ['settings']),
+    ...(shown('more:save-template') ? actions.items(project, ['template']) : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['import', 'exportProject', 'exportTasks']),
-    { label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel },
-    ...(view === 'calendar' ? actions.items(project, ['exportCalendar']) : []),
-    ...(view === 'timeline'
+    ...actions.items(project, ['import', 'exportProject']),
+    ...(shown('more:export-tasks') ? actions.items(project, ['exportTasks']) : []),
+    ...(shown('more:edit-in-excel')
+      ? [{ label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel }]
+      : []),
+    ...(view === 'calendar' && shown('more:export-calendar')
+      ? actions.items(project, ['exportCalendar'])
+      : []),
+    ...(view === 'timeline' && shown('more:timeline-slides')
       ? [
           {
             label: t('views:timelineSlides.menuItem'),
@@ -501,8 +520,8 @@ function Workspace({
           }
         ]
       : []),
-    ...actions.items(project, ['shareReport']),
-    ...(view === 'list'
+    ...(shown('more:share-report') ? actions.items(project, ['shareReport']) : []),
+    ...(view === 'list' && shown('more:export-view-csv')
       ? [
           {
             label: t('navigation:projectWorkspace.exportViewCsv'),
@@ -526,7 +545,9 @@ function Workspace({
         ]
       : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['remove'])
+    ...actions.items(project, ['remove']),
+    // "More in Standard…": what the level leaves out is one choice away.
+    ...(moreAtNextLevel ? [{ type: 'separator' as const }, moreAtNextLevel] : [])
   ]
 
   const current = openable.find((entry) => entry.id === view) ?? tabs[0]
