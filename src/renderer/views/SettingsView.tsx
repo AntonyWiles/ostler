@@ -4,6 +4,8 @@ import {
   DEFAULT_SETTINGS_SECTION,
   hiddenSettingsSections,
   isSettingsSectionId,
+  isSettingsSectionShown,
+  levelOfEntry,
   settingsSections,
   SETTINGS_SECTIONS,
   type SettingsSectionId
@@ -11,6 +13,7 @@ import {
 import { settingsPath } from '../navigation/paths'
 import { useFeatures, viewContext } from '../navigation/features'
 import { useInterfaceLevel } from '../navigation/interface-level'
+import { HiddenAtLevelNotice } from '../components/InterfaceLevelSwitch'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { Icon, InlineAlert, Spinner } from '../ui'
 import { CircleCheck } from '../ui/icons'
@@ -186,6 +189,9 @@ export function SettingsView() {
           >
             {error}
           </InlineAlert>
+        )}
+        {activeEntry && !isSettingsSectionShown(active, ctx) && (
+          <HiddenAtLevelNotice name={activeEntry.label} level={levelOfEntry(activeEntry)} />
         )}
         <SettingsProvider value={api}>
           <div className="nexus-settings-body">{SECTION_CONTENT[active]()}</div>

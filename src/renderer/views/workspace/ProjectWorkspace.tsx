@@ -15,6 +15,8 @@ import {
 } from '../../navigation/features'
 import {
   hiddenProjectViews,
+  isProjectViewShown,
+  levelOfEntry,
   projectViews,
   projectViewToOpen,
   type ProjectViewId
@@ -23,7 +25,7 @@ import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
 import { useLevelRule } from '../../navigation/interface-level'
-import { useMoreAtNextLevel } from '../../components/InterfaceLevelSwitch'
+import { HiddenAtLevelNotice, useMoreAtNextLevel } from '../../components/InterfaceLevelSwitch'
 import { projectViewKeys, shortcut, useShortcuts } from '../../navigation/shortcuts'
 import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
@@ -584,6 +586,9 @@ function Workspace({
       />
 
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
+      {features.loaded && !isProjectViewShown(current.id, ctx) && (
+        <HiddenAtLevelNotice name={current.label} level={levelOfEntry(current)} />
+      )}
       {excel.panel}
 
       <div

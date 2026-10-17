@@ -2,7 +2,16 @@ import { useRef, useState } from 'react'
 import { INTERFACE_LEVELS, nextLevel, type InterfaceLevel } from '@shared/interface-level'
 import { useInterfaceLevel } from '../navigation/interface-level'
 import { useOptionalHelp } from '../help/HelpProvider'
-import { Button, Icon, Popover, Radio, RadioGroup, Tooltip, type MenuItem } from '../ui'
+import {
+  Button,
+  Icon,
+  InlineAlert,
+  Popover,
+  Radio,
+  RadioGroup,
+  Tooltip,
+  type MenuItem
+} from '../ui'
 import { Grid2x2, Grid3x3, Square, type LucideIcon } from '../ui/icons'
 import { t } from '@shared/i18n'
 import './InterfaceLevelSwitch.css'
@@ -159,5 +168,25 @@ export function HiddenAtLevelNote() {
         {t('navigation:interfaceLevel.showLevel', { level: levelName(next) })}
       </Button>
     </p>
+  )
+}
+
+/**
+ * On a view or settings section the level hides, opened from a link, search
+ * or a pin: it opens, and says where it lives, with the level one click away.
+ */
+export function HiddenAtLevelNotice({ name, level }: { name: string; level: InterfaceLevel }) {
+  const { setLevel } = useInterfaceLevel()
+  return (
+    <InlineAlert
+      tone="info"
+      title={t('navigation:interfaceLevel.hiddenView', { name, level: levelName(level) })}
+      action={{
+        label: t('navigation:interfaceLevel.showLevel', { level: levelName(level) }),
+        onClick: () => void setLevel(level)
+      }}
+    >
+      {t('navigation:interfaceLevel.hiddenViewBody', { level: levelName(level) })}
+    </InlineAlert>
   )
 }

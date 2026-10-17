@@ -431,6 +431,9 @@
     "keywords": "level, simple, basic, advanced, more, less, hide, show, everything, essentials, standard",
     "moreAt": "More in {{level}}…",
     "someHidden": "Some fields are hidden at {{level}}. A field that has a value always shows.",
-    "showLevel": "Show {{level}}"
+    "showLevel": "Show {{level}}",
+    "inLevel": "In {{level}}",
+    "hiddenView": "{{name}} is part of {{level}}",
+    "hiddenViewBody": "It opened because you asked for it, and nothing in it has changed. Show {{level}} to keep it in view."
   }
 }
