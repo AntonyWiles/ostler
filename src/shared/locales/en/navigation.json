@@ -404,5 +404,19 @@
     "versionInstallsWhenRestart": "Version {{version}} installs when you restart.",
     "restartOptions": "Restart options",
     "restartNow": "Restart now"
+  },
+  "popOut": {
+    "openInNewWindow": "Open in new window",
+    "paletteOpen": "Open {{view}} in new window",
+    "paletteKeywords": "pop out, second screen, monitor, window",
+    "fullTitle": "Eight windows are open",
+    "fullBody": "Close the oldest, {{oldest}}, and open this one?",
+    "closeOldest": "Close it and open",
+    "couldNotOpen": "Couldn't open a new window",
+    "windowMenu": "Window menu",
+    "reopenAtStart": "Reopen at start",
+    "showMainWindow": "Show the main window",
+    "home": "Home",
+    "projectView": "{{projectName}} - {{view}}"
   }
 }

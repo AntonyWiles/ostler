@@ -58,6 +58,7 @@ import {
   Pin,
   Plus,
   Printer,
+  AppWindow,
   Replace,
   Megaphone,
   Search,
@@ -78,6 +79,7 @@ import { groupProjectsByArea } from '@shared/project-areas'
 import { isProjectIcon } from '@shared/project-icons'
 import { PROJECT_ICON_GLYPHS } from './project-icon-glyphs'
 import { joinSentences, keywordList, t } from '@shared/i18n'
+import { describePopOutRoute, useOpenInNewWindow } from '../shell/pop-out'
 import { parseTaskKey, taskIdLabel } from '@shared/task-key'
 
 interface Command {
@@ -222,6 +224,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const here = parseAppPath(location.pathname)
   const currentProjectId = here && 'projectId' in here ? here.projectId : null
   const currentProject = projects.find((project) => project.id === currentProjectId) ?? null
+  const currentView = here?.kind === 'project' ? here.view : null
+  const openInNewWindow = useOpenInNewWindow()
 
   const commands = useMemo<Command[]>(() => {
     const go = (to: string) => () => {
@@ -504,6 +508,30 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }
     }
 
+    // Open in new window (N5.8a): Home, and the project view on show.
+    const popOuts: { route: string; view: string }[] = [
+      { route: homePath(), view: t('navigation:popOut.home') }
+    ]
+    if (currentProject && currentView) {
+      popOuts.push({
+        route: projectPath(currentProject.id, currentView),
+        view: describePopOutRoute(projectPath(currentProject.id, currentView), projects)
+      })
+    }
+    for (const popOut of popOuts) {
+      list.push({
+        id: `pop-out:${popOut.route}`,
+        group: t('navigation:commandPalette.go'),
+        label: t('navigation:popOut.paletteOpen', { view: popOut.view }),
+        icon: AppWindow,
+        keywords: keywordList('navigation:popOut.paletteKeywords'),
+        run: () => {
+          setOpen(false)
+          void openInNewWindow(popOut.route)
+        }
+      })
+    }
+
     for (const view of globalViews(viewContext(features), 'all')) {
       const to =
         view.id === 'home'
@@ -695,6 +723,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     navigate,
     features,
     currentProject,
+    currentView,
+    openInNewWindow,
     activity.byProject,
     openSampleProject,
     printMyWeek,

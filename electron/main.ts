@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, screen } from 'electron'
 import { join } from 'path'
 import * as fs from 'fs'
 import { performance } from 'node:perf_hooks'
@@ -6,7 +6,20 @@ import { BRAND } from '@shared/brand'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { deepLinkFor } from '@shared/deep-link'
 import { resolveDataDir } from './app/data-dir'
-import { createWindow, focusWindow, recoverFromRendererCrash } from './app/window'
+import {
+  createPopOutWindow,
+  createWindow,
+  focusWindow,
+  recoverFromRendererCrash
+} from './app/window'
+import { PopOutWindows } from './app/pop-out-windows'
+import { registerPopOutHandlers } from './ipc/pop-out-handlers'
+import {
+  broadcastToWindows,
+  openNexusWindows,
+  registerNexusWindow,
+  sendToWindow
+} from './services/send-to-window'
 import { holdBackSystemUiOffScreen } from './app/off-screen'
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { denyWebPermissions } from './app/security'
@@ -78,6 +91,8 @@ const isPrimaryInstance = mcpStdio === null && app.requestSingleInstanceLock()
 let services: AppServices | null = null
 let mainWindow: BrowserWindow | null = null
 let desktop: DesktopIntegration | null = null
+/** Pop-out windows (N5.8a): made once the services and desktop integration are. */
+let popOuts: PopOutWindows<BrowserWindow> | null = null
 
 /**
  * Closing the window quits, or hides it to the tray with background mode on;
@@ -86,7 +101,10 @@ let desktop: DesktopIntegration | null = null
 const editFlusher = createEditFlusher()
 const quitController = createQuitController({
   backgroundMode: () => services?.configStore.get().desktop.backgroundMode ?? false,
-  flushEdits: () => editFlusher.flush(mainWindow),
+  // Every window, pop-outs too (N5.8a), each within the same short wait.
+  flushEdits: async () => {
+    await Promise.all(openNexusWindows().map((win) => editFlusher.flush(win)))
+  },
   stopServices: async () => {
     desktop?.dispose()
     await (services?.stop() ?? Promise.resolve())
@@ -188,7 +206,11 @@ if (mcpStdio) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') quitController.onWindowAllClosed()
   })
-  app.on('before-quit', (event) => quitController.onBeforeQuit(event))
+  app.on('before-quit', (event) => {
+    // Which pop-outs are open, before they close with the app (N5.8a).
+    popOuts?.beforeQuit()
+    quitController.onBeforeQuit(event)
+  })
 }
 
 /**
@@ -257,13 +279,11 @@ async function startApp(): Promise<void> {
     },
     saveSnip: async (projectId, workItemId, fileName, png) => {
       const saved = await started.libraryService.saveSnip(projectId, workItemId, fileName, png)
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-          projectId,
-          field: 'library',
-          data: null
-        })
-      }
+      broadcastToWindows(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'library',
+        data: null
+      })
       return saved.item
     },
     dataDir,
@@ -273,6 +293,42 @@ async function startApp(): Promise<void> {
   registerDesktopHandlers(integration)
   registerSnipHandlers(integration.snip, started.getProject)
   registerEditFlushHandler(editFlusher)
+  // Pop out a view (N5.8a): every pop-out is made like the main window
+  // (`createNexusWindow`), so off screen it stays off screen too.
+  const popOutWindows = new PopOutWindows<BrowserWindow>({
+    create: (route, place) => {
+      const win = createPopOutWindow({
+        appearance: initialAppearance(started.configStore.get().ui),
+        chrome: integration.windowOptions(),
+        route,
+        place
+      })
+      registerNexusWindow(win)
+      integration.attachPopOut(win)
+      return win
+    },
+    focus: focusWindow,
+    read: () => started.configStore.get().popOuts.windows,
+    write: (windows) => {
+      started.configStore.update({ popOuts: { windows } })
+    },
+    workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
+    projectExists: (projectId) =>
+      started.configStore.get().projects.some((project) => project.id === projectId)
+  })
+  popOuts = popOutWindows
+  registerPopOutHandlers({
+    open: (route, closeOldest) => popOutWindows.open(route, closeOldest),
+    routeOf: (sender) => popOutWindows.routeOf(sender),
+    reopenAtStart: (route) => popOutWindows.reopenAtStart(route),
+    setReopenAtStart: (route, reopen) => popOutWindows.setReopenAtStart(route, reopen),
+    openInMainWindow: (path) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      focusWindow(mainWindow)
+      // '/' only brings it forward, on whatever it shows.
+      if (path !== '/') sendToWindow(mainWindow, IPC_CHANNELS.ON_OPEN_IN_MAIN_WINDOW, path)
+    }
+  })
   services.setDesktopHooks({
     inboxChanged: () => integration.inboxChanged(),
     projectsChanged: () => integration.projectsChanged(),
@@ -293,7 +349,10 @@ async function startApp(): Promise<void> {
     icon: appIconPath()
   })
   integration.start(process.argv)
-  openMainWindow(integration.startsHidden(process.argv))
+  const startsHidden = integration.startsHidden(process.argv)
+  openMainWindow(startsHidden)
+  // Reopen at start (N5.8a), unless Nexus started hidden in the tray.
+  if (!startsHidden) popOutWindows.restore()
   services.start()
 
   if (isSmokeTest) {

@@ -3,6 +3,7 @@ import type { Result, WatchedProject } from '@shared/nexus-api'
 import { appLog } from '../app/logging'
 import { countIpcCall } from '../app/ipc-call-counter'
 import { isRefusal, refusalLogLine } from '@shared/refusal'
+import { runAsking } from '../services/send-to-window'
 
 type IpcHandler<TArgs extends unknown[], TValue> = (
   event: IpcMainInvokeEvent,
@@ -23,7 +24,8 @@ export function handleIpc<TArgs extends unknown[], TValue>(
   ipcMain.handle(channel, async (event, ...args: TArgs): Promise<Result<TValue>> => {
     countIpcCall(channel)
     try {
-      return { ok: true, value: await handler(event, ...args) }
+      // The window that asked (N5.8a): its dialogs and replies go to it.
+      return { ok: true, value: await runAsking(event?.sender, () => handler(event, ...args)) }
     } catch (error) {
       if (isRefusal(error)) appLog.info(refusalLogLine(`IPC ${channel} refused`, error))
       else appLog.error(`IPC ${channel} failed`, error)

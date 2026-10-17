@@ -6,6 +6,7 @@ import { DaysOffProvider } from './context/DaysOffContext'
 import { CalendarsProvider } from './context/CalendarsContext'
 import { PeopleProvider } from './context/PeopleContext'
 import { AppShell } from './shell/AppShell'
+import { PopOutShell } from './shell/PopOutShell'
 import { HomeView } from './views/home/HomeView'
 import { ProjectWorkspace } from './views/workspace/ProjectWorkspace'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -69,12 +70,17 @@ function Page({ children }: { children: ReactNode }) {
  * page's hash (`index.html#/projects/…`). The hash is how the end-to-end
  * tests open an old link, and where P8.2's deep links can land.
  */
-function startPath(): string {
+function startPath(popOutRoute: string | null): string {
+  if (popOutRoute) return popOutRoute
   const hash = window.location.hash.slice(1)
   return hash.startsWith('/') ? hash : '/'
 }
 
-export function App() {
+/**
+ * The app. In a pop-out window (N5.8a) `popOutRoute` is the one view it shows,
+ * under the pop-out's own slim shell instead of the sidebar and status bar.
+ */
+export function App({ popOutRoute = null }: { popOutRoute?: string | null } = {}) {
   return (
     <LocaleProvider>
       <ErrorBoundary scope="app">
@@ -90,11 +96,20 @@ export function App() {
                         <PeopleProvider>
                           <DaysOffProvider>
                             <CalendarsProvider>
-                              <MemoryRouter initialEntries={[startPath()]}>
+                              <MemoryRouter initialEntries={[startPath(popOutRoute)]}>
                                 <LanguageBoundary>
                                   <FirstRunGate>
                                     <Routes>
-                                      <Route path="/" element={<AppShell />}>
+                                      <Route
+                                        path="/"
+                                        element={
+                                          popOutRoute ? (
+                                            <PopOutShell route={popOutRoute} />
+                                          ) : (
+                                            <AppShell />
+                                          )
+                                        }
+                                      >
                                         {/* Paths from navigation/paths.ts. */}
                                         <Route path="home" element={<HomeView />} />
                                         <Route

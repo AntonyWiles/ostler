@@ -20,7 +20,19 @@ function statePath(): string {
 
 /** True when enough of the bounds lands on a connected display to grab the title bar. */
 function isVisible(bounds: Rectangle): boolean {
-  return screen.getAllDisplays().some(({ workArea }) => {
+  return boundsOnScreen(
+    bounds,
+    screen.getAllDisplays().map(({ workArea }) => workArea)
+  )
+}
+
+/**
+ * True when enough of `bounds` lands on one of `workAreas` to grab the title
+ * bar. A pop-out's saved place (N5.8a) is checked the same way, so one left on
+ * a display that was removed opens at its default place instead.
+ */
+export function boundsOnScreen(bounds: Rectangle, workAreas: readonly Rectangle[]): boolean {
+  return workAreas.some((workArea) => {
     const overlapX =
       Math.min(bounds.x + bounds.width, workArea.x + workArea.width) -
       Math.max(bounds.x, workArea.x)

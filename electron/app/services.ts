@@ -159,7 +159,12 @@ import { applyLanguageSetting } from './locale'
 import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
 import { t } from '@shared/i18n'
 import { agentRunStateLabel, sessionRunState } from '@shared/agent-run-state'
-import { sendToWindow } from '../services/send-to-window'
+import {
+  askingWindow,
+  broadcastToWindows,
+  createOtherWindowsNotifier,
+  registerNexusWindow
+} from '../services/send-to-window'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { rewriteLiveListBody } from '../services/live-lists'
 
@@ -167,8 +172,12 @@ import { rewriteLiveListBody } from '../services/live-lists'
 
 let mainWindow: BrowserWindow | null = null
 
+// Change events reach every Nexus window, pop-outs too (N5.8a).
 const sendToRenderer = (channel: string, payload: unknown): void =>
-  sendToWindow(mainWindow, channel, payload)
+  broadcastToWindows(channel, payload)
+
+/** A dialog's parent: the window that asked, or the main window (N5.8a). */
+const dialogParent = (): BrowserWindow | null => askingWindow() ?? mainWindow
 
 let notificationService: NotificationService
 let pendingNotificationShell: NotificationShell | null = null
@@ -802,7 +811,7 @@ function registerHandlers(): void {
     projectPackageService,
     showAgentColumns: (projectId) => planningService.columns.showAgentColumns(projectId),
     runtimeController: projectRuntimeController,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     getProject,
     validateProjectRelativePath
   })
@@ -820,7 +829,7 @@ function registerHandlers(): void {
     harnessService,
     openCodeRunnerService,
     planningService,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     getProject,
     notifyHarnessState,
     runGuidance,
@@ -868,15 +877,15 @@ function registerHandlers(): void {
     planningService,
     getProject,
     getProjects: () => configStore.getProjects(),
-    getMainWindow: () => mainWindow
+    getMainWindow: dialogParent
   })
   registerFocusHandlers({ focus: focusService, getProject })
-  registerCostHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
-  registerBillingHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
+  registerCostHandlers({ planningService, getProject, getMainWindow: dialogParent })
+  registerBillingHandlers({ planningService, getProject, getMainWindow: dialogParent })
   registerContactsHandlers({
     planningService,
     getProject,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     notifyContactsChanged
   })
 
@@ -963,12 +972,12 @@ function registerHandlers(): void {
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     notifyDaysOffChanged
   })
   registerOutsideCalendarHandlers({
     outsideCalendarService,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     notifyCalendarsChanged
   })
   registerHomeHandlers({
@@ -1038,7 +1047,7 @@ function registerHandlers(): void {
     planningService,
     getReportService: () => reportService,
     runtimeController: projectRuntimeController,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     getProject,
     notifyPlanningChanged: (projectId) => {
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -1054,7 +1063,7 @@ function registerHandlers(): void {
 
   registerLibraryHandlers({
     libraryService,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     getProject,
     getTextProgress: () => libraryTextPass?.progress ?? null
   })
@@ -1071,7 +1080,7 @@ function registerHandlers(): void {
     backupService,
     configStore,
     dataDir,
-    getMainWindow: () => mainWindow,
+    getMainWindow: dialogParent,
     notifyHomeChanged
   })
   registerUpdateHandlers(updateService)
@@ -1413,7 +1422,18 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     return project ? triageOn(project) : false
   })
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
-  planningService.setChangedListener(() => notifyHomeChanged())
+  // A task written in one window shows in every other window at once (N5.8a).
+  const tellOtherWindows = createOtherWindowsNotifier((projectId, except) =>
+    broadcastToWindows(
+      IPC_CHANNELS.ON_PROJECT_STATE_CHANGE,
+      { projectId, field: 'planning', data: null },
+      except
+    )
+  )
+  planningService.setChangedListener((projectId) => {
+    notifyHomeChanged()
+    tellOtherWindows(projectId)
+  })
   // A time entry or the timer changed anywhere: the window, the tray and the jump list (R2.3).
   // Focus (N3.5): a countdown on the one timer, in memory only.
   focusService = new FocusService({
@@ -2177,6 +2197,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     registerHandlers,
     attachWindow: (window) => {
       mainWindow = window
+      registerNexusWindow(window)
       if (!notificationService) {
         notificationService = new NotificationService(() => configStore.get(), window)
         notificationService.setFocusHold(() => focusService.holdsNotifications())

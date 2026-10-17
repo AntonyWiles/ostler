@@ -357,6 +357,7 @@ import type {
   TaskContactRole
 } from '../contacts'
 import type { VCardContact } from '../vcard'
+import type { PopOutInfo, PopOutOpenResult } from '../pop-out'
 import type { GoalCheckInResult } from './planning-types'
 import type {
   EventQuery,
@@ -959,12 +960,19 @@ export const IPC_CHANNELS = {
   ON_TIME_CHANGE: 'nexus:on-time-change',
   ON_FOCUS_CHANGE: 'nexus:on-focus-change',
   ON_FLUSH_EDITS: 'nexus:on-flush-edits',
+  ON_OPEN_IN_MAIN_WINDOW: 'nexus:on-open-in-main-window',
 
   // Windows integration (P8.2)
   SET_MENU_CONTEXT: 'nexus:set-menu-context',
   POPUP_APP_MENU: 'nexus:popup-app-menu',
   GET_WINDOW_CHROME: 'nexus:get-window-chrome',
   EDITS_FLUSHED: 'nexus:edits-flushed',
+
+  // Pop out a view (N5.8a)
+  POP_OUT_OPEN: 'nexus:pop-out-open',
+  POP_OUT_GET: 'nexus:pop-out-get',
+  POP_OUT_SET_REOPEN: 'nexus:pop-out-set-reopen',
+  POP_OUT_OPEN_IN_MAIN: 'nexus:pop-out-open-in-main',
 
   // Snip to task (N4.2a)
   SNIP_START: 'nexus:snip-start',
@@ -2410,6 +2418,20 @@ export interface NexusAPI {
   /** The window has saved the edits main asked for with `onFlushEdits` (R1.5). */
   editsFlushed(requestId: number): Promise<Result<void>>
 
+  // --- Pop out a view (N5.8a) ---
+  /**
+   * Open in new window: Home (`/home`) or one project view
+   * (`/projects/<id>/<view>`) in a window of its own. With eight open it opens
+   * nothing and names the oldest; `closeOldest` closes that one first.
+   */
+  openInNewWindow(route: string, closeOldest?: boolean): Promise<Result<PopOutOpenResult>>
+  /** This window's pop-out route and Reopen at start, or null in the main window. */
+  getPopOut(): Promise<Result<PopOutInfo | null>>
+  /** Ticks or clears this pop-out's Reopen at start. */
+  setPopOutReopenAtStart(reopen: boolean): Promise<Result<void>>
+  /** A link in a pop-out to somewhere else: opens in the main window and brings it forward ('/' only brings it forward). */
+  openInMainWindow(path: string): Promise<Result<void>>
+
   // --- Snip to task (N4.2a) ---
   /** The command palette's Snip to task: hides this window, then captures every display. */
   startSnip(): Promise<Result<void>>
@@ -2609,6 +2631,8 @@ export interface NexusAPI {
    * with `editsFlushed(requestId)` (R1.5, D30).
    */
   onFlushEdits(callback: (requestId: number) => void): () => void
+  /** The main window: a pop-out asked to open this path here (N5.8a). */
+  onOpenInMainWindow(callback: (path: string) => void): () => void
 
   // --- Values ---
   /**

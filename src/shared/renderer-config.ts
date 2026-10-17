@@ -49,9 +49,13 @@ export function toRendererSession(session: HarnessSession): RendererHarnessSessi
  */
 export function fromRendererConfigUpdate(updates: RendererConfigUpdate): NexusConfigUpdate {
   // The GitHub token changes only through setGithubToken and clearGithubToken (R4.4).
-  const { projects, ai, github, ...rest } = updates as NexusConfigUpdate & { github?: unknown }
+  const { projects, ai, github, popOuts, ...rest } = updates as NexusConfigUpdate & {
+    github?: unknown
+  }
   void projects
   void github
+  // Pop-out windows (N5.8a) are kept by main's pop-out windows alone.
+  void popOuts
   // The second place changes only through chooseBackupCopyFolder and stopBackupCopy (N6.1).
   if (rest.backups) {
     const { copyTo, lastCopiedAt, copyFailedAt, ...backups } = rest.backups

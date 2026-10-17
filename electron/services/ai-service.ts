@@ -37,7 +37,7 @@ import {
 } from './library-ai-parts'
 import { AIContextBuilder } from './ai-context-builder'
 import { EventDatabase } from './event-database'
-import { sendToWindow } from './send-to-window'
+import { askingWindow, sendToWindow } from './send-to-window'
 import { t } from '@shared/i18n'
 import { BRAND } from '@shared/brand'
 import { buildRepositoryOutline } from './repository-outline'
@@ -88,6 +88,8 @@ export class AIService {
     projectScope: string | null,
     selectedItemIds: string[] = []
   ): Promise<void> {
+    // The reply streams to the window that asked, a pop-out too (N5.8a).
+    const replyTo = askingWindow() ?? this.mainWindow
     // Held outside the try so a failure part-way through a reply can still
     // save what the model had already produced.
     let conversation: AIConversation | null = null
@@ -281,7 +283,7 @@ export class AIService {
             content: chunk,
             done: false
           }
-          sendToWindow(this.mainWindow, IPC_CHANNELS.ON_AI_STREAM_CHUNK, streamChunk)
+          sendToWindow(replyTo, IPC_CHANNELS.ON_AI_STREAM_CHUNK, streamChunk)
         }
         const part = assistantMessage.content.slice(before)
         const requested = folder ? parseReadRequests(part) : []
@@ -308,7 +310,7 @@ export class AIService {
         done: true,
         ...(visionWarning ? { warning: visionWarning } : {})
       }
-      sendToWindow(this.mainWindow, IPC_CHANNELS.ON_AI_STREAM_CHUNK, doneChunk)
+      sendToWindow(replyTo, IPC_CHANNELS.ON_AI_STREAM_CHUNK, doneChunk)
     } catch (error) {
       console.error('AI Error:', error)
       // The chat shows the advice; the provider's own words stay in the log
@@ -328,7 +330,7 @@ export class AIService {
           console.error('Failed to save the partial AI reply:', saveError)
         }
       }
-      sendToWindow(this.mainWindow, IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
+      sendToWindow(replyTo, IPC_CHANNELS.ON_AI_STREAM_CHUNK, {
         conversationId,
         content: `\n\n**Error:** ${errMessage}`,
         done: true

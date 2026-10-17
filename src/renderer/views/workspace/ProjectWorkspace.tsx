@@ -33,6 +33,7 @@ import {
   type MenuItem
 } from '../../ui'
 import {
+  AppWindow,
   FileDown,
   FileSpreadsheet,
   FolderKanban,
@@ -54,6 +55,7 @@ import './ProjectWorkspace.css'
 import { useEditInExcel } from '../../components/excel/useEditInExcel'
 import { takePendingEventTask } from '../../hooks/event-task'
 import { usePins } from '../../pins/PinsProvider'
+import { useOpenInNewWindow, usePopOutRoute } from '../../shell/pop-out'
 import { t } from '@shared/i18n'
 
 /**
@@ -438,6 +440,9 @@ function Workspace({
   )
 
   const pins = usePins()
+  // Open in new window (N5.8a); a pop-out shows this one view, without the tabs.
+  const popOut = usePopOutRoute() !== null
+  const openInNewWindow = useOpenInNewWindow()
   const onShow = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
   const moreItems: MenuEntry[] = [
     ...moreViews.map((entry) => ({
@@ -446,6 +451,15 @@ function Workspace({
       onSelect: () => setView(entry.id)
     })),
     { type: 'separator' as const },
+    ...(popOut
+      ? []
+      : [
+          {
+            label: t('navigation:popOut.openInNewWindow'),
+            icon: AppWindow,
+            onSelect: () => void openInNewWindow(projectPath(projectId, view))
+          }
+        ]),
     {
       label: t('navigation:projectWorkspace.planTasks'),
       icon: Plus,
@@ -534,24 +548,28 @@ function Workspace({
         moreItems={moreItems}
         onRenamed={onRenamed}
       />
-      <Tabs
-        label={t('navigation:projectWorkspace.projectViews')}
-        className="nexus-workspace-tabs"
-        value={current.placement === 'tab' ? current.id : ('' as ProjectViewId)}
-        onChange={setView}
-        items={tabs.map((entry, index) => ({
-          value: entry.id,
-          label: entry.label,
-          icon: entry.icon,
-          badge:
-            entry.id === 'agents' && queueAttention > 0 ? (
-              <span aria-label={t('navigation:projectWorkspace.runningReview', { queueAttention })}>
-                {queueAttention}
-              </span>
-            ) : undefined,
-          title: projectViewKeys(index)
-        }))}
-      />
+      {!popOut && (
+        <Tabs
+          label={t('navigation:projectWorkspace.projectViews')}
+          className="nexus-workspace-tabs"
+          value={current.placement === 'tab' ? current.id : ('' as ProjectViewId)}
+          onChange={setView}
+          items={tabs.map((entry, index) => ({
+            value: entry.id,
+            label: entry.label,
+            icon: entry.icon,
+            badge:
+              entry.id === 'agents' && queueAttention > 0 ? (
+                <span
+                  aria-label={t('navigation:projectWorkspace.runningReview', { queueAttention })}
+                >
+                  {queueAttention}
+                </span>
+              ) : undefined,
+            title: projectViewKeys(index)
+          }))}
+        />
+      )}
 
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
       {excel.panel}

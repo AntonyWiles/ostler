@@ -12,6 +12,7 @@ import {
   parseYearInReviewHash
 } from '@shared/print-route'
 import { parseSnipHash } from '@shared/snip'
+import { parsePopOutHash } from '@shared/pop-out'
 import { App } from './App'
 import { lazyNamed } from './lib/lazy-named'
 import './styles/global.css'
@@ -32,6 +33,8 @@ const timeReportRoute = parseTimeReportHash(window.location.hash.slice(1))
 const yearInReviewRoute = parseYearInReviewHash(window.location.hash.slice(1))
 // Snip to task's overlays (N4.2a) open the same page on the snip route.
 const snipRoute = parseSnipHash(window.location.hash.slice(1))
+// A pop-out window (N5.8a) opens the same page on the pop-out route: one view, no sidebar.
+const popOutRoute = parsePopOutHash(window.location.hash.slice(1))
 
 // Only the print window needs the print page, so it loads only there.
 const PrintPage = lazyNamed(() => import('./views/print/PrintPage'), 'PrintPage')
@@ -84,7 +87,7 @@ createRoot(root).render(
         <YearInReviewPrintPage route={yearInReviewRoute} />
       </Suspense>
     ) : (
-      <App />
+      <App popOutRoute={popOutRoute} />
     )}
   </StrictMode>
 )
