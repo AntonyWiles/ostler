@@ -676,7 +676,7 @@
     "label": "Describe the tasks you want to see",
     "placeholder": "Sam's high-priority tasks due before the launch, not done",
     "make": "Make filter",
-    "whatIsSent": "Sends your words and this project's names (statuses, labels, milestones, goals, iterations and people) to {{aiName}}. No task is sent.",
+    "whatIsSent": "Sends your words and this project's names (statuses, labels, milestones, goals, iterations, people and contacts) to {{aiName}}. No task is sent.",
     "replaced": "Filter replaced",
     "nothing": "{{aiName}} found no filter in those words, so the filter didn't change. Try saying it another way.",
     "unusable": "Left out a condition on {{field}} that couldn't be used.",
@@ -687,14 +687,16 @@
       "labels": "Could not find a label called '{{name}}'",
       "milestone": "Could not find a milestone called '{{name}}'",
       "goal": "Could not find a goal called '{{name}}'",
-      "iteration": "Could not find an iteration called '{{name}}'"
+      "iteration": "Could not find an iteration called '{{name}}'",
+      "contact": "Could not find a contact called '{{name}}'"
     },
     "cut": {
       "labels": "Only the first {{count}} labels were sent.",
       "milestones": "Only the first {{count}} milestones were sent.",
       "goals": "Only the first {{count}} goals were sent.",
       "iterations": "Only the first {{count}} iterations were sent.",
-      "people": "Only the first {{count}} people were sent."
+      "people": "Only the first {{count}} people were sent.",
+      "contacts": "Only the first {{count}} contacts were sent."
     }
   },
   "taskLabelsField": {

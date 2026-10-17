@@ -2597,7 +2597,7 @@ test('snips the screen to a task from the command palette and finds the picture 
     }
   })
   expect(stored.library).toHaveLength(1)
-  expect(stored.library[0]).toMatchObject({ kind: 'image', aiAccess: 'human-only' })
+  expect(stored.library[0]).toMatchObject({ kind: 'image', aiAccess: 'when-selected' })
   expect(stored.library[0].file?.fileName).toMatch(/^Screenshot .+\.png$/)
   expect(stored.attached).toEqual([stored.library[0].id])
 

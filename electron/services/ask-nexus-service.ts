@@ -16,6 +16,7 @@ import type {
   SearchResult,
   WatchedProject
 } from '@shared/nexus-api'
+import type { Contact } from '@shared/contacts'
 import {
   ASK_NEXUS_ANSWER_SYSTEM_PROMPT,
   ASK_NEXUS_QUERY_SYSTEM_PROMPT,
@@ -66,6 +67,8 @@ export interface AskNexusDependencies {
   /** Nexus's own search (`SearchService.search`). */
   search(query: string, options: SearchOptions): SearchResult[]
   records: AskRecordReader
+  /** A contact (N6.5), by id; contacts belong to no project. Without it, no contact is searched. */
+  getContact?(contactId: string): Contact
   /** The Library's one AI gate: null for Human only, archived or missing items. */
   aiVisibleItem(projectId: string, itemId: string): LibraryItem | null
   /** A person's name, for a comment's author. */
@@ -223,7 +226,7 @@ export class AskNexusService {
   /**
    * The records and passages the queries find in the projects Nexus AI
    * reads: live records only, Library items only when the Library's gate
-   * lets Nexus AI see them, and files only when asked.
+   * lets Nexus AI see them, files only when asked, and the contacts that match.
    */
   private async find(
     projects: WatchedProject[],
@@ -247,6 +250,18 @@ export class AskNexusService {
           if (result.projectId !== project.id) continue
           if (result.type === 'library' && !this.deps.aiVisibleItem(project.id, result.id)) continue
           hits.push(recordHit(result))
+        }
+      }
+    }
+    // Contacts belong to no project: searched once, across the whole list.
+    if (this.deps.getContact) {
+      for (const query of queries) {
+        for (const result of this.deps.search(query, {
+          types: ['contact'],
+          limit: RESULTS_PER_QUERY,
+          includeArchived: false
+        })) {
+          if (result.type === 'contact') hits.push(recordHit(result))
         }
       }
     }
@@ -306,9 +321,26 @@ export class AskNexusService {
             ])
           }
         }
-        case 'contact':
-          // Contacts (N6.5) are personal data: never a source for Ask Nexus.
-          return null
+        case 'contact': {
+          if (!this.deps.getContact) return null
+          const contact = this.deps.getContact(record.id)
+          return {
+            type: 'contact',
+            projectName,
+            heading: `Contact: ${contact.name}`,
+            body: lines([
+              contact.organisation && `Organisation: ${contact.organisation}`,
+              contact.role && `Role: ${contact.role}`,
+              ...contact.phones.map(
+                (phone) => `Phone${phone.label ? ` (${phone.label})` : ''}: ${phone.number}`
+              ),
+              ...contact.emails.map((email) => `Email: ${email}`),
+              contact.website && `Website: ${contact.website}`,
+              contact.address && `Address: ${contact.address}`,
+              contact.notes && `Notes: ${contact.notes}`
+            ])
+          }
+        }
         case 'comment': {
           const comment = records.getComment(record.id)
           if (comment.deletedAt) return null

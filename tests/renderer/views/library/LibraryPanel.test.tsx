@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { LibraryItem } from '@shared/nexus-api'
+import type { CreateLibraryItemInput, LibraryItem } from '@shared/nexus-api'
 import { LibraryPanel } from '@renderer/views/project-detail/library/LibraryPanel'
 import { installNexusApi } from '../../fixtures/nexus-api'
 
@@ -34,6 +34,10 @@ const ITEMS = [
 
 function renderLibrary() {
   const updateLibraryItem = vi.fn(async () => ({ ok: true as const, value: ITEMS[0] }))
+  const createLibraryItem = vi.fn(async (_projectId: string, _input: CreateLibraryItemInput) => ({
+    ok: true as const,
+    value: ITEMS[1]
+  }))
   installNexusApi({
     listLibraryItems: async () => ({ ok: true, value: ITEMS }),
     getLibraryAiContextSummary: async () => ({
@@ -51,14 +55,15 @@ function renderLibrary() {
     }),
     listItemWorkItems: async () => ({ ok: true, value: [] }),
     listItemAttachments: async () => ({ ok: true, value: [] }),
-    updateLibraryItem
+    updateLibraryItem,
+    createLibraryItem
   })
   render(
     <MemoryRouter>
       <LibraryPanel projectId="p1" initialItemId={null} />
     </MemoryRouter>
   )
-  return { updateLibraryItem }
+  return { updateLibraryItem, createLibraryItem }
 }
 
 describe('LibraryPanel', () => {
@@ -94,6 +99,36 @@ describe('LibraryPanel', () => {
     await waitFor(() =>
       expect(updateLibraryItem).toHaveBeenCalledWith('p1', 'a', { aiAccess: 'always' })
     )
+  })
+
+  it('starts new meeting notes When selected, so Find actions works at once', async () => {
+    const { createLibraryItem } = renderLibrary()
+    await screen.findByText('Writing style guide')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'New meeting notes' }))
+    fireEvent.change(await screen.findByPlaceholderText('Title'), {
+      target: { value: 'Site visit' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(createLibraryItem).toHaveBeenCalledWith(
+        'p1',
+        expect.objectContaining({ kind: 'note', title: 'Site visit', aiAccess: 'when-selected' })
+      )
+    )
+  })
+
+  it('starts a plain new note with the kind’s own access, set by the Library', async () => {
+    const { createLibraryItem } = renderLibrary()
+    await screen.findByText('Writing style guide')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'New note' }))
+    fireEvent.change(await screen.findByPlaceholderText('Title'), {
+      target: { value: 'Idea' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(createLibraryItem).toHaveBeenCalled())
+    expect(createLibraryItem.mock.calls[0][1]).not.toHaveProperty('aiAccess')
   })
 
   it('shows a clear overlay while files are dragged over it', async () => {

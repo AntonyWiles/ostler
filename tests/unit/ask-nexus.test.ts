@@ -98,7 +98,7 @@ describe('AskNexusService', () => {
     searchFolder = vi.fn(async () => ({ passages: [], cutShort: false }))
   })
 
-  const service = () =>
+  const service = (extra: Partial<ConstructorParameters<typeof AskNexusService>[0]> = {}) =>
     new AskNexusService({
       getConfig: () => config,
       search: (query, options) => {
@@ -153,7 +153,8 @@ describe('AskNexusService', () => {
       getFolder: (entry) => (entry.path ? { root: entry.path, ignorePatterns: [] } : null),
       emitProgress: (entry) => progress.push(entry),
       searchFolder: searchFolder as never,
-      today: () => '2026-10-15'
+      today: () => '2026-10-15',
+      ...extra
     })
 
   it('sends only the question and the date in the query step', async () => {
@@ -242,6 +243,45 @@ describe('AskNexusService', () => {
 
     expect(answer.sources.map((source) => source.id)).toEqual(['lib-1'])
     expect(String(requests[1][1].content)).not.toContain('lib-hidden')
+  })
+
+  it('may read contacts: searched once across the list, sent as their listed fields', async () => {
+    replies = ['["florist"]', 'Rosa [1].']
+    const contact = result({ type: 'contact', id: 'contact-1', projectId: '', title: 'Rosa Bloom' })
+    const answer = await service({
+      search: (query, options) => {
+        searched.push({ query, options })
+        return options.types?.includes('contact') && !options.projectId ? [contact] : []
+      },
+      getContact: () => ({
+        id: 'contact-1',
+        name: 'Rosa Bloom',
+        organisation: 'Bloom & Co',
+        role: 'Florist',
+        phones: [{ label: 'Mobile', number: '07700 900123' }],
+        emails: ['rosa@bloom.example'],
+        website: '',
+        address: '',
+        notes: 'Prefers mornings',
+        createdAt: 0,
+        updatedAt: 0
+      })
+    }).ask('a1', 'Who is our florist?', { searchFiles: false })
+
+    const contactSearches = searched.filter((entry) => entry.options.types?.includes('contact'))
+    expect(contactSearches).toEqual([
+      { query: 'florist', options: expect.objectContaining({ types: ['contact'] }) }
+    ])
+    expect(contactSearches[0].options.projectId).toBeUndefined()
+    const request = String(requests[1][1].content)
+    expect(request).toContain('Contact: Rosa Bloom')
+    expect(request).toContain('Organisation: Bloom & Co')
+    expect(request).toContain('Phone (Mobile): 07700 900123')
+    expect(request).toContain('Email: rosa@bloom.example')
+    expect(request).toContain('Notes: Prefers mornings')
+    expect(answer.sources).toEqual([
+      expect.objectContaining({ number: 1, type: 'contact', id: 'contact-1', projectId: '' })
+    ])
   })
 
   it("sends a task's listed fields and nothing else", async () => {

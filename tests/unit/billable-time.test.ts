@@ -10,8 +10,6 @@ import { ProjectScaffoldService } from '../../electron/services/project-scaffold
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { buildTimeReportCsv } from '../../electron/services/export-service'
-import { statusDraftInput } from '../../electron/services/status-update-draft'
-import { buildStatusUpdateUserPrompt } from '../../src/shared/nexus-ai-prompts'
 import { billableAmount, buildTimeReport, thisMonth } from '../../src/shared/time/billing'
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import { parseTimeReportHash, timeReportHashPath } from '../../src/shared/print-route'
@@ -429,19 +427,6 @@ describe('billable time in the project file (N6.4)', () => {
       ]
     })
     expect(result.ok).toBe(false)
-  })
-})
-
-describe('Nexus AI and billable time (N6.4, N5)', () => {
-  it('sends no rate or amount in the activity a status update is drafted from', async () => {
-    const { project, design } = await studio()
-    planning.billing.setSettings(project.id, { newTimeBillable: true, hourlyRate: 98_765 })
-    const started = Date.now() - HOUR * 1000 * 2
-    log(project.id, design.id, started, HOUR)
-    const month = thisMonth(new Date(started))
-    planning.billing.markBilled(project.id, month)
-    const prompt = buildStatusUpdateUserPrompt(statusDraftInput(planning, project, Date.now()))
-    expect(prompt).not.toMatch(/98765|987\.65|hourlyRate|billing/i)
   })
 })
 

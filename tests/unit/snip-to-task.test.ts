@@ -14,9 +14,10 @@ type SnipImage = import('../../electron/app/desktop/snip').SnipImage
 type SnipPreview = import('../../src/shared/snip').SnipPreview
 
 /**
- * Snip to task (N4.2a): Add stores one PNG in the project's Library, human
- * only, attached to the new task as `human`; Cancel stores nothing; the
- * overlays always close and the full captures are let go.
+ * Snip to task (N4.2a): Add stores one PNG in the project's Library, When
+ * selected, attached to the new task as `human` through the ordinary gate;
+ * Cancel stores nothing; the overlays always close and the full captures are
+ * let go.
  */
 
 const PROJECT = 'project-one'
@@ -112,7 +113,7 @@ describe('Snip to task', () => {
     expect(controller.overlayPicture(2)).toMatchObject({ width: 3840, height: 2160 })
   })
 
-  it('Add stores one PNG, human only, attached to the task by a person', async () => {
+  it('Add stores one PNG, When selected, attached to the task by a person', async () => {
     const { controller, crops, delivered, events } = setUp()
     const task = planning.createWorkItem(PROJECT, { title: 'Fix the chart' }, human)
     await controller.start()
@@ -130,19 +131,38 @@ describe('Snip to task', () => {
     await controller.save(PROJECT, task.id, delivered[0].snipId)
     const items = library.listItems(PROJECT)
     expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ kind: 'image', aiAccess: 'human-only' })
+    expect(items[0]).toMatchObject({ kind: 'image', aiAccess: 'when-selected' })
     expect(items[0].file?.fileName).toMatch(/^Screenshot .*2026 09\.41\.png$/)
     expect(items[0].file?.mimeType).toBe('image/png')
     const attachments = library.listWorkItemAttachments(PROJECT, task.id)
     expect(attachments).toHaveLength(1)
     expect(attachments[0]).toMatchObject({ attachedBy: 'human' })
     expect(attachments[0].item.id).toBe(items[0].id)
-    // Human only: never given to the task's agent, never in Nexus AI's view.
-    expect(library.agentAttachments(PROJECT, task.id).given).toEqual([])
-    expect(library.aiVisibleItem(PROJECT, items[0].id)).toBe(null)
+    // When selected and attached: given to the task's agent as any attachment.
+    expect(library.agentAttachments(PROJECT, task.id).given.map((a) => a.item.id)).toEqual([
+      items[0].id
+    ])
+    expect(library.aiVisibleItem(PROJECT, items[0].id)?.id).toBe(items[0].id)
     // The snip is used up.
     await expect(controller.save(PROJECT, task.id, delivered[0].snipId)).rejects.toThrow()
     expect(library.listItems(PROJECT)).toHaveLength(1)
+  })
+
+  it('keeps the access the person gave the same picture, and the gate refuses a Human only one', async () => {
+    const { controller, delivered } = setUp()
+    const task = planning.createWorkItem(PROJECT, { title: 'Same picture' }, human)
+    const [{ item: picture }] = await library.importFiles(PROJECT, [
+      { fileName: 'known.png', mimeType: 'image/png', bytes: PNG }
+    ])
+    const known = library.updateItem(PROJECT, picture.id, { aiAccess: 'human-only' })
+    await controller.start()
+    controller.select({ displayId: 1, rect: { x: 0, y: 0, width: 40, height: 40 } })
+    await expect(controller.save(PROJECT, task.id, delivered[0].snipId)).rejects.toThrow(
+      /can be attached/
+    )
+    expect(library.listItems(PROJECT).map((item) => item.id)).toEqual([known.id])
+    expect(library.getItem(PROJECT, known.id).aiAccess).toBe('human-only')
+    expect(library.listWorkItemAttachments(PROJECT, task.id)).toEqual([])
   })
 
   it('Cancel in quick add stores nothing', async () => {

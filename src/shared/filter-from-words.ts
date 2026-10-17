@@ -1,4 +1,5 @@
 import type { PlanningPriority, PlanningWorkItemStatus } from './nexus-api'
+import { TASK_CONTACT_ROLES, isTaskContactRole } from './contacts'
 import { ITERATION_CURRENT } from './planning/iterations'
 import { findPerson } from './quick-add'
 import {
@@ -52,11 +53,13 @@ export interface FilterVocabulary {
   /** The project's task types (N2.7a); absent reads as none. */
   types?: Array<{ id: string; name: string }>
   people: Array<{ id: string; name: string; initials?: string; isMe?: boolean }>
+  /** Contacts (N6.5), by name, as people are; absent reads as none. */
+  contacts?: Array<{ id: string; name: string }>
 }
 
 /** The lists `capVocabulary` can cut. */
 export type FilterVocabularyList =
-  'labels' | 'milestones' | 'goals' | 'iterations' | 'types' | 'people'
+  'labels' | 'milestones' | 'goals' | 'iterations' | 'types' | 'people' | 'contacts'
 
 /** Why part of the answer was left out, for the box to say in words. */
 export type FilterWordsNote =
@@ -96,7 +99,8 @@ export function capVocabulary(vocabulary: FilterVocabulary): {
       goals: cap('goals', vocabulary.goals),
       iterations: cap('iterations', vocabulary.iterations),
       types: cap('types', vocabulary.types ?? []),
-      people: cap('people', vocabulary.people)
+      people: cap('people', vocabulary.people),
+      contacts: cap('contacts', vocabulary.contacts ?? [])
     },
     notes
   }
@@ -123,9 +127,7 @@ const KIND_GRAMMAR: Record<FilterValueKind, string> = {
   presence: '"empty" or "set"',
   options: 'a list of option names',
   resolution: '"wont-do"',
-  // Contacts (N6.5) are never sent to the model, so it cannot name one; the
-  // line stays so the grammar still covers every field, and the answer drops it.
-  contacts: 'not available, never use this field'
+  contacts: `a list of names from CONTACTS, each alone or written "<name>:<role>" for a contact in that role (${TASK_CONTACT_ROLES.join(', ')})`
 }
 
 /**
@@ -188,6 +190,17 @@ function mapName(kind: FilterValueKind, name: string, vocabulary: FilterVocabula
     case 'types':
       if (special === NO_RECORD) return NO_RECORD
       return byName(vocabulary.types ?? [], name, (entry) => entry.name)?.id ?? null
+    case 'contacts': {
+      const contacts = vocabulary.contacts ?? []
+      const whole = byName(contacts, name, (entry) => entry.name)
+      if (whole) return whole.id
+      // "<name>:<role>": the contact in that role, as a condition stores it.
+      const colon = name.lastIndexOf(':')
+      const role = name.slice(colon + 1).trim()
+      if (colon <= 0 || !isTaskContactRole(role)) return null
+      const named = byName(contacts, name.slice(0, colon), (entry) => entry.name)
+      return named ? `${named.id}:${role}` : null
+    }
     default:
       return name
   }
@@ -201,7 +214,8 @@ const LIST_KINDS: readonly FilterValueKind[] = [
   'milestones',
   'goals',
   'iterations',
-  'types'
+  'types',
+  'contacts'
 ]
 
 /**
@@ -225,7 +239,7 @@ export function readFilterAnswer(
     const { field, op, value } = entry as Record<string, unknown>
     const fieldName = typeof field === 'string' ? field.slice(0, 40) : ''
     const spec = typeof op === 'string' ? opSpec(field as TaskFilterField, op as never) : undefined
-    if (!spec || field === 'custom' || field === 'contact') {
+    if (!spec || field === 'custom') {
       notes.push({ kind: 'unusable', field: fieldName })
       continue
     }

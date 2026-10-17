@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Markdown } from '../../../ui/Markdown'
-import type { LibraryItem, LibraryRevision } from '@shared/nexus-api'
+import { MEETING_NOTES_AI_ACCESS, type LibraryItem, type LibraryRevision } from '@shared/nexus-api'
 import {
   libraryBriefTemplate,
   libraryGuideTemplate,
@@ -185,7 +185,13 @@ export function LibraryEditor({
     try {
       const result = item
         ? await window.nexusAPI.updateLibraryItem(projectId, item.id, { title: title.trim(), body })
-        : await window.nexusAPI.createLibraryItem(projectId, { kind, title: title.trim(), body })
+        : await window.nexusAPI.createLibraryItem(projectId, {
+            kind,
+            title: title.trim(),
+            body,
+            // Meeting notes start When selected, so Find actions works at once.
+            ...(template === 'meeting' ? { aiAccess: MEETING_NOTES_AI_ACCESS } : {})
+          })
       if (!result.ok) {
         setError(result.error)
         return
