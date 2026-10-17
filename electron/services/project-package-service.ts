@@ -119,7 +119,7 @@ export interface ProjectPackageServiceDependencies {
    */
   registerProject(
     request: NewProjectRequest,
-    fixed: { id: string; estimateUnit: EstimateUnit }
+    fixed: { id: string; estimateUnit: EstimateUnit; taskPrefix?: string }
   ): Promise<NewProjectResult<WatchedProject>>
   /** A registered project, or throws. */
   getProject(projectId: string): WatchedProject
@@ -191,7 +191,9 @@ export class ProjectPackageService {
             !options.templateName,
             (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null
           )
-        )
+        ),
+      // A project file keeps its task prefix (N9.8a); a template starts afresh.
+      options.templateName ? undefined : source.project.taskPrefix
     )
   }
 
@@ -204,14 +206,20 @@ export class ProjectPackageService {
   async createProjectWithRecords(
     request: NewProjectRequest,
     estimateUnit: EstimateUnit,
-    write: (projectId: string) => string[]
+    write: (projectId: string) => string[],
+    /** A project file's task prefix (N9.8a), kept when no other project uses it. */
+    taskPrefix?: string
   ): Promise<NewProjectResult<WatchedProject>> {
     const projectId = uuidv4()
     const createdPeople = this.deps.planning.createRecordsForNewProject(projectId, () =>
       write(projectId)
     )
     try {
-      return await this.deps.registerProject(request, { id: projectId, estimateUnit })
+      return await this.deps.registerProject(request, {
+        id: projectId,
+        estimateUnit,
+        ...(taskPrefix ? { taskPrefix } : {})
+      })
     } catch (error) {
       this.removeRecords(projectId, createdPeople)
       throw error
@@ -436,7 +444,9 @@ export class ProjectPackageService {
         },
         actor,
         importBatch ? 'imported' : 'human',
-        importBatch?.id ?? null
+        importBatch?.id ?? null,
+        // A project file's tasks keep their numbers (N9.8a); a template's start afresh.
+        { number: withTimeEntries ? task.number : null }
       )
       taskIds.set(task.ref, item.id)
       for (const entry of task.checklist) {
@@ -1408,7 +1418,8 @@ export class ProjectPackageService {
         name: project.name,
         color: project.color || null,
         estimateUnit: project.estimateUnit ?? 'points',
-        ...(project.icon ? { icon: project.icon } : {})
+        ...(project.icon ? { icon: project.icon } : {}),
+        ...(!template && project.taskPrefix ? { taskPrefix: project.taskPrefix } : {})
       },
       people,
       labels,
@@ -1496,6 +1507,8 @@ export class ProjectPackageService {
         : null,
       ...(item.showFrom ? { showFrom: context.day(item.showFrom)! } : {}),
       ...(item.someday ? { someday: true } : {}),
+      // Its number (N9.8a) travels in a project file, never in a template.
+      ...(!context.template && item.number ? { number: item.number } : {}),
       ...(item.resolution
         ? {
             resolution: item.resolution,

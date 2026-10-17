@@ -85,6 +85,7 @@ import { isLinkKind } from './planning/links'
 import { isEntityId } from './deep-link'
 import { MAX_TASK_TEMPLATES, type TaskTemplateBody } from './nexus-api/task-template-types'
 import { parseTaskTemplateBody, parseTaskTemplateName } from './task-templates'
+import { parseTaskPrefix } from './task-key'
 
 /**
  * The project package: one
@@ -298,6 +299,8 @@ export interface PackageTask {
   someday?: boolean
   /** The task of the earlier round it was copied from (N5.7a), by ref; never in a template. */
   roundSourceRef?: string
+  /** Its number (N9.8a), unique in the file; never in a template. Left out when none. */
+  number?: number
 }
 
 /**
@@ -437,8 +440,14 @@ export interface ProjectPackage {
   exportedAt: string | null
   app: { name: string; version: string } | null
   template: PackageTemplateInfo | null
-  /** `icon` (N5.1) is left out when the project has none. */
-  project: { name: string; color: string | null; estimateUnit: EstimateUnit; icon?: ProjectIcon }
+  /** `icon` (N5.1) and `taskPrefix` (N9.8a, never in a template) are left out when none. */
+  project: {
+    name: string
+    color: string | null
+    estimateUnit: EstimateUnit
+    icon?: ProjectIcon
+    taskPrefix?: string
+  }
   people: PackagePerson[]
   labels: PackageLabel[]
   /** Custom field definitions (R2.2); left out when the project has none. */
@@ -963,7 +972,8 @@ function parseTask(value: unknown, path: string): PackageTask {
       'resolutionReason',
       'showFrom',
       'someday',
-      'roundSourceRef'
+      'roundSourceRef',
+      'number'
     ]
   )
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
@@ -1028,6 +1038,7 @@ function parseTask(value: unknown, path: string): PackageTask {
     ...(input.roundSourceRef === undefined || input.roundSourceRef === null
       ? {}
       : { roundSourceRef: ref(input.roundSourceRef, `${path}.roundSourceRef`) }),
+    ...parseTaskNumber(input, path),
     ...(input.fieldValues === undefined || input.fieldValues === null
       ? {}
       : {
@@ -1040,6 +1051,17 @@ function parseTask(value: unknown, path: string): PackageTask {
 }
 
 const ITERATION_STATUSES: PlanningIterationStatus[] = ['planned', 'active', 'finished']
+
+/** A task's number (N9.8a), left out when it has none. */
+function parseTaskNumber(
+  input: Record<string, unknown>,
+  path: string
+): Pick<PackageTask, 'number'> {
+  if (input.number === undefined || input.number === null) return {}
+  if (typeof input.number !== 'number' || !Number.isSafeInteger(input.number) || input.number < 1)
+    fail(t('data:projectPackage.numberMustWhole', { path }))
+  return { number: input.number }
+}
 
 /** A task's show-from date and Someday flag (N1.1a), each left out when not set. */
 function parseShowFrom(
@@ -1618,11 +1640,14 @@ function parsePackage(json: unknown): ProjectPackage {
     }
   }
   const projectInput = record(root.project, 'package.project')
-  fields(projectInput, 'package.project', ['name'], ['color', 'estimateUnit', 'icon'])
+  fields(projectInput, 'package.project', ['name'], ['color', 'estimateUnit', 'icon', 'taskPrefix'])
   // An icon this version does not know is left out rather than refusing the file.
   const projectIcon = isProjectIcon(projectInput.icon) ? projectInput.icon : undefined
+  // A prefix that is not one (N9.8a) is left out: the new project makes its own.
+  const taskPrefix = parseTaskPrefix(projectInput.taskPrefix)
   const project = {
     ...(projectIcon ? { icon: projectIcon } : {}),
+    ...(taskPrefix ? { taskPrefix } : {}),
     name: text(projectInput.name, 'package.project.name', 80, true),
     color: color(projectInput.color, 'package.project.color'),
     estimateUnit: oneOf(

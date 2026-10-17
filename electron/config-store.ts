@@ -76,6 +76,8 @@ import { normalizeZoomLevel } from '@shared/zoom'
 import { normalizeWorkingHours } from '@shared/planning/time-blocks'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 import { projectAgentsPlanFirst } from '@shared/plan-first'
+import { parseTaskPrefix, prefixFromName } from '@shared/task-key'
+import { t } from '@shared/i18n'
 
 /**
  * Deeply merges source into target.
@@ -619,6 +621,25 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (isRecord(project) && !Array.isArray(project.agentLessons)) project.agentLessons = []
       }
     }
+  },
+  {
+    // Task IDs (N9.8a, N66): every project gets a prefix from its name, made
+    // unique among projects in the order they are listed.
+    version: 33,
+    name: 'task-prefixes',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      const taken: string[] = []
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        const own = parseTaskPrefix(project.taskPrefix)
+        project.taskPrefix =
+          own !== null && !taken.includes(own)
+            ? own
+            : prefixFromName(typeof project.name === 'string' ? project.name : '', taken)
+        taken.push(project.taskPrefix as string)
+      }
+    }
   }
 ]
 
@@ -968,6 +989,8 @@ export class ConfigStore {
     id?: string
     estimateUnit?: EstimateUnit
     icon?: WatchedProject['icon']
+    /** A project file's task prefix (N9.8a): kept when no other project uses it. */
+    taskPrefix?: string
   }): WatchedProject {
     if (details.id !== undefined && this.config.projects.some((p) => p.id === details.id))
       throw new Error('A project with that id already exists')
@@ -996,13 +1019,24 @@ export class ConfigStore {
       updateReminder: { ...DEFAULT_UPDATE_REMINDER },
       tryCommand: '',
       tryItWarningSeen: false,
-      agentLessons: []
+      agentLessons: [],
+      taskPrefix: this.freeTaskPrefix(details.name, details.taskPrefix)
     }
 
     this.config.projects.push(newProject)
     this.save()
     this.projectsChanged(newProject.id)
     return newProject
+  }
+
+  /**
+   * A new project's task prefix (N9.8a): `wanted` when it is one and no other
+   * project uses it, else one from the name, made unique.
+   */
+  private freeTaskPrefix(name: string, wanted?: string): string {
+    const taken = this.config.projects.map((project) => project.taskPrefix ?? '')
+    const own = parseTaskPrefix(wanted)
+    return own !== null && !taken.includes(own) ? own : prefixFromName(name, taken)
   }
 
   /**
@@ -1169,6 +1203,16 @@ export class ConfigStore {
           `Project conventions can be at most ${MAX_PROJECT_CONVENTIONS_LENGTH} characters`
         )
       }
+    }
+    if (updates.taskPrefix !== undefined) {
+      // The one check for a task prefix (N9.8a), whichever surface changes it.
+      const taskPrefix = parseTaskPrefix(updates.taskPrefix)
+      if (taskPrefix === null) throw new Error(t('errors:taskKey.prefixInvalid'))
+      const owner = this.config.projects.find(
+        (other) => other.id !== id && other.taskPrefix === taskPrefix
+      )
+      if (owner) throw new Error(t('errors:taskKey.prefixTaken', { name: owner.name }))
+      updates = { ...updates, taskPrefix }
     }
     if (updates.agentLessons !== undefined) {
       // The one check for lessons (N9.6a), whichever surface saves them.

@@ -233,7 +233,7 @@ export class ProjectScaffoldService {
   /** `fixed` is set when the project's records were written first (P5.8). */
   async createProject(
     request: NewProjectRequest,
-    fixed: { id?: string; estimateUnit?: EstimateUnit } = {}
+    fixed: { id?: string; estimateUnit?: EstimateUnit; taskPrefix?: string } = {}
   ): Promise<NewProjectResult<WatchedProject>> {
     const name = (request?.name ?? '').trim()
     if (!name) throw new Error(t('errors:projectScaffoldService.projectNameRequired'))
@@ -278,6 +278,7 @@ export class ProjectScaffoldService {
       id?: string
       estimateUnit?: EstimateUnit
       icon?: ProjectIcon | null
+      taskPrefix?: string
     },
     request: NewProjectScaffold
   ): Promise<NewProjectResult<WatchedProject>> {

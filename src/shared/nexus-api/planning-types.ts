@@ -245,6 +245,19 @@ export interface PlanningWorkItem {
    * Optional only for records built outside the database.
    */
   planFirst?: PlanFirstChoice
+  /**
+   * The task's number (N9.8a, N66), unique within its project and never
+   * reused: with the project's `taskPrefix` it makes the task's ID, SHOP-12
+   * (`taskKey` in `src/shared/task-key.ts`). Given by `createWorkItem` only.
+   * Optional only for records built outside the database.
+   */
+  number?: number | null
+  /**
+   * The task's ID, SHOP-12 (N9.8a): worked out from the project's prefix and
+   * `number` each time the task is read, so changing the prefix changes every
+   * ID at once. Never stored, and never used in place of `id`.
+   */
+  key?: string | null
   /** Nesting parent for agent plan split subtasks (depth <= 3). Null for top-level items. */
   parentWorkItemId: string | null
   /** Human-readable agent plan split identity, e.g. "B4" or "B4.1.1". Empty for non-plan items. */

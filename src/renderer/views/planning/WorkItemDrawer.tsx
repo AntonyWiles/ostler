@@ -58,6 +58,7 @@ import { LinkedFrom } from '../../components/LinkedFrom'
 import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
+import { useTaskId, useTaskIdMenuItems } from './task-id'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
@@ -182,7 +183,14 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         defaultWidth={560}
         className="task-drawer"
         onKeyDown={undoWithKeyboard}
-        headerStart={item ? <StatusSelect ws={ws} item={item} /> : null}
+        headerStart={
+          item ? (
+            <>
+              <TaskIdBadge item={item} />
+              <StatusSelect ws={ws} item={item} />
+            </>
+          ) : null
+        }
         title={
           // A one-line textarea that grows, so a long title wraps instead of
           // scrolling out of sight. Enter saves the title now.
@@ -238,6 +246,13 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   )
 }
 
+/** The task's ID (N9.8a), SHOP-12, in the header; nothing for a task with no number. */
+function TaskIdBadge({ item }: { item: PlanningWorkItem }) {
+  const id = useTaskId(item)
+  if (!id) return null
+  return <span className="task-drawer__id">{id}</span>
+}
+
 /** The status, as a Select that reads like a StatusBadge. A queued task moves through the queue. */
 function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkItem }) {
   const linked = item.linkedHarnessTaskId !== null
@@ -264,6 +279,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
   const blocker = ws.deletionBlocker(item)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const pins = usePins()
+  const taskIdItems = useTaskIdMenuItems(item)
   return (
     <>
       <Menu
@@ -358,6 +374,8 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
             hint: blocker ?? t('tasks:workItemDrawer.restorable30Days'),
             onSelect: () => void ws.deleteWorkItem(item)
           },
+          // Copy ID and Copy branch name (N9.8a), as on the card.
+          ...taskIdItems(),
           // Pins (N5.2a).
           ...(!item.deletedAt
             ? pinEntries(pins, {

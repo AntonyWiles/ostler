@@ -299,7 +299,8 @@
     "checkInDuplicate": "{{path}}: a goal has one check-in a day",
     "mustTrueFalse": "{{path}} must be true or false",
     "billingRangeInvalid": "{{path}}: from and to must be dates (YYYY-MM-DD), from on or before to",
-    "billingTimeInvalid": "{{path}}.markedAt must be a date and time"
+    "billingTimeInvalid": "{{path}}.markedAt must be a date and time",
+    "numberMustWhole": "{{path}}.number must be a whole number of 1 or more"
   },
   "calendarFile": {
     "project": "Project: {{name}}",

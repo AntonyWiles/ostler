@@ -21,7 +21,7 @@ import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { useHiddenTasks } from '../../../hooks/useHiddenTasks'
 import type { TaskFilter } from '@shared/task-filter'
 import { usePeople } from '../../../context/PeopleContext'
-import { useProjectEstimateUnit } from '../../../context/NexusContext'
+import { useProjectEstimateUnit, useProjectTaskPrefix } from '../../../context/NexusContext'
 import {
   Button,
   Checkbox,
@@ -373,6 +373,7 @@ export function ListView({
   const people = usePeople()
   const announce = useAnnounce()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
+  const taskPrefix = useProjectTaskPrefix(ws.projectId)
   const filters = useTaskView(ws.projectId, 'list', LIST_VIEW_SPEC)
   // The project's fields as they are now: their columns, and none for a deleted one (R2.2).
   const settings = useMemo(
@@ -404,6 +405,7 @@ export function ListView({
     ws,
     people,
     estimateUnit,
+    taskPrefix,
     editing,
     setEditing,
     refocus: setFocusRowId,
@@ -431,9 +433,12 @@ export function ListView({
     ...columnsById,
     ...fieldColumnsById
   }
+  // The ID column (N9.8a) shows once the project has a prefix to make IDs with.
+  const shown = (column: ListViewSettings['columns'][number]) =>
+    column.visible && (column.id !== 'key' || taskPrefix !== null)
   const visibleColumns = [
     ...settings.columns
-      .filter((column) => column.visible && allColumns[column.id])
+      .filter((column) => shown(column) && allColumns[column.id])
       .map((column) => allColumns[column.id]),
     ...(someday ? [somedayActionsColumn(ws)] : [])
   ]
@@ -495,7 +500,7 @@ export function ListView({
     taskIds: groups.flatMap((group) =>
       nestSubtasks(group.items, order, new Set()).map((row) => row.item.id)
     ),
-    columns: settings.columns.filter((column) => column.visible).map((column) => column.id)
+    columns: settings.columns.filter(shown).map((column) => column.id)
   }
   const outputKey = JSON.stringify(output)
   const reportRef = useRef(onViewOutput)

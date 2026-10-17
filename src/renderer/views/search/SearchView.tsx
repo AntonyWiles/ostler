@@ -221,6 +221,7 @@ export function SearchView() {
                   aria-selected={index === activeIndex}
                   aria-label={joinSentences([
                     t('views:searchView.resultName', { kind: kind.label, title: result.title }),
+                    result.key,
                     excerpt,
                     place,
                     project?.name
@@ -244,6 +245,7 @@ export function SearchView() {
                   </span>
                   <span className="nexus-search__meta">
                     {place && <span>{place}</span>}
+                    {result.key && <span className="nexus-search__key">{result.key}</span>}
                     <span>{kind.label}</span>
                     {project && (
                       <span className="nexus-search__project">

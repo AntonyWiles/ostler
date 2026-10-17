@@ -20,6 +20,8 @@ import { compareFieldValues } from './custom-fields'
 
 /** The List's columns, in their default order: the view and the CSV export share them. */
 export const LIST_COLUMN_IDS = [
+  /** The task's ID, SHOP-12 (N9.8a); sorts by number. */
+  'key',
   'title',
   'status',
   'priority',
@@ -60,6 +62,9 @@ export function isGroupableField(field: Pick<PlanningFieldDefinition, 'type'>): 
 }
 
 export const LIST_COLUMN_LABELS: Record<ListColumnId, string> = {
+  get key() {
+    return t('tasks:list.key')
+  },
   get title() {
     return t('tasks:list.title')
   },
@@ -625,6 +630,10 @@ export function listComparers(context: ListSortContext): Record<ListColumnId, Li
     comments: {
       compare: (a, b) => commentCount(a.id) - commentCount(b.id),
       isEmpty: (item) => commentCount(item.id) === 0
+    },
+    key: {
+      compare: (a, b) => (a.number ?? 0) - (b.number ?? 0),
+      isEmpty: (item) => typeof item.number !== 'number'
     },
     updated: { compare: (a, b) => a.updatedAt - b.updatedAt },
     created: { compare: (a, b) => a.createdAt - b.createdAt }

@@ -9,6 +9,7 @@ import { usePeople } from '../../context/PeopleContext'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
+import { taskAccessibleName, useTaskId, useTaskIdMenuItems } from './task-id'
 import {
   Badge,
   Button,
@@ -149,8 +150,12 @@ export function PlanningCard({
   const checklistDone = item.checkedCriteria.length
   // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
   const pins = usePins()
+  // The task's ID (N9.8a): on the card, in its name, and Copy ID in its menus.
+  const taskId = useTaskId(item)
+  const taskIdItems = useTaskIdMenuItems(item)
   const menuItems = () => [
     ...taskMenuItems(item, ws, features, timer),
+    ...taskIdItems(),
     ...pinEntries(pins, {
       kind: 'task',
       targetId: item.id,
@@ -279,7 +284,7 @@ export function PlanningCard({
       <article
         ref={cardRef}
         className={className}
-        aria-label={item.title}
+        aria-label={taskAccessibleName(item.title, taskId)}
         // Focusable for the j/k cursor, not a Tab stop of its own: Tab
         // reaches its buttons.
         tabIndex={-1}
@@ -341,6 +346,11 @@ export function PlanningCard({
         </div>
 
         <div className="task-card__meta">
+          {taskId && (
+            <span className="task-card__id" aria-hidden="true">
+              {taskId}
+            </span>
+          )}
           {hidden && (
             <Badge className="task-card__hidden">
               {hidden.kind === 'someday'

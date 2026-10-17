@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { NexusAPI, PlanningWorkItem, RendererProject } from '@shared/nexus-api'
+import { NexusProvider } from '@renderer/context/NexusContext'
+import { PlanningCard } from '@renderer/views/planning/PlanningCard'
+import { WorkItemDrawer } from '@renderer/views/planning/WorkItemDrawer'
+import { ListView } from '@renderer/views/planning/list/ListView'
+import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
+import { StaticFeaturesProvider } from '@renderer/navigation/features'
+import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
+import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
+import { makeWorkItem } from '../../fixtures/planning-records'
+import {
+  emptyPlanningReads,
+  renderPlanningWorkspace,
+  withWorkspace
+} from '../../fixtures/planning-workspace'
+import { installNexusApi } from '../../fixtures/nexus-api'
+import { withElementSize } from '../../fixtures/layout'
+import type { ReactElement } from 'react'
+
+/** Task IDs (N9.8a) where tasks are: cards, the List and the drawer, with Copy ID and Copy branch name. */
+
+const project = { id: 'p1', name: 'Shop', enabled: true, taskPrefix: 'SHOP' } as RendererProject
+
+const item = (overrides: Partial<PlanningWorkItem> = {}) =>
+  makeWorkItem('a', { projectId: 'p1', title: 'Fix the login', number: 12, ...overrides })
+
+function projectApi(
+  copyText = vi.fn(async (_text: string) => ({ ok: true as const, value: undefined }))
+) {
+  const api: Partial<NexusAPI> = {
+    getProjects: async () => ({ ok: true, value: [project] }),
+    getAreas: async () => ({ ok: true, value: [] }),
+    copyText
+  }
+  return { api, copyText }
+}
+
+const shell = (ui: ReactElement) => (
+  <MemoryRouter>
+    <NexusProvider>
+      <ToastProvider>
+        <ConfirmProvider>
+          <StaticFeaturesProvider value={{ agents: false, ai: false }}>{ui}</StaticFeaturesProvider>
+        </ConfirmProvider>
+      </ToastProvider>
+    </NexusProvider>
+  </MemoryRouter>
+)
+
+afterEach(() => __resetDismissableStackForTests())
+
+describe('task IDs on cards', () => {
+  it('shows the ID, small, and says it after the title', async () => {
+    const { api } = projectApi()
+    const ws = await renderPlanningWorkspace({ api })
+    render(shell(<PlanningCard item={item()} ws={ws} />))
+    await screen.findByText('SHOP-12')
+    expect(screen.getByRole('article', { name: 'Fix the login, SHOP-12' })).toBeTruthy()
+  })
+
+  it('copies the ID and the branch name from its menu', async () => {
+    const { api, copyText } = projectApi()
+    const ws = await renderPlanningWorkspace({ api })
+    render(shell(<PlanningCard item={item()} ws={ws} />))
+    await screen.findByText('SHOP-12')
+    const more = () => fireEvent.click(screen.getByRole('button', { name: /More actions/ }))
+    more()
+    fireEvent.click(screen.getByRole('menuitem', { name: /Copy ID/ }))
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith('SHOP-12'))
+    expect(await screen.findByText('Copied SHOP-12')).toBeTruthy()
+    more()
+    fireEvent.click(screen.getByRole('menuitem', { name: /Copy branch name/ }))
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith('shop-12-fix-the-login'))
+  })
+
+  it('shows no ID for a task without a number', async () => {
+    const { api } = projectApi()
+    const ws = await renderPlanningWorkspace({ api })
+    render(shell(<PlanningCard item={item({ number: null })} ws={ws} />))
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Fix the login' })).toBeTruthy())
+    expect(screen.queryByText(/SHOP-/)).toBeNull()
+  })
+})
+
+describe('task IDs in the drawer', () => {
+  it('shows the ID in its header and copies it from its menu', async () => {
+    const { api, copyText } = projectApi()
+    const base = await renderPlanningWorkspace({ api })
+    const task = item()
+    const ws = withWorkspace(base, {
+      selectedWorkItem: task,
+      selectedWorkItemId: task.id,
+      workItems: [task],
+      workItemsById: new Map([[task.id, task]]),
+      editTitle: task.title,
+      editStatus: task.status,
+      editDependencyIds: []
+    })
+    render(shell(<WorkItemDrawer ws={ws} />))
+    const id = await screen.findByText('SHOP-12')
+    expect(id.closest('header')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Task actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Copy branch name/ }))
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith('shop-12-fix-the-login'))
+  })
+})
+
+describe('task IDs in the List', () => {
+  withElementSize(1200, 800)
+  afterEach(() => localStorage.clear())
+
+  function Live() {
+    const ws = usePlanningWorkspace('p1', () => {})
+    return <ListView ws={ws} />
+  }
+
+  it('has an ID column, on by default, sortable by number', async () => {
+    const items = [
+      item({ id: 'b', title: 'Second', number: 10 }),
+      item({ id: 'c', title: 'Third', number: 9 }),
+      item({ id: 'a', title: 'First', number: 2 })
+    ]
+    installNexusApi({
+      ...emptyPlanningReads(),
+      ...projectApi().api,
+      getPlanningWorkItems: async () => ({ ok: true, value: items })
+    })
+    render(
+      shell(
+        <StaticPeopleProvider people={[]}>
+          <Live />
+        </StaticPeopleProvider>
+      )
+    )
+    await screen.findByText('SHOP-10')
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent)
+    expect(headers.slice(0, 3)).toEqual(['', 'ID', 'Title'])
+    const titles = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .flatMap((row) => row.querySelector('.list-cell__title-text')?.textContent ?? [])
+    expect(titles()).toEqual(['Second', 'Third', 'First'])
+    const idHeader = screen.getAllByRole('columnheader').find((h) => h.textContent === 'ID')!
+    fireEvent.click(idHeader)
+    await waitFor(() => expect(titles()).toEqual(['First', 'Third', 'Second']))
+  })
+})

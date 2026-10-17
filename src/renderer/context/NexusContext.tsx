@@ -145,6 +145,12 @@ export function useProjectEstimateUnit(projectId: string): EstimateUnit {
   return context?.getProjectById(projectId)?.estimateUnit ?? 'points'
 }
 
+/** The prefix of the project's task IDs (N9.8a), or null. Tolerates no provider, like the estimate unit. */
+export function useProjectTaskPrefix(projectId: string): string | null {
+  const context = useContext(NexusContext)
+  return context?.getProjectById(projectId)?.taskPrefix ?? null
+}
+
 /** The project's GitHub repository (`owner/repo`), or '' (R4.4). Tolerates no provider, like the estimate unit. */
 export function useProjectGithubRepository(projectId: string): string {
   const context = useContext(NexusContext)

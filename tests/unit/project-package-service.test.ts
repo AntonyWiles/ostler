@@ -282,6 +282,9 @@ describe('exportProjectAsPackage', () => {
     vi.setSystemTime(new Date(2026, 9, 20, 10, 0))
     const { project: copy } = await service.createProjectFromPackage(first, {}, '2026-10-20')
     const second = service.exportProjectAsPackage(copy.id, { kind: 'export', relativeDates: false })
+    // The task prefix (N9.8a) travels, but the original still has it: the copy's has a letter more.
+    expect([first.project.taskPrefix, second.project.taskPrefix]).toEqual(['PAR', 'PART'])
+    second.project.taskPrefix = first.project.taskPrefix
     expect(comparable(second)).toEqual(comparable(first))
     expect(first.tasks.find((task) => task.title === 'Book the hall')!.checklist).toEqual([
       { text: 'Call the hall', checked: true },
@@ -489,6 +492,9 @@ describe('custom fields in the project file (R2.2)', () => {
     })
     const { project: copy } = await service.createProjectFromPackage(first, {}, TODAY)
     const second = service.exportProjectAsPackage(copy.id, { kind: 'export', relativeDates: false })
+    // The task prefix (N9.8a) travels, but the original still has it: the copy's has a letter more.
+    expect([first.project.taskPrefix, second.project.taskPrefix]).toEqual(['PAR', 'PART'])
+    second.project.taskPrefix = first.project.taskPrefix
     expect(comparable(second)).toEqual(comparable(first))
     expect(planning.listFields(copy.id)[0].options[0].color).toBe('#22c55e')
   })

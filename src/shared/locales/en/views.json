@@ -438,7 +438,8 @@
     "hideSubtasks_one": "Hide {{count}} subtask of {{title}}",
     "hideSubtasks_other": "Hide {{count}} subtasks of {{title}}",
     "unassigned": "Unassigned",
-    "fieldOfTask": "{{fieldName}} of {{itemTitle}}"
+    "fieldOfTask": "{{fieldName}} of {{itemTitle}}",
+    "key": "ID"
   },
   "listView": {
     "taskTitleThenEnter": "Task title, then Enter",

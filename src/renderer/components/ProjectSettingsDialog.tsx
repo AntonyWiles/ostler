@@ -45,6 +45,7 @@ import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectTaskTypesManager } from '../task-types/ProjectTaskTypesManager'
 import { ProjectColumnsManager } from './ProjectColumnsManager'
 import { ProjectGithubRepository } from '../github/ProjectGithubRepository'
+import { ProjectTaskPrefix } from './ProjectTaskPrefix'
 import { ProjectRulesManager } from '../rules/ProjectRulesManager'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { renameProject } from './ProjectActions'
@@ -355,6 +356,13 @@ export function ProjectSettingsDialog({
               { value: 'hours', label: t('projects:projectSettingsDialog.hours') }
             ]}
           />
+        </Group>
+
+        <Group
+          title={t('projects:taskPrefix.title')}
+          description={t('projects:taskPrefix.description')}
+        >
+          <ProjectTaskPrefix project={current} onSaved={done} />
         </Group>
 
         {aiSetUp && aiSettings && (

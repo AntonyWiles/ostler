@@ -785,5 +785,9 @@
     "onlyLocalAddresses": "Only addresses on this computer open from Try it's output",
     "statusUnreadable": "Could not read the copy's status: {{message}}",
     "setupDidNotFinish": "Setup did not finish"
+  },
+  "taskKey": {
+    "prefixInvalid": "A task prefix is two to five letters, A to Z.",
+    "prefixTaken": "“{{name}}” already uses that prefix. Choose another."
   }
 }

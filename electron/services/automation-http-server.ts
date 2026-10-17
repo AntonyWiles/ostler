@@ -153,6 +153,7 @@ import {
   type CapturedRouteResponse
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
+import { parseTaskKey } from '@shared/task-key'
 import { projectLessons } from '@shared/project-lessons'
 import { MAX_PLAN_CHANGES_NOTE_LENGTH } from '@shared/plan-first'
 import type { LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
@@ -261,6 +262,15 @@ function filePasswordHeader(req: IncomingMessage): string | undefined {
   return Buffer.from(value, 'latin1').toString('utf8')
 }
 
+/** A path segment as text, or '' when it is not valid percent-encoding. */
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return ''
+  }
+}
+
 export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'GET',
@@ -330,6 +340,22 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: `JSON body { stage: ${PROJECT_STAGES.map((stage) => `"${stage}"`).join(' | ')} }`,
     response: '{ ok: true, value: { stage } }',
     exampleBody: { stage: 'on-hold' }
+  },
+  {
+    method: 'GET',
+    path: '/task-prefix',
+    description:
+      "Read the prefix of this project's task IDs (N9.8a): two to five capital letters, so a task with number 12 has the ID PREFIX-12 (each work item's key).",
+    response: '{ ok: true, value: { taskPrefix } }'
+  },
+  {
+    method: 'PUT',
+    path: '/task-prefix',
+    description:
+      "Change the prefix of this project's task IDs, as Project settings does: two to five letters A to Z, made capital. Every task's ID changes at once, and old IDs in commits and notes no longer match. A prefix another project uses, or one that is not two to five letters, is HTTP 400.",
+    request: 'JSON body { taskPrefix: string }',
+    response: '{ ok: true, value: { taskPrefix } }',
+    exampleBody: { taskPrefix: 'SHOP' }
   },
   {
     method: 'GET',
@@ -1276,6 +1302,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
         { ref: 'tests', title: 'Write the tests', parentRef: 'build' }
       ]
     }
+  },
+  {
+    method: 'GET',
+    path: '/work-items/by-key/:key',
+    description:
+      "Return one work item by its ID (N9.8a), such as SHOP-12: this project's prefix (GET /task-prefix) and the task's number, in capitals or small letters. Finds it in the archive and the recycle bin too. An ID of another project, or a number no task has, is HTTP 404. Every work item carries number (never reused in its project, even after a task is deleted) and key (the ID); the id stays the key every other route takes.",
+    response: '{ ok: true, value: PlanningWorkItem }'
   },
   {
     method: 'PATCH',
@@ -2483,6 +2516,11 @@ export class AutomationHttpServer {
    */
   projectStage: { update(projectId: string, stage: ProjectStage): ProjectStage } | null = null
   /**
+   * A project's task prefix (N9.8a): saved through `configStore.updateProject`,
+   * which checks it, as Project settings does. Main sets it.
+   */
+  taskPrefix: { update(projectId: string, taskPrefix: string): string } | null = null
+  /**
    * The status update reminder (N5.5), saved through `configStore.updateProject`
    * as Project settings does (it validates). Main sets it.
    */
@@ -2840,6 +2878,27 @@ export class AutomationHttpServer {
           const stage = this.projectStage.update(project.id, body.stage)
           this.recordMutation(project, '/stage', 'automation-api stage update')
           return respondJson(res, 200, { ok: true, value: { stage } })
+        }
+      }
+      if (resource === 'task-prefix' && !id && !action) {
+        if (req.method === 'GET') {
+          return respondJson(res, 200, {
+            ok: true,
+            value: { taskPrefix: project.taskPrefix ?? null }
+          })
+        }
+        if (req.method === 'PUT') {
+          if (!this.taskPrefix) throw new Error('Task prefix unavailable')
+          if (typeof body.taskPrefix !== 'string')
+            throw new Refusal('Send taskPrefix: two to five letters, A to Z')
+          let taskPrefix: string
+          try {
+            taskPrefix = this.taskPrefix.update(project.id, body.taskPrefix)
+          } catch (error) {
+            throw new Refusal(error instanceof Error ? error.message : String(error))
+          }
+          this.recordMutation(project, '/task-prefix', 'automation-api task prefix update')
+          return respondJson(res, 200, { ok: true, value: { taskPrefix } })
         }
       }
       if (resource === 'appearance' && !id && !action) {
@@ -3471,6 +3530,22 @@ export class AutomationHttpServer {
         return respondJson(res, 200, {
           ok: true,
           value: this.planning.listLinkedFrom(kind, targetId, project.id)
+        })
+      }
+      if (req.method === 'GET' && resource === 'work-items' && id === 'by-key' && action) {
+        // A task by its ID (N9.8a): this project's prefix and the task's number.
+        const parsed = parseTaskKey(safeDecode(action))
+        if (!parsed || parsed.prefix !== project.taskPrefix)
+          return respondJson(res, 404, {
+            ok: false,
+            error: `No task of this project has that ID; its IDs start with ${project.taskPrefix ?? '?'}-`
+          })
+        const found = this.planning.findWorkItemByNumber(project.id, parsed.number)
+        if (!found) return respondJson(res, 404, { ok: false, error: 'No task has that ID' })
+        const harness = this.harness?.getState(project)
+        return respondJson(res, 200, {
+          ok: true,
+          value: { ...found, status: projectWorkItemStatus(found, harness) }
         })
       }
       if (req.method === 'GET' && resource === 'work-items') {

@@ -39,6 +39,8 @@ export interface SearchResult {
   snippet: SearchSnippetPart[]
   /** The task a task or comment belongs to, so it opens in the task's drawer. */
   workItemId: string | null
+  /** For a task: its ID, SHOP-12 (N9.8a), when it has a number. */
+  key?: string
   /** For a task closed as won't do (N1.2, found with `includeArchived`): its mark. */
   resolution?: PlanningResolution
   /** A Library file's page, slide or sheet holding the passage (N4.5). */

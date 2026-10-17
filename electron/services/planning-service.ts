@@ -124,6 +124,7 @@ import { TaskTemplates } from './task-templates'
 import type { RuleChange } from '@shared/planning/rules'
 import { currentIteration } from '@shared/planning/iterations'
 import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
+import { taskKey } from '@shared/task-key'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -185,6 +186,7 @@ interface WorkItemRow {
   linked_harness_task_id: string | null
   auto_queue: number
   plan_first?: PlanFirstChoice
+  number?: number | null
   rating: number
   rating_note: string
   parent_work_item_id: string | null
@@ -360,7 +362,12 @@ export class PlanningService {
   constructor(
     dbPath: string,
     getRegisteredProjectIds: () => string[],
-    getReminderSettings: () => ReminderSettings = () => DEFAULT_CONFIG.notifications
+    getReminderSettings: () => ReminderSettings = () => DEFAULT_CONFIG.notifications,
+    /**
+     * A project's task prefix (N9.8a), from its settings: every work item
+     * read here carries its ID, worked out from it and the task's number.
+     */
+    private readonly getTaskPrefix: (projectId: string) => string | null = () => null
   ) {
     const getProjectIds = () => [...getRegisteredProjectIds(), ...this.pendingProjectIds]
     this.getProjectIds = getProjectIds
@@ -443,7 +450,7 @@ export class PlanningService {
       }
     })
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
-    this.search = new SearchService(this.db, getProjectIds)
+    this.search = new SearchService(this.db, getProjectIds, getTaskPrefix)
     this.views = new SavedViewsService(this.db, getProjectIds)
     this.pins = new PinService(this.db, getProjectIds, (projectId) => this.changed(projectId))
     this.costs = new CostService(this.db, getProjectIds, (projectId) => this.changed(projectId))
@@ -1156,7 +1163,13 @@ export class PlanningService {
     actor: PlanningActor,
     origin: PlanningWorkItemOrigin = 'human',
     /** The import this task comes in with (P6.1). */
-    importBatchId: string | null = null
+    importBatchId: string | null = null,
+    /**
+     * The number a project file gave the task (N9.8a), kept when the project
+     * has no task with it yet. Every other surface leaves it out and gets the
+     * project's next number.
+     */
+    options: { number?: number | null } = {}
   ): PlanningWorkItem {
     this.requireProject(projectId)
     const who = this.activity.requireActor(actor)
@@ -1238,6 +1251,9 @@ export class PlanningService {
     const insert = this.db.transaction(() => {
       // A new task goes to the end: the order is the person's, not the clock's.
       item.orderKey = this.order.nextKey(projectId)
+      // Its number (N9.8a) is given here, in the same transaction, and only here.
+      item.number = this.takeTaskNumber(projectId, options.number)
+      item.key = taskKey(this.getTaskPrefix(projectId), item.number)
       this.db
         .prepare(
           `INSERT INTO planning_work_items
@@ -1246,8 +1262,8 @@ export class PlanningService {
              linked_harness_task_id, auto_queue, rating, rating_note,
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
-             import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first, number)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1286,7 +1302,8 @@ export class PlanningService {
           item.showFrom ?? null,
           item.someday ? 1 : 0,
           item.typeId ?? null,
-          item.planFirst ?? 'default'
+          item.planFirst ?? 'default',
+          item.number
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(projectId, item.id, fieldValues)
@@ -3264,6 +3281,60 @@ export class PlanningService {
     return this.toMilestone(row)
   }
 
+  /**
+   * The project's next task number (N9.8a), taken: the counter moves on and
+   * never goes back, so a number is never reused, even after a task is
+   * deleted for good. `wanted` (a project file's number) is kept when no task
+   * of the project has it; the counter then continues after it.
+   */
+  private takeTaskNumber(projectId: string, wanted?: number | null): number {
+    this.db
+      .prepare(
+        `INSERT INTO project_task_counters (project_id, next_number)
+         VALUES (?, COALESCE((SELECT MAX(number) FROM planning_work_items WHERE project_id = ?), 0) + 1)
+         ON CONFLICT (project_id) DO NOTHING`
+      )
+      .run(projectId, projectId)
+    const { next_number: next } = this.db
+      .prepare('SELECT next_number FROM project_task_counters WHERE project_id = ?')
+      .get(projectId) as { next_number: number }
+    const keep =
+      typeof wanted === 'number' &&
+      Number.isSafeInteger(wanted) &&
+      wanted >= 1 &&
+      !this.db
+        .prepare('SELECT 1 FROM planning_work_items WHERE project_id = ? AND number = ?')
+        .get(projectId, wanted)
+    const number = keep ? wanted : next
+    this.db
+      .prepare('UPDATE project_task_counters SET next_number = ? WHERE project_id = ?')
+      .run(Math.max(next, number + 1), projectId)
+    return number
+  }
+
+  /** The project's next task number (N9.8a), without taking it. */
+  nextTaskNumber(projectId: string): number {
+    const row = this.db
+      .prepare('SELECT next_number FROM project_task_counters WHERE project_id = ?')
+      .get(projectId) as { next_number: number } | undefined
+    const max = this.db
+      .prepare('SELECT MAX(number) AS max FROM planning_work_items WHERE project_id = ?')
+      .get(projectId) as { max: number | null }
+    return Math.max(row?.next_number ?? 1, (max.max ?? 0) + 1)
+  }
+
+  /**
+   * The task with this number in the project (N9.8a), in the bin or not, or
+   * null. An ID is looked up here; the task's id stays its key everywhere.
+   */
+  findWorkItemByNumber(projectId: string, number: number): PlanningWorkItem | null {
+    if (!Number.isSafeInteger(number) || number < 1) return null
+    const row = this.db
+      .prepare('SELECT id FROM planning_work_items WHERE project_id = ? AND number = ?')
+      .get(projectId, number) as { id: string } | undefined
+    return row ? this.requireWorkItem(row.id) : null
+  }
+
   private requireWorkItem(id: string): PlanningWorkItem {
     const row = this.db.prepare('SELECT * FROM planning_work_items WHERE id = ?').get(id) as
       WorkItemRow | undefined
@@ -3605,6 +3676,8 @@ export class PlanningService {
       linkedHarnessTaskId: row.linked_harness_task_id,
       autoQueue: Boolean(row.auto_queue),
       planFirst: row.plan_first ?? 'default',
+      number: row.number ?? null,
+      key: taskKey(this.getTaskPrefix(row.project_id), row.number),
       parentWorkItemId: row.parent_work_item_id,
       taskCode: row.task_code,
       phaseCode: row.phase_code,

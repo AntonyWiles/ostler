@@ -46,6 +46,7 @@ import { cardDue } from '../card-due'
 import { CustomFieldInput } from '../CustomFieldInput'
 import type { ListColumnId, ListColumnKey } from './list-settings'
 import { t } from '@shared/i18n'
+import { taskKey } from '@shared/task-key'
 import { TaskTypeIconFor } from '../../../task-types/TaskTypeIcon'
 
 /** The most an estimate may be. */
@@ -63,6 +64,8 @@ export interface ListCellContext {
   ws: PlanningWorkspace
   people: PeopleState
   estimateUnit: EstimateUnit
+  /** The project's task prefix (N9.8a), for the ID column. */
+  taskPrefix?: string | null
   editing: ListEditing | null
   setEditing: (editing: ListEditing | null) => void
   /** After an edit ends, focus goes back to its cell. */
@@ -467,6 +470,16 @@ export function listColumns(
   }
 
   return {
+    key: {
+      id: 'key',
+      header: t('views:listCells.key'),
+      width: 90,
+      ...sortBy('key'),
+      cell: (row) => {
+        const id = taskKey(context.taskPrefix, row.item.number)
+        return id ? <span className="list-cell__key tabular-nums">{id}</span> : null
+      }
+    },
     title: {
       id: 'title',
       header: t('views:listCells.title'),

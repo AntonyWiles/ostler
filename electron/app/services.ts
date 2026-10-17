@@ -1323,7 +1323,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   planningService = new PlanningService(
     databasePath,
     () => configStore.getProjects().map((project) => project.id),
-    () => configStore.get().notifications
+    () => configStore.get().notifications,
+    (projectId) =>
+      configStore.getProjects().find((project) => project.id === projectId)?.taskPrefix ?? null
   )
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
   planningService.setChangedListener(() => notifyHomeChanged())
@@ -1977,6 +1979,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   automationHttpServer.projectStage = {
     // The same save as the board and Project settings (N5.3).
     update: (projectId, stage) => configStore.updateProject(projectId, { stage }).stage ?? stage
+  }
+  automationHttpServer.taskPrefix = {
+    // The same save as Project settings (N9.8a): `configStore.updateProject` checks it.
+    update: (projectId, taskPrefix) =>
+      configStore.updateProject(projectId, { taskPrefix }).taskPrefix ?? taskPrefix
   }
   automationHttpServer.updateReminder = {
     // The same save as Project settings (N5.5): main works out `since`.

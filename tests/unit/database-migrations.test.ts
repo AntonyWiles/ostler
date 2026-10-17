@@ -64,6 +64,7 @@ const EXPECTED_TABLES = [
   'planning_wip_limits',
   'planning_work_items',
   'project_budgets',
+  'project_task_counters',
   'reminders',
   'saved_views',
   'search_index',

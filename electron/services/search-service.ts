@@ -11,6 +11,7 @@ import { LibraryRepository } from './database/library-repository'
 import { ItemLinkIndex } from './item-link-index'
 import { ftsMatchExpression, searchTerms } from './database/search-terms'
 import { t } from '@shared/i18n'
+import { parseTaskKey, taskKey } from '@shared/task-key'
 
 /** The planning records `search_index` holds. */
 export type IndexedEntityType = Exclude<SearchEntityType, 'library'>
@@ -75,7 +76,9 @@ export class SearchService {
 
   constructor(
     private readonly db: Database.Database,
-    private readonly getProjectIds: () => string[]
+    private readonly getProjectIds: () => string[],
+    /** A project's task prefix (N9.8a): a typed ID finds its task first. */
+    private readonly getTaskPrefix: (projectId: string) => string | null = () => null
   ) {
     this.ftsAvailable = Boolean(
       db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_index'").get()
@@ -289,6 +292,10 @@ export class SearchService {
 
     try {
       const results: SearchResult[] = []
+      // A task's ID (N9.8a), "SHOP-12", "shop-12" or "shop 12": that task first.
+      const byKey = types.includes('task')
+        ? this.taskByKey(query, projectIds, includeArchived)
+        : null
       if (withContacts) results.push(...this.searchContacts(terms, limit))
       if (planningTypes.length > 0)
         results.push(
@@ -316,7 +323,10 @@ export class SearchService {
           })
         }
       }
-      return results.sort((a, b) => a.score - b.score).slice(0, limit)
+      const sorted = results
+        .filter((result) => !(byKey && result.type === 'task' && result.id === byKey.id))
+        .sort((a, b) => a.score - b.score)
+      return this.withTaskKeys([...(byKey ? [byKey] : []), ...sorted].slice(0, limit))
     } catch (error) {
       console.error('Search failed:', error)
       throw new Error(t('errors:searchService.searchCouldntReadTry'))
@@ -433,6 +443,59 @@ export class SearchService {
         ...(owner?.resolution ? { resolution: owner.resolution } : {}),
         score: row.score
       }
+    })
+  }
+
+  /**
+   * The task whose ID (N9.8a) is the whole query, in one of `projectIds`, as
+   * a result that sorts before every other; null when the query is not an
+   * ID, or no task visible here has it.
+   */
+  private taskByKey(
+    query: string,
+    projectIds: string[],
+    includeArchived: boolean
+  ): SearchResult | null {
+    const parsed = parseTaskKey(query)
+    if (!parsed) return null
+    const projectId = projectIds.find((id) => this.getTaskPrefix(id) === parsed.prefix)
+    if (!projectId) return null
+    const row = this.db
+      .prepare(
+        `SELECT id, title, resolution, archived_at, deleted_at FROM planning_work_items
+         WHERE project_id = ? AND number = ?`
+      )
+      .get(projectId, parsed.number) as
+      | {
+          id: string
+          title: string
+          resolution: PlanningResolution | null
+          archived_at: number | null
+          deleted_at: number | null
+        }
+      | undefined
+    if (!row) return null
+    if (!includeArchived && (row.archived_at !== null || row.deleted_at !== null)) return null
+    return {
+      type: 'task',
+      id: row.id,
+      projectId,
+      title: row.title,
+      snippet: [],
+      workItemId: row.id,
+      ...(row.resolution ? { resolution: row.resolution } : {}),
+      score: Number.NEGATIVE_INFINITY
+    }
+  }
+
+  /** Each task result with its ID (N9.8a), so a list of results can show it. */
+  private withTaskKeys(results: SearchResult[]): SearchResult[] {
+    const read = this.db.prepare('SELECT number FROM planning_work_items WHERE id = ?')
+    return results.map((result) => {
+      if (result.type !== 'task') return result
+      const row = read.get(result.id) as { number: number | null } | undefined
+      const key = taskKey(this.getTaskPrefix(result.projectId), row?.number)
+      return key ? { ...result, key } : result
     })
   }
 

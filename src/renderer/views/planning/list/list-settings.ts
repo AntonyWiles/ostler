@@ -20,7 +20,7 @@ import type { SortKey } from '../../../ui'
 
 export { LIST_COLUMN_IDS, type ListColumnId, type ListColumnKey } from '@shared/planning/list'
 
-const DEFAULT_VISIBLE: readonly ListColumnId[] = ['title', 'status', 'assignee', 'due']
+const DEFAULT_VISIBLE: readonly ListColumnId[] = ['key', 'title', 'status', 'assignee', 'due']
 
 export interface ListColumnSetting {
   /** A built-in column, or a custom field's (`field:<id>`, R2.2). */
@@ -109,7 +109,12 @@ export function normalizeListSettings(value: unknown): ListViewSettings {
         : null
     columns.push({ id: column.id, visible: column.id === 'title' || !!column.visible, width })
   }
-  for (const column of fallback.columns) if (!seen.has(column.id)) columns.push(column)
+  for (const column of fallback.columns) {
+    if (seen.has(column.id)) continue
+    // The ID column (N9.8a) joins a List saved before it at the start, where it belongs.
+    if (column.id === 'key') columns.unshift(column)
+    else columns.push(column)
+  }
   const sort = (Array.isArray(raw.sort) ? raw.sort : []).filter(
     (key): key is SortKey =>
       !!key &&

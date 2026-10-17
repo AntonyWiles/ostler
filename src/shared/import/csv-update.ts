@@ -85,6 +85,7 @@ export interface CsvUpdateAnalysis {
 /** Columns the sheet shows but a person cannot change from it. */
 const READ_ONLY: ReadonlySet<string> = new Set([
   'id',
+  'key',
   'comments',
   'updated',
   'created',

@@ -85,6 +85,13 @@ export interface WatchedProject {
    * with this project and do not travel with the project file.
    */
   agentLessons?: ProjectLesson[]
+  /**
+   * The prefix of the project's task IDs (N9.8a, N66): two to five capital
+   * letters, unique among projects, so its tasks read as SHOP-12. Config
+   * migration 33 writes one from each project's name; changed through
+   * `ConfigStore.updateProject`, which checks it with `parseTaskPrefix`.
+   */
+  taskPrefix?: string
 }
 
 /** One lesson (N9.6a): at most 500 characters, at most 100 per project. */

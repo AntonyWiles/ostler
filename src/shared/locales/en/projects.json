@@ -893,5 +893,18 @@
     "hint": "Runs in a task's copy when you click Try it in Review changes. For example npm run dev, npm run preview or npm test.",
     "save": "Save",
     "fromAgent": "Suggested by the agent. Save it to use it."
+  },
+  "taskPrefix": {
+    "title": "Task IDs",
+    "description": "Each task has a short ID made of this prefix and a number that is never reused, to say aloud, search for or write in a commit message.",
+    "current": "Prefix {{prefix}}: tasks read as {{example}}",
+    "none": "No prefix yet",
+    "change": "Change prefix",
+    "label": "Prefix",
+    "hint": "Two to five letters, A to Z.",
+    "warning": "Every task’s ID changes at once. Old IDs in commits and notes will no longer match.",
+    "save": "Save prefix",
+    "cancel": "Cancel",
+    "invalid": "A prefix is two to five letters, A to Z."
   }
 }

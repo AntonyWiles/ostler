@@ -73,6 +73,7 @@ import { groupProjectsByArea } from '@shared/project-areas'
 import { isProjectIcon } from '@shared/project-icons'
 import { PROJECT_ICON_GLYPHS } from './project-icon-glyphs'
 import { keywordList, t } from '@shared/i18n'
+import { parseTaskKey } from '@shared/task-key'
 
 interface Command {
   id: string
@@ -95,6 +96,15 @@ interface Command {
 
 /** How long typing settles before the content search runs. */
 const SEARCH_DELAY_MS = 120
+
+/** The id of the task result whose ID (N9.8a) is the one typed, or null. */
+function keyResultId(
+  results: SearchResult[],
+  typed: { prefix: string; number: number }
+): string | null {
+  const key = `${typed.prefix}-${typed.number}`
+  return results.find((result) => result.type === 'task' && result.key === key)?.id ?? null
+}
 /** Content results the palette shows; "See all results" has the rest. */
 const CONTENT_LIMIT = 15
 
@@ -652,7 +662,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
             ? t('navigation:commandPalette.comment', { resultTitle: result.title })
             : result.title,
         icon: kind.icon,
-        hint: project?.name,
+        // A task's ID (N9.8a) beside its project's name.
+        hint: [result.key, project?.name].filter(Boolean).join(' · ') || undefined,
         snippet: result.snippet,
         run: () => {
           navigate(searchResultPath(result))
@@ -814,8 +825,29 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         .toLowerCase()
         .includes(needle)
     )
+    // A typed task ID (N9.8a) puts its task first, so Enter opens it.
+    const typedKey = parseTaskKey(trimmed)
+    const keyHit = typedKey
+      ? contentCommands.find(
+          (command) =>
+            command.id === `found:task:${keyResultId(found.results, typedKey)}` &&
+            found.query === trimmed
+        )
+      : undefined
+    if (keyHit)
+      return [keyHit, ...matches.slice(0, 25), ...contentCommands.filter((c) => c !== keyHit)]
     return [...matches.slice(0, 25), ...contentCommands]
-  }, [commands, contentCommands, query, mode, timerCommands, templateCommands, pinPickCommands])
+  }, [
+    trimmed,
+    found,
+    commands,
+    contentCommands,
+    query,
+    mode,
+    timerCommands,
+    templateCommands,
+    pinPickCommands
+  ])
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest' })

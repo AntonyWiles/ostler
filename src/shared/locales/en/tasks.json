@@ -1324,7 +1324,8 @@
     "noMilestone": "No milestone",
     "you": "{{personName}} (you)",
     "unassigned": "Unassigned",
-    "noLabel": "No label"
+    "noLabel": "No label",
+    "key": "ID"
   },
   "queue": {
     "preparingQueue": "Preparing queue",
@@ -2133,5 +2134,13 @@
     "couldNotAdd": "Couldn’t add the contact",
     "couldNotCreate": "Couldn’t make the contact",
     "couldNotRemove": "Couldn’t remove the contact"
+  },
+  "taskId": {
+    "nameWithId": "{{title}}, {{id}}",
+    "nameWithId_comment": "A task card's accessible name: its title, then its ID, such as “Fix the login, SHOP-12”.",
+    "copyId": "Copy ID",
+    "copyBranchName": "Copy branch name",
+    "copied": "Copied {{text}}",
+    "copyFailed": "Couldn’t copy"
   }
 }

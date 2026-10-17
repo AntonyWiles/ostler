@@ -50,7 +50,8 @@ export type TaskCsvColumn =
 export const TASK_CSV_COLUMNS: readonly TaskCsvColumn[] = [
   'title',
   'description',
-  ...LIST_COLUMN_IDS.filter((id) => id !== 'title')
+  // The task's ID (N9.8a) leads "Export all tasks" instead (`allTaskCsvColumns`).
+  ...LIST_COLUMN_IDS.filter((id) => id !== 'title' && id !== 'key')
 ]
 
 export const TASK_CSV_LABELS: Record<ListColumnId | 'description', string> = {
@@ -61,6 +62,7 @@ export const TASK_CSV_LABELS: Record<ListColumnId | 'description', string> = {
 export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
   return (
     (TASK_CSV_COLUMNS as readonly unknown[]).includes(value) ||
+    value === 'key' ||
     value === 'timeLogged' ||
     value === 'iteration' ||
     value === 'type' ||
@@ -81,7 +83,8 @@ export function allTaskCsvColumns(
   fields: readonly PlanningFieldDefinition[],
   { iterations = false, types = false }: { iterations?: boolean; types?: boolean } = {}
 ): TaskCsvColumn[] {
-  const columns: TaskCsvColumn[] = [...TASK_CSV_COLUMNS]
+  // The task's ID (N9.8a) first; the database id stays Edit in Excel's own column.
+  const columns: TaskCsvColumn[] = ['key', ...TASK_CSV_COLUMNS]
   if (iterations) columns.splice(columns.indexOf('milestone') + 1, 0, 'iteration')
   if (types) columns.splice(columns.indexOf('priority') + 1, 0, 'type')
   return [...columns, 'showFrom', 'someday', ...fields.map((field) => fieldColumnId(field.id))]
@@ -100,6 +103,8 @@ export function taskCsvHeader(
   if (column === 'showFrom') return 'Show from'
   if (column === 'someday') return 'Someday'
   if (column === 'id') return 'ID'
+  // "Task ID" (N9.8a), so it never reads as Edit in Excel's ID, which Bring changes back matches.
+  if (column === 'key') return 'Task ID'
   if (column === 'estimate') return `${TASK_CSV_LABELS.estimate} (${context.estimateUnit})`
   return TASK_CSV_LABELS[column as ListColumnId | 'description']
 }
@@ -148,6 +153,7 @@ export function taskCellText(
   if (column === 'showFrom') return task.showFrom ?? ''
   if (column === 'someday') return task.someday ? 'Yes' : ''
   if (column === 'id') return task.id
+  if (column === 'key') return task.key ?? ''
   if (column === 'timeLogged') {
     const seconds = context.timeLogged?.(task.id) ?? 0
     return seconds > 0 ? csvHours(seconds) : ''
