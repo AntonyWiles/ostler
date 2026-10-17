@@ -18,6 +18,7 @@ import { RunPlaybookDialog } from '@renderer/task-templates/RunPlaybookDialog'
 import { CommandPalette } from '@renderer/components/CommandPalette'
 import { AgentsTab } from '@renderer/views/workspace/AgentsTab'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
+import type { ViewContext } from '@renderer/navigation/registry'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { installNexusApi } from '../fixtures/nexus-api'
 import { makeWorkItem } from '../fixtures/planning-records'
@@ -97,7 +98,7 @@ const agentSettings = {
 function wrap(element: React.ReactNode, agents = true) {
   return render(
     <MemoryRouter>
-      <StaticFeaturesProvider value={{ agents, ai: false, loaded: true }}>
+      <StaticFeaturesProvider value={{ agents, ai: false }}>
         <ToastProvider>
           <ConfirmProvider>{element}</ConfirmProvider>
         </ToastProvider>
@@ -259,7 +260,7 @@ describe('Run playbook', () => {
     })
     return render(
       <MemoryRouter initialEntries={['/projects/p1']}>
-        <StaticFeaturesProvider value={{ agents, ai: false, loaded: true }}>
+        <StaticFeaturesProvider value={{ agents, ai: false }}>
           <Routes>
             <Route
               path="*"
@@ -299,14 +300,17 @@ describe('Run playbook', () => {
   })
 
   it('opens from the Agents tab', async () => {
-    const base = await renderPlanningWorkspace({
-      api: {
-        getHarnessRunHistory: async () => ({ ok: true, value: [] }) as never
-      }
-    })
+    const base = await renderPlanningWorkspace()
     const setRunPlaybookOpen = vi.fn()
     const ws = withWorkspace(base, { setRunPlaybookOpen })
-    wrap(<AgentsTab project={withFolder} ws={ws} />)
+    wrap(
+      <AgentsTab
+        project={withFolder}
+        ws={ws}
+        features={{} as ViewContext}
+        suggestTasks={{ busy: false, start: () => {} }}
+      />
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Run playbook…' }))
     expect(setRunPlaybookOpen).toHaveBeenCalledWith(true)
   })
