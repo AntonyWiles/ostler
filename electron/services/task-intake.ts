@@ -32,6 +32,11 @@ export function queueWorkItemForHarness(
     attachments?: WorkItemAttachment[]
     /** The model and effort for this run (D42), already validated; left out, the default. */
     runChoice?: AgentRunChoice
+    /**
+     * Run playbook (N9.6b): the playbook the task came from, and its extra
+     * instructions, added to the task's details under "Playbook instructions".
+     */
+    playbook?: QueuedPlaybook
   } = {}
 ): { workItem: PlanningWorkItem; task: HarnessTask } {
   const sourceItem = planning.getWorkItem(workItemId)
@@ -63,18 +68,30 @@ export function queueWorkItemForHarness(
         formatPlanningTaskDetails(
           workItem,
           options.attachments,
-          planning.taskTypes.nameOf(workItem.typeId)
+          planning.taskTypes.nameOf(workItem.typeId),
+          options.playbook?.instructions
         ),
         taskId,
         workItem.priority,
         workItem.id,
         workItem.autoQueue
       )
-  const planned = applyTaskPlanFirst(harness, project, workItem, task)
-  if (options.runChoice) {
-    return { workItem, task: harness.setTaskRunModel(project, planned.id, options.runChoice) }
-  }
-  return { workItem, task: planned }
+  let queued = applyTaskPlanFirst(harness, project, workItem, task)
+  if (options.runChoice) queued = harness.setTaskRunModel(project, queued.id, options.runChoice)
+  if (options.playbook)
+    queued = harness.setTaskPlaybook(project, queued.id, {
+      templateId: options.playbook.templateId,
+      name: options.playbook.name
+    })
+  return { workItem, task: queued }
+}
+
+/** The playbook a task is queued from (N9.6b). */
+export interface QueuedPlaybook {
+  templateId: string
+  name: string
+  /** The person's words about this task; empty for none. */
+  instructions: string
 }
 
 /**
@@ -142,12 +159,17 @@ export function formatPlanningTaskDetails(
   item: PlanningWorkItem,
   attachments: WorkItemAttachment[] = [],
   /** The task's type name (N2.7a), the same for embedded and external agents. */
-  typeName: string | null = null
+  typeName: string | null = null,
+  /** Run playbook's extra instructions (N9.6b): the person's words about this task. */
+  playbookInstructions = ''
 ): string {
   const sections = [item.description]
   sections.push(doneWhenSection(item.acceptanceCriteria))
   if (typeName) sections.push(`Type: ${typeName}`)
   if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
+  if (playbookInstructions.trim())
+    sections.push(`Playbook instructions:
+${playbookInstructions.trim()}`)
   if (attachments.length > 0) {
     const lines = attachments.map(({ item: attached }) => {
       const summary = attached.summary.replace(/\s+/g, ' ').trim()

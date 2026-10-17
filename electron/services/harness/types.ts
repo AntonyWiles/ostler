@@ -8,6 +8,7 @@ import type {
   HarnessQuestion,
   HarnessReport,
   HarnessReviewOf,
+  HarnessTaskPlaybook,
   HarnessSession,
   HarnessTaskCopy,
   HarnessTaskRejection,
@@ -53,6 +54,8 @@ export interface StoredTask {
   planFirst?: boolean
   /** A review run's task (N9.5a), set only by `startReview` (`reviews.ts`). */
   reviewOf?: HarnessReviewOf
+  /** Run playbook (N9.6b), set only through `setTaskPlaybook` (`task-queue.ts`). */
+  playbook?: HarnessTaskPlaybook
 }
 
 export interface StoredHarnessState {

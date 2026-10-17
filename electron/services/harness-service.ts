@@ -19,6 +19,7 @@ import type {
   HarnessSession,
   HarnessSessionDiff,
   HarnessTask,
+  HarnessTaskPlaybook,
   HarnessTaskRejection,
   HarnessTaskReport,
   PlanningPriority,
@@ -974,6 +975,15 @@ export class HarnessService {
   /** Human queue action: the model and effort for a queued task's run (D42), already validated. */
   setTaskRunModel(project: WatchedProject, taskId: string, choice: AgentRunChoice): HarnessTask {
     return taskQueue.setTaskRunModel(this.ctx, project, taskId, choice)
+  }
+
+  /** Run playbook (N9.6b): the playbook a queued task came from. */
+  setTaskPlaybook(
+    project: WatchedProject,
+    taskId: string,
+    playbook: HarnessTaskPlaybook
+  ): HarnessTask {
+    return taskQueue.setTaskPlaybook(this.ctx, project, taskId, playbook)
   }
 
   setTaskHold(project: WatchedProject, taskId: string, hold: boolean): HarnessTask {

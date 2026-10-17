@@ -17,6 +17,7 @@ import type {
 } from '@shared/nexus-api'
 import { MAX_TASK_TEMPLATES } from '@shared/nexus-api'
 import {
+  parseTaskTemplateAgent,
   parseTaskTemplateBody,
   parseTaskTemplateName,
   sameTemplateName,
@@ -33,6 +34,7 @@ interface TemplateRow {
   project_id: string | null
   name: string
   body: string
+  playbook: number
   created_at: number
   updated_at: number
 }
@@ -130,10 +132,17 @@ export class TaskTemplates {
     const name = parseTaskTemplateName(input?.name)
     const projectId = this.scope(input?.projectId)
     const body = parseTaskTemplateBody(input?.body)
+    const playbook = playbookFlag(input?.playbook)
     const clash = this.inScope(projectId).find((other) => sameTemplateName(other.name, name))
     if (clash) {
       if (input.replace !== true) throw new Refusal(t('errors:taskTemplates.nameTaken', { name }))
-      const replaced: TaskTemplate = { ...clash, name, body, updatedAt: now }
+      const replaced: TaskTemplate = {
+        ...clash,
+        name,
+        body,
+        playbook: playbook ?? clash.playbook,
+        updatedAt: now
+      }
       this.write(replaced)
       return replaced
     }
@@ -144,6 +153,7 @@ export class TaskTemplates {
       projectId,
       name,
       body,
+      playbook: playbook ?? false,
       createdAt: now,
       updatedAt: now
     }
@@ -151,7 +161,10 @@ export class TaskTemplates {
     return template
   }
 
-  /** "Save as task template…": the task and its subtasks as a template. */
+  /**
+   * "Save as task template…": the task and its subtasks as a template. With
+   * an agent part, "Save as playbook…" (N9.6b): saved as a playbook.
+   */
   saveFromWorkItem(
     workItemId: string,
     input: SaveTaskTemplateFromWorkItemInput,
@@ -173,11 +186,13 @@ export class TaskTemplates {
       today,
       dateFieldIds
     })
+    const agent = input.agent === undefined ? undefined : parseTaskTemplateAgent(input.agent)
     return this.save(
       {
         name: input.name === undefined || input.name === '' ? item.title : input.name,
         projectId: input.scope === 'every' ? null : item.projectId,
-        body,
+        body: agent ? { ...body, agent } : body,
+        ...(agent ? { playbook: true } : {}),
         replace: input.replace
       },
       now
@@ -193,6 +208,7 @@ export class TaskTemplates {
       name: input.name === undefined ? current.name : parseTaskTemplateName(input.name),
       projectId: input.projectId === undefined ? current.projectId : this.scope(input.projectId),
       body: input.body === undefined ? current.body : parseTaskTemplateBody(input.body),
+      playbook: playbookFlag(input.playbook) ?? current.playbook,
       updatedAt: now
     }
     const clash = this.inScope(next.projectId).find(
@@ -238,6 +254,7 @@ export class TaskTemplates {
       projectId,
       name,
       body: parseTaskTemplateBody(saved.body),
+      playbook: saved.playbook === true,
       createdAt: typeof saved.createdAt === 'number' ? saved.createdAt : Date.now(),
       updatedAt: Date.now()
     }
@@ -375,14 +392,16 @@ export class TaskTemplates {
   private insert(template: TaskTemplate): void {
     this.db
       .prepare(
-        `INSERT INTO planning_task_templates (id, project_id, name, body, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO planning_task_templates
+           (id, project_id, name, body, playbook, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         template.id,
         template.projectId,
         template.name,
         JSON.stringify(template.body),
+        template.playbook ? 1 : 0,
         template.createdAt,
         template.updatedAt
       )
@@ -391,13 +410,15 @@ export class TaskTemplates {
   private write(template: TaskTemplate): void {
     this.db
       .prepare(
-        `UPDATE planning_task_templates SET project_id = ?, name = ?, body = ?, updated_at = ?
+        `UPDATE planning_task_templates
+         SET project_id = ?, name = ?, body = ?, playbook = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
         template.projectId,
         template.name,
         JSON.stringify(template.body),
+        template.playbook ? 1 : 0,
         template.updatedAt,
         template.id
       )
@@ -410,7 +431,15 @@ function toTemplate(row: TemplateRow): TaskTemplate {
     projectId: row.project_id,
     name: row.name,
     body: parseTaskTemplateBody(JSON.parse(row.body)),
+    playbook: row.playbook === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
+}
+
+/** Whether to make a template a playbook (N9.6b); undefined leaves it as it is. */
+function playbookFlag(value: unknown): boolean | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'boolean') throw new Refusal(t('errors:taskTemplates.playbookInvalid'))
+  return value
 }

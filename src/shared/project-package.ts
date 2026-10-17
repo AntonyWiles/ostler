@@ -681,6 +681,8 @@ export interface PackageTaskTemplate {
    * item details carry only dates. Left out when none.
    */
   checklistAssigneeRefs?: Record<string, string>
+  /** A playbook (N9.6b); its agent part is in the body. Left out for an ordinary template. */
+  playbook?: true
 }
 
 /** A project's columns in the file (R2.4, D34): names by status id, and hidden statuses. */
@@ -2387,7 +2389,18 @@ function parseLinkIds(
  */
 function parseTaskTemplate(value: unknown, path: string): PackageTaskTemplate {
   const input = record(value, path)
-  fields(input, path, ['name', 'body'], ['assigneeRef', 'fieldValues', 'checklistAssigneeRefs'])
+  fields(
+    input,
+    path,
+    ['name', 'body'],
+    ['assigneeRef', 'fieldValues', 'checklistAssigneeRefs', 'playbook']
+  )
+  if (
+    input.playbook !== undefined &&
+    input.playbook !== null &&
+    typeof input.playbook !== 'boolean'
+  )
+    fail(t('data:projectPackage.taskTemplatePlaybookInvalid', { path }))
   let name: string
   let body: TaskTemplateBody
   try {
@@ -2412,6 +2425,7 @@ function parseTaskTemplate(value: unknown, path: string): PackageTaskTemplate {
   return {
     name,
     body,
+    ...(input.playbook === true ? { playbook: true as const } : {}),
     ...(checklistAssigneeRefs ? { checklistAssigneeRefs } : {}),
     assigneeRef: optionalRef(input.assigneeRef, `${path}.assigneeRef`),
     ...(input.fieldValues === undefined || input.fieldValues === null

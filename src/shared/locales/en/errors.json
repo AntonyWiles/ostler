@@ -676,7 +676,14 @@
     "tooManyTemplates": "There can be at most {{max}} task templates here. Delete one first.",
     "otherProject": "That task template belongs to another project.",
     "scopeInvalid": "Choose \"project\" or \"every\" for where the template can be used.",
-    "alreadyRestored": "That task template is already back."
+    "alreadyRestored": "That task template is already back.",
+    "agentInvalid": "A playbook's agent part must be an object with a model, an effort, a plan first choice and instructions.",
+    "agentEffortInvalid": "The effort must be one of the effort levels, or empty for the default.",
+    "agentPlanFirstInvalid": "Plan first must be \"default\", \"yes\" or \"no\".",
+    "notPlaybook": "That task template is not a playbook.",
+    "playbookInvalid": "playbook must be true or false.",
+    "agentsOff": "Agents are off. Turn on agents in Settings to run a playbook.",
+    "runTitleInvalid": "The task's title must be text of at most 200 characters."
   },
   "planningRules": {
     "notFound": "Rule not found.",

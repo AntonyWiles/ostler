@@ -383,6 +383,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_TASK_TEMPLATE, deletion),
   useTaskTemplate: (projectId, templateId, overrides) =>
     ipcRenderer.invoke(IPC_CHANNELS.USE_TASK_TEMPLATE, projectId, templateId, overrides),
+  runPlaybook: (projectId, templateId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RUN_PLAYBOOK, projectId, templateId, input),
   getPlanningWorkItems: (projectId, scope) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId, scope),
   getWorkItemCommits: (projectId, workItemId) =>

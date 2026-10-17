@@ -12,6 +12,8 @@ import type {
   TaskTemplateDeletion,
   TaskTemplateOverrides,
   TaskTemplateUse,
+  PlaybookRun,
+  RunPlaybookInput,
   UpdateTaskTemplateInput
 } from './task-template-types'
 import type {
@@ -593,6 +595,7 @@ export const IPC_CHANNELS = {
   DELETE_TASK_TEMPLATE: 'nexus:delete-task-template',
   RESTORE_TASK_TEMPLATE: 'nexus:restore-task-template',
   USE_TASK_TEMPLATE: 'nexus:use-task-template',
+  RUN_PLAYBOOK: 'nexus:run-playbook',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
   GET_WORK_ITEM_COMMITS: 'nexus:get-work-item-commits',
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
@@ -1610,6 +1613,15 @@ export interface NexusAPI {
     templateId: string,
     overrides?: TaskTemplateOverrides
   ): Promise<Result<TaskTemplateUse>>
+  /**
+   * Run playbook (N9.6b): makes the task from a playbook and queues it for
+   * agents in one step; `input` may change the title and the agent part.
+   */
+  runPlaybook(
+    projectId: string,
+    templateId: string,
+    input?: RunPlaybookInput
+  ): Promise<Result<PlaybookRun>>
   /**
    * The Board's tasks by default: live and not in To triage. Pass 'triage'
    * for To triage, 'archived' or 'deleted' for the archive and recycle bin.

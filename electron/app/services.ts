@@ -859,6 +859,7 @@ function registerHandlers(): void {
     planningService,
     getProject,
     queueWorkItemForHarness,
+    agentAttachmentsFor,
     notifyHarnessState,
     notifyPlanningChanged: (project) =>
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {

@@ -145,6 +145,7 @@ import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { criticalPath } from '@shared/planning/critical-path'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
+import { checkTemplateBodyAgent, runPlaybook, validatePlaybookAgent } from './playbooks'
 import { validateAgentRunChoice, validateRunAgainChoice } from './agent-run-model'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
@@ -1043,17 +1044,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/task-templates',
     description:
-      'List the task templates this project can use (N16): its own and those for every project, by name. A task template is one task, with its subtasks one level deep, saved to make again. Its body holds title, description, checklist (list of text), checklistDetails (items’ due dates and people: [{ text, dueDate, assigneeId }], the date relative like dueDate), labels, priority, estimate, assigneeId (a person id), fieldValues (custom field values by field id), startDate and dueDate (days after the day it is used: "+3d", "+2w", or null) and subtasks ([{ title, description, checklist }]). projectId is null for a template every project can use. Comments, activity, attachments, dependencies and agent links never travel.',
+      'List the task templates this project can use (N16): its own and those for every project, by name. A task template is one task, with its subtasks one level deep, saved to make again. Its body holds title, description, checklist (list of text), checklistDetails (items’ due dates and people: [{ text, dueDate, assigneeId }], the date relative like dueDate), labels, priority, estimate, assigneeId (a person id), fieldValues (custom field values by field id), startDate and dueDate (days after the day it is used: "+3d", "+2w", or null) and subtasks ([{ title, description, checklist }]). projectId is null for a template every project can use. Comments, activity, attachments, dependencies and agent links never travel. A playbook (N9.6b, playbook: true) is a template for agents: its body may also hold agent: { model (a model Settings offers for the provider in effect, or "" for the default), effort ("" for the default, or an effort level the model takes), planFirst ("default" | "yes" | "no"), instructions (Markdown, up to 4,000 characters, added to the queued task’s details under "Playbook instructions") }. Run one with POST /task-templates/:templateId/run.',
     response:
-      '{ ok: true, value: Array<{ id, projectId: string | null, name, body, createdAt, updatedAt }> }'
+      '{ ok: true, value: Array<{ id, projectId: string | null, name, body, playbook: boolean, createdAt, updatedAt }> }'
   },
   {
     method: 'POST',
     path: '/task-templates',
     description:
-      'Save a task template, from a body or from one of this project’s tasks (its subtasks come too). scope is "project" (this one, the default) or "every". A template of the same name in the same scope is refused unless replace is true, which replaces it and keeps its id. From a task, name defaults to its title, and keepDates (default false) keeps its start and due dates as days after today; a date already past counts as today.',
+      'Save a task template, from a body or from one of this project’s tasks (its subtasks come too). scope is "project" (this one, the default) or "every". A template of the same name in the same scope is refused unless replace is true, which replaces it and keeps its id. From a task, name defaults to its title, and keepDates (default false) keeps its start and due dates as days after today; a date already past counts as today. playbook: true saves a playbook; from a task, giving agent saves it as a playbook with that agent part (like "Save as playbook…"). A model the provider does not offer, or an effort the model does not take, is refused.',
     request:
-      'JSON body: { name: string (up to 80 characters), scope?: "project" | "every", body: TaskTemplateBody, replace?: boolean } or { fromWorkItemId: string, name?: string, scope?: "project" | "every", keepDates?: boolean, replace?: boolean }',
+      'JSON body: { name: string (up to 80 characters), scope?: "project" | "every", body: TaskTemplateBody (with an optional agent part), playbook?: boolean, replace?: boolean } or { fromWorkItemId: string, name?: string, scope?: "project" | "every", keepDates?: boolean, replace?: boolean, agent?: { model?, effort?, planFirst?, instructions? } }',
     response: '{ ok: true, value: TaskTemplate }',
     exampleBody: {
       name: 'Weekly invoice run',
@@ -1071,8 +1072,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/task-templates/:templateId',
     description:
-      'Rename a task template, change its scope ("project" moves it to this project, "every" makes it every project’s), or replace its body. A name already used in that scope is refused.',
-    request: 'JSON body with any of { name, scope: "project" | "every", body }.',
+      'Rename a task template, change its scope ("project" moves it to this project, "every" makes it every project’s), replace its body (its agent part included), or make it a playbook or stop it being one (playbook; the agent part stays in the body). A name already used in that scope is refused.',
+    request: 'JSON body with any of { name, scope: "project" | "every", body, playbook: boolean }.',
     response: '{ ok: true, value: TaskTemplate }',
     exampleBody: { name: 'Invoice run', scope: 'every' }
   },
@@ -1091,6 +1092,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       '{ ok: true, value: { workItem: PlanningWorkItem, subtasks: PlanningWorkItem[], dropped: { assignee: boolean, fieldCount: number } } }',
     exampleBody: { overrides: { targetDate: '2026-11-02' } }
+  },
+  {
+    method: 'POST',
+    path: '/task-templates/:templateId/run',
+    description:
+      'Run playbook (N9.6b), as the app’s Run playbook does: makes the task from a playbook with the same function as /use (status Ready, dates from today), then queues it for agents on the normal queue path, in one step. The run uses the playbook’s model and effort (built-in agent only), its plan-first choice is set on the task, and its instructions are added to the queued task’s details under "Playbook instructions". The task’s activity says it came from the playbook, and the queued task carries playbook: { templateId, name }. overrides may change title, model, effort, planFirst and instructions for this run; an overridden model or effort is checked as Settings checks it. A model of the playbook’s own that the provider no longer offers is not refused: the run uses the project’s default and modelNotOffered names it. Refused when agents are off, the project has no linked folder, or the template is not a playbook; nothing is made then.',
+    request:
+      'JSON body: { overrides?: { title?: string, model?: string, effort?: string, planFirst?: "default" | "yes" | "no", instructions?: string } }',
+    response:
+      '{ ok: true, value: { workItem: PlanningWorkItem, subtasks: PlanningWorkItem[], dropped: { assignee: boolean, fieldCount: number }, task: HarnessTask, modelNotOffered?: string } }',
+    exampleBody: { overrides: { title: 'Update the dependencies for November' } }
   },
   {
     method: 'POST',
@@ -4257,7 +4269,7 @@ export class AutomationHttpServer {
         } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (resource === 'task-templates' && parts.length <= 5) {
         // Task templates (N2.1): the same store and checks as the app.
-        value = this.handleTaskTemplates(req.method ?? 'GET', project, id, action, body)
+        value = await this.handleTaskTemplates(req.method ?? 'GET', project, id, action, body)
         if (value === undefined) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (resource === 'task-types' && parts.length <= 5) {
         // Task types (N2.7a): the same rules as the app, through planning.taskTypes.
@@ -4449,14 +4461,16 @@ export class AutomationHttpServer {
    * `planning.taskTemplates` as the app does. `scope` is "project" (this
    * one) or "every". Returns undefined for a route that does not exist.
    */
-  private handleTaskTemplates(
+  private async handleTaskTemplates(
     method: string,
     project: WatchedProject,
     id: string | undefined,
     action: string | undefined,
     body: Record<string, unknown>
-  ): unknown {
+  ): Promise<unknown> {
     const templates = this.planning!.taskTemplates
+    // A playbook's agent part (N9.6b): its model and effort checked as Settings checks them.
+    const agentScope = (projectId: string | null) => (projectId === null ? null : project)
     const scopeOf = (value: unknown): string | null | undefined => {
       if (value === undefined) return undefined
       if (value === 'project') return project.id
@@ -4472,17 +4486,26 @@ export class AutomationHttpServer {
           throw new Refusal('Planning work item belongs to another project')
         if (body.keepDates !== undefined && typeof body.keepDates !== 'boolean')
           throw new Refusal('keepDates must be true or false')
+        const every = scopeOf(body.scope) === null
+        if (body.agent !== undefined)
+          await validatePlaybookAgent(this.requireConfig(), every ? null : project, body.agent)
         return templates.saveFromWorkItem(body.fromWorkItemId, {
           name: typeof body.name === 'string' ? body.name : undefined,
-          scope: scopeOf(body.scope) === null ? 'every' : 'project',
+          scope: every ? 'every' : 'project',
           keepDates: body.keepDates === true,
-          replace
+          replace,
+          ...(body.agent !== undefined ? { agent: body.agent } : {})
         })
       }
+      // "every" is null, so a left-out scope (undefined) alone means this project.
+      const scoped = scopeOf(body.scope)
+      const projectId = scoped === undefined ? project.id : scoped
+      await checkTemplateBodyAgent(this.requireConfig(), agentScope(projectId), body.body)
       return templates.save({
         name: body.name as string,
-        projectId: scopeOf(body.scope) ?? project.id,
+        projectId,
         body: body.body,
+        ...(body.playbook !== undefined ? { playbook: body.playbook as boolean } : {}),
         replace
       })
     }
@@ -4493,14 +4516,35 @@ export class AutomationHttpServer {
         throw new Refusal('overrides must be an object')
       return templates.use(project.id, id, AUTOMATION_ACTOR, overrides as TaskTemplateOverrides)
     }
+    if (method === 'POST' && action === 'run') {
+      // Run playbook (N9.6b): the same function as the app's Run.
+      if (!this.harness) throw new Error('Harness API unavailable')
+      return runPlaybook(
+        {
+          config: this.requireConfig(),
+          planning: this.planning!,
+          harness: this.harness,
+          actor: AUTOMATION_ACTOR,
+          attachmentsFor: (projectId, workItemId) => this.agentAttachmentsFor(projectId, workItemId)
+        },
+        project,
+        id,
+        body.overrides ?? {}
+      )
+    }
     if (action) return undefined
-    templates.requireUsableIn(id, project.id)
-    if (method === 'PATCH')
+    const current = templates.requireUsableIn(id, project.id)
+    if (method === 'PATCH') {
+      const projectId = body.scope !== undefined ? scopeOf(body.scope) : current.projectId
+      if (body.body !== undefined)
+        await checkTemplateBodyAgent(this.requireConfig(), agentScope(projectId ?? null), body.body)
       return templates.update(id, {
         ...(body.name !== undefined ? { name: body.name as string } : {}),
         ...(body.scope !== undefined ? { projectId: scopeOf(body.scope) } : {}),
-        ...(body.body !== undefined ? { body: body.body } : {})
+        ...(body.body !== undefined ? { body: body.body } : {}),
+        ...(body.playbook !== undefined ? { playbook: body.playbook as boolean } : {})
       })
+    }
     if (method === 'DELETE') return templates.delete(id)
     return undefined
   }

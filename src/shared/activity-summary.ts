@@ -35,7 +35,7 @@ export type ActivityRecord =
       field: PlanningChangeField
       from: unknown
       to: unknown
-      metadata: { draftId?: string; template?: string } | null
+      metadata: { draftId?: string; template?: string; playbook?: string } | null
     }
   | { kind: 'comment'; comment: PlanningComment }
   | { kind: 'agent'; action: AgentActivityAction }
@@ -155,6 +155,11 @@ function changeSummary(
         return t('tasks:activitySummary.createdTaskTemplate', {
           who,
           quoted: quoted(record.metadata.template)
+        })
+      if (record.metadata?.playbook)
+        return t('tasks:activitySummary.createdTaskPlaybook', {
+          who,
+          quoted: quoted(record.metadata.playbook)
         })
       return t('tasks:activitySummary.createdTask', { who })
     case 'title':

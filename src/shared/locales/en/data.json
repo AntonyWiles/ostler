@@ -292,6 +292,7 @@
     "fieldNameListedTwice": "fields[{{index}}]: the field {{fieldName}} is listed twice",
     "taskTemplateNameTwice": "{{path}}: the task template {{name}} is listed twice",
     "taskTemplateByRef": "{{path}}: a task template's assignee and custom field values go beside its body, by ref",
+    "taskTemplatePlaybookInvalid": "{{path}}.playbook must be true or false",
     "timeStartInvalid": "{{path}}.startedAt must be a date and time",
     "timeDurationInvalid": "{{path}}.durationSeconds must be a whole number of seconds, at most a week",
     "githubLinkInvalid": "{{path}}.url must be a github.com issue or pull request address",
