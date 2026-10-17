@@ -2466,7 +2466,8 @@ export class PlanningService {
       if (!checked || !this.rulesOn(who) || !checklistComplete(after)) return null
       return this.rules.afterChange([{ task: after, checklistCompleted: true }])
     })()
-    if (ruleRun) this.changed(current.projectId)
+    // Every tick, so Home and every other window (a sticky task, N5.8b) follow it.
+    this.changed(current.projectId)
     const item = this.requireWorkItem(workItemId)
     return ruleRun ? { ...item, ruleRun } : item
   }
