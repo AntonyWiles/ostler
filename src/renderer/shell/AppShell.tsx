@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CommandPalette } from '../components/CommandPalette'
 import { Sidebar } from '../components/Sidebar'
@@ -77,15 +77,22 @@ function useNarrowWindow(): boolean {
  */
 export function AppShell() {
   return (
+    <ShellProviders>
+      <Shell />
+    </ShellProviders>
+  )
+}
+
+/** What every window's views rely on: the main window's shell and each pop-out's (N5.8a). */
+export function ShellProviders({ children }: { children: ReactNode }) {
+  return (
     <AgentActivityProvider>
       <QuickAddProvider>
         <AskNexusProvider>
           <HelpProvider>
             <TimerProvider>
               <FocusProvider>
-                <PinsProvider>
-                  <Shell />
-                </PinsProvider>
+                <PinsProvider>{children}</PinsProvider>
               </FocusProvider>
             </TimerProvider>
           </HelpProvider>
@@ -207,6 +214,9 @@ function Shell() {
       }),
     [navigate, quickAdd]
   )
+
+  // A link in a pop-out to somewhere else opens here (N5.8a).
+  useEffect(() => window.nexusAPI.onOpenInMainWindow((path) => navigate(path)), [navigate])
 
   // The application menu, the title bar's menu button and the tray (P8.2).
   const help = useHelp()

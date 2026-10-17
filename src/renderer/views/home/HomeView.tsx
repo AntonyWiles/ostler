@@ -21,6 +21,7 @@ import { TodayEvents } from '../../components/calendar-events/TodayEvents'
 import { usePrintMyWeek } from '../../hooks/usePrintMyWeek'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import {
+  homePath,
   myWorkPath,
   projectPath,
   taskPath,
@@ -47,6 +48,7 @@ import {
 import {
   CalendarClock,
   ClipboardCheck,
+  AppWindow,
   Ellipsis,
   FileDown,
   FolderKanban,
@@ -73,6 +75,7 @@ import { BRIEFING_SPANS, openHome, writeLastLooked, type BriefingSpan } from './
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
 import { PlanDialog } from '../planning/PlanDialog'
 import { QuickAddForm } from '../../components/quick-add/QuickAddForm'
+import { useOpenInNewWindow, usePopOutRoute } from '../../shell/pop-out'
 import './HomeView.css'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
@@ -97,6 +100,8 @@ export function HomeView() {
   const people = usePeople()
   const today = useToday()
   const printMyWeek = usePrintMyWeek()
+  const popOut = usePopOutRoute() !== null
+  const openInNewWindow = useOpenInNewWindow()
   // Show my progress (N3.6): while it is off, Home asks for nothing more.
   const showProgress = useShowProgress()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
@@ -183,7 +188,18 @@ export function HomeView() {
                   label: t('views:myWeek.savePdf'),
                   icon: FileDown,
                   onSelect: () => void printMyWeek('pdf')
-                }
+                },
+                // Open in new window (N5.8a), except in Home's own pop-out.
+                ...(popOut
+                  ? []
+                  : [
+                      { type: 'separator' as const },
+                      {
+                        label: t('navigation:popOut.openInNewWindow'),
+                        icon: AppWindow,
+                        onSelect: () => void openInNewWindow(homePath())
+                      }
+                    ])
               ]}
             />
           </div>

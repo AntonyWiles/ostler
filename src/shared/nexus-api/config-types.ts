@@ -11,6 +11,7 @@ import type { ProjectStageNames } from '../project-stages'
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
 import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
 import { DEFAULT_FOCUS_SETTINGS, type FocusSettings } from './focus-types'
+import { DEFAULT_POP_OUT_SETTINGS, type PopOutSettings } from '../pop-out'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
@@ -219,6 +220,12 @@ export interface NexusConfig {
    * sees `hasToken`. Set with `setGithubToken`, never through `updateConfig`.
    */
   github: { token: string }
+  /**
+   * Pop-out windows (N5.8a, N43): each one's route, size and place, Reopen at
+   * start, and whether it was open at quit. Window layout, changed only by
+   * main's pop-out windows; config migration 37 writes it.
+   */
+  popOuts: PopOutSettings
 }
 
 /** Partial nested configuration update used by the settings UI. */
@@ -237,6 +244,8 @@ export type NexusConfigUpdate = {
   updates?: Partial<NexusConfig['updates']>
   /** Main only (R4.4): the renderer sets the token through `setGithubToken`. */
   github?: Partial<NexusConfig['github']>
+  /** Main only (N5.8a): the pop-out windows keep it. */
+  popOuts?: Partial<NexusConfig['popOuts']>
 }
 
 /**
@@ -413,5 +422,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
   // Config migration 13 writes these into every config (P10.1).
   updates: { ...DEFAULT_UPDATE_SETTINGS },
   // Config migration 18 writes this into every config (R4.4).
-  github: { token: '' }
+  github: { token: '' },
+  // Config migration 37 writes this into every config (N5.8a).
+  popOuts: { ...DEFAULT_POP_OUT_SETTINGS, windows: [] }
 }

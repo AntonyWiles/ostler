@@ -897,6 +897,11 @@ const api: NexusAPI = {
   popupAppMenu: (position) => ipcRenderer.invoke(IPC_CHANNELS.POPUP_APP_MENU, position),
   getWindowChrome: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_CHROME),
   editsFlushed: (requestId) => ipcRenderer.invoke(IPC_CHANNELS.EDITS_FLUSHED, requestId),
+  openInNewWindow: (route, closeOldest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_OPEN, route, closeOldest === true),
+  getPopOut: () => ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_GET),
+  setPopOutReopenAtStart: (reopen) => ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_SET_REOPEN, reopen),
+  openInMainWindow: (path) => ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_OPEN_IN_MAIN, path),
   startSnip: () => ipcRenderer.invoke(IPC_CHANNELS.SNIP_START),
   getSnipPicture: (displayId) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_GET_PICTURE, displayId),
   selectSnip: (selection) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_SELECT, selection),
@@ -1030,6 +1035,8 @@ const api: NexusAPI = {
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
   onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
   onFlushEdits: (callback) => subscribe<number>(IPC_CHANNELS.ON_FLUSH_EDITS, callback),
+  onOpenInMainWindow: (callback) =>
+    subscribe<string>(IPC_CHANNELS.ON_OPEN_IN_MAIN_WINDOW, callback),
   onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
   onTimeChange: (callback) =>
     subscribe<{ projectId: string }>(IPC_CHANNELS.ON_TIME_CHANGE, callback),

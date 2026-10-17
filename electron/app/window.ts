@@ -1,4 +1,4 @@
-import { BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
+import { BrowserWindow, type BrowserWindowConstructorOptions, type Rectangle } from 'electron'
 import {
   encodeAppearanceArgument,
   encodeLocaleArgument,
@@ -11,6 +11,8 @@ import { windowBackground } from './appearance'
 import { currentLocale } from './locale'
 import { t } from '@shared/i18n'
 import { offScreen, showDesktopNotification, showOffScreen } from './off-screen'
+import { popOutHash } from '@shared/pop-out'
+import { POP_OUT_MIN_SIZE, type PopOutPlace } from './pop-out-windows'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
@@ -25,19 +27,28 @@ export interface WindowOptions {
   hidden?: boolean
 }
 
+/** Everything that differs between the main window and a pop-out (N5.8a). */
+export interface NexusWindowOptions extends WindowOptions {
+  appearance: InitialAppearance
+  /** Where it opens: saved bounds, or a size alone to be centred. */
+  bounds: Partial<Rectangle> & { width: number; height: number }
+  minSize: { width: number; height: number }
+  maximized?: boolean
+  /** The page's hash without `#` (a pop-out's route), or none for the main window. */
+  hash?: string
+}
+
 /**
- * Opens the main window in `appearance`: its background matches the theme, and
- * the preload hands the appearance to the page before it renders, so starting
- * in light never flashes dark.
+ * The one way Nexus opens a window that shows its page, the main window and
+ * every pop-out alike (N5.8a): sandboxed, isolated, no Node, the same preload
+ * and page (so the same CSP), new windows and navigation refused. Off screen
+ * (`offScreen`) it is placed left of every display, never focused, off the
+ * taskbar and muted, and shown only with `showOffScreen`.
  */
-export function createWindow(
-  appearance: InitialAppearance,
-  options: WindowOptions = {}
-): BrowserWindow {
-  const minSize = { width: 900, height: 600 }
-  const saved = loadWindowState(minSize)
+export function createNexusWindow(options: NexusWindowOptions): BrowserWindow {
+  const { appearance, minSize } = options
   const win = new BrowserWindow({
-    ...saved.bounds,
+    ...options.bounds,
     minWidth: minSize.width,
     minHeight: minSize.height,
     title: BRAND.fullName,
@@ -45,6 +56,8 @@ export function createWindow(
     ...options.chrome,
     // Off screen it gets no taskbar button either (`showOffScreen` says so again once shown).
     skipTaskbar: offScreen,
+    // Never on top of the person's other windows, whatever the chrome says.
+    alwaysOnTop: false,
     backgroundColor: windowBackground(appearance),
     show: false,
     webPreferences: {
@@ -69,11 +82,10 @@ export function createWindow(
   if (offScreen) win.webContents.setAudioMuted(true)
 
   // Show when ready to prevent flash
-  trackWindowState(win)
   win.on('ready-to-show', () => {
     if (options.hidden) return
     if (offScreen) return showOffScreen(win)
-    if (saved.maximized) win.maximize()
+    if (options.maximized) win.maximize()
     win.show()
     win.focus()
   })
@@ -93,13 +105,57 @@ export function createWindow(
   win.webContents.on('will-navigate', (event) => event.preventDefault())
 
   // Load the renderer
+  const hash = options.hash
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}${hash ? `#${hash}` : ''}`)
   } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'))
+    win.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
   }
 
   return win
+}
+
+/**
+ * Opens the main window in `appearance`: its background matches the theme, and
+ * the preload hands the appearance to the page before it renders, so starting
+ * in light never flashes dark.
+ */
+export function createWindow(
+  appearance: InitialAppearance,
+  options: WindowOptions = {}
+): BrowserWindow {
+  const minSize = { width: 900, height: 600 }
+  const saved = loadWindowState(minSize)
+  const win = createNexusWindow({
+    ...options,
+    appearance,
+    bounds: saved.bounds,
+    minSize,
+    maximized: saved.maximized
+  })
+  trackWindowState(win)
+  return win
+}
+
+/**
+ * Opens a pop-out (N5.8a) on `route`: the same window as the main one, through
+ * `createNexusWindow`, on the pop-out hash, so it draws that one view. Off
+ * screen it stays off screen, unfocused, off the taskbar and muted.
+ */
+export function createPopOutWindow(options: {
+  appearance: InitialAppearance
+  chrome?: Partial<BrowserWindowConstructorOptions>
+  route: string
+  place: PopOutPlace
+}): BrowserWindow {
+  return createNexusWindow({
+    appearance: options.appearance,
+    chrome: options.chrome,
+    bounds: options.place.bounds,
+    maximized: options.place.maximized,
+    minSize: POP_OUT_MIN_SIZE,
+    hash: popOutHash(options.route)
+  })
 }
 
 /** Brings a window back to the front, restoring it first if it was minimised. */

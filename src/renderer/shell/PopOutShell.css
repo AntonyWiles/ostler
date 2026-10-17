@@ -1,0 +1,17 @@
+/*
+ * A pop-out window (N5.8a): the slim title bar spans the window (Windows'
+ * own buttons sit over its right end when the custom title bar is on), and
+ * the view fills the rest.
+ */
+
+.nexus-popout-titlebar {
+  width: env(titlebar-area-width, 100%);
+}
+
+.nexus-popout-titlebar .nexus-titlebar-title {
+  flex: 1;
+}
+
+.nexus-popout .nexus-content {
+  min-height: 0;
+}

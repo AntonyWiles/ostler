@@ -1,6 +1,7 @@
 import { dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
 import { openExternalUrl } from '../app/security'
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
+import { broadcastToWindows } from '../services/send-to-window'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import type {
   CreateLibraryItemInput,
@@ -34,7 +35,7 @@ export function registerLibraryHandlers({
   getTextProgress
 }: LibraryHandlerDependencies): void {
   const notifyLibrary = (project: WatchedProject): void => {
-    getMainWindow()?.webContents.send(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    broadcastToWindows(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
       projectId: project.id,
       field: 'library',
       data: null

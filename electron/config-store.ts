@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import { normalizeAgentLimits, normalizeModelPrices } from '@shared/agent-run-history'
 import { parseTryCommand } from '@shared/try-it'
+import { normalizePopOutSettings } from '@shared/pop-out'
 import {
   addLesson,
   editLesson,
@@ -677,6 +678,15 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (typeof ui.showProgress !== 'boolean') ui.showProgress = false
       config.ui = ui
     }
+  },
+  {
+    // Pop out a view (N5.8a, N43): no pop-out windows remembered yet, for
+    // everyone, new installs too.
+    version: 37,
+    name: 'pop-out-windows',
+    up: (config) => {
+      config.popOuts = normalizePopOutSettings(config.popOuts)
+    }
   }
 ]
 
@@ -809,6 +819,7 @@ export class ConfigStore {
       merged.notifications.focus = normalizeFocusSettings(merged.notifications.focus)
       merged.areas = normalizeAreas(merged.areas)
       merged.ui.projectStageNames = normalizeProjectStageNames(merged.ui.projectStageNames)
+      merged.popOuts = normalizePopOutSettings(merged.popOuts)
       const areaIds = new Set(merged.areas.map((area) => area.id))
 
       for (const project of merged.projects) {
@@ -987,6 +998,7 @@ export class ConfigStore {
     nextConfig.updates = normalizeUpdateSettings(nextConfig.updates)
     nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
     nextConfig.harness = normalizeAgentSettings(nextConfig.harness)
+    nextConfig.popOuts = normalizePopOutSettings(nextConfig.popOuts)
     nextConfig.ui = {
       ...nextConfig.ui,
       zoom: normalizeZoomLevel(nextConfig.ui.zoom),

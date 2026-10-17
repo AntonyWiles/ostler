@@ -29,6 +29,7 @@ import { resolvedTheme } from '../appearance'
 import { USER_DATA_ARGUMENT } from '../data-dir'
 import { focusWindow } from '../window'
 import { offScreen, showDesktopNotification } from '../off-screen'
+import { openNexusWindows } from '../../services/send-to-window'
 import { SnipController } from './snip'
 import { captureDisplays, hideForSnip, openSnipOverlays, snipImageFromPng } from './snip-electron'
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
@@ -196,6 +197,24 @@ export class DesktopIntegration {
     this.refreshProgress()
   }
 
+  /**
+   * A pop-out window (N5.8a): the saved zoom on every load, and its title bar
+   * repainted with the theme, as the main window's are. The taskbar badge,
+   * progress and flash stay on the main window.
+   */
+  attachPopOut(win: BrowserWindow): void {
+    win.webContents.on('did-finish-load', () => {
+      if (win.isDestroyed()) return
+      win.webContents.setZoomLevel(normalizeZoomLevel(this.deps.getConfig().ui.zoom))
+    })
+    const paint = () => {
+      if (!this.customTitleBar || win.isDestroyed()) return
+      win.setTitleBarOverlay({ ...TITLE_BAR_OVERLAY[resolvedTheme()], height: TITLE_BAR_HEIGHT })
+    }
+    nativeTheme.on('updated', paint)
+    win.on('closed', () => nativeTheme.off('updated', paint))
+  }
+
   // ─── Menu and renderer context ─────────────────────────────────────────────
 
   private installMenu(): void {
@@ -235,7 +254,9 @@ export class DesktopIntegration {
 
   /** Sends a menu, tray or key command to the renderer, showing the window first. */
   send(command: AppCommand): void {
-    const win = this.window
+    // A key pressed in a pop-out acts there (N5.8a); the tray's commands go to the main window.
+    const focused = openNexusWindows().find((candidate) => candidate.isFocused())
+    const win = focused ?? this.window
     if (!win || win.isDestroyed()) return
     if (!win.isVisible() || win.isMinimized()) focusWindow(win)
     win.webContents.send(IPC_CHANNELS.ON_APP_COMMAND, command)
