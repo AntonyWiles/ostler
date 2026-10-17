@@ -150,6 +150,15 @@ export class CostService {
     }>
     const summary = summarizeCosts(rows, budget.amount, budget.currency)
     summary.count = rows.reduce((sum, row) => sum + row.n, 0)
+    // The shopping list's unbought estimates (N6.3b), kept apart from planned costs.
+    summary.stillToBuy = (
+      this.db
+        .prepare(
+          `SELECT COALESCE(SUM(estimate), 0) AS amount FROM shopping_items
+           WHERE project_id = ? AND cost_id IS NULL`
+        )
+        .get(projectId) as { amount: number }
+    ).amount
     return summary
   }
 
@@ -231,12 +240,19 @@ export class CostService {
     return this.update(projectId, costId, patch).after
   }
 
-  /** Deletes a cost; `restore` with what it returns puts it back (Undo). */
+  /**
+   * Deletes a cost; `restore` with what it returns puts it back (Undo). A
+   * shopping item it recorded (N6.3b) is unticked by the foreign key; what
+   * this returns names that item, so Undo ticks it again.
+   */
   delete(projectId: string, costId: unknown): Cost {
     const row = this.row(projectId, costId)
+    const item = this.db.prepare('SELECT id FROM shopping_items WHERE cost_id = ?').get(row.id) as
+      | { id: string }
+      | undefined
     this.db.prepare('DELETE FROM costs WHERE id = ?').run(row.id)
     this.changed(projectId)
-    return toCost(row)
+    return item ? { ...toCost(row), shoppingItemId: item.id } : toCost(row)
   }
 
   /** Puts a deleted cost back with its id and times; a link to a task or milestone gone since is cleared. */
@@ -277,22 +293,30 @@ export class CostService {
         time(value.createdAt),
         time(value.updatedAt)
       )
+    // The shopping item it recorded, if that is still on the list and unticked.
+    if (typeof value.shoppingItemId === 'string')
+      this.db
+        .prepare(
+          `UPDATE shopping_items SET cost_id = ? WHERE id = ? AND project_id = ? AND cost_id IS NULL`
+        )
+        .run(value.id, value.shoppingItemId, projectId)
     this.changed(projectId)
     return this.get(projectId, value.id)
   }
 
-  /** Writes costs from a project file or template into a new project. Links are already mapped. */
-  importCosts(projectId: string, costs: StoredCost[]): void {
+  /** Writes costs from a project file or template into a new project, and returns their ids in order. Links are already mapped. */
+  importCosts(projectId: string, costs: StoredCost[]): string[] {
     const insert = this.db.prepare(
       `INSERT INTO costs (id, project_id, date, amount, description, category, work_item_id,
          milestone_id, state, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     const at = this.now()
+    const ids = costs.map(() => uuidv4())
     this.db.transaction(() => {
       costs.forEach((cost, index) =>
         insert.run(
-          uuidv4(),
+          ids[index],
           projectId,
           cost.date,
           cost.amount,
@@ -306,6 +330,7 @@ export class CostService {
         )
       )
     })()
+    return ids
   }
 
   /** Writes a budget from a project file or template. */

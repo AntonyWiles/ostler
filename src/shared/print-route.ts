@@ -8,7 +8,7 @@ import { isIsoDate } from './dates'
  * two cannot drift.
  */
 
-export const PRINTABLE_VIEWS: readonly PrintableView[] = ['list', 'overview', 'timeline']
+export const PRINTABLE_VIEWS: readonly PrintableView[] = ['list', 'overview', 'timeline', 'shopping']
 
 export function isPrintableView(value: unknown): value is PrintableView {
   return (PRINTABLE_VIEWS as readonly unknown[]).includes(value)
@@ -18,7 +18,7 @@ export function printHashPath(
   projectId: string,
   request: Pick<PrintRequest, 'view' | 'config'>
 ): string {
-  if (!isPrintableView(request?.view)) throw new Error('Only List, Overview and Timeline print')
+  if (!isPrintableView(request?.view)) throw new Error('Only List, Overview, Timeline and Shopping list print')
   const query = request.config
     ? `?config=${encodeURIComponent(JSON.stringify(request.config))}`
     : ''

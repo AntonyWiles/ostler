@@ -334,6 +334,7 @@ import type {
 } from './pin-types'
 import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../status-updates'
 import type { Cost, CostInput, CostQuery, MoneySummary, ProjectBudget } from '../money'
+import type { ShoppingBuyInput, ShoppingInput, ShoppingItem } from '../shopping'
 import type { Billing, BillingSettings, TimeReport, UnmarkedBilling } from '../time/billing'
 import type { GoalCheckIn, GoalCheckInInput, GoalGlance } from '../goal-measures'
 import type {
@@ -769,6 +770,14 @@ export const IPC_CHANNELS = {
   DELETE_COST: 'nexus:delete-cost',
   RESTORE_COST: 'nexus:restore-cost',
   EXPORT_COSTS_CSV: 'nexus:export-costs-csv',
+  LIST_SHOPPING: 'nexus:list-shopping',
+  CREATE_SHOPPING_ITEM: 'nexus:create-shopping-item',
+  UPDATE_SHOPPING_ITEM: 'nexus:update-shopping-item',
+  DELETE_SHOPPING_ITEM: 'nexus:delete-shopping-item',
+  RESTORE_SHOPPING_ITEM: 'nexus:restore-shopping-item',
+  BUY_SHOPPING_ITEM: 'nexus:buy-shopping-item',
+  UNBUY_SHOPPING_ITEM: 'nexus:unbuy-shopping-item',
+  REBUY_SHOPPING_ITEM: 'nexus:rebuy-shopping-item',
   GET_BILLING_SETTINGS: 'nexus:get-billing-settings',
   SET_BILLING_SETTINGS: 'nexus:set-billing-settings',
   GET_TIME_REPORT: 'nexus:get-time-report',
@@ -2065,6 +2074,30 @@ export interface NexusAPI {
   restoreCost(projectId: string, cost: Cost): Promise<Result<Cost>>
   /** Export costs to CSV: asks where to save; null when cancelled. */
   exportCostsCsv(projectId: string, query?: CostQuery): Promise<Result<string | null>>
+  /** The project's shopping list (N6.3b) in order, with suppliers' names and what bought items cost. */
+  listShopping(projectId: string): Promise<Result<ShoppingItem[]>>
+  createShoppingItem(projectId: string, input: ShoppingInput): Promise<Result<ShoppingItem>>
+  /** Changes or moves an item (`afterId` / `beforeId`); returns it as it was and is. */
+  updateShoppingItem(
+    projectId: string,
+    itemId: string,
+    input: ShoppingInput
+  ): Promise<Result<{ before: ShoppingItem; after: ShoppingItem }>>
+  /** Deletes an item; `restoreShoppingItem` with what it returns brings it back. */
+  deleteShoppingItem(projectId: string, itemId: string): Promise<Result<ShoppingItem>>
+  restoreShoppingItem(projectId: string, item: ShoppingItem): Promise<Result<ShoppingItem>>
+  /** Ticks an item as bought: a paid cost with the price and date, in one transaction. */
+  buyShoppingItem(
+    projectId: string,
+    itemId: string,
+    input: ShoppingBuyInput
+  ): Promise<Result<{ item: ShoppingItem; cost: Cost }>>
+  /** Unticks an item: deletes its paid cost; `rebuyShoppingItem` with that cost undoes it. */
+  unbuyShoppingItem(
+    projectId: string,
+    itemId: string
+  ): Promise<Result<{ item: ShoppingItem; cost: Cost }>>
+  rebuyShoppingItem(projectId: string, itemId: string, cost: Cost): Promise<Result<ShoppingItem>>
   /** A project's hourly rate and "New time is billable" (N6.4). */
   getBillingSettings(projectId: string): Promise<Result<BillingSettings>>
   /** Sets the rate (minor units per hour, null for none) and the default; a field left out keeps its value. */

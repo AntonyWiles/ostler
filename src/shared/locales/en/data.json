@@ -298,6 +298,8 @@
     "ruleInvalid": "{{path}}: {{reason}}",
     "statusUpdateTimeInvalid": "{{path}}.postedAt must be a date and time",
     "amountInvalid": "{{path}} must be a whole number of minor units (pence, cents), 0 or more",
+    "quantityInvalid": "{{path}} must be a number more than 0",
+    "costIndexInvalid": "{{path}} must be the place of a paid cost in costs, used by one item only",
     "currencyInvalid": "{{path}}.currency must be a currency code such as GBP, not {{describe}}",
     "checkInTimeInvalid": "{{path}}.recordedAt must be a date and time",
     "checkInDuplicate": "{{path}}: a goal has one check-in a day",

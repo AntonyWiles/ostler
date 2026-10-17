@@ -10,7 +10,7 @@ import { safeFileName } from '../app/file-names'
 import { handleIpc } from './handle-ipc'
 
 /**
- * Budgets and costs (N6.3a): the desktop app reads and writes through the one
+ * Budgets and costs (N6.3a) and the shopping list (N6.3b): the desktop app reads and writes through the one
  * service the automation API uses (`planningService.costs`), which checks
  * every id; the project must be one Nexus knows.
  */
@@ -55,6 +55,38 @@ export function registerCostHandlers({
   )
   handleIpc(IPC_CHANNELS.RESTORE_COST, (_event, projectId: string, cost: unknown) =>
     costs.restore(id(projectId), cost)
+  )
+  // The shopping list (N6.3b), through the same planning connection as costs.
+  const shopping = planningService.shopping
+  handleIpc(IPC_CHANNELS.LIST_SHOPPING, (_event, projectId: string) =>
+    shopping.list(id(projectId))
+  )
+  handleIpc(IPC_CHANNELS.CREATE_SHOPPING_ITEM, (_event, projectId: string, input: unknown) =>
+    shopping.create(id(projectId), input)
+  )
+  handleIpc(
+    IPC_CHANNELS.UPDATE_SHOPPING_ITEM,
+    (_event, projectId: string, itemId: string, input: unknown) =>
+      shopping.update(id(projectId), itemId, input)
+  )
+  handleIpc(IPC_CHANNELS.DELETE_SHOPPING_ITEM, (_event, projectId: string, itemId: string) =>
+    shopping.delete(id(projectId), itemId)
+  )
+  handleIpc(IPC_CHANNELS.RESTORE_SHOPPING_ITEM, (_event, projectId: string, item: unknown) =>
+    shopping.restore(id(projectId), item)
+  )
+  handleIpc(
+    IPC_CHANNELS.BUY_SHOPPING_ITEM,
+    (_event, projectId: string, itemId: string, input: unknown) =>
+      shopping.buy(id(projectId), itemId, input)
+  )
+  handleIpc(IPC_CHANNELS.UNBUY_SHOPPING_ITEM, (_event, projectId: string, itemId: string) =>
+    shopping.unbuy(id(projectId), itemId)
+  )
+  handleIpc(
+    IPC_CHANNELS.REBUY_SHOPPING_ITEM,
+    (_event, projectId: string, itemId: string, cost: unknown) =>
+      shopping.rebuy(id(projectId), itemId, cost)
   )
   handleIpc(IPC_CHANNELS.EXPORT_COSTS_CSV, async (_event, projectId: string, query?: CostQuery) => {
     const project = getProject(projectId)

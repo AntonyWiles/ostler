@@ -679,6 +679,21 @@ const api: NexusAPI = {
   restoreCost: (projectId, cost) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_COST, projectId, cost),
   exportCostsCsv: (projectId, query) =>
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_COSTS_CSV, projectId, query),
+  listShopping: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SHOPPING, projectId),
+  createShoppingItem: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_SHOPPING_ITEM, projectId, input),
+  updateShoppingItem: (projectId, itemId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_SHOPPING_ITEM, projectId, itemId, input),
+  deleteShoppingItem: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_SHOPPING_ITEM, projectId, itemId),
+  restoreShoppingItem: (projectId, item) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_SHOPPING_ITEM, projectId, item),
+  buyShoppingItem: (projectId, itemId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BUY_SHOPPING_ITEM, projectId, itemId, input),
+  unbuyShoppingItem: (projectId, itemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNBUY_SHOPPING_ITEM, projectId, itemId),
+  rebuyShoppingItem: (projectId, itemId, cost) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REBUY_SHOPPING_ITEM, projectId, itemId, cost),
   getBillingSettings: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_BILLING_SETTINGS, projectId),
   setBillingSettings: (projectId, input) =>

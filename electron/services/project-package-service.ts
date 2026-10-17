@@ -47,6 +47,7 @@ import {
   type PackageTaskContact,
   type PackageBillingSettings,
   type PackageCost,
+  type PackageShoppingItem,
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
@@ -759,8 +760,9 @@ export class ProjectPackageService {
     // The hourly rate and default (N6.4), after the budget row they sit beside.
     if (pkg.billingSettings) planning.billing.importSettings(projectId, pkg.billingSettings)
     const costs = (pkg.costs ?? []).filter((cost) => withTimeEntries || cost.state === 'planned')
+    let costIds: string[] = []
     if (costs.length > 0) {
-      planning.costs.importCosts(
+      costIds = planning.costs.importCosts(
         projectId,
         costs.map((cost) => ({
           date: day(cost.date)!,
@@ -775,15 +777,36 @@ export class ProjectPackageService {
     }
     // Contacts (N6.5) come with an exported project, never with a template:
     // matched by email (or name without one), the missing ones created.
+    const contactsByRef = new Map<string, string>()
     if (withTimeEntries && pkg.contacts && pkg.contacts.length > 0) {
       const contactIds = planning.contacts.resolveForImport(pkg.contacts)
-      const byRef = new Map(pkg.contacts.map((contact, index) => [contact.ref, contactIds[index]]))
+      pkg.contacts.forEach((contact, index) => contactsByRef.set(contact.ref, contactIds[index]))
+      const byRef = contactsByRef
       planning.contacts.importLinks(
         projectId,
         (pkg.taskContacts ?? []).map((link) => ({
           workItemId: taskIds.get(link.taskRef)!,
           contactId: byRef.get(link.contactRef)!,
           role: link.role
+        }))
+      )
+    }
+    // The shopping list (N6.3b), in order. A template brings unbought items with
+    // no supplier; a bought item keeps its paid cost, which came in with the costs.
+    const shopping = (pkg.shopping ?? []).filter(
+      (item) => withTimeEntries || item.costIndex === undefined
+    )
+    if (shopping.length > 0) {
+      planning.shopping.importItems(
+        projectId,
+        shopping.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          unit: item.unit ?? '',
+          estimate: item.estimate ?? null,
+          contactId: item.supplierRef ? (contactsByRef.get(item.supplierRef) ?? null) : null,
+          workItemId: item.taskRef ? (taskIds.get(item.taskRef) ?? null) : null,
+          costId: item.costIndex !== undefined ? (costIds[item.costIndex] ?? null) : null
         }))
       )
     }
@@ -1281,9 +1304,8 @@ export class ProjectPackageService {
     const budget: PackageBudget | null = planning.costs.hasBudget(projectId)
       ? (({ amount, currency }) => ({ amount, currency }))(planning.costs.getBudget(projectId))
       : null
-    const costs: PackageCost[] = planning.costs
-      .list(projectId, template ? { state: 'planned' } : {})
-      .map((cost) => ({
+    const costRows = planning.costs.list(projectId, template ? { state: 'planned' } : {})
+    const costs: PackageCost[] = costRows.map((cost) => ({
         date: day(cost.date)!,
         amount: cost.amount,
         description: cost.description,
@@ -1296,6 +1318,46 @@ export class ProjectPackageService {
           : {}),
         state: cost.state
       }))
+    // The shopping list (N6.3b): a bought item points at its paid cost by place;
+    // a template carries unbought items only, with no supplier.
+    const costIndex = new Map(costRows.map((cost, index) => [cost.id, index]))
+    const shopping: PackageShoppingItem[] = planning.shopping
+      .list(projectId)
+      .filter((item) => !template || item.costId === null)
+      .map((item) => {
+        let supplierRef: string | undefined
+        if (!template && item.contactId) {
+          supplierRef = contactRefs.get(item.contactId)
+          if (!supplierRef) {
+            const contact = planning.contacts.get(item.contactId)
+            supplierRef = `c${contactRefs.size + 1}`
+            contactRefs.set(contact.id, supplierRef)
+            contacts.push({
+              ref: supplierRef,
+              name: contact.name,
+              organisation: contact.organisation,
+              role: contact.role,
+              phones: contact.phones,
+              emails: contact.emails,
+              website: contact.website,
+              address: contact.address,
+              notes: contact.notes
+            })
+          }
+        }
+        const bought = item.costId !== null ? costIndex.get(item.costId) : undefined
+        return {
+          name: item.name,
+          quantity: item.quantity,
+          ...(item.unit ? { unit: item.unit } : {}),
+          ...(item.estimate !== null ? { estimate: item.estimate } : {}),
+          ...(supplierRef ? { supplierRef } : {}),
+          ...(item.workItemId && taskRefs.has(item.workItemId)
+            ? { taskRef: taskRefs.get(item.workItemId) }
+            : {}),
+          ...(bought !== undefined ? { costIndex: bought } : {})
+        }
+      })
 
     const peopleRepository = new PeopleRepository(db)
 
@@ -1496,7 +1558,8 @@ export class ProjectPackageService {
       ...(costs.length > 0 ? { costs } : {}),
       ...(billingSettings ? { billingSettings } : {}),
       ...(billings.length > 0 ? { billings } : {}),
-      ...(contacts.length > 0 ? { contacts, taskContacts } : {})
+      ...(contacts.length > 0 ? { contacts, taskContacts } : {}),
+      ...(shopping.length > 0 ? { shopping } : {})
     }
     return { pkg, files }
   }

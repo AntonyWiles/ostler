@@ -73,6 +73,7 @@ const EXPECTED_TABLES = [
   'saved_views',
   'search_index',
   'session_transcripts',
+  'shopping_items',
   'status_updates',
   'task_commit_links',
   'task_contacts',

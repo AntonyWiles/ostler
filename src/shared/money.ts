@@ -81,6 +81,11 @@ export interface Cost {
   state: CostState
   createdAt: number
   updatedAt: number
+  /**
+   * The shopping item this paid cost records (N6.3b), only on what `delete`
+   * returns, so Undo can tick the item again.
+   */
+  shoppingItemId?: string | null
 }
 
 export interface CostInput {
@@ -120,6 +125,11 @@ export interface MoneySummary extends MoneyTotals {
   /** By milestone id. */
   byMilestone: Record<string, MoneyTotals>
   count: number
+  /**
+   * The shopping list's unbought estimates (N6.3b), apart from planned costs
+   * so nothing is counted twice: not in total, left or over.
+   */
+  stillToBuy: number
 }
 
 /** The amount's currency is a three-letter code `Intl` knows. */
@@ -303,7 +313,8 @@ export function summarizeCosts(
       .map(([category, totals]) => ({ category, ...totals }))
       .sort((a, b) => b.total - a.total || a.category.localeCompare(b.category)),
     byMilestone,
-    count: costs.length
+    count: costs.length,
+    stillToBuy: 0
   }
 }
 

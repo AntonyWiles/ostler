@@ -1322,6 +1322,55 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/shopping',
+    description:
+      "List this project's shopping list (N6.3b) in its order, bought items too. An item is { id, projectId, name, quantity (more than 0, may have decimals), unit ('' for none), estimate (minor units for the whole line, or null), contactId (the supplier, a contact; see GET /contacts) and supplierName, workItemId, orderKey, costId (the paid cost buying it made, or null while it is still to buy), boughtOn and pricePaid (that cost's date and amount, or null), createdAt, updatedAt }. The paid cost is the one record of the purchase: GET /budget's summary counts it, and its summary.stillToBuy is the unbought items' estimates, kept apart from planned costs.",
+    response: '{ ok: true, value: ShoppingItem[] }'
+  },
+  {
+    method: 'POST',
+    path: '/shopping',
+    description:
+      "Add an item, as the Shopping list's Add item does, at the end unless afterId (null for first) or beforeId places it. name is required (trimmed, at most 200 characters); quantity defaults to 1; unit is free text (at most 20); contactId must be a contact and workItemId this project's task. A deleted task or contact clears the link and keeps the item.",
+    request:
+      'JSON body: { name: string, quantity?: number, unit?: string, estimate?: number | null (minor units), contactId?: string | null, workItemId?: string | null, afterId?: string | null, beforeId?: string }',
+    response: '{ ok: true, value: ShoppingItem }',
+    exampleBody: { name: 'Wall plugs', quantity: 3, unit: 'packs', estimate: 450 }
+  },
+  {
+    method: 'PATCH',
+    path: '/shopping/:itemId',
+    description:
+      'Change an item: only the fields given. afterId (null for first) or beforeId moves it. Renaming a bought item leaves its cost as it is; change the price paid on the cost (PATCH /costs/:costId).',
+    request: 'JSON body: any of the POST fields',
+    response: '{ ok: true, value: ShoppingItem }',
+    exampleBody: { quantity: 4, afterId: null }
+  },
+  {
+    method: 'DELETE',
+    path: '/shopping/:itemId',
+    description:
+      "Delete an item. A bought item's paid cost stays: it is the record of what was spent.",
+    response: '{ ok: true, value: ShoppingItem } (what was deleted)'
+  },
+  {
+    method: 'POST',
+    path: '/shopping/:itemId/bought',
+    description:
+      "Tick an item as bought, as ticking it in the app does: in one transaction, a paid cost (POST /costs) with pricePaid and date, the item's name as its description, the category Shopping and the item's task, and the item pointing at it. An item already bought is HTTP 400.",
+    request: 'JSON body: { pricePaid: number (minor units), date: "YYYY-MM-DD" }',
+    response: '{ ok: true, value: { item: ShoppingItem, cost: Cost } }',
+    exampleBody: { pricePaid: 425, date: '2026-10-18' }
+  },
+  {
+    method: 'DELETE',
+    path: '/shopping/:itemId/bought',
+    description:
+      'Untick an item: deletes the paid cost buying it made, so it is still to buy again. Deleting that cost through DELETE /costs/:costId unticks it too.',
+    response: '{ ok: true, value: { item: ShoppingItem, cost: Cost } } (the cost deleted)'
+  },
+  {
+    method: 'GET',
     path: '/billing-settings',
     description:
       "Read this project's billing settings (N6.4): hourlyRate in whole minor units of the project's currency per hour (see GET /budget), or null for no rate, and newTimeBillable, whether new time entries (timer or by hand) start billable.",
@@ -3746,6 +3795,9 @@ export class AutomationHttpServer {
       if (resource === 'budget' || resource === 'costs') {
         return this.handleCosts(req, res, project, parts, body)
       }
+      if (resource === 'shopping') {
+        return this.handleShopping(req, res, project, parts, body)
+      }
       if (
         resource === 'billing-settings' ||
         resource === 'time-report' ||
@@ -4786,6 +4838,34 @@ export class AutomationHttpServer {
     else if (req.method === 'DELETE' && id) value = costs.delete(project.id, id)
     else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} cost`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** The shopping list (N6.3b), through the app's own service. */
+  private handleShopping(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const shopping = this.planning!.shopping
+    const [, , , id, action] = parts
+    if (parts.length > 5 || (action && action !== 'bought'))
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (req.method === 'GET' && !id)
+      return respondJson(res, 200, { ok: true, value: shopping.list(project.id) })
+    let value: unknown
+    if (action === 'bought') {
+      if (req.method === 'POST') value = shopping.buy(project.id, id, body)
+      else if (req.method === 'DELETE') value = shopping.unbuy(project.id, id)
+      else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    } else if (req.method === 'POST' && !id) value = shopping.create(project.id, body)
+    else if (req.method === 'PATCH' && id) value = shopping.update(project.id, id, body).after
+    else if (req.method === 'DELETE' && id) value = shopping.delete(project.id, id)
+    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} shopping item`)
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }

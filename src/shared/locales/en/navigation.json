@@ -114,6 +114,10 @@
       "label": "Costs",
       "keywords": "budget, money, spending, expenses, paid, planned"
     },
+    "shopping": {
+      "label": "Shopping list",
+      "keywords": "buy, purchases, supplies, materials, shop, order, supplier"
+    },
     "timeReport": {
       "label": "Time report",
       "keywords": "billable, billing, hours, rate, invoice, charge, client"

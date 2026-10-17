@@ -22,6 +22,7 @@ import {
   MAX_MINOR_UNITS,
   type CostState
 } from './money'
+import { MAX_SHOPPING_NAME, MAX_SHOPPING_QUANTITY, MAX_SHOPPING_UNIT } from './shopping'
 import {
   MAX_COLUMN_NAME_LENGTH,
   MAX_RESOLUTION_REASON_LENGTH,
@@ -522,7 +523,29 @@ export interface ProjectPackage {
   contacts?: PackageContact[]
   /** Which tasks name which contacts, with the role (N6.5); left out when none. */
   taskContacts?: PackageTaskContact[]
+  /**
+   * The shopping list (N6.3b), in order; left out when empty. A template
+   * carries unbought items only, without suppliers.
+   */
+  shopping?: PackageShoppingItem[]
 }
+
+/** A shopping item in the file: its supplier and task by ref, when they travel too. */
+export interface PackageShoppingItem {
+  name: string
+  quantity: number
+  unit?: string
+  /** The estimate for the whole line, in minor units. */
+  estimate?: number | null
+  /** The supplier, a ref into `contacts`. */
+  supplierRef?: string | null
+  taskRef?: string | null
+  /** The paid cost buying it made, by its place in `costs`; left out while still to buy. */
+  costIndex?: number
+}
+
+/** At most this many shopping items travel. */
+const MAX_PACKAGE_SHOPPING = 20000
 
 /** A project's budget in the file: minor units of its currency, or none. */
 export interface PackageBudget {
@@ -1650,7 +1673,8 @@ function parsePackage(json: unknown): ProjectPackage {
       'billingSettings',
       'billings',
       'contacts',
-      'taskContacts'
+      'taskContacts',
+      'shopping'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1872,6 +1896,24 @@ function parsePackage(json: unknown): ProjectPackage {
   const taskContacts = list(root.taskContacts, 'taskContacts', MAX_PACKAGE_TASK_CONTACTS).map(
     (item, i) => parseTaskContact(item, `taskContacts[${i}]`)
   )
+  const shopping = list(root.shopping, 'shopping', MAX_PACKAGE_SHOPPING).map((item, i) =>
+    parseShoppingItem(item, `shopping[${i}]`)
+  )
+  const boughtCosts = new Set<number>()
+  shopping.forEach((item, i) => {
+    resolves(item.taskRef ?? null, taskRefs, `shopping[${i}].taskRef`, 'task')
+    resolves(item.supplierRef ?? null, contactRefs, `shopping[${i}].supplierRef`, 'contact')
+    if (item.costIndex === undefined) return
+    // A bought item points at a paid cost of its own.
+    if (
+      item.costIndex < 0 ||
+      item.costIndex >= costs.length ||
+      costs[item.costIndex].state !== 'paid' ||
+      boughtCosts.has(item.costIndex)
+    )
+      fail(t('data:projectPackage.costIndexInvalid', { path: `shopping[${i}].costIndex` }))
+    boughtCosts.add(item.costIndex)
+  })
   taskContacts.forEach((link, i) => {
     resolves(link.taskRef, taskRefs, `taskContacts[${i}].taskRef`, 'task')
     resolves(link.contactRef, contactRefs, `taskContacts[${i}].contactRef`, 'contact')
@@ -1946,7 +1988,42 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(billingSettings ? { billingSettings } : {}),
     ...(billings.length > 0 ? { billings } : {}),
     ...(contacts.length > 0 ? { contacts } : {}),
-    ...(taskContacts.length > 0 ? { taskContacts } : {})
+    ...(taskContacts.length > 0 ? { taskContacts } : {}),
+    ...(shopping.length > 0 ? { shopping } : {})
+  }
+}
+
+/** A shopping item (N6.3b): words, a quantity, an estimate, and links by ref or place. */
+function parseShoppingItem(value: unknown, path: string): PackageShoppingItem {
+  const input = record(value, path)
+  fields(
+    input,
+    path,
+    ['name'],
+    ['quantity', 'unit', 'estimate', 'supplierRef', 'taskRef', 'costIndex']
+  )
+  const quantity = input.quantity ?? 1
+  if (
+    typeof quantity !== 'number' ||
+    !Number.isFinite(quantity) ||
+    quantity <= 0 ||
+    quantity > MAX_SHOPPING_QUANTITY
+  )
+    fail(t('data:projectPackage.quantityInvalid', { path: `${path}.quantity` }))
+  const costIndex = input.costIndex
+  if (costIndex !== undefined && costIndex !== null && !Number.isSafeInteger(costIndex))
+    fail(t('data:projectPackage.costIndexInvalid', { path: `${path}.costIndex` }))
+  return {
+    name: text(input.name, `${path}.name`, MAX_SHOPPING_NAME, true),
+    quantity: quantity as number,
+    unit: text(input.unit, `${path}.unit`, MAX_SHOPPING_UNIT).trim(),
+    estimate:
+      input.estimate === undefined || input.estimate === null
+        ? null
+        : minorUnits(input.estimate, `${path}.estimate`),
+    supplierRef: optionalRef(input.supplierRef, `${path}.supplierRef`),
+    taskRef: optionalRef(input.taskRef, `${path}.taskRef`),
+    ...(typeof costIndex === 'number' ? { costIndex } : {})
   }
 }
 

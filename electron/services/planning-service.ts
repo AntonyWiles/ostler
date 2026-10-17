@@ -94,6 +94,7 @@ import { PinService } from './pin-service'
 import { CommitLinkService } from './commit-link-service'
 import { StatusUpdateService } from './status-update-service'
 import { CostService } from './cost-service'
+import { ShoppingService } from './shopping-service'
 import { BillingService } from './billing-service'
 import { ContactsService } from './contacts-service'
 import { GoalCheckInService } from './goal-check-in-service'
@@ -358,6 +359,8 @@ export class PlanningService {
   readonly rounds: MilestoneRounds
   /** Budgets and costs (N6.3a), on the same connection. */
   readonly costs: CostService
+  /** The shopping list (N6.3b): buying an item makes a paid cost, on the same connection. */
+  readonly shopping: ShoppingService
   /** Billable time (N6.4): rates, the Time report and billings, on the same connection. */
   readonly billing: BillingService
   /** Contacts (N6.5): shared by every project, and the tasks that name them, on the same connection. */
@@ -475,6 +478,9 @@ export class PlanningService {
     this.pins = new PinService(this.db, getProjectIds, (projectId) => this.changed(projectId))
     this.commitLinks = new CommitLinkService(this.db, getTaskPrefix)
     this.costs = new CostService(this.db, getProjectIds, (projectId) => this.changed(projectId))
+    this.shopping = new ShoppingService(this.db, this.costs, getProjectIds, (projectId) =>
+      this.changed(projectId)
+    )
     this.billing = new BillingService(this.db, {
       getProjectIds,
       currency: (projectId) => this.costs.getBudget(projectId).currency,

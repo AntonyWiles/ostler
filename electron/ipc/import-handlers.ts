@@ -67,7 +67,8 @@ export interface ImportHandlerDependencies {
 const VIEW_NAMES: Record<PrintRequest['view'], string> = {
   list: 'List',
   overview: 'Overview',
-  timeline: 'Timeline'
+  timeline: 'Timeline',
+  shopping: 'Shopping list'
 }
 
 /**
@@ -359,7 +360,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     IPC_CHANNELS.PRINT_PROJECT_VIEW,
     async (_event, projectId: string, request: PrintRequest) => {
       const project = getProject(projectId)
-      if (!isPrintableView(request?.view)) throw new Error('Only List, Overview and Timeline print')
+      if (!isPrintableView(request?.view)) throw new Error('Only List, Overview, Timeline and Shopping list print')
       if (request.output === 'printer') {
         await renderPrintWindow(printHashPath(projectId, request), printContents)
         return null

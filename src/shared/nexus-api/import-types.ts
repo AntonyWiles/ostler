@@ -429,7 +429,7 @@ export interface ShareReportOptions {
   statusUpdate?: boolean
 }
 
-export type PrintableView = 'list' | 'overview' | 'timeline'
+export type PrintableView = 'list' | 'overview' | 'timeline' | 'shopping'
 
 export interface PrintRequest {
   view: PrintableView
