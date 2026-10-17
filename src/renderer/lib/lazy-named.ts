@@ -1,5 +1,8 @@
 import { lazy, useState, type LazyExoticComponent } from 'react'
 
+/** Every lazy component's loader, as its module declares it. */
+const loads = new Set<() => Promise<unknown>>()
+
 /**
  * A named export as a lazy component: its module, and everything only it
  * imports, become a chunk of their own that loads the first time it renders
@@ -10,7 +13,19 @@ export function lazyNamed<Module extends Record<string, any>, Name extends keyof
   load: () => Promise<Module>,
   name: Name
 ): LazyExoticComponent<Module[Name]> {
+  loads.add(load)
   return lazy(async () => ({ default: (await load())[name] }))
+}
+
+/**
+ * Loads the code of every lazy component declared so far (by the modules
+ * imported until now). The component tests do this before they start
+ * (tests/setup-components.ts): there, a chunk's code is compiled on first
+ * use, which on a busy machine takes longer than a test waits for what it
+ * shows.
+ */
+export function loadLazyComponents(): Promise<unknown> {
+  return Promise.all([...loads].map((load) => load()))
 }
 
 /**

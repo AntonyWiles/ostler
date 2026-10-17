@@ -42,6 +42,14 @@ describe('Electron in the test suites', () => {
     expect(fs.existsSync(binary as string)).toBe(true)
   })
 
+  it('starts every test on screen, whatever the run was started with', async () => {
+    // tests/setup-components.ts clears the switch before any module reads it.
+    expect(process.env['NEXUS_OFF_SCREEN']).toBeUndefined()
+    expect(process.env['NEXUS_ON_SCREEN']).toBeUndefined()
+    const { offScreen } = await import('../../electron/app/off-screen')
+    expect(offScreen).toBe(false)
+  })
+
   it('gives tests a stand-in instead of the real package', () => {
     // The real package in Node is the binary's path and unpacks it when required.
     expect(electron).toHaveProperty('OUTSIDE_ELECTRON', true)

@@ -105,7 +105,9 @@ describe('saved views', () => {
     await waitFor(() =>
       expect(saved.views.find((view) => view.name === 'Urgent')?.config.query).toBe('party')
     )
-    expect(views()).toHaveAccessibleName('Views: Urgent')
+    // The view takes the saved config once the save's answer is back, a moment after the
+    // fake API recorded it: wait for that, not for the recording.
+    await waitFor(() => expect(views()).toHaveAccessibleName('Views: Urgent'))
   })
 
   it('renames, deletes with undo, and sets a view as the default', async () => {

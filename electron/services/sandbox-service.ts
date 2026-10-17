@@ -4,40 +4,88 @@ import { promisify } from 'util'
 
 const execFileAsync = promisify(execFile)
 
+/** The launcher's own pipes and events, as `readLauncherOutput` reads them (a ChildProcess). */
+export interface LauncherProcess {
+  stdout: NodeJS.EventEmitter
+  stderr: NodeJS.EventEmitter
+  on(event: 'exit', listener: (code: number | null) => void): unknown
+  on(event: 'error', listener: (error: Error) => void): unknown
+}
+
+/** How long to wait, after the launcher exits, for the line it wrote to arrive. */
+export const LAUNCHER_OUTPUT_GRACE_MS = 5_000
+
 /**
- * Runs the launcher PowerShell and resolves as soon as *it* exits, capturing
- * whatever it wrote to stdout along the way. `CreateProcessAsUser` in that
- * script passes `bInheritHandles = TRUE` (required so the grandchild inherits
- * the NUL/output file handles built for it) - but that also duplicates
- * Node's own stdout pipe for this powershell.exe into the grandchild. When
- * the grandchild is a long-lived server (as opposed to a terminal shell that
- * exits with the session), it holds that pipe open indefinitely, and
- * `execFile`'s promisified wrapper waits for the stdout *stream* to fully
- * close - not just for powershell.exe to exit - so it would otherwise hang
- * forever. Listening for the process's own `exit` event sidesteps that.
+ * Reads what the launcher PowerShell wrote to stdout, once *it* has exited and
+ * its line has arrived. `CreateProcessAsUser` in that script passes
+ * `bInheritHandles = TRUE` (required so the grandchild inherits the NUL/output
+ * file handles built for it) - but that also duplicates Node's own stdout pipe
+ * for this powershell.exe into the grandchild. When the grandchild is a
+ * long-lived server (as opposed to a terminal shell that exits with the
+ * session), it holds that pipe open indefinitely, so the stream may never end
+ * and waiting for it would hang forever: the process's own `exit` event says
+ * when the launcher is done. But `exit` can come before the last of its output
+ * has been read from the pipe (a busy machine makes that likely), and resolving
+ * then gave "invalid process ID: (empty)". So a successful exit waits for the
+ * line itself, or the end of the stream, or `graceMs` if neither ever comes.
  */
-function runPowershellCapturingStdout(args: readonly string[]): Promise<string> {
+export function readLauncherOutput(
+  child: LauncherProcess,
+  graceMs = LAUNCHER_OUTPUT_GRACE_MS
+): Promise<string> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('powershell.exe', args, { windowsHide: true })
     let stdout = ''
     let stderr = ''
+    let exitCode: number | null | undefined
+    let ended = false
+    let graceOver = false
+    let settled = false
+    let grace: ReturnType<typeof setTimeout> | undefined
+    const finish = (error: Error | null) => {
+      settled = true
+      clearTimeout(grace)
+      if (error) reject(error)
+      else resolvePromise(stdout)
+    }
+    const settle = () => {
+      if (settled || exitCode === undefined) return
+      if (exitCode !== 0) {
+        finish(
+          new Error(
+            `powershell.exe exited with code ${exitCode}: ${stderr.trim() || stdout.trim()}`
+          )
+        )
+      } else if (stdout.includes('\n') || ended || graceOver) {
+        finish(null)
+      }
+    }
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8')
+      settle()
+    })
+    child.stdout.on('end', () => {
+      ended = true
+      settle()
     })
     child.stderr.on('data', (chunk: Buffer) => {
       stderr += chunk.toString('utf8')
     })
-    child.on('error', reject)
+    child.on('error', (error) => {
+      if (!settled) finish(error)
+    })
     child.on('exit', (code) => {
-      if (code === 0) {
-        resolvePromise(stdout)
-      } else {
-        reject(
-          new Error(`powershell.exe exited with code ${code}: ${stderr.trim() || stdout.trim()}`)
-        )
-      }
+      exitCode = code
+      grace = setTimeout(() => {
+        graceOver = true
+        settle()
+      }, graceMs)
+      settle()
     })
   })
+}
+
+function runPowershellCapturingStdout(args: readonly string[]): Promise<string> {
+  return readLauncherOutput(spawn('powershell.exe', args, { windowsHide: true }))
 }
 
 /**

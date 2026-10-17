@@ -25,7 +25,9 @@ describe('Electron startup', () => {
         NODE_ENV: 'production',
         NEXUS_SMOKE_TEST: '1',
         NEXUS_USER_DATA: dataDir,
-        ELECTRON_DISABLE_GPU: '1'
+        ELECTRON_DISABLE_GPU: '1',
+        // Never on the owner's screen; the test setup clears it from this process.
+        NEXUS_OFF_SCREEN: '1'
       },
       stdio: ['ignore', 'pipe', 'pipe']
     })

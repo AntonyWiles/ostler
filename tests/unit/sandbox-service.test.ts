@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventEmitter } from 'events'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
@@ -6,7 +7,8 @@ import {
   isSandboxSupported,
   labelPathLowIntegrity,
   isPathLowIntegrity,
-  launchUnderSlotIdentity
+  launchUnderSlotIdentity,
+  readLauncherOutput
 } from '../../electron/services/sandbox-service'
 
 /** Whether the process `pid` is still running (EPERM: running, but not ours to signal). */
@@ -87,4 +89,76 @@ describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)
     }
     expect(readResult()).toMatch(lowLabel)
   }, 20_000)
+})
+
+describe('readLauncherOutput', () => {
+  /** A launcher whose events the test fires in the order a busy machine might. */
+  function fakeLauncher() {
+    return Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter()
+    })
+  }
+  const settled = async (promise: Promise<string>) => {
+    let state = 'pending'
+    promise.then(
+      () => (state = 'resolved'),
+      () => (state = 'rejected')
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    return state
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('waits for the line when the launcher exits before its output is read', async () => {
+    const launcher = fakeLauncher()
+    const output = readLauncherOutput(launcher)
+    launcher.emit('exit', 0)
+    expect(await settled(output)).toBe('pending')
+    launcher.stdout.emit('data', Buffer.from('12'))
+    expect(await settled(output)).toBe('pending')
+    launcher.stdout.emit('data', Buffer.from('345\r\n'))
+    await expect(output).resolves.toBe('12345\r\n')
+  })
+
+  it('answers at exit when the line is already there, even while a grandchild holds the pipe', async () => {
+    const launcher = fakeLauncher()
+    const output = readLauncherOutput(launcher)
+    launcher.stdout.emit('data', Buffer.from('4242\r\n'))
+    expect(await settled(output)).toBe('pending')
+    launcher.emit('exit', 0)
+    await expect(output).resolves.toBe('4242\r\n')
+  })
+
+  it('answers with what there is when the stream ends, or the grace runs out', async () => {
+    const ended = fakeLauncher()
+    const endedOutput = readLauncherOutput(ended)
+    ended.emit('exit', 0)
+    ended.stdout.emit('end')
+    await expect(endedOutput).resolves.toBe('')
+
+    vi.useFakeTimers()
+    const silent = fakeLauncher()
+    const silentOutput = readLauncherOutput(silent, 1_000)
+    silent.emit('exit', 0)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(await Promise.race([silentOutput, Promise.resolve('still waiting')])).toBe(
+      'still waiting'
+    )
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(silentOutput).resolves.toBe('')
+  })
+
+  it('fails with what the launcher said when it exits with an error', async () => {
+    const launcher = fakeLauncher()
+    const output = readLauncherOutput(launcher)
+    launcher.stderr.emit('data', Buffer.from('CreateProcessAsUser failed: 5\r\n'))
+    launcher.emit('exit', 1)
+    await expect(output).rejects.toThrow(
+      'powershell.exe exited with code 1: CreateProcessAsUser failed: 5'
+    )
+  })
 })
