@@ -247,3 +247,9 @@
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
 }
+
+.budget-card__still-to-buy {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}

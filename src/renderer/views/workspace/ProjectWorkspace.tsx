@@ -207,7 +207,7 @@ function Workspace({
     if (!isPrintableView(view)) return
     const result = await window.nexusAPI.printProjectView(projectId, {
       view,
-      config: view === 'overview' ? undefined : viewOutput.current?.config,
+      config: view === 'overview' || view === 'shopping' ? undefined : viewOutput.current?.config,
       output
     })
     if (!result.ok)

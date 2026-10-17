@@ -92,7 +92,7 @@ describe('the countdown migration (N5.2b)', () => {
     db.close()
 
     const result = await migrateNexusDatabase(dbPath, options)
-    expect(result.to).toBe(50)
+    expect(result.to).toBe(51)
     const after = new Database(dbPath)
     expect(after.prepare('SELECT countdown FROM pins').all()).toEqual([{ countdown: 0 }])
     after.close()

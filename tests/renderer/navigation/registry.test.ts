@@ -111,6 +111,7 @@ describe('navigation registry', () => {
       'triage',
       'someday',
       'costs',
+      'shopping',
       'time-report',
       'archive',
       'bin'
@@ -121,6 +122,7 @@ describe('navigation registry', () => {
       'triage',
       'someday',
       'costs',
+      'shopping',
       'time-report',
       'archive',
       'bin'

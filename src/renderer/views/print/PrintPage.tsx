@@ -48,6 +48,9 @@ const VIEW_NAMES = {
   },
   get timeline() {
     return t('navigation:views.timeline.label')
+  },
+  get shopping() {
+    return t('navigation:views.shopping.label')
   }
 }
 
@@ -117,7 +120,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
           unwrap(api.getPlanningGoals(project.id)),
           unwrap(api.getPeople({ includeArchived: true })),
           unwrap(api.getPlanningCommentCounts(project.id)),
-          route.view === 'overview' || route.config
+          route.view === 'overview' || route.view === 'shopping' || route.config
             ? Promise.resolve(null)
             : unwrap(api.getDefaultSavedView(project.id, route.view)),
           unwrap(api.getPlanningFields(project.id)),

@@ -94,8 +94,9 @@ describe('the shopping list migration (N6.3b)', () => {
   it('adds shopping_items, with links to a contact, a task and a cost that clear', () => {
     const db = new Database(databasePath, { readonly: true })
     try {
-      const columns = (db.prepare('PRAGMA table_info(shopping_items)').all() as { name: string }[])
-        .map((column) => column.name)
+      const columns = (
+        db.prepare('PRAGMA table_info(shopping_items)').all() as { name: string }[]
+      ).map((column) => column.name)
       expect(columns).toEqual([
         'id',
         'project_id',
@@ -349,9 +350,9 @@ describe('ShoppingService (N6.3b)', () => {
     })
     const removed = deleteProjectRows(planning.database, project.id)
     expect(removed.map((entry) => entry.table)).toContain('shopping_items')
-    expect(
-      planning.database.prepare('SELECT COUNT(*) AS n FROM shopping_items').get()
-    ).toEqual({ n: 0 })
+    expect(planning.database.prepare('SELECT COUNT(*) AS n FROM shopping_items').get()).toEqual({
+      n: 0
+    })
   })
 
   it('refuses a task of another project and an unknown contact', async () => {
@@ -437,17 +438,17 @@ describe('the shopping list in the project file (N6.3b)', () => {
 
   it('refuses an item whose cost is not a paid cost of the file', () => {
     const bad = validateProjectPackage({
+      ...KITCHEN,
       format: 'nexus-project-package',
       version: 1,
-      ...KITCHEN,
       costs: [{ date: '2026-10-01', amount: 100, description: 'Plan', state: 'planned' }],
       shopping: [{ name: 'Glue', costIndex: 0 }]
     })
     expect(bad.ok).toBe(false)
     const quantity = validateProjectPackage({
+      ...KITCHEN,
       format: 'nexus-project-package',
       version: 1,
-      ...KITCHEN,
       shopping: [{ name: 'Glue', quantity: -1 }]
     })
     expect(quantity.ok).toBe(false)

@@ -134,7 +134,9 @@ export function parseShoppingFields(input: unknown, partial: boolean): ShoppingI
 }
 
 /** What is still to buy, estimated: the unbought items' estimates. Never a bought item's price. */
-export function stillToBuy(items: ReadonlyArray<Pick<ShoppingItem, 'estimate' | 'costId'>>): number {
+export function stillToBuy(
+  items: ReadonlyArray<Pick<ShoppingItem, 'estimate' | 'costId'>>
+): number {
   return items.reduce((sum, item) => sum + (item.costId === null ? (item.estimate ?? 0) : 0), 0)
 }
 

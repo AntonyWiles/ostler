@@ -1306,18 +1306,18 @@ export class ProjectPackageService {
       : null
     const costRows = planning.costs.list(projectId, template ? { state: 'planned' } : {})
     const costs: PackageCost[] = costRows.map((cost) => ({
-        date: day(cost.date)!,
-        amount: cost.amount,
-        description: cost.description,
-        ...(cost.category ? { category: cost.category } : {}),
-        ...(cost.workItemId && taskRefs.has(cost.workItemId)
-          ? { taskRef: taskRefs.get(cost.workItemId) }
-          : {}),
-        ...(cost.milestoneId && milestoneRefs.has(cost.milestoneId)
-          ? { milestoneRef: milestoneRefs.get(cost.milestoneId) }
-          : {}),
-        state: cost.state
-      }))
+      date: day(cost.date)!,
+      amount: cost.amount,
+      description: cost.description,
+      ...(cost.category ? { category: cost.category } : {}),
+      ...(cost.workItemId && taskRefs.has(cost.workItemId)
+        ? { taskRef: taskRefs.get(cost.workItemId) }
+        : {}),
+      ...(cost.milestoneId && milestoneRefs.has(cost.milestoneId)
+        ? { milestoneRef: milestoneRefs.get(cost.milestoneId) }
+        : {}),
+      state: cost.state
+    }))
     // The shopping list (N6.3b): a bought item points at its paid cost by place;
     // a template carries unbought items only, with no supplier.
     const costIndex = new Map(costRows.map((cost, index) => [cost.id, index]))

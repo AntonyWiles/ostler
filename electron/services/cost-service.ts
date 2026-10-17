@@ -248,8 +248,7 @@ export class CostService {
   delete(projectId: string, costId: unknown): Cost {
     const row = this.row(projectId, costId)
     const item = this.db.prepare('SELECT id FROM shopping_items WHERE cost_id = ?').get(row.id) as
-      | { id: string }
-      | undefined
+      { id: string } | undefined
     this.db.prepare('DELETE FROM costs WHERE id = ?').run(row.id)
     this.changed(projectId)
     return item ? { ...toCost(row), shoppingItemId: item.id } : toCost(row)

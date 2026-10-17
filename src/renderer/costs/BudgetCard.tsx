@@ -29,14 +29,19 @@ const CATEGORIES_SHOWN = 5
  * The Overview's Budget card (N6.3a), when the project has a budget or
  * costs: budget, paid, planned and left (or "Over by", with the warning
  * token and the words), a bar of paid and planned against the budget, and
- * the largest categories. One call (`getMoneySummary`), so the Overview
+ * the largest categories, and what the shopping list still has to buy
+ * (N6.3b), apart from planned costs. One call (`getMoneySummary`), so the Overview
  * stays fast.
  */
 export function BudgetCard({ projectId }: { projectId: string }) {
   const navigate = useNavigate()
   const { summary, reload } = useMoneySummary(projectId)
   const [setting, setSetting] = useState(false)
-  if (!summary || (summary.budget === null && summary.count === 0)) return null
+  if (
+    !summary ||
+    (summary.budget === null && summary.count === 0 && (summary.stillToBuy ?? 0) === 0)
+  )
+    return null
   const money = (minor: number) => formatMoney(minor, summary.currency)
   const shares = budgetBarShares(summary)
   const left = budgetLeftText(summary)
@@ -84,6 +89,12 @@ export function BudgetCard({ projectId }: { projectId: string }) {
           </div>
         )}
       </dl>
+      {(summary.stillToBuy ?? 0) > 0 && (
+        // Kept apart from planned costs (N6.3b): an item becomes a cost only when it is bought.
+        <p className="budget-card__still-to-buy">
+          {t('projects:shopping.stillToBuy', { amount: money(summary.stillToBuy) })}
+        </p>
+      )}
       <div
         className="budget-card__bar"
         role="img"

@@ -360,7 +360,8 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     IPC_CHANNELS.PRINT_PROJECT_VIEW,
     async (_event, projectId: string, request: PrintRequest) => {
       const project = getProject(projectId)
-      if (!isPrintableView(request?.view)) throw new Error('Only List, Overview, Timeline and Shopping list print')
+      if (!isPrintableView(request?.view))
+        throw new Error('Only List, Overview, Timeline and Shopping list print')
       if (request.output === 'printer') {
         await renderPrintWindow(printHashPath(projectId, request), printContents)
         return null

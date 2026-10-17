@@ -27,6 +27,7 @@ import {
   SquareKanban,
   Trash2,
   Wallet,
+  ShoppingCart,
   Hourglass,
   Target,
   type LucideIcon
@@ -554,6 +555,21 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/costs/CostsView'), 'CostsView')
+  },
+  {
+    id: 'shopping',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.shopping.label')
+    },
+    icon: ShoppingCart,
+    order: 19.6,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:views.shopping.keywords')
+    },
+    isAvailable: always,
+    ...lazyView<ProjectViewProps>(() => import('../views/shopping/ShoppingView'), 'ShoppingView')
   },
   {
     id: 'time-report',

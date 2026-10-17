@@ -307,13 +307,11 @@ export class ShoppingService {
 
   /** The key for an item placed after or before another, or at the end. */
   private placeKey(projectId: string, itemId: string, fields: ShoppingInput): string {
-    const keys = (
-      this.db
-        .prepare(
-          'SELECT id, order_key AS key FROM shopping_items WHERE project_id = ? AND id <> ? ORDER BY order_key, created_at, rowid'
-        )
-        .all(projectId, itemId) as { id: string; key: string }[]
-    )
+    const keys = this.db
+      .prepare(
+        'SELECT id, order_key AS key FROM shopping_items WHERE project_id = ? AND id <> ? ORDER BY order_key, created_at, rowid'
+      )
+      .all(projectId, itemId) as { id: string; key: string }[]
     let index = keys.length
     if (fields.afterId === null) index = 0
     else if (typeof fields.afterId === 'string') {

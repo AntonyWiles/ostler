@@ -47,6 +47,10 @@ const TimelineOverviewPrintPage = lazyNamed(
   'TimelineOverviewPrintPage'
 )
 const RoundsPrintPage = lazyNamed(() => import('./views/print/RoundsPrintPage'), 'RoundsPrintPage')
+const ShoppingPrintPage = lazyNamed(
+  () => import('./views/print/ShoppingPrintPage'),
+  'ShoppingPrintPage'
+)
 const TimeReportPrintPage = lazyNamed(
   () => import('./views/print/TimeReportPrintPage'),
   'TimeReportPrintPage'
@@ -67,7 +71,11 @@ createRoot(root).render(
       </Suspense>
     ) : printRoute ? (
       <Suspense fallback={null}>
-        <PrintPage route={printRoute} />
+        {printRoute.view === 'shopping' ? (
+          <ShoppingPrintPage route={printRoute} />
+        ) : (
+          <PrintPage route={printRoute} />
+        )}
       </Suspense>
     ) : myWeekRoute ? (
       <Suspense fallback={null}>

@@ -58,9 +58,7 @@ export function registerCostHandlers({
   )
   // The shopping list (N6.3b), through the same planning connection as costs.
   const shopping = planningService.shopping
-  handleIpc(IPC_CHANNELS.LIST_SHOPPING, (_event, projectId: string) =>
-    shopping.list(id(projectId))
-  )
+  handleIpc(IPC_CHANNELS.LIST_SHOPPING, (_event, projectId: string) => shopping.list(id(projectId)))
   handleIpc(IPC_CHANNELS.CREATE_SHOPPING_ITEM, (_event, projectId: string, input: unknown) =>
     shopping.create(id(projectId), input)
   )
