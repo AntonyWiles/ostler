@@ -5,6 +5,7 @@ import {
   type WatchedProject
 } from '@shared/nexus-api'
 import { Refusal } from '@shared/refusal'
+import type { AIPlanningService } from '../services/ai-planning-service'
 import type { LibraryService } from '../services/library-service'
 import type { PlanningService } from '../services/planning-service'
 import {
@@ -15,21 +16,25 @@ import {
   undoTriageMove
 } from '../services/triage-service'
 import { projectIpcHandlers } from './handle-ipc'
+import { triageSuggestionInput } from './triage-suggest-input'
 
 export interface TriageHandlerDependencies {
   planningService: PlanningService
   libraryService: LibraryService | null
+  aiPlanningService: AIPlanningService
   getProject(projectId: string): WatchedProject
   notifyHarnessState(project: WatchedProject): void
 }
 
 /**
  * Triage (N4.3a): Accept, Accept all and Move to project. Someday, Won't do
- * and Duplicate of use their own channels, which clear the mark too.
+ * and Duplicate of use their own channels, which clear the mark too. Suggest
+ * (N4.3b) asks Nexus AI and saves nothing; it is not in the automation API.
  */
 export function registerTriageHandlers({
   planningService,
   libraryService,
+  aiPlanningService,
   getProject,
   notifyHarnessState
 }: TriageHandlerDependencies): void {
@@ -93,5 +98,13 @@ export function registerTriageHandlers({
       if (picture) pictures[item.id] = picture.item
     }
     return { items, pictures }
+  })
+  // Suggest (N4.3b): the gate comes first; the task, its labels and the
+  // search candidates are read after it. Nothing is saved.
+  projectIpc(IPC_CHANNELS.SUGGEST_AI_TRIAGE, (project, workItemId: unknown) => {
+    const taskId = id(workItemId, 'task id')
+    return aiPlanningService.suggestForTriage(project.id, () =>
+      triageSuggestionInput(planningService, project, taskId)
+    )
   })
 }

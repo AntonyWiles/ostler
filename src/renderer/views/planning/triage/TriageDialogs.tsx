@@ -3,6 +3,7 @@ import { MAX_RESOLUTION_REASON_LENGTH, type PlanningWorkItem } from '@shared/nex
 import { t } from '@shared/i18n'
 import { Button, Dialog, Select, TextArea, useToast } from '../../../ui'
 import { useProjectList } from '../../../context/NexusContext'
+import { markTriagedDuplicate } from './triage-actions'
 
 /** The decisions that ask something first: a reason, the original, or the project. */
 export interface TriageDialog {
@@ -66,14 +67,8 @@ export function TriageDialogs({
         })
       } else if (kind === 'duplicate') {
         if (!choice) return
-        const result = await window.nexusAPI.markPlanningWorkItemDuplicate(item.id, choice)
-        if (!result.ok) return failed(result.error)
-        const link = result.value.link
-        toastUndo(t('tasks:triage.markedDuplicate', { title: item.title }), async () => {
-          await window.nexusAPI.unarchivePlanningWorkItem(item.id)
-          await window.nexusAPI.removePlanningWorkItemLink(item.id, link.id)
-          await backToTriage()
-        })
+        const error = await markTriagedDuplicate(item, choice, toastUndo)
+        if (error) return failed(error)
       } else {
         if (!choice) return
         const result = await window.nexusAPI.moveTriagedWorkItem(projectId, item.id, choice)

@@ -90,3 +90,11 @@
   border: var(--border-width) solid currentColor;
   border-radius: var(--radius-control);
 }
+
+/* Suggest for all (N4.3b), at the end of the toolbar. */
+.triage-view__suggest-all {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  margin-left: auto;
+}

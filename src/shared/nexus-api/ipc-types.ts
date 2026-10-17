@@ -38,6 +38,7 @@ import type {
 } from '../tasks-from-text'
 import type { FilterFromWordsRequest, FilterFromWordsResult } from '../filter-from-words'
 import type { PolishedReleaseNotes, PolishReleaseNotesRequest } from '../release-notes'
+import type { TriageSuggestion } from '../triage-suggestions'
 import type {
   AddNoteActionsInput,
   AddNoteActionsResult,
@@ -471,6 +472,8 @@ export const IPC_CHANNELS = {
   MOVE_TRIAGED_WORK_ITEM: 'nexus:move-triaged-work-item',
   UNDO_TRIAGE_MOVE: 'nexus:undo-triage-move',
   GET_TRIAGE: 'nexus:get-triage',
+  // Triage suggestions (N4.3b): Nexus AI suggests; nothing is saved.
+  SUGGEST_AI_TRIAGE: 'nexus:suggest-ai-triage',
   HARNESS_SEND_BACK_TASK_WORK: 'nexus:harness-send-back-task-work',
   HARNESS_SAVE_REVIEW_DRAFTS: 'nexus:harness-save-review-drafts',
   HARNESS_BRING_BACK_TASK_WORK: 'nexus:harness-bring-back-task-work',
@@ -1270,6 +1273,11 @@ export interface NexusAPI {
   undoTriageMove(projectId: string, move: TriageMoveResult): Promise<Result<PlanningWorkItem>>
   /** To triage in one call: the waiting tasks, oldest first, and each one's first picture. */
   getTriage(projectId: string): Promise<Result<TriageList>>
+  /**
+   * Suggest (N4.3b): a priority, labels and likely duplicates for a task in
+   * To triage, from Nexus AI over candidates Nexus's search found. Saves nothing.
+   */
+  suggestTriage(projectId: string, workItemId: string): Promise<Result<TriageSuggestion>>
   /** Send back (§3.3): the task returns to its agent with a note, in the same copy. */
   sendBackHarnessTaskWork(
     projectId: string,

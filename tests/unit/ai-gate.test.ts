@@ -45,6 +45,7 @@ const { TaskReviewService } = await import('../../electron/services/task-review-
 const { TaskSplitJobService } = await import('../../electron/services/task-split-job-service')
 const { ProjectAiSettingsService } = await import('../../electron/services/project-ai-settings')
 const { registerWritingHelpHandlers } = await import('../../electron/ipc/writing-help-handlers')
+const { registerTriageHandlers } = await import('../../electron/ipc/triage-handlers')
 
 type ChannelKey = keyof typeof IPC_CHANNELS
 const P = 'project-1'
@@ -78,7 +79,8 @@ const GATED: Partial<Record<ChannelKey, unknown[]>> = {
       source: { kind: 'milestone', id: MILESTONE },
       options: { groupBy: 'none', descriptions: false, subtasks: false }
     }
-  ]
+  ],
+  SUGGEST_AI_TRIAGE: [P, ITEM]
 }
 
 /** AI-named channels that send nothing about a project to a model, and why. */
@@ -271,6 +273,13 @@ describe('the AI gate', () => {
       peopleService: stub({}),
       getProject,
       notifyPlanningChanged: () => undefined
+    })
+    registerTriageHandlers({
+      planningService,
+      libraryService: null,
+      aiPlanningService,
+      getProject,
+      notifyHarnessState: () => undefined
     })
   })
 

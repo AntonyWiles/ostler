@@ -75,6 +75,7 @@ import { TaskCommitsSection } from './TaskCommitsSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
+import { TriageDrawerSuggestions } from './triage/TriageDrawerSuggestions'
 import './WorkItemDrawer.css'
 import { useFlushOnQuit } from '../../shell/flush-on-quit'
 import { t } from '@shared/i18n'
@@ -491,6 +492,9 @@ function DrawerBody({
         >
           {t('tasks:someday.inSomeday')}
         </InlineAlert>
+      )}
+      {item.inTriage && features.ai && (
+        <TriageDrawerSuggestions item={item} workItems={ws.workItems} openWorkItem={openTask} />
       )}
       <ImprovementDraft ws={ws} item={item} />
 
