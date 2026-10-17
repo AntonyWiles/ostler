@@ -252,6 +252,8 @@ export type InboxItemKind =
   | 'statusUpdate'
   /** A repeating milestone's next round was started on schedule (N5.7a). */
   | 'round'
+  /** A new commit says it fixes an open task: Mark as done is offered (N9.8b). */
+  | 'commit'
 
 /**
  * One thing that happened and wants attention. Every source returns this
@@ -276,6 +278,11 @@ export interface InboxItem {
    * Done and Stop reminding as well as Snooze.
    */
   nudging?: boolean
+  /**
+   * The task's status when a commit says it fixes it (a commit, N9.8b): Mark
+   * as done's Undo puts it back.
+   */
+  fromStatus?: PlanningWorkItemStatus
 }
 
 /** An Inbox item with its stored state. */

@@ -70,6 +70,7 @@ import { TaskTimeSection } from '../../time/TaskTimeSection'
 import { TaskCostsSection } from '../../costs/TaskCostsSection'
 import { TaskContactsSection } from '../../contacts/TaskContactsSection'
 import { TaskGithubSection } from '../../github/TaskGithubSection'
+import { TaskCommitsSection } from './TaskCommitsSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
@@ -697,6 +698,8 @@ function DrawerBody({
       <TaskContactsSection item={item} />
 
       <TaskGithubSection key={item.id} item={item} />
+
+      <TaskCommitsSection item={item} />
 
       <TaskDrawerSection
         title={t('tasks:workItemDrawer.decisions')}

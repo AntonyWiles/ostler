@@ -38,6 +38,8 @@ import {
   Download,
   Eye,
   FileInput,
+  GitCommitHorizontal,
+  X,
   ClipboardList,
   Gauge,
   HardDrive,
@@ -69,6 +71,12 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
       return t('views:inboxView.round')
     },
     icon: Repeat
+  },
+  commit: {
+    get label() {
+      return t('views:inboxView.commit')
+    },
+    icon: GitCommitHorizontal
   },
   statusUpdate: {
     get label() {
@@ -190,13 +198,13 @@ export function InboxView() {
     else navigate(inboxPath())
   }
 
-  const archive = async (item: InboxEntry) => {
+  const archive = async (item: InboxEntry, done = t('views:inboxView.archived')) => {
     const ok = await change(
       window.nexusAPI.archiveInboxItems([item.key]),
       t('views:inboxView.couldntArchive')
     )
     if (ok)
-      toastUndo(t('views:inboxView.archived'), () =>
+      toastUndo(done, () =>
         change(
           window.nexusAPI.unarchiveInboxItems([item.key]),
           t('views:inboxView.couldntBringBack')
@@ -227,6 +235,26 @@ export function InboxView() {
     const result = await window.nexusAPI.updatePlanningWorkItem(item.taskId, { status: 'done' })
     if (!result.ok)
       toast({ title: t('views:inboxView.couldntMarkDone'), body: result.error, tone: 'danger' })
+    void feed.reload()
+  }
+
+  /**
+   * A commit says it fixes the task (N9.8b): the person's Mark as done goes
+   * through the normal status change, and Undo puts the status back.
+   */
+  const markCommitTaskDone = async (item: InboxEntry) => {
+    if (!item.taskId) return
+    const taskId = item.taskId
+    const result = await window.nexusAPI.updatePlanningWorkItem(taskId, { status: 'done' })
+    if (!result.ok) {
+      toast({ title: t('views:inboxView.couldntMarkDone'), body: result.error, tone: 'danger' })
+      return
+    }
+    const before = item.fromStatus
+    toastUndo(t('views:inboxView.markedDone', { title: result.value.title }), async () => {
+      if (before) await window.nexusAPI.updatePlanningWorkItem(taskId, { status: before })
+      void feed.reload()
+    })
     void feed.reload()
   }
 
@@ -387,6 +415,22 @@ export function InboxView() {
                           icon={BellOff}
                           size="sm"
                           onClick={() => void stopReminding(item)}
+                        />
+                      </>
+                    )}
+                    {item.kind === 'commit' && (
+                      <>
+                        <IconButton
+                          label={t('views:inboxView.markAsDone')}
+                          icon={Check}
+                          size="sm"
+                          onClick={() => void markCommitTaskDone(item)}
+                        />
+                        <IconButton
+                          label={t('views:inboxView.dismiss')}
+                          icon={X}
+                          size="sm"
+                          onClick={() => void archive(item, t('views:inboxView.dismissed'))}
                         />
                       </>
                     )}

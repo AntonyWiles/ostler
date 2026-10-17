@@ -257,6 +257,9 @@ export function registerPlanningHandlers({
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, async (_event, workItemId: string) => {
     return planningService.getWorkItemMetrics(workItemId)
   })
+  projectIpc(IPC_CHANNELS.GET_WORK_ITEM_COMMITS, (project, workItemId: string) =>
+    planningService.commitLinks.listForWorkItem(project.id, workItemId)
+  )
   projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_WORK_ITEM_METRICS, (project) =>
     planningService.getProjectWorkItemMetrics(project.id)
   )

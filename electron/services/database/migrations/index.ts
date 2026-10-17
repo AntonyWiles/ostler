@@ -46,6 +46,7 @@ import { billableTime } from './0039-billable-time'
 import { contacts } from './0040-contacts'
 import { planFirst } from './0041-plan-first'
 import { taskNumbers } from './0042-task-numbers'
+import { commitLinks } from './0043-commit-links'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -93,7 +94,8 @@ export const MIGRATIONS: readonly Migration[] = [
   billableTime,
   contacts,
   planFirst,
-  taskNumbers
+  taskNumbers,
+  commitLinks
 ]
 
 /** The schema version this build writes. */

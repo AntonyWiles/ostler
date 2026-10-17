@@ -117,6 +117,7 @@ import {
   reminderSource,
   ruleNoticeSource,
   roundSource,
+  commitFixSource,
   ruleNoticeText
 } from '../services/inbox-sources'
 import { ImportService } from '../services/import-service'
@@ -1104,6 +1105,9 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
   for (const commit of commits) {
     database.insertGitEvent(project.id, { ...commit, branch: '' })
   }
+  // Smart commits (N9.8b): new commits link the tasks they name, and one that
+  // fixes an open task offers Mark as done in the Inbox.
+  linkCommits(project, commits, true)
 
   const threshold = configStore.get().notifications.largeChangesetThreshold
   for (const commit of commits) {
@@ -1273,6 +1277,25 @@ async function syncProjectGitHistory(project: WatchedProject): Promise<void> {
   const commits = await gitReader.getLog(project.id, 500)
   for (const commit of commits) {
     database.insertGitEvent(project.id, { ...commit, branch: '' })
+  }
+  // Linked, never offered: a first import of 500 commits must not flood the Inbox.
+  linkCommits(project, commits, false)
+}
+
+/**
+ * Links commits to the tasks their messages name (N9.8b). The first time a
+ * project's commits arrive after this feature, every commit stored before it
+ * is read once too, without offering anything.
+ */
+function linkCommits(project: WatchedProject, commits: GitCommit[], offer: boolean): void {
+  try {
+    const links = planningService.commitLinks
+    // The batch first, so its own commits keep their offer; then, once, the rest.
+    const made = links.link(project.id, commits, { offer })
+    links.linkStoredOnce(project.id)
+    if (made > 0 && offer) notifyHomeChanged()
+  } catch (error) {
+    console.error(`Failed to link commits to tasks for project ${project.id}:`, error)
   }
 }
 
@@ -1482,6 +1505,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   inboxService.registerSource(
     'rounds',
     roundSource(planningService.database, () => configStore.getProjects())
+  )
+  inboxService.registerSource(
+    'commits',
+    commitFixSource(planningService.commitLinks, () => configStore.getProjects())
   )
   inboxService.registerSource(
     'statusUpdates',

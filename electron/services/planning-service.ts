@@ -89,6 +89,7 @@ import { SearchService } from './search-service'
 import type { TaskFilterContext } from '@shared/task-filter'
 import { SavedViewsService } from './saved-views-service'
 import { PinService } from './pin-service'
+import { CommitLinkService } from './commit-link-service'
 import { StatusUpdateService } from './status-update-service'
 import { CostService } from './cost-service'
 import { BillingService } from './billing-service'
@@ -339,6 +340,8 @@ export class PlanningService {
   readonly views: SavedViewsService
   /** Pins (N5.2a): the sidebar's and each Overview's shortcuts, on the same connection. */
   readonly pins: PinService
+  /** Smart commits (N9.8b): tasks linked to the commits that name their IDs, on the same connection. */
+  readonly commitLinks: CommitLinkService
   /** Status updates (N5.5): the person's word on how the project is going, on the same connection. */
   readonly statusUpdates: StatusUpdateService
   /** Goals' check-ins (N5.6a), on the same connection. */
@@ -453,6 +456,7 @@ export class PlanningService {
     this.search = new SearchService(this.db, getProjectIds, getTaskPrefix)
     this.views = new SavedViewsService(this.db, getProjectIds)
     this.pins = new PinService(this.db, getProjectIds, (projectId) => this.changed(projectId))
+    this.commitLinks = new CommitLinkService(this.db, getTaskPrefix)
     this.costs = new CostService(this.db, getProjectIds, (projectId) => this.changed(projectId))
     this.billing = new BillingService(this.db, {
       getProjectIds,

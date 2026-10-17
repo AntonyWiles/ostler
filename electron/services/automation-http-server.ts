@@ -1600,6 +1600,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response: '{ ok: true, value: GithubLink[] }'
   },
   {
+    method: 'GET',
+    path: '/work-items/:workItemId/commits',
+    description:
+      'The commits whose messages name this task\'s ID (N9.8b), newest first, from the project\'s Git history as Nexus has read it: { hash, abbreviatedHash, subject, author, date (ISO), fixes }. An ID is the project\'s prefix, a dash or a space, and the number, in any case, as a whole word ("SHOP-12", "shop 12", a branch name such as shop-12-fix-the-login). fixes is true when the ID followed fix, fixes, fixed, close, closes, closed, resolve, resolves or resolved (an optional colon). Links are made as commits arrive and are kept when the prefix changes; nothing here changes the task.',
+    response: '{ ok: true, value: TaskCommit[] }'
+  },
+  {
     method: 'POST',
     path: '/work-items/:workItemId/github-links',
     description:
@@ -3518,6 +3525,13 @@ export class AutomationHttpServer {
       }
       if (resource === 'time-entries' || resource === 'timer') {
         return this.handleTime(req, res, project, parts, body)
+      }
+      if (req.method === 'GET' && resource === 'work-items' && id && action === 'commits') {
+        if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.commitLinks.listForWorkItem(project.id, id)
+        })
       }
       if (resource === 'work-items' && action === 'github-links') {
         return await this.handleGithubLinks(req, res, project, parts, body)

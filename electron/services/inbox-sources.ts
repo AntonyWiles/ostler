@@ -8,6 +8,8 @@ import { t } from '@shared/i18n'
 import { isProjectInPlay } from '@shared/project-stages'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 import { agentLimitMessage, limitPeriods, reachedLimit } from '@shared/agent-run-history'
+import { taskKey } from '@shared/task-key'
+import type { CommitLinkService } from './commit-link-service'
 
 /**
  * The Inbox's sources in this package (P5.6). Each reads only enabled
@@ -348,5 +350,40 @@ export function ruleNoticeSource(
       taskId: row.archived_at === null ? row.work_item_id : null,
       createdAt: row.created_at
     }))
+  }
+}
+
+/**
+ * Smart commits (N9.8b): "Commit a1b2c3 says it fixes SHOP-12: Fix the login",
+ * one per task and commit, offering Mark as done while the task is open. Only
+ * new commits are offered (`CommitLinkService.link` with `offer`), so the first
+ * history import never floods the Inbox. Dismiss archives it.
+ */
+export function commitFixSource(
+  commitLinks: CommitLinkService,
+  getProjects: () => WatchedProject[]
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const byId = new Map(projects.map((project) => [project.id, project]))
+    return commitLinks.openOffers(projects.map((project) => project.id)).map((offer): InboxItem => {
+      const project = byId.get(offer.projectId)
+      const id = taskKey(project?.taskPrefix, offer.taskNumber) ?? String(offer.taskNumber)
+      return {
+        key: `commit:${offer.linkId}`,
+        kind: 'commit',
+        title: t('desktop:inboxSources.commitFixes', {
+          hash: offer.abbreviatedHash,
+          id,
+          title: offer.taskTitle
+        }),
+        body: project?.name ?? '',
+        projectId: offer.projectId,
+        taskId: offer.workItemId,
+        fromStatus: offer.status,
+        createdAt: offer.offeredAt
+      }
+    })
   }
 }

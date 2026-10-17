@@ -334,6 +334,7 @@ import type {
   ExportOptions,
   GitBranchGraph,
   GitCommit,
+  TaskCommit,
   GitProjectState,
   NewProjectDefaults,
   NewProjectLocationCheck,
@@ -538,6 +539,7 @@ export const IPC_CHANNELS = {
   RESTORE_TASK_TEMPLATE: 'nexus:restore-task-template',
   USE_TASK_TEMPLATE: 'nexus:use-task-template',
   GET_PLANNING_WORK_ITEMS: 'nexus:get-planning-work-items',
+  GET_WORK_ITEM_COMMITS: 'nexus:get-work-item-commits',
   GET_PLANNING_STATUS_TRANSITIONS: 'nexus:get-planning-status-transitions',
   GET_PLANNING_LATEST_STATUS_CHANGES: 'nexus:get-planning-latest-status-changes',
   GET_PLANNING_WORK_ITEM_METRICS: 'nexus:get-planning-work-item-metrics',
@@ -1468,6 +1470,8 @@ export interface NexusAPI {
     scope?: PlanningWorkItemScope
   ): Promise<Result<PlanningWorkItem[]>>
   getPlanningWorkItemMetrics(workItemId: string): Promise<Result<PlanningWorkItemMetrics>>
+  /** The commits whose messages name a task's ID, newest first (N9.8b). */
+  getWorkItemCommits(projectId: string, workItemId: string): Promise<Result<TaskCommit[]>>
   /** Every live task's metrics in a project, by task id, in one call (P9.1). */
   getPlanningProjectWorkItemMetrics(
     projectId: string

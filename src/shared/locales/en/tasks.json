@@ -2146,5 +2146,14 @@
     "shown_comment": "A task's ID, such as SHOP-12, where it shows on its own.",
     "withProject": "{{id}} · {{project}}",
     "withProject_comment": "A task result's ID and its project's name in the command palette."
+  },
+  "commits": {
+    "title": "Commits",
+    "list": "Commits that name this task",
+    "fixes": "Fixes",
+    "fixes_comment": "Marks a commit whose message says it fixes the task, such as “Fixes SHOP-12”.",
+    "byLine": "{{author}} · {{date}}",
+    "byLine_comment": "Who made a commit and when, such as “Ana · 3 days ago”.",
+    "copyHashOf": "Copy hash {{hash}}"
   }
 }
