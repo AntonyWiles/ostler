@@ -8,10 +8,15 @@ import { t } from '../i18n'
  * by hand all ask these, so a task is hidden in the same places everywhere.
  */
 
-export type ShowFromTask = Pick<PlanningWorkItem, 'showFrom' | 'someday'>
+export type ShowFromTask = Pick<PlanningWorkItem, 'showFrom' | 'someday' | 'inTriage'>
 
-/** Why a task is hidden today, or null when it is available. */
-export type HiddenReason = { kind: 'someday' } | { kind: 'later'; showFrom: string }
+/**
+ * Why a task is hidden today, or null when it is available. A task in To
+ * triage (N4.3a) is hidden everywhere until it is accepted: the same rule
+ * keeps it out of Home, My work, the matrix and the agents' queue.
+ */
+export type HiddenReason =
+  { kind: 'triage' } | { kind: 'someday' } | { kind: 'later'; showFrom: string }
 
 /**
  * Whether `task` is hidden on `today` (the person's local date, `YYYY-MM-DD`):
@@ -21,8 +26,9 @@ export function isHiddenNow(task: ShowFromTask, today: string): boolean {
   return hiddenReason(task, today) !== null
 }
 
-/** Why `task` is hidden on `today`; Someday wins over a show-from date. */
+/** Why `task` is hidden on `today`; triage wins, then Someday, then a show-from date. */
 export function hiddenReason(task: ShowFromTask, today: string): HiddenReason | null {
+  if (task.inTriage) return { kind: 'triage' }
   if (task.someday) return { kind: 'someday' }
   if (task.showFrom && task.showFrom > today) return { kind: 'later', showFrom: task.showFrom }
   return null
@@ -30,7 +36,7 @@ export function hiddenReason(task: ShowFromTask, today: string): HiddenReason | 
 
 /** Whether a task becomes available on `today`: its show-from date is today and it is not in Someday. */
 export function isNewToday(task: ShowFromTask, today: string): boolean {
-  return !task.someday && task.showFrom === today
+  return !task.inTriage && !task.someday && task.showFrom === today
 }
 
 /** How many of `tasks` are hidden on `today`, split by reason, for "12 hidden until later". */
@@ -43,7 +49,7 @@ export function countHidden(
   for (const task of tasks) {
     const reason = hiddenReason(task, today)
     if (reason?.kind === 'someday') someday++
-    else if (reason) later++
+    else if (reason?.kind === 'later') later++
   }
   return { later, someday }
 }
@@ -57,6 +63,7 @@ export function countHidden(
 export function hiddenQueueRefusal(task: ShowFromTask, today: string): string | null {
   const reason = hiddenReason(task, today)
   if (!reason) return null
+  if (reason.kind === 'triage') return t('errors:showFrom.inTriage')
   if (reason.kind === 'someday') return t('errors:showFrom.inSomeday')
   return t('errors:showFrom.hiddenUntil', {
     date: formatIsoDate(reason.showFrom, { day: 'numeric', month: 'long' })

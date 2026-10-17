@@ -96,6 +96,10 @@ export const SEARCH_TYPES: Record<
 export function searchResultPath(result: SearchResult): string {
   switch (result.type) {
     case 'task':
+      // A task in To triage counts nowhere yet: it opens where it waits (N4.3a).
+      return result.inTriage
+        ? projectPath(result.projectId, 'triage')
+        : taskPath(result.projectId, result.workItemId ?? result.id)
     case 'comment':
       return taskPath(result.projectId, result.workItemId ?? result.id)
     case 'library':

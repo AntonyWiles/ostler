@@ -837,9 +837,11 @@ function HiddenMark({ item }: { item: PlanningWorkItem }) {
   if (!hidden) return null
   return (
     <Badge className="list-cell__hidden">
-      {hidden.kind === 'someday'
-        ? t('tasks:someday.badge')
-        : t('tasks:someday.fromDate', { date: formatIsoDateShort(hidden.showFrom) })}
+      {hidden.kind === 'triage'
+        ? t('tasks:triage.badge')
+        : hidden.kind === 'someday'
+          ? t('tasks:someday.badge')
+          : t('tasks:someday.fromDate', { date: formatIsoDateShort(hidden.showFrom) })}
     </Badge>
   )
 }

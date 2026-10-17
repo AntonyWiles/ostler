@@ -243,7 +243,8 @@
     "rule": "Rule",
     "backupCopy": "Backups",
     "weeklyReview": "Weekly review",
-    "statusUpdate": "Status update"
+    "statusUpdate": "Status update",
+    "triage": "To triage"
   },
   "calendarEvents": {
     "event": "event",

@@ -292,6 +292,9 @@ import type {
   UpdatePlanningWorkItemInput,
   PlanningWorkItemPlacement,
   PlanningWorkItemScope,
+  TriageAcceptFields,
+  TriageList,
+  TriageMoveResult,
   WontDoOptions,
   WontDoResult,
   PlanningTaskLink,
@@ -462,6 +465,12 @@ export const IPC_CHANNELS = {
   UNDO_TRY_LEFT_FILES: 'nexus:undo-try-left-files',
   KEEP_TRY_LEFT_FILES: 'nexus:keep-try-left-files',
   OPEN_TRY_ADDRESS: 'nexus:open-try-address',
+  // Triage (N4.3a): the decisions on a task waiting in To triage.
+  ACCEPT_TRIAGED_WORK_ITEM: 'nexus:accept-triaged-work-item',
+  ACCEPT_ALL_TRIAGED_WORK_ITEMS: 'nexus:accept-all-triaged-work-items',
+  MOVE_TRIAGED_WORK_ITEM: 'nexus:move-triaged-work-item',
+  UNDO_TRIAGE_MOVE: 'nexus:undo-triage-move',
+  GET_TRIAGE: 'nexus:get-triage',
   HARNESS_SEND_BACK_TASK_WORK: 'nexus:harness-send-back-task-work',
   HARNESS_SAVE_REVIEW_DRAFTS: 'nexus:harness-save-review-drafts',
   HARNESS_BRING_BACK_TASK_WORK: 'nexus:harness-bring-back-task-work',
@@ -1243,6 +1252,24 @@ export interface NexusAPI {
   keepTryLeftFiles(projectId: string, sessionId: string): Promise<Result<TryRun>>
   /** Opens a local address from Try it's output in the default browser; any other is refused. */
   openTryAddress(url: string): Promise<Result<void>>
+  /** Triage (N4.3a): Accept, with the fields set first; Backlog unless a status is given. */
+  acceptTriagedWorkItem(
+    projectId: string,
+    workItemId: string,
+    fields?: TriageAcceptFields
+  ): Promise<Result<PlanningWorkItem>>
+  /** Accepts every task waiting in To triage into the Backlog; returns how many. */
+  acceptAllTriagedWorkItems(projectId: string): Promise<Result<number>>
+  /** Moves a task in To triage to another project's To triage, Library attachments too. */
+  moveTriagedWorkItem(
+    projectId: string,
+    workItemId: string,
+    toProjectId: string
+  ): Promise<Result<TriageMoveResult>>
+  /** Undoes a move: `projectId` is the original's project. */
+  undoTriageMove(projectId: string, move: TriageMoveResult): Promise<Result<PlanningWorkItem>>
+  /** To triage in one call: the waiting tasks, oldest first, and each one's first picture. */
+  getTriage(projectId: string): Promise<Result<TriageList>>
   /** Send back (§3.3): the task returns to its agent with a note, in the same copy. */
   sendBackHarnessTaskWork(
     projectId: string,
@@ -1464,7 +1491,10 @@ export interface NexusAPI {
     templateId: string,
     overrides?: TaskTemplateOverrides
   ): Promise<Result<TaskTemplateUse>>
-  /** Live items by default; pass 'archived' or 'deleted' for the archive and recycle bin. */
+  /**
+   * The Board's tasks by default: live and not in To triage. Pass 'triage'
+   * for To triage, 'archived' or 'deleted' for the archive and recycle bin.
+   */
   getPlanningWorkItems(
     projectId: string,
     scope?: PlanningWorkItemScope

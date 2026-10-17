@@ -640,6 +640,18 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         taken.push(project.taskPrefix as string)
       }
     }
+  },
+  {
+    // Triage (N4.3a, N33): every project's Triage new captures starts off.
+    version: 34,
+    name: 'triage-captures',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project) && typeof project.triageCaptures !== 'boolean')
+          project.triageCaptures = false
+      }
+    }
   }
 ]
 
@@ -1019,6 +1031,7 @@ export class ConfigStore {
       updateReminder: { ...DEFAULT_UPDATE_REMINDER },
       tryCommand: '',
       tryItWarningSeen: false,
+      triageCaptures: false,
       agentLessons: [],
       taskPrefix: this.freeTaskPrefix(details.name, details.taskPrefix)
     }
@@ -1225,6 +1238,9 @@ export class ConfigStore {
     if (updates.tryCommand !== undefined) {
       // The one check for Try it's command (N9.4): one line, 500 characters.
       updates = { ...updates, tryCommand: parseTryCommand(updates.tryCommand) }
+    }
+    if (updates.triageCaptures !== undefined && typeof updates.triageCaptures !== 'boolean') {
+      throw new Error('Triage new captures is true or false')
     }
     if (updates.tryItWarningSeen !== undefined && typeof updates.tryItWarningSeen !== 'boolean') {
       throw new Error("Whether Try it's warning was seen is true or false")

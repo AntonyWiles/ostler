@@ -6,7 +6,7 @@ import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useFeatures } from '../../navigation/features'
 import { TasksFromTextButton } from '../tasks-from-text/TasksFromTextDialog'
-import { taskPath } from '../../navigation/paths'
+import { projectPath, taskPath } from '../../navigation/paths'
 import { Button, Checkbox, Chip, Select, TextField, useToast } from '../../ui'
 import { useAddToMyDay } from '../../hooks/useMyDay'
 import { Highlighter, Plus } from '../../ui/icons'
@@ -201,7 +201,9 @@ export function QuickAddForm({
           ...(parsed.priority ? { priority: parsed.priority } : {}),
           ...(assigneeId ? { assigneeId } : {}),
           ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {}),
-          ...(typeId ? { typeId } : {})
+          ...(typeId ? { typeId } : {}),
+          // A quick capture: To triage when the project asks (N4.3a).
+          capture: snip ? 'snip' : 'quick-add'
         })
     if (!result.ok) {
       setBusy(false)
@@ -225,17 +227,25 @@ export function QuickAddForm({
     if (dropped)
       toast({ title: t('tasks:taskTemplates.someLeftOut'), body: dropped, tone: 'warning' })
     toast({
-      title: project
-        ? t('tasks:quickAddForm.taskAddedTo', { project: project.name })
-        : t('tasks:quickAddForm.taskAddedToProject'),
+      title: task.inTriage
+        ? t('tasks:triage.addedTo', { project: project?.name ?? '' })
+        : project
+          ? t('tasks:quickAddForm.taskAddedTo', { project: project.name })
+          : t('tasks:quickAddForm.taskAddedToProject'),
       body: task.title,
       tone: 'success',
       action: {
         label: t('tasks:quickAddForm.open'),
-        onClick: () => navigate(taskPath(task.projectId, task.id))
+        onClick: () =>
+          navigate(
+            task.inTriage
+              ? projectPath(task.projectId, 'triage')
+              : taskPath(task.projectId, task.id)
+          )
       }
     })
-    if (forMyDay) await addToMyDay(task)
+    // A capture in To triage waits there; My day takes it once it is accepted.
+    if (forMyDay && !task.inTriage) await addToMyDay(task)
     setText('')
     setIgnored([])
     setTemplateId('')

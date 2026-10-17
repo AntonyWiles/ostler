@@ -223,6 +223,7 @@ export function SearchView() {
                   aria-label={joinSentences([
                     t('views:searchView.resultName', { kind: kind.label, title: result.title }),
                     result.key && taskIdLabel(result.key),
+                    result.inTriage && t('tasks:triage.badge'),
                     excerpt,
                     place,
                     project?.name
@@ -249,6 +250,7 @@ export function SearchView() {
                     {result.key && (
                       <span className="nexus-search__key">{taskIdLabel(result.key)}</span>
                     )}
+                    {result.inTriage && <span>{t('tasks:triage.badge')}</span>}
                     <span>{kind.label}</span>
                     {project && (
                       <span className="nexus-search__project">

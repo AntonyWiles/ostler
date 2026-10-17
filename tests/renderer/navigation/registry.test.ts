@@ -108,6 +108,7 @@ describe('navigation registry', () => {
     // Archive and the recycle bin are always reached from the More menu.
     expect(ids(projectViews(ctx, 'more'))).toEqual([
       'matrix',
+      'triage',
       'someday',
       'costs',
       'time-report',
@@ -117,6 +118,7 @@ describe('navigation registry', () => {
     expect(ids(allProjectViews(ctx))).toEqual([
       ...tabs,
       'matrix',
+      'triage',
       'someday',
       'costs',
       'time-report',

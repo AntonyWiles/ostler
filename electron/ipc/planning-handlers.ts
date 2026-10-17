@@ -248,10 +248,11 @@ export function registerPlanningHandlers({
     (project, rule: Pick<CreatePlanningRuleInput, 'conditions' | 'actions'>, workItemId: string) =>
       planningService.rules.preview(project.id, rule, workItemId)
   )
+  // The views get the planned tasks: a task in To triage counts nowhere (N4.3a).
   projectIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, (project, scope?: PlanningWorkItemScope) =>
     planningService.listWorkItems(
       project.id,
-      scope === 'archived' || scope === 'deleted' ? scope : 'live'
+      scope === 'archived' || scope === 'deleted' || scope === 'triage' ? scope : 'planned'
     )
   )
   handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, async (_event, workItemId: string) => {

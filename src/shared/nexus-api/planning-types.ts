@@ -2,7 +2,7 @@ import type { ActivityActor } from './activity-types'
 import type { AIProvider } from './ai-types'
 import type { GithubLink } from './github-types'
 import type { HarnessTask } from './harness-types'
-import type { AIDraftSource } from './library-types'
+import type { AIDraftSource, LibraryItem } from './library-types'
 import type { PlanningFieldValues, PlanningFieldValuesInput } from './field-types'
 import type { PlanningRuleRunSummary } from './rule-types'
 import type { GoalCheckIn, GoalMeasure } from '../goal-measures'
@@ -311,6 +311,14 @@ export interface PlanningWorkItem {
   /** How much work it would take, 1 to 5, or null (N1.1b). */
   effort?: number | null
   /**
+   * Waiting in its project's To triage view (N4.3a, N33): a quick capture
+   * nobody has looked at yet. It counts nowhere (`isHiddenNow`) until it is
+   * accepted. Optional only for records built outside the database.
+   */
+  inTriage?: boolean
+  /** How a task in triage was captured, or null (N4.3a). */
+  capturedBy?: TriageCapture | null
+  /**
    * Only on the item an update returns, when that update made it Done and it
    * repeats (P5.6): the next occurrence's id, or why it could not be made.
    */
@@ -403,7 +411,12 @@ export interface WontDoResult {
 }
 
 /** Which slice of a project's work items to list. `live` is everything on the Board. */
-export type PlanningWorkItemScope = 'live' | 'archived' | 'deleted'
+/**
+ * `live` is neither archived nor binned; `planned` is live and not in triage
+ * (what the Board, List, Calendar and Timeline show, N4.3a); `triage` is the
+ * live tasks waiting in To triage.
+ */
+export type PlanningWorkItemScope = 'live' | 'planned' | 'triage' | 'archived' | 'deleted'
 
 /** Days a work item stays in the recycle bin before it is permanently deleted. */
 export const RECYCLE_BIN_RETENTION_DAYS = 30
@@ -536,6 +549,39 @@ export interface CreatePlanningWorkItemInput {
   iterationId?: string | null
   /** Its task type (N2.7a), or null for none. */
   typeId?: string | null
+  /**
+   * How it was captured (N4.3a): a quick capture lands in To triage when its
+   * project has Triage new captures on. Every other surface leaves it out.
+   */
+  capture?: TriageCapture
+}
+
+/** The ways a quick capture is made (N4.3a): quick add, Snip to task, tasks from text, the API. */
+export const TRIAGE_CAPTURES = ['quick-add', 'snip', 'text', 'api'] as const
+export type TriageCapture = (typeof TRIAGE_CAPTURES)[number]
+
+/** What Accept may set on a task leaving To triage (N4.3a). */
+export type TriageAcceptFields = Partial<
+  Pick<
+    PlanningWorkItem,
+    'status' | 'priority' | 'assigneeId' | 'labels' | 'targetDate' | 'milestoneId'
+  >
+>
+
+/** A project's To triage (N4.3a): the waiting tasks, oldest first, and their pictures. */
+export interface TriageList {
+  items: PlanningWorkItem[]
+  /** Each task's first attached picture, by task id, for its thumbnail. */
+  pictures: Record<string, LibraryItem>
+}
+
+/** A task moved to another project's To triage (N4.3a): the new task, and what undo needs. */
+export interface TriageMoveResult {
+  workItem: PlanningWorkItem
+  /** The original, now in the recycle bin. */
+  movedFromId: string
+  /** The Library items copied into the other project for the new task. */
+  copiedItemIds: string[]
 }
 
 /** The fields a task in a batch can refuse about, so a plan grid can mark that cell. */
@@ -579,6 +625,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'someday'
     | 'impact'
     | 'effort'
+    | 'inTriage'
     | 'assigneeId'
     | 'estimate'
     | 'autoQueue'

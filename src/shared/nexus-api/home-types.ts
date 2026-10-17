@@ -254,6 +254,8 @@ export type InboxItemKind =
   | 'round'
   /** A new commit says it fixes an open task: Mark as done is offered (N9.8b). */
   | 'commit'
+  /** Tasks wait in a project's To triage (N4.3a): one item per project. */
+  | 'triage'
 
 /**
  * One thing that happened and wants attention. Every source returns this

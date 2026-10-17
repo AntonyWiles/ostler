@@ -200,6 +200,10 @@ function changeSummary(
       return to === true
         ? t('tasks:activitySummary.movedToSomeday', { who })
         : t('tasks:activitySummary.broughtBackFromSomeday', { who })
+    case 'triage':
+      return to === true
+        ? t('tasks:activitySummary.sentBackToTriage', { who })
+        : t('tasks:activitySummary.acceptedFromTriage', { who })
     case 'estimate': {
       if (typeof to !== 'number') return t('tasks:activitySummary.removedEstimate', { who })
       if (typeof from !== 'number') return t('tasks:activitySummary.setEstimate', { who, to })

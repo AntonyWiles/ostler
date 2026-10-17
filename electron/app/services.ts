@@ -72,6 +72,8 @@ import { registerCodeWorkspaceHandlers } from '../ipc/code-workspace-handlers'
 import { registerProjectHandlers } from '../ipc/project-handlers'
 import { registerHarnessHandlers } from '../ipc/harness-handlers'
 import { registerTryItHandlers } from '../ipc/try-it-handlers'
+import { registerTriageHandlers } from '../ipc/triage-handlers'
+import { triageOn } from '../services/triage-service'
 import { TryItService } from '../services/harness/try-it'
 import { registerAiHandlers } from '../ipc/ai-handlers'
 import { registerPlanningHandlers } from '../ipc/planning-handlers'
@@ -112,6 +114,7 @@ import { InboxService } from '../services/inbox-service'
 import {
   agentSources,
   blockerSource,
+  triageSource,
   importSource,
   agentLimitSource,
   reminderSource,
@@ -774,6 +777,12 @@ function registerHandlers(): void {
   })
 
   registerTryItHandlers({ tryIt, getProject, notifyHarnessState })
+  registerTriageHandlers({
+    planningService,
+    libraryService,
+    getProject,
+    notifyHarnessState
+  })
   registerHarnessHandlers({
     configStore,
     harnessService,
@@ -1350,6 +1359,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     (projectId) =>
       configStore.getProjects().find((project) => project.id === projectId)?.taskPrefix ?? null
   )
+  // Triage new captures (N4.3a), read from the project's settings at each capture.
+  planningService.setTriageSetting((projectId) => {
+    const project = configStore.getProjects().find((entry) => entry.id === projectId)
+    return project ? triageOn(project) : false
+  })
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
   planningService.setChangedListener(() => notifyHomeChanged())
   // A time entry or the timer changed anywhere: the window, the tray and the jump list (R2.3).
@@ -1509,6 +1523,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   inboxService.registerSource(
     'commits',
     commitFixSource(planningService.commitLinks, () => configStore.getProjects())
+  )
+  // To triage (N4.3a): how many quick captures wait, per project.
+  inboxService.registerSource(
+    'triage',
+    triageSource(planningService.database, () => configStore.getProjects())
   )
   inboxService.registerSource(
     'statusUpdates',
@@ -2002,6 +2021,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       const project = configStore.updateProject(projectId, updates as Partial<WatchedProject>)
       return { areaId: project.areaId ?? null, icon: project.icon ?? null }
     }
+  }
+  automationHttpServer.triageSetting = {
+    // The same save as Project settings (N4.3a).
+    update: (projectId, enabled) =>
+      configStore.updateProject(projectId, { triageCaptures: enabled }).triageCaptures === true
   }
   automationHttpServer.projectStage = {
     // The same save as the board and Project settings (N5.3).

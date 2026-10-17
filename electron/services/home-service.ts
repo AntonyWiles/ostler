@@ -176,7 +176,7 @@ export class HomeService {
               `SELECT ${homeTaskColumns()} FROM planning_work_items
                WHERE project_id IN (${projects.map(() => '?').join(', ')})
                  AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done'
-                 AND someday = 0 AND (show_from IS NULL OR show_from <= ?)
+                 AND someday = 0 AND in_triage = 0 AND (show_from IS NULL OR show_from <= ?)
                  AND target_date IS NULL AND priority IN ('critical', 'high') AND assignee_id = ?
                ORDER BY CASE priority WHEN 'critical' THEN 0 ELSE 1 END, updated_at DESC
                LIMIT ?`
@@ -208,6 +208,7 @@ export class HomeService {
          FROM planning_work_items
          WHERE project_id IN (${projects.map(() => '?').join(', ')})
            AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done' AND someday = 0
+           AND in_triage = 0
            AND (status = 'active' OR (target_date IS NOT NULL AND target_date <= ?)
                 OR show_from = ?)`
       )

@@ -98,6 +98,10 @@
       "label": "Matrix",
       "keywords": "priority, urgent, important, eisenhower, quadrants, what first"
     },
+    "triage": {
+      "label": "To triage",
+      "keywords": "triage, captures, quick add, inbox, sort, accept, new"
+    },
     "someday": {
       "label": "Someday",
       "keywords": "ideas, later, maybe, parked, hidden"

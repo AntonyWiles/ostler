@@ -26,7 +26,7 @@ import type { PlanningService } from './planning-service'
 export const MAX_MY_DAY_TASKS = 200
 
 /** A task leaves My day when it leaves Home: archived (Won't do too), in the bin, or hidden. */
-const LIVE_TASK = `w.archived_at IS NULL AND w.deleted_at IS NULL
+const LIVE_TASK = `w.archived_at IS NULL AND w.deleted_at IS NULL AND w.in_triage = 0
   AND w.someday = 0 AND (w.show_from IS NULL OR w.show_from <= ?)`
 
 function placeholders(count: number): string {
@@ -210,6 +210,8 @@ export class MyDayService {
         .get(placement.date) as { n: number }
       if (count.n >= MAX_MY_DAY_TASKS)
         throw new Refusal(`My day holds at most ${MAX_MY_DAY_TASKS} tasks`)
+      // A capture in To triage is accepted first (N4.3a); My day never accepts it.
+      if (item.inTriage) throw new Refusal('Accept it from To triage first')
       const hidden = hiddenReason(
         { someday: item.someday ?? false, showFrom: item.showFrom ?? null },
         placement.date
@@ -231,7 +233,7 @@ export class MyDayService {
       return {
         workItemId: item.id,
         date: placement.date,
-        broughtBack: hidden?.kind ?? null,
+        broughtBack: hidden && hidden.kind !== 'triage' ? hidden.kind : null,
         already: false
       }
     })()

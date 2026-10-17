@@ -1,0 +1,170 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { MAX_RESOLUTION_REASON_LENGTH, type PlanningWorkItem } from '@shared/nexus-api'
+import { t } from '@shared/i18n'
+import { Button, Dialog, Select, TextArea, useToast } from '../../../ui'
+import { useProjectList } from '../../../context/NexusContext'
+
+/** The decisions that ask something first: a reason, the original, or the project. */
+export interface TriageDialog {
+  kind: 'wontDo' | 'duplicate' | 'move'
+  item: PlanningWorkItem
+  /** The row's place, where focus goes once it is decided. */
+  index: number
+}
+
+/**
+ * Won't do…, Duplicate of… and Move to project… for a task in To triage
+ * (N4.3a): each goes through its own channel, which takes the task out of
+ * To triage, and offers undo in its toast.
+ */
+export function TriageDialogs({
+  dialog,
+  projectId,
+  workItems,
+  onClose,
+  onDone
+}: {
+  dialog: TriageDialog | null
+  projectId: string
+  workItems: PlanningWorkItem[]
+  onClose: () => void
+  onDone: (index: number) => void
+}) {
+  const { toast, toastUndo } = useToast()
+  const projects = useProjectList()
+  const [reason, setReason] = useState('')
+  const [choice, setChoice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setReason('')
+    setChoice('')
+  }, [dialog])
+
+  if (!dialog) return null
+  const { item, kind, index } = dialog
+  const failed = (message: string) =>
+    toast({ title: t('tasks:triage.couldntDecide'), body: message, tone: 'danger' })
+  const backToTriage = () => window.nexusAPI.updatePlanningWorkItem(item.id, { inTriage: true })
+
+  const originals = workItems.filter((candidate) => candidate.id !== item.id)
+  const otherProjects = projects.filter((project) => project.id !== projectId && project.enabled)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    try {
+      if (kind === 'wontDo') {
+        const result = await window.nexusAPI.closePlanningWorkItemAsWontDo(item.id, {
+          reason: reason.trim()
+        })
+        if (!result.ok) return failed(result.error)
+        toastUndo(t('tasks:triage.closed', { title: item.title }), async () => {
+          await window.nexusAPI.unarchivePlanningWorkItem(item.id)
+          await backToTriage()
+        })
+      } else if (kind === 'duplicate') {
+        if (!choice) return
+        const result = await window.nexusAPI.markPlanningWorkItemDuplicate(item.id, choice)
+        if (!result.ok) return failed(result.error)
+        const link = result.value.link
+        toastUndo(t('tasks:triage.markedDuplicate', { title: item.title }), async () => {
+          await window.nexusAPI.unarchivePlanningWorkItem(item.id)
+          await window.nexusAPI.removePlanningWorkItemLink(item.id, link.id)
+          await backToTriage()
+        })
+      } else {
+        if (!choice) return
+        const result = await window.nexusAPI.moveTriagedWorkItem(projectId, item.id, choice)
+        if (!result.ok) return failed(result.error)
+        const move = result.value
+        const to = projects.find((project) => project.id === choice)
+        toastUndo(t('tasks:triage.moved', { title: item.title, project: to?.name ?? '' }), () =>
+          window.nexusAPI.undoTriageMove(projectId, move)
+        )
+      }
+      onClose()
+      onDone(index)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const title =
+    kind === 'wontDo'
+      ? t('tasks:triage.wontDoTitle', { title: item.title })
+      : kind === 'duplicate'
+        ? t('tasks:triage.duplicateTitle', { title: item.title })
+        : t('tasks:triage.moveTitle', { title: item.title })
+  const formId = 'triage-decision-form'
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      canDismiss={!busy}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {t('tasks:triage.cancel')}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            loading={busy}
+            disabled={busy || (kind !== 'wontDo' && !choice)}
+          >
+            {kind === 'wontDo'
+              ? t('tasks:triage.wontDoConfirm')
+              : kind === 'duplicate'
+                ? t('tasks:triage.duplicateConfirm')
+                : t('tasks:triage.moveConfirm')}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={(event) => void submit(event)}>
+        {kind === 'wontDo' && (
+          <TextArea
+            data-autofocus
+            label={t('tasks:triage.reason')}
+            hint={t('tasks:triage.reasonHint')}
+            value={reason}
+            maxLength={MAX_RESOLUTION_REASON_LENGTH}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        )}
+        {kind === 'duplicate' && (
+          <Select
+            data-autofocus
+            label={t('tasks:triage.original')}
+            value={choice}
+            onChange={(event) => setChoice(event.target.value)}
+            options={[
+              { value: '', label: t('tasks:triage.chooseOriginal') },
+              ...originals.map((candidate) => ({ value: candidate.id, label: candidate.title }))
+            ]}
+          />
+        )}
+        {kind === 'move' &&
+          (otherProjects.length === 0 ? (
+            <p>{t('tasks:triage.noOtherProject')}</p>
+          ) : (
+            <Select
+              data-autofocus
+              label={t('tasks:triage.toProject')}
+              hint={t('tasks:triage.moveHint')}
+              value={choice}
+              onChange={(event) => setChoice(event.target.value)}
+              options={[
+                { value: '', label: t('tasks:triage.chooseProject') },
+                ...otherProjects.map((project) => ({ value: project.id, label: project.name }))
+              ]}
+            />
+          ))}
+      </form>
+    </Dialog>
+  )
+}

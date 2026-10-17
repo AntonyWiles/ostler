@@ -192,6 +192,15 @@ const api: NexusAPI = {
     ),
   discardHarnessTaskWork: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.HARNESS_DISCARD_TASK_WORK, projectId, sessionId),
+  acceptTriagedWorkItem: (projectId, workItemId, fields) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ACCEPT_TRIAGED_WORK_ITEM, projectId, workItemId, fields),
+  acceptAllTriagedWorkItems: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ACCEPT_ALL_TRIAGED_WORK_ITEMS, projectId),
+  moveTriagedWorkItem: (projectId, workItemId, toProjectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MOVE_TRIAGED_WORK_ITEM, projectId, workItemId, toProjectId),
+  undoTriageMove: (projectId, move) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_TRIAGE_MOVE, projectId, move),
+  getTriage: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TRIAGE, projectId),
   getTryRun: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_TRY_RUN, projectId, sessionId),
   startTryRun: (projectId, sessionId, acknowledged) =>

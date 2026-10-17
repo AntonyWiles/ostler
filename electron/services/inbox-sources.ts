@@ -85,6 +85,48 @@ export function reminderSource(
   }
 }
 
+/**
+ * To triage (N4.3a): one item per enabled project with tasks waiting, "4 to
+ * triage · Website", which opens its To triage view. Keyed by the newest
+ * capture, so a new one makes the item unread again; it brings no desktop
+ * notification (the person usually captured it just now).
+ */
+export function triageSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[]
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const rows = db
+      .prepare(
+        `SELECT project_id, COUNT(*) AS count, MAX(created_at) AS newest
+         FROM planning_work_items
+         WHERE in_triage = 1 AND archived_at IS NULL AND deleted_at IS NULL
+           AND project_id IN (${placeholders(projects)})
+         GROUP BY project_id`
+      )
+      .all(...projects.map((project) => project.id)) as {
+      project_id: string
+      count: number
+      newest: number
+    }[]
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    return rows.map((row): InboxItem => ({
+      key: `triage:${row.project_id}:${row.newest}`,
+      kind: 'triage',
+      title: t('desktop:inboxSources.toTriage', {
+        count: row.count,
+        projectName: names.get(row.project_id) ?? ''
+      }),
+      body: t('desktop:inboxSources.toTriageBody'),
+      projectId: row.project_id,
+      taskId: null,
+      createdAt: row.newest
+    }))
+  }
+}
+
 export function blockerSource(
   db: Database.Database,
   getProjects: () => WatchedProject[]

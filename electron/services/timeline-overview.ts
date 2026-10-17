@@ -41,7 +41,7 @@ export function queryTimelineOverview(
               MIN(COALESCE(start_date, target_date)), MAX(COALESCE(target_date, start_date))
        FROM planning_work_items
        WHERE project_id IN (${marks}) AND archived_at IS NULL AND deleted_at IS NULL
-         AND COALESCE(start_date, target_date) IS NOT NULL
+         AND in_triage = 0 AND COALESCE(start_date, target_date) IS NOT NULL
        GROUP BY project_id
        ORDER BY first_date, name`
     )

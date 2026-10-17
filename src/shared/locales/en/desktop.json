@@ -129,7 +129,10 @@
     "backupCopyFailed": "Backups could not be copied to {{folder}}",
     "backupCopyRetry": "The drive or share may be unplugged or offline. {{brand}} tries again at the next backup.",
     "statusUpdateDue": "Time for a status update · {{projectName}}",
-    "statusUpdateBody": "Say how the project is going: On track, At risk or Off track."
+    "statusUpdateBody": "Say how the project is going: On track, At risk or Off track.",
+    "toTriage_one": "{{count}} to triage · {{projectName}}",
+    "toTriage_other": "{{count}} to triage · {{projectName}}",
+    "toTriageBody": "Accept each one, park it in Someday, close it or move it."
   },
   "reminderService": {
     "openInboxSeeThem": "Open the Inbox to see them.",

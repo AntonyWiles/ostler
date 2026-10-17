@@ -48,6 +48,7 @@ import { planFirst } from './0041-plan-first'
 import { taskNumbers } from './0042-task-numbers'
 import { commitLinks } from './0043-commit-links'
 import { ideaScores } from './0044-idea-scores'
+import { triage } from './0045-triage'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -97,7 +98,8 @@ export const MIGRATIONS: readonly Migration[] = [
   planFirst,
   taskNumbers,
   commitLinks,
-  ideaScores
+  ideaScores,
+  triage
 ]
 
 /** The schema version this build writes. */
