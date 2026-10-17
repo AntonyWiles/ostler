@@ -51,6 +51,8 @@ export type TaskFilterField =
   | 'showFrom'
   /** In Someday (N1.1a): true or false. */
   | 'someday'
+  /** Waiting in To triage (N4.3a): true or false. */
+  | 'inTriage'
   /** An idea's scores (N1.1b): set or empty, equals, less than, greater than. */
   | 'impact'
   | 'effort'
@@ -448,6 +450,13 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
     ops: [{ op: 'is', label: 'is', kind: 'boolean' }]
   },
   {
+    field: 'inTriage',
+    get label() {
+      return t('tasks:taskFilter.inTriage')
+    },
+    ops: [{ op: 'is', label: 'is', kind: 'boolean' }]
+  },
+  {
     field: 'impact',
     get label() {
       return t('tasks:taskFilter.impact')
@@ -654,6 +663,7 @@ export type FilterableTask = Pick<
   | 'resolution'
   | 'showFrom'
   | 'someday'
+  | 'inTriage'
   | 'impact'
   | 'effort'
 > & { recurring?: boolean; fieldValues?: PlanningWorkItem['fieldValues'] }
@@ -812,6 +822,8 @@ function matchesCondition(
       return matchesDate(task.showFrom ?? null, op, value, ctx, false)
     case 'someday':
       return Boolean(task.someday) === value
+    case 'inTriage':
+      return Boolean(task.inTriage) === value
     case 'resolution': {
       const is = (task.resolution ?? null) === value
       return op === 'isNot' ? !is : is

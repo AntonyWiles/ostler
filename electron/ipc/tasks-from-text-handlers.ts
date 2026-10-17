@@ -103,7 +103,9 @@ export function registerTasksFromTextHandlers({
           assigneeId: typeof task?.assigneeId === 'string' ? task.assigneeId : null,
           acceptanceCriteria: Array.isArray(task?.checklist)
             ? task.checklist.filter((item): item is string => typeof item === 'string')
-            : []
+            : [],
+          // A quick capture: To triage when the project asks (N4.3a).
+          capture: 'text'
         }
       })
       const created = planningService.createAIApprovedWorkItems(project.id, rows, {

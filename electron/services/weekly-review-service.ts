@@ -43,7 +43,9 @@ function placeholders(values: unknown[]): string {
 }
 
 /** Open, live work in the enabled projects: what every step's SQL starts from. */
-const LIVE = `item.archived_at IS NULL AND item.deleted_at IS NULL AND item.status <> 'done'`
+// A task in To triage (N4.3a) is in no step until it is accepted.
+const LIVE = `item.archived_at IS NULL AND item.deleted_at IS NULL AND item.status <> 'done'
+  AND item.in_triage = 0`
 
 /**
  * The weekly review (N1.5, N13): each step's list across the enabled

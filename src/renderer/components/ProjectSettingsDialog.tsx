@@ -37,6 +37,7 @@ import { normalizeProjectStage, PROJECT_STAGES, type ProjectStage } from '@share
 import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { StatusUpdateReminderFields } from './status-updates/StatusUpdateReminderFields'
+import { TriageSetting } from '../views/planning/triage/TriageSetting'
 import type { UpdateReminder } from '@shared/status-updates'
 import { ProjectBudgetRow } from '../costs/ProjectBudgetRow'
 import { ProjectBillingFields } from '../billing/ProjectBillingFields'
@@ -301,6 +302,7 @@ export function ProjectSettingsDialog({
             value={current.updateReminder}
             onChange={(updateReminder) => void saveAppearance({ updateReminder })}
           />
+          <TriageSetting project={current} onSaved={done} onError={setError} />
         </Group>
 
         <Group

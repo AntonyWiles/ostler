@@ -128,6 +128,13 @@ import {
   deleteWorkItemForever,
   wontDoOptions
 } from './planning-deletion'
+import {
+  acceptAllFromTriage,
+  acceptFromTriage,
+  moveFromTriage,
+  readAcceptFields,
+  triageOn
+} from './triage-service'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { criticalPath } from '@shared/planning/critical-path'
@@ -324,6 +331,22 @@ export const HELP_ROUTES: AutomationRoute[] = [
     request: `JSON body with any of { ${AUTO_DISPATCH_FIELDS.join(', ')} }. defaultEffort is "" (the provider default) or an effort level.`,
     response: '{ ok: true, value: ProjectAutoDispatchConfig }',
     exampleBody: { enabled: true, maxConcurrentEmbeddedSessions: 1 }
+  },
+  {
+    method: 'GET',
+    path: '/triage',
+    description:
+      "Read this project's Triage new captures setting (N4.3a), as Project settings shows it, and how many tasks wait in To triage. With it on, quick captures (the app's quick add, Snip to task, tasks from text, and POST /work-items with triage: true) wait in To triage instead of the Backlog. A task in To triage (inTriage: true) counts nowhere: not the Board, List, Calendar, Timeline, Home's Today and Upcoming, My work, Workload, reports, milestone progress or the agents' queue (queueing it is refused, \"Accept it from To triage first\"), and it gets no due reminder until it is accepted. Search still finds it. Off by default.",
+    response: '{ ok: true, value: { enabled: boolean, waiting: number } }'
+  },
+  {
+    method: 'PUT',
+    path: '/triage',
+    description:
+      'Turn Triage new captures on or off, as Project settings does. Turning it off while tasks wait in To triage is refused (HTTP 400) unless acceptWaiting: true, which first accepts every waiting task into the Backlog, as the app offers.',
+    request: 'JSON body { enabled: boolean, acceptWaiting?: boolean }',
+    response: '{ ok: true, value: { enabled: boolean, waiting: number, accepted: number } }',
+    exampleBody: { enabled: true }
   },
   {
     method: 'GET',
@@ -988,7 +1011,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate, impact, effort is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday is true|false; showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate, impact, effort is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday, inTriage is true|false (inTriage: waiting in To triage, N4.3a; ?scope=triage lists only those, oldest first); showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
     request:
       '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
     response:
@@ -1259,7 +1282,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      'JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues? }. planFirst (N61) is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort (N1.1b) score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.',
+      'JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues?, triage? }. triage: true (N4.3a) makes it a quick capture: when the project has Triage new captures on (GET /triage) it waits in To triage (inTriage: true, capturedBy: "api") and counts nowhere until it is accepted (POST /work-items/:workItemId/accept); with the setting off it is an ordinary task. planFirst (N61) is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort (N1.1b) score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -1332,10 +1355,11 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/work-items/:workItemId/move',
     description:
-      "Move a work item in the project's manual order, the order the Board and List show under Manual order and a task's subtasks are listed in: before or after another work item of the project, or to the start or end of a status. Only this item's place changes, and its updatedAt stays. With status, it also moves to that status, exactly as PATCH status would. GET /work-items lists items in this order. This is not the agent queue's order, which is separate.",
+      "Move a work item in the project's manual order, the order the Board and List show under Manual order and a task's subtasks are listed in: before or after another work item of the project, or to the start or end of a status. Only this item's place changes, and its updatedAt stays. With status, it also moves to that status, exactly as PATCH status would. GET /work-items lists items in this order. This is not the agent queue's order, which is separate. With { projectId } instead, a task in To triage (N4.3a) moves to that project's To triage, as the app's Move to project… does: it is made again there (title, description, checklist, priority, due date, assignee; labels by name where that project has them; its Library attachments copied into that project's Library) and the original goes to the recycle bin, in one step; if a Library copy fails, nothing moves. Refused for a task not in To triage.",
     request:
-      'JSON body: exactly one of { beforeId: string }, { afterId: string } or { position: "start" | "end" }, plus optional status (backlog, ready, active, blocked, review, done). position without status means the start or end of its current status.',
-    response: '{ ok: true, value: PlanningWorkItem }',
+      'JSON body: exactly one of { beforeId: string }, { afterId: string } or { position: "start" | "end" }, plus optional status (backlog, ready, active, blocked, review, done). position without status means the start or end of its current status. Or { projectId: string } for a task in To triage.',
+    response:
+      '{ ok: true, value: PlanningWorkItem }; with projectId, { ok: true, value: { workItem: PlanningWorkItem (the new task), movedFromId, copiedItemIds } }',
     exampleBody: { beforeId: '<work-item-id>', status: 'ready' }
   },
   {
@@ -2129,6 +2153,16 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'POST',
+    path: '/work-items/:workItemId/accept',
+    description:
+      "Accept a task waiting in To triage (N4.3a), as the app's Accept does: it leaves To triage with any fields sent set first, in the Backlog unless a status is sent, and counts from then on. The other decisions use their own routes, which take it out of To triage too: PATCH someday: true (Someday), POST /work-items/:workItemId/wont-do, POST /work-items/:workItemId/duplicate-of, and POST /work-items/:workItemId/move with { projectId }. Refused for a task not in To triage.",
+    request:
+      'JSON body (all optional): { status?, priority?, assigneeId?, labels?, targetDate?, milestoneId? }, checked as PATCH checks them. Any other field is refused.',
+    response: '{ ok: true, value: PlanningWorkItem }',
+    exampleBody: { status: 'ready', priority: 'high' }
+  },
+  {
+    method: 'POST',
     path: '/work-items/:workItemId/wont-do',
     description:
       'Close an unfinished task as won’t do: it keeps its status, moves to the project archive with resolution "wont-do" and the reason, and never counts as done (reports, burn-up, throughput and milestone progress leave it out). Refused for a Done task (archive it instead), one already won’t do or archived, running agent work and work waiting for review. Queued agent work is cancelled first only with cancelQueuedWork: true; otherwise it refuses. includeSubtasks: true closes its open subtasks the same way, with the same reason. A repeating task skips this occurrence: its next one is made as if it were done. No rule runs. POST /work-items/:workItemId/unarchive reopens it.',
@@ -2522,6 +2556,8 @@ export class AutomationHttpServer {
    * and Project settings do. Main sets it.
    */
   projectStage: { update(projectId: string, stage: ProjectStage): ProjectStage } | null = null
+  /** Triage new captures (N4.3a): saved through the config store, as Project settings does. Main sets it. */
+  triageSetting: { update(projectId: string, enabled: boolean): boolean } | null = null
   /**
    * A project's task prefix (N9.8a): saved through `configStore.updateProject`,
    * which checks it, as Project settings does. Main sets it.
@@ -2868,6 +2904,35 @@ export class AutomationHttpServer {
           // it on starts queued work without waiting for the next state change.
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value })
+        }
+      }
+      if (resource === 'triage' && !id && !action) {
+        const waiting = () => this.planning!.listWorkItems(project.id, 'triage').length
+        if (req.method === 'GET') {
+          return respondJson(res, 200, {
+            ok: true,
+            value: { enabled: triageOn(project), waiting: waiting() }
+          })
+        }
+        if (req.method === 'PUT') {
+          if (!this.triageSetting || !this.planning) throw new Error('Triage unavailable')
+          if (typeof body.enabled !== 'boolean') throw new Refusal('Send enabled: true or false')
+          if (body.acceptWaiting !== undefined && typeof body.acceptWaiting !== 'boolean')
+            throw new Refusal('acceptWaiting must be true or false')
+          let accepted = 0
+          if (!body.enabled && waiting() > 0) {
+            if (body.acceptWaiting !== true)
+              throw new Refusal(
+                `${waiting()} tasks wait in To triage; send acceptWaiting: true to accept them into the Backlog`
+              )
+            accepted = acceptAllFromTriage(this.planning, project, AUTOMATION_ACTOR)
+          }
+          const enabled = this.triageSetting.update(project.id, body.enabled)
+          this.recordMutation(project, '/triage', 'automation-api triage update')
+          return respondJson(res, 200, {
+            ok: true,
+            value: { enabled, waiting: waiting(), accepted }
+          })
         }
       }
       if (resource === 'stage' && !id && !action) {
@@ -3571,7 +3636,7 @@ export class AutomationHttpServer {
           params,
           this.projectedWorkItems(
             project,
-            scope === 'archived' || scope === 'deleted' ? scope : 'live'
+            scope === 'archived' || scope === 'deleted' || scope === 'triage' ? scope : 'live'
           )
         )
         const filterText = params.get('filter')
@@ -3665,14 +3730,55 @@ export class AutomationHttpServer {
         const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
         if (!current) throw new Refusal('Planning milestone not found')
         value = this.planning.updateMilestone(id, body as UpdatePlanningMilestoneInput)
-      } else if (req.method === 'POST' && resource === 'work-items' && !id)
+      } else if (req.method === 'POST' && resource === 'work-items' && !id) {
+        // triage: true asks for To triage (N4.3a); capture is not the caller's to name.
+        const { triage, ...input } = body
+        delete input.capture
+        if (triage !== undefined && typeof triage !== 'boolean')
+          throw new Refusal('triage must be true or false')
         value = this.planning.createWorkItem(
           project.id,
-          body as unknown as CreatePlanningWorkItemInput,
+          {
+            ...(input as unknown as CreatePlanningWorkItemInput),
+            ...(triage ? { capture: 'api' as const } : {})
+          },
           AUTOMATION_ACTOR,
           'human'
         )
-      else if (req.method === 'PATCH' && resource === 'work-items' && id) {
+      } else if (
+        req.method === 'POST' &&
+        resource === 'work-items' &&
+        id &&
+        action === 'accept' &&
+        parts.length === 5
+      )
+        value = acceptFromTriage(
+          this.planning,
+          project,
+          id,
+          readAcceptFields(body),
+          AUTOMATION_ACTOR
+        )
+      else if (
+        req.method === 'POST' &&
+        resource === 'work-items' &&
+        id &&
+        action === 'move' &&
+        parts.length === 5 &&
+        body.projectId !== undefined
+      ) {
+        if (typeof body.projectId !== 'string') throw new Refusal('projectId must be a string')
+        const toProject = this.getProjects().find((entry) => entry.id === body.projectId)
+        if (!toProject) throw new Refusal('Project not found')
+        value = await moveFromTriage(
+          { planning: this.planning, library: this.library?.service ?? null },
+          project,
+          id,
+          toProject,
+          AUTOMATION_ACTOR
+        )
+        if (this.library) this.library.notify(toProject)
+      } else if (req.method === 'PATCH' && resource === 'work-items' && id) {
         const current = this.planning.getWorkItem(id)
         if (current.projectId !== project.id)
           throw new Refusal('Planning work item belongs to another project')

@@ -68,6 +68,13 @@ export interface WatchedProject {
    */
   updateReminder?: UpdateReminder
   /**
+   * Triage new captures (N4.3a, N33): quick add, Snip to task, tasks from
+   * text and the automation API (when it asks) put new tasks in To triage
+   * instead of the Backlog. Config migration 34 writes false; read it
+   * through `triageOn` (`electron/services/triage-service.ts`).
+   */
+  triageCaptures?: boolean
+  /**
    * Try it's command (N9.4, N62), such as `npm run dev`: one line, run in a
    * finished task's copy when the person clicks Try it. '' is none. Config
    * migration 31 writes ''. Set in the app only, through `parseTryCommand`:

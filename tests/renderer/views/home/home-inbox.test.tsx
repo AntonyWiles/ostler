@@ -84,7 +84,8 @@ describe('QuickAddForm', () => {
       title: 'Pay invoice',
       labels: ['admin'],
       priority: 'high',
-      targetDate: shiftIsoDate(todayIsoDate(), 1)
+      targetDate: shiftIsoDate(todayIsoDate(), 1),
+      capture: 'quick-add'
     })
     await waitFor(() => expect(field).toHaveValue(''))
   })
@@ -109,7 +110,8 @@ describe('QuickAddForm', () => {
     await waitFor(() =>
       expect(createPlanningWorkItem).toHaveBeenCalledWith('web', {
         title: 'Read Monday notes',
-        labels: []
+        labels: [],
+        capture: 'quick-add'
       })
     )
   })

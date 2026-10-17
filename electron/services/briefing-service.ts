@@ -199,7 +199,7 @@ export class BriefingService {
         .prepare(
           `SELECT id, project_id, title FROM planning_work_items
            WHERE project_id ${scope} AND archived_at IS NULL AND deleted_at IS NULL
-             AND status <> 'done' AND target_date IS NOT NULL
+             AND in_triage = 0 AND status <> 'done' AND target_date IS NOT NULL
              AND target_date >= ? AND target_date < ?
            ORDER BY target_date, title`
         )

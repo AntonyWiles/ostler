@@ -87,6 +87,7 @@
   },
   "showFrom": {
     "inSomeday": "Bring it back from Someday first",
+    "inTriage": "Accept it from To triage first",
     "hiddenUntil": "It is hidden until {{date}}"
   },
   "planningService": {

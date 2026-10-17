@@ -37,6 +37,8 @@ export type PlanningChangeField =
   | 'dueDate'
   | 'showFrom'
   | 'someday'
+  /** In To triage (N4.3a): false when a decision took it out, true when undo put it back. */
+  | 'triage'
   | 'estimate'
   /** An idea's scores (N1.1b); the values are 1 to 5 or null. */
   | 'impact'

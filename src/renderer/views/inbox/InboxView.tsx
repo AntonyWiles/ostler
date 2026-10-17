@@ -60,6 +60,12 @@ import { ProjectMark } from '../../components/ProjectMark'
 import { PlanDialog } from '../planning/PlanDialog'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  triage: {
+    get label() {
+      return t('views:inboxView.triage')
+    },
+    icon: Inbox
+  },
   plan: {
     get label() {
       return t('views:inboxView.plan')
@@ -186,6 +192,8 @@ export function InboxView() {
     else if (item.kind === 'weeklyReview') navigate(weeklyReviewPath())
     else if (item.kind === 'statusUpdate' && item.projectId)
       navigate(statusUpdatePath(item.projectId))
+    else if (item.kind === 'triage' && item.projectId)
+      navigate(projectPath(item.projectId, 'triage'))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
     else if (item.projectId && item.milestoneId)
       navigate(itemPath('milestone', item.projectId, item.milestoneId))

@@ -2,6 +2,7 @@ import { createElement, lazy, useState, type ComponentType } from 'react'
 import {
   Archive,
   Lightbulb,
+  Inbox as TriageIcon,
   BookOpen,
   Bot,
   CalendarDays,
@@ -490,6 +491,21 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/MatrixTab'), 'MatrixTab')
+  },
+  {
+    id: 'triage',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.triage.label')
+    },
+    icon: TriageIcon,
+    order: 18.5,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:views.triage.keywords')
+    },
+    isAvailable: always,
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/TriageTab'), 'TriageTab')
   },
   {
     id: 'someday',

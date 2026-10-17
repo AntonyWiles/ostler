@@ -878,6 +878,85 @@ export class LibraryService {
     return item
   }
 
+  /**
+   * Move to project (N4.3a): copies the items attached to a task into another
+   * project's Library, files and all, with their titles, notes and AI access.
+   * All or nothing: when one copy fails, the copies already made are removed
+   * and the error is thrown, so nothing is moved. A file the other project
+   * already holds is reused rather than copied. Returns the ids to attach and
+   * the ids made here (what undo removes).
+   */
+  async copyAttachmentsTo(
+    fromProjectId: string,
+    workItemId: string,
+    toProjectId: string
+  ): Promise<{ itemIds: string[]; created: string[] }> {
+    validateProjectId(toProjectId, STORAGE_LABEL)
+    const attachments = this.listWorkItemAttachments(fromProjectId, workItemId)
+    const itemIds: string[] = []
+    const created: string[] = []
+    try {
+      for (const { item } of attachments) {
+        if (item.file) {
+          const bytes = new Uint8Array(
+            fs.readFileSync(this.originalFilePath(fromProjectId, item.id))
+          )
+          const result = await this.importFile(
+            toProjectId,
+            item.file.fileName,
+            bytes,
+            item.aiAccess
+          )
+          itemIds.push(result.item.id)
+          if (result.duplicateOf) continue
+          created.push(result.item.id)
+          if (item.title !== result.item.title || item.summary || item.body)
+            this.updateItem(toProjectId, result.item.id, {
+              title: item.title,
+              summary: item.summary,
+              body: item.body
+            })
+        } else {
+          const copy = this.createItem(toProjectId, {
+            kind: item.kind as CreateLibraryItemInput['kind'],
+            title: item.title,
+            summary: item.summary,
+            body: item.body,
+            ...(item.url ? { url: item.url } : {}),
+            aiAccess: item.aiAccess,
+            tags: item.tags
+          })
+          itemIds.push(copy.id)
+          created.push(copy.id)
+        }
+      }
+    } catch (error) {
+      for (const id of created) {
+        try {
+          this.deleteItem(toProjectId, id)
+        } catch (cleanup) {
+          console.error(`Could not remove a half-made Library copy ${id}:`, cleanup)
+        }
+      }
+      throw error
+    }
+    return { itemIds, created }
+  }
+
+  /**
+   * Attaches the copies `copyAttachmentsTo` made to the moved task, as the
+   * original's were: a human-only picture is attached too, and
+   * `agentAttachments` still never gives it to an agent.
+   */
+  attachCopies(projectId: string, workItemId: string, itemIds: string[]): void {
+    this.assertWorkItemInProject(projectId, workItemId)
+    for (const itemId of itemIds.slice(0, LIBRARY_MAX_TASK_ATTACHMENTS)) {
+      const item = this.getItem(projectId, itemId)
+      this.repository.upsertAttachment(projectId, item.id, workItemId, 'human', item.revision)
+    }
+    if (itemIds.length > 0) this.notifyAttachmentsChanged(projectId, [workItemId])
+  }
+
   /** Attaches an AI-visible item for a work item's agent. Re-attaching refreshes the revision. */
   attachToWorkItem(
     projectId: string,

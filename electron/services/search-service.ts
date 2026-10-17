@@ -488,14 +488,21 @@ export class SearchService {
     }
   }
 
-  /** Each task result with its ID (N9.8a), so a list of results can show it. */
+  /**
+   * Each task result with its ID (N9.8a), so a list of results can show it,
+   * and marked when it waits in To triage (N4.3a).
+   */
   private withTaskKeys(results: SearchResult[]): SearchResult[] {
-    const read = this.db.prepare('SELECT number FROM planning_work_items WHERE id = ?')
+    const read = this.db.prepare('SELECT number, in_triage FROM planning_work_items WHERE id = ?')
     return results.map((result) => {
       if (result.type !== 'task') return result
-      const row = read.get(result.id) as { number: number | null } | undefined
+      const row = read.get(result.id) as { number: number | null; in_triage: number } | undefined
       const key = taskKey(this.getTaskPrefix(result.projectId), row?.number)
-      return key ? { ...result, key } : result
+      return {
+        ...result,
+        ...(key ? { key } : {}),
+        ...(row?.in_triage ? { inTriage: true as const } : {})
+      }
     })
   }
 

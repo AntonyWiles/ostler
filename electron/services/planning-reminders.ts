@@ -69,8 +69,10 @@ export class PlanningReminders {
       return
     }
     const settings = this.getSettings()
+    // A capture in To triage gets no due reminder until it is accepted (N4.3a);
+    // reminders the person set still fire.
     const wanted =
-      item.targetDate && settings.dueReminders !== 'off'
+      item.targetDate && settings.dueReminders !== 'off' && !item.inTriage
         ? dueReminderInstants(item.targetDate, settings.dueReminders, settings.reminderTime).filter(
             (at) => at > now
           )

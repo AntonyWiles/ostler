@@ -57,8 +57,10 @@ import {
   DEFAULT_CONFIG,
   MAX_ESTIMATE,
   MAX_RESOLUTION_REASON_LENGTH,
-  RECYCLE_BIN_RETENTION_DAYS
+  RECYCLE_BIN_RETENTION_DAYS,
+  TRIAGE_CAPTURES
 } from '@shared/nexus-api'
+import type { TriageCapture } from '@shared/nexus-api'
 import {
   compareIsoDates,
   isIsoDate,
@@ -216,6 +218,8 @@ interface WorkItemRow {
   someday?: number
   impact?: number | null
   effort?: number | null
+  in_triage?: number
+  captured_by?: TriageCapture | null
 }
 
 interface RecurrenceRow {
@@ -603,6 +607,16 @@ export class PlanningService {
     return parent.deletedAt ? [] : [{ task: parent, subtasksDone: true }]
   }
 
+  private triageOn: (projectId: string) => boolean = () => false
+
+  /**
+   * Whether a project has Triage new captures on (N4.3a), from its settings:
+   * a quick capture made there lands in To triage.
+   */
+  setTriageSetting(lookup: ((projectId: string) => boolean) | null): void {
+    this.triageOn = lookup ?? (() => false)
+  }
+
   /** Lets the main process say which agent runs each harness event belongs to. */
   setHarnessActivityResolver(resolver: HarnessActivityResolver | null): void {
     this.activity.setHarnessResolver(resolver)
@@ -733,6 +747,7 @@ export class PlanningService {
           'FROM planning_status_history history ' +
           'JOIN planning_work_items item ON item.id = history.work_item_id ' +
           'WHERE item.project_id = ? AND item.deleted_at IS NULL AND item.resolution IS NULL ' +
+          'AND item.in_triage = 0 ' +
           'ORDER BY history.at, history.sequence'
       )
       .all(projectId) as PlanningStatusTransition[]
@@ -740,10 +755,13 @@ export class PlanningService {
 
   /**
    * Live and archived tasks, the ones whose history counts: not the recycle
-   * bin, and not won't do (N1.2), which counts nowhere.
+   * bin, not won't do (N1.2) and not in triage (N4.3a), which count nowhere.
    */
   listKeptWorkItemsForReports(projectId: string): PlanningWorkItem[] {
-    return this.selectWorkItems(projectId, 'deleted_at IS NULL AND resolution IS NULL')
+    return this.selectWorkItems(
+      projectId,
+      'deleted_at IS NULL AND resolution IS NULL AND in_triage = 0'
+    )
   }
 
   /**
@@ -1065,13 +1083,20 @@ export class PlanningService {
    * archived nor in the recycle bin. Archive and bin views ask for theirs.
    */
   listWorkItems(projectId: string, scope: PlanningWorkItemScope = 'live'): PlanningWorkItem[] {
+    const live = 'archived_at IS NULL AND deleted_at IS NULL'
     const where =
       scope === 'archived'
         ? 'archived_at IS NOT NULL AND deleted_at IS NULL'
         : scope === 'deleted'
           ? 'deleted_at IS NOT NULL'
-          : 'archived_at IS NULL AND deleted_at IS NULL'
-    return this.selectWorkItems(projectId, where)
+          : scope === 'planned'
+            ? `${live} AND in_triage = 0`
+            : scope === 'triage'
+              ? `${live} AND in_triage = 1`
+              : live
+    const items = this.selectWorkItems(projectId, where)
+    // To triage lists the oldest capture first (N4.3a).
+    return scope === 'triage' ? items.sort((a, b) => a.createdAt - b.createdAt) : items
   }
 
   /** Live and archived items: everything that still counts as the project's history. */
@@ -1176,7 +1201,11 @@ export class PlanningService {
      * has no task with it yet. Every other surface leaves it out and gets the
      * project's next number.
      */
-    options: { number?: number | null } = {}
+    options: {
+      number?: number | null
+      /** Straight into To triage, captured this way (N4.3a's Move to project). */
+      triage?: TriageCapture | null
+    } = {}
   ): PlanningWorkItem {
     this.requireProject(projectId)
     const who = this.activity.requireActor(actor)
@@ -1186,6 +1215,12 @@ export class PlanningService {
     if (iterationId) this.iterations.requireInProject(iterationId, projectId)
     const typeId = input.typeId ?? null
     if (typeId) this.taskTypes.requireInProject(typeId, projectId)
+    // A quick capture waits in To triage when the project asks (N4.3a).
+    const capture =
+      input.capture === undefined
+        ? null
+        : this.enumValue(input.capture, [...TRIAGE_CAPTURES], 'capture')
+    const inTriage = options.triage !== undefined || (capture !== null && this.triageOn(projectId))
     const now = Date.now()
     const id = uuidv4()
     const parentWorkItemId = input.parentWorkItemId ?? null
@@ -1216,6 +1251,8 @@ export class PlanningService {
       someday: this.flag(input.someday, 'Someday') ?? false,
       impact: this.score(input.impact, 'impact') ?? null,
       effort: this.score(input.effort, 'effort') ?? null,
+      inTriage,
+      capturedBy: inTriage ? (options.triage ?? capture) : null,
       assigneeId: this.assigneeId(input.assigneeId),
       estimate: this.estimate(input.estimate),
       checkedCriteria: [],
@@ -1272,8 +1309,8 @@ export class PlanningService {
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
              import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first, number,
-             impact, effort)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             impact, effort, in_triage, captured_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1315,7 +1352,9 @@ export class PlanningService {
           item.planFirst ?? 'default',
           item.number,
           item.impact ?? null,
-          item.effort ?? null
+          item.effort ?? null,
+          item.inTriage ? 1 : 0,
+          item.capturedBy ?? null
         )
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(projectId, item.id, fieldValues)
@@ -1323,8 +1362,9 @@ export class PlanningService {
       this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
       this.reminders.syncTask(item, item.createdAt)
       this.search.indexEntity('task', item.id)
-      // Rules (D45): not for imports or templates, which say where they come from.
-      if (this.rulesOn(who) && importBatchId === null && !who.template)
+      // Rules (D45): not for imports or templates, which say where they come
+      // from, nor for a capture in triage, which nobody has looked at yet.
+      if (this.rulesOn(who) && importBatchId === null && !who.template && !item.inTriage)
         return this.rules.afterChange([
           { task: item, created: true, statusFrom: null },
           ...this.subtasksDoneChange(item)
@@ -1573,6 +1613,8 @@ export class PlanningService {
           ? (current.showFrom ?? null)
           : this.calendarDate(updates.showFrom, 'Show from date'),
       someday: this.flag(updates.someday, 'Someday') ?? Boolean(current.someday),
+      inTriage: this.flag(updates.inTriage, 'In triage') ?? Boolean(current.inTriage),
+      capturedBy: current.capturedBy ?? null,
       impact:
         updates.impact === undefined
           ? (current.impact ?? null)
@@ -1588,6 +1630,8 @@ export class PlanningService {
       planFirst: this.planFirstChoice(updates.planFirst) ?? current.planFirst ?? 'default',
       updatedAt: Date.now()
     }
+    // Parking a task in Someday is one of triage's decisions (N4.3a).
+    if (item.someday && !current.someday) item.inTriage = false
     const fieldValues = this.fields.validate(current.projectId, updates.fieldValues)
     if (fieldValues.size > 0) {
       const merged = { ...(current.fieldValues ?? {}) }
@@ -1649,6 +1693,8 @@ export class PlanningService {
           item.effort ?? null,
           item.id
         )
+      if (Boolean(current.inTriage) !== Boolean(item.inTriage))
+        this.setTriageMark(current, Boolean(item.inTriage), who, item.updatedAt)
       this.replaceDependencies(item.id, item.dependencyIds)
       this.fields.write(item.projectId, item.id, fieldValues)
       if (updates.acceptanceCriteria !== undefined) {
@@ -1831,6 +1877,8 @@ export class PlanningService {
       )
       for (const item of items) {
         update.run(text, now, item.id)
+        // Won't do and Duplicate of are triage decisions too (N4.3a).
+        if (item.inTriage) this.setTriageMark(item, false, who, now)
         this.activity.recordChange(item, 'wontDo', undefined, text, who, now)
         this.reminders.syncTask(this.requireWorkItem(item.id), now)
         this.search.indexEntity('task', item.id)
@@ -1840,6 +1888,65 @@ export class PlanningService {
     })()
     for (const projectId of new Set(items.map((item) => item.projectId))) this.changed(projectId)
     return { workItems: items.map((item) => this.requireWorkItem(item.id)), repeatedAs }
+  }
+
+  /**
+   * Move to project (N4.3a): makes a task in To triage again in another
+   * project's To triage (title, description, checklist, priority, due date,
+   * assignee; labels by name where that project has them) and puts the
+   * original in the recycle bin, in one transaction.
+   */
+  moveTriagedWorkItem(
+    workItemId: string,
+    toProjectId: string,
+    actor: PlanningActor
+  ): PlanningWorkItem {
+    const source = this.requireWorkItem(workItemId)
+    this.requireProject(source.projectId)
+    this.requireProject(toProjectId)
+    this.activity.requireActor(actor)
+    if (!source.inTriage || source.deletedAt || source.archivedAt)
+      throw new Refusal('Only a task in To triage can be moved to another project')
+    if (toProjectId === source.projectId) throw new Refusal('The task is already in that project')
+    const known = new Set(this.listProjectLabels(toProjectId).map((label) => label.name))
+    const move = this.db.transaction((): PlanningWorkItem => {
+      const created = this.createWorkItem(
+        toProjectId,
+        {
+          title: source.title,
+          description: source.description,
+          acceptanceCriteria: source.acceptanceCriteria,
+          priority: source.priority,
+          targetDate: source.targetDate,
+          assigneeId: source.assigneeId,
+          labels: source.labels.filter((label) => known.has(label))
+        },
+        actor,
+        'human',
+        null,
+        { triage: source.capturedBy ?? 'quick-add' }
+      )
+      this.moveWorkItemToBin(source.id, actor)
+      return created
+    })
+    return move()
+  }
+
+  /**
+   * The one place a task's triage mark changes (N4.3a): every decision
+   * (Accept, Someday, Won't do, Duplicate of) clears it here, and their undo
+   * sets it again. Inside the caller's transaction; records one entry.
+   */
+  private setTriageMark(
+    item: PlanningWorkItem,
+    inTriage: boolean,
+    who: PlanningActor,
+    at: number
+  ): void {
+    this.db
+      .prepare('UPDATE planning_work_items SET in_triage = ? WHERE id = ?')
+      .run(inTriage ? 1 : 0, item.id)
+    this.activity.recordChange(item, 'triage', !inTriage, inTriage, who, at)
   }
 
   /**
@@ -3726,6 +3833,8 @@ export class PlanningService {
       someday: Boolean(row.someday),
       impact: row.impact ?? null,
       effort: row.effort ?? null,
+      inTriage: Boolean(row.in_triage),
+      capturedBy: row.captured_by ?? null,
       ...(row.round_source_id ? { roundSourceId: row.round_source_id } : {})
     }
   }

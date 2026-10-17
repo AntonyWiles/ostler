@@ -36,6 +36,7 @@ interface AssignedTaskRow {
   updated_at: number
   show_from?: string | null
   someday?: number
+  in_triage?: number
 }
 
 function jsonList(text: string): string[] {
@@ -105,7 +106,7 @@ export function queryAssignedTasks(
       `SELECT w.id, w.project_id, w.title, w.description, w.status, w.priority, w.labels,
               w.acceptance_criteria, w.target_date, w.start_date, w.assignee_id, w.milestone_id,
               m.name AS milestone_name, w.estimate, w.linked_harness_task_id, w.created_at,
-              w.updated_at, w.show_from, w.someday
+              w.updated_at, w.show_from, w.someday, w.in_triage
        FROM planning_work_items w
        LEFT JOIN planning_milestones m ON m.id = w.milestone_id
        WHERE ${where.join(' AND ')}
@@ -122,7 +123,11 @@ export function queryAssignedTasks(
   const context = { today: query.today, meId }
   const result: AssignedTask[] = []
   for (const row of rows) {
-    const shown = { showFrom: row.show_from ?? null, someday: Boolean(row.someday) }
+    const shown = {
+      showFrom: row.show_from ?? null,
+      someday: Boolean(row.someday),
+      inTriage: Boolean(row.in_triage)
+    }
     if (isHiddenNow(shown, query.today)) continue
     const labels = jsonList(row.labels)
     if (remaining.conditions.length > 0 || search.conditions.length > 0) {
@@ -206,6 +211,7 @@ export function queryWorkloadTasks(
        LEFT JOIN planning_milestones m ON m.id = w.milestone_id
        WHERE w.project_id IN (${scope.map(() => '?').join(', ')})
          AND w.archived_at IS NULL AND w.deleted_at IS NULL AND w.status <> 'done'
+         AND w.in_triage = 0
          AND (COALESCE(w.start_date, w.target_date) IS NULL
               OR COALESCE(w.start_date, w.target_date) <= ?)
        ORDER BY w.target_date IS NULL, w.target_date, w.title`

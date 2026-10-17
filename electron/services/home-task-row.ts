@@ -26,7 +26,8 @@ const COLUMNS = [
   'updated_at',
   'linked_harness_task_id',
   'show_from',
-  'someday'
+  'someday',
+  'in_triage'
 ]
 
 /** The `SELECT` list, each column after `alias.` when an alias is given. */
@@ -50,6 +51,7 @@ export interface HomeTaskRow {
   linked_harness_task_id: string | null
   show_from: string | null
   someday: number
+  in_triage: number
 }
 
 /** A row as Home lists it, with its project's name, colour and estimate unit. */
@@ -89,6 +91,7 @@ export function filterable(row: HomeTaskRow): FilterableTask {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     showFrom: row.show_from,
-    someday: Boolean(row.someday)
+    someday: Boolean(row.someday),
+    inTriage: Boolean(row.in_triage)
   }
 }
