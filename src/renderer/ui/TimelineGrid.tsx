@@ -25,6 +25,15 @@ import {
   type TimelineZoom
 } from './timeline-scale'
 import { cx } from './cx'
+import { ContextMenu, type ContextMenuProps } from './ContextMenu'
+import type { MenuEntry } from './Menu'
+import {
+  lagLabel,
+  linkEnds,
+  linkRoute,
+  type TimelineBarEnd,
+  type TimelineLinkType
+} from './timeline-links'
 import './TimelineGrid.css'
 import { t } from '@shared/i18n'
 
@@ -47,7 +56,6 @@ export interface TimelineBarSpec {
   decorative?: boolean
 }
 
-/** An arrow from the end of one bar to the start of another. */
 /**
  * A span of days marked on the scale (the Timeline across projects' weeks
  * where milestones meet, N5.4): a button under the dates, named by `label`.
@@ -62,10 +70,17 @@ export interface TimelineAxisMark {
   text: string
 }
 
+/** A waits-on link between two bars, drawn from the ends its type joins (N7.2b). */
 export interface TimelineArrowSpec {
   id: string
+  /** The bar waited on. */
   from: string
+  /** The bar that waits. */
   to: string
+  /** Which ends it joins; finish to start (end to start) when not given. */
+  type?: TimelineLinkType
+  /** Days of lag, shown as a small label ("+2d") when not 0. */
+  lagDays?: number
   tone?: 'default' | 'warning'
   /** Drawn heavier, for example a link between critical tasks. */
   strong?: boolean
@@ -102,6 +117,28 @@ export interface TimelineGridProps<Row, Bar extends TimelineBarSpec> {
   /** The bar's accessible name. */
   barLabel: (bar: Bar) => string
   arrows?: readonly TimelineArrowSpec[]
+  /**
+   * A click, Enter or Space on an arrow (N7.2b); arrows are focusable buttons
+   * only when given. `element` is the arrow, to anchor a popover to.
+   */
+  onArrowActivate?: (arrow: TimelineArrowSpec, element: Element) => void
+  /** The arrow drawn as selected. */
+  selectedArrowId?: string | null
+  /** Whether a bar shows link handles at its ends (with `onLinkDraw`). */
+  canLink?: (bar: Bar) => boolean
+  /**
+   * A link drawn by dragging from one bar's end handle to another bar (N7.2b):
+   * `from` is the bar dragged from, `element` the bar it was dropped on.
+   */
+  onLinkDraw?: (
+    from: Bar,
+    fromEnd: TimelineBarEnd,
+    to: Bar,
+    toEnd: TimelineBarEnd,
+    element: Element
+  ) => void
+  /** A bar's menu, on right-click, Shift+F10 or the Menu key. */
+  barMenu?: (bar: Bar) => readonly MenuEntry[]
   /** The days the time pane covers (`timelineRange`). */
   range: { start: string; end: string }
   today: string
@@ -140,6 +177,20 @@ const HANDLE_WIDTH = 6
 /** Pixels a pointer moves before a press becomes a drag. */
 const DRAG_THRESHOLD = 4
 
+/** The link handles' size: drawn and hit radius, clear of the bar's own resize edges. */
+const LINK_HANDLE_RADIUS = 5
+const LINK_HANDLE_HIT = 10
+const LINK_HANDLE_OFFSET = 10
+
+interface LinkDragState {
+  barId: string
+  end: TimelineBarEnd
+  x1: number
+  y1: number
+  x: number
+  y: number
+}
+
 interface DragState {
   barId: string
   edit: TimelineBarEdit
@@ -168,6 +219,11 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
   renderBar,
   barLabel,
   arrows = [],
+  onArrowActivate,
+  selectedArrowId,
+  canLink,
+  onLinkDraw,
+  barMenu,
   range,
   today,
   zoom,
@@ -189,6 +245,9 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const dragRef = useRef<DragState | null>(null)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const [linkDrag, setLinkDrag] = useState<LinkDragState | null>(null)
+  const linkDragRef = useRef<LinkDragState | null>(null)
   const totalDays = isoDaysBetween(range.start, range.end) + 1
   const width = totalDays * dayWidth(zoom)
   const unit = dayWidth(zoom)
@@ -358,28 +417,92 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
       ? dateToX(today, range.start, zoom) + unit / 2
       : null
 
-  const arrowPaths = arrows.flatMap((arrow) => {
-    const from = places.get(arrow.from)
-    const to = places.get(arrow.to)
-    if (!from || !to) return []
-    const a = geometry(from.bar)
-    const b = geometry(to.bar)
-    const x1 = from.bar.shape === 'start' ? a.x + unit : a.x + a.width
-    const y1 = from.row * rowHeight + rowHeight / 2
-    const x2 = b.x
-    const y2 = to.row * rowHeight + rowHeight / 2
-    const bend = Math.max(x1 + 8, Math.min(x2 - 8, x1 + 16))
-    const d =
-      x2 - 8 >= x1 + 8
-        ? `M ${x1} ${y1} H ${bend} V ${y2} H ${x2}`
-        : `M ${x1} ${y1} H ${x1 + 8} V ${(y1 + y2) / 2} H ${x2 - 8} V ${y2} H ${x2}`
-    return [{ ...arrow, d }]
-  })
+  // Arrow geometry is worked out once per layout (or drag step), not per frame.
+  const arrowPaths = useMemo(
+    () =>
+      arrows.flatMap((arrow) => {
+        const from = places.get(arrow.from)
+        const to = places.get(arrow.to)
+        // A decorative mark (a baseline) is never an arrow's end.
+        if (!from || !to || from.bar.decorative || to.bar.decorative) return []
+        const box = (place: { row: number; bar: Bar }) => {
+          const g = geometry(place.bar)
+          return {
+            left: g.x,
+            right: place.bar.shape === 'start' ? g.x + unit : g.x + g.width,
+            y: place.row * rowHeight + rowHeight / 2
+          }
+        }
+        const route = linkRoute(box(from), box(to), arrow.type ?? 'finish-to-start', rowHeight)
+        return [{ ...arrow, ...route, label: lagLabel(arrow.lagDays) }]
+      }),
+    // `geometry` reads only these.
+    [arrows, places, range.start, zoom, unit, rowHeight, drag]
+  )
+
+  const bodyPoint = (clientX: number, clientY: number) => {
+    const rect = bodyRef.current?.getBoundingClientRect()
+    return { x: clientX - (rect?.left ?? 0) - labelWidth, y: clientY - (rect?.top ?? 0) }
+  }
+
+  const startLinkDrag = (event: ReactPointerEvent, bar: Bar, end: TimelineBarEnd) => {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    event.preventDefault()
+    const place = places.get(bar.id)
+    if (!place) return
+    const box = geometry(bar)
+    const x1 =
+      end === 'start'
+        ? box.x - LINK_HANDLE_OFFSET
+        : box.x + (bar.shape === 'start' ? unit : box.width) + LINK_HANDLE_OFFSET
+    const y1 = place.row * rowHeight + rowHeight / 2
+    const point = bodyPoint(event.clientX, event.clientY)
+    const state = { barId: bar.id, end, x1, y1, x: point.x, y: point.y }
+    linkDragRef.current = state
+    setLinkDrag(state)
+    const onMove = (move: PointerEvent) => {
+      const current = linkDragRef.current
+      if (!current) return
+      linkDragRef.current = { ...current, ...bodyPoint(move.clientX, move.clientY) }
+      setLinkDrag(linkDragRef.current)
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      linkDragRef.current = null
+      setLinkDrag(null)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
+  // A link drag let go over a bar: on a handle, that end; elsewhere, the nearer end.
+  const finishLinkDrag = (event: ReactPointerEvent<SVGGElement>, bar: Bar) => {
+    const current = linkDragRef.current
+    if (!current || !onLinkDraw) return
+    linkDragRef.current = null
+    setLinkDrag(null)
+    if (current.barId === bar.id) return
+    const from = places.get(current.barId)
+    if (!from) return
+    const marked = (event.target as Element).closest?.('[data-link-end]')
+    let end = marked?.getAttribute('data-link-end') as TimelineBarEnd | null | undefined
+    if (end !== 'start' && end !== 'end') {
+      const box = geometry(bar)
+      end = bodyPoint(event.clientX, event.clientY).x < box.x + box.width / 2 ? 'start' : 'end'
+    }
+    onLinkDraw(from.bar, current.end, bar, end, event.currentTarget)
+  }
 
   const renderBarGroup = (bar: Bar) => {
     const box = geometry(bar)
     const shape = bar.shape ?? 'bar'
     const resizable = bar.editable && shape === 'bar'
+    // A decorative mark (a baseline, N7.4) is drawn only: no focus, no menu,
+    // no drag, no link handles, never a link's end.
     if (bar.decorative)
       return (
         <g
@@ -391,7 +514,9 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
           {renderBar(bar, box)}
         </g>
       )
-    return (
+    const linkable = !!onLinkDraw && shape !== 'milestone' && (canLink?.(bar) ?? false)
+    const right = shape === 'start' ? unit : box.width
+    const group = (
       <g
         key={bar.id}
         className={cx(
@@ -406,6 +531,7 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
         aria-label={barLabel(bar)}
         transform={`translate(${box.x} 0)`}
         onPointerDown={(event) => startDrag(event, bar, 'move')}
+        onPointerUp={(event) => finishLinkDrag(event, bar)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
@@ -445,9 +571,45 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
             />
           </>
         )}
+        {linkable &&
+          (['start', 'end'] as const).map((end) => {
+            const cx = end === 'start' ? -LINK_HANDLE_OFFSET : right + LINK_HANDLE_OFFSET
+            return (
+              <g
+                key={end}
+                className={`ui-timeline__link-handle ui-timeline__link-handle--${end}`}
+                data-link-end={end}
+                aria-hidden="true"
+                onPointerDown={(event) => startLinkDrag(event, bar, end)}
+              >
+                <circle
+                  className="ui-timeline__link-handle-hit"
+                  cx={cx}
+                  cy={rowHeight / 2}
+                  r={LINK_HANDLE_HIT}
+                />
+                <circle
+                  className="ui-timeline__link-handle-dot"
+                  cx={cx}
+                  cy={rowHeight / 2}
+                  r={LINK_HANDLE_RADIUS}
+                />
+              </g>
+            )
+          })}
       </g>
     )
+    if (!barMenu) return group
+    return (
+      <ContextMenu key={bar.id} label={barLabel(bar)} items={() => barMenu(bar)}>
+        {group as unknown as ContextMenuProps['children']}
+      </ContextMenu>
+    )
   }
+
+  const interactiveArrows = !!onArrowActivate
+  const arrowMarker = (tone: TimelineArrowSpec['tone']) =>
+    `url(#ui-timeline-arrowhead-${tone === 'warning' ? 'warning' : 'default'})`
 
   return (
     <div className={cx('ui-timeline', className)} role="group" aria-label={label} data-zoom={zoom}>
@@ -531,7 +693,11 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
               ))}
             </div>
           </div>
-          <div className="ui-timeline__body" style={{ height: bodyHeight }}>
+          <div
+            ref={bodyRef}
+            className={cx('ui-timeline__body', linkDrag && 'is-linking')}
+            style={{ height: bodyHeight }}
+          >
             <svg
               className="ui-timeline__backdrop"
               width={width}
@@ -559,21 +725,6 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                   height={bodyHeight}
                 />
               ))}
-              {arrowPaths.map((arrow) => (
-                <path
-                  key={arrow.id}
-                  className={cx(
-                    'ui-timeline__arrow',
-                    arrow.tone === 'warning' && 'ui-timeline__arrow--warning',
-                    arrow.strong && 'ui-timeline__arrow--strong'
-                  )}
-                  d={arrow.d}
-                  data-arrow-id={arrow.id}
-                  markerEnd={`url(#ui-timeline-arrowhead-${arrow.tone === 'warning' ? 'warning' : 'default'})`}
-                >
-                  {arrow.title && <title>{arrow.title}</title>}
-                </path>
-              ))}
               {todayX !== null && (
                 <line
                   className="ui-timeline__today"
@@ -583,24 +734,6 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                   y2={bodyHeight}
                 />
               )}
-              <defs>
-                {(['default', 'warning'] as const).map((tone) => (
-                  <marker
-                    key={tone}
-                    id={`ui-timeline-arrowhead-${tone}`}
-                    className={`ui-timeline__arrowhead ui-timeline__arrowhead--${tone}`}
-                    viewBox="0 0 8 8"
-                    refX={8}
-                    refY={4}
-                    markerWidth={7}
-                    markerHeight={7}
-                    markerUnits="userSpaceOnUse"
-                    orient="auto"
-                  >
-                    <path d="M 0 0 L 8 4 L 0 8 z" />
-                  </marker>
-                ))}
-              </defs>
             </svg>
             {virtualizer.getVirtualItems().map((virtual) => {
               const row = rows[virtual.index]
@@ -624,6 +757,101 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                 </div>
               )
             })}
+            {/* After the rows, so Tab reaches the bars first; drawn behind them. */}
+            <svg
+              className="ui-timeline__links"
+              width={width}
+              height={bodyHeight}
+              style={{ left: labelWidth }}
+              aria-hidden={interactiveArrows ? undefined : 'true'}
+            >
+              <defs>
+                {(['default', 'warning'] as const).map((tone) => (
+                  <marker
+                    key={tone}
+                    id={`ui-timeline-arrowhead-${tone}`}
+                    className={`ui-timeline__arrowhead ui-timeline__arrowhead--${tone}`}
+                    viewBox="0 0 8 8"
+                    refX={8}
+                    refY={4}
+                    markerWidth={7}
+                    markerHeight={7}
+                    markerUnits="userSpaceOnUse"
+                    orient="auto"
+                  >
+                    <path d="M 0 0 L 8 4 L 0 8 z" />
+                  </marker>
+                ))}
+              </defs>
+              {arrowPaths.map((arrow) => {
+                const ends = linkEnds(arrow.type ?? 'finish-to-start')
+                const path = (
+                  <path
+                    className={cx(
+                      'ui-timeline__arrow',
+                      arrow.tone === 'warning' && 'ui-timeline__arrow--warning',
+                      arrow.strong && 'ui-timeline__arrow--strong'
+                    )}
+                    d={arrow.d}
+                    data-arrow-id={arrow.id}
+                    data-link-from={ends.from}
+                    data-link-to={ends.to}
+                    markerEnd={arrowMarker(arrow.tone)}
+                  >
+                    {arrow.title && <title>{arrow.title}</title>}
+                  </path>
+                )
+                const label = arrow.label && (
+                  <text
+                    className="ui-timeline__lag"
+                    x={arrow.labelX + 4}
+                    y={arrow.labelY}
+                    dominantBaseline="middle"
+                    aria-hidden="true"
+                  >
+                    {arrow.label}
+                  </text>
+                )
+                if (!interactiveArrows)
+                  return (
+                    <g key={arrow.id} className="ui-timeline__link">
+                      {path}
+                      {label}
+                    </g>
+                  )
+                const selected = selectedArrowId === arrow.id
+                return (
+                  <g
+                    key={arrow.id}
+                    className={cx('ui-timeline__link', 'is-interactive', selected && 'is-selected')}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={arrow.title ?? arrow.id}
+                    aria-pressed={selected}
+                    data-link-id={arrow.id}
+                    onClick={(event) => onArrowActivate(arrow, event.currentTarget)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return
+                      event.preventDefault()
+                      onArrowActivate(arrow, event.currentTarget)
+                    }}
+                  >
+                    <path className="ui-timeline__link-hit" d={arrow.d} />
+                    {path}
+                    {label}
+                  </g>
+                )
+              })}
+              {linkDrag && (
+                <line
+                  className="ui-timeline__link-draft"
+                  x1={linkDrag.x1}
+                  y1={linkDrag.y1}
+                  x2={linkDrag.x}
+                  y2={linkDrag.y}
+                />
+              )}
+            </svg>
           </div>
         </div>
       </div>

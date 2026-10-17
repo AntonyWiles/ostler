@@ -52,3 +52,33 @@ export function dependencyTypeOptions(): Array<{ value: PlanningDependencyType; 
     { value: 'finish-to-finish', label: t('tasks:taskDependencies.typeFinishToFinish') }
   ]
 }
+
+/**
+ * A link as the Timeline's arrow says it (N7.2b), naming both tasks:
+ * "Painting starts 2 days after Plastering starts". `itemTitle` is the task
+ * that waits, `title` the one it waits on.
+ */
+export function timelineLinkWords(
+  link: Pick<PlanningDependencyLink, 'type' | 'lagDays'>,
+  itemTitle: string,
+  title: string
+): string {
+  const words = { itemTitle, title, count: Math.abs(link.lagDays) }
+  const after = link.lagDays > 0
+  if (link.type === 'start-to-start') {
+    if (link.lagDays === 0) return t('views:timelineView.linkStartToStart', words)
+    return after
+      ? t('views:timelineView.linkStartToStartAfter', words)
+      : t('views:timelineView.linkStartToStartBefore', words)
+  }
+  if (link.type === 'finish-to-finish') {
+    if (link.lagDays === 0) return t('views:timelineView.linkFinishToFinish', words)
+    return after
+      ? t('views:timelineView.linkFinishToFinishAfter', words)
+      : t('views:timelineView.linkFinishToFinishBefore', words)
+  }
+  if (link.lagDays === 0) return t('views:timelineView.linkFinishToStart', words)
+  return after
+    ? t('views:timelineView.linkFinishToStartAfter', words)
+    : t('views:timelineView.linkFinishToStartBefore', words)
+}

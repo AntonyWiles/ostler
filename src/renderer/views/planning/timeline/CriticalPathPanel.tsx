@@ -1,6 +1,8 @@
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { formatIsoDate } from '@shared/dates'
 import type { CriticalPath } from '@shared/planning/critical-path'
+import { dependencyLinksOf } from '@shared/planning/dependency-links'
+import { dependencyLinkWords } from '../dependency-link-words'
 import { t } from '@shared/i18n'
 
 function shortDate(date: string): string {
@@ -15,7 +17,8 @@ function spanText(start: string, end: string): string {
 
 /**
  * Show critical path's side panel (N7.3): the end it measures against, each
- * chain of critical tasks in order with their dates, and the open tasks
+ * chain of critical tasks in order with their dates and the link between
+ * each pair in words, its type and lag (N7.2b), and the open tasks
  * without dates, apart. Every task opens from here.
  */
 export function CriticalPathPanel({
@@ -71,11 +74,24 @@ export function CriticalPathPanel({
             </h3>
           )}
           <ol className="critical-path__list">
-            {chain.map((id) => {
+            {chain.map((id, at) => {
               const item = byId.get(id)
               const entry = spans.get(id)
               if (!item || !entry) return null
-              return <li key={id}>{taskButton(item, spanText(entry.start, entry.end))}</li>
+              const previous = at > 0 ? byId.get(chain[at - 1]) : undefined
+              const link =
+                previous &&
+                dependencyLinksOf(item).find((candidate) => candidate.id === previous.id)
+              return (
+                <li key={id}>
+                  {previous && link && (
+                    <span className="critical-path__link">
+                      {dependencyLinkWords(link, previous.title)}
+                    </span>
+                  )}
+                  {taskButton(item, spanText(entry.start, entry.end))}
+                </li>
+              )
             })}
           </ol>
         </section>

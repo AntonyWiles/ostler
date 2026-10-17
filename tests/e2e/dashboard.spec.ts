@@ -1969,6 +1969,77 @@ test('shows the critical path on the Timeline, with what can slip and the chain 
   await expect(window.locator('.task-drawer').getByLabel('Title')).toHaveValue('Set up the hall')
 })
 
+test('draws a start-to-start link with a lag on the Timeline and shows it in the drawer', async () => {
+  await launchApp({
+    id: 'link-draw-project',
+    name: 'Decorating',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    estimateUnit: 'points'
+  })
+  const ids = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const day = (offset: number) => {
+      const date = new Date()
+      date.setDate(date.getDate() + offset)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    }
+    const create = async (input: Parameters<NexusAPI['createPlanningWorkItem']>[1]) => {
+      const result = await api.createPlanningWorkItem('link-draw-project', input)
+      if (!result.ok) throw new Error(result.error)
+      return result.value.id
+    }
+    const plaster = await create({
+      title: 'Plastering',
+      status: 'ready',
+      startDate: day(1),
+      targetDate: day(5)
+    })
+    const paint = await create({
+      title: 'Painting',
+      status: 'ready',
+      startDate: day(3),
+      targetDate: day(8)
+    })
+    return { plaster, paint }
+  })
+
+  await window.getByRole('link', { name: 'Decorating' }).first().click()
+  await window.getByRole('tab', { name: 'Timeline' }).click()
+  const timeline = window.getByRole('group', { name: 'Timeline' })
+  await expect(timeline.getByRole('button', { name: /^Painting,/ })).toBeVisible()
+  const from = await window
+    .locator(`[data-bar-id="${ids.plaster}"] [data-link-end="start"]`)
+    .boundingBox()
+  const to = await window
+    .locator(`[data-bar-id="${ids.paint}"] [data-link-end="start"]`)
+    .boundingBox()
+  if (!from || !to) throw new Error('No link handles')
+  await window.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await window.mouse.down()
+  await window.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 })
+  await window.mouse.up()
+
+  const popover = window.getByRole('dialog', { name: 'Link from Plastering to Painting' })
+  await expect(popover.getByLabel('How it waits')).toHaveValue('start-to-start')
+  await popover.getByLabel(/Days after/).fill('2')
+  await popover.getByRole('button', { name: 'Add link' }).click()
+  await expect(
+    timeline.getByRole('button', { name: 'Painting starts 2 days after Plastering starts' })
+  ).toBeVisible()
+
+  await timeline.locator('.timeline-task__open', { hasText: 'Painting' }).click()
+  const drawer = window.locator('.task-drawer')
+  await expect(drawer.getByLabel('Title')).toHaveValue('Painting')
+  await expect(drawer).toContainText('Starts 2 days after Plastering starts')
+})
+
 test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under Upcoming', async () => {
   await launchApp({
     id: 'quick-add-project',
