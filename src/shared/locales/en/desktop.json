@@ -73,7 +73,8 @@
     "inbox": "Inbox",
     "openProject": "Open {{project}}",
     "stopTimer": "Stop timer",
-    "stopTheRunningTimer": "Stop the running timer"
+    "stopTheRunningTimer": "Stop the running timer",
+    "countdowns": "Countdowns"
   },
   "desktop": {
     "unreadInbox": "{{count}} unread in the Inbox",

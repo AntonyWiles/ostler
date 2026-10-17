@@ -44,6 +44,7 @@ export function OverviewShortcuts({ project }: { project: RendererProject }) {
       onSelect: () => moveBy(pin, 1)
     },
     { type: 'separator' },
+    ...pins.countdownItems(pin),
     {
       label: t('common:pins.unpin'),
       icon: PinOff,

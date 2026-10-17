@@ -9,7 +9,7 @@ import {
   type BrowserWindowConstructorOptions
 } from 'electron'
 import { BRAND } from '@shared/brand'
-import { findDeepLinkArgument, parseDeepLink } from '@shared/deep-link'
+import { deepLinkFor, findDeepLinkArgument, parseDeepLink } from '@shared/deep-link'
 import {
   badgeText,
   EMPTY_MENU_CONTEXT,
@@ -35,6 +35,7 @@ import { buildMenuTemplate, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
 import { buildTrayMenu, PAUSE_REMINDERS_MS, trayTooltip, type TrayAction } from './tray-menu'
+import { CountdownWatch, type CountdownEntry } from './countdowns'
 import type { FocusState } from '@shared/nexus-api'
 import { formatTime } from '@shared/format'
 import { t } from '@shared/i18n'
@@ -63,6 +64,8 @@ export interface DesktopDependencies {
   /** The focus, or null (N3.5). */
   focus(): FocusState | null
   stopFocus(): void
+  /** The countdowns for the tray and the jump list, worded for `today` (N5.2b). */
+  countdowns?(today: string): CountdownEntry[]
   /** Saves the page zoom as `ui.zoom` (P9.2). */
   saveZoom(level: number): void
   /** Snip to task (N4.2a): stores a snip in the Library and attaches it to the task. */
@@ -100,7 +103,18 @@ export class DesktopIntegration {
   /** Snip to task (N4.2a): the key, the tray and the command palette all start it here. */
   readonly snip: SnipController
 
+  /** The tray's and the jump list's countdowns (N5.2b), kept current across a date change. */
+  private readonly countdownWatch: CountdownWatch
+
   constructor(private readonly deps: DesktopDependencies) {
+    this.countdownWatch = new CountdownWatch({
+      now: () => new Date(),
+      read: (today) => this.deps.countdowns?.(today) ?? [],
+      apply: () => {
+        this.refreshTray()
+        this.refreshJumpList()
+      }
+    })
     this.snip = new SnipController({
       capture: captureDisplays,
       openOverlays: openSnipOverlays,
@@ -141,6 +155,9 @@ export class DesktopIntegration {
     }
     this.installMenu()
     this.applyConfig()
+    // Countdowns (N5.2b): read once now, then whenever the local date changes.
+    this.countdownWatch.refresh()
+    this.countdownWatch.start()
     this.receiveArgv(argv)
   }
 
@@ -371,6 +388,16 @@ export class DesktopIntegration {
     this.refreshTray()
   }
 
+  /** Pins or their items may have changed: the countdowns are read again (N5.2b). */
+  countdownsChanged(): void {
+    this.countdownWatch.refresh()
+  }
+
+  /** Back from sleep, or the clock moved: the countdowns, if the date has changed. */
+  dateMayHaveChanged(): void {
+    this.countdownWatch.tick()
+  }
+
   /** Projects changed: the jump list's recent projects. */
   projectsChanged(): void {
     this.refreshJumpList()
@@ -390,7 +417,8 @@ export class DesktopIntegration {
             this.deps.getConfig().projects,
             this.context.recentProjectIds
           ),
-          timerRunning: this.jumpListTimer
+          timerRunning: this.jumpListTimer,
+          countdowns: this.countdownWatch.entries
         })
       )
     } catch (error) {
@@ -516,6 +544,7 @@ export class DesktopIntegration {
       aiOn: config.harness.enabled || isAiConfigured({ ...ai, hasApiKey: ai.apiKey !== '' }),
       remindersPausedUntil: this.deps.remindersPausedUntil(),
       timerTask: this.deps.runningTimerTitle(),
+      countdowns: this.countdownWatch.entries,
       time: (at) => formatTime(new Date(at), { hour: '2-digit', minute: '2-digit' })
     })
     this.tray.setContextMenu(
@@ -523,7 +552,7 @@ export class DesktopIntegration {
         items.map((item) =>
           'type' in item
             ? { type: 'separator' as const }
-            : { label: item.label, click: () => this.trayAction(item.action) }
+            : { label: item.label, click: () => this.trayAction(item.action, item.request) }
         )
       )
     )
@@ -537,7 +566,7 @@ export class DesktopIntegration {
     )
   }
 
-  private trayAction(action: TrayAction): void {
+  private trayAction(action: TrayAction, request?: NavigateRequest): void {
     switch (action) {
       case 'open':
         this.showWindow()
@@ -550,6 +579,10 @@ export class DesktopIntegration {
         return
       case 'inbox':
         this.navigate({ kind: 'inbox' })
+        return
+      // A countdown opens its item through its link's route: checked, then navigated.
+      case 'open-countdown':
+        if (request) this.openLink(deepLinkFor(request, BRAND.urlScheme))
         return
       case 'stop-timer':
         this.deps.stopTimer()
@@ -578,6 +611,7 @@ export class DesktopIntegration {
   dispose(): void {
     if (this.focusTick) clearInterval(this.focusTick)
     this.focusTick = null
+    this.countdownWatch.stop()
     this.snip.dispose()
     for (const id of ['quickAdd', 'snip'] as const) {
       const registered = this.registeredHotkeys[id]

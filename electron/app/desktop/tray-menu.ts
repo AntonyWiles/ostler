@@ -1,5 +1,5 @@
 import { t } from '@shared/i18n'
-import type { FocusState } from '@shared/nexus-api'
+import type { FocusState, NavigateRequest } from '@shared/nexus-api'
 import { minutesLeft } from '@shared/focus'
 
 /**
@@ -8,7 +8,7 @@ import { minutesLeft } from '@shared/focus'
  * with its count, Pause reminders for 1 hour, Stop all AI (only while AI or
  * agents are on), and Quit. While a timer runs (R2.3), Stop timer comes
  * first, naming its task; while a focus or its break counts down (N3.5),
- * Stop focus comes before it.
+ * Stop focus comes before it. Countdowns (N5.2b) follow, each opening its item.
  */
 
 export type TrayAction =
@@ -16,6 +16,7 @@ export type TrayAction =
   | 'quick-add'
   | 'snip'
   | 'inbox'
+  | 'open-countdown'
   | 'stop-timer'
   | 'stop-focus'
   | 'pause-reminders'
@@ -23,7 +24,8 @@ export type TrayAction =
   | 'stop-ai'
   | 'quit'
 
-export type TrayMenuItem = { type: 'separator' } | { label: string; action: TrayAction }
+export type TrayMenuItem =
+  { type: 'separator' } | { label: string; action: TrayAction; request?: NavigateRequest }
 
 export interface TrayMenuState {
   unread: number
@@ -37,6 +39,8 @@ export interface TrayMenuState {
   time: (at: number) => string
   /** A focus or its break counting down (N3.5): Stop focus comes first. */
   focus?: FocusState | null
+  /** Countdowns (N5.2b), worded, with the item each opens. */
+  countdowns?: readonly { label: string; request: NavigateRequest }[]
 }
 
 /**
@@ -84,7 +88,12 @@ export function buildTrayMenu(state: TrayMenuState): TrayMenuItem[] {
             action: 'stop-timer'
           }
         ]
-  const first = [...focus, ...timer]
+  const countdowns: TrayMenuItem[] = (state.countdowns ?? []).map((countdown) => ({
+    label: menuLabel(countdown.label),
+    action: 'open-countdown',
+    request: countdown.request
+  }))
+  const first = [...focus, ...timer, ...countdowns]
   return [
     ...(first.length > 0 ? [...first, separator] : []),
     { label: t('desktop:trayMenu.open'), action: 'open' },
@@ -110,6 +119,11 @@ export function buildTrayMenu(state: TrayMenuState): TrayMenuItem[] {
     separator,
     { label: t('desktop:trayMenu.quit'), action: 'quit' }
   ]
+}
+
+/** A label as a menu shows it: each "&" doubled, as `shortTitle` does. */
+function menuLabel(label: string): string {
+  return label.replace(/&/g, '&&')
 }
 
 /**

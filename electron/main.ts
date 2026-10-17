@@ -250,6 +250,7 @@ async function startApp(): Promise<void> {
     stopTimer: () => started.stopTimer(),
     focus: () => started.focus(),
     stopFocus: () => started.stopFocus(),
+    countdowns: (today) => started.countdowns(today),
     saveZoom: (level) => {
       const ui = started.configStore.get().ui
       started.configStore.update({ ui: { ...ui, zoom: level } })
@@ -279,7 +280,9 @@ async function startApp(): Promise<void> {
     agentQuestionArrived: () => integration.agentQuestionArrived(),
     progress: (source, value) => integration.setProgress(source, value),
     timerChanged: () => integration.timerChanged(),
-    focusChanged: () => integration.focusChanged()
+    focusChanged: () => integration.focusChanged(),
+    countdownsChanged: () => integration.countdownsChanged(),
+    dateMayHaveChanged: () => integration.dateMayHaveChanged()
   })
   services.setNotificationShell({
     // A click takes the same route as a deep link: parsed, checked, then navigated.

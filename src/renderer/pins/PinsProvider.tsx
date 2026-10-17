@@ -11,9 +11,12 @@ import {
 import { useLocation } from 'react-router-dom'
 import type { MovePinInput, PinKind, PinPlace, PinView } from '@shared/nexus-api'
 import { PIN_SIDEBAR_MAX } from '@shared/nexus-api'
+import { COUNTDOWN_MAX } from '@shared/planning/countdown'
 import { parseAppPath } from '../navigation/paths'
 import { useToast, type MenuEntry } from '../ui'
-import { Pin, PinOff } from '../ui/icons'
+import { Hourglass, Pin, PinOff } from '../ui/icons'
+import { CountdownLimitDialog } from './CountdownLimitDialog'
+import { pinTitle } from './pin-display'
 import { t } from '@shared/i18n'
 
 /** Something a pin can point at, as a menu knows it. */
@@ -42,6 +45,15 @@ export interface PinsApi {
   reload(): void
   /** Pin to sidebar / Unpin from sidebar, and for a project's items the Overview pair. */
   menuItems(target: PinTarget): MenuEntry[]
+  /** Every countdown (N5.2b), in pin order; empty until read. */
+  countdowns: PinView[]
+  /**
+   * Turns a pin's countdown on or off. With three already counting down, it
+   * first asks which one to turn off.
+   */
+  setCountdown(pin: PinView, on: boolean): Promise<void>
+  /** Show as countdown / Stop the countdown, for a pin of a dated task or milestone. */
+  countdownItems(pin: PinView): MenuEntry[]
 }
 
 const noPins: PinsApi = {
@@ -53,7 +65,10 @@ const noPins: PinsApi = {
   unpin: async () => {},
   move: async () => {},
   reload: () => {},
-  menuItems: () => []
+  menuItems: () => [],
+  countdowns: [],
+  setCountdown: async () => {},
+  countdownItems: () => []
 }
 
 const PinsContext = createContext<PinsApi>(noPins)
@@ -73,6 +88,14 @@ function samePins(a: PinView[], b: PinView[]): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** A pin that can count down: a task or milestone that is there and has a date (N5.2b). */
+export function canCountDown(pin: PinView): boolean {
+  return (pin.kind === 'task' || pin.kind === 'milestone') && pin.exists && Boolean(pin.date)
+}
+
+const sameItem = (a: PinView, b: PinView): boolean =>
+  a.kind === b.kind && a.targetId === b.targetId && a.projectId === b.projectId
+
 /**
  * Pins (N5.2a): the sidebar's pins and the Overview pins of the project on
  * screen, read in one call each and read again whenever main says something
@@ -86,6 +109,9 @@ export function PinsProvider({ children }: { children: ReactNode }) {
   const projectId = here && 'projectId' in here ? here.projectId : null
   const [sidebar, setSidebar] = useState<PinView[]>([])
   const [overviews, setOverviews] = useState<Record<string, PinView[]>>({})
+  const [countdowns, setCountdowns] = useState<PinView[]>([])
+  /** A fourth countdown waiting for the person to choose which to turn off. */
+  const [choosing, setChoosing] = useState<PinView | null>(null)
   const projectRef = useRef(projectId)
   projectRef.current = projectId
 
@@ -94,6 +120,10 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       // The same pins keep the same state: every card's menu reads this context.
       if (result.ok)
         setSidebar((current) => (samePins(current, result.value) ? current : result.value))
+    })
+    void window.nexusAPI.listCountdowns().then((result) => {
+      if (result.ok)
+        setCountdowns((current) => (samePins(current, result.value) ? current : result.value))
     })
     const current = projectRef.current
     if (current) {
@@ -113,6 +143,40 @@ export function PinsProvider({ children }: { children: ReactNode }) {
     })
   }, [reload, projectId])
 
+  /** Sends a countdown change to main, with a toast either way. */
+  const sendCountdown = useCallback(
+    async (pinned: PinView, on: boolean, replacePinId?: string) => {
+      const result = await window.nexusAPI.setPinCountdown(pinned.id, {
+        countdown: on,
+        ...(replacePinId ? { replacePinId } : {})
+      })
+      if (!result.ok) {
+        toast({ title: t('common:countdowns.couldntChange'), body: result.error, tone: 'danger' })
+        return
+      }
+      toast({
+        title: t(on ? 'common:countdowns.shown' : 'common:countdowns.hidden', {
+          title: pinTitle(pinned)
+        }),
+        tone: 'success'
+      })
+      reload()
+    },
+    [toast, reload]
+  )
+
+  const setCountdown = useCallback(
+    async (pinned: PinView, on: boolean) => {
+      const others = countdowns.filter((entry) => !sameItem(entry, pinned))
+      if (on && others.length >= COUNTDOWN_MAX) {
+        setChoosing(pinned)
+        return
+      }
+      await sendCountdown(pinned, on)
+    },
+    [countdowns, sendCountdown]
+  )
+
   const api = useMemo<PinsApi>(() => {
     const list = (place: PinPlace, forProject: string) =>
       place === 'sidebar' ? sidebar : (overviews[forProject] ?? [])
@@ -130,6 +194,9 @@ export function PinsProvider({ children }: { children: ReactNode }) {
         toast({ title: t('common:pins.couldntPin'), body: result.error, tone: 'danger' })
         return null
       }
+      const made = result.value
+      // A dated task or milestone (N5.2b): the toast offers its countdown.
+      const offer = canCountDown(made) && !made.done && !made.countdown
       toast({
         title: t(
           place === 'sidebar' ? 'common:pins.pinnedToSidebar' : 'common:pins.pinnedToOverview',
@@ -137,10 +204,19 @@ export function PinsProvider({ children }: { children: ReactNode }) {
             title: target.title
           }
         ),
-        tone: 'success'
+        tone: 'success',
+        ...(offer
+          ? {
+              body: t('common:countdowns.offerAfterPin'),
+              action: {
+                label: t('common:countdowns.show'),
+                onClick: () => setCountdown(made, true)
+              }
+            }
+          : {})
       })
       reload()
-      return result.value
+      return made
     }
 
     const unpin: PinsApi['unpin'] = async (pinned, title) => {
@@ -177,6 +253,18 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       reload()
     }
 
+    const countdownItems: PinsApi['countdownItems'] = (pinned) => {
+      if (!canCountDown(pinned)) return []
+      const on = countdowns.some((entry) => sameItem(entry, pinned))
+      return [
+        {
+          label: t(on ? 'common:countdowns.hide' : 'common:countdowns.show'),
+          icon: Hourglass,
+          onSelect: () => void setCountdown(pinned, !on)
+        }
+      ]
+    }
+
     const menuItems: PinsApi['menuItems'] = (target) => {
       const entry = (place: PinPlace): MenuEntry => {
         const pinned = find(place, target)
@@ -197,7 +285,9 @@ export function PinsProvider({ children }: { children: ReactNode }) {
           onSelect: () => void pin(place, target)
         }
       }
-      return [entry('sidebar'), entry('overview')]
+      // The item's menu offers its countdown while it is pinned (N5.2b).
+      const pinned = find('sidebar', target) ?? find('overview', target)
+      return [entry('sidebar'), entry('overview'), ...(pinned ? countdownItems(pinned) : [])]
     }
 
     return {
@@ -209,11 +299,28 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       unpin,
       move,
       reload,
-      menuItems
+      menuItems,
+      countdowns,
+      setCountdown,
+      countdownItems
     }
-  }, [sidebar, overviews, toast, toastUndo, reload])
+  }, [sidebar, overviews, countdowns, toast, toastUndo, reload, setCountdown])
 
-  return <PinsContext.Provider value={api}>{children}</PinsContext.Provider>
+  return (
+    <PinsContext.Provider value={api}>
+      {children}
+      <CountdownLimitDialog
+        pin={choosing}
+        countdowns={countdowns}
+        onClose={() => setChoosing(null)}
+        onChoose={(off) => {
+          const on = choosing
+          setChoosing(null)
+          if (on) void sendCountdown(on, true, off.id)
+        }}
+      />
+    </PinsContext.Provider>
+  )
 }
 
 /** The pin entries for the end of an item's menu, after a separator; none outside the shell. */

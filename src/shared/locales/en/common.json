@@ -326,5 +326,33 @@
     "paletteFindToPin": "Find something to pin to the sidebar",
     "paletteKeywords": "pin, pinned, shortcut, favourite, favorite, bookmark",
     "thisView": "{{view}}"
+  },
+  "countdowns": {
+    "daysTo_one": "{{count}} day to {{title}}",
+    "daysTo_other": "{{count}} days to {{title}}",
+    "tomorrow": "{{title}} is tomorrow",
+    "today": "{{title}} is today",
+    "yesterday": "{{title}} was yesterday",
+    "daysAgo_one": "{{title}} was {{count}} day ago",
+    "daysAgo_other": "{{title}} was {{count}} days ago",
+    "done": "{{title}}: done",
+    "withWorkingDays": "{{words}} ({{workingDays}})",
+    "workingDays_one": "{{count}} working day",
+    "workingDays_other": "{{count}} working days",
+    "show": "Show as countdown",
+    "hide": "Stop the countdown",
+    "shown": "{{title}} shows as a countdown",
+    "hidden": "{{title}} no longer counts down",
+    "couldntChange": "Couldn’t change the countdown",
+    "offerAfterPin": "Show it as a countdown on Home?",
+    "limitTitle": "Turn off a countdown?",
+    "limitBody": "At most {{max}} countdowns show at once. Choose one to turn off for {{title}}.",
+    "turnOff": "Turn off {{title}}",
+    "turnOffShort": "Turn off",
+    "turnOffDone": "Turn off the countdown for {{title}}",
+    "cancel": "Cancel",
+    "heading": "Countdowns",
+    "open": "Open {{title}}, {{words}}, {{date}}",
+    "progress": "Time passed since it was pinned"
   }
 }

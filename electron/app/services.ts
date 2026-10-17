@@ -100,6 +100,8 @@ import { registerStatusUpdateHandlers } from '../ipc/status-update-handlers'
 import { registerGoalCheckInHandlers } from '../ipc/goal-check-in-handlers'
 import { statusUpdateReminderSource } from '../services/status-update-reminder'
 import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
+import { todayIsoDate } from '@shared/dates'
+import { countdownEntries, type CountdownEntry } from './desktop/countdowns'
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
 import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
 import { HomeService, plansWaiting, type AgentAttention } from '../services/home-service'
@@ -358,6 +360,7 @@ function startServices(): void {
 function onSystemResume(): void {
   // A focus that ended while the PC slept ends now, from its stored end (N3.5).
   focusService.check()
+  desktopHooks?.dateMayHaveChanged()
   reminderService.systemTimeChanged()
   weeklyReviewReminder.fire()
   weeklyReviewReminder.plan()
@@ -383,6 +386,10 @@ export interface DesktopHooks {
   timerChanged(): void
   /** A focus started, ended or moved on: the tray's tooltip and Stop focus (N3.5). */
   focusChanged(): void
+  /** Pins, their items or the days off may have changed: the tray's and jump list's countdowns (N5.2b). */
+  countdownsChanged(): void
+  /** Back from sleep: the countdowns, if the date has changed meanwhile (N5.2b). */
+  dateMayHaveChanged(): void
 }
 
 let desktopHooks: DesktopHooks | null = null
@@ -412,6 +419,7 @@ function notifyHomeChanged(): void {
       data: null
     })
     desktopHooks?.inboxChanged()
+    desktopHooks?.countdownsChanged()
   }, HOME_PUSH_DELAY_MS)
 }
 
@@ -611,6 +619,8 @@ function osUserName(): string {
 
 /** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
 function notifyDaysOffChanged(): void {
+  // A day off changes a countdown's working days (N5.2b).
+  desktopHooks?.countdownsChanged()
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
     field: 'daysOff',
@@ -1367,6 +1377,8 @@ export interface AppServices {
   /** The focus, or null (N3.5). */
   focus: () => FocusState | null
   stopFocus: () => void
+  /** The tray's and the jump list's countdowns, worded for `today` (N5.2b). */
+  countdowns: (today: string) => CountdownEntry[]
 }
 
 /** Constructs and wires every service over the prepared data folder. */
@@ -1665,6 +1677,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   daysOffService = new DaysOffService(databasePath, {
     personExists: (id) => peopleService.exists(id)
   })
+  // A countdown's words (N5.2b): the local date and everyone's days off, read when worded.
+  planningService.pins.setCountdownContext(() => ({
+    today: todayIsoDate(),
+    daysOff: daysOffService.list()
+  }))
   outsideCalendarService = new OutsideCalendarService(databasePath, {
     readFile: readCalendarFile,
     // A calendar link is a secret (N3.3b): encrypted, never kept in plain text.
@@ -2180,6 +2197,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     stopFocus: () => {
       focusService.stop()
     },
+    countdowns: (today) =>
+      countdownEntries(planningService.pins.countdowns(), today, daysOffService.list()),
     seedScale: async (projectsParent) => {
       const { seedScaleDataset } = await import('./dev-seed/seed-scale')
       await seedScaleDataset({

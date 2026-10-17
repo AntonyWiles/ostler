@@ -1,5 +1,11 @@
 import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { CreatePinInput, ListPinsQuery, MovePinInput, Pin } from '@shared/nexus-api'
+import type {
+  CreatePinInput,
+  ListPinsQuery,
+  MovePinInput,
+  Pin,
+  SetPinCountdownInput
+} from '@shared/nexus-api'
 import type { PlanningService } from '../services/planning-service'
 import { handleIpc } from './handle-ipc'
 
@@ -21,4 +27,10 @@ export function registerPinHandlers({
   handleIpc(IPC_CHANNELS.MOVE_PIN, async (_event, pinId: string, input: MovePinInput) =>
     pins.move(pinId, input)
   )
+  // Countdowns (N5.2b): the pin service checks the kind, the date and the limit of three.
+  handleIpc(
+    IPC_CHANNELS.SET_PIN_COUNTDOWN,
+    async (_event, pinId: string, input: SetPinCountdownInput) => pins.setCountdown(pinId, input)
+  )
+  handleIpc(IPC_CHANNELS.LIST_COUNTDOWNS, async () => pins.countdowns())
 }
