@@ -902,6 +902,11 @@ const api: NexusAPI = {
   getPopOut: () => ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_GET),
   setPopOutReopenAtStart: (reopen) => ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_SET_REOPEN, reopen),
   openInMainWindow: (path) => ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_OPEN_IN_MAIN, path),
+  pinTaskToDesktop: (projectId, taskId, unpinOldest) =>
+    ipcRenderer.invoke(IPC_CHANNELS.STICKY_PIN, projectId, taskId, unpinOldest === true),
+  unpinStickyTask: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_UNPIN),
+  getStickyTask: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_GET),
+  releaseStickyFocus: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_RELEASE_FOCUS),
   startSnip: () => ipcRenderer.invoke(IPC_CHANNELS.SNIP_START),
   getSnipPicture: (displayId) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_GET_PICTURE, displayId),
   selectSnip: (selection) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_SELECT, selection),

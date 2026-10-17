@@ -8,10 +8,14 @@ import { deepLinkFor } from '@shared/deep-link'
 import { resolveDataDir } from './app/data-dir'
 import {
   createPopOutWindow,
+  createStickyTaskWindow,
   createWindow,
   focusWindow,
-  recoverFromRendererCrash
+  recoverFromRendererCrash,
+  revealStickyWindow
 } from './app/window'
+import { StickyTaskWindows } from './app/sticky-task-windows'
+import { registerStickyTaskHandlers } from './ipc/sticky-task-handlers'
 import { PopOutWindows } from './app/pop-out-windows'
 import { registerPopOutHandlers } from './ipc/pop-out-handlers'
 import {
@@ -93,6 +97,8 @@ let mainWindow: BrowserWindow | null = null
 let desktop: DesktopIntegration | null = null
 /** Pop-out windows (N5.8a): made once the services and desktop integration are. */
 let popOuts: PopOutWindows<BrowserWindow> | null = null
+/** Sticky tasks (N5.8b): made beside the pop-outs. */
+let stickyTasks: StickyTaskWindows<BrowserWindow> | null = null
 
 /**
  * Closing the window quits, or hides it to the tray with background mode on;
@@ -209,6 +215,8 @@ if (mcpStdio) {
   app.on('before-quit', (event) => {
     // Which pop-outs are open, before they close with the app (N5.8a).
     popOuts?.beforeQuit()
+    // And where the sticky tasks are, so closing them unpins nothing (N5.8b).
+    stickyTasks?.beforeQuit()
     quitController.onBeforeQuit(event)
   })
 }
@@ -329,6 +337,39 @@ async function startApp(): Promise<void> {
       if (path !== '/') sendToWindow(mainWindow, IPC_CHANNELS.ON_OPEN_IN_MAIN_WINDOW, path)
     }
   })
+  // Sticky task on the desktop (N5.8b): made like every window
+  // (`createNexusWindow`), on top of others, never taking the focus.
+  const stickyWindows = new StickyTaskWindows<BrowserWindow>({
+    create: (ref, bounds) => {
+      const win = createStickyTaskWindow({
+        appearance: initialAppearance(started.configStore.get().ui),
+        ref,
+        bounds
+      })
+      registerNexusWindow(win)
+      return win
+    },
+    reveal: revealStickyWindow,
+    read: () => started.configStore.get().stickyTasks.windows,
+    write: (windows) => {
+      started.configStore.update({ stickyTasks: { windows } })
+    },
+    workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
+    projectExists: (projectId) =>
+      started.configStore.get().projects.some((project) => project.id === projectId)
+  })
+  stickyTasks = stickyWindows
+  registerStickyTaskHandlers({
+    pin: (ref, unpinOldest) => stickyWindows.pin(ref, unpinOldest),
+    unpin: (ref) => stickyWindows.unpin(ref),
+    taskOf: (sender) => stickyWindows.taskOf(sender),
+    releaseFocus: (sender) => {
+      const win = BrowserWindow.getAllWindows().find(
+        (candidate) => candidate.webContents === sender
+      )
+      if (win && !win.isDestroyed()) win.blur()
+    }
+  })
   services.setDesktopHooks({
     inboxChanged: () => integration.inboxChanged(),
     projectsChanged: () => integration.projectsChanged(),
@@ -353,6 +394,8 @@ async function startApp(): Promise<void> {
   openMainWindow(startsHidden)
   // Reopen at start (N5.8a), unless Nexus started hidden in the tray.
   if (!startsHidden) popOutWindows.restore()
+  // Pinned tasks come back too, as sticky notes stay on a monitor (N5.8b).
+  if (!startsHidden) stickyWindows.restore()
   services.start()
 
   if (isSmokeTest) {

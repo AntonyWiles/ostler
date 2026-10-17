@@ -12,6 +12,7 @@ import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
 import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
 import { DEFAULT_FOCUS_SETTINGS, type FocusSettings } from './focus-types'
 import { DEFAULT_POP_OUT_SETTINGS, type PopOutSettings } from '../pop-out'
+import { DEFAULT_STICKY_TASK_SETTINGS, type StickyTaskSettings } from '../sticky-task'
 
 // ─── Config Types ───────────────────────────────────────────────────────────
 
@@ -226,6 +227,12 @@ export interface NexusConfig {
    * main's pop-out windows; config migration 37 writes it.
    */
   popOuts: PopOutSettings
+  /**
+   * Sticky tasks (N5.8b, N43): each pinned task's project and task, size and
+   * place. Window layout, changed only by main's sticky windows; config
+   * migration 38 writes it.
+   */
+  stickyTasks: StickyTaskSettings
 }
 
 /** Partial nested configuration update used by the settings UI. */
@@ -246,6 +253,8 @@ export type NexusConfigUpdate = {
   github?: Partial<NexusConfig['github']>
   /** Main only (N5.8a): the pop-out windows keep it. */
   popOuts?: Partial<NexusConfig['popOuts']>
+  /** Main only (N5.8b): the sticky windows keep it. */
+  stickyTasks?: Partial<NexusConfig['stickyTasks']>
 }
 
 /**
@@ -424,5 +433,7 @@ export const DEFAULT_CONFIG: NexusConfig = {
   // Config migration 18 writes this into every config (R4.4).
   github: { token: '' },
   // Config migration 37 writes this into every config (N5.8a).
-  popOuts: { ...DEFAULT_POP_OUT_SETTINGS, windows: [] }
+  popOuts: { ...DEFAULT_POP_OUT_SETTINGS, windows: [] },
+  // Config migration 38 writes this into every config (N5.8b).
+  stickyTasks: { ...DEFAULT_STICKY_TASK_SETTINGS, windows: [] }
 }

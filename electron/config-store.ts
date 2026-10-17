@@ -2,6 +2,7 @@ import * as fs from 'fs'
 import { normalizeAgentLimits, normalizeModelPrices } from '@shared/agent-run-history'
 import { parseTryCommand } from '@shared/try-it'
 import { normalizePopOutSettings } from '@shared/pop-out'
+import { normalizeStickyTaskSettings } from '@shared/sticky-task'
 import {
   addLesson,
   editLesson,
@@ -687,6 +688,15 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     up: (config) => {
       config.popOuts = normalizePopOutSettings(config.popOuts)
     }
+  },
+  {
+    // Sticky task on the desktop (N5.8b, N43): no task pinned yet, for
+    // everyone, new installs too.
+    version: 38,
+    name: 'sticky-tasks',
+    up: (config) => {
+      config.stickyTasks = normalizeStickyTaskSettings(config.stickyTasks)
+    }
   }
 ]
 
@@ -820,6 +830,7 @@ export class ConfigStore {
       merged.areas = normalizeAreas(merged.areas)
       merged.ui.projectStageNames = normalizeProjectStageNames(merged.ui.projectStageNames)
       merged.popOuts = normalizePopOutSettings(merged.popOuts)
+      merged.stickyTasks = normalizeStickyTaskSettings(merged.stickyTasks)
       const areaIds = new Set(merged.areas.map((area) => area.id))
 
       for (const project of merged.projects) {
@@ -999,6 +1010,7 @@ export class ConfigStore {
     nextConfig.notifications = normalizeNotificationSettings(nextConfig.notifications)
     nextConfig.harness = normalizeAgentSettings(nextConfig.harness)
     nextConfig.popOuts = normalizePopOutSettings(nextConfig.popOuts)
+    nextConfig.stickyTasks = normalizeStickyTaskSettings(nextConfig.stickyTasks)
     nextConfig.ui = {
       ...nextConfig.ui,
       zoom: normalizeZoomLevel(nextConfig.ui.zoom),

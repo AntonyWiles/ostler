@@ -13,6 +13,8 @@ import { t } from '@shared/i18n'
 import { offScreen, showDesktopNotification, showOffScreen } from './off-screen'
 import { popOutHash } from '@shared/pop-out'
 import { POP_OUT_MIN_SIZE, type PopOutPlace } from './pop-out-windows'
+import { stickyTaskHash, type StickyTaskRef } from '@shared/sticky-task'
+import { STICKY_MIN_SIZE } from './sticky-task-windows'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
@@ -36,6 +38,11 @@ export interface NexusWindowOptions extends WindowOptions {
   maximized?: boolean
   /** The page's hash without `#` (a pop-out's route), or none for the main window. */
   hash?: string
+  /**
+   * A sticky task (N5.8b): on top of other windows at the normal level, and
+   * shown without taking the focus. Off screen it is never on top.
+   */
+  sticky?: boolean
 }
 
 /**
@@ -55,9 +62,10 @@ export function createNexusWindow(options: NexusWindowOptions): BrowserWindow {
     titleBarStyle: 'default',
     ...options.chrome,
     // Off screen it gets no taskbar button either (`showOffScreen` says so again once shown).
-    skipTaskbar: offScreen,
-    // Never on top of the person's other windows, whatever the chrome says.
-    alwaysOnTop: false,
+    skipTaskbar: offScreen || options.sticky === true,
+    // Never on top of the person's other windows, whatever the chrome says;
+    // a sticky task alone is, and never off screen (N5.8b).
+    alwaysOnTop: options.sticky === true && !offScreen,
     backgroundColor: windowBackground(appearance),
     show: false,
     webPreferences: {
@@ -85,6 +93,8 @@ export function createNexusWindow(options: NexusWindowOptions): BrowserWindow {
   win.on('ready-to-show', () => {
     if (options.hidden) return
     if (offScreen) return showOffScreen(win)
+    // A sticky window never takes the focus by itself (N5.8b).
+    if (options.sticky) return win.showInactive()
     if (options.maximized) win.maximize()
     win.show()
     win.focus()
@@ -156,6 +166,40 @@ export function createPopOutWindow(options: {
     minSize: POP_OUT_MIN_SIZE,
     hash: popOutHash(options.route)
   })
+}
+
+/**
+ * Opens a sticky task (N5.8b) on `ref`: through `createNexusWindow`, on the
+ * sticky hash, small, frameless (its header drags it), off the taskbar, on top
+ * of other windows and shown without the focus. Off screen it stays off
+ * screen, unfocused, off the taskbar, muted and never on top.
+ */
+export function createStickyTaskWindow(options: {
+  appearance: InitialAppearance
+  ref: StickyTaskRef
+  bounds: Partial<Rectangle> & { width: number; height: number }
+}): BrowserWindow {
+  return createNexusWindow({
+    appearance: options.appearance,
+    chrome: {
+      frame: false,
+      resizable: true,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true
+    },
+    bounds: options.bounds,
+    minSize: STICKY_MIN_SIZE,
+    hash: stickyTaskHash(options.ref),
+    sticky: true
+  })
+}
+
+/** Shows a sticky window again without taking the focus (N5.8b). */
+export function revealStickyWindow(win: BrowserWindow): void {
+  if (offScreen) return showOffScreen(win)
+  win.showInactive()
 }
 
 /** Brings a window back to the front, restoring it first if it was minimised. */

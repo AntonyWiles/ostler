@@ -358,6 +358,7 @@ import type {
 } from '../contacts'
 import type { VCardContact } from '../vcard'
 import type { PopOutInfo, PopOutOpenResult } from '../pop-out'
+import type { StickyPinResult, StickyTaskRef } from '../sticky-task'
 import type { GoalCheckInResult } from './planning-types'
 import type {
   EventQuery,
@@ -973,6 +974,10 @@ export const IPC_CHANNELS = {
   POP_OUT_GET: 'nexus:pop-out-get',
   POP_OUT_SET_REOPEN: 'nexus:pop-out-set-reopen',
   POP_OUT_OPEN_IN_MAIN: 'nexus:pop-out-open-in-main',
+  STICKY_PIN: 'nexus:sticky-pin',
+  STICKY_UNPIN: 'nexus:sticky-unpin',
+  STICKY_GET: 'nexus:sticky-get',
+  STICKY_RELEASE_FOCUS: 'nexus:sticky-release-focus',
 
   // Snip to task (N4.2a)
   SNIP_START: 'nexus:snip-start',
@@ -2431,6 +2436,24 @@ export interface NexusAPI {
   setPopOutReopenAtStart(reopen: boolean): Promise<Result<void>>
   /** A link in a pop-out to somewhere else: opens in the main window and brings it forward ('/' only brings it forward). */
   openInMainWindow(path: string): Promise<Result<void>>
+
+  // --- Sticky task on the desktop (N5.8b) ---
+  /**
+   * Pin to desktop: the task in a small window that stays on top. With five
+   * pinned it pins nothing and names the oldest; `unpinOldest` unpins that
+   * one first. Pinning a pinned task shows its window again.
+   */
+  pinTaskToDesktop(
+    projectId: string,
+    taskId: string,
+    unpinOldest?: boolean
+  ): Promise<Result<StickyPinResult>>
+  /** Unpin: closes this sticky window, which does not reopen at start. */
+  unpinStickyTask(): Promise<Result<void>>
+  /** The task this sticky window shows, or null in any other window. */
+  getStickyTask(): Promise<Result<StickyTaskRef | null>>
+  /** Esc in a sticky window: the focus goes back to the app before it, and the window stays. */
+  releaseStickyFocus(): Promise<Result<void>>
 
   // --- Snip to task (N4.2a) ---
   /** The command palette's Snip to task: hides this window, then captures every display. */
