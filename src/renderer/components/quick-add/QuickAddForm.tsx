@@ -146,6 +146,21 @@ export function QuickAddForm({
   const { templates } = useTaskTemplates(projectId || null)
   const [templateId, setTemplateId] = useState('')
   const template = templates.find((entry) => entry.id === templateId) ?? null
+  // A type's template (N2.7b): picking the type picks its template, unless the
+  // person picked one; the line's words still win over it.
+  const [templateFromType, setTemplateFromType] = useState(false)
+  const chooseTemplate = (id: string) => {
+    setTemplateId(id)
+    setTemplateFromType(false)
+  }
+  const chooseType = (id: string) => {
+    setTypeId(id)
+    if (templateId && !templateFromType) return
+    const typeTemplate = taskTypes.find((type) => type.id === id)?.templateId ?? ''
+    const usable = templates.some((entry) => entry.id === typeTemplate)
+    setTemplateId(usable ? typeTemplate : '')
+    setTemplateFromType(usable)
+  }
 
   // The chosen project's labels, so #Admin reuses "admin" as it is spelled.
   useEffect(() => {
@@ -156,6 +171,7 @@ export function QuickAddForm({
     })
     // A type belongs to its project: another project starts with none picked.
     setTypeId('')
+    setTemplateFromType(false)
     setTaskTypes([])
     if (typeof window.nexusAPI.getPlanningTaskTypes === 'function')
       void window.nexusAPI.getPlanningTaskTypes(projectId).then((result) => {
@@ -249,6 +265,7 @@ export function QuickAddForm({
     setText('')
     setIgnored([])
     setTemplateId('')
+    setTemplateFromType(false)
     setTypeId('')
     onCreated?.()
     inputRef.current?.focus()
@@ -334,7 +351,7 @@ export function QuickAddForm({
         <TaskTemplateSelect
           templates={templates}
           value={template ? template.id : ''}
-          onChange={setTemplateId}
+          onChange={chooseTemplate}
           hideLabel
           className="quick-add__template"
         />
@@ -365,7 +382,7 @@ export function QuickAddForm({
             className="quick-add__type"
             types={taskTypes}
             value={typeId}
-            onChange={setTypeId}
+            onChange={chooseType}
           />
           {parsed.tokens.length > 0 && (
             <ul className="quick-add__chips" aria-label={t('tasks:quickAddForm.whatQuickAddFound')}>

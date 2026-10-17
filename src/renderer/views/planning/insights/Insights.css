@@ -104,3 +104,8 @@
     border-color: CanvasText;
   }
 }
+
+/* Split by type (N2.7b): each type's sentence after the chart's own. */
+.insights__type-summary {
+  display: block;
+}

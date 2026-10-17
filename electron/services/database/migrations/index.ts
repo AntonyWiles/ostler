@@ -49,6 +49,7 @@ import { taskNumbers } from './0042-task-numbers'
 import { commitLinks } from './0043-commit-links'
 import { ideaScores } from './0044-idea-scores'
 import { triage } from './0045-triage'
+import { taskTypeFields } from './0046-task-type-fields'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -99,7 +100,8 @@ export const MIGRATIONS: readonly Migration[] = [
   taskNumbers,
   commitLinks,
   ideaScores,
-  triage
+  triage,
+  taskTypeFields
 ]
 
 /** The schema version this build writes. */

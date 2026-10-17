@@ -417,7 +417,11 @@ export class PlanningService {
     })
     this.taskTypes = new PlanningTaskTypes(this.db, {
       requireProject: (projectId) => this.requireProject(projectId),
-      changed: (projectId) => this.changed(projectId)
+      changed: (projectId) => this.changed(projectId),
+      fieldIdsOf: (projectId) => this.fields.list(projectId).map((field) => field.id),
+      requireTemplateUsable: (templateId, projectId) => {
+        this.taskTemplates.requireUsableIn(templateId, projectId)
+      }
     })
     this.rules = new PlanningRules(this.db, {
       requireProject: (projectId) => this.requireProject(projectId),
@@ -457,7 +461,10 @@ export class PlanningService {
         } catch {
           return false
         }
-      }
+      },
+      templateRemoved: (templateId) => this.taskTypes.removeTemplate(templateId),
+      templateRestored: (template, typeIds) => this.taskTypes.restoreTemplate(template, typeIds),
+      templateMoved: (templateId, projectId) => this.taskTypes.templateMoved(templateId, projectId)
     })
     this.reminders = new PlanningReminders(this.db, getReminderSettings)
     this.search = new SearchService(this.db, getProjectIds, getTaskPrefix)
@@ -2910,7 +2917,9 @@ export class PlanningService {
       const taken = this.fields.delete(field.id)
       if (field.type === 'text')
         for (const { workItemId } of taken.values) this.search.indexEntity('task', workItemId)
-      return taken
+      // Task types (N2.7b) that showed it stop naming it; Undo names it again.
+      const typeIds = this.taskTypes.removeField(projectId, field.id)
+      return typeIds.length > 0 ? { ...taken, typeIds } : taken
     })()
     this.changed(projectId)
     return deletion
@@ -2921,6 +2930,7 @@ export class PlanningService {
     this.requireProject(projectId)
     const field = this.db.transaction(() => {
       const restored = this.fields.restore(projectId, deletion)
+      this.taskTypes.restoreField(projectId, restored.id, deletion?.typeIds)
       if (restored.type === 'text')
         for (const { workItemId } of deletion.values ?? [])
           if (typeof workItemId === 'string') this.search.indexEntity('task', workItemId)

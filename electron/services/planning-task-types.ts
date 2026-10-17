@@ -25,6 +25,8 @@ interface TaskTypeRow {
   icon: string
   color: string
   position: number
+  field_ids: string | null
+  template_id: string | null
   created_at: number
   updated_at: number
 }
@@ -33,6 +35,10 @@ interface TaskTypeRow {
 export interface PlanningTaskTypesHost {
   requireProject(projectId: string): void
   changed(projectId: string): void
+  /** The project's custom field ids, in its field order (R2.2). */
+  fieldIdsOf(projectId: string): string[]
+  /** Refuses a task template this project cannot use (N2.1). */
+  requireTemplateUsable(templateId: string, projectId: string): void
 }
 
 /**
@@ -41,6 +47,12 @@ export interface PlanningTaskTypesHost {
  * rules: at most 20 types a project, names unique within it (ignoring case),
  * an icon from the curated set and a `#rrggbb` colour. Deleting one takes it
  * off its tasks and nothing else; `restore` puts both back.
+ *
+ * N2.7b: a type can show only some custom fields (`fieldIds`, null for every
+ * field) and name a task template new tasks of that type start from. Hiding a
+ * field never touches its values. Deleting a field or a template removes it
+ * from every type (`removeField`, `removeTemplate`), and their Undo puts it
+ * back (`restoreField`, `restoreTemplate`).
  */
 export class PlanningTaskTypes {
   constructor(
@@ -92,6 +104,8 @@ export class PlanningTaskTypes {
       icon: iconName(input?.icon),
       color: colorValue(input?.color, name),
       position: existing.length === 0 ? 0 : Math.max(...existing.map((row) => row.position)) + 1,
+      fieldIds: this.fieldIdsValue(projectId, input?.fieldIds),
+      templateId: this.templateValue(projectId, input?.templateId),
       createdAt: now,
       updatedAt: now
     }
@@ -114,13 +128,31 @@ export class PlanningTaskTypes {
       name,
       icon: input.icon === undefined ? current.icon : iconName(input.icon),
       color: input.color === undefined ? current.color : colorValue(input.color, name),
+      fieldIds:
+        input.fieldIds === undefined
+          ? current.fieldIds
+          : this.fieldIdsValue(current.projectId, input.fieldIds),
+      templateId:
+        input.templateId === undefined
+          ? current.templateId
+          : this.templateValue(current.projectId, input.templateId),
       updatedAt: now
     }
     this.db
       .prepare(
-        'UPDATE planning_task_types SET name = ?, icon = ?, color = ?, updated_at = ? WHERE id = ?'
+        `UPDATE planning_task_types
+         SET name = ?, icon = ?, color = ?, field_ids = ?, template_id = ?, updated_at = ?
+         WHERE id = ?`
       )
-      .run(type.name, type.icon, type.color, type.updatedAt, type.id)
+      .run(
+        type.name,
+        type.icon,
+        type.color,
+        fieldIdsColumn(type.fieldIds),
+        type.templateId,
+        type.updatedAt,
+        type.id
+      )
     this.host.changed(type.projectId)
     return type
   }
@@ -178,7 +210,10 @@ export class PlanningTaskTypes {
       name,
       icon: iconName(type.icon),
       color: colorValue(type.color, name),
-      position: Number.isInteger(type.position) ? type.position : existing.length
+      position: Number.isInteger(type.position) ? type.position : existing.length,
+      // Fields and a template deleted since are left off rather than refused.
+      fieldIds: this.liveFieldIds(type.projectId, type.fieldIds),
+      templateId: this.liveTemplate(type.projectId, type.templateId)
     }
     const taskIds = Array.isArray(deletion.taskIds)
       ? deletion.taskIds.filter((id) => typeof id === 'string')
@@ -211,6 +246,106 @@ export class PlanningTaskTypes {
     return found ?? this.create(projectId, { name }, now)
   }
 
+  /**
+   * Takes a deleted field off every type of its project that shows it, and
+   * returns those types, for `restoreField`. A type left with no fields shows
+   * none; it never falls back to every field.
+   */
+  removeField(projectId: string, fieldId: string): string[] {
+    const typeIds: string[] = []
+    const put = this.db.prepare('UPDATE planning_task_types SET field_ids = ? WHERE id = ?')
+    for (const type of this.rows(projectId)) {
+      if (!type.fieldIds?.includes(fieldId)) continue
+      put.run(fieldIdsColumn(type.fieldIds.filter((id) => id !== fieldId)), type.id)
+      typeIds.push(type.id)
+    }
+    return typeIds
+  }
+
+  /** Undo for `removeField`: the field shows on those types again, in the project's order. */
+  restoreField(projectId: string, fieldId: string, typeIds: readonly unknown[] | undefined): void {
+    if (!Array.isArray(typeIds) || typeIds.length === 0) return
+    const order = this.host.fieldIdsOf(projectId)
+    const put = this.db.prepare('UPDATE planning_task_types SET field_ids = ? WHERE id = ?')
+    for (const type of this.rows(projectId)) {
+      if (!typeIds.includes(type.id) || !type.fieldIds || type.fieldIds.includes(fieldId)) continue
+      const shown = new Set([...type.fieldIds, fieldId])
+      put.run(fieldIdsColumn(order.filter((id) => shown.has(id))), type.id)
+    }
+  }
+
+  /** Takes a deleted template off every type that names it, and returns those types. */
+  removeTemplate(templateId: string): string[] {
+    const typeIds = (
+      this.db
+        .prepare('SELECT id FROM planning_task_types WHERE template_id = ?')
+        .all(templateId) as {
+        id: string
+      }[]
+    ).map((row) => row.id)
+    this.db
+      .prepare('UPDATE planning_task_types SET template_id = NULL WHERE template_id = ?')
+      .run(templateId)
+    return typeIds
+  }
+
+  /**
+   * A template moved to one project: types of other projects can no longer
+   * use it, so it comes off them.
+   */
+  templateMoved(templateId: string, projectId: string | null): void {
+    if (projectId === null) return
+    this.db
+      .prepare(
+        'UPDATE planning_task_types SET template_id = NULL WHERE template_id = ? AND project_id != ?'
+      )
+      .run(templateId, projectId)
+  }
+
+  /** Undo for `removeTemplate`: those types that still have no template name it again. */
+  restoreTemplate(template: { id: string; projectId: string | null }, typeIds: unknown): void {
+    if (!Array.isArray(typeIds)) return
+    const put = this.db.prepare(
+      `UPDATE planning_task_types SET template_id = ?
+       WHERE id = ? AND template_id IS NULL AND (? IS NULL OR project_id = ?)`
+    )
+    for (const id of typeIds)
+      if (typeof id === 'string') put.run(template.id, id, template.projectId, template.projectId)
+  }
+
+  /** Null for every field, or this project's field ids in its order; anything else is refused. */
+  private fieldIdsValue(projectId: string, value: unknown): string[] | null {
+    if (value === undefined || value === null) return null
+    if (!Array.isArray(value) || value.some((id) => typeof id !== 'string'))
+      throw new Refusal(t('errors:planningTaskTypes.fieldIdsInvalid'))
+    const order = this.host.fieldIdsOf(projectId)
+    if (value.some((id) => !order.includes(id)))
+      throw new Refusal(t('errors:planningTaskTypes.unknownField'))
+    return order.filter((id) => value.includes(id))
+  }
+
+  private templateValue(projectId: string, value: unknown): string | null {
+    if (value === undefined || value === null || value === '') return null
+    if (typeof value !== 'string') throw new Refusal(t('errors:taskTemplates.notFound'))
+    this.host.requireTemplateUsable(value, projectId)
+    return value
+  }
+
+  private liveFieldIds(projectId: string, value: unknown): string[] | null {
+    if (!Array.isArray(value)) return null
+    return this.host.fieldIdsOf(projectId).filter((id) => value.includes(id))
+  }
+
+  private liveTemplate(projectId: string, value: unknown): string | null {
+    if (typeof value !== 'string' || !value) return null
+    try {
+      this.host.requireTemplateUsable(value, projectId)
+      return value
+    } catch {
+      return null
+    }
+  }
+
   private rows(projectId: string): PlanningTaskType[] {
     const rows = this.db
       .prepare('SELECT * FROM planning_task_types WHERE project_id = ?')
@@ -222,8 +357,9 @@ export class PlanningTaskTypes {
     this.db
       .prepare(
         `INSERT INTO planning_task_types
-           (id, project_id, name, icon, color, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+           (id, project_id, name, icon, color, position, field_ids, template_id,
+            created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         type.id,
@@ -232,6 +368,8 @@ export class PlanningTaskTypes {
         type.icon,
         type.color,
         type.position,
+        fieldIdsColumn(type.fieldIds),
+        type.templateId,
         type.createdAt,
         type.updatedAt
       )
@@ -246,8 +384,27 @@ function toTaskType(row: TaskTypeRow): PlanningTaskType {
     icon: row.icon,
     color: row.color,
     position: row.position,
+    fieldIds: parseFieldIds(row.field_ids),
+    templateId: row.template_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
+  }
+}
+
+function fieldIdsColumn(fieldIds: string[] | null | undefined): string | null {
+  return fieldIds ? JSON.stringify(fieldIds) : null
+}
+
+/** The stored list, or null (every field) for none or one that cannot be read. */
+function parseFieldIds(value: string | null): string[] | null {
+  if (value === null || value === undefined) return null
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : null
+  } catch {
+    return null
   }
 }
 

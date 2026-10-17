@@ -19,7 +19,9 @@ import type {
   WorkloadRow,
   IterationBurndownPoint,
   IterationBurndownReport,
-  PlanningIteration
+  PlanningIteration,
+  PlanningTaskType,
+  ReportTypeSeries
 } from '@shared/nexus-api'
 import { TASK_STATUSES } from '@shared/task-labels'
 import { formatList, formatNumber } from '@shared/format'
@@ -50,6 +52,8 @@ const FORECAST_WEEKS = 4
 const FORECAST_MIN_HISTORY_MS = 14 * DAY
 /** A milestone's life is drawn over at most this many days. */
 const MAX_RANGE_DAYS = 730
+/** Split by type (N2.7b): past this many series, the smallest share one, "Other". */
+const MAX_TYPE_SERIES = 6
 
 const CYCLE_BUCKETS: ReadonlyArray<Pick<CycleTimeBucket, 'minDays' | 'maxDays'>> = [
   { minDays: 0, maxDays: 0 },
@@ -83,6 +87,8 @@ export interface ReportInput {
   iterations?: readonly PlanningIteration[]
   /** When each task last joined the active iteration, from its change history. */
   iterationJoinedAt?: ReadonlyMap<string, number>
+  /** The project's task types (N2.7a), in its order: with any, throughput and cycle time split by type. */
+  taskTypes?: ReadonlyArray<Pick<PlanningTaskType, 'id' | 'name' | 'icon' | 'color'>>
 }
 
 /** `YYYY-MM-DD` in local time, as every date in Nexus is. */
@@ -283,6 +289,39 @@ export function buildProjectReport(input: ReportInput): ProjectReport {
   const burnUp = buildBurnUps(input, window, items, byDay, dayIndexOf, dates, input.estimateUnit)
   const throughput = buildThroughput(items, metrics, window, windowStart, firstCreated, now)
   const cycleTime = buildCycleTime(finishedInRange, metrics, window)
+  if (input.taskTypes && input.taskTypes.length > 0) {
+    // Split by type (N2.7b): the same builders over each series' tasks, so the parts sum to the whole.
+    const split = typeSeries(finishedInRange, input.taskTypes)
+    throughput.byType = split.map(({ series, keys }) => {
+      const part = buildThroughput(
+        items.filter((item) => keys.has(typeKey(item, input.taskTypes!))),
+        metrics,
+        window,
+        windowStart,
+        firstCreated,
+        now
+      )
+      return {
+        series,
+        weeks: part.weeks,
+        total: part.weeks.reduce((sum, week) => sum + week.count, 0),
+        summary: t('views:report.byType.summary', { name: series.name, summary: part.summary })
+      }
+    })
+    cycleTime.byType = split.map(({ series, keys }) => {
+      const part = buildCycleTime(
+        finishedInRange.filter((item) => keys.has(typeKey(item, input.taskTypes!))),
+        metrics,
+        window
+      )
+      return {
+        series,
+        buckets: part.buckets,
+        sampleSize: part.sampleSize,
+        summary: t('views:report.byType.summary', { name: series.name, summary: part.summary })
+      }
+    })
+  }
   const workload = buildWorkload(open, input.people, today)
   const atRisk = buildAtRisk(input, live, open, items, metrics, historyByItem, today, now)
 
@@ -577,6 +616,79 @@ function buildThroughput(
           perWeek: formatNumber(roundOne(total / weeks.length))
         })
   return { weeks, summary }
+}
+
+const NO_TYPE = 'none'
+const OTHER_TYPES = 'other'
+
+/** A task's series key: its type's id, or "none" for no type or one that is gone. */
+function typeKey(
+  item: PlanningWorkItem,
+  types: ReadonlyArray<Pick<PlanningTaskType, 'id'>>
+): string {
+  return item.typeId && types.some((type) => type.id === item.typeId) ? item.typeId : NO_TYPE
+}
+
+/**
+ * The series a split by type draws: each type that finished something in
+ * range, in the project's order, then "No type". Past six, the six that
+ * finished most keep a series and the rest share "Other", drawn last.
+ */
+function typeSeries(
+  finishedInRange: PlanningWorkItem[],
+  types: ReadonlyArray<Pick<PlanningTaskType, 'id' | 'name' | 'icon' | 'color'>>
+): Array<{ series: ReportTypeSeries; keys: Set<string> }> {
+  const counts = new Map<string, number>()
+  for (const item of finishedInRange) {
+    const key = typeKey(item, types)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const candidates: ReportTypeSeries[] = [
+    ...types
+      .filter((type) => counts.has(type.id))
+      .map((type) => ({
+        key: type.id,
+        name: type.name,
+        icon: type.icon,
+        color: type.color,
+        typeIds: [type.id]
+      })),
+    ...(counts.has(NO_TYPE)
+      ? [
+          {
+            key: NO_TYPE,
+            name: t('views:report.byType.noType'),
+            icon: null,
+            color: null,
+            typeIds: []
+          }
+        ]
+      : [])
+  ]
+  if (candidates.length <= MAX_TYPE_SERIES)
+    return candidates.map((series) => ({ series, keys: new Set([series.key]) }))
+  const kept = new Set(
+    [...candidates]
+      .sort((a, b) => (counts.get(b.key) ?? 0) - (counts.get(a.key) ?? 0))
+      .slice(0, MAX_TYPE_SERIES)
+      .map((series) => series.key)
+  )
+  const rest = candidates.filter((series) => !kept.has(series.key))
+  return [
+    ...candidates
+      .filter((series) => kept.has(series.key))
+      .map((series) => ({ series, keys: new Set([series.key]) })),
+    {
+      series: {
+        key: OTHER_TYPES,
+        name: t('views:report.byType.other'),
+        icon: null,
+        color: null,
+        typeIds: rest.flatMap((series) => series.typeIds)
+      },
+      keys: new Set(rest.map((series) => series.key))
+    }
+  ]
 }
 
 function buildCycleTime(

@@ -233,6 +233,13 @@ export interface PackageTaskType {
   name: string
   icon: string
   color: string
+  /**
+   * The fields its tasks show (N2.7b), by field ref. Left out for every
+   * field, as a file from before N2.7b reads.
+   */
+  fieldRefs?: string[]
+  /** The name of the file's task template new tasks of this type start from; left out for none. */
+  templateName?: string
 }
 
 export interface PackageIterationSummary {
@@ -1142,13 +1149,25 @@ function parseRule(value: unknown, path: string): PackageRule {
 
 function parseTaskType(value: unknown, path: string): PackageTaskType {
   const input = record(value, path)
-  fields(input, path, ['ref', 'name'], ['icon', 'color'])
+  fields(input, path, ['ref', 'name'], ['icon', 'color', 'fieldRefs', 'templateName'])
   const name = text(input.name, `${path}.name`, MAX_TASK_TYPE_NAME_LENGTH, true)
+  const fieldRefs =
+    input.fieldRefs === undefined || input.fieldRefs === null
+      ? undefined
+      : list(input.fieldRefs, `${path}.fieldRefs`, MAX_PROJECT_FIELDS).map((item, i) =>
+          ref(item, `${path}.fieldRefs[${i}]`)
+        )
+  const templateName =
+    input.templateName === undefined || input.templateName === null
+      ? undefined
+      : parseTaskTemplateName(input.templateName)
   return {
     ref: ref(input.ref, `${path}.ref`),
     name,
     icon: isTaskTypeIcon(input.icon) ? input.icon : DEFAULT_TASK_TYPE_ICON,
-    color: isHexColor(input.color) ? input.color.toLowerCase() : paletteColorFor(name)
+    color: isHexColor(input.color) ? input.color.toLowerCase() : paletteColorFor(name),
+    ...(fieldRefs ? { fieldRefs } : {}),
+    ...(templateName ? { templateName } : {})
   }
 }
 
@@ -1877,6 +1896,19 @@ function parsePackage(json: unknown): ProjectPackage {
     if (templateNames.has(key))
       fail(t('data:projectPackage.taskTemplateNameTwice', { path, name: template.name }))
     templateNames.add(key)
+  })
+  // Each type's fields and template (N2.7b) are the file's own.
+  const fieldRefSet = new Set(fieldsByRef.keys())
+  taskTypes.forEach((type, i) => {
+    for (const fieldRef of type.fieldRefs ?? [])
+      resolves(fieldRef, fieldRefSet, `taskTypes[${i}].fieldRefs`, 'field')
+    if (type.templateName !== undefined)
+      resolves(
+        type.templateName.toLocaleLowerCase(),
+        templateNames,
+        `taskTypes[${i}].templateName`,
+        'task template'
+      )
   })
 
   return {

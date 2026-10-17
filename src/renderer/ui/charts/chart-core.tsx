@@ -17,13 +17,14 @@ import { joinSentences, t } from '@shared/i18n'
 export interface ChartSeries {
   id: string
   label: string
-  /** 1 to 6: the chart token `--chart-<n>`. */
-  color: number
+  /** 1 to 6: the chart token `--chart-<n>`; or a colour of the person's own, such as a task type's. */
+  color: number | string
   values: ReadonlyArray<number | null>
 }
 
-/** The token colour for a series slot. */
-export const chartColor = (slot: number): string => `var(--chart-${((slot - 1) % 6) + 1})`
+/** The token colour for a series slot, or the colour itself when one is given. */
+export const chartColor = (slot: number | string): string =>
+  typeof slot === 'string' ? slot : `var(--chart-${((slot - 1) % 6) + 1})`
 
 const MARGIN = { top: 8, right: 12, bottom: 24, left: 40 }
 const DEFAULT_WIDTH = 640

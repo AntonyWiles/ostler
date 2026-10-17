@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PlanningTaskType } from '@shared/nexus-api'
+import type {
+  PlanningFieldDefinition,
+  PlanningTaskType,
+  TaskTemplate,
+  UpdatePlanningTaskTypeInput
+} from '@shared/nexus-api'
 import { PROJECT_COLORS, paletteColorFor } from '@shared/project-colors'
 import { MAX_TASK_TYPES, MAX_TASK_TYPE_NAME_LENGTH } from '@shared/task-types'
-import { Button, IconButton, TextField, useToast } from '../ui'
+import { Button, Checkbox, IconButton, Select, TextField, useToast } from '../ui'
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from '../ui/icons'
 import { ProjectColorPicker } from '../components/ProjectColorPicker'
 import { TaskTypeIcon } from './TaskTypeIcon'
@@ -15,6 +20,9 @@ import { t } from '@shared/i18n'
  * A project's task types (N2.7a) in Project settings: add, rename, choose an
  * icon and a colour, move up and down, and delete. Deleting clears the type
  * from its tasks at once and offers undo, which puts both back.
+ *
+ * N2.7b: each type chooses its Fields (the custom fields its tasks show) and
+ * the task template its new tasks start from.
  */
 export function ProjectTaskTypesManager({
   projectId,
@@ -27,12 +35,20 @@ export function ProjectTaskTypesManager({
 }) {
   const { toastUndo } = useToast()
   const [types, setTypes] = useState<PlanningTaskType[] | null>(null)
+  const [fields, setFields] = useState<PlanningFieldDefinition[]>([])
+  const [templates, setTemplates] = useState<TaskTemplate[]>([])
   const [editing, setEditing] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
   const [adding, setAdding] = useState(false)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningTaskTypes(projectId)
+    const [result, fieldResult, templateResult] = await Promise.all([
+      window.nexusAPI.getPlanningTaskTypes(projectId),
+      window.nexusAPI.getPlanningFields(projectId),
+      window.nexusAPI.getTaskTemplates(projectId)
+    ])
+    if (fieldResult.ok) setFields(fieldResult.value)
+    if (templateResult.ok) setTemplates(templateResult.value)
     if (result.ok) setTypes(result.value)
     else onError(result.error)
   }, [projectId, onError])
@@ -100,6 +116,8 @@ export function ProjectTaskTypesManager({
               <li key={type.id} className="project-labels__row is-editing">
                 <TaskTypeEditor
                   type={type}
+                  fields={fields}
+                  templates={templates}
                   onCancel={() => setEditing(null)}
                   onSave={async (updates) => {
                     const result = await window.nexusAPI.updatePlanningTaskType(type.id, updates)
@@ -113,6 +131,9 @@ export function ProjectTaskTypesManager({
               <li key={type.id} className="project-labels__row">
                 <TaskTypeIcon type={type} />
                 <span className="project-labels__name">{type.name}</span>
+                <span className="project-task-types__summary">
+                  {typeSummary(type, fields, templates)}
+                </span>
                 <IconButton
                   size="sm"
                   icon={ArrowUp}
@@ -178,26 +199,60 @@ export function ProjectTaskTypesManager({
   )
 }
 
+/** "3 fields · Starts from Bug report", or nothing for every field and no template. */
+function typeSummary(
+  type: PlanningTaskType,
+  fields: readonly PlanningFieldDefinition[],
+  templates: readonly TaskTemplate[]
+): string {
+  const parts: string[] = []
+  if (type.fieldIds && fields.length > 0)
+    parts.push(t('tasks:taskTypes.fieldsSummary', { count: type.fieldIds.length }))
+  const template = templates.find((entry) => entry.id === type.templateId)
+  if (template) parts.push(t('tasks:taskTypes.templateSummary', { name: template.name }))
+  return parts.join(' · ')
+}
+
 function TaskTypeEditor({
   type,
+  fields,
+  templates,
   onCancel,
   onSave
 }: {
   type: PlanningTaskType
+  fields: readonly PlanningFieldDefinition[]
+  templates: readonly TaskTemplate[]
   onCancel: () => void
-  onSave: (updates: { name: string; icon: string; color: string }) => Promise<void>
+  onSave: (updates: UpdatePlanningTaskTypeInput) => Promise<void>
 }) {
   const [name, setName] = useState(type.name)
   const [icon, setIcon] = useState(type.icon)
   const [color, setColor] = useState(type.color)
+  /** Null: every field (N2.7b). */
+  const [fieldIds, setFieldIds] = useState<string[] | null>(type.fieldIds ?? null)
+  const [templateId, setTemplateId] = useState(type.templateId ?? '')
   const [busy, setBusy] = useState(false)
+  const toggleField = (fieldId: string, on: boolean) =>
+    setFieldIds((current) => {
+      const ticked = new Set(current ?? fields.map((field) => field.id))
+      if (on) ticked.add(fieldId)
+      else ticked.delete(fieldId)
+      return fields.map((field) => field.id).filter((id) => ticked.has(id))
+    })
   // A colour from before the palette changed stays offered, so it can be kept.
   const colors = PROJECT_COLORS.includes(color) ? [...PROJECT_COLORS] : [color, ...PROJECT_COLORS]
   const save = async () => {
     if (!name.trim()) return
     setBusy(true)
     try {
-      await onSave({ name: name.trim(), icon, color: color || paletteColorFor(name) })
+      await onSave({
+        name: name.trim(),
+        icon,
+        color: color || paletteColorFor(name),
+        fieldIds,
+        templateId: templateId || null
+      })
     } finally {
       setBusy(false)
     }
@@ -235,6 +290,47 @@ function TaskTypeEditor({
         value={color}
         onChange={setColor}
         name={`task-type-colour-${type.id}`}
+      />
+      <fieldset className="project-task-types__fields">
+        <legend>{t('tasks:taskTypes.fields')}</legend>
+        {fields.length === 0 ? (
+          <p className="nexus-project-settings-muted">{t('tasks:taskTypes.noFieldsYet')}</p>
+        ) : (
+          <>
+            <p className="nexus-project-settings-muted">{t('tasks:taskTypes.fieldsHint')}</p>
+            <Checkbox
+              label={t('tasks:taskTypes.allFields')}
+              checked={fieldIds === null}
+              onChange={(event) =>
+                setFieldIds(event.target.checked ? null : fields.map((field) => field.id))
+              }
+            />
+            {fieldIds !== null && (
+              <ul className="project-task-types__field-list">
+                {fields.map((field) => (
+                  <li key={field.id}>
+                    <Checkbox
+                      label={field.name}
+                      checked={fieldIds.includes(field.id)}
+                      onChange={(event) => toggleField(field.id, event.target.checked)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </fieldset>
+      <Select
+        label={t('tasks:taskTypes.template')}
+        hint={t('tasks:taskTypes.templateHint')}
+        size="sm"
+        value={templateId}
+        onChange={(event) => setTemplateId(event.target.value)}
+        options={[
+          { value: '', label: t('tasks:taskTypes.noTemplate') },
+          ...templates.map((template) => ({ value: template.id, label: template.name }))
+        ]}
       />
       <div className="project-labels__editor-actions">
         <Button size="sm" variant="secondary" onClick={onCancel}>

@@ -114,7 +114,8 @@ export class ReportService {
       now,
       timeEntries: planning.time.listForProject(project.id),
       iterations,
-      iterationJoinedAt: active ? planning.iterations.joinedAt(project.id, active.id) : undefined
+      iterationJoinedAt: active ? planning.iterations.joinedAt(project.id, active.id) : undefined,
+      taskTypes: planning.taskTypes.list(project.id)
     })
   }
 
@@ -153,6 +154,12 @@ export class ReportService {
           'FROM planning_time_entries WHERE project_id = ?'
       )
       .get(project.id)
+    // Task types (N2.7b): the split by type reads their names, icons and colours.
+    const taskTypes = db
+      .prepare(
+        'SELECT COUNT(*) AS count, MAX(updated_at) AS updated FROM planning_task_types WHERE project_id = ?'
+      )
+      .get(project.id)
     const harness = this.deps.harnessState?.(project)
     const agentView = harness
       ? [
@@ -169,6 +176,7 @@ export class ReportService {
       dependencies,
       people,
       time,
+      taskTypes,
       this.deps.planning.iterations.fingerprint(project.id),
       agentView,
       project.estimateUnit ?? 'points',
