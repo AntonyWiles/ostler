@@ -1,8 +1,9 @@
-import type { PlanningWorkItem } from '../nexus-api'
+import type { PlanningDependencyLink, PlanningWorkItem } from '../nexus-api'
 import { DEFAULT_WORKING_DAYS } from '../nexus-api'
 import { isIsoDate, isoDaysBetween, isoWeekday, shiftIsoDate } from '../dates'
 import { shiftTaskDates } from './calendar'
-import { dependencyConflicts, taskTimelineBar } from './timeline'
+import { dependencyLinksOf } from './dependency-links'
+import { dependencyLinkConflict, taskTimelineBar } from './timeline'
 import type { RescheduleChange } from './reschedule'
 
 /**
@@ -10,14 +11,16 @@ import type { RescheduleChange } from './reschedule'
  * later, the tasks that wait on it and now start too early move later by the
  * same number of days, then the tasks waiting on those, and so on. Pure and
  * on `YYYY-MM-DD` strings only, so the app's offer, its preview and the
- * automation API's `moveDependents` give the same plan. Every link is finish
- * to start: "starts too early" is `dependencyConflicts`, the Timeline's rule.
+ * automation API's `moveDependents` give the same plan. "Too early" is
+ * `dependencyLinkConflict`, the Timeline's rule, so each link's type and lag
+ * (N7.2a) count: a start-to-start link is pushed by how far the other's first
+ * day moved, the others by how far its due date moved.
  */
 
 /** A task the plan reads, and may move. */
 export type DependentTask = Pick<
   PlanningWorkItem,
-  'id' | 'title' | 'status' | 'startDate' | 'targetDate' | 'dependencyIds'
+  'id' | 'title' | 'status' | 'startDate' | 'targetDate' | 'dependencyIds' | 'dependencyLinks'
 >
 
 /** One task's dates before and after a change already made (or about to be). */
@@ -74,6 +77,14 @@ export function moveDays(move: Pick<TaskDateMove, 'fromDue' | 'toDue'>): number 
   return Math.max(0, isoDaysBetween(move.fromDue, move.toDue))
 }
 
+/** How many days a move pushes a start-to-start link: its first day, later only. */
+export function startMoveDays(move: TaskDateMove): number {
+  const from = taskTimelineBar({ startDate: move.fromStart, targetDate: move.fromDue })
+  const to = taskTimelineBar({ startDate: move.toStart, targetDate: move.toDue })
+  if (!from || !to) return 0
+  return Math.max(0, isoDaysBetween(from.start, to.start))
+}
+
 /**
  * The plan for `moves` among `tasks` (the project's tasks as they were, or
  * already with the moves made: the moves' `to` dates win either way). A task
@@ -99,34 +110,35 @@ export function planDependentMoves(
       task.startDate = move.toStart
     }
   }
-  const waiting = new Map<string, DependentTask[]>()
+  const waiting = new Map<string, Array<{ task: DependentTask; link: PlanningDependencyLink }>>()
   for (const task of tasks)
-    for (const dependencyId of task.dependencyIds) {
-      if (dependencyId === task.id) continue
-      const list = waiting.get(dependencyId) ?? []
-      list.push(task)
-      waiting.set(dependencyId, list)
+    for (const link of dependencyLinksOf(task)) {
+      if (link.id === task.id) continue
+      const list = waiting.get(link.id) ?? []
+      list.push({ task, link })
+      waiting.set(link.id, list)
     }
 
   const settled = new Set(moves.map((move) => move.id))
   const queue = moves
-    .map((move) => ({ id: move.id, days: moveDays(move) }))
-    .filter((push) => push.days > 0)
+    .map((move) => ({ id: move.id, days: moveDays(move), startDays: startMoveDays(move) }))
+    .filter((push) => push.days > 0 || push.startDays > 0)
   const plan: DependentMovePlan = { entries: [], skipped: [] }
   for (let next = queue.shift(); next; next = queue.shift()) {
     const pusher = current.get(next.id)
     if (!pusher) continue
-    for (const waiter of waiting.get(next.id) ?? []) {
+    for (const { task: waiter, link } of waiting.get(next.id) ?? []) {
       if (settled.has(waiter.id)) continue
+      const push = link.type === 'start-to-start' ? next.startDays : next.days
+      if (push <= 0) continue
       const task = current.get(waiter.id)!
       if (!taskTimelineBar(task)) {
         settled.add(task.id)
         plan.skipped.push({ id: task.id, title: task.title, reason: 'undated' })
         continue
       }
-      // The Timeline's own rule, on just this pair.
-      const late = dependencyConflicts([{ ...task, dependencyIds: [pusher.id] }, pusher])
-      if (late.length === 0) continue
+      // The Timeline's own rule, on just this link.
+      if (!dependencyLinkConflict(task, link, pusher)) continue
       settled.add(task.id)
       if (task.status === 'done' || !task.targetDate || !isIsoDate(task.targetDate)) {
         plan.skipped.push({
@@ -136,9 +148,9 @@ export function planDependentMoves(
         })
         continue
       }
-      const pushed = shiftTaskDates(task, next.days)!
+      const pushed = shiftTaskDates(task, push)!
       const firstDay = pushed.startDate ?? pushed.targetDate
-      const days = next.days + daysToWorkingDay(firstDay, workingDays)
+      const days = push + daysToWorkingDay(firstDay, workingDays)
       const patch = shiftTaskDates(task, days)!
       const toStart = patch.startDate === undefined ? (task.startDate ?? null) : patch.startDate
       plan.entries.push({
@@ -153,7 +165,7 @@ export function planDependentMoves(
       })
       task.targetDate = patch.targetDate
       task.startDate = toStart
-      queue.push({ id: task.id, days })
+      queue.push({ id: task.id, days, startDays: days })
     }
   }
   return plan

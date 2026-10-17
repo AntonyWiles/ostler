@@ -889,7 +889,8 @@ function buildAtRisk(
       task: taskRef(byId.get(conflict.taskId)!),
       dependency: taskRef(byId.get(conflict.dependencyId)!),
       start: conflict.start,
-      dependencyDue: conflict.dependencyDue
+      dependencyDue: conflict.dependencyDue,
+      ...(conflict.type ? { type: conflict.type, lagDays: conflict.lagDays } : {})
     }))
 
   const pace = recentWeeks(items, metrics, now)

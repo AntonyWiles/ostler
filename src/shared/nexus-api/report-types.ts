@@ -1,4 +1,4 @@
-import type { PlanningWorkItemStatus } from './planning-types'
+import type { PlanningDependencyType, PlanningWorkItemStatus } from './planning-types'
 import type { EstimateUnit } from './people-types'
 
 // ─── Report Types (P6.2) ────────────────────────────────────────────────────
@@ -164,6 +164,9 @@ export interface ReportAtRisk {
     dependency: ReportTaskRef
     start: string
     dependencyDue: string
+    /** The link's type and lag (N7.2a): left out by older reports, finish to start, 0 days. */
+    type?: PlanningDependencyType
+    lagDays?: number
   }>
   /** Milestones the recent pace will not finish by their date, or already past it. */
   lateMilestones: MilestoneRisk[]

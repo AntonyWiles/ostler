@@ -1,4 +1,9 @@
-import type { PlanningWorkItem } from '../nexus-api'
+import type { PlanningDependencyLink, PlanningDependencyType, PlanningWorkItem } from '../nexus-api'
+import {
+  dependencyLinksOf,
+  isPlainDependencyLink,
+  type DependencyLinkSource
+} from './dependency-links'
 import { compareIsoDates, isIsoDate, shiftIsoDate } from '../dates'
 
 /**
@@ -100,43 +105,100 @@ export function previousTaskDateChange(item: TaskDates, change: TaskDateChange):
   return previous
 }
 
-/** A dependent that starts before one of its dependencies is due. */
+/**
+ * A waits-on link its dates break (P5.5, N7.2a): the task starts, or for a
+ * finish-to-finish link is due, before the link allows.
+ */
 export interface DependencyConflict {
-  /** The task that starts too early. */
+  /** The task that is too early. */
   taskId: string
-  /** The dependency it starts before. */
+  /** The task it waits on. */
   dependencyId: string
-  /** The dependent's first day. */
+  /**
+   * The task's date the link measures: its first day, or its due date for a
+   * finish-to-finish link.
+   */
   start: string
-  /** The dependency's due date. */
+  /**
+   * The waited-on task's date the link measures from: its due date, or its
+   * first day for a start-to-start link.
+   */
   dependencyDue: string
+  /**
+   * The link's type and lag, and the earliest `start` it allows
+   * (`dependencyDue` plus the lag). Only on a link that is not finish to
+   * start with no lag, so such a link's conflict is exactly what it was
+   * before types (N7.2a).
+   */
+  type?: PlanningDependencyType
+  lagDays?: number
+  earliest?: string
+}
+
+type ConflictTask = Pick<PlanningWorkItem, 'id' | 'startDate' | 'targetDate'> & DependencyLinkSource
+
+/**
+ * The one rule for whether a waits-on link's dates are kept (N7.2a, decision
+ * N50), or the conflict when they are not. A task starts on its start date,
+ * or its due date when it has none (`taskTimelineBar`):
+ * - finish to start: it starts on or after the other's due date plus the lag;
+ * - start to start: it starts on or after the other's first day plus the lag;
+ * - finish to finish: it is due on or after the other's due date plus the lag.
+ * A date the link needs that is missing is no conflict. Finish to start with
+ * no lag is the Timeline's rule from before types: starting on the day the
+ * other is due is not "before" it.
+ */
+export function dependencyLinkConflict(
+  task: Pick<PlanningWorkItem, 'id' | 'startDate' | 'targetDate'>,
+  link: PlanningDependencyLink,
+  dependency: TaskDates
+): DependencyConflict | null {
+  const bar = taskTimelineBar(task)
+  if (!bar) return null
+  const validDue = (item: TaskDates) =>
+    item.targetDate && isIsoDate(item.targetDate) ? item.targetDate : null
+  let date: string | null
+  let from: string | null
+  if (link.type === 'finish-to-finish') {
+    date = validDue(task)
+    from = validDue(dependency)
+  } else {
+    date = bar.start
+    from =
+      link.type === 'start-to-start'
+        ? (taskTimelineBar(dependency)?.start ?? null)
+        : validDue(dependency)
+  }
+  if (!date || !from) return null
+  const earliest = shiftIsoDate(from, link.lagDays)
+  if (compareIsoDates(date, earliest) >= 0) return null
+  const conflict: DependencyConflict = {
+    taskId: task.id,
+    dependencyId: link.id,
+    start: date,
+    dependencyDue: from
+  }
+  if (isPlainDependencyLink(link)) return conflict
+  return { ...conflict, type: link.type, lagDays: link.lagDays, earliest }
 }
 
 /**
- * Every dependency a task starts before (P5.5; P6.2's risk list reads the
- * same rule). A task starts on its start date, or on its due date when it
- * has none; a dependency ends on its due date. A pair with either date
- * missing, or a dependency that is not among `tasks`, is no conflict, and
- * starting on the day a dependency is due is not "before" it. Each edge is
- * judged on its own, in the order the tasks and their dependencies are
- * listed.
+ * Every waits-on link whose dates are broken (P5.5; P6.2's risk list, N7.1's
+ * moves and N7.3's critical path read the same rule, `dependencyLinkConflict`).
+ * A link to a task that is not among `tasks` is no conflict. Each link is
+ * judged on its own, in the order the tasks and their links are listed.
  */
-export function dependencyConflicts(
-  tasks: readonly Pick<PlanningWorkItem, 'id' | 'dependencyIds' | 'startDate' | 'targetDate'>[]
-): DependencyConflict[] {
+export function dependencyConflicts(tasks: readonly ConflictTask[]): DependencyConflict[] {
   const byId = new Map(tasks.map((task) => [task.id, task]))
   const conflicts: DependencyConflict[] = []
   for (const task of tasks) {
-    const bar = taskTimelineBar(task)
-    if (!bar) continue
-    const start = bar.start
-    for (const dependencyId of task.dependencyIds) {
-      if (dependencyId === task.id) continue
-      const dependency = byId.get(dependencyId)
-      const due = dependency?.targetDate
-      if (!due || !isIsoDate(due)) continue
-      if (compareIsoDates(start, due) < 0)
-        conflicts.push({ taskId: task.id, dependencyId, start, dependencyDue: due })
+    if (!taskTimelineBar(task)) continue
+    for (const link of dependencyLinksOf(task)) {
+      if (link.id === task.id) continue
+      const dependency = byId.get(link.id)
+      if (!dependency) continue
+      const conflict = dependencyLinkConflict(task, link, dependency)
+      if (conflict) conflicts.push(conflict)
     }
   }
   return conflicts

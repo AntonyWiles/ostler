@@ -157,8 +157,17 @@ function planRows(
       }
     }
     if (entry.dependsOnRefs.length > 0) {
-      const given = Array.isArray(definition.dependencyIds) ? definition.dependencyIds : []
-      definition.dependencyIds = [...given, ...entry.dependsOnRefs.map((ref) => ids.get(ref))]
+      const refIds = entry.dependsOnRefs.map((ref) => ids.get(ref))
+      // A row that gives typed links (N7.2a) gets its refs as finish-to-start links beside them.
+      if (Array.isArray(definition.dependencyLinks)) {
+        definition.dependencyLinks = [
+          ...definition.dependencyLinks,
+          ...refIds.map((id) => ({ id }))
+        ]
+      } else {
+        const given = Array.isArray(definition.dependencyIds) ? definition.dependencyIds : []
+        definition.dependencyIds = [...given, ...refIds]
+      }
     }
     try {
       options.prepare?.(definition)

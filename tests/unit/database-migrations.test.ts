@@ -1235,6 +1235,39 @@ describe('migrateNexusDatabase', () => {
     }
   })
 
+  it('makes every existing waits-on link finish to start with no lag (N7.2a)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 51))
+    const before = new Database(dbPath)
+    const task = before.prepare(
+      "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES (?, 'p1', ?, 'ready', 'medium', 'human', 1, 1)"
+    )
+    task.run('t1', 'Plaster')
+    task.run('t2', 'Paint')
+    before
+      .prepare(
+        "INSERT INTO planning_dependencies (work_item_id, depends_on_id) VALUES ('t2', 't1')"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(51)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT * FROM planning_dependencies').all()).toEqual([
+        { work_item_id: 't2', depends_on_id: 't1', type: 'finish-to-start', lag_days: 0 }
+      ])
+      const update = db.prepare('UPDATE planning_dependencies SET type = ?, lag_days = ?')
+      update.run('start-to-start', -365)
+      update.run('finish-to-finish', 365)
+      expect(() => update.run('start-to-finish', 0)).toThrow()
+      expect(() => update.run('finish-to-start', 366)).toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
   it('refuses a file written by a newer build and leaves it untouched', async () => {
     const db = new Database(dbPath)
     db.exec('CREATE TABLE future (id TEXT)')

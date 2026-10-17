@@ -136,6 +136,38 @@ export interface PlanningChecklistDetailInput {
 }
 
 /**
+ * How a waits-on link reads its two tasks' dates (N7.2a, decision N50):
+ * - `finish-to-start` (the default, and every link made before): this task
+ *   starts on or after the other is due, plus the lag.
+ * - `start-to-start`: it starts on or after the other starts, plus the lag.
+ * - `finish-to-finish`: it is due on or after the other is due, plus the lag.
+ * Only finish-to-start links hold a task back from Ready and the agent queue.
+ */
+export const PLANNING_DEPENDENCY_TYPES = [
+  'finish-to-start',
+  'start-to-start',
+  'finish-to-finish'
+] as const
+export type PlanningDependencyType = (typeof PLANNING_DEPENDENCY_TYPES)[number]
+
+/** The most a lag can be, either way, in calendar days. A negative lag is a lead. */
+export const MAX_DEPENDENCY_LAG_DAYS = 365
+
+/** One waits-on link: the task waited on, how, and by how many calendar days. */
+export interface PlanningDependencyLink {
+  id: string
+  type: PlanningDependencyType
+  lagDays: number
+}
+
+/** A waits-on link as a caller gives it: left out, the type is finish to start and the lag 0. */
+export interface PlanningDependencyLinkInput {
+  id: string
+  type?: PlanningDependencyType
+  lagDays?: number
+}
+
+/**
  * The kinds of link between two tasks besides waits-on (N2.4, N19). None of
  * them schedules anything: they are stored and typed apart from
  * `dependencyIds`, and never part of `PlanningWorkItem`.
@@ -214,6 +246,12 @@ export interface PlanningWorkItem {
   labels: string[]
   acceptanceCriteria: string[]
   dependencyIds: string[]
+  /**
+   * The same links as `dependencyIds`, in the same order, with their type and
+   * lag (N7.2a). Left out, every link is finish to start with no lag; read it
+   * through `dependencyLinksOf` (`@shared/planning/dependency-links`).
+   */
+  dependencyLinks?: PlanningDependencyLink[]
   /** The due date, `YYYY-MM-DD`. */
   targetDate: string | null
   /** The start date, `YYYY-MM-DD`; never after `targetDate`. */
@@ -521,6 +559,11 @@ export interface CreatePlanningWorkItemInput {
   labels?: string[]
   acceptanceCriteria?: string[]
   dependencyIds?: string[]
+  /**
+   * Waits-on links with their type and lag (N7.2a). Given, it replaces
+   * `dependencyIds`; an id in `dependencyIds` alone is finish to start, 0 days.
+   */
+  dependencyLinks?: PlanningDependencyLinkInput[]
   targetDate?: string | null
   startDate?: string | null
   /** Hidden until this day, `YYYY-MM-DD` (N9). */
@@ -638,6 +681,12 @@ export type UpdatePlanningWorkItemInput = Partial<
 > & {
   /** Custom field values by field id (R2.2): only the fields named change; `null` clears one. */
   fieldValues?: PlanningFieldValuesInput
+  /**
+   * Waits-on links with their type and lag (N7.2a): replaces every link. With
+   * `dependencyIds` alone, a link kept keeps its type and lag and a new one is
+   * finish to start, 0 days.
+   */
+  dependencyLinks?: PlanningDependencyLinkInput[]
   /**
    * This update undoes an earlier one (R6.2): the `ruleRun.id` that update
    * returned. What those rules did is undone first, in the same transaction,

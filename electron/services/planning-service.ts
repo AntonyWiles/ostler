@@ -51,16 +51,26 @@ import type {
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   PlanningFieldDeletion,
-  UpdatePlanningFieldInput
+  UpdatePlanningFieldInput,
+  PlanningDependencyLink,
+  PlanningDependencyType
 } from '@shared/nexus-api'
 import {
   DEFAULT_CONFIG,
+  MAX_DEPENDENCY_LAG_DAYS,
+  PLANNING_DEPENDENCY_TYPES,
   MAX_ESTIMATE,
   MAX_RESOLUTION_REASON_LENGTH,
   RECYCLE_BIN_RETENTION_DAYS,
   TRIAGE_CAPTURES
 } from '@shared/nexus-api'
 import type { TriageCapture } from '@shared/nexus-api'
+import {
+  dependencyLinksOf,
+  isDependencyLag,
+  isDependencyType,
+  normalisedDependencyLink
+} from '@shared/planning/dependency-links'
 import {
   compareIsoDates,
   isIsoDate,
@@ -242,6 +252,8 @@ interface ChecklistCheckRow {
 interface DependencyRow {
   work_item_id: string
   depends_on_id: string
+  type: PlanningDependencyType
+  lag_days: number
 }
 
 interface BlockerRow {
@@ -1266,7 +1278,7 @@ export class PlanningService {
       priority: this.enumValue(input.priority ?? 'medium', PRIORITIES, 'work item priority'),
       labels: this.textList(input.labels, 'Labels', 20, 80),
       acceptanceCriteria: this.textList(input.acceptanceCriteria, 'Acceptance criteria', 30, 500),
-      dependencyIds: this.uniqueIds(input.dependencyIds),
+      ...this.dependencyLinksInput(input.dependencyLinks, input.dependencyIds, []),
       targetDate: this.targetDate(input.targetDate),
       startDate: this.calendarDate(input.startDate, 'Start date'),
       showFrom: this.calendarDate(input.showFrom, 'Show from date'),
@@ -1378,7 +1390,7 @@ export class PlanningService {
           item.inTriage ? 1 : 0,
           item.capturedBy ?? null
         )
-      this.replaceDependencies(item.id, item.dependencyIds)
+      this.replaceDependencies(item.id, dependencyLinksOf(item))
       this.fields.write(projectId, item.id, fieldValues)
       this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
       this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
@@ -1563,10 +1575,14 @@ export class PlanningService {
     if (iterationId) this.iterations.requireInProject(iterationId, current.projectId)
     const typeId = updates.typeId === undefined ? (current.typeId ?? null) : updates.typeId
     if (typeId) this.taskTypes.requireInProject(typeId, current.projectId)
-    const dependencyIds =
-      updates.dependencyIds === undefined
-        ? current.dependencyIds
-        : this.uniqueIds(updates.dependencyIds)
+    const { dependencyIds, dependencyLinks } =
+      updates.dependencyIds === undefined && updates.dependencyLinks === undefined
+        ? { dependencyIds: current.dependencyIds, dependencyLinks: dependencyLinksOf(current) }
+        : this.dependencyLinksInput(
+            updates.dependencyLinks,
+            updates.dependencyIds,
+            dependencyLinksOf(current)
+          )
     const { subtaskPhaseNumber, subtaskPhaseName } =
       updates.subtaskPhaseNumber === undefined && updates.subtaskPhaseName === undefined
         ? {
@@ -1624,6 +1640,7 @@ export class PlanningService {
           ? current.acceptanceCriteria
           : this.textList(updates.acceptanceCriteria, 'Acceptance criteria', 30, 500),
       dependencyIds,
+      dependencyLinks,
       targetDate:
         updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
       startDate:
@@ -1717,7 +1734,7 @@ export class PlanningService {
         )
       if (Boolean(current.inTriage) !== Boolean(item.inTriage))
         this.setTriageMark(current, Boolean(item.inTriage), who, item.updatedAt)
-      this.replaceDependencies(item.id, item.dependencyIds)
+      this.replaceDependencies(item.id, dependencyLinksOf(item))
       this.fields.write(item.projectId, item.id, fieldValues)
       if (updates.acceptanceCriteria !== undefined) {
         this.renameChecks(item, current, renamed)
@@ -3495,9 +3512,13 @@ export class PlanningService {
     const row = this.db.prepare('SELECT * FROM planning_work_items WHERE id = ?').get(id) as
       WorkItemRow | undefined
     if (!row) throw new Refusal('Planning work item not found')
-    const dependencies = this.db
-      .prepare('SELECT depends_on_id FROM planning_dependencies WHERE work_item_id = ?')
-      .all(id) as Pick<DependencyRow, 'depends_on_id'>[]
+    const dependencies = (
+      this.db
+        .prepare(
+          'SELECT depends_on_id, type, lag_days FROM planning_dependencies WHERE work_item_id = ? ORDER BY rowid'
+        )
+        .all(id) as Omit<DependencyRow, 'work_item_id'>[]
+    ).map(dependencyLinkFromRow)
     const checks = this.db
       .prepare('SELECT criterion_text FROM planning_checklist_checks WHERE work_item_id = ?')
       .all(id) as Pick<ChecklistCheckRow, 'criterion_text'>[]
@@ -3507,7 +3528,7 @@ export class PlanningService {
     return {
       ...this.toWorkItem(
         row,
-        dependencies.map((dependency) => dependency.depends_on_id),
+        dependencies,
         checks.map((check) => check.criterion_text),
         recurring
       ),
@@ -3673,30 +3694,79 @@ export class PlanningService {
     }
   }
 
-  private replaceDependencies(itemId: string, dependencyIds: string[]): void {
+  /** Writes a task's waits-on links; a bare id is finish to start, 0 days. */
+  private replaceDependencies(
+    itemId: string,
+    links: ReadonlyArray<string | PlanningDependencyLink>
+  ): void {
     this.db.prepare('DELETE FROM planning_dependencies WHERE work_item_id = ?').run(itemId)
     const insert = this.db.prepare(
-      'INSERT INTO planning_dependencies (work_item_id, depends_on_id) VALUES (?, ?)'
+      'INSERT INTO planning_dependencies (work_item_id, depends_on_id, type, lag_days) VALUES (?, ?, ?, ?)'
     )
-    for (const dependencyId of dependencyIds) insert.run(itemId, dependencyId)
+    for (const link of links) {
+      const { id, type, lagDays } =
+        typeof link === 'string' ? normalisedDependencyLink({ id: link }) : link
+      insert.run(itemId, id, type, lagDays)
+    }
   }
 
-  private dependenciesForProject(projectId: string): Map<string, string[]> {
+  private dependenciesForProject(projectId: string): Map<string, PlanningDependencyLink[]> {
     const rows = this.db
       .prepare(
-        `SELECT dependency.work_item_id, dependency.depends_on_id
+        `SELECT dependency.work_item_id, dependency.depends_on_id, dependency.type, dependency.lag_days
          FROM planning_dependencies dependency
          JOIN planning_work_items item ON item.id = dependency.work_item_id
-         WHERE item.project_id = ?`
+         WHERE item.project_id = ?
+         ORDER BY dependency.rowid`
       )
       .all(projectId) as DependencyRow[]
-    const result = new Map<string, string[]>()
+    const result = new Map<string, PlanningDependencyLink[]>()
     for (const row of rows) {
       const current = result.get(row.work_item_id) ?? []
-      current.push(row.depends_on_id)
+      current.push(dependencyLinkFromRow(row))
       result.set(row.work_item_id, current)
     }
     return result
+  }
+
+  /**
+   * Waits-on links from a create or update (N7.2a). `links`, when given, is
+   * the whole list, each with an optional type and lag; otherwise `ids` is,
+   * and an id already linked in `previous` keeps its type and lag while a new
+   * one is finish to start, 0 days. Neither given is no links.
+   */
+  private dependencyLinksInput(
+    links: unknown,
+    ids: unknown,
+    previous: readonly PlanningDependencyLink[]
+  ): { dependencyIds: string[]; dependencyLinks: PlanningDependencyLink[] } {
+    if (links === undefined) {
+      const kept = new Map(previous.map((link) => [link.id, link]))
+      const dependencyLinks = this.uniqueIds(ids).map(
+        (id) => kept.get(id) ?? normalisedDependencyLink({ id })
+      )
+      return { dependencyIds: dependencyLinks.map((link) => link.id), dependencyLinks }
+    }
+    if (!Array.isArray(links))
+      throw new Refusal(`Dependency links must be an array, not ${typeof links}`)
+    const dependencyLinks: PlanningDependencyLink[] = []
+    for (const link of links) {
+      if (!link || typeof link !== 'object' || Array.isArray(link))
+        throw new Refusal('Each dependency link must be an object with an id')
+      const { id, type, lagDays } = link as Record<string, unknown>
+      if (type !== undefined && !isDependencyType(type))
+        throw new Refusal(`Dependency type must be one of ${PLANNING_DEPENDENCY_TYPES.join(', ')}`)
+      if (lagDays !== undefined && !isDependencyLag(lagDays))
+        throw new Refusal(
+          `Dependency lag must be a whole number of days from -${MAX_DEPENDENCY_LAG_DAYS} to ${MAX_DEPENDENCY_LAG_DAYS}`
+        )
+      const [checked] = this.uniqueIds([id])
+      if (dependencyLinks.some((other) => other.id === checked)) continue
+      dependencyLinks.push(normalisedDependencyLink({ id: checked, type, lagDays }))
+    }
+    // The same checks and limit as a list of ids.
+    const dependencyIds = this.uniqueIds(dependencyLinks.map((link) => link.id))
+    return { dependencyIds, dependencyLinks }
   }
 
   /** A measure as sent (N5.6a), checked by the one parser; null takes it away. */
@@ -3805,7 +3875,7 @@ export class PlanningService {
 
   private toWorkItem(
     row: WorkItemRow,
-    dependencyIds: string[],
+    dependencyLinks: PlanningDependencyLink[],
     checkedTexts: string[],
     recurring = false
   ): PlanningWorkItem {
@@ -3821,7 +3891,8 @@ export class PlanningService {
       priority: row.priority,
       labels: this.jsonStringList(row.labels),
       acceptanceCriteria,
-      dependencyIds,
+      dependencyIds: dependencyLinks.map((link) => link.id),
+      dependencyLinks,
       targetDate: row.target_date,
       startDate: row.start_date ?? null,
       assigneeId: row.assignee_id ?? null,
@@ -4058,4 +4129,10 @@ const ITEM_PROJECT: Record<LinkTargetKind, string> = {
   milestone: 'SELECT project_id FROM planning_milestones WHERE id = ?',
   decision: 'SELECT project_id FROM planning_decisions WHERE id = ?',
   library: 'SELECT project_id FROM library_items WHERE id = ?'
+}
+
+function dependencyLinkFromRow(
+  row: Pick<DependencyRow, 'depends_on_id' | 'type' | 'lag_days'>
+): PlanningDependencyLink {
+  return normalisedDependencyLink({ id: row.depends_on_id, type: row.type, lagDays: row.lag_days })
 }

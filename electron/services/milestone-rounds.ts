@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import type {
+  PlanningDependencyLink,
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   PlanningActor,
@@ -7,6 +8,7 @@ import type {
   PlanningMilestone,
   PlanningWorkItem
 } from '@shared/nexus-api'
+import { dependencyLinksOf } from '@shared/planning/dependency-links'
 import { todayIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import {
@@ -37,7 +39,10 @@ export interface MilestoneRoundsDependencies {
     input: CreatePlanningWorkItemInput,
     actor: PlanningActor
   ): PlanningWorkItem
-  replaceDependencies(workItemId: string, dependencyIds: string[]): void
+  replaceDependencies(
+    workItemId: string,
+    links: ReadonlyArray<string | PlanningDependencyLink>
+  ): void
   recordChange(
     item: Pick<PlanningWorkItem, 'id' | 'projectId'>,
     field: PlanningChangeField,
@@ -298,7 +303,11 @@ export class MilestoneRounds {
       const parent = source.parentWorkItemId ? copies.get(source.parentWorkItemId) : undefined
       if (parent)
         placeUnder.run(parent.id, source.subtaskPhaseNumber, source.subtaskPhaseName, copy.id)
-      const waitsOn = source.dependencyIds.flatMap((id) => copies.get(id)?.id ?? [])
+      // Each copied link keeps its type and lag (N7.2a).
+      const waitsOn = dependencyLinksOf(source).flatMap((link) => {
+        const copied = copies.get(link.id)
+        return copied ? [{ ...link, id: copied.id }] : []
+      })
       if (waitsOn.length > 0) this.deps.replaceDependencies(copy.id, waitsOn)
       this.deps.recordChange(copy, 'round', undefined, { id: to.id, name: to.name }, who, at)
     }

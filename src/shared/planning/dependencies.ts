@@ -1,4 +1,5 @@
 import type { PlanningWorkItem } from '../nexus-api'
+import { dependencyLinksOf, holdsBackWork } from './dependency-links'
 
 /**
  * The dependencies still standing between a work item and being startable, in
@@ -10,17 +11,22 @@ import type { PlanningWorkItem } from '../nexus-api'
  * supplies it: the renderer asks for the projected Board column, and main also
  * reads the harness's stored state for a session chaining its own work.
  *
+ * - Only a finish-to-start link is ever in the way (N7.2a): start-to-start
+ *   and finish-to-finish links are about dates only.
  * - A dependency that no longer exists is not in the way.
  * - A parent is never in the way of its own subtask. Rows saved before parent
  *   dependencies were rejected would otherwise wait forever: a parent is never
  *   dispatched, so it never reaches done.
  */
 export function unmetDependencyIds(
-  item: Pick<PlanningWorkItem, 'dependencyIds' | 'parentWorkItemId'>,
+  item: Pick<PlanningWorkItem, 'dependencyIds' | 'dependencyLinks' | 'parentWorkItemId'>,
   getItem: (id: string) => PlanningWorkItem | undefined,
   isDone: (dependency: PlanningWorkItem) => boolean
 ): string[] {
-  return item.dependencyIds.filter((dependencyId) => {
+  const held = dependencyLinksOf(item)
+    .filter(holdsBackWork)
+    .map((link) => link.id)
+  return held.filter((dependencyId) => {
     const dependency = getItem(dependencyId)
     if (!dependency) return false
     if (item.parentWorkItemId && dependencyId === item.parentWorkItemId) return false

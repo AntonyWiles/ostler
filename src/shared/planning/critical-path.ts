@@ -1,4 +1,5 @@
-import type { PlanningMilestone, PlanningWorkItem } from '../nexus-api'
+import type { PlanningDependencyType, PlanningMilestone, PlanningWorkItem } from '../nexus-api'
+import { dependencyLinksOf } from './dependency-links'
 import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate } from '../dates'
 import { taskTimelineBar, timelineBarSpan } from './timeline'
 
@@ -9,15 +10,17 @@ import { taskTimelineBar, timelineBarSpan } from './timeline'
  * scheduler. The Timeline and the automation API's `GET /critical-path` both
  * call `criticalPath`, so they give the same answer.
  *
- * The link rule is the Timeline's (`dependencyConflicts`): finish to start
- * with no lag, and a task may start on the day what it waits on is due. A
+ * The link rule is the Timeline's (`dependencyLinkConflict`), with each
+ * link's type and lag (N7.2a): finish to start, a task may start on the day
+ * what it waits on is due plus the lag; start to start, on its first day plus
+ * the lag; finish to finish, be due on its due date plus the lag. A
  * task's span is `taskTimelineBar`'s: start to due, a due date alone is one
  * day, a start date alone is one day on its start. Slack is in calendar days.
  */
 
 export type CriticalPathTaskInput = Pick<
   PlanningWorkItem,
-  'id' | 'status' | 'milestoneId' | 'dependencyIds' | 'startDate' | 'targetDate'
+  'id' | 'status' | 'milestoneId' | 'dependencyIds' | 'dependencyLinks' | 'startDate' | 'targetDate'
 >
 
 /** One open, dated task counted towards the end. */
@@ -119,13 +122,17 @@ export function criticalPath(
   }
   if (end === null) return empty
 
-  // What waits on each dated task, among the dated ones.
+  // What waits on each dated task, among the dated ones, and how.
   const waiting = new Map<string, string[]>()
+  const links = new Map<string, { type: PlanningDependencyType; lagDays: number }>()
+  const linkKey = (from: string, to: string) => `${from}>${to}`
   for (const task of scope) {
     if (!dated.has(task.id)) continue
-    for (const dependencyId of new Set(task.dependencyIds)) {
-      if (dependencyId === task.id || !dated.has(dependencyId)) continue
-      waiting.set(dependencyId, [...(waiting.get(dependencyId) ?? []), task.id])
+    for (const link of dependencyLinksOf(task)) {
+      if (link.id === task.id || !dated.has(link.id) || links.has(linkKey(link.id, task.id)))
+        continue
+      links.set(linkKey(link.id, task.id), link)
+      waiting.set(link.id, [...(waiting.get(link.id) ?? []), task.id])
     }
   }
 
@@ -134,9 +141,17 @@ export function criticalPath(
   const day = (date: string) => isoDaysBetween(end!, date)
   const latestEnd = new Map<string, number>()
   const visiting = new Set<string>()
-  const latestStartOf = (id: string) => {
+  const lengthOf = (id: string) => {
     const span = dated.get(id)!
-    return latestEnd.get(id)! - isoDaysBetween(span.start, span.end)
+    return isoDaysBetween(span.start, span.end)
+  }
+  const latestStartOf = (id: string) => latestEnd.get(id)! - lengthOf(id)
+  // The latest `id` can end and keep its link to `child`, which waits on it.
+  const latestEndFor = (id: string, child: string) => {
+    const link = links.get(linkKey(id, child))!
+    if (link.type === 'finish-to-finish') return latestEnd.get(child)! - link.lagDays
+    if (link.type === 'start-to-start') return latestStartOf(child) - link.lagDays + lengthOf(id)
+    return latestStartOf(child) - link.lagDays
   }
   const visit = (root: string) => {
     // Depth first without recursion, so a long chain cannot overflow the stack.
@@ -155,7 +170,7 @@ export function criticalPath(
       }
       let latest = 0
       for (const child of after)
-        if (latestEnd.has(child)) latest = Math.min(latest, latestStartOf(child))
+        if (latestEnd.has(child)) latest = Math.min(latest, latestEndFor(frame.id, child))
       latestEnd.set(frame.id, latest)
       visiting.delete(frame.id)
       stack.pop()
@@ -185,7 +200,7 @@ export function criticalPath(
   for (const id of critical) {
     for (const child of waiting.get(id) ?? []) {
       if (!critical.has(child) || !latestEnd.has(child)) continue
-      if (latestStartOf(child) !== latestEnd.get(id)) continue
+      if (latestEndFor(id, child) !== latestEnd.get(id)) continue
       next.set(id, [...(next.get(id) ?? []), child])
       hasPrevious.add(child)
     }

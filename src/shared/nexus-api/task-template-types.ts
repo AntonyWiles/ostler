@@ -111,6 +111,7 @@ export type TaskTemplateOverrides = Partial<
     | 'targetDate'
     | 'estimate'
     | 'dependencyIds'
+    | 'dependencyLinks'
     | 'fieldValues'
     | 'autoQueue'
   >

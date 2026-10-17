@@ -1,4 +1,9 @@
-import type { EstimateUnit, PlanningPriority, PlanningWorkItem } from '../nexus-api'
+import type {
+  EstimateUnit,
+  PlanningDependencyType,
+  PlanningPriority,
+  PlanningWorkItem
+} from '../nexus-api'
 import { DEFAULT_WORKING_DAYS } from '../nexus-api'
 import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate } from '../dates'
 import { shiftTaskDates } from './calendar'
@@ -42,13 +47,14 @@ export type RescheduleTask = Pick<
   | 'startDate'
   | 'estimate'
   | 'dependencyIds'
+  | 'dependencyLinks'
   | 'createdAt'
 > & { estimateUnit: EstimateUnit; recurring: boolean }
 
 /** Another task the plan reads but never moves. */
 export type RescheduleRelatedTask = Pick<
   PlanningWorkItem,
-  'id' | 'title' | 'targetDate' | 'startDate' | 'dependencyIds'
+  'id' | 'title' | 'targetDate' | 'startDate' | 'dependencyIds' | 'dependencyLinks'
 >
 
 /** Open work already due on a day, which counts against that day when spreading. */
@@ -85,6 +91,9 @@ export interface RescheduleWarning {
   dependencyTitle: string
   start: string
   dependencyDue: string
+  /** The link's type and lag (N7.2a). */
+  type?: PlanningDependencyType
+  lagDays?: number
 }
 
 /** One task's move. */

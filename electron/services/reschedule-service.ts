@@ -128,6 +128,7 @@ export class RescheduleService {
       startDate: item.startDate,
       estimate: item.estimate,
       dependencyIds: item.dependencyIds,
+      dependencyLinks: item.dependencyLinks,
       createdAt: item.createdAt,
       estimateUnit: project.estimateUnit ?? 'points',
       recurring: item.recurring === true
