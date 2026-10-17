@@ -34,6 +34,7 @@ import {
 } from '../../ui'
 import {
   AppWindow,
+  Bot,
   Camera,
   FileDown,
   FileSpreadsheet,
@@ -49,6 +50,7 @@ import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
 import { ProjectHeader } from './ProjectHeader'
 import { RunModelDialog } from '../planning/RunModelDialog'
+import { RunPlaybookDialog, runPlaybookBlocker } from '../../task-templates/RunPlaybookDialog'
 import { lazyNamed, useLatch } from '../../lib/lazy-named'
 import { usePeople } from '../../context/PeopleContext'
 import { templateFormValues } from '@shared/task-templates'
@@ -409,6 +411,21 @@ function Workspace({
     )
   }, [requestedPlanTasks, routeView])
 
+  // ?runPlaybook=1 is how the command palette opens Run playbook (N9.6b) in this project.
+  const requestedRunPlaybook = searchParams.get('runPlaybook')
+  useEffect(() => {
+    if (!requestedRunPlaybook || here?.kind !== 'project' || routeView === null) return
+    ws.setRunPlaybookOpen(true)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('runPlaybook')
+        return next
+      },
+      { replace: true }
+    )
+  }, [requestedRunPlaybook, routeView])
+
   // ?findReplace=1 is how the command palette opens Find and replace in this project.
   const requestedFindReplace = searchParams.get('findReplace')
   useEffect(() => {
@@ -478,6 +495,17 @@ function Workspace({
       icon: Plus,
       onSelect: () => ws.setPlanGridOpen(true)
     },
+    // Run playbook (N9.6b): only while agents are on; the dialog says why it can't run.
+    ...(features.agents
+      ? [
+          {
+            label: t('agents:playbooks.run'),
+            icon: Bot,
+            hint: runPlaybookBlocker(true, project) ?? t('agents:playbooks.runHint'),
+            onSelect: () => ws.setRunPlaybookOpen(true)
+          }
+        ]
+      : []),
     {
       label: t('navigation:projectWorkspace.findReplace'),
       icon: Replace,
@@ -645,6 +673,13 @@ function Workspace({
         )}
         {baselineDialog === 'list' && (
           <BaselinesDialog projectId={project.id} onClose={() => setBaselineDialog(null)} />
+        )}
+        {ws.runPlaybookOpen && (
+          <RunPlaybookDialog
+            project={project}
+            onClose={() => ws.setRunPlaybookOpen(false)}
+            onRan={() => void ws.loadPlanning()}
+          />
         )}
         {ws.findReplaceOpen && (
           <FindReplaceDialog

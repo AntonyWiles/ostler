@@ -58,6 +58,7 @@ import { shoppingList } from './0051-shopping-list'
 import { dependencyTypes } from './0052-dependency-types'
 import { baselines } from './0053-baselines'
 import { aiFields } from './0054-ai-fields'
+import { playbooks } from './0055-playbooks'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -117,7 +118,8 @@ export const MIGRATIONS: readonly Migration[] = [
   shoppingList,
   dependencyTypes,
   baselines,
-  aiFields
+  aiFields,
+  playbooks
 ]
 
 /** The schema version this build writes. */

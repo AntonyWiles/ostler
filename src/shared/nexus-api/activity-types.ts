@@ -22,6 +22,8 @@ export interface PlanningActor {
   draftId?: string
   /** The template a record was created from (P5.8); stored in the change's metadata. */
   template?: string
+  /** The playbook Run playbook made it from (N9.6b); stored in its "created" change's metadata. */
+  playbook?: string
   /** For `rule`: the rule's name (R6.2), shown as "by rule <name>". */
   ruleName?: string
 }

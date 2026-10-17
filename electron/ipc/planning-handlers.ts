@@ -49,6 +49,8 @@ import type {
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
   PlanningWorkItemPlacement,
+  RunPlaybookInput,
+  WorkItemAttachment,
   SaveTaskTemplateFromWorkItemInput,
   TaskTemplateDeletion,
   TaskTemplateOverrides,
@@ -75,6 +77,7 @@ import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import { t } from '@shared/i18n'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { validateAgentRunChoice } from '../services/agent-run-model'
+import { checkTemplateBodyAgent, runPlaybook, validatePlaybookAgent } from '../services/playbooks'
 import { queryLiveLists } from '../services/live-lists'
 export interface PlanningHandlerDependencies {
   configStore: ConfigStore
@@ -92,6 +95,8 @@ export interface PlanningHandlerDependencies {
     workItem: PlanningWorkItem
     task: HarnessTask
   }
+  /** A work item's agent-visible attachments, as every queue path lists them. */
+  agentAttachmentsFor?(projectId: string, workItemId: string): WorkItemAttachment[]
   notifyHarnessState(project: WatchedProject): void
   /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning': the Board reloads. */
   notifyPlanningChanged(project: WatchedProject): void
@@ -117,6 +122,7 @@ export function registerPlanningHandlers({
   planningService,
   getProject,
   queueWorkItemForHarness,
+  agentAttachmentsFor,
   notifyHarnessState,
   notifyPlanningChanged,
   recordWorkItemSources,
@@ -325,15 +331,37 @@ export function registerPlanningHandlers({
   const templates = planningService.taskTemplates
   projectIpc(IPC_CHANNELS.GET_TASK_TEMPLATES, (project) => templates.listForProject(project.id))
   handleIpc(IPC_CHANNELS.GET_ALL_TASK_TEMPLATES, () => templates.listAll())
+  // A playbook's model and effort (N9.6b) are checked as Settings checks them.
+  const scopeProject = (projectId: string | null) =>
+    projectId === null ? null : getProject(projectId)
   handleIpc(
     IPC_CHANNELS.SAVE_TASK_TEMPLATE_FROM_WORK_ITEM,
-    (_event, workItemId: string, input: SaveTaskTemplateFromWorkItemInput) =>
-      templates.saveFromWorkItem(workItemId, input)
+    async (_event, workItemId: string, input: SaveTaskTemplateFromWorkItemInput) => {
+      if (input?.agent !== undefined) {
+        const item = planningService.getWorkItem(workItemId)
+        await validatePlaybookAgent(
+          configStore.get(),
+          input.scope === 'every' ? null : getProject(item.projectId),
+          input.agent
+        )
+      }
+      return templates.saveFromWorkItem(workItemId, input)
+    }
   )
   handleIpc(
     IPC_CHANNELS.UPDATE_TASK_TEMPLATE,
-    (_event, templateId: string, updates: UpdateTaskTemplateInput) =>
-      templates.update(templateId, updates)
+    async (_event, templateId: string, updates: UpdateTaskTemplateInput) => {
+      if (updates?.body !== undefined) {
+        const scope =
+          updates.projectId === undefined ? templates.get(templateId).projectId : updates.projectId
+        await checkTemplateBodyAgent(
+          () => configStore.get(),
+          typeof scope === 'string' ? scopeProject(scope) : null,
+          updates.body
+        )
+      }
+      return templates.update(templateId, updates)
+    }
   )
   handleIpc(IPC_CHANNELS.DELETE_TASK_TEMPLATE, (_event, templateId: string) =>
     templates.delete(templateId)
@@ -347,6 +375,26 @@ export function registerPlanningHandlers({
       const made = templates.use(project.id, templateId, human(), overrides ?? {})
       notifyPlanningChanged(project)
       return made
+    }
+  )
+  // Run playbook (N9.6b): makes the task and queues it, through N2.1's function and the queue path.
+  mutatingIpc(
+    IPC_CHANNELS.RUN_PLAYBOOK,
+    async (project, templateId: string, input?: RunPlaybookInput) => {
+      const run = await runPlaybook(
+        {
+          config: configStore.get(),
+          planning: planningService,
+          harness: harnessService,
+          actor: human(),
+          attachmentsFor: agentAttachmentsFor
+        },
+        project,
+        templateId,
+        input ?? {}
+      )
+      notifyPlanningChanged(project)
+      return run
     }
   )
   // A whole plan from the plan grid: one transaction, refused as a whole.

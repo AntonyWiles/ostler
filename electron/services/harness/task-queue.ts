@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import type {
   HarnessEventType,
   HarnessTask,
+  HarnessTaskPlaybook,
   PlanningPriority,
   WatchedProject
 } from '@shared/nexus-api'
@@ -136,6 +137,27 @@ export function setTaskRunModel(
     { id: 'human', title: 'human' },
     `set task ${taskId} model to ${choice.model || 'default'}${choice.effort ? ` (${choice.effort})` : ''}`
   )
+  return { ...updated }
+}
+
+/**
+ * Run playbook (N9.6b): records which playbook a task waiting in the queue
+ * came from, so its card and run say so. Changes nothing an agent may do.
+ */
+export function setTaskPlaybook(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  taskId: string,
+  playbook: HarnessTaskPlaybook
+): HarnessTask {
+  let updated: StoredTask | undefined
+  ctx.mutate(project, (state) => {
+    const task = state.tasks.find((candidate) => candidate.id === taskId)
+    if (!task) throw new Error('Harness task not found')
+    task.playbook = { templateId: playbook.templateId, name: playbook.name }
+    updated = task
+  })
+  if (!updated) throw new Error('Harness task update failed')
   return { ...updated }
 }
 

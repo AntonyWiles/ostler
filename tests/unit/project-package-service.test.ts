@@ -1093,6 +1093,54 @@ describe('Task templates in the project file (N2.1)', () => {
     expect(service.getTemplatePackage(without.id).taskTemplates).toBeUndefined()
   })
 
+  it('carries a playbook and its agent part through the project file and project templates (N9.6b)', async () => {
+    const { project } = await partyWithTaskTemplates()
+    const agent = {
+      model: 'claude-haiku-5-5',
+      effort: 'low',
+      planFirst: 'yes',
+      instructions: 'Run `npm outdated` first.'
+    }
+    planning.taskTemplates.save({
+      name: 'Update dependencies',
+      projectId: project.id,
+      body: { title: 'Update the dependencies', agent },
+      playbook: true
+    })
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(validateProjectPackage(file).ok).toBe(true)
+    const saved = file.taskTemplates!.find((tpl) => tpl.name === 'Update dependencies')!
+    expect(saved).toMatchObject({ playbook: true, body: { agent } })
+    expect(file.taskTemplates!.find((tpl) => tpl.name === 'Invoice run')).not.toHaveProperty(
+      'playbook'
+    )
+
+    const { project: copy } = await service.createProjectFromPackage(file, {}, TODAY)
+    const copied = planning.taskTemplates
+      .listOwn(copy.id)
+      .find((tpl) => tpl.name === 'Update dependencies')!
+    expect(copied).toMatchObject({ playbook: true, body: { agent } })
+    expect(
+      planning.taskTemplates.listOwn(copy.id).find((tpl) => tpl.name === 'Invoice run')
+    ).toMatchObject({ playbook: false })
+
+    const template = service.saveProjectAsTemplate(project.id, { name: 'With a playbook' })
+    const { project: reused } = await service.createProjectFromTemplate(template.id, {}, TODAY)
+    expect(
+      planning.taskTemplates.listOwn(reused.id).find((tpl) => tpl.name === 'Update dependencies')
+    ).toMatchObject({ playbook: true, body: { agent } })
+
+    expect(
+      validateProjectPackage({
+        ...PARTY,
+        taskTemplates: [{ name: 'Odd', body: { title: 'x' }, playbook: 'yes' }]
+      }).ok
+    ).toBe(false)
+  })
+
   it('refuses a template whose body is wrong, or that names a person the file lacks', () => {
     const check = (taskTemplates: unknown[]) =>
       validateProjectPackage({ ...PARTY, taskTemplates }).ok

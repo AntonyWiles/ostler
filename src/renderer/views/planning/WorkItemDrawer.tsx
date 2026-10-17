@@ -26,6 +26,7 @@ import {
   CalendarClock,
   Copy,
   Icon,
+  Bot,
   LayoutTemplate,
   Lightbulb,
   Link2,
@@ -282,7 +283,8 @@ function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
 
 function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkItem }) {
   const blocker = ws.deletionBlocker(item)
-  const [savingTemplate, setSavingTemplate] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState<'template' | 'playbook' | null>(null)
+  const features = useFeatures()
   const pins = usePins()
   const taskIdItems = useTaskIdMenuItems(item)
   const stickyItems = useStickyTaskMenuItems(item)
@@ -297,8 +299,20 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
             label: t('tasks:taskTemplates.saveAs'),
             icon: LayoutTemplate,
             disabled: ws.busy,
-            onSelect: () => setSavingTemplate(true)
+            onSelect: () => setSavingTemplate('template')
           },
+          // Playbooks (N9.6b): a task template for agents, while agents are on.
+          ...(features.agents
+            ? [
+                {
+                  label: t('agents:playbooks.saveAs'),
+                  icon: Bot,
+                  hint: t('agents:playbooks.saveAsHint'),
+                  disabled: ws.busy,
+                  onSelect: () => setSavingTemplate('playbook')
+                }
+              ]
+            : []),
           // Copy task (N2.4): a new task in Backlog with a link back.
           ...(!item.deletedAt
             ? [
@@ -396,7 +410,11 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
         ]}
       />
       {savingTemplate && (
-        <SaveTaskTemplateDialog item={item} onClose={() => setSavingTemplate(false)} />
+        <SaveTaskTemplateDialog
+          item={item}
+          playbook={savingTemplate === 'playbook'}
+          onClose={() => setSavingTemplate(null)}
+        />
       )}
     </>
   )

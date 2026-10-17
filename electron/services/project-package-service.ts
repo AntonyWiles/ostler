@@ -666,7 +666,8 @@ export class ProjectPackageService {
             assigneeId: saved.assigneeRef ? (personIds.get(saved.assigneeRef) ?? null) : null,
             ...withChecklistPeople(saved.body, saved.checklistAssigneeRefs, personIds),
             fieldValues
-          }
+          },
+          playbook: saved.playbook === true
         })
         templateIds.set(saved.name.toLocaleLowerCase(), made.id)
       } catch {
@@ -1475,6 +1476,8 @@ export class ProjectPackageService {
               fieldValues: {}
             },
             assigneeRef,
+            // A playbook (N9.6b) travels as one; its agent part is in the body.
+            ...(saved.playbook ? { playbook: true } : {}),
             ...(Object.keys(checklistAssigneeRefs).length > 0 ? { checklistAssigneeRefs } : {}),
             ...(fieldValues ? { fieldValues } : {})
           }

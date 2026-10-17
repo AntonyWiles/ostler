@@ -28,7 +28,8 @@ export type EffortSupportCheck = (draft: AIConnectionDraft) => Promise<AIModelEf
  */
 export async function validateAgentRunChoice(
   config: NexusConfig,
-  project: WatchedProject,
+  /** Null for a playbook every project can use (N9.6b): only Settings' default applies. */
+  project: Pick<WatchedProject, 'autoDispatch'> | null,
   input: unknown,
   effortSupport: EffortSupportCheck = (draft) => aiModelEffortSupport(config, draft)
 ): Promise<AgentRunChoice> {
@@ -43,7 +44,7 @@ export async function validateAgentRunChoice(
   }
   const effort = effortInput === '' ? '' : effortInput
 
-  const projectDefault = project.autoDispatch
+  const projectDefault = project?.autoDispatch
   const resolved = resolveAgentModel(config, projectDefault, { model, effort })
   if (model && !agentRunModelChoices(config, projectDefault).includes(model)) {
     throw new Refusal(

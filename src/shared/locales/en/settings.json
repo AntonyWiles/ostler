@@ -475,7 +475,12 @@
     "deleted": "Deleted task template {{name}}",
     "couldntDelete": "Couldn't delete {{name}}",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "playbooks": "Playbooks",
+    "playbooksDescription": "Task templates for agents: Run playbook makes the task and queues it, with the playbook's model, plan first choice and extra instructions.",
+    "templates": "Templates",
+    "isPlaybook": "Playbook",
+    "isPlaybookHint": "A task template for agents, listed under Playbooks and offered in Run playbook."
   },
   "templatesGroup": {
     "templates": "Templates",

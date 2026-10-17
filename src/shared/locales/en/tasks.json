@@ -1219,6 +1219,7 @@
     "and": "{{who}} {{addText}} and {{removeText}}",
     "createdTaskSuggestion": "{{who}} created the task from a {{aiName}} suggestion",
     "createdTaskTemplate": "{{who}} created the task from template {{quoted}}",
+    "createdTaskPlaybook": "{{who}} created the task from playbook {{quoted}}",
     "createdTask": "{{who}} created the task",
     "renamedTask": "{{who}} renamed the task from {{quoted}} to {{quoted2}}",
     "editedDescription": "{{who}} edited the description",

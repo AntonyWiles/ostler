@@ -88,6 +88,11 @@ export function RunningNowSection({
                     session.workspace.baseBranch !== folderVersion && (
                       <small>{t('agents:runningNowSection.versionSwitched')}</small>
                     )}
+                  {task?.playbook && (
+                    <small>
+                      {t('agents:playbooks.fromPlaybook', { name: task.playbook.name })}
+                    </small>
+                  )}
                   {session.plan?.status === 'pending' && (
                     <small>{t('agents:planFirst.runWaits')}</small>
                   )}

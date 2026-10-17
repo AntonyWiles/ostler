@@ -659,6 +659,14 @@ export interface HarnessTask {
   planFirst?: boolean
   /** A review run's task (N9.5a): whose change it reviews. Queued ahead of ordinary work. */
   reviewOf?: HarnessReviewOf
+  /** Queued by Run playbook (N9.6b): the playbook it came from, as it was named then. */
+  playbook?: HarnessTaskPlaybook
+}
+
+/** The playbook a queued task came from (N9.6b). */
+export interface HarnessTaskPlaybook {
+  templateId: string
+  name: string
 }
 
 /**

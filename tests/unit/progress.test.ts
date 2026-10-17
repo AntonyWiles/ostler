@@ -59,7 +59,7 @@ describe('progress migrations (N3.6)', () => {
     insert.run('open', 'Next', 'active', 1_700_000_000_500)
     before.close()
     const result = await migrateNexusDatabase(file, options, MIGRATIONS)
-    expect(result).toMatchObject({ from: 47, to: 54 })
+    expect(result).toMatchObject({ from: 47, to: 55 })
     const db = new Database(file)
     try {
       expect(

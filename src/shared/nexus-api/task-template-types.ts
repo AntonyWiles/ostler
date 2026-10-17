@@ -1,4 +1,7 @@
+import type { AIEffortSetting } from './ai-types'
 import type { PlanningFieldValues } from './field-types'
+import type { HarnessTask } from './harness-types'
+import type { PlanFirstChoice } from '../plan-first'
 import type {
   CreatePlanningWorkItemInput,
   PlanningPriority,
@@ -38,6 +41,23 @@ export interface TaskTemplateChecklistDetail {
   assigneeId: string | null
 }
 
+/** The longest extra instructions a playbook holds for the agent (N9.6b). */
+export const MAX_PLAYBOOK_INSTRUCTIONS = 4000
+
+/**
+ * A playbook's agent part (N9.6b, N64): what Run playbook queues the task
+ * with. The model and effort are for the built-in agent only, as a run's are
+ * (D42); '' is the default. The instructions are the person's words about
+ * this task, Markdown, added to the queued task's details: never standing
+ * instructions, and they never widen what an agent may do.
+ */
+export interface TaskTemplateAgent {
+  model: string
+  effort: AIEffortSetting
+  planFirst: PlanFirstChoice
+  instructions: string
+}
+
 export interface TaskTemplateBody {
   title: string
   description: string
@@ -52,6 +72,8 @@ export interface TaskTemplateBody {
   startDate: string | null
   dueDate: string | null
   subtasks: TaskTemplateSubtask[]
+  /** A playbook's agent part (N9.6b); absent on a template saved without one. */
+  agent?: TaskTemplateAgent
 }
 
 export interface TaskTemplate {
@@ -60,6 +82,8 @@ export interface TaskTemplate {
   projectId: string | null
   name: string
   body: TaskTemplateBody
+  /** A playbook (N9.6b): listed apart, and run for agents with its agent part. */
+  playbook: boolean
   createdAt: number
   updatedAt: number
 }
@@ -69,6 +93,8 @@ export interface SaveTaskTemplateInput {
   /** The project it belongs to, or null for every project. */
   projectId: string | null
   body: unknown
+  /** A playbook (N9.6b); false when left out. */
+  playbook?: boolean
   /** Replace the template of the same name and scope; without it, a clash is refused. */
   replace?: boolean
 }
@@ -81,6 +107,8 @@ export interface SaveTaskTemplateFromWorkItemInput {
   /** Keep the start and due dates, as days after the day it is saved. */
   keepDates?: boolean
   replace?: boolean
+  /** "Save as playbook…" (N9.6b): saved as a playbook with this agent part. */
+  agent?: unknown
 }
 
 export interface UpdateTaskTemplateInput {
@@ -88,6 +116,8 @@ export interface UpdateTaskTemplateInput {
   /** A project's id, or null for every project. */
   projectId?: string | null
   body?: unknown
+  /** Make it a playbook, or stop it being one (N9.6b); its agent part stays in the body. */
+  playbook?: boolean
 }
 
 /**
@@ -114,6 +144,7 @@ export type TaskTemplateOverrides = Partial<
     | 'dependencyLinks'
     | 'fieldValues'
     | 'autoQueue'
+    | 'planFirst'
   >
 >
 
@@ -136,4 +167,26 @@ export interface TaskTemplateDeletion {
   template: TaskTemplate
   /** The task types that started from it (N2.7b), so Undo names it there again. */
   typeIds?: string[]
+}
+
+/**
+ * Run playbook (N9.6b): what the person may change for this run. Left out,
+ * each comes from the playbook.
+ */
+export interface RunPlaybookInput {
+  title?: string
+  model?: string
+  effort?: AIEffortSetting
+  planFirst?: PlanFirstChoice
+  instructions?: string
+}
+
+/** What Run playbook made and queued. */
+export interface PlaybookRun extends TaskTemplateUse {
+  task: HarnessTask
+  /**
+   * The playbook's model, when the provider in effect no longer offers it:
+   * the run uses the project's default instead.
+   */
+  modelNotOffered?: string
 }

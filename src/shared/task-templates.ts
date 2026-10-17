@@ -1,14 +1,18 @@
 import { MAX_FIELD_TEXT_LENGTH, MAX_PROJECT_FIELDS } from './nexus-api/field-types'
 import type { PlanningFieldValue, PlanningFieldValues } from './nexus-api/field-types'
 import { MAX_ESTIMATE } from './nexus-api/people-types'
+import { isAIEffortLevel } from './nexus-api/ai-types'
+import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from './plan-first'
 import type {
   CreatePlanningWorkItemInput,
   PlanningPriority,
   PlanningWorkItem
 } from './nexus-api/planning-types'
 import {
+  MAX_PLAYBOOK_INSTRUCTIONS,
   MAX_TASK_TEMPLATE_NAME_LENGTH,
   MAX_TASK_TEMPLATE_SUBTASKS,
+  type TaskTemplateAgent,
   type TaskTemplateBody,
   type TaskTemplateChecklistDetail,
   type TaskTemplateOverrides,
@@ -145,6 +149,31 @@ function parseSubtask(value: unknown): TaskTemplateSubtask {
   }
 }
 
+const MAX_MODEL = 200
+
+/**
+ * A playbook's agent part (N9.6b): a model and effort ('' is the default),
+ * plan first, and extra instructions of up to 4,000 characters. Whether the
+ * provider in effect offers the model, and whether it takes the effort, are
+ * asked in main as Settings asks them (`validatePlaybookAgent`): this checks
+ * only the shape, so a project file from another computer still reads.
+ */
+export function parseTaskTemplateAgent(value: unknown): TaskTemplateAgent {
+  const input = shape(value, 'agentInvalid')
+  onlyKeys(input, ['model', 'effort', 'planFirst', 'instructions'])
+  const model = optionalText(input.model, MAX_MODEL, 'agent.model')
+  const effort = input.effort ?? ''
+  if (effort !== '' && !isAIEffortLevel(effort)) refuse('agentEffortInvalid')
+  const planFirst = input.planFirst ?? 'default'
+  if (!PLAN_FIRST_CHOICES.includes(planFirst as PlanFirstChoice)) refuse('agentPlanFirstInvalid')
+  return {
+    model,
+    effort: effort as TaskTemplateAgent['effort'],
+    planFirst: planFirst as PlanFirstChoice,
+    instructions: optionalText(input.instructions, MAX_PLAYBOOK_INSTRUCTIONS, 'agent.instructions')
+  }
+}
+
 const BODY_KEYS = [
   'title',
   'description',
@@ -157,7 +186,8 @@ const BODY_KEYS = [
   'fieldValues',
   'startDate',
   'dueDate',
-  'subtasks'
+  'subtasks',
+  'agent'
 ] as const
 
 /**
@@ -212,7 +242,10 @@ export function parseTaskTemplateBody(value: unknown): TaskTemplateBody {
     fieldValues: fieldValues(input.fieldValues),
     startDate,
     dueDate,
-    subtasks: subtasks.map(parseSubtask)
+    subtasks: subtasks.map(parseSubtask),
+    ...(input.agent === undefined || input.agent === null
+      ? {}
+      : { agent: parseTaskTemplateAgent(input.agent) })
   }
 }
 

@@ -220,6 +220,9 @@ export class PlanningActivity {
       ...(typeof actor.template === 'string' && actor.template
         ? { template: actor.template.slice(0, 80) }
         : {}),
+      ...(typeof actor.playbook === 'string' && actor.playbook
+        ? { playbook: actor.playbook.slice(0, 80) }
+        : {}),
       ...(actor.kind === 'rule' && typeof actor.ruleName === 'string'
         ? { ruleName: actor.ruleName.slice(0, 80) }
         : {})
@@ -269,9 +272,11 @@ export class PlanningActivity {
           ? JSON.stringify({ draftId: actor.draftId })
           : actor.template && field === 'created'
             ? JSON.stringify({ template: actor.template })
-            : actor.ruleName
-              ? JSON.stringify({ rule: actor.ruleName })
-              : null,
+            : actor.playbook && field === 'created'
+              ? JSON.stringify({ playbook: actor.playbook })
+              : actor.ruleName
+                ? JSON.stringify({ rule: actor.ruleName })
+                : null,
         at
       )
   }
@@ -670,6 +675,7 @@ export class PlanningActivity {
         const metadata = parseJson(row.metadata) as {
           draftId?: string
           template?: string
+          playbook?: string
           rule?: string
         } | null
         return [
