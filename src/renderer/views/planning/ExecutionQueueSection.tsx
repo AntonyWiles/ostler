@@ -594,6 +594,11 @@ export function ExecutionQueueSection({
                             : t('agents:executionQueueSection.runByAgent')}
                         </span>
                       )}
+                    {task.playbook && (
+                      <span>
+                        {t('agents:playbooks.fromPlaybook', { name: task.playbook.name })}
+                      </span>
+                    )}
                     {modelLine && <span>{modelLine}</span>}
                     {queued && queuePosition > 0 && (
                       <span>

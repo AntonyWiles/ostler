@@ -33,6 +33,7 @@ import {
 } from '../navigation/paths'
 import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
 import { useQuickAdd } from './quick-add/QuickAddProvider'
+import { runPlaybookBlocker } from '../task-templates/RunPlaybookDialog'
 import { useAskNexus } from './ask-nexus/AskNexusProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
@@ -44,6 +45,7 @@ import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../lib/perf-marks'
 import { Dialog, Kbd, SearchField, useToast } from '../ui'
 import {
+  Bot,
   Bug,
   CalendarDays,
   Camera,
@@ -317,6 +319,17 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           inputRef.current?.focus()
         }
       })
+      // Run playbook (N9.6b): only while agents are on; the dialog says why it can't run.
+      if (features.agents)
+        list.push({
+          id: 'current:run-playbook',
+          group: currentProject.name,
+          label: t('navigation:commandPalette.runPlaybook'),
+          icon: Bot,
+          hint: runPlaybookBlocker(true, currentProject) ?? undefined,
+          keywords: keywordList('navigation:commandPalette.keywords.playbook'),
+          run: go(projectPath(currentProject.id, undefined, { runPlaybook: '1' }))
+        })
       list.push({
         id: 'current:plan-tasks',
         group: currentProject.name,

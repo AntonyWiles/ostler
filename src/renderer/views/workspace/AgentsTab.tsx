@@ -10,7 +10,7 @@ import { SessionReviewModal } from '../planning/SessionReviewModal'
 import { AgentQuestionsPanel } from '../planning/AgentQuestionsPanel'
 import { PendingPlansPanel, pendingPlanSessions } from '../planning/PendingPlansPanel'
 import { Badge, Button, InlineAlert, Select, Switch, useConfirm } from '../../ui'
-import { Eye } from '../../ui/icons'
+import { Bot, Eye } from '../../ui/icons'
 import { NeedsYouSection, reviewFocusFallback } from './agents/NeedsYouSection'
 import { RunningNowSection } from './agents/RunningNowSection'
 import { AgentHistorySection } from './agents/AgentHistorySection'
@@ -338,6 +338,10 @@ function AgentControls({ ws }: { ws: PlanningWorkspace }) {
               ? t('agents:agentsTab.starting', { starting: summary.starting })
               : t('agents:agentsTab.idle')}
         </span>
+        {/* Run playbook (N9.6b): make a task from a playbook and queue it in one step. */}
+        <Button variant="secondary" icon={Bot} onClick={() => ws.setRunPlaybookOpen(true)}>
+          {t('agents:playbooks.run')}
+        </Button>
         {ws.watchableSessions.length > 0 && (
           <Button
             variant={blocked ? 'primary' : 'secondary'}

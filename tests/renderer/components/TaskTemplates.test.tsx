@@ -42,6 +42,7 @@ function template(id: string, name: string, extra: Partial<TaskTemplate> = {}): 
       dueDate: '+3d',
       subtasks: [{ title: 'Chase', description: '', checklist: [] }]
     },
+    playbook: false,
     createdAt: 0,
     updatedAt: Date.UTC(2026, 9, 15),
     ...extra

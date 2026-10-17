@@ -50,6 +50,8 @@ export function usePlanningCreateForm() {
   const [planGridOpen, setPlanGridOpen] = useState(false)
   /** Find and replace (N2.5) is open. */
   const [findReplaceOpen, setFindReplaceOpen] = useState(false)
+  /** Run playbook (N9.6b) is open. */
+  const [runPlaybookOpen, setRunPlaybookOpen] = useState(false)
   const [decisionTitle, setDecisionTitle] = useState('')
   const [decisionContext, setDecisionContext] = useState('')
   const [decisionBody, setDecisionBody] = useState('')
@@ -185,6 +187,8 @@ export function usePlanningCreateForm() {
     setPlanGridOpen,
     findReplaceOpen,
     setFindReplaceOpen,
+    runPlaybookOpen,
+    setRunPlaybookOpen,
     decisionTitle,
     setDecisionTitle,
     decisionContext,

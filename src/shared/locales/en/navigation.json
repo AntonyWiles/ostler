@@ -306,7 +306,8 @@
       "taskTemplate": "template, pattern, new task, repeat, checklist",
       "findReplace": "rename, search, substitute, change text",
       "snip": "screenshot, snip, capture, picture, screen",
-      "statusUpdate": "status, update, health, on track, at risk, off track, report"
+      "statusUpdate": "status, update, health, on track, at risk, off track, report",
+      "playbook": "playbook, agent, run, queue, template, repeat"
     },
     "newTaskFromTemplate": "New task from template…",
     "findTaskTemplate": "Find a task template",
@@ -320,7 +321,8 @@
     "findReplace": "Find and replace…",
     "projectsInArea": "Projects · {{area}}",
     "snipToTask": "Snip to task",
-    "postUpdate": "Post a status update"
+    "postUpdate": "Post a status update",
+    "runPlaybook": "Run playbook…"
   },
   "statusBar": {
     "aiBusy": "AI busy",

@@ -13,6 +13,8 @@ import {
   useToast
 } from '../ui'
 import { useTaskTemplates } from './useTaskTemplates'
+import { EMPTY_PLAYBOOK_AGENT, PlaybookAgentFields } from './PlaybookAgentFields'
+import { usePlaybookModelSettings } from './usePlaybookModelSettings'
 import { t } from '@shared/i18n'
 
 /**
@@ -20,13 +22,17 @@ import { t } from '@shared/i18n'
  * title by default), This project or Every project, and whether to keep the
  * dates. Its subtasks come too; comments, activity, attachments and
  * dependencies never do. Saving over a name already used asks first.
+ * With `playbook`, "Save as playbook…" (N9.6b): the same, saved as a
+ * playbook with a model, plan first and extra instructions for the agent.
  */
 export function SaveTaskTemplateDialog({
   item,
-  onClose
+  onClose,
+  playbook = false
 }: {
   item: PlanningWorkItem
   onClose: () => void
+  playbook?: boolean
 }) {
   const { toast } = useToast()
   const confirm = useConfirm()
@@ -37,6 +43,8 @@ export function SaveTaskTemplateDialog({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const hasDates = item.startDate !== null || item.targetDate !== null
+  const [agent, setAgent] = useState(EMPTY_PLAYBOOK_AGENT)
+  const modelSettings = usePlaybookModelSettings(scope === 'every' ? null : item.projectId)
 
   const save = async () => {
     if (!name.trim()) {
@@ -62,7 +70,8 @@ export function SaveTaskTemplateDialog({
       name,
       scope,
       keepDates: hasDates && keepDates,
-      replace: clash
+      replace: clash,
+      ...(playbook ? { agent } : {})
     })
     setBusy(false)
     if (!result.ok) {
@@ -70,8 +79,10 @@ export function SaveTaskTemplateDialog({
       return
     }
     toast({
-      title: t('tasks:taskTemplates.saved', { name: result.value.name }),
-      body: t('tasks:taskTemplates.savedBody'),
+      title: playbook
+        ? t('agents:playbooks.saved', { name: result.value.name })
+        : t('tasks:taskTemplates.saved', { name: result.value.name }),
+      body: playbook ? t('agents:playbooks.savedBody') : t('tasks:taskTemplates.savedBody'),
       tone: 'success'
     })
     onClose()
@@ -80,8 +91,10 @@ export function SaveTaskTemplateDialog({
   return (
     <Dialog
       open
-      title={t('tasks:taskTemplates.saveTitle')}
-      description={t('tasks:taskTemplates.saveDescription')}
+      title={playbook ? t('agents:playbooks.saveTitle') : t('tasks:taskTemplates.saveTitle')}
+      description={
+        playbook ? t('agents:playbooks.saveDescription') : t('tasks:taskTemplates.saveDescription')
+      }
       onClose={onClose}
       canDismiss={!busy}
       footer={
@@ -90,7 +103,7 @@ export function SaveTaskTemplateDialog({
             {t('tasks:taskTemplates.cancel')}
           </Button>
           <Button variant="primary" loading={busy} onClick={() => void save()}>
-            {t('tasks:taskTemplates.saveTemplate')}
+            {playbook ? t('agents:playbooks.savePlaybook') : t('tasks:taskTemplates.saveTemplate')}
           </Button>
         </>
       }
@@ -137,6 +150,9 @@ export function SaveTaskTemplateDialog({
           disabled={!hasDates}
           onChange={(event) => setKeepDates(event.target.checked)}
         />
+        {playbook && (
+          <PlaybookAgentFields settings={modelSettings} value={agent} onChange={setAgent} />
+        )}
       </form>
     </Dialog>
   )
