@@ -50,7 +50,8 @@
     "createProject": "Create project",
     "openProject": "Open the project",
     "finish": "Finish",
-    "readyOptional": "“{{projectName}}” is ready. Each of these is optional, and you can do them later in Settings."
+    "readyOptional": "“{{projectName}}” is ready. Each of these is optional, and you can do them later in Settings.",
+    "howMuchToShow": "How much do you want to see?"
   },
   "gettingStarted": {
     "createTask": "Create a task",

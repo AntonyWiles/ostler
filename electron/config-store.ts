@@ -77,6 +77,11 @@ import {
 import { normalizeZoomLevel } from '@shared/zoom'
 import { normalizeWorkingHours } from '@shared/planning/time-blocks'
 import { normalizeFocusSettings } from '@shared/focus'
+import {
+  NEW_INSTALL_LEVEL,
+  isInterfaceLevel,
+  normalizeInterfaceLevel
+} from '@shared/interface-level'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 import { projectAgentsPlanFirst } from '@shared/plan-first'
 import { projectReviewBeforeMe } from '@shared/reviewer-runs'
@@ -713,6 +718,18 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
           project.autoDispatch.reviewBeforeMe = false
       }
     }
+  },
+  {
+    // How much to show (interface levels): a new install starts on
+    // Essentials; an existing one keeps everything it had (Everything).
+    version: 40,
+    name: 'interface-level',
+    up: (config, { newInstall }) => {
+      const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
+      if (!isInterfaceLevel(ui.interfaceLevel))
+        ui.interfaceLevel = newInstall ? NEW_INSTALL_LEVEL : 'everything'
+      config.ui = ui
+    }
   }
 ]
 
@@ -1032,7 +1049,8 @@ export class ConfigStore {
       zoom: normalizeZoomLevel(nextConfig.ui.zoom),
       workingHours: normalizeWorkingHours(nextConfig.ui.workingHours),
       projectStageNames: normalizeProjectStageNames(nextConfig.ui.projectStageNames),
-      showProgress: nextConfig.ui.showProgress === true
+      showProgress: nextConfig.ui.showProgress === true,
+      interfaceLevel: normalizeInterfaceLevel(nextConfig.ui.interfaceLevel)
     }
     this.save(nextConfig)
     this.config = nextConfig

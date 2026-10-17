@@ -1,0 +1,47 @@
+/* How much to show: the sidebar switch and the three choices. Neutral by
+   design: the text colour, the app's border and its selected state, never a
+   colour of its own per level. */
+
+.nexus-sidebar-level {
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.nexus-sidebar-level[aria-expanded='true'] {
+  background: var(--color-surface-selected);
+}
+
+.nexus-sidebar-level-prefix {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+.interface-level-popover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  width: 320px;
+  padding: var(--space-400);
+}
+
+.interface-level-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-150);
+  font-weight: var(--weight-medium);
+}
+
+.interface-level-note {
+  margin: var(--space-200) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
+.interface-level-hidden-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-150);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}

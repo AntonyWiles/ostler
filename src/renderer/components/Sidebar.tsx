@@ -5,6 +5,7 @@ import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../context/NexusContext'
 import { useFeatures, viewContext } from '../navigation/features'
+import { useInterfaceLevel } from '../navigation/interface-level'
 import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navigation/registry'
 import {
   homePath,
@@ -27,6 +28,7 @@ import { useAgentActivity } from '../shell/AgentActivity'
 import { useHomeFeed } from '../hooks/useHomeFeed'
 import { useProjectActions } from './ProjectActions'
 import { HelpMenu } from './help/HelpMenu'
+import { SidebarLevelSwitch } from './InterfaceLevelSwitch'
 import { dropProject, moveProject } from './sidebar-order'
 import { ProjectMark } from './ProjectMark'
 import { normalizeProjectStage } from '@shared/project-stages'
@@ -90,7 +92,8 @@ export function Sidebar({
   const { projects, areas, refreshProjects } = useNexus()
   const features = useFeatures()
   const activity = useAgentActivity()
-  const views = globalViews(viewContext(features))
+  const levels = useInterfaceLevel()
+  const views = globalViews(viewContext(features, null, levels))
   const inbox = useHomeFeed(() => window.nexusAPI.getInbox())
   const unread = inbox.value?.unreadCount ?? 0
   const here = parseAppPath(location.pathname)
@@ -207,6 +210,8 @@ export function Sidebar({
         className="nexus-sidebar-nav nexus-sidebar-nav--end"
         aria-label={t('navigation:sidebar.more')}
       >
+        {/* How much to show: always in view, just above Settings. */}
+        <SidebarLevelSwitch collapsed={collapsed} />
         {views.filter((view) => view.order >= SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
         <HelpMenu collapsed={collapsed} />
       </nav>

@@ -34,6 +34,7 @@ import {
 } from '../ui/icons'
 import { keywordList, t } from '@shared/i18n'
 import type { ProjectViewProps } from './view-props'
+import { FALLBACK_LEVEL, isShownAt, levelOf, type InterfaceLevel } from '@shared/interface-level'
 
 /**
  * The single list of views (one registry). The sidebar, the project tabs and More menu, the command
@@ -49,6 +50,14 @@ export interface ViewContext {
   agents: boolean
   /** Nexus AI is set up: a model plus a key, or a keyless local provider. */
   ai: boolean
+  /** The automation API is on (D38). Absent: off. */
+  automation?: boolean
+  /**
+   * How much to show (`@shared/interface-level`). Absent: Everything. A level
+   * decides what is offered (tabs, the More menu, the sidebar, Settings), never
+   * what exists: a hidden view still opens from a link or search.
+   */
+  level?: InterfaceLevel
 }
 
 export interface ViewDefinition<Props = object> {
@@ -673,34 +682,81 @@ function byOrder<T extends { order: number }>(views: readonly T[]): T[] {
   return [...views].sort((a, b) => a.order - b.order)
 }
 
-/** The project views available in `ctx` with this placement, in order. */
+/** The interface-level key of a view or settings section (`FEATURE_LEVELS`). */
+export function levelKey(entry: { id: string; scope: 'global' | 'project' }): string {
+  if (SETTINGS_SECTIONS.some((section) => section === entry)) return `settings:${entry.id}`
+  return `${entry.scope === 'project' ? 'view' : 'global'}:${entry.id}`
+}
+
+/** The lowest level a view or settings section is offered at. */
+export function levelOfEntry(entry: { id: string; scope: 'global' | 'project' }): InterfaceLevel {
+  return levelOf(levelKey(entry))
+}
+
+/**
+ * Whether an available view or section is offered at `ctx.level`. A settings
+ * section with its own switch shows whenever that switch is on, so the way to
+ * turn it off is never hidden.
+ */
+function isShownIn(entry: { id: string; scope: 'global' | 'project' }, ctx: ViewContext): boolean {
+  const key = levelKey(entry)
+  const inUse =
+    (key === 'settings:ai' && ctx.ai) ||
+    (key === 'settings:agents' && ctx.agents) ||
+    (key === 'settings:connections' && ctx.automation === true)
+  return isShownAt(ctx.level ?? FALLBACK_LEVEL, key, inUse)
+}
+
+/** The project views available in `ctx` and offered at its level, with this placement, in order. */
 export function projectViews(
   ctx: ViewContext,
   placement: 'tab' | 'more' = 'tab'
 ): ProjectViewDefinition[] {
   return byOrder(PROJECT_VIEWS).filter(
-    (view) => view.placement === placement && view.isAvailable(ctx)
+    (view) => view.placement === placement && view.isAvailable(ctx) && isShownIn(view, ctx)
   )
 }
 
-/** Every available project view, tabs first. */
+/** Every available project view offered at the level, tabs first. */
 export function allProjectViews(ctx: ViewContext): ProjectViewDefinition[] {
   return [...projectViews(ctx, 'tab'), ...projectViews(ctx, 'more')]
 }
 
-/** Global views: the sidebar's ('tab', the default), or every one ('all'). */
+/** The project views that exist in `ctx` but its level does not offer, in order. */
+export function hiddenProjectViews(ctx: ViewContext): ProjectViewDefinition[] {
+  return byOrder(PROJECT_VIEWS).filter((view) => view.isAvailable(ctx) && !isShownIn(view, ctx))
+}
+
+/** Global views: the sidebar's ('tab', the default), or every one ('all'), offered at the level. */
 export function globalViews(
   ctx: ViewContext,
   placement: 'tab' | 'all' = 'tab'
 ): (typeof GLOBAL_VIEWS)[number][] {
   return byOrder(GLOBAL_VIEWS).filter(
-    (view) => (placement === 'all' || view.placement === placement) && view.isAvailable(ctx)
+    (view) =>
+      (placement === 'all' || view.placement === placement) &&
+      view.isAvailable(ctx) &&
+      isShownIn(view, ctx)
   )
 }
 
-/** The settings sections available in `ctx`, in order. */
+/** The global views that exist in `ctx` but its level does not offer, in order. */
+export function hiddenGlobalViews(ctx: ViewContext): (typeof GLOBAL_VIEWS)[number][] {
+  return byOrder(GLOBAL_VIEWS).filter((view) => view.isAvailable(ctx) && !isShownIn(view, ctx))
+}
+
+/** The settings sections available in `ctx` and offered at its level, in order. */
 export function settingsSections(ctx: ViewContext): (typeof SETTINGS_SECTIONS)[number][] {
-  return byOrder(SETTINGS_SECTIONS).filter((entry) => entry.isAvailable(ctx))
+  return byOrder(SETTINGS_SECTIONS).filter(
+    (entry) => entry.isAvailable(ctx) && isShownIn(entry, ctx)
+  )
+}
+
+/** The settings sections that exist in `ctx` but its level does not offer, in order. */
+export function hiddenSettingsSections(ctx: ViewContext): (typeof SETTINGS_SECTIONS)[number][] {
+  return byOrder(SETTINGS_SECTIONS).filter(
+    (entry) => entry.isAvailable(ctx) && !isShownIn(entry, ctx)
+  )
 }
 
 export function findProjectView(id: string | null | undefined): ProjectViewDefinition | undefined {
@@ -715,11 +771,42 @@ export function isSettingsSectionId(id: string | null | undefined): id is Settin
   return SETTINGS_SECTIONS.some((entry) => entry.id === id)
 }
 
-/** `id` if it is a project view available in `ctx`, else the default view. */
+/**
+ * `id` if it is a project view available in `ctx`, else the default view.
+ * Available, not offered: a view the level hides still opens from a link,
+ * search or a pin.
+ */
 export function availableProjectView(
   id: string | null | undefined,
   ctx: ViewContext
 ): ProjectViewId {
   const view = findProjectView(id)
   return view && view.isAvailable(ctx) ? view.id : DEFAULT_PROJECT_VIEW
+}
+
+/**
+ * The view a project opens on: the one in the path if it is available (even
+ * if the level hides it: the person asked for it), else the view used last if
+ * the level still offers it, else Overview.
+ */
+export function projectViewToOpen(
+  routeView: string | null | undefined,
+  lastView: string | null | undefined,
+  ctx: ViewContext
+): ProjectViewId {
+  if (routeView) return availableProjectView(routeView, ctx)
+  const last = findProjectView(lastView)
+  return last && last.isAvailable(ctx) && isShownIn(last, ctx) ? last.id : DEFAULT_PROJECT_VIEW
+}
+
+/** Whether a project view is offered at `ctx.level` (it may still be open by link). */
+export function isProjectViewShown(id: ProjectViewId, ctx: ViewContext): boolean {
+  const view = findProjectView(id)
+  return view !== undefined && isShownIn(view, ctx)
+}
+
+/** Whether a settings section is offered at `ctx.level`. */
+export function isSettingsSectionShown(id: SettingsSectionId, ctx: ViewContext): boolean {
+  const section = SETTINGS_SECTIONS.find((entry) => entry.id === id)
+  return section !== undefined && isShownIn(section, ctx)
 }

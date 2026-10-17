@@ -424,5 +424,36 @@
     "showMainWindow": "Show the main window",
     "home": "Home",
     "projectView": "{{projectName}} - {{view}}"
+  },
+  "interfaceLevel": {
+    "legend": "How much to show",
+    "showing": "Showing: {{level}}",
+    "showingPrefix": "Showing:",
+    "aboutLevels": "About how much to show",
+    "nothingIsDeleted": "This only shows or hides controls. Nothing you've made is deleted or turned off, and you can change it at any time.",
+    "levels": {
+      "essentials": {
+        "name": "Essentials",
+        "description": "The everyday controls: tasks, the board, the list, the calendar and the library."
+      },
+      "standard": {
+        "name": "Standard",
+        "description": "Adds timelines, milestones, decisions, start dates, subtasks, templates and time tracking."
+      },
+      "everything": {
+        "name": "Everything",
+        "description": "Every view, tool and setting, including the technical ones."
+      }
+    },
+    "paletteGroup": "How much to show",
+    "paletteShow": "Show {{level}}",
+    "paletteCurrent": "Showing now",
+    "keywords": "level, simple, basic, advanced, more, less, hide, show, everything, essentials, standard",
+    "moreAt": "More in {{level}}…",
+    "someHidden": "Some fields are hidden at {{level}}. A field that has a value always shows.",
+    "showLevel": "Show {{level}}",
+    "inLevel": "In {{level}}",
+    "hiddenView": "{{name}} is part of {{level}}",
+    "hiddenViewBody": "It opened because you asked for it, and nothing in it has changed. Show {{level}} to keep it in view."
   }
 }

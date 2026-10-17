@@ -18,9 +18,21 @@ import { WizardSteps } from '../components/WizardSteps'
 import { AiSetupDialog } from '../views/settings/AiSetupDialog'
 import { AgentSetupDialog } from '../views/settings/AgentSetupDialog'
 import { useAppearance } from '../ui/theme/ThemeProvider'
-import { Button, Icon, InlineAlert, Radio, RadioGroup, TextField, Tooltip } from '../ui'
+import {
+  Button,
+  Icon,
+  InlineAlert,
+  Radio,
+  RadioGroup,
+  SegmentedControl,
+  TextField,
+  Tooltip
+} from '../ui'
 import { Bot, Check, Folder, Hexagon, Sparkles } from '../ui/icons'
 import { ThemePreview } from './ThemePreview'
+import { INTERFACE_LEVELS } from '@shared/interface-level'
+import { useInterfaceLevel } from '../navigation/interface-level'
+import { LEVEL_ICONS, levelDescription, levelName } from '../components/InterfaceLevelSwitch'
 import './Welcome.css'
 import { t } from '@shared/i18n'
 
@@ -449,6 +461,7 @@ export function Welcome({
                   ) : null
                 }
               />
+              <LevelExtra />
               {folder !== null && (
                 <Extra
                   icon={Bot}
@@ -528,5 +541,34 @@ function Extra({
       </div>
       {action}
     </li>
+  )
+}
+
+/**
+ * How much to show (interface levels), offered once: a new install starts on
+ * Essentials, and this is the moment to say so. Settings and the sidebar
+ * change it later.
+ */
+export function LevelExtra() {
+  const { level, setLevel } = useInterfaceLevel()
+  return (
+    <Extra
+      icon={LEVEL_ICONS[level]}
+      title={t('onboarding:welcome.howMuchToShow')}
+      description={levelDescription(level)}
+      done={false}
+      action={
+        <SegmentedControl
+          label={t('navigation:interfaceLevel.legend')}
+          size="sm"
+          value={level}
+          onChange={(next) => void setLevel(next)}
+          options={INTERFACE_LEVELS.map((choice) => ({
+            value: choice,
+            label: levelName(choice)
+          }))}
+        />
+      }
+    />
   )
 }

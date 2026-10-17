@@ -13,10 +13,19 @@ import {
   useFeatures,
   useViewContext
 } from '../../navigation/features'
-import { availableProjectView, projectViews, type ProjectViewId } from '../../navigation/registry'
+import {
+  hiddenProjectViews,
+  isProjectViewShown,
+  levelOfEntry,
+  projectViews,
+  projectViewToOpen,
+  type ProjectViewId
+} from '../../navigation/registry'
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
+import { useLevelRule } from '../../navigation/interface-level'
+import { HiddenAtLevelNotice, useMoreAtNextLevel } from '../../components/InterfaceLevelSwitch'
 import { projectViewKeys, shortcut, useShortcuts } from '../../navigation/shortcuts'
 import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
@@ -189,7 +198,9 @@ function Workspace({
   const taskId = here?.kind === 'task' ? here.taskId : null
   // Without a view in the path (a bare project link, a task link): the view
   // used last for this project, or Overview the first time.
-  const view: ProjectViewId = availableProjectView(routeView ?? readLastView(projectId), ctx)
+  // A view in the path opens even when the level hides it (a link, search or
+  // a pin asked for it); the view used last opens only if the level offers it.
+  const view: ProjectViewId = projectViewToOpen(routeView, readLastView(projectId), ctx)
   // "Try another view" on Home's getting-started checklist (P8.1).
   useEffect(() => {
     if (view === 'list' || view === 'calendar' || view === 'timeline')
@@ -292,6 +303,8 @@ function Workspace({
 
   const tabs = projectViews(ctx, 'tab')
   const moreViews = projectViews(ctx, 'more')
+  // Views the level hides: still opened by a link, search or the menu bar.
+  const openable = [...tabs, ...moreViews, ...hiddenProjectViews(ctx)]
 
   // Remember the view, and put a usable view in the path: a bare project
   // link gets its last view, and a view that is not available here (Files
@@ -462,7 +475,7 @@ function Workspace({
       export: () => actions.items(project, ['exportProject'])[0].onSelect?.(),
       print: () => void print('printer'),
       'open-view': (command) => {
-        const target = [...tabs, ...moreViews].find((entry) => entry.id === command.view)
+        const target = openable.find((entry) => entry.id === command.view)
         if (target) setView(target.id)
       }
     },
@@ -473,7 +486,10 @@ function Workspace({
   // Open in new window (N5.8a); a pop-out shows this one view, without the tabs.
   const popOut = usePopOutRoute() !== null
   const openInNewWindow = useOpenInNewWindow()
-  const onShow = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
+  // How much to show: the rarer tools wait for Standard or Everything.
+  const shown = useLevelRule()
+  const moreAtNextLevel = useMoreAtNextLevel()
+  const onShow = openable.find((entry) => entry.id === view) ?? tabs[0]
   const moreItems: MenuEntry[] = [
     ...moreViews.map((entry) => ({
       label: entry.label,
@@ -490,11 +506,15 @@ function Workspace({
             onSelect: () => void openInNewWindow(projectPath(projectId, view))
           }
         ]),
-    {
-      label: t('navigation:projectWorkspace.planTasks'),
-      icon: Plus,
-      onSelect: () => ws.setPlanGridOpen(true)
-    },
+    ...(shown('more:plan-tasks')
+      ? [
+          {
+            label: t('navigation:projectWorkspace.planTasks'),
+            icon: Plus,
+            onSelect: () => ws.setPlanGridOpen(true)
+          }
+        ]
+      : []),
     // Run playbook (N9.6b): only while agents are on; the dialog says why it can't run.
     ...(features.agents
       ? [
@@ -506,12 +526,16 @@ function Workspace({
           }
         ]
       : []),
-    {
-      label: t('navigation:projectWorkspace.findReplace'),
-      icon: Replace,
-      shortcut: shortcut('find-replace').keys,
-      onSelect: () => ws.setFindReplaceOpen(true)
-    },
+    ...(shown('more:find-replace')
+      ? [
+          {
+            label: t('navigation:projectWorkspace.findReplace'),
+            icon: Replace,
+            shortcut: shortcut('find-replace').keys,
+            onSelect: () => ws.setFindReplaceOpen(true)
+          }
+        ]
+      : []),
     {
       label: t('views:baselines.save'),
       icon: Camera,
@@ -522,9 +546,9 @@ function Workspace({
       icon: History,
       onSelect: () => setBaselineDialog('list')
     },
-    ...actions.items(project, ['postUpdate']),
+    ...(shown('more:post-update') ? actions.items(project, ['postUpdate']) : []),
     // Pins (N5.2a): the view on show, to the sidebar or this project's Overview.
-    ...(pins.available
+    ...(pins.available && shown('more:pins')
       ? [
           {
             type: 'group' as const,
@@ -543,12 +567,18 @@ function Workspace({
         ]
       : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['settings', 'template']),
+    ...actions.items(project, ['settings']),
+    ...(shown('more:save-template') ? actions.items(project, ['template']) : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['import', 'exportProject', 'exportTasks']),
-    { label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel },
-    ...(view === 'calendar' ? actions.items(project, ['exportCalendar']) : []),
-    ...(view === 'timeline'
+    ...actions.items(project, ['import', 'exportProject']),
+    ...(shown('more:export-tasks') ? actions.items(project, ['exportTasks']) : []),
+    ...(shown('more:edit-in-excel')
+      ? [{ label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel }]
+      : []),
+    ...(view === 'calendar' && shown('more:export-calendar')
+      ? actions.items(project, ['exportCalendar'])
+      : []),
+    ...(view === 'timeline' && shown('more:timeline-slides')
       ? [
           {
             label: t('views:timelineSlides.menuItem'),
@@ -557,8 +587,8 @@ function Workspace({
           }
         ]
       : []),
-    ...actions.items(project, ['shareReport']),
-    ...(view === 'list'
+    ...(shown('more:share-report') ? actions.items(project, ['shareReport']) : []),
+    ...(view === 'list' && shown('more:export-view-csv')
       ? [
           {
             label: t('navigation:projectWorkspace.exportViewCsv'),
@@ -582,10 +612,12 @@ function Workspace({
         ]
       : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['remove'])
+    ...actions.items(project, ['remove']),
+    // "More in Standard…": what the level leaves out is one choice away.
+    ...(moreAtNextLevel ? [{ type: 'separator' as const }, moreAtNextLevel] : [])
   ]
 
-  const current = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
+  const current = openable.find((entry) => entry.id === view) ?? tabs[0]
   const ViewElement = current.element
   const queueAttention = ws.queueSummary.running + ws.queueSummary.review
   // Loaded on first open, then kept, so it can slide closed and open again.
@@ -603,7 +635,7 @@ function Workspace({
         <Tabs
           label={t('navigation:projectWorkspace.projectViews')}
           className="nexus-workspace-tabs"
-          value={current.placement === 'tab' ? current.id : ('' as ProjectViewId)}
+          value={tabs.some((entry) => entry.id === current.id) ? current.id : ('' as ProjectViewId)}
           onChange={setView}
           items={tabs.map((entry, index) => ({
             value: entry.id,
@@ -623,6 +655,9 @@ function Workspace({
       )}
 
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
+      {features.loaded && !isProjectViewShown(current.id, ctx) && (
+        <HiddenAtLevelNotice name={current.label} level={levelOfEntry(current)} />
+      )}
       {excel.panel}
 
       <div

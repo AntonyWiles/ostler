@@ -57,7 +57,9 @@
     "keyStartsSnip": "A key that snips part of the screen and opens Quick add with the picture, while {{brand}} is running.",
     "snipKey": "Snip to task key",
     "snipKeyHint": "Select the box and press the keys you want, such as Ctrl+Alt+S.",
-    "notTheQuickAddKey": "Quick add already uses this key. Choose a different one."
+    "notTheQuickAddKey": "Quick add already uses this key. Choose a different one.",
+    "interfaceLevelHint": "Choose how many views and controls to see. Start small and show more when you need it.",
+    "interfaceLevelLegend": "Show"
   },
   "backupsSection": {
     "backups": "Backups",

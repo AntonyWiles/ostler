@@ -16,6 +16,7 @@ import { languageName, t } from '@shared/i18n'
 import { LANGUAGE_SYSTEM } from '@shared/nexus-api'
 import { useLocale } from '../../../i18n/LocaleProvider'
 import { normalizeWorkingHours, parseClockTime } from '@shared/planning/time-blocks'
+import { InterfaceLevelChoices } from '../../../components/InterfaceLevelSwitch'
 
 interface Choice<T extends string> {
   value: T
@@ -355,6 +356,19 @@ export function GeneralSection() {
 
   return (
     <>
+      {/* How much to show: the same choice as the sidebar's switch. */}
+      <SettingsGroup
+        title={t('navigation:interfaceLevel.legend')}
+        description={t('settings:general.interfaceLevelHint')}
+      >
+        <div className="nexus-settings-row">
+          <InterfaceLevelChoices
+            name="settings"
+            legend={t('settings:general.interfaceLevelLegend')}
+          />
+        </div>
+      </SettingsGroup>
+
       <SettingsGroup title={t('settings:general.appearance')}>
         <ChoiceGroup
           name="theme"
