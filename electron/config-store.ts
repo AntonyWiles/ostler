@@ -74,6 +74,7 @@ import {
 } from '@shared/reminder-settings'
 import { normalizeZoomLevel } from '@shared/zoom'
 import { normalizeWorkingHours } from '@shared/planning/time-blocks'
+import { normalizeFocusSettings } from '@shared/focus'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 import { projectAgentsPlanFirst } from '@shared/plan-first'
 import { parseTaskPrefix, prefixFromName } from '@shared/task-key'
@@ -652,6 +653,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
           project.triageCaptures = false
       }
     }
+  },
+  {
+    // Focus (N3.5, N29): 25 and 50 minutes offered, a 5-minute break and the
+    // chime on, for everyone, new installs too.
+    version: 35,
+    name: 'focus-timer',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      notifications.focus = normalizeFocusSettings(notifications.focus)
+      config.notifications = notifications
+    }
   }
 ]
 
@@ -781,6 +795,7 @@ export class ConfigStore {
       merged.backups = normalizeBackupSettings(merged.backups)
       merged.desktop = normalizeDesktopSettings(merged.desktop)
       merged.updates = normalizeUpdateSettings(merged.updates)
+      merged.notifications.focus = normalizeFocusSettings(merged.notifications.focus)
       merged.areas = normalizeAreas(merged.areas)
       merged.ui.projectStageNames = normalizeProjectStageNames(merged.ui.projectStageNames)
       const areaIds = new Set(merged.areas.map((area) => area.id))

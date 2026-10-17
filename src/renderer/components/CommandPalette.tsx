@@ -62,9 +62,11 @@ import {
   Sparkles,
   Square,
   Timer,
+  Target,
   type LucideIcon
 } from '../ui/icons'
 import { useTimer } from '../time/TimerProvider'
+import { useFocus } from '../time/FocusProvider'
 import { usePins, type PinTarget } from '../pins/PinsProvider'
 import { useOpenPin } from '../pins/useOpenPin'
 import { pinExists, pinIcon, pinKindLabel, pinTitle } from '../pins/pin-display'
@@ -144,9 +146,10 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   // "Start timer on…" (R2.3) turns the palette into a task picker.
   // "New task from template…" (N2.1) turns it into a task template picker.
   // "Pin…" (N5.2a) turns it into a picker of things to pin to the sidebar.
-  const [mode, setMode] = useState<'all' | 'timer' | 'template' | 'pin'>('all')
+  const [mode, setMode] = useState<'all' | 'timer' | 'focus' | 'template' | 'pin'>('all')
   const [taskTemplates, setTaskTemplates] = useState<TaskTemplate[]>([])
   const timer = useTimer()
+  const focus = useFocus()
   const pins = usePins()
   const openPin = useOpenPin()
   const [activeIndex, setActiveIndex] = useState(0)
@@ -187,7 +190,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       void window.nexusAPI
         .search(trimmed, {
           limit: CONTENT_LIMIT,
-          ...(mode === 'timer' ? { types: ['task' as const] } : {}),
+          ...(mode === 'timer' || mode === 'focus' ? { types: ['task' as const] } : {}),
           ...(mode === 'pin'
             ? {
                 types: [
@@ -397,6 +400,35 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         inputRef.current?.focus()
       }
     })
+    // "Focus on…" (N3.5): the same task picker, then the length.
+    list.push({
+      id: 'focus:start',
+      group: t('navigation:commandPalette.create'),
+      label: t('tasks:focus.focusOn'),
+      icon: Target,
+      keywords: keywordList('tasks:focus.keywords'),
+      run: () => {
+        setMode('focus')
+        setQuery('')
+        setFound({ query: '', results: [] })
+        setActiveIndex(0)
+        inputRef.current?.focus()
+      }
+    })
+    if (focus.focus && focus.focus.phase !== 'ended') {
+      list.push({
+        id: 'focus:stop',
+        group: t('navigation:commandPalette.create'),
+        label:
+          focus.focus.phase === 'break' ? t('tasks:focus.endBreak') : t('tasks:focus.stopFocus'),
+        icon: Square,
+        keywords: keywordList('tasks:focus.keywords'),
+        run: () => {
+          setOpen(false)
+          void focus.stop()
+        }
+      })
+    }
     if (timer.running) {
       const running = timer.running
       list.push({
@@ -642,6 +674,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     printMyWeek,
     help,
     timer,
+    focus,
     askNexus,
     pins,
     openPin
@@ -727,6 +760,24 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         }
       }))
   }, [mode, trimmed, found, projects, setOpen, timer])
+
+  /** "Focus on…" (N3.5): picking a task closes the palette and asks for the length. */
+  const focusCommands = useMemo<Command[]>(() => {
+    if (mode !== 'focus' || !trimmed || found.query !== trimmed) return []
+    return found.results
+      .filter((result) => result.type === 'task')
+      .map((result) => ({
+        id: `focus-task:${result.id}`,
+        group: t('tasks:focus.focusOn'),
+        label: result.title,
+        icon: Target,
+        hint: projects.find((candidate) => candidate.id === result.projectId)?.name,
+        run: () => {
+          setOpen(false)
+          focus.ask({ projectId: result.projectId, workItemId: result.id, title: result.title })
+        }
+      }))
+  }, [mode, trimmed, found, projects, setOpen, focus])
 
   /** The task template picker (N2.1): choosing one opens New task, filled from it. */
   const templateCommands = useMemo<Command[]>(() => {
@@ -822,6 +873,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const results = useMemo(() => {
     if (mode === 'pin') return pinPickCommands
     if (mode === 'timer') return timerCommands
+    if (mode === 'focus') return focusCommands
     if (mode === 'template') return templateCommands
     const needle = query.trim().toLowerCase()
     // No query: navigation only; records and every project's views would
@@ -853,6 +905,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     query,
     mode,
     timerCommands,
+    focusCommands,
     templateCommands,
     pinPickCommands
   ])
@@ -905,13 +958,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         ref={inputRef}
         label={t('navigation:commandPalette.commandPaletteSearch')}
         placeholder={
-          mode === 'timer'
-            ? t('tasks:time.findTaskToTime')
-            : mode === 'template'
-              ? t('navigation:commandPalette.findTaskTemplate')
-              : mode === 'pin'
-                ? t('common:pins.paletteFindToPin')
-                : t('navigation:commandPalette.goProjectViewSetting')
+          mode === 'focus'
+            ? t('tasks:focus.findTask')
+            : mode === 'timer'
+              ? t('tasks:time.findTaskToTime')
+              : mode === 'template'
+                ? t('navigation:commandPalette.findTaskTemplate')
+                : mode === 'pin'
+                  ? t('common:pins.paletteFindToPin')
+                  : t('navigation:commandPalette.goProjectViewSetting')
         }
         value={query}
         role="combobox"
@@ -932,7 +987,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       >
         {results.length === 0 && (
           <li className="palette__empty" role="presentation">
-            {mode === 'timer' && !trimmed
+            {(mode === 'timer' || mode === 'focus') && !trimmed
               ? t('tasks:time.typeTaskName')
               : mode === 'template' && !trimmed
                 ? t('navigation:commandPalette.noTaskTemplates')

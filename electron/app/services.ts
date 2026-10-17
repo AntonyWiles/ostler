@@ -8,6 +8,7 @@ import type {
   GitCommit,
   InboxItemKind,
   NotificationType,
+  FocusState,
   PlanningReadinessReport,
   PlanningWorkItem,
   PlanningWorkItemStatus,
@@ -106,6 +107,8 @@ import { TaskPlansService } from '../services/task-plans-service'
 import { RescheduleService } from '../services/reschedule-service'
 import { MyDayService } from '../services/my-day-service'
 import { TimeBlockService } from '../services/time-block-service'
+import { FocusService } from '../services/focus-service'
+import { registerFocusHandlers } from '../ipc/focus-handlers'
 import { BlockMoveService } from '../services/block-move-service'
 import { registerTimeBlockHandlers } from '../ipc/time-block-handlers'
 import { BriefingService } from '../services/briefing-service'
@@ -211,6 +214,7 @@ let homeService!: HomeService
 let rescheduleService!: RescheduleService
 let myDayService!: MyDayService
 let timeBlockService!: TimeBlockService
+let focusService!: FocusService
 let blockMoveService!: BlockMoveService
 let briefingService!: BriefingService
 let gettingStartedService!: GettingStartedService
@@ -349,6 +353,8 @@ function startServices(): void {
 }
 
 function onSystemResume(): void {
+  // A focus that ended while the PC slept ends now, from its stored end (N3.5).
+  focusService.check()
   reminderService.systemTimeChanged()
   weeklyReviewReminder.fire()
   weeklyReviewReminder.plan()
@@ -372,6 +378,8 @@ export interface DesktopHooks {
   progress(source: 'import' | 'task-split', value: number | 'indeterminate' | null): void
   /** The timer started or stopped: the tray's and the jump list's Stop timer (R2.3). */
   timerChanged(): void
+  /** A focus started, ended or moved on: the tray's tooltip and Stop focus (N3.5). */
+  focusChanged(): void
 }
 
 let desktopHooks: DesktopHooks | null = null
@@ -732,6 +740,8 @@ async function stopServices(): Promise<void> {
   if (homePushTimer) clearTimeout(homePushTimer)
   homePushTimer = null
   powerMonitor.removeListener('resume', onSystemResume)
+  // Closing Nexus ends a focus; its timer follows R2.3's question next start.
+  focusService?.dispose()
   reminderService?.stop()
   weeklyReviewReminder?.stop()
   updateService?.stop()
@@ -846,6 +856,7 @@ function registerHandlers(): void {
     getProjects: () => configStore.getProjects(),
     getMainWindow: () => mainWindow
   })
+  registerFocusHandlers({ focus: focusService, getProject })
   registerCostHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
   registerBillingHandlers({ planningService, getProject, getMainWindow: () => mainWindow })
   registerContactsHandlers({
@@ -1349,6 +1360,9 @@ export interface AppServices {
   /** The running timer's task title, or null (R2.3). */
   runningTimerTitle: () => string | null
   stopTimer: () => void
+  /** The focus, or null (N3.5). */
+  focus: () => FocusState | null
+  stopFocus: () => void
 }
 
 /** Constructs and wires every service over the prepared data folder. */
@@ -1375,9 +1389,36 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   // Every task write, from every surface, reaches Home, the Inbox and the reminder timer.
   planningService.setChangedListener(() => notifyHomeChanged())
   // A time entry or the timer changed anywhere: the window, the tray and the jump list (R2.3).
+  // Focus (N3.5): a countdown on the one timer, in memory only.
+  focusService = new FocusService({
+    time: planningService.time,
+    settings: () => configStore.get().notifications.focus,
+    rememberLength: (minutes) => {
+      const notifications = configStore.get().notifications
+      if (notifications.focus.lastMinutes === minutes) return
+      configStore.update({
+        notifications: { ...notifications, focus: { ...notifications.focus, lastMinutes: minutes } }
+      })
+    }
+  })
   planningService.time.setChangedListener((projectId) => {
     sendToRenderer(IPC_CHANNELS.ON_TIME_CHANGE, { projectId })
     desktopHooks?.timerChanged()
+    // A timer stopped or switched anywhere ends the focus on it.
+    focusService.timerChanged()
+  })
+  focusService.setChangedListener((change) => {
+    sendToRenderer(IPC_CHANNELS.ON_FOCUS_CHANGE, change)
+    desktopHooks?.focusChanged()
+    const focus = change.focus
+    if (change.event === 'finished' && focus)
+      notificationService?.notify(
+        'focus',
+        t('desktop:focus.finished', { task: focus.workItemTitle }),
+        '',
+        focus.projectId,
+        { kind: 'task', projectId: focus.projectId, taskId: focus.workItemId }
+      )
   })
   // A config written by an older build, or edited by hand, may hide what agents use.
   showAgentColumnsWhereNeeded(configStore.get(), (projectId) =>
@@ -2071,6 +2112,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   automationHttpServer.getBriefing = (project, since, until) =>
     briefingService.build({ since, until, projectIds: [project.id] }).projects[0] ?? null
   automationHttpServer.github = githubLinkService
+  automationHttpServer.focus = focusService
   automationHttpServer.taskPlans = taskPlans
 
   projectRuntimeController = new ProjectRuntimeController({
@@ -2098,6 +2140,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       mainWindow = window
       if (!notificationService) {
         notificationService = new NotificationService(() => configStore.get(), window)
+        notificationService.setFocusHold(() => focusService.holdsNotifications())
         if (pendingNotificationShell) notificationService.setShell(pendingNotificationShell)
       }
     },
@@ -2120,6 +2163,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     runningTimerTitle: () => planningService.time.timerState().running?.workItemTitle ?? null,
     stopTimer: () => {
       planningService.time.stopTimer()
+    },
+    focus: () => focusService.get(),
+    stopFocus: () => {
+      focusService.stop()
     },
     seedScale: async (projectsParent) => {
       const { seedScaleDataset } = await import('./dev-seed/seed-scale')

@@ -5,6 +5,7 @@ import { taskPath, timesheetPath } from '../navigation/paths'
 import { Icon, Square, Timer, CalendarDays } from '../ui/icons'
 import { IconButton } from '../ui'
 import { useNow, useTimer } from './TimerProvider'
+import { useFocus } from './FocusProvider'
 import './StatusBarTimer.css'
 import { t } from '@shared/i18n'
 
@@ -15,8 +16,11 @@ import { t } from '@shared/i18n'
  * is computed from the stored start.
  */
 export function StatusBarTimer() {
+  const { focus } = useFocus()
   const { running } = useTimer()
-  return running ? <RunningTimer running={running} /> : null
+  // While a focus counts down on it, StatusBarFocus shows the task instead (N3.5).
+  const focused = focus?.phase === 'focus' && focus.entryId === running?.id
+  return running && !focused ? <RunningTimer running={running} /> : null
 }
 
 function RunningTimer({ running }: { running: TimeEntry }) {

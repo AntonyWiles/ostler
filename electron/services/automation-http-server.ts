@@ -106,6 +106,7 @@ import {
 } from './find-replace-service'
 import { MyDayService, myDayPlacement } from './my-day-service'
 import { TimeBlockService } from './time-block-service'
+import type { FocusService } from './focus-service'
 import { BlockMoveService } from './block-move-service'
 import { DEFAULT_WORKING_HOURS } from '@shared/planning/time-blocks'
 import { lastWeeklyReview } from './weekly-review-service'
@@ -1731,6 +1732,31 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/focus',
+    description:
+      "The focus: a countdown on the one timer, held in memory (closing Nexus ends it), which may be on another project's task, or null. phase is focus while it counts down (desktop notifications are held; Inbox items still arrive), ended once it reached endsAt and the person has not chosen (the timer keeps running), or break while the break counts down to breakEndsAt (the timer stopped at endsAt). Time left is endsAt minus now. Stopping the timer anywhere ends the focus.",
+    response:
+      "{ ok: true, value: { id, projectId, workItemId, workItemTitle, entryId, minutes, startedAt, endsAt, phase: 'focus' | 'ended' | 'break', breakEndsAt } | null }"
+  },
+  {
+    method: 'POST',
+    path: '/focus',
+    description:
+      "Focus on a task of this project for a whole number of minutes from 5 to 180: starts the task's timer for Me (a timer already running stops now; timer.stopped is that entry) and the countdown. A focus already running ends first. The time is logged as an ordinary time entry.",
+    request: 'JSON body: { workItemId: string, minutes: number }',
+    response:
+      '{ ok: true, value: { focus: Focus, timer: { started: TimeEntry, stopped: TimeEntry | null } } }',
+    exampleBody: { workItemId: '<work item id>', minutes: 25 }
+  },
+  {
+    method: 'DELETE',
+    path: '/focus',
+    description:
+      "Stop the focus, whichever project it is in. While it counts down, or after it ended, the task's timer stops too (now, or at endsAt if that has passed); on a break, the break ends. Returns null.",
+    response: '{ ok: true, value: null }'
+  },
+  {
+    method: 'GET',
     path: '/work-items/:workItemId/recurrence',
     description:
       'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next.',
@@ -2605,6 +2631,8 @@ export class AutomationHttpServer {
    * pushes ON_PROJECT_STATE_CHANGE with field 'calendars'.
    */
   calendars: { service: OutsideCalendarService; notify(): void } | null = null
+  /** Focus (N3.5): global, like the timer; main sets it. Its own listener tells the window. */
+  focus: FocusService | null = null
   /** Contacts (N6.5) changed: pushes ON_PROJECT_STATE_CHANGE with field 'contacts'; main sets it. */
   contactsChanged: (() => void) | null = null
   /** Aborted by stop(), which ends every GET /events still waiting. */
@@ -3603,6 +3631,7 @@ export class AutomationHttpServer {
       if (resource === 'time-entries' || resource === 'timer') {
         return this.handleTime(req, res, project, parts, body)
       }
+      if (resource === 'focus') return this.handleFocus(req, res, project, parts, body)
       if (req.method === 'GET' && resource === 'work-items' && id && action === 'commits') {
         if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
         return respondJson(res, 200, {
@@ -4809,6 +4838,36 @@ export class AutomationHttpServer {
       this.recordMutation(project, route, 'automation-api remove GitHub link')
     } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     return respondJson(res, 200, { ok: true, value })
+  }
+
+  /**
+   * Focus (N3.5): the same `FocusService` as the app, so the timer, the tray
+   * and held notifications follow. A focus is global, like the timer, so
+   * `GET /focus` may name another project's task; starting one takes a task
+   * of this token's project.
+   */
+  private handleFocus(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    if (!this.focus) throw new Error('Focus unavailable')
+    if (parts.length > 3) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (req.method === 'GET') return respondJson(res, 200, { ok: true, value: this.focus.get() })
+    if (req.method === 'POST') {
+      if (typeof body.workItemId !== 'string') throw new Refusal('workItemId is required')
+      const value = this.focus.start(project.id, body.workItemId, body.minutes)
+      this.recordMutation(project, '/focus', 'automation-api focus start')
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (req.method === 'DELETE') {
+      const value = this.focus.stop()
+      this.recordMutation(project, '/focus', 'automation-api focus stop')
+      return respondJson(res, 200, { ok: true, value })
+    }
+    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
   }
 
   /**

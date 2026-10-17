@@ -1,4 +1,12 @@
-import type { DueReminderMode } from '@shared/nexus-api'
+import type { DueReminderMode, FocusSettings } from '@shared/nexus-api'
+import {
+  DEFAULT_FOCUS_SETTINGS,
+  FOCUS_BREAK_MAX_MINUTES,
+  FOCUS_BREAK_MIN_MINUTES,
+  FOCUS_MAX_MINUTES,
+  FOCUS_MIN_MINUTES
+} from '@shared/nexus-api'
+import { normalizeFocusSettings } from '@shared/focus'
 import { isClockTime, KEEP_REMINDING_MINUTES } from '@shared/reminder-settings'
 import { formatIsoDate, shiftIsoDate } from '@shared/dates'
 import { Select, Switch, TextField } from '../../../ui'
@@ -81,7 +89,59 @@ export function NotificationsSection() {
     <>
       <RemindersGroup />
       <DesktopGroup />
+      <FocusGroup />
     </>
+  )
+}
+
+/** Focus (N3.5): the two lengths offered, the break and the chime. */
+function FocusGroup() {
+  const { config, saveConfig } = useSettings()
+  const focus = normalizeFocusSettings(config.notifications.focus)
+  const save = (changes: Partial<FocusSettings>) =>
+    void saveConfig({ notifications: { focus: { ...focus, ...changes } } })
+  const setLength = (index: number, minutes: number) => {
+    const lengths = [...focus.lengths]
+    lengths[index] = minutes
+    save({ lengths })
+  }
+  return (
+    <SettingsGroup
+      title={t('settings:notificationsSection.focus')}
+      description={t('settings:notificationsSection.focusDescription')}
+    >
+      {[0, 1].map((index) => (
+        <CommittedNumberField
+          key={index}
+          label={t(
+            index === 0
+              ? 'settings:notificationsSection.focusFirstLength'
+              : 'settings:notificationsSection.focusSecondLength'
+          )}
+          hint={t('settings:notificationsSection.focusLengthHint')}
+          unit={t('settings:notificationsSection.minutesUnit')}
+          min={FOCUS_MIN_MINUTES}
+          max={FOCUS_MAX_MINUTES}
+          step={5}
+          value={focus.lengths[index] ?? DEFAULT_FOCUS_SETTINGS.lengths[index]}
+          onCommit={(minutes) => setLength(index, minutes)}
+        />
+      ))}
+      <CommittedNumberField
+        label={t('settings:notificationsSection.focusBreak')}
+        unit={t('settings:notificationsSection.minutesUnit')}
+        min={FOCUS_BREAK_MIN_MINUTES}
+        max={FOCUS_BREAK_MAX_MINUTES}
+        value={focus.breakMinutes}
+        onCommit={(breakMinutes) => save({ breakMinutes })}
+      />
+      <Switch
+        label={t('settings:notificationsSection.focusChime')}
+        hint={t('settings:notificationsSection.focusChimeHint')}
+        checked={focus.chime}
+        onChange={(event) => save({ chime: event.target.checked })}
+      />
+    </SettingsGroup>
   )
 }
 

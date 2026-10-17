@@ -34,7 +34,8 @@ import { captureDisplays, hideForSnip, openSnipOverlays, snipImageFromPng } from
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
-import { buildTrayMenu, PAUSE_REMINDERS_MS, type TrayAction } from './tray-menu'
+import { buildTrayMenu, PAUSE_REMINDERS_MS, trayTooltip, type TrayAction } from './tray-menu'
+import type { FocusState } from '@shared/nexus-api'
 import { formatTime } from '@shared/format'
 import { t } from '@shared/i18n'
 
@@ -59,6 +60,9 @@ export interface DesktopDependencies {
   /** The running timer's task title, or null (R2.3). */
   runningTimerTitle(): string | null
   stopTimer(): void
+  /** The focus, or null (N3.5). */
+  focus(): FocusState | null
+  stopFocus(): void
   /** Saves the page zoom as `ui.zoom` (P9.2). */
   saveZoom(level: number): void
   /** Snip to task (N4.2a): stores a snip in the Library and attaches it to the task. */
@@ -346,6 +350,23 @@ export class DesktopIntegration {
 
   private jumpListTimer = false
 
+  /** Refreshes the tray's tooltip each minute while a focus or its break counts down. */
+  private focusTick: ReturnType<typeof setInterval> | null = null
+
+  /** A focus started, ended or moved on (N3.5): the tray's tooltip and Stop focus. */
+  focusChanged(): void {
+    const focus = this.deps.focus()
+    const counting = focus !== null && focus.phase !== 'ended'
+    if (counting && !this.focusTick) {
+      this.focusTick = setInterval(() => this.refreshTray(), 15_000)
+      this.focusTick.unref?.()
+    } else if (!counting && this.focusTick) {
+      clearInterval(this.focusTick)
+      this.focusTick = null
+    }
+    this.refreshTray()
+  }
+
   /** Projects changed: the jump list's recent projects. */
   projectsChanged(): void {
     this.refreshJumpList()
@@ -476,7 +497,10 @@ export class DesktopIntegration {
     if (!this.tray) return
     const config = this.deps.getConfig()
     const ai = config.ai
+    const current = this.deps.focus()
+    const focus = current && current.phase !== 'ended' ? current : null
     const items = buildTrayMenu({
+      focus,
       unread: this.deps.unreadInboxCount(),
       aiOn: config.harness.enabled || isAiConfigured({ ...ai, hasApiKey: ai.apiKey !== '' }),
       remindersPausedUntil: this.deps.remindersPausedUntil(),
@@ -492,9 +516,13 @@ export class DesktopIntegration {
         )
       )
     )
-    const unread = this.deps.unreadInboxCount()
     this.tray.setToolTip(
-      unread > 0 ? t('desktop:desktop.trayTooltipUnread', { count: unread }) : BRAND.fullName
+      trayTooltip({
+        focus,
+        unread: this.deps.unreadInboxCount(),
+        now: Date.now(),
+        name: BRAND.fullName
+      })
     )
   }
 
@@ -515,6 +543,9 @@ export class DesktopIntegration {
       case 'stop-timer':
         this.deps.stopTimer()
         return
+      case 'stop-focus':
+        this.deps.stopFocus()
+        return
       case 'pause-reminders':
         this.deps.pauseReminders(Date.now() + PAUSE_REMINDERS_MS)
         this.refreshTray()
@@ -534,6 +565,8 @@ export class DesktopIntegration {
 
   /** On quit: let go of the key and the tray. */
   dispose(): void {
+    if (this.focusTick) clearInterval(this.focusTick)
+    this.focusTick = null
     this.snip.dispose()
     for (const id of ['quickAdd', 'snip'] as const) {
       const registered = this.registeredHotkeys[id]

@@ -16,11 +16,13 @@ import {
   Play,
   Sparkles,
   Square,
+  Target,
   Timer,
   Trash2,
   Undo2
 } from '../../ui/icons'
 import type { TimerApi } from '../../time/TimerProvider'
+import type { FocusApi } from '../../time/FocusProvider'
 import { t } from '@shared/i18n'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 
@@ -34,7 +36,8 @@ export function taskMenuItems(
   item: PlanningWorkItem,
   ws: PlanningWorkspace,
   features: { agents: boolean; ai: boolean },
-  timer?: TimerApi
+  timer?: TimerApi,
+  focus?: FocusApi
 ): MenuEntry[] {
   const deletionBlocker = ws.deletionBlocker(item)
   const current = ws.projectedStatus(item)
@@ -113,6 +116,17 @@ export function taskMenuItems(
                   : undefined,
                 onSelect: () => void timer.start(item.projectId, item.id)
               }
+        ]
+      : []),
+    // Focus (N3.5): a countdown on the same timer.
+    ...(focus && !item.archivedAt && !item.deletedAt
+      ? [
+          {
+            label: t('tasks:focus.focusMenu'),
+            icon: Target,
+            onSelect: () =>
+              focus.ask({ projectId: item.projectId, workItemId: item.id, title: item.title })
+          }
         ]
       : []),
     ...(features.ai
