@@ -10,6 +10,7 @@ import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
 import { taskAccessibleName, useTaskId, useTaskIdMenuItems } from './task-id'
+import { useStickyTaskMenuItems } from '../../shell/sticky-task'
 import { taskIdLabel } from '@shared/task-key'
 import {
   Badge,
@@ -156,9 +157,12 @@ export function PlanningCard({
   // The task's ID (N9.8a): on the card, in its name, and Copy ID in its menus.
   const taskId = useTaskId(item)
   const taskIdItems = useTaskIdMenuItems(item)
+  // Pin to desktop (N5.8b).
+  const stickyItems = useStickyTaskMenuItems(item)
   const menuItems = () => [
     ...taskMenuItems(item, ws, features, timer, focusApi),
     ...taskIdItems(),
+    ...stickyItems(),
     ...pinEntries(pins, {
       kind: 'task',
       targetId: item.id,

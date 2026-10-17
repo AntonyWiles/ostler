@@ -164,7 +164,9 @@ export {
   /** Copy ID (N9.8a). */
   Hash,
   /** Open in new window (N5.8a). */
-  AppWindow
+  AppWindow,
+  /** Pin to desktop (N5.8b). */
+  StickyNote
 } from 'lucide-react'
 /** The task type icons (N2.7a) not used elsewhere; see task-type-icons.ts. */
 export { Calendar, Flame, Lock, PenTool, Phone, Shield, Terminal, TestTube } from 'lucide-react'

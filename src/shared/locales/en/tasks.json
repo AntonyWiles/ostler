@@ -2366,5 +2366,29 @@
     "byLine": "{{author}} · {{date}}",
     "byLine_comment": "Who made a commit and when, such as “Ana · 3 days ago”.",
     "copyHashOf": "Copy hash {{hash}}"
+  },
+  "sticky": {
+    "pin": "Pin to desktop",
+    "pinHint": "Keep this task in a small window on top of the others",
+    "fullTitle": "Five tasks are pinned",
+    "fullBody": "Unpin the oldest, {{oldest}}, and pin this one?",
+    "fullBodyUnknown": "Unpin the oldest and pin this one?",
+    "unpinOldest": "Unpin it and pin this one",
+    "couldNotPin": "Couldn't pin the task",
+    "unpin": "Unpin",
+    "openTask": "Open {{title}} in {{brand}}",
+    "noDue": "No due date",
+    "loading": "Loading the task",
+    "checklist": "Checklist",
+    "focusLeft_one": "Focus: {{count}} min left",
+    "focusLeft_other": "Focus: {{count}} min left",
+    "done": "Done",
+    "markedDone": "Marked {{title}} done",
+    "couldNotChange": "Couldn't change the task",
+    "isDone": "This task is done.",
+    "isArchived": "This task was archived.",
+    "isDeleted": "This task is in the recycle bin.",
+    "isMissing": "This task is not in {{brand}} any more.",
+    "projectRemoved": "This task's project was removed from {{brand}}."
   }
 }

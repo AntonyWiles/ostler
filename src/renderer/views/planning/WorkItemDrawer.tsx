@@ -60,6 +60,7 @@ import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
 import { AssigneeField } from './AssigneeField'
 import { useTaskId, useTaskIdMenuItems } from './task-id'
+import { useStickyTaskMenuItems } from '../../shell/sticky-task'
 import { taskIdLabel } from '@shared/task-key'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
@@ -284,6 +285,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
   const [savingTemplate, setSavingTemplate] = useState(false)
   const pins = usePins()
   const taskIdItems = useTaskIdMenuItems(item)
+  const stickyItems = useStickyTaskMenuItems(item)
   return (
     <>
       <Menu
@@ -380,6 +382,8 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
           },
           // Copy ID and Copy branch name (N9.8a), as on the card.
           ...taskIdItems(),
+          // Pin to desktop (N5.8b): the task in a small window on top.
+          ...stickyItems(),
           // Pins (N5.2a).
           ...(!item.deletedAt
             ? pinEntries(pins, {
