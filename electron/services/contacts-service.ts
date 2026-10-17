@@ -301,7 +301,7 @@ export class ContactsService {
       .prepare(
         'INSERT INTO task_contacts (id, project_id, work_item_id, contact_id, role, created_at) VALUES (?, ?, ?, ?, ?, ?)'
       )
-      .run(id, item.projectId, item.id, contactId, role, now)
+      .run(id, item.projectId, item.id, contactId, role, this.nextLinkTime(now))
     this.deps.changed(item.projectId)
     return this.forTask(item.id).find((entry) => entry.id === id)!
   }
@@ -406,13 +406,28 @@ export class ContactsService {
     const insert = this.db.prepare(
       'INSERT OR IGNORE INTO task_contacts (id, project_id, work_item_id, contact_id, role, created_at) VALUES (?, ?, ?, ?, ?, ?)'
     )
-    const now = Date.now()
+    const now = this.nextLinkTime(Date.now())
     links.forEach((link, index) =>
       insert.run(uuidv4(), projectId, link.workItemId, link.contactId, link.role, now + index)
     )
   }
 
   // ─── Inside ───────────────────────────────────────────────────────────────
+
+  /**
+   * The time a new link is stored with: `now`, or just after the newest link
+   * when that is not later. Every listing orders links by this time, so two
+   * links named in the same millisecond must not tie (the id that would break
+   * the tie is random).
+   */
+  private nextLinkTime(now: number): number {
+    const latest = (
+      this.db.prepare('SELECT MAX(created_at) AS latest FROM task_contacts').get() as {
+        latest: number | null
+      }
+    ).latest
+    return latest === null ? now : Math.max(now, latest + 1)
+  }
 
   private require(contactId: unknown): Contact {
     if (typeof contactId !== 'string' || !contactId)
