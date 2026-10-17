@@ -3,6 +3,7 @@ import { Card, StatusBadge, relativeDateText } from '../../../ui'
 import { CircleCheck, Icon } from '../../../ui/icons'
 import { shortDate } from './report-format'
 import { t } from '@shared/i18n'
+import { dependencyConflictWords } from '../dependency-link-words'
 import { formatList } from '@shared/format'
 
 const DAY = 86_400_000
@@ -60,11 +61,13 @@ export function AtRiskList({
         key: `conflict:${conflict.task.id}:${conflict.dependency.id}`,
         task: conflict.task,
         title: conflict.task.title,
-        hint: t('views:atRiskList.startsBeforeDue', {
-          shortDate: shortDate(conflict.start),
-          dependencyTitle: conflict.dependency.title,
-          shortDate2: shortDate(conflict.dependencyDue)
-        }),
+        hint:
+          dependencyConflictWords(conflict.dependency.title, conflict) ??
+          t('views:atRiskList.startsBeforeDue', {
+            shortDate: shortDate(conflict.start),
+            dependencyTitle: conflict.dependency.title,
+            shortDate2: shortDate(conflict.dependencyDue)
+          }),
         onOpen: () => onOpenTask(conflict.task.id)
       }))
     },

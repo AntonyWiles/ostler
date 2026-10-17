@@ -1,5 +1,10 @@
 import type { KeyboardEvent, ReactNode } from 'react'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  PlanningDependencyLink,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
+} from '@shared/nexus-api'
+import { dependencyConflictWords } from '../dependency-link-words'
 import { formatIsoDate, parseIsoDate } from '@shared/dates'
 import {
   editTaskDates,
@@ -88,9 +93,18 @@ export function timelineEntryBars(
   return map
 }
 
-/** What a conflict says, in words: the tooltip, the bar's name and the table. */
-export function conflictText(dependencyTitle: string): string {
-  return t('views:timelineView.startsBeforeDue', { dependencyTitle })
+/**
+ * What a conflict says, in words: the tooltip, the bar's name and the table.
+ * A link with a type or lag (N7.2a) says what it asks for instead.
+ */
+export function conflictText(
+  dependencyTitle: string,
+  link?: Partial<Pick<PlanningDependencyLink, 'type' | 'lagDays'>>
+): string {
+  return (
+    dependencyConflictWords(dependencyTitle, link) ??
+    t('views:timelineView.startsBeforeDue', { dependencyTitle })
+  )
 }
 
 /** A milestone's name and date, for its diamond. */

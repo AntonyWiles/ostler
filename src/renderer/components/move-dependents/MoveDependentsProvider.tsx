@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { formatIsoDateShort } from '@shared/dates'
 import {
   moveDays,
+  startMoveDays,
   type DependentMovePlan,
   type TaskDateMove
 } from '@shared/planning/move-dependents'
@@ -59,7 +60,8 @@ export function MoveDependentsProvider({ children }: { children: ReactNode }) {
 
   const offer = useCallback(
     async (moves: readonly TaskDateMove[], onChanged?: () => void) => {
-      const later = moves.filter((move) => moveDays(move) > 0)
+      // A first day moving later can push a start-to-start link (N7.2a).
+      const later = moves.filter((move) => moveDays(move) > 0 || startMoveDays(move) > 0)
       if (later.length === 0) return
       const result = await window.nexusAPI.previewMoveDependents(later)
       if (!result.ok || result.value.entries.length === 0) return

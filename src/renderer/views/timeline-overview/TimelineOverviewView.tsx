@@ -232,7 +232,10 @@ export function TimelineOverviewView() {
     for (const conflict of dependencyConflicts(ws.workItems))
       conflicts.set(conflict.taskId, [
         ...(conflicts.get(conflict.taskId) ?? []),
-        conflictText(titles.get(conflict.dependencyId) ?? t('views:timelineView.dependency'))
+        conflictText(
+          titles.get(conflict.dependencyId) ?? t('views:timelineView.dependency'),
+          conflict
+        )
       ])
   }
 

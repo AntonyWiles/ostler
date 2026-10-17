@@ -37,6 +37,7 @@ export function drawerFieldName(
     case 'acceptanceCriteria':
       return t('tasks:workItemDrawer.checklist')
     case 'dependencyIds':
+    case 'dependencyLinks':
       return t('tasks:workItemDrawer.dependencies')
     case 'autoQueue':
       return t('agents:taskAgentRunSection.autoContinue')

@@ -8,8 +8,10 @@ import type {
   PlanningFieldValues,
   PlanningPriority,
   PlanningWorkItem,
-  PlanningWorkItemStatus
+  PlanningWorkItemStatus,
+  PlanningDependencyLink
 } from '@shared/nexus-api'
+import { dependencyLinksOf } from '@shared/planning/dependency-links'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
@@ -61,6 +63,7 @@ export function useWorkItemDrawer(
   /** The checklist, one row per entry. Blank rows are dropped when saved. */
   const [criteriaValue, setCriteriaValue] = useState<string[]>([])
   const [dependencyIdsValue, setDependencyIdsValue] = useState<string[]>([])
+  const [dependencyLinksValue, setDependencyLinksValue] = useState<PlanningDependencyLink[]>([])
   const [autoQueueValue, setAutoQueueValue] = useState(false)
   const [phaseNumberValue, setPhaseNumberValue] = useState<number | null>(null)
   const [phaseNameValue, setPhaseNameValue] = useState('')
@@ -140,6 +143,9 @@ export function useWorkItemDrawer(
       case 'dependencyIds':
         setDependencyIdsValue(value as string[])
         return
+      case 'dependencyLinks':
+        setDependencyLinksValue(value as PlanningDependencyLink[])
+        return
       case 'autoQueue':
         setAutoQueueValue(value as boolean)
         return
@@ -187,6 +193,7 @@ export function useWorkItemDrawer(
     setLabelsValue(item.labels)
     setCriteriaValue(item.acceptanceCriteria)
     setDependencyIdsValue(item.dependencyIds)
+    setDependencyLinksValue(dependencyLinksOf(item))
     setAutoQueueValue(item.autoQueue)
     setPhaseNumberValue(item.subtaskPhaseNumber)
     setPhaseNameValue(item.subtaskPhaseName)
@@ -432,7 +439,24 @@ export function useWorkItemDrawer(
   }
   const setEditDependencyIds = (value: string[]) => {
     setDependencyIdsValue(value)
+    // A kept link keeps its type and lag; a new one is finish to start, 0 days.
+    setDependencyLinksValue((links) =>
+      dependencyLinksOf({ dependencyIds: value, dependencyLinks: links })
+    )
     saves.change('dependencyIds', value, 'now')
+  }
+  /** One waits-on link's type or lag (N7.2a). `typed` is true for the lag as it is typed. */
+  const setEditDependencyLink = (
+    id: string,
+    change: Partial<Pick<PlanningDependencyLink, 'type' | 'lagDays'>>,
+    typed = false
+  ) => {
+    const links = dependencyLinksOf({
+      dependencyIds: dependencyIdsValue,
+      dependencyLinks: dependencyLinksValue
+    }).map((link) => (link.id === id ? { ...link, ...change } : link))
+    setDependencyLinksValue(links)
+    saves.change('dependencyLinks', links, typed ? 'pause' : 'now')
   }
   const setEditAutoQueue = (value: boolean) => {
     setAutoQueueValue(value)
@@ -501,6 +525,11 @@ export function useWorkItemDrawer(
     setEditCriteria,
     editDependencyIds: dependencyIdsValue,
     setEditDependencyIds,
+    editDependencyLinks: dependencyLinksOf({
+      dependencyIds: dependencyIdsValue,
+      dependencyLinks: dependencyLinksValue
+    }),
+    setEditDependencyLink,
     editAutoQueue: autoQueueValue,
     setEditAutoQueue,
     editSubtaskPhaseNumber: phaseNumberValue,

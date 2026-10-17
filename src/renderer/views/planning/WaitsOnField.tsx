@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { PlanningWorkItemStatus } from '@shared/nexus-api'
 import { Combobox, IconButton, StatusBadge, type ComboboxOption } from '../../ui'
 import { X } from '../../ui/icons'
@@ -15,6 +16,8 @@ export interface WaitsOnChoice {
   onOpen?: () => void
   /** A task that no longer exists: shown plainly, and only removable. */
   missing?: boolean
+  /** Shown under the row: the drawer's link in words and its editor (N7.2a). */
+  detail?: ReactNode
 }
 
 /**
@@ -50,7 +53,14 @@ export function WaitsOnField({
       {chosen.length > 0 && (
         <ul className="task-dependencies__list" aria-label={t('tasks:taskDependencies.waits')}>
           {chosen.map((choice) => (
-            <li key={choice.id} className="task-dependencies__row">
+            <li
+              key={choice.id}
+              className={
+                choice.detail
+                  ? 'task-dependencies__row task-dependencies__row--detailed'
+                  : 'task-dependencies__row'
+              }
+            >
               {choice.status && !choice.missing && <StatusBadge status={choice.status} iconOnly />}
               {choice.missing ? (
                 <span className="task-dependencies__missing">{choice.title}</span>
@@ -72,6 +82,7 @@ export function WaitsOnField({
                 label={t('tasks:taskDependencies.removeDependencies', { title: choice.title })}
                 onClick={() => onRemove(choice.id)}
               />
+              {choice.detail && <div className="task-dependencies__detail">{choice.detail}</div>}
             </li>
           ))}
         </ul>

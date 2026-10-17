@@ -196,7 +196,10 @@ export function TimelineView({
   }, [ws.workItems])
   const conflictWords = (item: PlanningWorkItem): string[] =>
     (conflicts.get(item.id) ?? []).map((conflict) =>
-      conflictText(byId.get(conflict.dependencyId)?.title ?? t('views:timelineView.dependency'))
+      conflictText(
+        byId.get(conflict.dependencyId)?.title ?? t('views:timelineView.dependency'),
+        conflict
+      )
     )
 
   // Show critical path (N7.3): judged on every task, like conflicts, and
@@ -235,7 +238,7 @@ export function TimelineView({
       return row.item.dependencyIds
         .filter((dependencyId) => shown.has(dependencyId) && dependencyId !== row.item.id)
         .map((dependencyId) => {
-          const conflict = mine.some((candidate) => candidate.dependencyId === dependencyId)
+          const conflict = mine.find((candidate) => candidate.dependencyId === dependencyId)
           const dependency = byId.get(dependencyId)!
           return {
             id: `${dependencyId}->${row.item.id}`,
@@ -246,7 +249,7 @@ export function TimelineView({
               slackById.get(dependencyId)?.critical === true &&
               slackById.get(row.item.id)?.critical === true,
             title: conflict
-              ? `${row.item.title}: ${conflictText(dependency.title)}`
+              ? `${row.item.title}: ${conflictText(dependency.title, conflict)}`
               : t('views:timelineView.depends', {
                   itemTitle: row.item.title,
                   dependencyTitle: dependency.title

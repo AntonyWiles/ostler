@@ -10,6 +10,7 @@ import {
   type ReschedulePlan
 } from '@shared/planning/reschedule'
 import { t } from '@shared/i18n'
+import { dependencyConflictWords } from '../../views/planning/dependency-link-words'
 import { useNexus } from '../../context/NexusContext'
 import { useToday } from '../../hooks/useToday'
 import {
@@ -269,10 +270,11 @@ function RescheduleDialogBody({
                             className="reschedule__note reschedule__note--warning"
                           >
                             {warning.taskId === entry.id
-                              ? t('views:reschedule.waitsOn', {
+                              ? (dependencyConflictWords(warning.dependencyTitle, warning) ??
+                                t('views:reschedule.waitsOn', {
                                   dependency: warning.dependencyTitle,
                                   date: formatIsoDateShort(warning.dependencyDue)
-                                })
+                                }))
                               : t('views:reschedule.waitedOnBy', { task: warning.taskTitle })}
                           </span>
                         ))}

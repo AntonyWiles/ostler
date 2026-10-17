@@ -8,6 +8,7 @@ import type {
   UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
 import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
+import { dependencyLinksOf } from '@shared/planning/dependency-links'
 
 /** How long typing must pause before its text is saved (D30: about a second). */
 export const TYPING_PAUSE_MS = 1000
@@ -34,6 +35,8 @@ export type DrawerField =
   | 'labels'
   | 'acceptanceCriteria'
   | 'dependencyIds'
+  /** The waits-on links' types and lags (N7.2a); adding or removing one is `dependencyIds`. */
+  | 'dependencyLinks'
   | 'autoQueue'
   | 'subtaskPhase'
   /** A custom field's value (R2.2): `custom:<field id>`. */
@@ -73,6 +76,7 @@ export const DRAWER_FIELDS: readonly DrawerField[] = [
   'labels',
   'acceptanceCriteria',
   'dependencyIds',
+  'dependencyLinks',
   'autoQueue',
   'subtaskPhase'
 ]
@@ -193,6 +197,8 @@ export function savedValueOf(
       return item.acceptanceCriteria
     case 'dependencyIds':
       return item.dependencyIds
+    case 'dependencyLinks':
+      return dependencyLinksOf(item)
     default:
       return item[field as keyof PlanningWorkItem]
   }
