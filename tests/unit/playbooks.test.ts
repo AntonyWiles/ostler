@@ -134,10 +134,22 @@ describe('the agent part in the template validator', () => {
       )
     ).resolves.toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' })
     await expect(
-      checkTemplateBodyAgent(config, null, { title: 'x' }, effortSupport)
+      checkTemplateBodyAgent(
+        () => {
+          throw new Error('an ordinary template never reads the settings')
+        },
+        null,
+        { title: 'x' },
+        effortSupport
+      )
     ).resolves.toBeUndefined()
     await expect(
-      checkTemplateBodyAgent(config, null, { title: 'x', agent: { model: 'gpt-5' } }, effortSupport)
+      checkTemplateBodyAgent(
+        () => config,
+        null,
+        { title: 'x', agent: { model: 'gpt-5' } },
+        effortSupport
+      )
     ).rejects.toThrow(/not a model Settings offers/)
   })
 })

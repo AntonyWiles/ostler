@@ -55,9 +55,13 @@ export async function validatePlaybookAgent(
   return agent
 }
 
-/** The same check for a template body from any surface, when it holds an agent part. */
+/**
+ * The same check for a template body from any surface, when it holds an
+ * agent part. The settings are read only then, so an ordinary template never
+ * needs them.
+ */
 export async function checkTemplateBodyAgent(
-  config: NexusConfig,
+  config: () => NexusConfig,
   project: Pick<WatchedProject, 'autoDispatch'> | null,
   body: unknown,
   effortSupport?: EffortSupportCheck
@@ -65,7 +69,7 @@ export async function checkTemplateBodyAgent(
   if (!body || typeof body !== 'object' || Array.isArray(body)) return
   const agent = (body as Record<string, unknown>).agent
   if (agent === undefined || agent === null) return
-  await validatePlaybookAgent(config, project, agent, effortSupport)
+  await validatePlaybookAgent(config(), project, agent, effortSupport)
 }
 
 export interface PlaybookRunDeps {

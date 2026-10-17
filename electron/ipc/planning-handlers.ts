@@ -355,7 +355,7 @@ export function registerPlanningHandlers({
         const scope =
           updates.projectId === undefined ? templates.get(templateId).projectId : updates.projectId
         await checkTemplateBodyAgent(
-          configStore.get(),
+          () => configStore.get(),
           typeof scope === 'string' ? scopeProject(scope) : null,
           updates.body
         )

@@ -4500,7 +4500,7 @@ export class AutomationHttpServer {
       // "every" is null, so a left-out scope (undefined) alone means this project.
       const scoped = scopeOf(body.scope)
       const projectId = scoped === undefined ? project.id : scoped
-      await checkTemplateBodyAgent(this.requireConfig(), agentScope(projectId), body.body)
+      await checkTemplateBodyAgent(() => this.requireConfig(), agentScope(projectId), body.body)
       return templates.save({
         name: body.name as string,
         projectId,
@@ -4537,7 +4537,11 @@ export class AutomationHttpServer {
     if (method === 'PATCH') {
       const projectId = body.scope !== undefined ? scopeOf(body.scope) : current.projectId
       if (body.body !== undefined)
-        await checkTemplateBodyAgent(this.requireConfig(), agentScope(projectId ?? null), body.body)
+        await checkTemplateBodyAgent(
+          () => this.requireConfig(),
+          agentScope(projectId ?? null),
+          body.body
+        )
       return templates.update(id, {
         ...(body.name !== undefined ? { name: body.name as string } : {}),
         ...(body.scope !== undefined ? { projectId: scopeOf(body.scope) } : {}),
