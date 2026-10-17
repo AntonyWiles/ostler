@@ -1371,6 +1371,51 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
+    path: '/baselines',
+    description:
+      "List this project's baselines (N7.4), newest first: named, dated snapshots of every live task's and milestone's dates, at most 10 per project. A baseline is { id, projectId, name (1 to 80 characters), savedAt (epoch ms), taskCount, milestoneCount }. A baseline is history: nothing later changes it, moving a task never changes it, and deleting a task or milestone keeps its entry.",
+    response: '{ ok: true, value: Baseline[] }'
+  },
+  {
+    method: 'POST',
+    path: '/baselines',
+    description:
+      "Save a baseline, as the Timeline's Save a baseline does: in one transaction, every task's start and due date and every milestone's target date, archived and binned items left out. With 10 already, the save is HTTP 400 unless replaceId names the baseline to delete to make room.",
+    request: 'JSON body: { name: string, replaceId?: string }',
+    response: '{ ok: true, value: Baseline }',
+    exampleBody: { name: 'Plan agreed 3 October' }
+  },
+  {
+    method: 'GET',
+    path: '/baselines/:baselineId',
+    description:
+      "A baseline with its entries: [{ kind: 'task' | 'milestone', itemId, start (YYYY-MM-DD or null; always null for a milestone), due (the due or target date, or null) }], the dates as they were when it was saved.",
+    response: '{ ok: true, value: Baseline & { entries: BaselineEntry[] } }'
+  },
+  {
+    method: 'PATCH',
+    path: '/baselines/:baselineId',
+    description: 'Rename a baseline. Its dates never change.',
+    request: 'JSON body: { name: string }',
+    response: '{ ok: true, value: Baseline }',
+    exampleBody: { name: 'Plan agreed with the client' }
+  },
+  {
+    method: 'DELETE',
+    path: '/baselines/:baselineId',
+    description: "Delete a baseline and its entries. The app's Undo can bring it back.",
+    response: '{ ok: true, value: Baseline & { entries: BaselineEntry[] } } (what was deleted)'
+  },
+  {
+    method: 'GET',
+    path: '/baselines/:baselineId/compare',
+    description:
+      "How today's live plan compares with a baseline, by the same rule the Timeline and milestone cards use. changes: [{ kind, itemId, baseline: { start, due }, current: { start, due }, startDays, dueDays }] for items in both, in calendar days, positive later, null when either side has no such date; added: items new since the baseline; gone: items in the baseline no longer in the plan (deleted, archived or binned); summary: { later, earlier, unchanged, added }, counting tasks only (a task moved by its due date, or its start when either side has no due date).",
+    response:
+      '{ ok: true, value: { baselineId, name, savedAt, changes: BaselineItemChange[], added: { kind, itemId }[], gone: { kind, itemId }[], summary: { later, earlier, unchanged, added } } }'
+  },
+  {
+    method: 'GET',
     path: '/billing-settings',
     description:
       "Read this project's billing settings (N6.4): hourlyRate in whole minor units of the project's currency per hour (see GET /budget), or null for no rate, and newTimeBillable, whether new time entries (timer or by hand) start billable.",
@@ -3798,6 +3843,9 @@ export class AutomationHttpServer {
       if (resource === 'shopping') {
         return this.handleShopping(req, res, project, parts, body)
       }
+      if (resource === 'baselines') {
+        return this.handleBaselines(req, res, project, parts, body)
+      }
       if (
         resource === 'billing-settings' ||
         resource === 'time-report' ||
@@ -4866,6 +4914,35 @@ export class AutomationHttpServer {
     else if (req.method === 'DELETE' && id) value = shopping.delete(project.id, id)
     else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} shopping item`)
+    this.onPlanningChange?.(project)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** Baselines (N7.4), through the app's own service. */
+  private handleBaselines(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const baselines = this.planning!.baselines
+    const [, , , id, action] = parts
+    if (parts.length > 5 || (action && action !== 'compare'))
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (req.method === 'GET') {
+      if (!id) return respondJson(res, 200, { ok: true, value: baselines.list(project.id) })
+      const value =
+        action === 'compare' ? baselines.compare(project.id, id) : baselines.get(project.id, id)
+      return respondJson(res, 200, { ok: true, value })
+    }
+    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    let value: unknown
+    if (req.method === 'POST' && !id) value = baselines.create(project.id, body)
+    else if (req.method === 'PATCH' && id) value = baselines.rename(project.id, id, body).after
+    else if (req.method === 'DELETE' && id) value = baselines.delete(project.id, id)
+    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} baseline`)
     this.onPlanningChange?.(project)
     return respondJson(res, 200, { ok: true, value })
   }

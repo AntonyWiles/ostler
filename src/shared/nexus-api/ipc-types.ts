@@ -335,6 +335,12 @@ import type {
 import type { StatusUpdate, StatusUpdateDraft, StatusUpdateInput } from '../status-updates'
 import type { Cost, CostInput, CostQuery, MoneySummary, ProjectBudget } from '../money'
 import type { ShoppingBuyInput, ShoppingInput, ShoppingItem } from '../shopping'
+import type {
+  Baseline,
+  BaselineComparison,
+  BaselineCreateInput,
+  BaselineWithEntries
+} from '../planning/baselines'
 import type { Billing, BillingSettings, TimeReport, UnmarkedBilling } from '../time/billing'
 import type { GoalCheckIn, GoalCheckInInput, GoalGlance } from '../goal-measures'
 import type {
@@ -778,6 +784,13 @@ export const IPC_CHANNELS = {
   BUY_SHOPPING_ITEM: 'nexus:buy-shopping-item',
   UNBUY_SHOPPING_ITEM: 'nexus:unbuy-shopping-item',
   REBUY_SHOPPING_ITEM: 'nexus:rebuy-shopping-item',
+  LIST_BASELINES: 'nexus:list-baselines',
+  GET_BASELINE: 'nexus:get-baseline',
+  CREATE_BASELINE: 'nexus:create-baseline',
+  RENAME_BASELINE: 'nexus:rename-baseline',
+  DELETE_BASELINE: 'nexus:delete-baseline',
+  RESTORE_BASELINE: 'nexus:restore-baseline',
+  COMPARE_BASELINE: 'nexus:compare-baseline',
   GET_BILLING_SETTINGS: 'nexus:get-billing-settings',
   SET_BILLING_SETTINGS: 'nexus:set-billing-settings',
   GET_TIME_REPORT: 'nexus:get-time-report',
@@ -2098,6 +2111,22 @@ export interface NexusAPI {
     itemId: string
   ): Promise<Result<{ item: ShoppingItem; cost: Cost }>>
   rebuyShoppingItem(projectId: string, itemId: string, cost: Cost): Promise<Result<ShoppingItem>>
+  /** The project's baselines (N7.4), newest first, without their entries. */
+  listBaselines(projectId: string): Promise<Result<Baseline[]>>
+  /** A baseline with every task's and milestone's dates as they were. */
+  getBaseline(projectId: string, baselineId: string): Promise<Result<BaselineWithEntries>>
+  /** Saves a baseline of the live plan's dates; at ten, `replaceId` names the one to delete. */
+  createBaseline(projectId: string, input: BaselineCreateInput): Promise<Result<Baseline>>
+  renameBaseline(
+    projectId: string,
+    baselineId: string,
+    name: string
+  ): Promise<Result<{ before: Baseline; after: Baseline }>>
+  /** Deletes a baseline; `restoreBaseline` with what it returns brings it back. */
+  deleteBaseline(projectId: string, baselineId: string): Promise<Result<BaselineWithEntries>>
+  restoreBaseline(projectId: string, baseline: BaselineWithEntries): Promise<Result<Baseline>>
+  /** How the live plan compares with a baseline (`compareBaseline`). */
+  compareBaseline(projectId: string, baselineId: string): Promise<Result<BaselineComparison>>
   /** A project's hourly rate and "New time is billable" (N6.4). */
   getBillingSettings(projectId: string): Promise<Result<BillingSettings>>
   /** Sets the rate (minor units per hour, null for none) and the default; a field left out keeps its value. */

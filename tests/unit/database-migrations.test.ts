@@ -38,6 +38,8 @@ const EXPECTED_TABLES = [
   'personal_goal_links',
   'personal_goals',
   'pins',
+  'planning_baseline_entries',
+  'planning_baselines',
   'planning_blockers',
   'planning_checklist_checks',
   'planning_checklist_details',
@@ -1263,6 +1265,56 @@ describe('migrateNexusDatabase', () => {
       update.run('finish-to-finish', 365)
       expect(() => update.run('start-to-finish', 0)).toThrow()
       expect(() => update.run('finish-to-start', 366)).toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds baselines whose entries outlive their tasks (N7.4)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 52))
+    const before = new Database(dbPath)
+    before
+      .prepare(
+        "INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at) VALUES ('t1', 'p1', 'Plaster', 'ready', 'medium', 'human', 1, 1)"
+      )
+      .run()
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(52)
+    const db = new Database(dbPath)
+    try {
+      db.pragma('foreign_keys = ON')
+      db.prepare(
+        "INSERT INTO planning_baselines (id, project_id, name, saved_at) VALUES ('b1', 'p1', 'Plan agreed', 5)"
+      ).run()
+      db.prepare(
+        "INSERT INTO planning_baseline_entries (baseline_id, project_id, kind, item_id, start_date, due_date) VALUES ('b1', 'p1', 'task', 't1', '2026-10-01', '2026-10-05')"
+      ).run()
+      expect(() =>
+        db
+          .prepare(
+            "INSERT INTO planning_baselines (id, project_id, name, saved_at) VALUES ('b2', 'p1', ?, 5)"
+          )
+          .run('x'.repeat(81))
+      ).toThrow()
+      expect(() =>
+        db
+          .prepare(
+            "INSERT INTO planning_baseline_entries (baseline_id, project_id, kind, item_id) VALUES ('b1', 'p1', 'goal', 'g1')"
+          )
+          .run()
+      ).toThrow()
+      // Deleting the task keeps its entry; deleting the baseline takes its entries.
+      db.prepare("DELETE FROM planning_work_items WHERE id = 't1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_baseline_entries').get()).toEqual({
+        n: 1
+      })
+      db.prepare("DELETE FROM planning_baselines WHERE id = 'b1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM planning_baseline_entries').get()).toEqual({
+        n: 0
+      })
     } finally {
       db.close()
     }
