@@ -3,7 +3,6 @@ import {
   globalShortcut,
   Menu,
   nativeTheme,
-  Notification,
   screen,
   Tray,
   type BrowserWindow,
@@ -29,6 +28,7 @@ import { appLog } from '../logging'
 import { resolvedTheme } from '../appearance'
 import { USER_DATA_ARGUMENT } from '../data-dir'
 import { focusWindow } from '../window'
+import { offScreen, showDesktopNotification } from '../off-screen'
 import { SnipController } from './snip'
 import { captureDisplays, hideForSnip, openSnipOverlays, snipImageFromPng } from './snip-electron'
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
@@ -240,6 +240,8 @@ export class DesktopIntegration {
   popupMenu(x: number, y: number): void {
     const win = this.window
     if (!win || win.isDestroyed()) return
+    // Windows keeps a menu on a display, so one from an off-screen window would show.
+    if (offScreen) return
     Menu.getApplicationMenu()?.popup({ window: win, x: Math.round(x), y: Math.round(y) })
   }
 
@@ -322,6 +324,8 @@ export class DesktopIntegration {
   /** An agent asked a question: the taskbar button flashes until the window is focused. */
   agentQuestionArrived(): void {
     const win = this.window
+    // An off-screen window is never focused: it would flash for every question.
+    if (offScreen) return
     if (win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true)
   }
 
@@ -441,6 +445,13 @@ export class DesktopIntegration {
     if (registered) globalShortcut.unregister(registered)
     this.registeredHotkeys[id] = null
     if (!accelerator) return
+    // A system-wide key is the person's: off screen it stays with their own Nexus.
+    if (offScreen) {
+      appLog.info(
+        `Off screen: did not register the ${id === 'quickAdd' ? 'Quick add' : 'Snip to task'} key ${accelerator}`
+      )
+      return
+    }
     const ok = globalShortcut.register(accelerator, () =>
       id === 'quickAdd' ? this.openQuickAdd() : this.startSnip()
     )
@@ -451,18 +462,16 @@ export class DesktopIntegration {
     appLog.warn(
       `Could not register the ${id === 'quickAdd' ? 'Quick add' : 'Snip to task'} key ${accelerator}`
     )
-    if (Notification.isSupported()) {
-      new Notification({
-        title: t('desktop:desktop.keyInUse', { accelerator }),
-        body: t(
-          id === 'quickAdd'
-            ? 'desktop:desktop.anotherAppAlreadyUses'
-            : 'desktop:desktop.anotherAppAlreadyUsesSnip',
-          { accelerator }
-        ),
-        icon: appIconPath()
-      }).show()
-    }
+    showDesktopNotification({
+      title: t('desktop:desktop.keyInUse', { accelerator }),
+      body: t(
+        id === 'quickAdd'
+          ? 'desktop:desktop.anotherAppAlreadyUses'
+          : 'desktop:desktop.anotherAppAlreadyUsesSnip',
+        { accelerator }
+      ),
+      icon: appIconPath()
+    })
   }
 
   private openQuickAdd(): void {
@@ -482,6 +491,8 @@ export class DesktopIntegration {
 
   private createTray(): void {
     if (this.tray) return
+    // Off screen there is no tray icon, so no tooltip or menu of it shows either.
+    if (offScreen) return
     this.tray = new Tray(appIconPath())
     this.tray.setToolTip(BRAND.fullName)
     this.tray.on('click', () => this.showWindow())

@@ -1,4 +1,4 @@
-import { Notification, BrowserWindow } from 'electron'
+import type { Notification, BrowserWindow } from 'electron'
 import type {
   NavigateRequest,
   NexusNotification,
@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { inQuietHours } from '@shared/reminder-settings'
 import { sendToWindow } from './send-to-window'
+import { showDesktopNotification } from '../app/off-screen'
 
 /** Reminders and Inbox items are each worth seeing; the rest are rate-limited. */
 const UNLIMITED: readonly NotificationType[] = [
@@ -75,33 +76,30 @@ export class NotificationService {
     // Update rate limit map
     this.lastNotificationTime.set(type, Date.now())
 
-    // Create system notification
-    if (Notification.isSupported()) {
-      const opens = notificationTarget(target, projectId)
-      const notification = new Notification({
-        title,
-        body,
-        ...(this.shell?.icon ? { icon: this.shell.icon } : {})
-      })
-      this.clickable.add(notification)
-      if (this.clickable.size > CLICKABLE_HELD) {
-        this.clickable.delete(this.clickable.values().next().value as Notification)
-      }
-      const release = () => this.clickable.delete(notification)
-      notification.on('failed', release)
-      notification.on('click', () => {
-        release()
-        if (this.shell) {
-          this.shell.open(opens)
-          return
+    // The Windows notification: none off screen (`showDesktopNotification`).
+    const opens = notificationTarget(target, projectId)
+    showDesktopNotification(
+      { title, body, ...(this.shell?.icon ? { icon: this.shell.icon } : {}) },
+      (notification) => {
+        this.clickable.add(notification)
+        if (this.clickable.size > CLICKABLE_HELD) {
+          this.clickable.delete(this.clickable.values().next().value as Notification)
         }
-        if (!this.mainWindow || this.mainWindow.isDestroyed()) return
-        if (this.mainWindow.isMinimized()) this.mainWindow.restore()
-        this.mainWindow.focus()
-        if (opens) sendToWindow(this.mainWindow, IPC_CHANNELS.ON_NAVIGATE, opens)
-      })
-      notification.show()
-    }
+        const release = () => this.clickable.delete(notification)
+        notification.on('failed', release)
+        notification.on('click', () => {
+          release()
+          if (this.shell) {
+            this.shell.open(opens)
+            return
+          }
+          if (!this.mainWindow || this.mainWindow.isDestroyed()) return
+          if (this.mainWindow.isMinimized()) this.mainWindow.restore()
+          this.mainWindow.focus()
+          if (opens) sendToWindow(this.mainWindow, IPC_CHANNELS.ON_NAVIGATE, opens)
+        })
+      }
+    )
 
     // Emit event to renderer via IPC
     const payload: NexusNotification = {

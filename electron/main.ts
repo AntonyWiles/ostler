@@ -7,6 +7,7 @@ import { PERF_MARKS } from '@shared/perf-marks'
 import { deepLinkFor } from '@shared/deep-link'
 import { resolveDataDir } from './app/data-dir'
 import { createWindow, focusWindow, recoverFromRendererCrash } from './app/window'
+import { holdBackSystemUiOffScreen } from './app/off-screen'
 import { appLog, initLogging, recordProcessFailures } from './app/logging'
 import { denyWebPermissions } from './app/security'
 import { initialAppearance, watchSystemAppearance } from './app/appearance'
@@ -40,6 +41,8 @@ import { runMcpStdioLauncher, shareSecureStorageKey } from './app/mcp-stdio'
 
 performance.mark(PERF_MARKS.mainStart)
 installSqlProfiler()
+// Before anything can open a dialog or another app: off screen, none does.
+holdBackSystemUiOffScreen()
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
