@@ -133,4 +133,6 @@ export interface TaskTemplateUse {
 /** What deleting a template returns; restoring takes it back. */
 export interface TaskTemplateDeletion {
   template: TaskTemplate
+  /** The task types that started from it (N2.7b), so Undo names it there again. */
+  typeIds?: string[]
 }

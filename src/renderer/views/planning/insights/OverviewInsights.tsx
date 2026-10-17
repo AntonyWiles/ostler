@@ -3,7 +3,15 @@ import type { ProjectReport, ReportRange } from '@shared/nexus-api'
 import { formatDays } from '@shared/planning/stats'
 import { groupRounds } from '@shared/milestone-rounds'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
-import { Button, InlineAlert, Section, SegmentedControl, Select, Skeleton } from '../../../ui'
+import {
+  Button,
+  Checkbox,
+  InlineAlert,
+  Section,
+  SegmentedControl,
+  Select,
+  Skeleton
+} from '../../../ui'
 import { CompareRoundsDialog } from '../rounds/CompareRoundsDialog'
 import { AtRiskList } from './AtRiskList'
 import {
@@ -38,9 +46,11 @@ export function OverviewInsights({
   const [measure, setMeasure] = useState<Measure>('estimate')
   const [burnMilestone, setBurnMilestone] = useState<string | null>(null)
   const [comparing, setComparing] = useState(false)
+  // Split by type (N2.7b): throughput and cycle time, a series per task type.
+  const [splitByType, setSplitByType] = useState(false)
   const revision = useMemo(
-    () => [ws.workItems, ws.milestones, ws.iterations],
-    [ws.workItems, ws.milestones, ws.iterations]
+    () => [ws.workItems, ws.milestones, ws.iterations, ws.taskTypes],
+    [ws.workItems, ws.milestones, ws.iterations, ws.taskTypes]
   )
   const { report, error, loading } = useProjectReport(ws.projectId, range, revision)
 
@@ -103,6 +113,14 @@ export function OverviewInsights({
               {t('views:compareRounds.compare')}
             </Button>
           )}
+          {report?.throughput.byType && (
+            <Checkbox
+              label={t('views:overviewInsights.splitByType')}
+              className="insights__split"
+              checked={splitByType}
+              onChange={(event) => setSplitByType(event.target.checked)}
+            />
+          )}
           <SegmentedControl<Measure>
             label={t('views:overviewInsights.measureWork')}
             size="sm"
@@ -145,8 +163,8 @@ export function OverviewInsights({
               pickable={!range.startsWith('milestone:')}
             />
             <CumulativeFlowChart report={report} />
-            <ThroughputChart report={report} />
-            <CycleTimeChart report={report} />
+            <ThroughputChart report={report} splitByType={splitByType} />
+            <CycleTimeChart report={report} splitByType={splitByType} />
             <WorkloadChart report={report} measure={measure} />
             <AtRiskList
               atRisk={report.atRisk}

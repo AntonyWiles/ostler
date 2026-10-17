@@ -61,6 +61,12 @@ export interface TaskTemplatesHost {
   listFields(projectId: string): PlanningFieldDefinition[]
   /** Whether the field takes this value (a choice's option still exists, say). */
   fieldTakes(projectId: string, fieldId: string, value: PlanningFieldValue): boolean
+  /** Task types (N2.7b): a deleted template comes off the types that name it; returns them. */
+  templateRemoved(templateId: string): string[]
+  /** Undo for that: those types name it again. */
+  templateRestored(template: TaskTemplate, typeIds: unknown): void
+  /** A template moved to one project comes off other projects' types. */
+  templateMoved(templateId: string, projectId: string | null): void
 }
 
 /**
@@ -198,15 +204,21 @@ export class TaskTemplates {
       this.inScope(next.projectId).length >= MAX_TASK_TEMPLATES
     )
       throw new Refusal(t('errors:taskTemplates.tooManyTemplates', { max: MAX_TASK_TEMPLATES }))
-    this.write(next)
+    this.host.runInTransaction(() => {
+      this.write(next)
+      if (next.projectId !== current.projectId) this.host.templateMoved(next.id, next.projectId)
+    })
     return next
   }
 
   /** Deletes a template; pass the result to `restore` to undo. */
   delete(templateId: string): TaskTemplateDeletion {
     const template = this.get(templateId)
-    this.db.prepare('DELETE FROM planning_task_templates WHERE id = ?').run(templateId)
-    return { template }
+    const typeIds = this.host.runInTransaction(() => {
+      this.db.prepare('DELETE FROM planning_task_templates WHERE id = ?').run(templateId)
+      return this.host.templateRemoved(templateId)
+    })
+    return typeIds.length > 0 ? { template, typeIds } : { template }
   }
 
   restore(deletion: TaskTemplateDeletion): TaskTemplate {
@@ -229,7 +241,10 @@ export class TaskTemplates {
       createdAt: typeof saved.createdAt === 'number' ? saved.createdAt : Date.now(),
       updatedAt: Date.now()
     }
-    this.insert(template)
+    this.host.runInTransaction(() => {
+      this.insert(template)
+      this.host.templateRestored(template, deletion.typeIds)
+    })
     return template
   }
 

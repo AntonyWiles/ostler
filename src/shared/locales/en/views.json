@@ -376,6 +376,7 @@
     "day": "Day",
     "person": "Person",
     "tasksColumn": "Tasks",
+    "allTypes": "All types",
     "burnDown": "Burn-down: {{name}}",
     "burnDownInTasks": "Shown in tasks because a task in the iteration has no estimate.",
     "remaining": "Remaining ({{units}})",
@@ -384,6 +385,7 @@
     "ideal2": "Ideal"
   },
   "overviewInsights": {
+    "splitByType": "Split by type",
     "rounds": "Rounds of {{name}}",
     "insights": "Insights",
     "range": "Range",
@@ -774,6 +776,11 @@
       "noneStarted_milestone_other": "{{count}} tasks were finished since the milestone started without ever being started, so there is no cycle time to show.",
       "one_milestone": "One task was finished since the milestone started, {{duration}} from start to done.",
       "half_milestone": "Half of the {{count}} tasks finished since the milestone started took {{median}} or less from start to done; 85% took {{p85}} or less."
+    },
+    "byType": {
+      "summary": "{{name}}: {{summary}}",
+      "noType": "No type",
+      "other": "Other"
     },
     "workload": {
       "unassigned": "Unassigned",

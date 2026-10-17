@@ -86,6 +86,41 @@ export interface CycleTimeBucket {
   count: number
 }
 
+/**
+ * One series of a chart split by task type (N2.7b): a type, "No type", or
+ * "Other" for the smallest types once there are more than six series.
+ */
+export interface ReportTypeSeries {
+  /** A type's id, `none` for tasks with no type, or `other`. */
+  key: string
+  /** "Bug", "No type" or "Other". */
+  name: string
+  /** The type's icon name; null for "No type" and "Other". */
+  icon: string | null
+  /** The type's colour, `#rrggbb`; null for "No type" and "Other". */
+  color: string | null
+  /** The types this series counts: one, none for "No type", several for "Other". */
+  typeIds: string[]
+}
+
+/** Throughput for one series: the same weeks as the whole chart, its tasks only. */
+export interface ThroughputByType {
+  series: ReportTypeSeries
+  weeks: ThroughputWeek[]
+  /** Tasks of this series finished in range: the sum of its weeks. */
+  total: number
+  /** "Bug: 4 tasks finished in the last 30 days, about 1 a week." */
+  summary: string
+}
+
+/** Cycle time for one series: the same buckets as the whole chart, its tasks only. */
+export interface CycleTimeByType {
+  series: ReportTypeSeries
+  buckets: CycleTimeBucket[]
+  sampleSize: number
+  summary: string
+}
+
 export interface WorkloadRow {
   /** Null for unassigned work. */
   personId: string | null
@@ -151,8 +186,18 @@ export interface ProjectReport {
   keyNumbers: ReportKeyNumbers
   burnUp: MilestoneBurnUp[]
   cumulativeFlow: { points: CumulativeFlowPoint[]; summary: string }
-  throughput: { weeks: ThroughputWeek[]; summary: string }
-  cycleTime: { buckets: CycleTimeBucket[]; sampleSize: number; summary: string }
+  /**
+   * `byType` (N2.7b) splits the chart by task type, its series summing to the
+   * whole; present when the project has task types (the API adds it with
+   * `splitBy=type`).
+   */
+  throughput: { weeks: ThroughputWeek[]; summary: string; byType?: ThroughputByType[] }
+  cycleTime: {
+    buckets: CycleTimeBucket[]
+    sampleSize: number
+    summary: string
+    byType?: CycleTimeByType[]
+  }
   workload: { rows: WorkloadRow[]; summary: string }
   atRisk: ReportAtRisk
   /**

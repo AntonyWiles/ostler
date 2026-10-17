@@ -624,7 +624,9 @@
     "tooMany": "A project can have at most {{max}} task types.",
     "unknownIcon": "Choose one of the task type icons.",
     "reorderMismatch": "List every one of the project's task types, once each.",
-    "alreadyRestored": "That task type is already back."
+    "alreadyRestored": "That task type is already back.",
+    "fieldIdsInvalid": "A task type's fields must be a list of this project's custom field ids, or null for every field.",
+    "unknownField": "That custom field isn't in this project."
   },
   "taskTemplates": {
     "notFound": "Task template not found.",

@@ -81,4 +81,6 @@ export interface UpdatePlanningFieldInput {
 export interface PlanningFieldDeletion {
   field: PlanningFieldDefinition
   values: { workItemId: string; value: PlanningFieldValue }[]
+  /** The task types that showed it (N2.7b), so Undo shows it there again. */
+  typeIds?: string[]
 }

@@ -1,4 +1,11 @@
-import type { IterationBurndownReport, MilestoneBurnUp, ProjectReport } from '@shared/nexus-api'
+import type { ReactNode } from 'react'
+import type {
+  IterationBurndownReport,
+  MilestoneBurnUp,
+  ProjectReport,
+  ReportTypeSeries
+} from '@shared/nexus-api'
+import { TaskTypeIcon } from '../../../task-types/TaskTypeIcon'
 import { isStatusHidden } from '@shared/board-columns'
 import { useStatusWords } from '../../../context/ColumnsContext'
 import {
@@ -277,97 +284,184 @@ export function CumulativeFlowChart({ report }: { report: ProjectReport }) {
   )
 }
 
-export function ThroughputChart({ report }: { report: ProjectReport }) {
+/** A split chart's series colour: the type's own, else a chart slot for "No type" and "Other". */
+function seriesColor(series: ReportTypeSeries): number | string {
+  return series.color ?? (series.key === 'none' ? 6 : 4)
+}
+
+function seriesLegend(byType: ReadonlyArray<{ series: ReportTypeSeries }>) {
+  return byType.map(({ series }) => ({
+    label: series.name,
+    color: seriesColor(series),
+    icon:
+      series.icon && series.color ? (
+        <TaskTypeIcon type={{ name: series.name, icon: series.icon, color: series.color }} />
+      ) : undefined
+  }))
+}
+
+/** The whole chart's sentence, then one per type (N2.7b). */
+function splitSummary(summary: string, byType: ReadonlyArray<{ summary: string }>): ReactNode {
+  return (
+    <>
+      {summary}
+      {byType.map((part) => (
+        <span key={part.summary} className="insights__type-summary">
+          {' '}
+          {part.summary}
+        </span>
+      ))}
+    </>
+  )
+}
+
+type CountRow = { label: string; total: number; byType: number[] }
+
+/**
+ * Tasks finished per week. `splitByType` (N2.7b) draws a series per task
+ * type, from the report's own split, so the numbers are the API's.
+ */
+export function ThroughputChart({
+  report,
+  splitByType = false
+}: {
+  report: ProjectReport
+  splitByType?: boolean
+}) {
   const { weeks, summary } = report.throughput
+  const byType = splitByType ? (report.throughput.byType ?? null) : null
+  const rows: CountRow[] = weeks.map((week, index) => ({
+    label: week.weekStart,
+    total: week.count,
+    byType: (byType ?? []).map((part) => part.weeks[index]?.count ?? 0)
+  }))
   return (
     <ChartFrame
       title={t('views:insightCharts.throughput')}
-      summary={summary}
+      summary={byType ? splitSummary(summary, byType) : summary}
       empty={weeks.length === 0 ? t('views:insightCharts.finishTaskStartCounting') : undefined}
-      legend={[{ label: t('views:insightCharts.tasksFinishedPerWeek'), color: 1 }]}
+      legend={
+        byType
+          ? seriesLegend(byType)
+          : [{ label: t('views:insightCharts.tasksFinishedPerWeek'), color: 1 }]
+      }
       table={{
         columns: [
-          column<{ week: string; count: number }>(
-            'week',
-            t('views:insightCharts.weekStarting'),
-            (row) => row.week,
-            {
-              width: 140
-            }
+          column<CountRow>('week', t('views:insightCharts.weekStarting'), (row) => row.label, {
+            width: 140
+          }),
+          ...(byType ?? []).map((part, index) =>
+            column<CountRow>(
+              `type-${part.series.key}`,
+              part.series.name,
+              (row) => row.byType[index],
+              {
+                numeric: true
+              }
+            )
           ),
-          column<{ week: string; count: number }>(
+          column<CountRow>(
             'count',
-            t('views:insightCharts.finished'),
-            (row) => row.count,
-            {
-              numeric: true
-            }
+            byType ? t('views:insightCharts.allTypes') : t('views:insightCharts.finished'),
+            (row) => row.total,
+            { numeric: true }
           )
         ],
-        rows: weeks.map((week) => ({
-          id: week.weekStart,
-          label: week.weekStart,
-          row: { week: week.weekStart, count: week.count }
-        }))
+        rows: rows.map((row) => ({ id: row.label, label: row.label, row }))
       }}
     >
       <BarChart
         categories={weeks.map((week) => week.weekStart)}
         formatCategory={shortDate}
-        series={[
-          {
-            id: 'finished',
-            label: t('views:insightCharts.finished'),
-            color: 1,
-            values: weeks.map((week) => week.count)
-          }
-        ]}
+        series={
+          byType
+            ? byType.map((part) => ({
+                id: part.series.key,
+                label: part.series.name,
+                color: seriesColor(part.series),
+                values: part.weeks.map((week) => week.count)
+              }))
+            : [
+                {
+                  id: 'finished',
+                  label: t('views:insightCharts.finished'),
+                  color: 1,
+                  values: weeks.map((week) => week.count)
+                }
+              ]
+        }
       />
     </ChartFrame>
   )
 }
 
-export function CycleTimeChart({ report }: { report: ProjectReport }) {
+/** Finished tasks by how long they took; `splitByType` (N2.7b) as for throughput. */
+export function CycleTimeChart({
+  report,
+  splitByType = false
+}: {
+  report: ProjectReport
+  splitByType?: boolean
+}) {
   const { buckets, sampleSize, summary } = report.cycleTime
+  const byType = splitByType ? (report.cycleTime.byType ?? null) : null
+  const rows: CountRow[] = buckets.map((bucket, index) => ({
+    label: bucket.label,
+    total: bucket.count,
+    byType: (byType ?? []).map((part) => part.buckets[index]?.count ?? 0)
+  }))
   return (
     <ChartFrame
       title={t('views:insightCharts.cycleTime')}
-      summary={summary}
+      summary={byType ? splitSummary(summary, byType) : summary}
       empty={sampleSize === 0 ? t('views:insightCharts.cycleTimeAppearsOnce') : undefined}
-      legend={[{ label: t('views:insightCharts.tasksDaysStartDone'), color: 5 }]}
+      legend={
+        byType
+          ? seriesLegend(byType)
+          : [{ label: t('views:insightCharts.tasksDaysStartDone'), color: 5 }]
+      }
       table={{
         columns: [
-          column<{ label: string; count: number }>(
-            'bucket',
-            t('views:insightCharts.startDone'),
-            (row) => row.label
+          column<CountRow>('bucket', t('views:insightCharts.startDone'), (row) => row.label),
+          ...(byType ?? []).map((part, index) =>
+            column<CountRow>(
+              `type-${part.series.key}`,
+              part.series.name,
+              (row) => row.byType[index],
+              {
+                numeric: true
+              }
+            )
           ),
-          column<{ label: string; count: number }>(
+          column<CountRow>(
             'count',
-            t('views:insightCharts.tasksColumn'),
-            (row) => row.count,
-            {
-              numeric: true
-            }
+            byType ? t('views:insightCharts.allTypes') : t('views:insightCharts.tasksColumn'),
+            (row) => row.total,
+            { numeric: true }
           )
         ],
-        rows: buckets.map((bucket) => ({
-          id: bucket.label,
-          label: bucket.label,
-          row: { label: bucket.label, count: bucket.count }
-        }))
+        rows: rows.map((row) => ({ id: row.label, label: row.label, row }))
       }}
     >
       <BarChart
         categories={buckets.map((bucket) => bucket.label)}
-        series={[
-          {
-            id: 'tasks',
-            label: t('views:insightCharts.tasks'),
-            color: 5,
-            values: buckets.map((bucket) => bucket.count)
-          }
-        ]}
+        series={
+          byType
+            ? byType.map((part) => ({
+                id: part.series.key,
+                label: part.series.name,
+                color: seriesColor(part.series),
+                values: part.buckets.map((bucket) => bucket.count)
+              }))
+            : [
+                {
+                  id: 'tasks',
+                  label: t('views:insightCharts.tasks'),
+                  color: 5,
+                  values: buckets.map((bucket) => bucket.count)
+                }
+              ]
+        }
       />
     </ChartFrame>
   )

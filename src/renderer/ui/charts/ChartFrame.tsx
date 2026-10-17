@@ -8,8 +8,10 @@ import { t } from '@shared/i18n'
 
 export interface ChartLegendItem {
   label: string
-  /** The series' colour slot, 1 to 6. */
-  color: number
+  /** The series' colour slot, 1 to 6, or its own colour (a task type's). */
+  color: number | string
+  /** Drawn before the label, such as a task type's icon. */
+  icon?: ReactNode
   /** A dashed line in the chart. */
   dashed?: boolean
 }
@@ -101,6 +103,7 @@ export function ChartFrame<Row>({
                     style={{ background: chartColor(item.color), color: chartColor(item.color) }}
                     aria-hidden="true"
                   />
+                  {item.icon}
                   {item.label}
                 </li>
               ))}

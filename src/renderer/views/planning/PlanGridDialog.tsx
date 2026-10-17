@@ -51,6 +51,7 @@ import {
 } from '../../ui'
 import { Plus, X } from '../../ui/icons'
 import { CustomFieldInput } from './CustomFieldInput'
+import { fieldsForTypes, taskTypeOf } from '@shared/task-type-fields'
 import './plan-grid.css'
 
 /** How long the grid waits after the last edit before it checks the plan. */
@@ -138,7 +139,11 @@ export function PlanGridDialog({
   const fieldColumns = fieldColumnIds
     .map((id) => ws.fields.find((field) => field.id === id))
     .filter((field) => field !== undefined)
-  const unshownFields = ws.fields.filter((field) => !fieldColumnIds.includes(field.id))
+  // Offered columns (N2.7b): the fields the rows' types show; every field while a row has no type.
+  const unshownFields = fieldsForTypes(
+    ws.fields,
+    rows.map((row) => taskTypeOf(ws.taskTypes, row.typeId))
+  ).filter((field) => !fieldColumnIds.includes(field.id))
   /** Impact and Effort (N1.1b), shown as columns once added, in the order they were added. */
   const [scoreColumns, setScoreColumns] = useState<ScoreField[]>([])
   const unshownScores = (['impact', 'effort'] as const).filter(

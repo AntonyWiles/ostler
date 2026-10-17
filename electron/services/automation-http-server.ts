@@ -64,7 +64,8 @@ import type {
   WatchedProject,
   ProjectLesson,
   ActivityQuery,
-  PlanningActor
+  PlanningActor,
+  ProjectReport
 } from '@shared/nexus-api'
 import {
   LIBRARY_MAX_FILE_BYTES,
@@ -849,7 +850,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/task-types',
     description:
-      'List the project\'s task types (N22), in its order: the kinds of task it has, such as Bug, Feature and Chore, or Errand and Repair. Each has a name (unique in the project, ignoring case), an icon (a lucide icon name from the curated set the app offers: circle-dot, bug, sparkles, wrench, hammer, clipboard-list, list-checks, lightbulb, rocket, flag, star, heart, zap, flame, shield, lock, search, gauge, test-tube, code, terminal, server, file-text, book-open, pen-tool, paintbrush, palette, phone, mail, message-square, calendar, shopping-cart, wallet, house, car, truck, plane, package, leaf, graduation-cap), a colour (#rrggbb) and a position. A task has at most one type, in typeId (null for none); a type is not a label. Filter tasks by it with ?filter= on GET /work-items (field type: type ids or "none"). Agents see a task\'s type name in their task text.',
+      "List the project's task types (N22), in its order: the kinds of task it has, such as Bug, Feature and Chore, or Errand and Repair. Each has a name (unique in the project, ignoring case), an icon (a lucide icon name from the curated set the app offers: circle-dot, bug, sparkles, wrench, hammer, clipboard-list, list-checks, lightbulb, rocket, flag, star, heart, zap, flame, shield, lock, search, gauge, test-tube, code, terminal, server, file-text, book-open, pen-tool, paintbrush, palette, phone, mail, message-square, calendar, shopping-cart, wallet, house, car, truck, plane, package, leaf, graduation-cap), a colour (#rrggbb), a position, fieldIds (N2.7b: the custom fields its tasks show, by id from GET /fields in the project's field order, or null for every field; hidden fields keep their values, and deleting a field takes it off every type) and templateId (a task template from GET /task-templates, of this project or every project, that new tasks of this type start from in the app's New task and quick add, or null; deleting the template clears it). A task has at most one type, in typeId (null for none); a type is not a label. Filter tasks by it with ?filter= on GET /work-items (field type: type ids or \"none\"). Agents see a task's type name in their task text.",
     response: '{ ok: true, value: PlanningTaskType[] }'
   },
   {
@@ -858,7 +859,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'Create a task type at the end of the project’s order. Refused when the project has 20 already, or one with the same name (ignoring case), or the icon is not one of the curated set.',
     request:
-      'JSON body: { name: string (up to 40 characters), icon?: string (default circle-dot), color?: "#rrggbb" (default a palette colour) }',
+      'JSON body: { name: string (up to 40 characters), icon?: string (default circle-dot), color?: "#rrggbb" (default a palette colour), fieldIds?: string[] | null (default null, every field; an id that is not one of the project\'s fields is refused), templateId?: string | null (a task template this project can use) }',
     response: '{ ok: true, value: PlanningTaskType }',
     exampleBody: { name: 'Bug', icon: 'bug', color: '#ef4444' }
   },
@@ -873,8 +874,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'PATCH',
     path: '/task-types/:typeId',
-    description: 'Rename a task type, or change its icon or colour. Its tasks keep it.',
-    request: 'JSON body with any of { name, icon, color }.',
+    description:
+      "Rename a task type, change its icon or colour, choose the custom fields its tasks show (fieldIds, null for every field) or the task template new tasks of this type start from (templateId, null for none). Its tasks keep it. Changing a task's type later never applies a template, and hiding a field never deletes its values.",
+    request: 'JSON body with any of { name, icon, color, fieldIds, templateId }.',
     response: '{ ok: true, value: PlanningTaskType }',
     exampleBody: { name: 'Defect' }
   },
@@ -2356,9 +2358,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/reports',
     description:
-      "The project dashboard, exactly as the Overview's Insights show it: key numbers (open, done in range, overdue, due in 7 days, median and 85th-percentile cycle time, median lead time), a burn-up per milestone (scope and done per day, in tasks, and in estimates when every task has one), cumulative flow (tasks per status per day), weekly throughput, cycle-time buckets, workload per assignee and the at-risk list (overdue, blocked over 3 days, dependency conflicts, milestones behind pace with the forecast as a range of days, or 'not enough history'), and while an iteration is active its burn-down as iterationBurndown (remaining tasks and estimate at the end of each day against an ideal line, from the status history; null after today), whatever the range. Each chart carries a one-sentence summary. Query: range=30d (default), 90d or milestone:<milestoneId>, which also narrows every section to that milestone's tasks. Days before a task existed are left out rather than drawn as zeros.",
+      "The project dashboard, exactly as the Overview's Insights show it: key numbers (open, done in range, overdue, due in 7 days, median and 85th-percentile cycle time, median lead time), a burn-up per milestone (scope and done per day, in tasks, and in estimates when every task has one), cumulative flow (tasks per status per day), weekly throughput, cycle-time buckets, workload per assignee and the at-risk list (overdue, blocked over 3 days, dependency conflicts, milestones behind pace with the forecast as a range of days, or 'not enough history'), and while an iteration is active its burn-down as iterationBurndown (remaining tasks and estimate at the end of each day against an ideal line, from the status history; null after today), whatever the range. Each chart carries a one-sentence summary. Query: range=30d (default), 90d or milestone:<milestoneId>, which also narrows every section to that milestone's tasks. Days before a task existed are left out rather than drawn as zeros. splitBy=type (N2.7b) adds byType to throughput and cycleTime, as the Overview's Split by type draws them: one entry per series, each { series: { key (a type id, \"none\" for tasks with no type, or \"other\"), name, icon, color (null for No type and Other), typeIds }, then weeks and total (throughput) or buckets and sampleSize (cycle time), and summary (\"Bug: …\") }. The series are the types that finished something in range, in the project's order, then No type; past six, the six that finished most keep their own and the rest share Other, last. The series' weeks and buckets sum exactly to the unsplit chart. A project with no task types gets empty lists. Any other splitBy is refused.",
     response:
-      '{ ok: true, value: { projectId, range, rangeLabel, from, to, generatedAt, estimateUnit, keyNumbers, burnUp: [...], cumulativeFlow: { points, summary }, throughput: { weeks, summary }, cycleTime: { buckets, sampleSize, summary }, workload: { rows, summary }, atRisk: { overdue, blocked, conflicts, lateMilestones, unforecastMilestones, summary } } }'
+      '{ ok: true, value: { projectId, range, rangeLabel, from, to, generatedAt, estimateUnit, keyNumbers, burnUp: [...], cumulativeFlow: { points, summary }, throughput: { weeks, summary, byType? }, cycleTime: { buckets, sampleSize, summary, byType? }, workload: { rows, summary }, atRisk: { overdue, blocked, conflicts, lateMilestones, unforecastMilestones, summary } } }'
   },
   {
     method: 'GET',
@@ -3669,12 +3671,15 @@ export class AutomationHttpServer {
       if (req.method === 'GET' && resource === 'reports' && !id) {
         if (!this.reports)
           return respondJson(res, 503, { ok: false, error: 'Reports are unavailable' })
+        const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+        const splitBy = query.get('splitBy')
+        if (splitBy !== null && splitBy !== 'type')
+          return respondJson(res, 400, { ok: false, error: 'splitBy must be "type"' })
+        const report = this.reports.getReport(project, query.get('range') ?? undefined)
+        // Split by type (N2.7b) only when asked: the same report the Overview reads.
         return respondJson(res, 200, {
           ok: true,
-          value: this.reports.getReport(
-            project,
-            new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('range') ?? undefined
-          )
+          value: splitBy === 'type' ? withTypeSplit(report) : withoutTypeSplit(report)
         })
       }
       if (req.method === 'GET' && resource === 'dependency-conflicts' && !id)
@@ -6196,4 +6201,22 @@ function apiDuration(body: Record<string, unknown>): number {
       'Send durationSeconds, or duration as "1h 30m", "1.5h" or "90m" (at most a week)'
     )
   return seconds
+}
+
+/** GET /reports?splitBy=type (N2.7b): the split, empty for a project with no task types. */
+function withTypeSplit(report: ProjectReport): ProjectReport {
+  return {
+    ...report,
+    throughput: { ...report.throughput, byType: report.throughput.byType ?? [] },
+    cycleTime: { ...report.cycleTime, byType: report.cycleTime.byType ?? [] }
+  }
+}
+
+/** GET /reports without splitBy: the report as it was before the split. */
+function withoutTypeSplit(report: ProjectReport): ProjectReport {
+  const throughput = { ...report.throughput }
+  const cycleTime = { ...report.cycleTime }
+  delete throughput.byType
+  delete cycleTime.byType
+  return { ...report, throughput, cycleTime }
 }

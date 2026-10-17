@@ -354,6 +354,8 @@ export class ProjectPackageService {
     // Task types (N2.7a): one named like a type the project has already is
     // reused; past the project's limit, its tasks come in with none.
     const typeIds = new Map<string, string>()
+    /** Types this file made, by ref: only these take the file's fields and template (N2.7b). */
+    const madeTypes = new Map<string, string>()
     for (const type of pkg.taskTypes ?? []) {
       const existing = taskTypeByName(planning.taskTypes.list(projectId), type.name)
       try {
@@ -365,6 +367,7 @@ export class ProjectPackageService {
             color: type.color
           }).id
         typeIds.set(type.ref, id)
+        if (!existing) madeTypes.set(type.ref, id)
       } catch {
         // Over the limit: the project's own types win.
       }
@@ -620,6 +623,7 @@ export class ProjectPackageService {
       }
     }
 
+    const templateIds = new Map<string, string>()
     // The project's own task templates (N2.1), through the one task template
     // store. Their field values stay relative; one the project can't take is
     // left out like a rule that names a missing ref.
@@ -638,7 +642,7 @@ export class ProjectPackageService {
         } else fieldValues[field.id] = value as PlanningFieldValue
       }
       try {
-        planning.taskTemplates.save({
+        const made = planning.taskTemplates.save({
           name: saved.name,
           projectId,
           body: {
@@ -648,8 +652,29 @@ export class ProjectPackageService {
             fieldValues
           }
         })
+        templateIds.set(saved.name.toLocaleLowerCase(), made.id)
       } catch {
         // A clash with a name already there (or the limit): the project's own wins.
+      }
+    }
+
+    // Each type's fields and template (N2.7b), for the types this file made. A
+    // file from before N2.7b names none: its types show every field.
+    for (const type of pkg.taskTypes ?? []) {
+      const typeId = madeTypes.get(type.ref)
+      if (!typeId) continue
+      const templateId = type.templateName
+        ? (templateIds.get(type.templateName.toLocaleLowerCase()) ?? null)
+        : null
+      const shown = type.fieldRefs?.flatMap((fieldRef) => fieldIds.get(fieldRef)?.id ?? [])
+      if (shown === undefined && templateId === null) continue
+      try {
+        planning.taskTypes.update(typeId, {
+          ...(shown !== undefined ? { fieldIds: [...new Set(shown)] } : {}),
+          ...(templateId ? { templateId } : {})
+        })
+      } catch {
+        // Left as every field and no template, like a missing ref.
       }
     }
 
@@ -956,11 +981,31 @@ export class ProjectPackageService {
 
     // Task types (N2.7a), in the project's order: a template keeps them all.
     const typeRefs = new Map<string, string>()
-    const taskTypes: PackageTaskType[] = planning.taskTypes.list(projectId).map((type, index) => {
+    const projectTypes = planning.taskTypes.list(projectId)
+    const taskTypes: PackageTaskType[] = projectTypes.map((type, index) => {
       const ref = `y${index + 1}`
       typeRefs.set(type.id, ref)
       return { ref, name: type.name, icon: type.icon, color: type.color }
     })
+    /**
+     * Each type's fields by ref and its template by name (N2.7b), once the
+     * fields and templates have refs. A template that does not travel (every
+     * project's, or task templates left out) is left off.
+     */
+    const withTypeSettings = (types: PackageTaskType[]): PackageTaskType[] =>
+      types.map((entry, index) => {
+        const type = projectTypes[index]
+        const template = type.templateId
+          ? taskTemplates.find((_saved, i) => travellingTemplateIds[i] === type.templateId)
+          : undefined
+        return {
+          ...entry,
+          ...(type.fieldIds
+            ? { fieldRefs: type.fieldIds.flatMap((id) => fieldRefs.get(id) ?? []) }
+            : {}),
+          ...(template ? { templateName: template.name } : {})
+        }
+      })
 
     // Iterations (R6.1): a template keeps the unfinished ones, as planned.
     const iterationRefs = new Map<string, string>()
@@ -1256,6 +1301,9 @@ export class ProjectPackageService {
 
     // The project's own task templates (N2.1), the assignee and field values by
     // ref beside each body. Their dates are relative already.
+    const travellingTemplateIds = include.taskTemplates
+      ? planning.taskTemplates.listOwn(projectId).map((saved) => saved.id)
+      : []
     const taskTemplates: PackageTaskTemplate[] = include.taskTemplates
       ? planning.taskTemplates.listOwn(projectId).map((saved) => {
           const assigneeId = saved.body.assigneeId
@@ -1429,7 +1477,7 @@ export class ProjectPackageService {
       goals,
       milestones,
       ...(iterations.length > 0 ? { iterations } : {}),
-      ...(taskTypes.length > 0 ? { taskTypes } : {}),
+      ...(taskTypes.length > 0 ? { taskTypes: withTypeSettings(taskTypes) } : {}),
       ...(rules.length > 0 ? { rules } : {}),
       tasks,
       decisions,

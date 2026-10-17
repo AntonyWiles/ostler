@@ -19,6 +19,7 @@ import { usePeople } from '../../context/PeopleContext'
 import { TaskTemplateSelect } from '../../task-templates/TaskTemplateSelect'
 import { useTaskTemplates } from '../../task-templates/useTaskTemplates'
 import { templateFormValues } from '@shared/task-templates'
+import { fieldsForType, fillFromTypeTemplate, taskTypeOf } from '@shared/task-type-fields'
 import { todayIsoDate } from '@shared/dates'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
@@ -101,6 +102,42 @@ export function CreateRecordModal({
         : null
     )
   }
+  // A type's template (N2.7b) fills the form when the type is chosen, unless
+  // a template is chosen already; what the person entered wins.
+  const chooseType = (typeId: string) => {
+    ws.setItemTypeId(typeId)
+    const templateId = taskTypeOf(ws.taskTypes, typeId)?.templateId
+    const template = taskTemplates.templates.find((entry) => entry.id === templateId)
+    if (ws.itemTemplateId || !template) return
+    const split = (text: string, by: string) =>
+      text
+        .split(by)
+        .map((part) => part.trim())
+        .filter(Boolean)
+    ws.applyTaskTemplate(
+      template.id,
+      fillFromTypeTemplate(
+        {
+          title: ws.itemTitle,
+          description: ws.itemDescription,
+          priority: ws.itemPriority,
+          labels: split(ws.itemLabels, ','),
+          acceptanceCriteria: split(ws.itemCriteria, '\n'),
+          assigneeId: ws.itemAssigneeId,
+          startDate: ws.itemStartDate || null,
+          targetDate: ws.itemTargetDate || null,
+          estimate: ws.itemEstimate,
+          fieldValues: ws.itemFieldValues
+        },
+        templateFormValues(template.body, todayIsoDate(), {
+          personIds: new Set(people.all.map((person) => person.id)),
+          fields: ws.fields
+        })
+      )
+    )
+  }
+  // The custom fields the chosen type shows (N2.7b); every field with no type.
+  const typeFields = fieldsForType(ws.fields, taskTypeOf(ws.taskTypes, ws.itemTypeId))
   const copy = COPY[ws.createMode]
 
   const decision: DecisionDraftFields = {
@@ -287,7 +324,7 @@ export function CreateRecordModal({
               value={ws.itemIterationId}
               onChange={ws.setItemIterationId}
             />
-            <TaskTypeField types={ws.taskTypes} value={ws.itemTypeId} onChange={ws.setItemTypeId} />
+            <TaskTypeField types={ws.taskTypes} value={ws.itemTypeId} onChange={chooseType} />
             <TextField
               label={t('tasks:createRecordModal.labels')}
               hint={t('tasks:createRecordModal.separateLabelsCommas')}
@@ -346,10 +383,10 @@ export function CreateRecordModal({
                     : t('tasks:taskDependencies.noMatchingTasks')
                 }
               />
-              {ws.fields.length > 0 && (
+              {typeFields.length > 0 && (
                 <fieldset className="create-task__fields">
                   <legend>{t('tasks:customFields.fields')}</legend>
-                  {ws.fields.map((field) => (
+                  {typeFields.map((field) => (
                     <CustomFieldInput
                       key={field.id}
                       field={field}
