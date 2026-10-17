@@ -223,7 +223,7 @@ describe('Run playbook', () => {
     expect(picker.textContent).toContain('Update dependencies')
     expect(picker.textContent).not.toContain('Invoices')
     const title = screen.getByLabelText('Task title')
-    expect(title).toHaveProperty('value', 'Update the dependencies')
+    await waitFor(() => expect(title).toHaveProperty('value', 'Update the dependencies'))
     fireEvent.change(title, { target: { value: 'Update the dependencies for November' } })
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
     await waitFor(() => expect(closed).toBe(true))
