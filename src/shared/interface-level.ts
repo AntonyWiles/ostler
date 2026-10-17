@@ -1,5 +1,5 @@
 /**
- * How much to show (interface levels, docs/plans/interface-levels/proposal.md):
+ * How much to show (interface levels, docs/user-guide/26-how-much-to-show.md):
  * the one rule for whether a view, settings section or control is offered.
  *
  * A level hides ways in, never what the person has made: a control that holds

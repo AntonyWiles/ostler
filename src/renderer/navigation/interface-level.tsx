@@ -17,7 +17,7 @@ import {
 } from '@shared/interface-level'
 
 /**
- * How much to show, for the renderer (docs/plans/interface-levels/proposal.md).
+ * How much to show, for the renderer (docs/user-guide/26-how-much-to-show.md).
  * The rule itself is `@shared/interface-level`; this holds the person's level
  * and the one way to change it. A level is display only: changing it saves
  * `ui.interfaceLevel` and nothing else.
