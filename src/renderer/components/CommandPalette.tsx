@@ -5,6 +5,9 @@ import { SAVED_VIEW_TYPE_LABELS } from '@shared/saved-views'
 import { useNexus } from '../context/NexusContext'
 import { projectFolder } from '@shared/project-folder'
 import { useFeatures, viewContext } from '../navigation/features'
+import { useInterfaceLevel } from '../navigation/interface-level'
+import { INTERFACE_LEVELS } from '@shared/interface-level'
+import { LEVEL_ICONS, levelDescription, levelName } from './InterfaceLevelSwitch'
 import {
   allProjectViews,
   globalViews,
@@ -131,6 +134,7 @@ interface CommandPaletteProps {
 export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPaletteProps) {
   const { projects, areas } = useNexus()
   const features = useFeatures()
+  const levels = useInterfaceLevel()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
   const { toast } = useToast()
@@ -659,6 +663,23 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       })
     }
 
+    // How much to show: the two levels you are not on.
+    for (const choice of INTERFACE_LEVELS) {
+      if (choice === levels.level) continue
+      list.push({
+        id: `level:${choice}`,
+        group: t('navigation:interfaceLevel.paletteGroup'),
+        label: t('navigation:interfaceLevel.paletteShow', { level: levelName(choice) }),
+        icon: LEVEL_ICONS[choice],
+        hint: levelDescription(choice),
+        keywords: keywordList('navigation:interfaceLevel.keywords'),
+        run: () => {
+          setOpen(false)
+          void levels.setLevel(choice)
+        }
+      })
+    }
+
     // Development builds only: the route does not exist in production.
     if (import.meta.env.DEV) {
       list.push({
@@ -694,6 +715,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     savedViews,
     navigate,
     features,
+    levels,
     currentProject,
     activity.byProject,
     openSampleProject,

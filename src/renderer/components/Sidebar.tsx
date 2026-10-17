@@ -28,6 +28,7 @@ import { useAgentActivity } from '../shell/AgentActivity'
 import { useHomeFeed } from '../hooks/useHomeFeed'
 import { useProjectActions } from './ProjectActions'
 import { HelpMenu } from './help/HelpMenu'
+import { SidebarLevelSwitch } from './InterfaceLevelSwitch'
 import { dropProject, moveProject } from './sidebar-order'
 import { ProjectMark } from './ProjectMark'
 import { normalizeProjectStage } from '@shared/project-stages'
@@ -209,6 +210,8 @@ export function Sidebar({
         className="nexus-sidebar-nav nexus-sidebar-nav--end"
         aria-label={t('navigation:sidebar.more')}
       >
+        {/* How much to show: always in view, just above Settings. */}
+        <SidebarLevelSwitch collapsed={collapsed} />
         {views.filter((view) => view.order >= SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
         <HelpMenu collapsed={collapsed} />
       </nav>

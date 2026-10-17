@@ -1,0 +1,128 @@
+import { useRef, useState } from 'react'
+import { INTERFACE_LEVELS, type InterfaceLevel } from '@shared/interface-level'
+import { useInterfaceLevel } from '../navigation/interface-level'
+import { useOptionalHelp } from '../help/HelpProvider'
+import { Button, Icon, Popover, Radio, RadioGroup, Tooltip } from '../ui'
+import { Grid2x2, Grid3x3, Square, type LucideIcon } from '../ui/icons'
+import { t } from '@shared/i18n'
+import './InterfaceLevelSwitch.css'
+
+/**
+ * How much to show: the one switch, wherever it appears (the sidebar, Settings
+ * › General). One neutral icon per level, more squares for more, always with
+ * its name: never colour alone, and nothing about Everything looks alarming.
+ */
+export const LEVEL_ICONS: Record<InterfaceLevel, LucideIcon> = {
+  essentials: Square,
+  standard: Grid2x2,
+  everything: Grid3x3
+}
+
+export function levelName(level: InterfaceLevel): string {
+  return t(`navigation:interfaceLevel.levels.${level}.name`)
+}
+
+export function levelDescription(level: InterfaceLevel): string {
+  return t(`navigation:interfaceLevel.levels.${level}.description`)
+}
+
+/** The three choices, each with what it shows. Changing one applies at once. */
+export function InterfaceLevelChoices({
+  name,
+  legend,
+  onChanged
+}: {
+  /** Unique per place it is shown, so two groups never share radios. */
+  name: string
+  legend?: string
+  onChanged?: (level: InterfaceLevel) => void
+}) {
+  const { level, setLevel } = useInterfaceLevel()
+  return (
+    <RadioGroup
+      legend={legend ?? t('navigation:interfaceLevel.legend')}
+      className="interface-level-choices"
+    >
+      {INTERFACE_LEVELS.map((choice) => (
+        <Radio
+          key={choice}
+          name={`interface-level-${name}`}
+          value={choice}
+          checked={level === choice}
+          label={
+            <span className="interface-level-choice">
+              <Icon icon={LEVEL_ICONS[choice]} />
+              {levelName(choice)}
+            </span>
+          }
+          hint={levelDescription(choice)}
+          onChange={() => {
+            void setLevel(choice)
+            onChanged?.(choice)
+          }}
+        />
+      ))}
+      <p className="interface-level-note">{t('navigation:interfaceLevel.nothingIsDeleted')}</p>
+    </RadioGroup>
+  )
+}
+
+/**
+ * The switch at the bottom of the sidebar: "Showing: Essentials", which opens
+ * the three choices. In the collapsed sidebar it is the level's icon with a
+ * tooltip.
+ */
+export function SidebarLevelSwitch({ collapsed }: { collapsed: boolean }) {
+  const { level } = useInterfaceLevel()
+  const help = useOptionalHelp()
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement | null>(null)
+  const label = t('navigation:interfaceLevel.showing', { level: levelName(level) })
+  return (
+    <>
+      <Tooltip content={collapsed ? label : null} placement="right-start">
+        <button
+          ref={anchor}
+          type="button"
+          className="nexus-sidebar-link nexus-sidebar-level"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={collapsed ? label : undefined}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <Icon icon={LEVEL_ICONS[level]} />
+          {!collapsed && (
+            <span className="nexus-sidebar-label">
+              <span className="nexus-sidebar-level-prefix">
+                {t('navigation:interfaceLevel.showingPrefix')}
+              </span>{' '}
+              {levelName(level)}
+            </span>
+          )}
+        </button>
+      </Tooltip>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchor}
+        label={t('navigation:interfaceLevel.legend')}
+        placement="top-start"
+        className="interface-level-popover"
+      >
+        <InterfaceLevelChoices name="sidebar" />
+        {help && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setOpen(false)
+              help.openGuide('how-much-to-show')
+            }}
+          >
+            {t('navigation:interfaceLevel.aboutLevels')}
+          </Button>
+        )}
+      </Popover>
+    </>
+  )
+}
