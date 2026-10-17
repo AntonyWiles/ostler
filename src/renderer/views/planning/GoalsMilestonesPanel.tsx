@@ -56,6 +56,7 @@ import './GoalsMilestonesPanel.css'
 import './planning-dialogs.css'
 import '../../costs/costs.css'
 import { useMoneySummary } from '../../costs/useMoney'
+import { useMilestoneBaseline } from './baselines/useMilestoneBaseline'
 import { formatMoney } from '@shared/money'
 import { t } from '@shared/i18n'
 
@@ -203,6 +204,8 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const { toast, toastUndo } = useToast()
   // Each milestone's costs (N6.3a), from the one money summary.
   const { summary: money } = useMoneySummary(ws.projectId)
+  // How far each milestone has moved against a baseline (N7.4).
+  const baselineText = useMilestoneBaseline(ws.projectId, ws.workItems, ws.milestones)
   const [editing, setEditing] = useState<Editing | null>(null)
   // Repeat this round (N5.7a): the milestone whose schedule is being set.
   const [repeating, setRepeating] = useState<PlanningMilestone | null>(null)
@@ -418,6 +421,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           ? formatMoney(money.byMilestone[milestone.id].total, money.currency)
           : undefined
       }
+      baselineText={baselineText(milestone)}
     />
   )
 

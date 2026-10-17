@@ -34,13 +34,15 @@ import {
 } from '../../ui'
 import {
   AppWindow,
+  Camera,
   FileDown,
   FileSpreadsheet,
   FolderKanban,
   Plus,
   Presentation,
   Printer,
-  Replace
+  Replace,
+  History
 } from '../../ui/icons'
 import type { ViewOutput } from '../../navigation/view-props'
 import { PERF_MARKS } from '@shared/perf-marks'
@@ -144,6 +146,14 @@ const CreateRecordModal = lazyNamed(
   'CreateRecordModal'
 )
 const PlanGridDialog = lazyNamed(() => import('../planning/PlanGridDialog'), 'PlanGridDialog')
+const SaveBaselineDialog = lazyNamed(
+  () => import('../planning/baselines/BaselineDialogs'),
+  'SaveBaselineDialog'
+)
+const BaselinesDialog = lazyNamed(
+  () => import('../planning/baselines/BaselineDialogs'),
+  'BaselinesDialog'
+)
 const LiveTranscriptModal = lazyNamed(
   () => import('../planning/LiveTranscriptModal'),
   'LiveTranscriptModal'
@@ -256,6 +266,9 @@ function Workspace({
         tone: 'success'
       })
   }
+
+  // Save a baseline and Baselines (N7.4), from the More menu.
+  const [baselineDialog, setBaselineDialog] = useState<'save' | 'list' | null>(null)
 
   // Export to PowerPoint slide (N7.6): the Timeline's range, tasks and grouping as it shows them.
   const [slides, setSlides] = useState<
@@ -471,6 +484,16 @@ function Workspace({
       shortcut: shortcut('find-replace').keys,
       onSelect: () => ws.setFindReplaceOpen(true)
     },
+    {
+      label: t('views:baselines.save'),
+      icon: Camera,
+      onSelect: () => setBaselineDialog('save')
+    },
+    {
+      label: t('views:baselines.list'),
+      icon: History,
+      onSelect: () => setBaselineDialog('list')
+    },
     ...actions.items(project, ['postUpdate']),
     // Pins (N5.2a): the view on show, to the sidebar or this project's Overview.
     ...(pins.available
@@ -617,6 +640,12 @@ function Workspace({
       <Suspense fallback={null}>
         {ws.createMode && <CreateRecordModal ws={ws} selectedProject={project} />}
         {ws.planGridOpen && <PlanGridDialog ws={ws} project={project} />}
+        {baselineDialog === 'save' && (
+          <SaveBaselineDialog projectId={project.id} onClose={() => setBaselineDialog(null)} />
+        )}
+        {baselineDialog === 'list' && (
+          <BaselinesDialog projectId={project.id} onClose={() => setBaselineDialog(null)} />
+        )}
         {ws.findReplaceOpen && (
           <FindReplaceDialog
             open

@@ -48,6 +48,7 @@ import {
   type PackageBillingSettings,
   type PackageCost,
   type PackageShoppingItem,
+  type PackageBaseline,
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
@@ -815,6 +816,32 @@ export class ProjectPackageService {
         }))
       )
     }
+    // Baselines (N7.4) come with an exported project, never with a template.
+    // An entry for an item no longer in the file gets an id of its own, so it
+    // reads as gone in the new project as it did in the old one.
+    if (withTimeEntries && pkg.baselines && pkg.baselines.length > 0) {
+      const goneIds = new Map<string, string>()
+      const itemId = (kind: 'task' | 'milestone', ref: string): string => {
+        const known = kind === 'task' ? taskIds.get(ref) : milestoneIds.get(ref)
+        if (known) return known
+        const key = `${kind}:${ref}`
+        if (!goneIds.has(key)) goneIds.set(key, uuidv4())
+        return goneIds.get(key)!
+      }
+      planning.baselines.importBaselines(
+        projectId,
+        pkg.baselines.map((baseline) => ({
+          name: baseline.name,
+          savedAt: Date.parse(baseline.savedAt),
+          entries: baseline.entries.map((entry) => ({
+            kind: entry.kind,
+            itemId: itemId(entry.kind, entry.ref),
+            start: entry.start ?? null,
+            due: entry.due ?? null
+          }))
+        }))
+      )
+    }
     if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
     return people.created
   }
@@ -1364,6 +1391,33 @@ export class ProjectPackageService {
         }
       })
 
+    // Baselines (N7.4), newest first; never in a template. An item no longer
+    // in the file keeps its entry under a ref of its own (`gone1`), so the
+    // new project reads it as gone.
+    const goneRefs = new Map<string, string>()
+    const entryRef = (kind: 'task' | 'milestone', id: string): string => {
+      const known = kind === 'task' ? taskRefs.get(id) : milestoneRefs.get(id)
+      if (known) return known
+      const key = `${kind}:${id}`
+      if (!goneRefs.has(key)) goneRefs.set(key, `gone${goneRefs.size + 1}`)
+      return goneRefs.get(key)!
+    }
+    const baselines: PackageBaseline[] = template
+      ? []
+      : planning.baselines.list(projectId).map((summary) => {
+          const baseline = planning.baselines.get(projectId, summary.id)
+          return {
+            name: baseline.name,
+            savedAt: new Date(baseline.savedAt).toISOString(),
+            entries: baseline.entries.map((entry) => ({
+              kind: entry.kind,
+              ref: entryRef(entry.kind, entry.itemId),
+              ...(entry.start ? { start: entry.start } : {}),
+              ...(entry.due ? { due: entry.due } : {})
+            }))
+          }
+        })
+
     const peopleRepository = new PeopleRepository(db)
 
     // The project's own task templates (N2.1), the assignee and field values by
@@ -1564,7 +1618,8 @@ export class ProjectPackageService {
       ...(billingSettings ? { billingSettings } : {}),
       ...(billings.length > 0 ? { billings } : {}),
       ...(contacts.length > 0 ? { contacts, taskContacts } : {}),
-      ...(shopping.length > 0 ? { shopping } : {})
+      ...(shopping.length > 0 ? { shopping } : {}),
+      ...(baselines.length > 0 ? { baselines } : {})
     }
     return { pkg, files }
   }

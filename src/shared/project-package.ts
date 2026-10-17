@@ -29,6 +29,7 @@ import {
   type CostState
 } from './money'
 import { MAX_SHOPPING_NAME, MAX_SHOPPING_QUANTITY, MAX_SHOPPING_UNIT } from './shopping'
+import { MAX_BASELINES, MAX_BASELINE_NAME } from './planning/baselines'
 import {
   MAX_COLUMN_NAME_LENGTH,
   MAX_RESOLUTION_REASON_LENGTH,
@@ -541,7 +542,36 @@ export interface ProjectPackage {
    * carries unbought items only, without suppliers.
    */
   shopping?: PackageShoppingItem[]
+  /**
+   * Baselines (N7.4), newest first; left out when none, and always from
+   * templates. Entries name their task or milestone by ref.
+   */
+  baselines?: PackageBaseline[]
 }
+
+/** A baseline in the file: its name, when it was saved, and each item's dates then. */
+export interface PackageBaseline {
+  name: string
+  /** When it was saved, an ISO timestamp. */
+  savedAt: string
+  entries: PackageBaselineEntry[]
+}
+
+/**
+ * An item's dates in a baseline. `ref` is a task's or milestone's ref, or a
+ * ref of its own for an item that is no longer in the file (the baseline is
+ * history), which a new project reads as gone.
+ */
+export interface PackageBaselineEntry {
+  kind: 'task' | 'milestone'
+  ref: string
+  start?: string | null
+  due?: string | null
+}
+
+/** At most this many baselines travel, with at most this many entries each. */
+const MAX_PACKAGE_BASELINES = MAX_BASELINES
+const MAX_PACKAGE_BASELINE_ENTRIES = 100000
 
 /** A shopping item in the file: its supplier and task by ref, when they travel too. */
 export interface PackageShoppingItem {
@@ -1748,7 +1778,8 @@ function parsePackage(json: unknown): ProjectPackage {
       'billings',
       'contacts',
       'taskContacts',
-      'shopping'
+      'shopping',
+      'baselines'
     ]
   )
   if (root.format !== PROJECT_PACKAGE_FORMAT)
@@ -1988,6 +2019,9 @@ function parsePackage(json: unknown): ProjectPackage {
       fail(t('data:projectPackage.costIndexInvalid', { path: `shopping[${i}].costIndex` }))
     boughtCosts.add(item.costIndex)
   })
+  const baselines = list(root.baselines, 'baselines', MAX_PACKAGE_BASELINES).map((item, i) =>
+    parseBaseline(item, `baselines[${i}]`)
+  )
   taskContacts.forEach((link, i) => {
     resolves(link.taskRef, taskRefs, `taskContacts[${i}].taskRef`, 'task')
     resolves(link.contactRef, contactRefs, `taskContacts[${i}].contactRef`, 'contact')
@@ -2063,8 +2097,34 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(billings.length > 0 ? { billings } : {}),
     ...(contacts.length > 0 ? { contacts } : {}),
     ...(taskContacts.length > 0 ? { taskContacts } : {}),
-    ...(shopping.length > 0 ? { shopping } : {})
+    ...(shopping.length > 0 ? { shopping } : {}),
+    ...(baselines.length > 0 ? { baselines } : {})
   }
+}
+
+/** A baseline (N7.4): a name, when, and dates by ref. A date that is not one reads as none. */
+function parseBaseline(value: unknown, path: string): PackageBaseline {
+  const input = record(value, path)
+  fields(input, path, ['name', 'savedAt'], ['entries'])
+  const savedAt = text(input.savedAt, `${path}.savedAt`, 40, true)
+  if (Number.isNaN(Date.parse(savedAt)))
+    fail(t('data:projectPackage.baselineTimeInvalid', { path }))
+  const day = (raw: unknown) => (isIsoDate(raw) ? raw : null)
+  const entries = list(input.entries, `${path}.entries`, MAX_PACKAGE_BASELINE_ENTRIES).map(
+    (raw, i): PackageBaselineEntry => {
+      const entryPath = `${path}.entries[${i}]`
+      const entry = record(raw, entryPath)
+      fields(entry, entryPath, ['kind', 'ref'], ['start', 'due'])
+      const kind = oneOf(entry.kind, ['task', 'milestone'], `${entryPath}.kind`, 'task')
+      return {
+        kind,
+        ref: ref(entry.ref, `${entryPath}.ref`),
+        start: kind === 'task' ? day(entry.start) : null,
+        due: day(entry.due)
+      }
+    }
+  )
+  return { name: text(input.name, `${path}.name`, MAX_BASELINE_NAME, true), savedAt, entries }
 }
 
 /** A shopping item (N6.3b): words, a quantity, an estimate, and links by ref or place. */

@@ -38,6 +38,37 @@
   gap: var(--space-200);
 }
 
+.timeline-view__nav .timeline-view__compare-with {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-200);
+}
+
+/* Compare with (N7.4): the summary line, then each baseline as a thin hollow
+   bar under today's bar, and a hollow diamond for a milestone. Thinner,
+   hollow and in words, so colour is never the only sign. */
+.timeline-view__baseline-summary {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+
+.ui-timeline__mark {
+  pointer-events: none;
+}
+
+.timeline-baseline {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+.timeline-baseline--diamond {
+  stroke-dasharray: none;
+  stroke-width: 1.5;
+}
+
 .timeline-view__grid,
 .timeline-view__table {
   flex: 1;
@@ -365,7 +396,8 @@ ul.critical-path__list {
   .timeline-bar__track,
   .timeline-bar__marker,
   .timeline-diamond,
-  .timeline-bar__critical {
+  .timeline-bar__critical,
+  .timeline-baseline {
     stroke: CanvasText;
   }
 }

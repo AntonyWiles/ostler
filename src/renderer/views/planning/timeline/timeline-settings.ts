@@ -6,7 +6,7 @@ export type { TimelineGroupBy }
 
 /**
  * The Timeline view's own settings per project: zoom, grouping, the
- * collapsed groups and Show critical path. A per-viewer convenience in localStorage, stored like
+ * collapsed groups, Show critical path and Compare with. A per-viewer convenience in localStorage, stored like
  * the Calendar's (`calendar-settings.ts`), all projects under one key.
  */
 
@@ -19,6 +19,8 @@ export interface TimelineViewSettings {
   criticalPath: boolean
   /** The milestone it is for, or null for the project's end. */
   criticalFor: string | null
+  /** Compare with (N7.4): the baseline drawn under today's bars, or null for none. */
+  compareWith: string | null
 }
 
 /** What is stored under `TIMELINE_SETTINGS_KEY`. */
@@ -35,7 +37,8 @@ export function defaultTimelineSettings(): TimelineViewSettings {
     groupBy: 'milestone',
     collapsed: [],
     criticalPath: false,
-    criticalFor: null
+    criticalFor: null,
+    compareWith: null
   }
 }
 
@@ -60,7 +63,11 @@ export function normalizeTimelineSettings(value: unknown): TimelineViewSettings 
     criticalFor:
       typeof raw.criticalFor === 'string' && raw.criticalFor.length <= 200
         ? raw.criticalFor
-        : fallback.criticalFor
+        : fallback.criticalFor,
+    compareWith:
+      typeof raw.compareWith === 'string' && raw.compareWith.length <= 200
+        ? raw.compareWith
+        : fallback.compareWith
   }
 }
 

@@ -37,6 +37,13 @@
   gap: var(--space-200);
 }
 
+/* How far it has moved against a baseline (N7.4). */
+.milestone-card__baseline {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
 .milestone-card__muted {
   margin: 0;
   color: var(--color-text-muted);

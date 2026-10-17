@@ -10,7 +10,7 @@ import { safeFileName } from '../app/file-names'
 import { handleIpc } from './handle-ipc'
 
 /**
- * Budgets and costs (N6.3a) and the shopping list (N6.3b): the desktop app reads and writes through the one
+ * Budgets and costs (N6.3a), the shopping list (N6.3b) and baselines (N7.4): the desktop app reads and writes through the one
  * service the automation API uses (`planningService.costs`), which checks
  * every id; the project must be one Nexus knows.
  */
@@ -103,4 +103,30 @@ export function registerCostHandlers({
     fs.writeFileSync(filePath, text, 'utf8')
     return filePath
   })
+
+  // Baselines (N7.4), through the service the automation API uses.
+  const baselines = planningService.baselines
+  handleIpc(IPC_CHANNELS.LIST_BASELINES, (_event, projectId: string) =>
+    baselines.list(id(projectId))
+  )
+  handleIpc(IPC_CHANNELS.GET_BASELINE, (_event, projectId: string, baselineId: string) =>
+    baselines.get(id(projectId), baselineId)
+  )
+  handleIpc(IPC_CHANNELS.CREATE_BASELINE, (_event, projectId: string, input: unknown) =>
+    baselines.create(id(projectId), input)
+  )
+  handleIpc(
+    IPC_CHANNELS.RENAME_BASELINE,
+    (_event, projectId: string, baselineId: string, name: unknown) =>
+      baselines.rename(id(projectId), baselineId, { name })
+  )
+  handleIpc(IPC_CHANNELS.DELETE_BASELINE, (_event, projectId: string, baselineId: string) =>
+    baselines.delete(id(projectId), baselineId)
+  )
+  handleIpc(IPC_CHANNELS.RESTORE_BASELINE, (_event, projectId: string, baseline: unknown) =>
+    baselines.restore(id(projectId), baseline)
+  )
+  handleIpc(IPC_CHANNELS.COMPARE_BASELINE, (_event, projectId: string, baselineId: string) =>
+    baselines.compare(id(projectId), baselineId)
+  )
 }

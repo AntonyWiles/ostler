@@ -49,6 +49,11 @@ export interface TimelineBarSpec {
   shape?: 'bar' | 'start' | 'milestone'
   /** Whether the bar can be dragged and its ends moved (`bar` shape only). */
   editable?: boolean
+  /**
+   * Drawn only, never focused or clicked, and hidden from assistive tech: a
+   * mark whose words another bar's name carries (a baseline, N7.4).
+   */
+  decorative?: boolean
 }
 
 /**
@@ -418,7 +423,8 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
       arrows.flatMap((arrow) => {
         const from = places.get(arrow.from)
         const to = places.get(arrow.to)
-        if (!from || !to) return []
+        // A decorative mark (a baseline) is never an arrow's end.
+        if (!from || !to || from.bar.decorative || to.bar.decorative) return []
         const box = (place: { row: number; bar: Bar }) => {
           const g = geometry(place.bar)
           return {
@@ -495,6 +501,19 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
     const box = geometry(bar)
     const shape = bar.shape ?? 'bar'
     const resizable = bar.editable && shape === 'bar'
+    // A decorative mark (a baseline, N7.4) is drawn only: no focus, no menu,
+    // no drag, no link handles, never a link's end.
+    if (bar.decorative)
+      return (
+        <g
+          key={bar.id}
+          className="ui-timeline__mark"
+          aria-hidden="true"
+          transform={`translate(${box.x} 0)`}
+        >
+          {renderBar(bar, box)}
+        </g>
+      )
     const linkable = !!onLinkDraw && shape !== 'milestone' && (canLink?.(bar) ?? false)
     const right = shape === 'start' ? unit : box.width
     const group = (

@@ -694,6 +694,19 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UNBUY_SHOPPING_ITEM, projectId, itemId),
   rebuyShoppingItem: (projectId, itemId, cost) =>
     ipcRenderer.invoke(IPC_CHANNELS.REBUY_SHOPPING_ITEM, projectId, itemId, cost),
+  listBaselines: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_BASELINES, projectId),
+  getBaseline: (projectId, baselineId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_BASELINE, projectId, baselineId),
+  createBaseline: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_BASELINE, projectId, input),
+  renameBaseline: (projectId, baselineId, name) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RENAME_BASELINE, projectId, baselineId, name),
+  deleteBaseline: (projectId, baselineId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_BASELINE, projectId, baselineId),
+  restoreBaseline: (projectId, baseline) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESTORE_BASELINE, projectId, baseline),
+  compareBaseline: (projectId, baselineId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COMPARE_BASELINE, projectId, baselineId),
   getBillingSettings: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_BILLING_SETTINGS, projectId),
   setBillingSettings: (projectId, input) =>

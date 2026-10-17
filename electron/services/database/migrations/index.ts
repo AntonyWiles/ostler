@@ -56,6 +56,7 @@ import { pinCountdowns } from './0049-pin-countdowns'
 import { personalGoals } from './0050-personal-goals'
 import { shoppingList } from './0051-shopping-list'
 import { dependencyTypes } from './0052-dependency-types'
+import { baselines } from './0053-baselines'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -113,7 +114,8 @@ export const MIGRATIONS: readonly Migration[] = [
   pinCountdowns,
   personalGoals,
   shoppingList,
-  dependencyTypes
+  dependencyTypes,
+  baselines
 ]
 
 /** The schema version this build writes. */
