@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { NumberField, Section, type NumberFieldProps } from '../../ui'
+import { useSavedDraft } from '../../hooks/useSavedDraft'
 
 /**
  * What every settings section shares: the config, one queued save through
@@ -65,8 +66,7 @@ export function CommittedNumberField({
   value: number
   onCommit(value: number): void
 }) {
-  const [draft, setDraft] = useState<number | null>(value)
-  useEffect(() => setDraft(value), [value])
+  const [draft, setDraft] = useSavedDraft<number | null>(value)
   const commit = (next: number | null) => {
     if (next === null || next === value) {
       setDraft(value)

@@ -9,6 +9,7 @@ import type {
 import { presetForSettings } from '@shared/ai-presets'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../../../context/NexusContext'
+import { useSavedDraft } from '../../../hooks/useSavedDraft'
 import { Badge, Button, type BadgeTone, InlineAlert, Select, Switch, TextField } from '../../../ui'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 import { AgentSetupDialog } from '../AgentSetupDialog'
@@ -212,8 +213,7 @@ function CommittedTextField({
   value: string
   onCommit: (value: string) => void
 }) {
-  const [draft, setDraft] = useState(value)
-  useEffect(() => setDraft(value), [value])
+  const [draft, setDraft] = useSavedDraft(value)
   const commit = () => {
     const next = draft.trim()
     if (next && next !== value) onCommit(next)
