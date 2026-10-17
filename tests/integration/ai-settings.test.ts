@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectAiSettings, Result, WatchedProject } from '../../src/shared/nexus-api'
 import { IPC_CHANNELS } from '../../src/shared/nexus-api'
+import { startOnFreePort } from '../helpers/http-port'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -20,7 +21,7 @@ const { AutomationHttpServer } = await import('../../electron/services/automatio
 const { ProjectAiSettingsService } = await import('../../electron/services/project-ai-settings')
 const { registerAiHandlers } = await import('../../electron/ipc/ai-handlers')
 
-const PORT = 18951
+let PORT = 0
 
 /** One rule for every surface: Settings (IPC) and the automation API read and change the same settings. */
 describe('project AI settings: IPC and /ai-settings', () => {
@@ -93,8 +94,7 @@ describe('project AI settings: IPC and /ai-settings', () => {
       unused,
       settings
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

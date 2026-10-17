@@ -7,8 +7,9 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { WeeklyReviewService } from '../../electron/services/weekly-review-service'
 import type { WatchedProject, WeeklyReviewRecord } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18989
+let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
   return {
@@ -43,8 +44,7 @@ describe('automation-http-server.ts GET /reviews/last (N1.5)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

@@ -7,6 +7,7 @@ import { IPC_CHANNELS } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { xmlProblem } from '../helpers/well-formed-xml'
 import { strFromU8, unzipSync } from 'fflate'
+import { startOnFreePort } from '../helpers/http-port'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -21,7 +22,7 @@ const { PlanningService } = await import('../../electron/services/planning-servi
 const { ReportService } = await import('../../electron/services/report-service')
 const { registerReportHandlers } = await import('../../electron/ipc/report-handlers')
 
-const PORT = 18947
+let PORT = 0
 const human = { kind: 'human' as const }
 
 describe('reports: IPC and GET /reports', () => {
@@ -76,8 +77,7 @@ describe('reports: IPC and GET /reports', () => {
       undefined,
       reports
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

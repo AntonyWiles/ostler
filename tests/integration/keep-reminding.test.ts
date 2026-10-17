@@ -6,8 +6,9 @@ import { AutomationHttpServer } from '../../electron/services/automation-http-se
 import { PlanningService } from '../../electron/services/planning-service'
 import type { PlanningReminder, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18977
+let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
   return {
@@ -42,8 +43,7 @@ describe('automation-http-server.ts reminders that keep reminding (N1.7)', () =>
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

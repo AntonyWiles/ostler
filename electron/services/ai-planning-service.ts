@@ -101,6 +101,7 @@ import {
   type ProjectFolderRef
 } from './project-files'
 import { t } from '@shared/i18n'
+import { todayIsoDate } from '@shared/dates'
 import {
   COMMENT_SUMMARY_MAX_COMMENTS,
   COMMENT_SUMMARY_MIN_COMMENTS,
@@ -1807,7 +1808,7 @@ export class AIPlanningService {
     const date =
       typeof parsed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)
         ? parsed.date
-        : new Date().toISOString().slice(0, 10)
+        : todayIsoDate()
     const linkedWorkItemIds = Array.isArray(parsed.linkedWorkItemIds)
       ? [
           ...new Set(

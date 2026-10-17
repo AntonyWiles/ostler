@@ -10,8 +10,9 @@ import type {
   WatchedProject
 } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19016
+let PORT = 0
 const PROJECT = '1c3cbd0b-5f43-4a43-9d2a-6f6f2c1d0a71'
 const OTHER = '8a7d0e52-3b1e-4c58-8f0e-2a9b7c6d5e41'
 const RULE = { every: 'month', interval: 1, monthDay: 1 }
@@ -51,8 +52,7 @@ describe('repeating rounds over the automation API (N5.7a)', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

@@ -9,6 +9,7 @@ import { AgentEventStream } from '../../electron/services/agent-events'
 import type { AgentEvent, HarnessPlan, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
+import { startOnFreePort } from '../helpers/http-port'
 
 /** Plan first (N9.3a), on as N9.3b will ship it: an external agent over the harness API. */
 vi.mock('../../src/shared/plan-first', async (importOriginal) => ({
@@ -16,7 +17,7 @@ vi.mock('../../src/shared/plan-first', async (importOriginal) => ({
   PLAN_FIRST_AVAILABLE: true
 }))
 
-const HARNESS_PORT = 18991
+let HARNESS_PORT = 0
 
 interface EventPage {
   events: AgentEvent[]
@@ -66,8 +67,7 @@ describe('plan first over the harness API', () => {
       undefined,
       events
     )
-    server.start(HARNESS_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    HARNESS_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

@@ -36,8 +36,9 @@ import {
 import { createMigratedDatabase } from '../helpers/database'
 import { ConfigStore } from '../../electron/config-store'
 import { encryptApiKey, openSecret } from '../../electron/safe-storage'
+import { freePort, startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18971
+let PORT = 0
 const human = { kind: 'human' as const }
 
 function makeProject(id: string, token: string): WatchedProject {
@@ -118,8 +119,7 @@ describe('MCP over the automation API (D39)', () => {
       () => {},
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
     client = null
   })
 
@@ -341,7 +341,7 @@ describe('MCP over the automation API (D39)', () => {
     })
 
     it('answers with a clear MCP error when Nexus is not running', async () => {
-      writeConfig({ enabled: true, port: PORT + 1 })
+      writeConfig({ enabled: true, port: await freePort() })
       const [answer] = await bridge(project.id, [INITIALIZE])
       expect(answer).toMatchObject({ id: 1, error: { code: -32000 } })
       expect(answer.error?.message).toMatch(/not running/)

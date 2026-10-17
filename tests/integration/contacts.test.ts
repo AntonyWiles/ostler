@@ -7,8 +7,9 @@ import { PlanningService } from '../../electron/services/planning-service'
 import type { PlanningWorkItem, WatchedProject } from '../../src/shared/nexus-api'
 import type { Contact, DeletedContact, TaskContact } from '../../src/shared/contacts'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19040
+let PORT = 0
 const PROJECT = '7a1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d'
 const OTHER = '3a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d'
 
@@ -56,8 +57,7 @@ describe('contacts over the automation API (N6.5)', () => {
     server.contactsChanged = () => {
       changes += 1
     }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

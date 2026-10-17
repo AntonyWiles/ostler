@@ -8,8 +8,9 @@ import { PeopleService } from '../../electron/services/people-service'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import type { DependentMovePlan } from '../../src/shared/planning/move-dependents'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18983
+let PORT = 0
 const human = { kind: 'human' as const }
 
 function watched(id: string, token: string): WatchedProject {
@@ -61,8 +62,7 @@ describe('PATCH /work-items/:workItemId moveDependents (N7.1)', () => {
       undefined,
       { service: people, notify: () => {} }
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

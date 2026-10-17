@@ -10,8 +10,9 @@ import { fetchCalendarLink } from '../../electron/services/calendar-link-fetch'
 import { PlanningService } from '../../electron/services/planning-service'
 import type { OutsideCalendar, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19141
+let PORT = 0
 /** The secret part of the test link: it must never come back. */
 const SECRET = 'Okapi9Secret'
 
@@ -99,8 +100,7 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
       planning
     )
     server.calendars = { service: calendars, notify: () => {} }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(async () => {

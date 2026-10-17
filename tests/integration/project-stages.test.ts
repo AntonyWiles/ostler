@@ -4,8 +4,9 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
 import { ConfigStore } from '../../electron/config-store'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19008
+let PORT = 0
 
 describe('automation-http-server.ts project stages (N5.3)', () => {
   let root: string
@@ -24,8 +25,7 @@ describe('automation-http-server.ts project stages (N5.3)', () => {
     server.projectStage = {
       update: (projectId, stage) => store.updateProject(projectId, { stage }).stage ?? stage
     }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

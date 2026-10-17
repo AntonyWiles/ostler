@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -410,6 +410,45 @@ describe('PlanningService', () => {
 
     expect(decision.origin).toBe('ai-approved')
     expect(service.getDecision(decision.id).origin).toBe('ai-approved')
+  })
+
+  describe("a decision's default date is the person's day, not Greenwich's", () => {
+    const originalTz = process.env.TZ
+    beforeEach(() => {
+      process.env.TZ = 'Pacific/Auckland'
+      vi.useFakeTimers({ toFake: ['Date'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    })
+
+    const decidedAt = (instant: number) => {
+      vi.setSystemTime(instant)
+      return service.createDecision('project-one', { title: 'Pick a host', decision: 'Fly.io' })
+        .date
+    }
+
+    // October 2026 in New Zealand is daylight time, UTC+13.
+    it.each([
+      ['just before local midnight', Date.UTC(2026, 9, 17, 10, 59, 30), '2026-10-17'],
+      ['just after local midnight', Date.UTC(2026, 9, 17, 11, 0, 30), '2026-10-18'],
+      ['just before 13:00 NZDT', Date.UTC(2026, 9, 17, 23, 59, 30), '2026-10-18'],
+      ['just after 13:00 NZDT', Date.UTC(2026, 9, 18, 0, 0, 30), '2026-10-18']
+    ])('%s', (_when, instant, day) => {
+      expect(decidedAt(instant)).toBe(day)
+    })
+
+    it('still keeps a date the person gave', () => {
+      vi.setSystemTime(Date.UTC(2026, 9, 17, 11, 0, 30))
+      const decision = service.createDecision('project-one', {
+        title: 'Pick a host',
+        decision: 'Fly.io',
+        date: '2026-10-01'
+      })
+      expect(decision.date).toBe('2026-10-01')
+    })
   })
 
   it('sets, reads, and clears per-column WIP limits scoped to a project', () => {

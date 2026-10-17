@@ -7,8 +7,9 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { ConfigStore } from '../../electron/config-store'
 import type { PlanningWorkItem } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 19071
+let PORT = 0
 
 describe('automation-http-server.ts task IDs (N9.8a)', () => {
   let root: string
@@ -40,8 +41,7 @@ describe('automation-http-server.ts task IDs (N9.8a)', () => {
       update: (projectId, taskPrefix) =>
         store.updateProject(projectId, { taskPrefix }).taskPrefix ?? taskPrefix
     }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {

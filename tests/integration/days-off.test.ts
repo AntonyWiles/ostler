@@ -7,8 +7,9 @@ import { DaysOffService } from '../../electron/services/days-off-service'
 import { PeopleService } from '../../electron/services/people-service'
 import type { DayOff, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 
-const PORT = 18995
+let PORT = 0
 
 const project: WatchedProject = {
   id: 'home-project',
@@ -55,8 +56,7 @@ describe('automation-http-server.ts /days-off routes (N3.2)', () => {
     daysOff = new DaysOffService(databasePath, { personExists: (id) => people.exists(id) })
     server = new AutomationHttpServer(() => [project], path.join(root, 'runtime'))
     server.daysOff = { service: daysOff, notify: () => notified++ }
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
