@@ -4,6 +4,7 @@ import { normalizeModelPrices } from '@shared/agent-run-history'
 import { t } from '@shared/i18n'
 import { Button, NumberField, TextField } from '../../ui'
 import { SettingsGroup, useSettings } from './settings-form'
+import { useSavedDraft } from '../../hooks/useSavedDraft'
 
 /**
  * Settings › Agents › Usage (R5.3, D43): an optional price per million input
@@ -95,8 +96,7 @@ function PriceField({
   value: number
   onCommit: (value: number) => void
 }) {
-  const [draft, setDraft] = useState<number | null>(value)
-  useEffect(() => setDraft(value), [value])
+  const [draft, setDraft] = useSavedDraft<number | null>(value)
   const commit = () => {
     if (draft === null || draft < 0) setDraft(value)
     else onCommit(draft)

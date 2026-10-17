@@ -36,6 +36,7 @@ import type { ProjectIcon } from '@shared/project-icons'
 import { normalizeProjectStage, PROJECT_STAGES, type ProjectStage } from '@shared/project-stages'
 import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
+import { useSavedDraft } from '../hooks/useSavedDraft'
 import { StatusUpdateReminderFields } from './status-updates/StatusUpdateReminderFields'
 import { TriageSetting } from '../views/planning/triage/TriageSetting'
 import type { UpdateReminder } from '@shared/status-updates'
@@ -635,8 +636,7 @@ function AgentGroup({
 }
 
 function ModelField({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
-  const [draft, setDraft] = useState(value)
-  useEffect(() => setDraft(value), [value])
+  const [draft, setDraft] = useSavedDraft(value)
   const commit = () => {
     const next = draft.trim()
     if (next && next !== value) onCommit(next)
@@ -673,12 +673,10 @@ function WorkspaceSetupGroup({
 }) {
   const setting: AgentSetupSetting = project.agentSetup ?? { mode: 'auto' }
   const savedCommand = setting.mode === 'custom' ? setting.command : ''
-  const [mode, setMode] = useState<SetupMode>(setting.mode)
-  const [draft, setDraft] = useState(savedCommand)
+  const [mode, setMode] = useSavedDraft<SetupMode>(setting.mode)
+  const [draft, setDraft] = useSavedDraft(savedCommand)
   const [commandError, setCommandError] = useState<string | null>(null)
   const [detected, setDetected] = useState<ResolvedSetup | null>(null)
-  useEffect(() => setMode(setting.mode), [setting.mode])
-  useEffect(() => setDraft(savedCommand), [savedCommand])
 
   useEffect(() => {
     if (mode !== 'auto') return
@@ -776,11 +774,9 @@ function TryCommandGroup({
   setError: (error: string | null) => void
 }) {
   const saved = project.tryCommand ?? ''
-  const [draft, setDraft] = useState(suggested ?? saved)
+  // An agent's suggestion is filled in until the person saves it or closes.
+  const [draft, setDraft] = useSavedDraft(suggested ?? saved)
   const [fieldError, setFieldError] = useState<string | null>(null)
-  useEffect(() => {
-    if (suggested === undefined) setDraft(saved)
-  }, [saved, suggested])
   const changed = draft.trim() !== saved
   const tooLong = draft.trim().length > MAX_TRY_COMMAND_LENGTH
 
@@ -843,8 +839,7 @@ function ConventionsGroup({
   setError: (error: string | null) => void
 }) {
   const saved = project.agentConventions ?? ''
-  const [draft, setDraft] = useState(saved)
-  useEffect(() => setDraft(saved), [saved])
+  const [draft, setDraft] = useSavedDraft(saved)
   const tooLong = draft.length > MAX_PROJECT_CONVENTIONS_LENGTH
 
   const save = async () => {
@@ -932,8 +927,7 @@ function LimitField({
   value: number | null
   onCommit: (value: number | null) => void
 }) {
-  const [draft, setDraft] = useState<number | null>(value)
-  useEffect(() => setDraft(value), [value])
+  const [draft, setDraft] = useSavedDraft<number | null>(value)
   return (
     <NumberField
       label={label}

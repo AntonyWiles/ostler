@@ -3,6 +3,7 @@ import type { RendererProject } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
 import { Button, TextField } from '../ui'
 import { t } from '@shared/i18n'
+import { useSavedDraft } from '../hooks/useSavedDraft'
 
 /**
  * Project settings › GitHub (R4.4): the project's repository, optional. When
@@ -19,10 +20,9 @@ export function ProjectGithubRepository({
   setError: (error: string | null) => void
 }) {
   const saved = project.githubRepository ?? ''
-  const [draft, setDraft] = useState(saved)
+  const [draft, setDraft] = useSavedDraft(saved)
   const [suggestion, setSuggestion] = useState<string | null>(null)
   const folder = projectFolder(project)
-  useEffect(() => setDraft(saved), [saved])
 
   useEffect(() => {
     if (!folder) return setSuggestion(null)

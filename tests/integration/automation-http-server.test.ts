@@ -11,6 +11,7 @@ import { BriefingService } from '../../electron/services/briefing-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { startOnFreePort } from '../helpers/http-port'
 import { LibraryService } from '../../electron/services/library-service'
 import { pdf } from '../helpers/office-files'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
@@ -25,9 +26,8 @@ vi.mock('../../electron/services/ai-access', async (importOriginal) => ({
   aiModelEffortSupport: async () => ({ model: '', levels: ['low', 'high'], source: 'listing' })
 }))
 
-const PORT = 18935
-
 describe('automation-http-server.ts planning routes', () => {
+  let PORT = 0
   let root: string
   let project: WatchedProject
   let planning: PlanningService
@@ -59,8 +59,7 @@ describe('automation-http-server.ts planning routes', () => {
       undefined,
       planning
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
@@ -587,8 +586,7 @@ describe('automation-http-server.ts planning routes', () => {
         }
       }
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
 
     const empty = await call('GET', `/automation/${project.id}/conventions`)
     await expect(empty.json()).resolves.toEqual({
@@ -748,8 +746,7 @@ describe('automation-http-server.ts planning routes', () => {
       undefined,
       (changedProject) => changed.push(changedProject.id)
     )
-    server.start(PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    PORT = await startOnFreePort((port) => server.start(port))
 
     expect((await call('GET', `/automation/${project.id}/goals`)).status).toBe(200)
     expect(changed).toEqual([])
@@ -1088,7 +1085,7 @@ describe('automation-http-server.ts planning routes', () => {
 })
 
 describe('automation-http-server.ts task queue routes', () => {
-  const queuePort = 18936
+  let queuePort = 0
   let root: string
   let project: WatchedProject
   let database: EventDatabase
@@ -1146,8 +1143,7 @@ describe('automation-http-server.ts task queue routes', () => {
         stoppedSessions.push({ sessionId, note })
       }
     )
-    server.start(queuePort)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    queuePort = await startOnFreePort((port) => server.start(port))
   })
 
   it('lists sessions and reads a running session transcript', async () => {
@@ -2261,7 +2257,7 @@ describe('automation-http-server.ts task queue routes', () => {
 })
 
 describe('automation-http-server.ts people, task fields, checklist and label routes', () => {
-  const ESSENTIALS_PORT = 18936
+  let ESSENTIALS_PORT = 0
   let root: string
   let project: WatchedProject
   let planning: PlanningService
@@ -2308,8 +2304,7 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
       undefined,
       { service: people, notify: () => peopleNotified++ }
     )
-    server.start(ESSENTIALS_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    ESSENTIALS_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
@@ -3111,7 +3106,7 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
 })
 
 describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
-  const ACTIVITY_PORT = 18937
+  let ACTIVITY_PORT = 0
   let root: string
   let project: WatchedProject
   let planning: PlanningService
@@ -3141,8 +3136,7 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
       undefined,
       planning
     )
-    server.start(ACTIVITY_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    ACTIVITY_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
@@ -3330,7 +3324,7 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
 })
 
 describe('automation-http-server.ts template routes (P5.8)', () => {
-  const TEMPLATE_PORT = PORT + 7
+  let TEMPLATE_PORT = 0
   let root: string
   let projects: WatchedProject[]
   let planning: PlanningService
@@ -3378,8 +3372,7 @@ describe('automation-http-server.ts template routes (P5.8)', () => {
       undefined,
       { service: templates, projectCreated: (project) => started.push(project.id) }
     )
-    server.start(TEMPLATE_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    TEMPLATE_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
@@ -3428,7 +3421,7 @@ describe('automation-http-server.ts template routes (P5.8)', () => {
 })
 
 describe('automation-http-server.ts import and export routes (P6.1)', () => {
-  const IMPORT_PORT = PORT + 8
+  let IMPORT_PORT = 0
   let root: string
   let projects: WatchedProject[]
   let planning: PlanningService
@@ -3486,8 +3479,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
       { service: packages, projectCreated: () => undefined },
       { service: imports, changed: (project) => changed.push(project.id) }
     )
-    server.start(IMPORT_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    IMPORT_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
@@ -3763,7 +3755,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
 })
 
 describe('automation-http-server.ts GitHub link and import routes (R4.4)', () => {
-  const GITHUB_PORT = PORT + 9
+  let GITHUB_PORT = 0
   let root: string
   let projects: WatchedProject[]
   let planning: PlanningService
@@ -3834,8 +3826,7 @@ describe('automation-http-server.ts GitHub link and import routes (R4.4)', () =>
       { service: imports, changed: (project) => changed.push(project.id) }
     )
     server.github = new GithubLinkService({ planning, client, getProject })
-    server.start(GITHUB_PORT)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    GITHUB_PORT = await startOnFreePort((port) => server.start(port))
   })
 
   afterEach(() => {
