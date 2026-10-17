@@ -229,7 +229,12 @@ export interface NeedsYouEntry {
   taskId: string | null
   /** A plan waiting for approval (N9.3b): the run that sent it. */
   sessionId?: string
+  /** A review (N9.5b): where its reviewer got to, when it was reviewed. */
+  reviewer?: NeedsYouReviewer
 }
+
+/** Where a reviewed session's reviewer got to (N9.5b), as Needs you and the Inbox say it. */
+export type NeedsYouReviewer = 'running' | 'overdue' | 'reported' | 'failed'
 
 export type InboxItemKind =
   | 'reminder'

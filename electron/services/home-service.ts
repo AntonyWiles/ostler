@@ -10,6 +10,7 @@ import type {
   MyDayTask,
   MyWork,
   NeedsYouEntry,
+  NeedsYouReviewer,
   PlanMyDayCandidates,
   PlanningPriority,
   TimelineOverviewProject,
@@ -30,7 +31,14 @@ import { queryTimelineOverview } from './timeline-overview'
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
   questions: { id: string; text: string; at: number; taskId: string | null }[]
-  reviews: { id: string; title: string; at: number; taskId: string | null }[]
+  reviews: {
+    id: string
+    title: string
+    at: number
+    taskId: string | null
+    /** Where its reviewer got to (N9.5b), when it was reviewed. */
+    reviewer?: NeedsYouReviewer
+  }[]
   /**
    * Plans waiting for approval (N9.3b): one per run, `id` the run's session.
    * Optional so callers that know of no plans can leave it out.
@@ -345,7 +353,8 @@ export class HomeService {
           kind: 'review',
           projectId: project.id,
           title: review.title,
-          taskId: review.taskId
+          taskId: review.taskId,
+          ...(review.reviewer ? { reviewer: review.reviewer } : {})
         })
       }
     }

@@ -408,16 +408,33 @@ function needsYouItem(
       onOpen: () => openPlan({ projectId: entry.projectId, sessionId })
     }
   }
+  // A reviewed session says where its reviewer got to (N9.5b).
+  const reviewer = entry.reviewer ? REVIEWER_TEXT[entry.reviewer] : null
   return {
     id: entry.key,
     kind: entry.kind,
     title: entry.title,
-    context: project?.name,
+    context: reviewer ? [project?.name, reviewer].filter(Boolean).join(' · ') : project?.name,
     color: project?.color,
     to:
       entry.kind === 'blocked' && entry.taskId
         ? taskPath(entry.projectId, entry.taskId)
         : projectPath(entry.projectId, 'agents')
+  }
+}
+
+const REVIEWER_TEXT: Record<NonNullable<NeedsYouEntry['reviewer']>, string> = {
+  get running() {
+    return t('views:homeView.reviewerOverdue')
+  },
+  get overdue() {
+    return t('views:homeView.reviewerOverdue')
+  },
+  get reported() {
+    return t('views:homeView.reviewerReported')
+  },
+  get failed() {
+    return t('views:homeView.reviewerFailed')
   }
 }
 

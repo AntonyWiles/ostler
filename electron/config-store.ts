@@ -79,6 +79,7 @@ import { normalizeWorkingHours } from '@shared/planning/time-blocks'
 import { normalizeFocusSettings } from '@shared/focus'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 import { projectAgentsPlanFirst } from '@shared/plan-first'
+import { projectReviewBeforeMe } from '@shared/reviewer-runs'
 import { parseTaskPrefix, prefixFromName } from '@shared/task-key'
 import { t } from '@shared/i18n'
 
@@ -696,6 +697,21 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     name: 'sticky-tasks',
     up: (config) => {
       config.stickyTasks = normalizeStickyTaskSettings(config.stickyTasks)
+    }
+  },
+  {
+    // Reviewer notes in Review changes (N9.5b, N63): every project's Review
+    // agent work before me starts off, so no run starts a second one until
+    // the person asks for it.
+    version: 39,
+    name: 'review-before-me',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project) || !isRecord(project.autoDispatch)) continue
+        if (typeof project.autoDispatch.reviewBeforeMe !== 'boolean')
+          project.autoDispatch.reviewBeforeMe = false
+      }
     }
   }
 ]
@@ -1439,7 +1455,8 @@ export class ConfigStore {
         ? project.autoDispatch.defaultEffort
         : '',
       autoArchiveDoneAfterDays: project.autoDispatch?.autoArchiveDoneAfterDays ?? 0,
-      agentsPlanFirst: projectAgentsPlanFirst(project)
+      agentsPlanFirst: projectAgentsPlanFirst(project),
+      reviewBeforeMe: projectReviewBeforeMe(project)
     }
   }
 
@@ -1484,7 +1501,11 @@ export class ConfigStore {
       agentsPlanFirst:
         updates.agentsPlanFirst !== undefined
           ? updates.agentsPlanFirst === true
-          : current.agentsPlanFirst === true
+          : current.agentsPlanFirst === true,
+      reviewBeforeMe:
+        updates.reviewBeforeMe !== undefined
+          ? updates.reviewBeforeMe === true
+          : current.reviewBeforeMe === true
     }
     project.autoDispatch = next
     this.save()

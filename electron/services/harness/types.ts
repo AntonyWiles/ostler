@@ -141,7 +141,11 @@ export function toSession(session: StoredSession): HarnessSession {
     ...(session.reviewDrafts?.length ? { reviewDrafts: session.reviewDrafts } : {}),
     ...(session.plan ? { plan: session.plan } : {}),
     ...(session.reviewOf ? { reviewOf: session.reviewOf } : {}),
-    ...(session.reviewerReports?.length ? { reviewerReports: session.reviewerReports } : {})
+    ...(session.reviewerReports?.length ? { reviewerReports: session.reviewerReports } : {}),
+    ...(session.reviewRequestedAt ? { reviewRequestedAt: session.reviewRequestedAt } : {}),
+    ...(session.dismissedFindingIds?.length
+      ? { dismissedFindingIds: session.dismissedFindingIds }
+      : {})
   }
 }
 

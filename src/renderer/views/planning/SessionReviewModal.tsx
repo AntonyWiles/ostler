@@ -20,6 +20,18 @@ import {
   useReviewDrafts
 } from './LineComments'
 import { ReportPictures } from './ReportPictures'
+import {
+  copiedToDrafts,
+  filterFindings,
+  FindingCard,
+  FindingsList,
+  GeneralFindings,
+  ReviewerSummary,
+  useDismissedFindings,
+  type SeverityFilter
+} from './ReviewerFindings'
+import { REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
+import type { HarnessReviewFinding } from '@shared/nexus-api'
 import { answeredAlertText, CommentAnswersChecklist } from './CommentAnswers'
 import {
   answerTarget,
@@ -106,12 +118,22 @@ export function SessionReviewModal({
   }
   // Line comments (N9.2a): drafts kept with the session until Send back takes them.
   const comments = useReviewDrafts(id, s.id, s.reviewDrafts ?? [])
+  // The reviewer's findings (N9.5b): the latest review's, with the person's dismissals.
+  const findingsOf = useDismissedFindings(id, s)
+  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all')
+  const [asking, setAsking] = useState(false)
+  const latestFindings = s.reviewerReports?.at(-1)?.findings ?? []
+  const openMustFix = latestFindings.filter(
+    (finding) => finding.severity === 'must-fix' && !findingsOf.dismissed.includes(finding.id)
+  ).length
+  const shownFindings = filterFindings(latestFindings, severityFilter)
   const { diff, diffError, nothingChanged, apply, discard } = useTaskReview({
     projectId: id,
     session: s,
     runHarnessAction,
     onDone: onClose,
-    draftCount: comments.drafts.length
+    draftCount: comments.drafts.length,
+    openMustFix
   })
   const [diffPanelOpen, setDiffPanelOpen] = useState(false)
   const [showTranscript, setShowTranscript] = useState(false)
@@ -222,6 +244,55 @@ export function SessionReviewModal({
     const end = endIndex(draft)
     commentEnds.set(end, [...(commentEnds.get(end) ?? []), draft])
   }
+  const findingEnds = new Map<number, HarnessReviewFinding[]>()
+  for (const finding of shownFindings) {
+    if (finding.general) continue
+    const end = endIndex(finding)
+    findingEnds.set(end, [...(findingEnds.get(end) ?? []), finding])
+  }
+  const jumpToLines = (lines: DiffLineSelection) => {
+    setStopIndex(null)
+    setDiffPanelOpen(true)
+    setJumpTo({
+      path: lines.file,
+      side: lines.side,
+      startLine: lines.firstLine,
+      endLine: lines.lastLine
+    })
+  }
+  /** Send back as mine: the finding's words become a draft of the person's, which they can edit. */
+  const copyFinding = (finding: HarnessReviewFinding) => {
+    void comments.add(
+      {
+        file: finding.file,
+        side: finding.side,
+        firstLine: finding.firstLine,
+        lastLine: finding.lastLine
+      },
+      finding.comment
+    )
+    jumpToLines(finding)
+  }
+  const renderFinding = (finding: HarnessReviewFinding, showWhere: boolean) => (
+    <FindingCard
+      finding={finding}
+      dismissed={findingsOf.dismissed.includes(finding.id)}
+      copied={copiedToDrafts(finding, comments.drafts)}
+      canCopy={finishedForComments && !finding.general && !comments.full}
+      showWhere={showWhere}
+      onCopy={() => copyFinding(finding)}
+      onDismiss={(on) => void findingsOf.toggle(finding.id, on)}
+      onJump={finding.general ? undefined : () => jumpToLines(finding)}
+    />
+  )
+  const askReviewer = async () => {
+    setAsking(true)
+    try {
+      await runHarnessAction(() => window.nexusAPI.startHarnessReview(id, s.id))
+    } finally {
+      setAsking(false)
+    }
+  }
   const commenting = finishedForComments
     ? {
         selection,
@@ -249,10 +320,14 @@ export function SessionReviewModal({
         },
         after: (index: number) => {
           const here = commentEnds.get(index) ?? []
+          const found = findingEnds.get(index) ?? []
           const form = index === selectionEnd && selection
-          if (here.length === 0 && !form) return null
+          if (here.length === 0 && found.length === 0 && !form) return null
           return (
             <div className="diff-patch__after">
+              {found.map((finding) => (
+                <div key={finding.id}>{renderFinding(finding, false)}</div>
+              ))}
               {here.map((draft) => (
                 <InlineComment key={draft.id} comment={draft} />
               ))}
@@ -472,6 +547,23 @@ export function SessionReviewModal({
             />
           )}
 
+          {REVIEWER_RUNS_AVAILABLE && (
+            <ReviewerSummary
+              session={s}
+              findings={latestFindings}
+              filter={severityFilter}
+              onFilter={setSeverityFilter}
+              canAsk={finishedForComments && !s.reviewOf}
+              asking={asking || harnessBusy}
+              onAsk={() => void askReviewer()}
+            />
+          )}
+          <DraftsError error={findingsOf.error} />
+          <GeneralFindings
+            findings={shownFindings.filter((finding) => finding.general)}
+            render={renderFinding}
+          />
+
           {s.plan?.status === 'approved' && (
             <PlanVsChanges
               plan={s.plan}
@@ -574,9 +666,13 @@ export function SessionReviewModal({
                             : commenting
                         }
                       />
-                      {(commenting || checklist) && (
+                      {(commenting || checklist || shownFindings.length > 0) && (
                         <div className="line-comments__side">
                           {checklist}
+                          <FindingsList
+                            findings={shownFindings.filter((finding) => !finding.general)}
+                            render={renderFinding}
+                          />
                           {commenting && (
                             <LineCommentsList
                               drafts={comments.drafts}

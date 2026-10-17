@@ -252,6 +252,8 @@
     "howAgentsPickUp": "How agents pick up this project's tasks. Every run works on its own copy, and nothing reaches your folder until you accept it.",
     "runQueuedTasksAutomatically": "Run queued tasks automatically",
     "agentsPlanFirst": "Agents plan first",
+    "reviewBeforeMe": "Review agent work before me",
+    "reviewBeforeMeHint": "Each finished piece of work with changes is reviewed by a second run before it waits for you. The reviewer uses a copy of its own, changes nothing, and counts towards usage limits. Its findings show in Review changes.",
     "agentsPlanFirstHint": "Each task's agent sends a plan and waits for your approval before it changes anything, unless the task says otherwise. A run waits as long as its plan does, and its copy stays in use meanwhile, counting towards the copies {{brand}} prepares ahead.",
     "startsBuiltAgentsQueued": "Starts built-in agents on queued tasks by themselves, up to the limit below.",
     "agentsOnce": "Agents at once",

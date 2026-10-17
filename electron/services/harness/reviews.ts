@@ -74,13 +74,26 @@ export function isReviewRun(state: StoredHarnessState, sessionId: string): boole
  * task's text, the session's report and the reviewer's instructions, queued
  * first. The reviewed copy's unsaved leftovers are saved on its own version
  * first, so the review sees the whole change. Refused while reviewer runs are
- * unavailable.
+ * unavailable. With `onlyWithChanges` (Review agent work before me, N9.5b), a
+ * session whose copy holds no change starts none and this returns null.
  */
 export async function startReview(
   ctx: HarnessContext,
   project: WatchedProject,
+  reviewedSessionId: string,
+  options: { onlyWithChanges: true }
+): Promise<HarnessTask | null>
+export async function startReview(
+  ctx: HarnessContext,
+  project: WatchedProject,
   reviewedSessionId: string
-): Promise<HarnessTask> {
+): Promise<HarnessTask>
+export async function startReview(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  reviewedSessionId: string,
+  options: { onlyWithChanges?: boolean } = {}
+): Promise<HarnessTask | null> {
   if (!REVIEWER_RUNS_AVAILABLE) throw new Refusal('Reviewer runs are not available')
   const state = ctx.loadState(project.id) ?? emptyState()
   const session = requireSession(state, reviewedSessionId)
@@ -110,6 +123,7 @@ export async function startReview(
   } catch {
     // Unrelated histories: from where the copy started.
   }
+  if (options.onlyWithChanges && baseCommit === headCommit) return null
   const reviewedTask = state.tasks.find((task) => task.id === session.taskId)
   const report = reviewedTask?.report ?? null
   const task: StoredTask = {
@@ -139,6 +153,9 @@ export async function startReview(
     const first = next.tasks.findIndex((candidate) => candidate.status === 'pending')
     if (first === -1) next.tasks.push(task)
     else next.tasks.splice(first, 0, task)
+    // The 30-minute wait in Needs you counts from here (N9.5b).
+    const reviewed = next.sessions.find((candidate) => candidate.id === reviewedSessionId)
+    if (reviewed) reviewed.reviewRequestedAt = new Date().toISOString()
   })
   ctx.recordEvent(
     project,
@@ -261,6 +278,34 @@ export async function endReviewRun(
       `Review of session ${reviewOf.sessionId} ended (${ending.outcome}, ${findings.length} findings)`
     )
   }
+  return toSession(updated)
+}
+
+/**
+ * Dismisses one of the reviewer's findings on a session (N9.5b): it stays in
+ * the record, marked dismissed, and no longer counts before Apply. Refused for
+ * a finding the session's reviews do not hold.
+ */
+export function dismissFinding(
+  ctx: HarnessContext,
+  project: WatchedProject,
+  sessionId: string,
+  findingId: string,
+  dismissed: boolean
+): HarnessSession {
+  let updated: StoredSession | undefined
+  ctx.mutate(project, (next) => {
+    updated = requireSession(next, sessionId)
+    const known = (updated.reviewerReports ?? []).some((report) =>
+      report.findings.some((finding) => finding.id === findingId)
+    )
+    if (!known) throw new Refusal('No such reviewer finding on this session')
+    const ids = new Set(updated.dismissedFindingIds ?? [])
+    if (dismissed) ids.add(findingId)
+    else ids.delete(findingId)
+    updated.dismissedFindingIds = [...ids]
+  })
+  if (!updated) throw new Error('Session update failed')
   return toSession(updated)
 }
 

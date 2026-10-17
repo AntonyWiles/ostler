@@ -1,5 +1,12 @@
 import type Database from 'better-sqlite3'
-import type { AgentUsageStatus, InboxItem, WatchedProject } from '@shared/nexus-api'
+import { waitingForReviewer } from '@shared/reviewer-runs'
+import type {
+  AgentUsageStatus,
+  HarnessSession,
+  InboxItem,
+  NeedsYouReviewer,
+  WatchedProject
+} from '@shared/nexus-api'
 import { shiftIsoDate, toIsoDate } from '@shared/dates'
 import type { AgentAttention } from './home-service'
 import type { InboxSource } from './inbox-service'
@@ -164,6 +171,38 @@ export function blockerSource(
   }
 }
 
+/**
+ * The sessions in review that need the person (Needs you and the Inbox): a
+ * session waits for its reviewer, up to 30 minutes, before it does (N9.5b),
+ * and says where its reviewer got to.
+ */
+export function reviewsNeedingYou(
+  reviewSessions: readonly HarnessSession[],
+  taskOf: (sessionId: string) => string | null
+): AgentAttention['reviews'] {
+  return reviewSessions
+    .filter((session) => !waitingForReviewer(session))
+    .map((session) => ({
+      id: session.id,
+      title: session.title,
+      at: Date.parse(session.lastUpdate) || 0,
+      taskId: taskOf(session.id),
+      ...(session.review ? { reviewer: session.review.status } : {})
+    }))
+}
+
+/** What the Inbox says of a reviewed session (N9.5b): whether its reviewer finished. */
+export function reviewerLine(reviewer: NeedsYouReviewer, projectName: string): string {
+  switch (reviewer) {
+    case 'reported':
+      return t('desktop:inboxSources.reviewerReported', { projectName })
+    case 'failed':
+      return t('desktop:inboxSources.reviewerFailed', { projectName })
+    default:
+      return t('desktop:inboxSources.reviewerOverdue', { projectName })
+  }
+}
+
 /** Agent questions and sessions waiting for review: only while agents are on. */
 export function agentSources(
   getProjects: () => WatchedProject[],
@@ -209,10 +248,12 @@ export function agentSources(
         key: `review:${project.id}:${review.id}`,
         kind: 'review',
         title: review.title,
-        body: t('desktop:inboxSources.runState', {
-          state: agentRunStateLabel('inReview'),
-          projectName: project.name
-        }),
+        body: review.reviewer
+          ? reviewerLine(review.reviewer, project.name)
+          : t('desktop:inboxSources.runState', {
+              state: agentRunStateLabel('inReview'),
+              projectName: project.name
+            }),
         projectId: project.id,
         taskId: review.taskId,
         createdAt: review.at

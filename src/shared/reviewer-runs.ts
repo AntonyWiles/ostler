@@ -5,16 +5,22 @@
  * findings a reviewer sends, and the words agents read. Pure code, shared by
  * main (the harness, the prompts, the APIs) and, from N9.5b, the renderer.
  */
-import type { HarnessFindingSeverity, HarnessReviewFinding, HarnessTaskReport } from './nexus-api'
+import type {
+  HarnessFindingSeverity,
+  HarnessReviewFinding,
+  HarnessReviewWait,
+  HarnessSession,
+  HarnessTaskReport
+} from './nexus-api'
 import type { ParsedDiff } from './diff/unified-diff'
 import { commentExcerpt, MAX_REVIEW_COMMENT_LENGTH } from './review-comments'
 
 /**
  * Whether reviewer runs exist. While false, nothing outside tests starts a
  * review, and the standing instructions and the harness help say nothing
- * about reviews. Tests turn it on with `vi.mock`. N9.5b sets it to true.
+ * about reviews. N9.5b turned it on; tests turn it off with `vi.mock`.
  */
-export const REVIEWER_RUNS_AVAILABLE = false
+export const REVIEWER_RUNS_AVAILABLE = true
 
 /** The most findings one review keeps; the rest are counted as left out. */
 export const MAX_REVIEW_FINDINGS = 50
@@ -149,4 +155,61 @@ export function buildReviewDetails(input: {
     // Last, and never cut: the task's own text is bounded above instead.
     REVIEWER_GUIDANCE
   ].join('\n')
+}
+
+/**
+ * How long a session waits for its reviewer before it shows in Needs you and
+ * the Inbox anyway (N9.5b): a review that never ends must not hide work.
+ */
+export const REVIEW_WAIT_MS = 30 * 60 * 1000
+
+/** The project's "Review agent work before me" (N9.5b): off unless the person turned it on. */
+export function projectReviewBeforeMe(project: {
+  autoDispatch?: { reviewBeforeMe?: boolean }
+}): boolean {
+  return project.autoDispatch?.reviewBeforeMe === true
+}
+
+/**
+ * Where a session's latest review stands (N9.5b): `reviewOpen` says whether a
+ * review of it is queued or running. Null when it was never reviewed.
+ */
+export function reviewWait(
+  session: Pick<HarnessSession, 'reviewRequestedAt' | 'reviewerReports'>,
+  reviewOpen: boolean,
+  now: number
+): HarnessReviewWait | null {
+  const requestedAt = session.reviewRequestedAt ?? null
+  if (reviewOpen) {
+    const since = requestedAt ? Date.parse(requestedAt) : NaN
+    const overdue = Number.isFinite(since) && now - since >= REVIEW_WAIT_MS
+    return { status: overdue ? 'overdue' : 'running', requestedAt }
+  }
+  const latest = session.reviewerReports?.at(-1)
+  if (!latest) return null
+  return { status: latest.outcome === 'reported' ? 'reported' : 'failed', requestedAt }
+}
+
+/** Whether a session in review is still waiting for its reviewer, so it stays out of Needs you. */
+export function waitingForReviewer(session: Pick<HarnessSession, 'review'>): boolean {
+  return session.review?.status === 'running'
+}
+
+/** The latest review's findings the person has not dismissed (N9.5b). */
+export function openFindings(
+  session: Pick<HarnessSession, 'reviewerReports' | 'dismissedFindingIds'>
+): HarnessReviewFinding[] {
+  const latest = session.reviewerReports?.at(-1)
+  if (!latest) return []
+  const dismissed = new Set(session.dismissedFindingIds ?? [])
+  return latest.findings.filter((finding) => !dismissed.has(finding.id))
+}
+
+/** How many findings of each severity (N9.5b). */
+export function countFindings(
+  findings: readonly HarnessReviewFinding[]
+): Record<HarnessFindingSeverity, number> {
+  const counts: Record<HarnessFindingSeverity, number> = { 'must-fix': 0, 'should-fix': 0, nit: 0 }
+  for (const finding of findings) counts[finding.severity] += 1
+  return counts
 }

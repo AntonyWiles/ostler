@@ -545,6 +545,12 @@ function AgentGroup({
           checked={autoRun.agentsPlanFirst === true}
           onChange={(event) => saveAutoRun({ agentsPlanFirst: event.target.checked })}
         />
+        <Switch
+          label={t('projects:projectSettingsDialog.reviewBeforeMe')}
+          hint={t('projects:projectSettingsDialog.reviewBeforeMeHint')}
+          checked={autoRun.reviewBeforeMe === true}
+          onChange={(event) => saveAutoRun({ reviewBeforeMe: event.target.checked })}
+        />
         <NumberField
           label={t('projects:projectSettingsDialog.agentsOnce')}
           min={1}

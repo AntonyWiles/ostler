@@ -334,6 +334,19 @@ export function registerHarnessHandlers({
     (project, sessionId: string, drafts: unknown) =>
       harnessService.saveReviewDrafts(project, sessionId, drafts)
   )
+  mutatingIpc(IPC_CHANNELS.HARNESS_START_REVIEW, (project, sessionId: unknown) =>
+    harnessService.startReview(project, requireIpcId(sessionId, 'session'))
+  )
+  mutatingIpc(
+    IPC_CHANNELS.HARNESS_DISMISS_REVIEW_FINDING,
+    (project, sessionId: unknown, findingId: unknown, dismissed: unknown) =>
+      harnessService.dismissReviewFinding(
+        project,
+        requireIpcId(sessionId, 'session'),
+        requireIpcId(findingId, 'finding'),
+        dismissed !== false
+      )
+  )
   mutatingIpc(IPC_CHANNELS.HARNESS_BRING_BACK_TASK_WORK, async (project, sessionId: string) => {
     const session = await harnessService.bringBackTaskWork(project, sessionId)
     if (session.taskId) syncLinkedWorkItem(project.id, session.taskId, 'review')
@@ -414,4 +427,12 @@ export function registerHarnessHandlers({
     }
     return harnessService.getSessionTranscript(project, sessionId)
   })
+}
+
+/** An id the renderer sent: a non-empty string of at most 200 characters, else refused. */
+function requireIpcId(value: unknown, what: string): string {
+  if (typeof value !== 'string' || !value || value.length > 200) {
+    throw new Error(`A ${what} is required`)
+  }
+  return value
 }
