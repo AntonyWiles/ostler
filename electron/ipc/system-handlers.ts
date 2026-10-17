@@ -10,6 +10,8 @@ import type { EventDatabase } from '../services/event-database'
 import { handleIpc } from './handle-ipc'
 import { openExternalUrl } from '../app/security'
 import { currentLocale } from '../app/locale'
+import { appLog } from '../app/logging'
+import { offScreen } from '../app/off-screen'
 import { t } from '@shared/i18n'
 
 export interface SystemHandlerDependencies {
@@ -45,6 +47,12 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
 
   handleIpc(IPC_CHANNELS.OPEN_CHECKOUT, async (_event, path: string, mode: string) => {
     requireWatchedProject(path)
+    if (mode !== 'vscode' && mode !== 'other') throw new Error('Invalid checkout open mode')
+    // Off screen no other app opens (`offScreen`): VS Code and the Open with picker are windows.
+    if (offScreen) {
+      appLog.info(`Off screen: held back opening ${path} (${mode})`)
+      return
+    }
     if (mode === 'vscode') {
       const vscodeExecutable = [
         process.env.LOCALAPPDATA &&
@@ -69,7 +77,6 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
       })
       return
     }
-    if (mode !== 'other') throw new Error('Invalid checkout open mode')
     if (process.platform !== 'win32')
       throw new Error(t('errors:systemHandlers.appPickerOnlyAvailable'))
 

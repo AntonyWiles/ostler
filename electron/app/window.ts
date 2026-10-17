@@ -1,4 +1,4 @@
-import { BrowserWindow, Notification, type BrowserWindowConstructorOptions } from 'electron'
+import { BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
 import {
   encodeAppearanceArgument,
   encodeLocaleArgument,
@@ -10,29 +10,13 @@ import { loadWindowState, trackWindowState } from '../window-state'
 import { windowBackground } from './appearance'
 import { currentLocale } from './locale'
 import { t } from '@shared/i18n'
+import { offScreen, showDesktopNotification, showOffScreen } from './off-screen'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
-/**
- * A Nexus started by Playwright or another driver (it passes a remote-debugging
- * port, or NEXUS_OFF_SCREEN=1) keeps its windows left of every display and never
- * takes the focus, so tests and agents never get in the person's way.
- * NEXUS_ON_SCREEN=1 shows them anyway.
- */
-export const offScreen =
-  process.env['NEXUS_ON_SCREEN'] !== '1' &&
-  (process.env['NEXUS_OFF_SCREEN'] === '1' ||
-    process.argv.some((arg) => arg.startsWith('--remote-debugging-port')))
-
-/** Moves `win` left of all displays and shows it without focus. */
-export function showOffScreen(win: BrowserWindow): void {
-  // Required lazily: `screen` is only usable once the app is ready.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { screen } = require('electron') as typeof import('electron')
-  const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x))
-  win.setPosition(left - win.getBounds().width - 200, 0)
-  win.showInactive()
-}
+// The off-screen switch and how an off-screen window is shown live in
+// off-screen.ts, beside everything else it holds back.
+export { offScreen, showOffScreen }
 
 export interface WindowOptions {
   /** The title bar and icon (P8.2, `DesktopIntegration.windowOptions`). */
@@ -59,6 +43,8 @@ export function createWindow(
     title: BRAND.fullName,
     titleBarStyle: 'default',
     ...options.chrome,
+    // Off screen it gets no taskbar button either (`showOffScreen` says so again once shown).
+    skipTaskbar: offScreen,
     backgroundColor: windowBackground(appearance),
     show: false,
     webPreferences: {
@@ -145,10 +131,8 @@ export function recoverFromRendererCrash(
   if (recoveries.length >= MAX_RECOVERIES_PER_WINDOW) return
   recoveries.push(now)
   contents.reload()
-  if (Notification.isSupported()) {
-    new Notification({
-      title: BRAND.name,
-      body: t('desktop:window.hitProblemReloadedWindow')
-    }).show()
-  }
+  showDesktopNotification({
+    title: BRAND.name,
+    body: t('desktop:window.hitProblemReloadedWindow')
+  })
 }

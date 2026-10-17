@@ -6,6 +6,8 @@ import {
   type InitialAppearance
 } from '@shared/nexus-api'
 import { currentLocale } from './locale'
+import { appLog } from './logging'
+import { offScreen } from './off-screen'
 import { t } from '@shared/i18n'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
@@ -78,8 +80,15 @@ async function waitUntilReady(contents: Electron.WebContents): Promise<void> {
   }
 }
 
-/** Opens the system print dialog for the page; resolves once it is printed or cancelled. */
+/**
+ * Opens the system print dialog for the page; resolves once it is printed or
+ * cancelled. Off screen there is no dialog: it resolves as cancelled.
+ */
 export function printContents(contents: Electron.WebContents): Promise<boolean> {
+  if (offScreen) {
+    appLog.info('Off screen: held back the print dialog')
+    return Promise.resolve(false)
+  }
   return new Promise((resolve, reject) => {
     contents.print({ silent: false, printBackground: true }, (success, failureReason) => {
       if (success || failureReason === 'cancelled') resolve(success)
