@@ -785,7 +785,7 @@ function CsvMapping({
                   : CSV_FIELD_LABELS[field]
               }
               size="sm"
-              value={preview.columns[field] === null ? '' : String(preview.columns[field])}
+              value={preview.columns[field] == null ? '' : String(preview.columns[field])}
               options={columnOptions}
               onChange={(event) => setColumn(field, event.target.value)}
             />
@@ -975,7 +975,7 @@ function PreviewStep({
 }) {
   const fields: CsvField[] = useMemo(() => {
     if ('columns' in preview)
-      return CSV_FIELDS.filter((field) => field !== 'title' && preview.columns[field] !== null)
+      return CSV_FIELDS.filter((field) => field !== 'title' && preview.columns[field] != null)
     if ('repository' in preview) return ['status', 'labels', 'assignee', 'milestone']
     return ['status', 'labels', 'assignee', 'due', 'checklist']
   }, [preview])

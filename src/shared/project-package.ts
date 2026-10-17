@@ -1,3 +1,4 @@
+import { isScore } from './planning/idea-scores'
 import type { Result } from './nexus-api/common-types'
 import {
   CONTACT_LIMITS,
@@ -297,6 +298,10 @@ export interface PackageTask {
   showFrom?: PackageDate
   /** In Someday (N1.1a); left out when not. */
   someday?: boolean
+  /** An idea's impact score, 1 to 5 (N1.1b); left out when none. */
+  impact?: number
+  /** An idea's effort score, 1 to 5 (N1.1b); left out when none. */
+  effort?: number
   /** The task of the earlier round it was copied from (N5.7a), by ref; never in a template. */
   roundSourceRef?: string
   /** Its number (N9.8a), unique in the file; never in a template. Left out when none. */
@@ -972,6 +977,8 @@ function parseTask(value: unknown, path: string): PackageTask {
       'resolutionReason',
       'showFrom',
       'someday',
+      'impact',
+      'effort',
       'roundSourceRef',
       'number'
     ]
@@ -1029,6 +1036,7 @@ function parseTask(value: unknown, path: string): PackageTask {
     recurrence: parseRecurrence(input.recurrence, `${path}.recurrence`),
     ...parseResolution(input, path),
     ...parseShowFrom(input, path),
+    ...parseScores(input, path),
     ...(input.iterationRef === undefined || input.iterationRef === null
       ? {}
       : { iterationRef: ref(input.iterationRef, `${path}.iterationRef`) }),
@@ -1061,6 +1069,21 @@ function parseTaskNumber(
   if (typeof input.number !== 'number' || !Number.isSafeInteger(input.number) || input.number < 1)
     fail(t('data:projectPackage.numberMustWhole', { path }))
   return { number: input.number }
+}
+
+/** An idea's scores (N1.1b), each a whole number from 1 to 5, left out when not set. */
+function parseScores(
+  input: Record<string, unknown>,
+  path: string
+): Pick<PackageTask, 'impact' | 'effort'> {
+  const scores: Pick<PackageTask, 'impact' | 'effort'> = {}
+  for (const field of ['impact', 'effort'] as const) {
+    const value = input[field]
+    if (value === undefined || value === null) continue
+    if (!isScore(value)) fail(t('data:projectPackage.scoreMust15', { path, field }))
+    scores[field] = value
+  }
+  return scores
 }
 
 /** A task's show-from date and Someday flag (N1.1a), each left out when not set. */

@@ -51,6 +51,7 @@ import {
   TaskShowFromField,
   TaskStartDateField
 } from './TaskScheduleFields'
+import { TaskScoreFields } from './ideas/TaskScoreFields'
 import { TaskTimeBlocks } from '../../components/time-blocks/TaskTimeBlocks'
 import { TaskDependencies } from './TaskDependencies'
 import { TaskLinksSection } from './TaskLinksSection'
@@ -565,6 +566,10 @@ function DrawerBody({
           saveError={saveErrorOf(ws, 'estimate')}
           onFocus={() => ws.beginEdit('estimate')}
           onBlur={() => ws.endEdit('estimate')}
+        />
+        <TaskScoreFields
+          item={item}
+          onSave={(patch) => void ws.updateWorkItemInline(item, patch)}
         />
         <div className="task-drawer__field-wide">
           <TaskLabelsField

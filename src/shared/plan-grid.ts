@@ -48,6 +48,9 @@ export interface PlanRow {
   priority: PlanningPriority | null
   /** Custom field values (R2.2), by field id, for the field columns the grid shows. */
   fieldValues?: PlanningFieldValuesInput
+  /** An idea's scores (N1.1b), 1 to 5, when the grid shows their columns. */
+  impact?: number | null
+  effort?: number | null
 }
 
 const SPACES_PER_LEVEL = 2
@@ -179,6 +182,8 @@ export function planBatchRows(rows: PlanRow[]): PlanningWorkItemBatchRow[] {
       labels: planLabels(row.labels)
     }
     if (row.priority) batchRow.priority = row.priority
+    if (row.impact != null) batchRow.impact = row.impact
+    if (row.effort != null) batchRow.effort = row.effort
     const fieldValues = Object.entries(row.fieldValues ?? {}).filter(([, value]) => value !== null)
     if (fieldValues.length > 0) batchRow.fieldValues = Object.fromEntries(fieldValues)
     if (row.milestoneId) batchRow.milestoneId = row.milestoneId

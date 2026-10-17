@@ -51,6 +51,9 @@ export type TaskFilterField =
   | 'showFrom'
   /** In Someday (N1.1a): true or false. */
   | 'someday'
+  /** An idea's scores (N1.1b): set or empty, equals, less than, greater than. */
+  | 'impact'
+  | 'effort'
   | 'created'
   | 'updated'
   /**
@@ -445,6 +448,20 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
     ops: [{ op: 'is', label: 'is', kind: 'boolean' }]
   },
   {
+    field: 'impact',
+    get label() {
+      return t('tasks:taskFilter.impact')
+    },
+    ops: scoreOps()
+  },
+  {
+    field: 'effort',
+    get label() {
+      return t('tasks:taskFilter.effort')
+    },
+    ops: scoreOps()
+  },
+  {
     field: 'created',
     get label() {
       return t('tasks:taskFilter.created')
@@ -637,6 +654,8 @@ export type FilterableTask = Pick<
   | 'resolution'
   | 'showFrom'
   | 'someday'
+  | 'impact'
+  | 'effort'
 > & { recurring?: boolean; fieldValues?: PlanningWorkItem['fieldValues'] }
 
 export interface TaskFilterContext {
@@ -769,15 +788,12 @@ function matchesCondition(
       return matchesDate(toIsoDate(new Date(task.createdAt)), op, value, ctx, false)
     case 'updated':
       return matchesDate(toIsoDate(new Date(task.updatedAt)), op, value, ctx, false)
-    case 'estimate': {
-      const estimate = task.estimate
-      if (op === 'is') return value === 'set' ? estimate !== null : estimate === null
-      if (estimate === null) return false
-      const n = Number(value)
-      if (op === 'equals') return estimate === n
-      if (op === 'lessThan') return estimate < n
-      return estimate > n
-    }
+    case 'estimate':
+      return matchesNumber(task.estimate, op, value)
+    case 'impact':
+      return matchesNumber(task.impact ?? null, op, value)
+    case 'effort':
+      return matchesNumber(task.effort ?? null, op, value)
     case 'checklist': {
       const total = task.acceptanceCriteria.length
       if (total === 0) return false
@@ -1280,4 +1296,36 @@ export function isConditionComplete(condition: TaskFilterCondition): boolean {
 /** The conditions that apply: incomplete ones (still being edited) are left out. */
 export function effectiveFilter(filter: TaskFilter): TaskFilter {
   return { match: filter.match, conditions: filter.conditions.filter(isConditionComplete) }
+}
+
+/** The operators of a number that may be empty: the estimate, and an idea's scores (N1.1b). */
+function scoreOps(): FilterOpSpec[] {
+  return [
+    { op: 'is', label: 'is', kind: 'estimatePresence' },
+    { op: 'equals', label: 'equals', kind: 'number' },
+    {
+      op: 'lessThan',
+      get label() {
+        return t('tasks:taskFilter.lessThan')
+      },
+      kind: 'number'
+    },
+    {
+      op: 'greaterThan',
+      get label() {
+        return t('tasks:taskFilter.moreThan')
+      },
+      kind: 'number'
+    }
+  ]
+}
+
+/** "is set/empty", equals, less than, greater than, for a number that may be null. */
+function matchesNumber(n: number | null, op: string, value: unknown): boolean {
+  if (op === 'is') return value === 'set' ? n !== null : n === null
+  if (n === null) return false
+  const target = Number(value)
+  if (op === 'equals') return n === target
+  if (op === 'lessThan') return n < target
+  return n > target
 }

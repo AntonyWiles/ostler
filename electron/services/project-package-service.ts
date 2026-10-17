@@ -434,6 +434,8 @@ export class ProjectPackageService {
           startDate: day(task.startDate),
           showFrom: task.showFrom === undefined ? null : day(task.showFrom),
           someday: task.someday === true,
+          impact: task.impact ?? null,
+          effort: task.effort ?? null,
           assigneeId: task.assigneeRef ? personIds.get(task.assigneeRef)! : null,
           estimate: task.estimate,
           milestoneId: task.milestoneRef ? milestoneIds.get(task.milestoneRef)! : null,
@@ -1507,6 +1509,8 @@ export class ProjectPackageService {
         : null,
       ...(item.showFrom ? { showFrom: context.day(item.showFrom)! } : {}),
       ...(item.someday ? { someday: true } : {}),
+      ...(item.impact ? { impact: item.impact } : {}),
+      ...(item.effort ? { effort: item.effort } : {}),
       // Its number (N9.8a) travels in a project file, never in a template.
       ...(!context.template && item.number ? { number: item.number } : {}),
       ...(item.resolution

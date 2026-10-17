@@ -1,3 +1,4 @@
+import { isScore } from '../planning/idea-scores'
 import Papa from 'papaparse'
 import type {
   CsvColumnMap,
@@ -69,6 +70,8 @@ export const CSV_FIELDS: readonly CsvField[] = [
   'type',
   'showFrom',
   'someday',
+  'impact',
+  'effort',
   'checklist',
   'key',
   'parent',
@@ -119,6 +122,12 @@ export const CSV_FIELD_LABELS: Record<CsvField, string> = {
   },
   get someday() {
     return t('data:csvImport.someday')
+  },
+  get impact() {
+    return t('data:csvImport.impact')
+  },
+  get effort() {
+    return t('data:csvImport.effort')
   },
   get checklist() {
     return t('data:csvImport.checklist')
@@ -246,6 +255,9 @@ const HEADER_NAMES: Record<CsvField, string[]> = {
   type: ['type', 'tasktype', 'issuetype', 'worktype'],
   showFrom: ['showfrom', 'hiddenuntil', 'deferuntil', 'deferdate', 'defer'],
   someday: ['someday', 'somedaymaybe'],
+  // A plain "Effort" stays the estimate's, as before (N1.1b); "Effort (1-5)" is the score.
+  impact: ['impact15', 'impact', 'impactscore'],
+  effort: ['effort15', 'effortscore'],
   checklist: ['checklist', 'checklists', 'checklistitems', 'subtasks', 'todo', 'items'],
   // A plain CSV's structure is mapped by hand; presets name these columns.
   key: [],
@@ -280,7 +292,7 @@ export function guessColumns(
     }
   }
   for (const field of CSV_FIELDS) {
-    if (!preset || map[field] !== null) continue
+    if (!preset || map[field] != null) continue
     for (const candidate of preset.columns[field] ?? []) {
       const index = names.findIndex((name, i) => !used.has(i) && name === candidate)
       if (index >= 0) {
@@ -291,7 +303,7 @@ export function guessColumns(
     }
   }
   for (const field of CSV_FIELDS) {
-    if (map[field] !== null) continue
+    if (map[field] != null) continue
     for (const candidate of HEADER_NAMES[field]) {
       const index = names.findIndex((name, i) => !used.has(i) && name === candidate)
       if (index >= 0) {
@@ -478,7 +490,7 @@ export function analyzeCsv(
     const chosen = options.columns?.[field]
     columns[field] =
       chosen === undefined
-        ? guessed[field]
+        ? (guessed[field] ?? null)
         : chosen !== null && Number.isInteger(chosen) && chosen >= 0 && chosen < headers.length
           ? chosen
           : null
@@ -547,7 +559,7 @@ export function analyzeCsv(
     const line = prepared.lines[index]
     const cell = (field: CsvField) => {
       const column = columns[field]
-      return column === null ? '' : (raw[column] ?? '')
+      return column == null ? '' : (raw[column] ?? '')
     }
     const errors: ImportRowIssue[] = []
     const warnings: ImportRowIssue[] = []
@@ -610,6 +622,18 @@ export function analyzeCsv(
     }
     const showFrom = date('showFrom')
     const someday = !['', 'false', 'no', '0'].includes(cell('someday').trim().toLowerCase())
+
+    // An idea's scores (N1.1b): a whole number from 1 to 5, or left empty with a warning.
+    const score = (field: 'impact' | 'effort') => {
+      const text = cell(field).trim()
+      if (!text) return null
+      const value = Number(text)
+      if (isScore(value)) return value
+      warn(field, t('data:csvImport.notScore', { text }))
+      return null
+    }
+    const impact = score('impact')
+    const effort = score('effort')
 
     let estimate: number | null = null
     const estimateValue = parseEstimate(cell('estimate'))
@@ -686,7 +710,7 @@ export function analyzeCsv(
     })
 
     const cells: ImportPreviewRow['cells'] = {}
-    for (const field of CSV_FIELDS) if (columns[field] !== null) cells[field] = cell(field)
+    for (const field of CSV_FIELDS) if (columns[field] != null) cells[field] = cell(field)
     // Every row counts towards the totals; the preview shows the first 50.
     rows.push({ line, title, cells, errors, warnings })
     if (errors.length > 0) return
@@ -705,6 +729,8 @@ export function analyzeCsv(
       dueDate,
       ...(showFrom ? { showFrom } : {}),
       ...(someday ? { someday } : {}),
+      ...(impact !== null ? { impact } : {}),
+      ...(effort !== null ? { effort } : {}),
       estimate,
       milestoneName,
       ...(iterationName ? { iterationName } : {}),
@@ -811,7 +837,7 @@ function customFieldColumns(
 ): { columns: CsvCustomColumn[]; mapped: MappedFieldColumn[]; newFields: ImportNewField[] } {
   const fields = known.fields ?? []
   const used = new Set<number>([
-    ...CSV_FIELDS.flatMap((field) => (columns[field] === null ? [] : [columns[field]!])),
+    ...CSV_FIELDS.flatMap((field) => (columns[field] == null ? [] : [columns[field]!])),
     ...labelColumns
   ])
   const result: CsvCustomColumn[] = []

@@ -30,6 +30,7 @@ import {
   type PlanWaitsOn
 } from '@shared/plan-grid'
 import { t } from '@shared/i18n'
+import { SCORE_STEPS, type ScoreField } from '@shared/planning/idea-scores'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -138,6 +139,20 @@ export function PlanGridDialog({
     .map((id) => ws.fields.find((field) => field.id === id))
     .filter((field) => field !== undefined)
   const unshownFields = ws.fields.filter((field) => !fieldColumnIds.includes(field.id))
+  /** Impact and Effort (N1.1b), shown as columns once added, in the order they were added. */
+  const [scoreColumns, setScoreColumns] = useState<ScoreField[]>([])
+  const unshownScores = (['impact', 'effort'] as const).filter(
+    (field) => !scoreColumns.includes(field)
+  )
+  const removeScoreColumn = (field: ScoreField) => {
+    setScoreColumns((fields) => fields.filter((candidate) => candidate !== field))
+    // A hidden column's values do not go into the plan.
+    setRows((current) => current.map((row) => ({ ...row, [field]: null })))
+  }
+  const scoreOptions: SelectOption[] = [
+    { value: '', label: t('tasks:ideas.none') },
+    ...SCORE_STEPS.map((step) => ({ value: String(step), label: String(step) }))
+  ]
   const removeFieldColumn = (fieldId: string) => {
     setFieldColumnIds((ids) => ids.filter((id) => id !== fieldId))
     // A hidden column's values do not go into the plan.
@@ -471,6 +486,26 @@ export function PlanGridDialog({
             />
           </div>
         )}
+        {unshownScores.length > 0 && (
+          <div className="plan-grid__field-columns">
+            <Select
+              label={t('tasks:planGrid.addScoreColumn')}
+              size="sm"
+              value=""
+              onChange={(event) => {
+                const field = event.target.value as ScoreField | ''
+                if (field) setScoreColumns((fields) => [...fields, field])
+              }}
+              options={[
+                { value: '', label: t('tasks:planGrid.chooseScore'), disabled: true },
+                ...unshownScores.map((field) => ({
+                  value: field,
+                  label: t(`tasks:ideas.${field}`)
+                }))
+              ]}
+            />
+          </div>
+        )}
         {createError && <InlineAlert tone="danger">{createError}</InlineAlert>}
         {planErrors.map((error) => (
           <InlineAlert key={error.message} tone="danger">
@@ -491,6 +526,21 @@ export function PlanGridDialog({
                 {ws.iterations.length > 0 && <th scope="col">{t('tasks:iterations.field')}</th>}
                 {ws.taskTypes.length > 0 && <th scope="col">{t('tasks:taskTypes.field')}</th>}
                 <th scope="col">{t('tasks:planGrid.columns.labels')}</th>
+                {scoreColumns.map((field) => (
+                  <th key={field} scope="col">
+                    <span className="plan-grid__field-head">
+                      {t(`tasks:ideas.${field}`)}
+                      <IconButton
+                        size="sm"
+                        icon={X}
+                        label={t('tasks:planGrid.removeFieldColumn', {
+                          fieldName: t(`tasks:ideas.${field}`)
+                        })}
+                        onClick={() => removeScoreColumn(field)}
+                      />
+                    </span>
+                  </th>
+                ))}
                 {fieldColumns.map((field) => (
                   <th key={field.id} scope="col">
                     <span className="plan-grid__field-head">
@@ -663,10 +713,28 @@ export function PlanGridDialog({
                         value={row.labels}
                         onChange={(event) => updateRow(row.id, { labels: event.target.value })}
                         onKeyDown={(event) =>
-                          fieldColumns.length === 0 && onLastCellEnter(event, index)
+                          fieldColumns.length === 0 &&
+                          scoreColumns.length === 0 &&
+                          onLastCellEnter(event, index)
                         }
                       />
                     </td>
+                    {scoreColumns.map((field) => (
+                      <td key={field}>
+                        <Select
+                          label={cellName(t(`tasks:ideas.${field}`))}
+                          hideLabel
+                          size="sm"
+                          value={row[field] == null ? '' : String(row[field])}
+                          options={scoreOptions}
+                          onChange={(event) =>
+                            updateRow(row.id, {
+                              [field]: event.target.value === '' ? null : Number(event.target.value)
+                            })
+                          }
+                        />
+                      </td>
+                    ))}
                     {fieldColumns.map((field) => (
                       <td key={field.id}>
                         <CustomFieldInput

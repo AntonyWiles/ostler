@@ -205,6 +205,13 @@ function changeSummary(
       if (typeof from !== 'number') return t('tasks:activitySummary.setEstimate', { who, to })
       return t('tasks:activitySummary.changedEstimate', { who, from, to })
     }
+    case 'impact':
+    case 'effort': {
+      const score = t(`tasks:ideas.${record.field}`).toLowerCase()
+      if (typeof to !== 'number') return t('tasks:activitySummary.removedScore', { who, score })
+      if (typeof from !== 'number') return t('tasks:activitySummary.setScore', { who, score, to })
+      return t('tasks:activitySummary.changedScore', { who, score, from, to })
+    }
     case 'milestone': {
       const before = textOrNull(from)
       const after = textOrNull(to)

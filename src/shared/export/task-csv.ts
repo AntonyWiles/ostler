@@ -44,6 +44,9 @@ export type TaskCsvColumn =
   | 'showFrom'
   /** In Someday (N1.1a): "Yes" or empty. */
   | 'someday'
+  /** An idea's scores (N1.1b): 1 to 5, or empty. */
+  | 'impact'
+  | 'effort'
   /** The task's id (N2.8): Edit in Excel writes it first, so Bring changes back can match rows. */
   | 'id'
 
@@ -68,6 +71,8 @@ export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
     value === 'type' ||
     value === 'showFrom' ||
     value === 'someday' ||
+    value === 'impact' ||
+    value === 'effort' ||
     value === 'id' ||
     (typeof value === 'string' && fieldIdOf(value) !== null)
   )
@@ -76,8 +81,9 @@ export function isTaskCsvColumn(value: unknown): value is TaskCsvColumn {
 /**
  * Every column, a project's custom fields included: what "Export all tasks"
  * writes. Iteration follows Milestone once the project has an iteration (R6.1),
- * and Type follows Priority once it has a task type (N2.7a). Show from and
- * Someday (N1.1a) come before the custom fields.
+ * and Type follows Priority once it has a task type (N2.7a). Impact and
+ * Effort (N1.1b), then Show from and Someday (N1.1a), come before the custom
+ * fields.
  */
 export function allTaskCsvColumns(
   fields: readonly PlanningFieldDefinition[],
@@ -87,7 +93,14 @@ export function allTaskCsvColumns(
   const columns: TaskCsvColumn[] = ['key', ...TASK_CSV_COLUMNS]
   if (iterations) columns.splice(columns.indexOf('milestone') + 1, 0, 'iteration')
   if (types) columns.splice(columns.indexOf('priority') + 1, 0, 'type')
-  return [...columns, 'showFrom', 'someday', ...fields.map((field) => fieldColumnId(field.id))]
+  return [
+    ...columns,
+    'impact',
+    'effort',
+    'showFrom',
+    'someday',
+    ...fields.map((field) => fieldColumnId(field.id))
+  ]
 }
 
 /** A column's header: its label, or a custom field's own name. Empty for a field that is gone. */
@@ -102,6 +115,9 @@ export function taskCsvHeader(
   if (column === 'type') return 'Type'
   if (column === 'showFrom') return 'Show from'
   if (column === 'someday') return 'Someday'
+  // "(1-5)", so a plain "Effort" column from another tool still reads as an estimate on import.
+  if (column === 'impact') return 'Impact (1-5)'
+  if (column === 'effort') return 'Effort (1-5)'
   if (column === 'id') return 'ID'
   // "Task ID" (N9.8a), so it never reads as Edit in Excel's ID, which Bring changes back matches.
   if (column === 'key') return 'Task ID'
@@ -152,6 +168,8 @@ export function taskCellText(
   if (column === 'type') return task.typeId ? (context.typeName?.(task.typeId) ?? '') : ''
   if (column === 'showFrom') return task.showFrom ?? ''
   if (column === 'someday') return task.someday ? 'Yes' : ''
+  if (column === 'impact') return task.impact == null ? '' : String(task.impact)
+  if (column === 'effort') return task.effort == null ? '' : String(task.effort)
   if (column === 'id') return task.id
   if (column === 'key') return task.key ?? ''
   if (column === 'timeLogged') {

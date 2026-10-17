@@ -14,6 +14,7 @@ import {
   type ListTreeRow
 } from '@shared/planning/list'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
+import { compareBestFirst, type ScoreField } from '@shared/planning/idea-scores'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { shortcut } from '../../../navigation/shortcuts'
@@ -43,16 +44,15 @@ import {
 import {
   ArrowDown,
   ArrowUp,
-  Ban,
   Columns3Cog,
   Lightbulb,
   List,
   Plus,
   Replace,
   SlidersHorizontal,
-  Undo2,
   X
 } from '../../../ui/icons'
+import { SCORE_COLUMN_IDS, ideaActionsColumn, scoreColumn } from '../ideas/idea-columns'
 import { TaskBulkBar } from '../TaskBulkBar'
 import { TaskFilterFields } from '../TaskFilterFields'
 import { HiddenTasksNote } from '../HiddenTasksNote'
@@ -366,8 +366,10 @@ export function ListView({
   onViewOutput?: (output: ViewOutput | null) => void
   /**
    * The Someday view (N1.1a): the List's table with one fixed filter, the
-   * project's Someday tasks, each with Bring back and Won't do. Its own
-   * filters, grouping and quick add are left out.
+   * project's Someday tasks, each with Bring back and Not now (Won't do). Its
+   * own filters, grouping and quick add are left out. Its ideas have Impact
+   * and Effort columns and sort "best first" until a header is clicked
+   * (N1.1b); that sort is the view's own, not the List's.
    */
   someday?: boolean
 }) {
@@ -387,6 +389,7 @@ export function ListView({
   const [editing, setEditing] = useState<ListEditing | null>(null)
   const [focusRowId, setFocusRowId] = useState<string | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
+  const [ideaSort, setIdeaSort] = useState<SortKey[]>([])
 
   const update = (next: Partial<ListViewSettings>) => filters.setOptions(next)
 
@@ -436,27 +439,37 @@ export function ListView({
   }
   const shown = (column: ListViewSettings['columns'][number]) =>
     isListColumnShown(column, taskPrefix !== null)
+  const ideaColumns = someday
+    ? SCORE_COLUMN_IDS.map((field) =>
+        scoreColumn(field, { ws, editing, setEditing, refocus: setFocusRowId })
+      )
+    : []
   const visibleColumns = [
     ...settings.columns
       .filter((column) => shown(column) && allColumns[column.id])
       .map((column) => allColumns[column.id]),
-    ...(someday ? [somedayActionsColumn(ws)] : [])
+    ...ideaColumns,
+    ...(someday ? [ideaActionsColumn(ws)] : [])
   ]
+  const sortKeys = someday ? ideaSort : settings.sort
   const widths = Object.fromEntries(
     settings.columns.flatMap((column) => (column.width ? [[column.id, column.width]] : []))
   )
   const comparers: Record<string, RowComparer<Row> | undefined> = Object.fromEntries(
-    Object.values(allColumns).map((column) => [
+    [...Object.values(allColumns), ...ideaColumns].map((column) => [
       column.id,
       column.compare && { compare: column.compare, isEmpty: column.isEmpty }
     ])
   )
   const order = (items: PlanningWorkItem[]) =>
-    sortRows(
-      items.map((item) => ({ item, depth: 0, childCount: 0 })),
-      settings.sort,
-      comparers
-    ).map((row) => row.item)
+    // Ideas come "best first" until a header says otherwise (N1.1b).
+    someday && sortKeys.length === 0
+      ? [...items].sort(compareBestFirst)
+      : sortRows(
+          items.map((item) => ({ item, depth: 0, childCount: 0 })),
+          sortKeys,
+          comparers
+        ).map((row) => row.item)
 
   const filterSources = {
     projectedStatus: ws.projectedStatus,
@@ -647,6 +660,15 @@ export function ListView({
       setEditing({ rowId: row.item.id, columnId: id })
       return true
     }
+    if (
+      plain &&
+      (event.key === 'Enter' || event.key === 'F2') &&
+      someday &&
+      SCORE_COLUMN_IDS.includes(columnId as ScoreField)
+    ) {
+      setEditing({ rowId: row.item.id, columnId: columnId as ScoreField })
+      return true
+    }
     if (plain && id === 'title' && row.childCount > 0) {
       const collapsed = collapsedParents.has(row.item.id)
       if ((event.key === 'ArrowRight' && collapsed) || (event.key === 'ArrowLeft' && !collapsed)) {
@@ -663,7 +685,7 @@ export function ListView({
 
   const toolbar =
     someday && selectedIds.length === 0 ? (
-      <Toolbar label={t('tasks:someday.viewTitle')} className="task-toolbar">
+      <Toolbar label={t('tasks:someday.viewTitle')} className="task-toolbar" end={toolbarEnd}>
         <span className="task-toolbar__count" aria-live="polite">
           {t('tasks:someday.viewCount', { count: filtered.length })}
         </span>
@@ -784,8 +806,8 @@ export function ListView({
           })
         }
         onColumnMove={moveColumn}
-        sort={settings.sort}
-        onSortChange={(sort: SortKey[]) => update({ sort })}
+        sort={sortKeys}
+        onSortChange={(sort: SortKey[]) => (someday ? setIdeaSort(sort) : update({ sort }))}
         selectable
         selectedIds={new Set(selectedIds)}
         onSelectionChange={setSelectedIds}
@@ -814,43 +836,4 @@ export function ListView({
 const SOMEDAY_FILTER: TaskFilter = {
   match: 'all',
   conditions: [{ field: 'someday', op: 'is', value: true }]
-}
-
-/** The Someday view's last column: Bring back and Won't do (N1.2) for each task. */
-function somedayActionsColumn(ws: PlanningWorkspace) {
-  return {
-    id: 'somedayActions',
-    header: t('tasks:someday.actions'),
-    width: 220,
-    cell: (row: Row) => (
-      <span className="list-cell__actions">
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Undo2}
-          disabled={ws.busy}
-          aria-label={t('tasks:someday.bringBackTask', { title: row.item.title })}
-          onClick={(event) => {
-            event.stopPropagation()
-            void ws.setSomeday([row.item], false)
-          }}
-        >
-          {t('tasks:someday.bringBack')}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Ban}
-          disabled={ws.busy || ws.wontDoBlocker(row.item) !== null}
-          aria-label={t('tasks:someday.wontDoTask', { title: row.item.title })}
-          onClick={(event) => {
-            event.stopPropagation()
-            ws.openWontDo([row.item])
-          }}
-        >
-          {t('tasks:wontDo.mark')}
-        </Button>
-      </span>
-    )
-  }
 }

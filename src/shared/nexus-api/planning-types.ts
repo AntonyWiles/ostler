@@ -303,6 +303,14 @@ export interface PlanningWorkItem {
   /** Parked for one day, maybe (N9): a flag, not a status. Hidden like a future show-from date. */
   someday?: boolean
   /**
+   * How much it would matter, 1 to 5, or null (N1.1b, N10): ideas in Someday
+   * are scored for impact and effort. Optional only for records built
+   * outside the database (tests, drafts).
+   */
+  impact?: number | null
+  /** How much work it would take, 1 to 5, or null (N1.1b). */
+  effort?: number | null
+  /**
    * Only on the item an update returns, when that update made it Done and it
    * repeats (P5.6): the next occurrence's id, or why it could not be made.
    */
@@ -506,6 +514,10 @@ export interface CreatePlanningWorkItemInput {
   showFrom?: string | null
   /** In Someday (N9). */
   someday?: boolean
+  /** Impact, 1 to 5, or null (N1.1b). */
+  impact?: number | null
+  /** Effort, 1 to 5, or null (N1.1b). */
+  effort?: number | null
   assigneeId?: string | null
   estimate?: number | null
   autoQueue?: boolean
@@ -565,6 +577,8 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'startDate'
     | 'showFrom'
     | 'someday'
+    | 'impact'
+    | 'effort'
     | 'assigneeId'
     | 'estimate'
     | 'autoQueue'
