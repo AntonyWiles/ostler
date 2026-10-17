@@ -96,6 +96,7 @@ describe('the registry at each interface level', () => {
       'triage',
       'someday',
       'costs',
+      'shopping',
       'time-report'
     ])
     expect(ids(hiddenGlobalViews(ctx))).toContain('workload')

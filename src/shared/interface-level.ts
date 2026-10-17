@@ -70,6 +70,7 @@ export const FEATURE_LEVELS = {
   'view:history': 'everything',
   'view:triage': 'everything',
   'view:costs': 'everything',
+  'view:shopping': 'everything',
 
   // Settings sections. AI, Agents and Connections also show whenever they are on.
   'settings:general': 'essentials',
