@@ -1,3 +1,4 @@
+import { openFindings } from '@shared/reviewer-runs'
 import { commentAnswerAlerts } from '@shared/comment-answers'
 import type { ProjectArea } from '@shared/project-areas'
 import { isProjectIcon, PROJECT_ICONS } from '@shared/project-icons'
@@ -247,7 +248,8 @@ const AUTO_DISPATCH_FIELDS = [
   'defaultModel',
   'defaultEffort',
   'autoArchiveDoneAfterDays',
-  'agentsPlanFirst'
+  'agentsPlanFirst',
+  'reviewBeforeMe'
 ] as const satisfies readonly (keyof ProjectAutoDispatchConfig)[]
 
 /** Every planning write made over this API is by `automation` (P5.2). */
@@ -325,7 +327,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/auto-dispatch',
     description:
-      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project\'s own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), auto-archive days, and agentsPlanFirst (N61): true makes every task whose own planFirst is "default" ask its agent for a plan before it changes anything, set when the task is queued; off by default.',
+      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project\'s own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), auto-archive days, agentsPlanFirst (N61): true makes every task whose own planFirst is "default" ask its agent for a plan before it changes anything, set when the task is queued; off by default, and reviewBeforeMe (N63): true starts a review (POST /sessions/:sessionId/review) of each session that enters review with changes, a second run that counts towards usage limits; off by default.',
     response: '{ ok: true, value: ProjectAutoDispatchConfig }'
   },
   {
@@ -486,6 +488,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'POST',
+    path: '/sessions/:sessionId/review',
+    description:
+      'Ask a reviewer (N9.5b, N63): starts a review of a session in review, as Ask a reviewer in Review changes does. The review is a task queued ahead of other work for an embedded or external agent; it reads the change in a detached copy of its own, changes nothing, and reports findings, which show on the session in GET /sessions (reviewerReports, review). It is a run like any other and counts towards usage limits. No body. Refused for a review run, work not in review, or work already being reviewed; Apply, Discard, Send back or Stop of the session stops its review.',
+    response: '{ ok: true, value: HarnessTask }'
+  },
+  {
+    method: 'POST',
     path: '/sessions/:sessionId/send-back',
     description:
       'Send a finished task back with a reason recorded on the task. disposition: "retry" returns it to its agent in the same copy, "rework" cancels the queue entry and keeps the work aside, "hold" keeps it queued but held. Defaults to "retry". comments are line comments on the change, as Review changes in the app makes them: each { file, side?: "new" | "old" (default new; old is for removed lines, numbered in the old version), firstLine, lastLine?, comment (up to 2,000 characters) }, at most 50. Nexus takes an excerpt of the diff for each (the lines with three around them, at most 40 lines) and refuses a comment on lines the change does not show. The details of the task get "[Sent back N] reason (K line comments)", and the next agent gets the comments: an embedded run in its opening prompt, an external agent as reviewComments in its claim and GET /session/:sessionId. With comments, reason may be empty ("See the line comments" is recorded). Without comments, the draft comments of the session (reviewDrafts on GET /sessions) are sent.',
@@ -553,7 +562,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/sessions',
     description:
-      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file. Line comments (N9.2a): reviewDrafts, on a session in review, are the comments the person has written in Review changes and not yet sent, each { id, file, side, firstLine, lastLine, comment }; lastReviewComments are the comments its task was last sent back with, each with the excerpt of the diff they were about. Answers (N9.2b): report.commentAnswers, [{ id, status: done | not-done, note, path?, startLine?, endLine? }], are the answers the agent gave to lastReviewComments, by id (its claim, which Nexus does not check; path and lines say where the change now is in the new version); report.commentAnswersIgnored lists ids it answered that were not in the last review. commentAnswerAlerts are what the app shows next to Apply, such as "3 of 4 comments answered" when a comment has no answer; they are empty until a report comes after the last Send back, and a report with an outcome other than reported answers nothing.',
+      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file. Line comments (N9.2a): reviewDrafts, on a session in review, are the comments the person has written in Review changes and not yet sent, each { id, file, side, firstLine, lastLine, comment }; lastReviewComments are the comments its task was last sent back with, each with the excerpt of the diff they were about. Answers (N9.2b): report.commentAnswers, [{ id, status: done | not-done, note, path?, startLine?, endLine? }], are the answers the agent gave to lastReviewComments, by id (its claim, which Nexus does not check; path and lines say where the change now is in the new version); report.commentAnswersIgnored lists ids it answered that were not in the last review. commentAnswerAlerts are what the app shows next to Apply, such as "3 of 4 comments answered" when a comment has no answer; they are empty until a report comes after the last Send back, and a report with an outcome other than reported answers nothing. Reviewer runs (N9.5b): reviewerReports, newest last, are what reviewers said about the change, the reviewers’ words and never sent to the agent: each { reviewerSessionId, reviewTaskId, provenance, model?, startedAt, endedAt, outcome: reported | not-reported | stopped, summary, findings, findingsLeftOut? }, each finding { id, file, side, firstLine, lastLine, comment, severity: must-fix | should-fix | nit, excerpt, general? } (general: on lines the change does not show); dismissedFindingIds are the findings the person dismissed; review is where the latest review stands, { status: running | overdue | reported | failed, requestedAt } (overdue: not finished after 30 minutes), absent when it was never reviewed. openFindings are the latest review\'s findings not dismissed; Apply in the app asks first while any of them is must-fix.',
     response:
       '{ ok: true, value: { active: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[], commentAnswerAlerts: string[] })[], review: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[], commentAnswerAlerts: string[] })[] } }'
   },
@@ -3542,6 +3551,7 @@ export class AutomationHttpServer {
             return {
               ...session,
               report,
+              openFindings: openFindings(session),
               lastReviewComments,
               commentAnswerAlerts: answering
                 ? commentAnswerAlerts(lastReviewComments, answering)
@@ -3576,6 +3586,16 @@ export class AutomationHttpServer {
         }
         if (id && action === 'plan') {
           return await this.handlePlan(req, res, project, id, parts[5], body)
+        }
+        if (req.method === 'POST' && id && action === 'review' && parts.length === 5) {
+          const task = await this.harness.startReview(project, id)
+          this.recordMutation(
+            project,
+            `/${parts.slice(2).join('/')}`,
+            'automation-api session review'
+          )
+          this.onHarnessStateChange?.(project)
+          return respondJson(res, 200, { ok: true, value: task })
         }
         if (req.method === 'POST' && id && action === 'stop') {
           if (!this.stopEmbeddedSession) throw new Error('Embedded runner unavailable')

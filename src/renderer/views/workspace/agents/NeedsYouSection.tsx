@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { HarnessSession, HarnessTask } from '@shared/nexus-api'
 import { runCanRunAgain, sessionOwnsTask } from '@shared/agent-run-state'
 import { DiffStat } from '../../../components/DiffPatch'
-import { Button } from '../../../ui'
+import { Badge, Button } from '../../../ui'
 import { RejectWorkForm } from '../../planning/RejectWorkForm'
 import { offerLessonAfterSendBack } from '../../planning/RememberLesson'
 import { useTaskReview } from './useTaskReview'
@@ -110,6 +110,16 @@ function ReviewRow({
         <div className="agents-list__text">
           <strong>{session.title}</strong>
           <small>{session.statusNote || t('agents:needsYouSection.finished')}</small>
+          {/* Its reviewer at work (N9.5b); Review changes can be opened meanwhile. */}
+          {(session.review?.status === 'running' || session.review?.status === 'overdue') && (
+            <small>
+              <Badge tone="info">
+                {session.review.status === 'running'
+                  ? t('agents:reviewer.beingReviewedBadge')
+                  : t('agents:reviewer.overdueBadge')}
+              </Badge>
+            </small>
+          )}
           <small className="agents-review__diff">
             {!session.workspace ? (
               t('agents:needsYouSection.noAgentWorkspace')

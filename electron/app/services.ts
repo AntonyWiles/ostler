@@ -3,6 +3,7 @@ import { join, resolve } from 'path'
 import { existsSync } from 'fs'
 import { userInfo } from 'os'
 import { IPC_CHANNELS } from '@shared/nexus-api'
+import { projectReviewBeforeMe } from '@shared/reviewer-runs'
 import type {
   AIDraftSource,
   GitCommit,
@@ -132,7 +133,8 @@ import {
   ruleNoticeSource,
   roundSource,
   commitFixSource,
-  ruleNoticeText
+  ruleNoticeText,
+  reviewsNeedingYou
 } from '../services/inbox-sources'
 import { ImportService } from '../services/import-service'
 import { registerImportHandlers } from '../ipc/import-handlers'
@@ -507,12 +509,7 @@ function agentAttention(project: WatchedProject): AgentAttention | null {
           at: Date.parse(question.askedAt) || 0,
           taskId: taskOf(question.sessionId)
         })),
-      reviews: state.reviewSessions.map((session) => ({
-        id: session.id,
-        title: session.title,
-        at: Date.parse(session.lastUpdate) || 0,
-        taskId: taskOf(session.id)
-      })),
+      reviews: reviewsNeedingYou(state.reviewSessions, taskOf),
       // Plans waiting for approval (N9.3b): the run waits as long as they do.
       plans: plansWaiting(state.activeSessions, taskOf)
     }
@@ -1799,6 +1796,11 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   // The run history's costs use the person's prices (R5.3, D43).
   harnessService.setModelPrices(() => normalizeModelPrices(configStore.get().harness.modelPrices))
   harnessService.setAgentEventStream(agentEvents)
+  // Review agent work before me (N9.5b): the project, while its switch is on.
+  harnessService.setReviewBeforeMe((projectId) => {
+    const project = configStore.getProjects().find((item) => item.id === projectId)
+    return project && projectReviewBeforeMe(project) ? project : null
+  })
   // Settings › Data (retention) and › Advanced ("I manage version history myself").
   harnessService.setHistoryOptions(() => {
     const { retentionDays, saveMyEdits } = configStore.get().history

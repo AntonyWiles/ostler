@@ -38,6 +38,7 @@ import * as taskCopies from './harness/task-copies'
 import * as taskReview from './harness/task-review'
 import * as reviews from './harness/reviews'
 import { REVIEW_STOPPED_NOTE } from './harness/reviews'
+import { REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
 import * as projectHistory from './project-history'
 import * as questions from './harness/questions'
 import * as plans from './harness/plans'
@@ -1147,13 +1148,71 @@ export class HarnessService {
    * runs, questions, the queue and guidance, from whichever path wrote them.
    */
   setAgentEventStream(stream: AgentEventStream | null): void {
+    this.eventStream = stream
+    this.wireEventSink()
+  }
+
+  private eventStream: AgentEventStream | null = null
+  private reviewBeforeMe: ((projectId: string) => WatchedProject | null) | null = null
+
+  /**
+   * Review agent work before me (N9.5b): `lookup` gives the project when its
+   * switch is on, else null. A session of such a project entering review
+   * starts a review, whichever path ended it.
+   */
+  setReviewBeforeMe(lookup: ((projectId: string) => WatchedProject | null) | null): void {
+    this.reviewBeforeMe = lookup
+    this.wireEventSink()
+  }
+
+  private wireEventSink(): void {
+    const stream = this.eventStream
+    const lookup = this.reviewBeforeMe
     this.ctx.setEventSink(
-      stream
+      stream || lookup
         ? (projectId, events) => {
-            for (const event of events) stream.publish(projectId, event)
+            for (const event of events) {
+              stream?.publish(projectId, event)
+              if (lookup && event.type === 'run.review' && event.sessionId) {
+                const sessionId = event.sessionId
+                // After the write that raised it has finished.
+                setImmediate(() => void this.reviewOnEntry(lookup, projectId, sessionId))
+              }
+            }
           }
         : null
     )
+  }
+
+  /** Starts the review of a session that just entered review with changes, when its project asks for one. */
+  private async reviewOnEntry(
+    lookup: (projectId: string) => WatchedProject | null,
+    projectId: string,
+    sessionId: string
+  ): Promise<void> {
+    if (!REVIEWER_RUNS_AVAILABLE) return
+    const project = lookup(projectId)
+    if (!project) return
+    try {
+      const task = await reviews.startReview(this.ctx, project, sessionId, {
+        onlyWithChanges: true
+      })
+      if (task) this.ctx.notifyWorkspaceSetup(project)
+    } catch (error) {
+      console.warn(
+        `[HarnessService] Could not start the review of ${sessionId}: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+  }
+
+  /** Dismisses, or brings back, one of the reviewer's findings on a session (N9.5b). */
+  dismissReviewFinding(
+    project: WatchedProject,
+    sessionId: string,
+    findingId: string,
+    dismissed = true
+  ): HarnessSession {
+    return reviews.dismissFinding(this.ctx, project, sessionId, findingId, dismissed)
   }
 
   /**

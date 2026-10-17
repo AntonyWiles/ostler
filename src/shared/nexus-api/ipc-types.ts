@@ -517,6 +517,8 @@ export const IPC_CHANNELS = {
   SUGGEST_AI_TRIAGE: 'nexus:suggest-ai-triage',
   HARNESS_SEND_BACK_TASK_WORK: 'nexus:harness-send-back-task-work',
   HARNESS_SAVE_REVIEW_DRAFTS: 'nexus:harness-save-review-drafts',
+  HARNESS_START_REVIEW: 'nexus:harness-start-review',
+  HARNESS_DISMISS_REVIEW_FINDING: 'nexus:harness-dismiss-review-finding',
   HARNESS_BRING_BACK_TASK_WORK: 'nexus:harness-bring-back-task-work',
   GET_PROJECT_HISTORY: 'nexus:get-project-history',
   UNDO_HISTORY_ENTRIES: 'nexus:undo-history-entries',
@@ -1391,6 +1393,19 @@ export interface NexusAPI {
     projectId: string,
     sessionId: string,
     drafts: HarnessReviewComment[]
+  ): Promise<Result<HarnessSession>>
+  /**
+   * Ask a reviewer (N9.5b): starts a review of a session in review, a second
+   * run queued ahead of other work that changes nothing. Refused for a review
+   * run, work not in review, or one already being reviewed.
+   */
+  startHarnessReview(projectId: string, sessionId: string): Promise<Result<HarnessTask>>
+  /** Dismisses one of the reviewer's findings on a session, or brings it back (N9.5b). */
+  dismissHarnessReviewFinding(
+    projectId: string,
+    sessionId: string,
+    findingId: string,
+    dismissed: boolean
   ): Promise<Result<HarnessSession>>
   /** Bring back (§3.3): recreates discarded work's copy and puts it up for review again. */
   bringBackHarnessTaskWork(projectId: string, sessionId: string): Promise<Result<HarnessSession>>

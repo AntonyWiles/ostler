@@ -10,6 +10,8 @@ import type {
   WatchedProject
 } from '@shared/nexus-api'
 import type { HarnessContext } from './context'
+import { openReviewTask } from './reviews'
+import { reviewWait } from '@shared/reviewer-runs'
 import {
   DEFAULT_AUTOMATION_OPTIONS,
   emptyState,
@@ -123,7 +125,11 @@ export function getState(ctx: HarnessContext, project: WatchedProject): HarnessP
     activeSessions: stored.sessions
       .filter((session) => session.status !== 'done')
       .map((session) => toSession(session)),
-    reviewSessions: reviewSessions.map((session) => toSession(session)),
+    reviewSessions: reviewSessions.map((session) => {
+      // Where its review stands (N9.5b), read against the queue now.
+      const review = reviewWait(session, Boolean(openReviewTask(stored, session.id)), Date.now())
+      return { ...toSession(session), ...(review ? { review } : {}) }
+    }),
     taskQueue: orderTaskQueue(ctx, project.id, stored.tasks),
     questions: stored.questions,
     guidance: stored.guidance,

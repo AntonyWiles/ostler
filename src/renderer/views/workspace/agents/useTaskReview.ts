@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { HarnessSession, HarnessSessionDiff } from '@shared/nexus-api'
 import { useConfirm, useToast } from '../../../ui'
 import { t } from '@shared/i18n'
+import { openFindings } from '@shared/reviewer-runs'
 
 type RunAction = (action: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>
 
@@ -16,7 +17,8 @@ export function useTaskReview({
   session,
   runHarnessAction,
   onDone,
-  draftCount = session.reviewDrafts?.length ?? 0
+  draftCount = session.reviewDrafts?.length ?? 0,
+  openMustFix = openFindings(session).filter((finding) => finding.severity === 'must-fix').length
 }: {
   projectId: string
   session: HarnessSession
@@ -25,6 +27,11 @@ export function useTaskReview({
   onDone?: () => void
   /** Draft line comments Apply would leave unsent (N9.2a); the session's own by default. */
   draftCount?: number
+  /**
+   * The reviewer's must-fix findings not dismissed (N9.5b), the session's own
+   * by default: Apply asks first while there are any.
+   */
+  openMustFix?: number
 }) {
   const confirm = useConfirm()
   const { toast } = useToast()
@@ -47,6 +54,15 @@ export function useTaskReview({
   const nothingChanged = diff?.mergeReadiness === 'no_changes'
 
   const apply = async () => {
+    if (openMustFix > 0) {
+      const ok = await confirm({
+        title: t('agents:reviewer.applyTitle'),
+        body: t('agents:reviewer.applyBody', { count: openMustFix }),
+        confirmLabel: t('agents:reviewer.applyAnyway'),
+        cancelLabel: t('agents:lineComments.keepReviewing')
+      })
+      if (!ok) return
+    }
     // Draft line comments go only with Send back: Apply asks before leaving them.
     if (draftCount > 0) {
       const ok = await confirm({

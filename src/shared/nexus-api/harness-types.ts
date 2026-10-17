@@ -244,6 +244,25 @@ export interface HarnessSession {
   reviewOf?: HarnessReviewOf
   /** What reviewers said about this session's change (N9.5a), the reviewers' words, newest last. */
   reviewerReports?: HarnessReviewerReport[]
+  /** When its latest review was asked for (N9.5b): the 30-minute wait counts from here. */
+  reviewRequestedAt?: string
+  /** Reviewer findings the person dismissed in Review changes (N9.5b), by id. */
+  dismissedFindingIds?: string[]
+  /**
+   * Where its latest review stands (N9.5b), worked out when the state is read:
+   * absent when it was never reviewed.
+   */
+  review?: HarnessReviewWait
+}
+
+/**
+ * Where a session's latest review stands (N9.5b). running: queued or under
+ * way, under 30 minutes; overdue: still not finished after 30 minutes;
+ * reported: the reviewer reported; failed: it ended without a report.
+ */
+export interface HarnessReviewWait {
+  status: 'running' | 'overdue' | 'reported' | 'failed'
+  requestedAt: string | null
 }
 
 /**
@@ -361,6 +380,12 @@ export interface ProjectAutoDispatchConfig {
    * default; always set by the config store.
    */
   agentsPlanFirst?: boolean
+  /**
+   * Review agent work before me (N9.5b, N63): each session entering review
+   * with changes starts a reviewer run first. Off by default; always set by
+   * the config store.
+   */
+  reviewBeforeMe?: boolean
 }
 
 /**

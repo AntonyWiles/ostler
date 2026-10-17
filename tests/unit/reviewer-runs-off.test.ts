@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
@@ -16,8 +16,14 @@ import { REVIEWER_RUNS_AVAILABLE } from '../../src/shared/reviewer-runs'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 
+/** Reviewer runs turned off, as N9.5a shipped them before N9.5b turned them on. */
+vi.mock('../../src/shared/reviewer-runs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/shared/reviewer-runs')>()),
+  REVIEWER_RUNS_AVAILABLE: false
+}))
+
 /**
- * Reviewer runs (N9.5a) as they ship until N9.5b: hidden. Nothing starts a
+ * Reviewer runs (N9.5a) as they shipped until N9.5b: hidden. Nothing starts a
  * review, and nothing tells people or agents about reviews.
  */
 describe('reviewer runs, while reviews are unavailable', { timeout: 30_000 }, () => {

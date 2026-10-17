@@ -129,3 +129,15 @@
   font-size: var(--text-caption);
   color: var(--color-text-secondary);
 }
+
+/* A reviewer's finding (N9.5b): its severity is a word in a badge, never colour alone. */
+.reviewer-finding__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-150);
+  align-items: center;
+}
+
+.reviewer-finding--dismissed .line-comments__text {
+  color: var(--color-text-secondary);
+}
