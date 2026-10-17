@@ -8,6 +8,7 @@ import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 import { electronArgs } from './electron-args'
+import { copiedText } from './copied-text'
 
 /**
  * Reviewer notes in Review changes (N9.5b): with Review agent work before me
@@ -85,7 +86,7 @@ async function startAgent(taskId: string) {
     },
     { projectId: PROJECT_ID, taskId }
   )
-  const prompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const prompt = await copiedText(app)
   const token = /Bearer (\S+)/.exec(prompt)?.[1]
   expect(token).toBeTruthy()
   return { ...started, token: token! }

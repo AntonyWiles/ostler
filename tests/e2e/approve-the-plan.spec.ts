@@ -8,6 +8,7 @@ import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 import { electronArgs } from './electron-args'
+import { copiedText } from './copied-text'
 
 /**
  * Approve the plan (N9.3b): a plan-first task's agent sends a plan, the person
@@ -142,7 +143,7 @@ test('a plan-first run sends a plan, the person approves it from Needs you, and 
     },
     { projectId: project.id, taskId }
   )
-  const prompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const prompt = await copiedText(app)
   const token = /Bearer (\S+)/.exec(prompt)?.[1]
   expect(token).toBeTruthy()
   const harness = (method: string, urlPath: string, body?: unknown) =>

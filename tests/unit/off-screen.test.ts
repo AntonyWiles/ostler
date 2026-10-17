@@ -7,7 +7,8 @@ import { DEFAULT_CONFIG, IPC_CHANNELS, type NexusConfig } from '../../src/shared
  * Off screen (NEXUS_OFF_SCREEN=1, a remote-debugging port or Playwright) Nexus
  * puts nothing in front of the person: no desktop notification from any of its
  * three call sites, no tray icon, taskbar flash, system-wide key, title bar
- * menu, print dialog, system dialog or other app. On screen every one of them
+ * menu, print dialog, system dialog or other app; it never writes the Windows
+ * clipboard (it has its own) or reads the screen. On screen every one of them
  * still happens. Each test loads Nexus's modules fresh with the switch set.
  */
 
@@ -22,9 +23,18 @@ const fake = vi.hoisted(() => {
     popups: 0,
     spawned: [] as string[],
     real: [] as string[],
-    handlers: new Map<string, (...args: unknown[]) => unknown>()
+    handlers: new Map<string, (...args: unknown[]) => unknown>(),
+    /** Every write to the Windows clipboard. */
+    systemClipboard: [] as string[],
+    /** Every time the real screen was read. */
+    screenReads: 0
   }
   const reset = () => {
+    state.systemClipboard.length = 0
+    state.screenReads = 0
+    delete (globalThis as unknown as Record<symbol, unknown>)[
+      Symbol.for('nexus.offScreenClipboard')
+    ]
     state.notifications.length = 0
     state.shown.length = 0
     state.trays = 0
@@ -104,6 +114,7 @@ const fake = vi.hoisted(() => {
       getAppPath: () => process.cwd(),
       getPath: () => process.cwd(),
       getLocale: () => 'en-GB',
+      getVersion: () => '0.1.0',
       on: () => {}
     },
     globalShortcut: {
@@ -119,18 +130,38 @@ const fake = vi.hoisted(() => {
       getApplicationMenu: () => ({ popup: () => (state.popups += 1) })
     },
     nativeTheme: { on: () => {}, shouldUseDarkColors: false },
-    nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) },
+    nativeImage: {
+      createFromBuffer: () => ({ isEmpty: () => true }),
+      createFromBitmap: (pixels: Buffer, size: { width: number; height: number }) => ({
+        isEmpty: () => false,
+        getSize: () => ({ width: size.width, height: size.height }),
+        pixels
+      })
+    },
     screen: {
-      getAllDisplays: () => [{ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }],
+      getAllDisplays: () => [
+        { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1.25 },
+        { id: 2, bounds: { x: 1920, y: 0, width: 1280, height: 720 }, scaleFactor: 1 }
+      ],
       getCursorScreenPoint: () => ({ x: 0, y: 0 })
     },
-    desktopCapturer: { getSources: async () => [] },
+    // The real screen: a test fails if it is read off screen.
+    desktopCapturer: {
+      getSources: async () => {
+        state.screenReads += 1
+        return []
+      }
+    },
     systemPreferences: { getAccentColor: () => '0078d4ff', on: () => {} },
     ipcMain: {
       handle: (channel: string, handler: (...args: unknown[]) => unknown) =>
         state.handlers.set(channel, handler)
     },
-    clipboard: { writeText: () => {} },
+    // The Windows clipboard: a test fails if it is written off screen.
+    clipboard: {
+      writeText: (text: string) => void state.systemClipboard.push(text),
+      readText: () => state.systemClipboard.at(-1) ?? ''
+    },
     BrowserWindow: Object.assign(function BrowserWindow() {}, {
       fromWebContents: () => fakeWindow,
       getAllWindows: () => []
@@ -354,4 +385,56 @@ describe.each([
       expect(await handler({}, path.join(folder, 'README.md'), 'nope')).toMatchObject({ ok: false })
     }
   )
+
+  it(`Copy, a prompt with its token and Copy diagnostics ${off ? "go to Nexus's own clipboard" : 'go to the Windows clipboard'}`, async () => {
+    await load(off)
+    const { offScreenCopiedText } = await import('../../electron/app/clipboard')
+    const { registerSystemHandlers } = await import('../../electron/ipc/system-handlers')
+    const { registerDiagnosticsHandlers } = await import('../../electron/ipc/diagnostics-handlers')
+    const { copyPromptWithSecrets } = await import('../../electron/ipc/agent-prompt-handlers')
+    registerSystemHandlers({ configStore: {} as never, database: {} as never })
+    registerDiagnosticsHandlers({ configStore: { get: () => DEFAULT_CONFIG } as never })
+
+    const copy = fake.state.handlers.get(IPC_CHANNELS.COPY_TEXT)!
+    expect(await copy({}, 'SHOP-12')).toEqual({ ok: true, value: undefined })
+    if (off) expect(offScreenCopiedText()).toBe('SHOP-12')
+    expect(copyPromptWithSecrets('Token: s3cret', ['s3cret'])).not.toContain('s3cret')
+    if (off) expect(offScreenCopiedText()).toBe('Token: s3cret')
+    const diagnostics = fake.state.handlers.get(IPC_CHANNELS.COPY_DIAGNOSTICS)!
+    expect(await diagnostics({})).toEqual({ ok: true, value: undefined })
+
+    if (off) {
+      expect(fake.state.systemClipboard).toEqual([])
+      expect(offScreenCopiedText()).toContain('0.1.0')
+    } else {
+      expect(fake.state.systemClipboard.slice(0, 2)).toEqual(['SHOP-12', 'Token: s3cret'])
+      expect(fake.state.systemClipboard).toHaveLength(3)
+      expect(fake.state.systemClipboard[2]).toContain('0.1.0')
+      expect(offScreenCopiedText()).toBe('')
+    }
+  })
+
+  it(`pages ${off ? "are told to paste from Nexus's own clipboard" : 'paste from the Windows clipboard, as Chromium does'}`, async () => {
+    const { offScreenArguments } = await load(off)
+    expect(offScreenArguments()).toEqual(off ? ['--nexus-off-screen'] : [])
+    const { registerSystemHandlers } = await import('../../electron/ipc/system-handlers')
+    registerSystemHandlers({ configStore: {} as never, database: {} as never })
+    await fake.state.handlers.get(IPC_CHANNELS.COPY_TEXT)!({}, 'Book the venue')
+    const read = await fake.state.handlers.get(IPC_CHANNELS.READ_OFF_SCREEN_CLIPBOARD)!({})
+    if (off) expect(read).toEqual({ ok: true, value: 'Book the venue' })
+    else expect(read).toMatchObject({ ok: false })
+  })
+
+  it(`Snip to task ${off ? 'never reads the screen: each display gets a generated picture of its size' : 'reads the screen'}`, async () => {
+    await load(off)
+    const { captureDisplays } = await import('../../electron/app/desktop/snip-electron')
+    const captured = await captureDisplays()
+    expect(fake.state.screenReads).toBe(off ? 0 : 1)
+    if (off) {
+      expect(captured.map(({ display, image }) => [display.id, image.getSize()])).toEqual([
+        [1, { width: 2400, height: 1350 }],
+        [2, { width: 1280, height: 720 }]
+      ])
+    }
+  })
 })

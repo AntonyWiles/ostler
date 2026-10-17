@@ -1,4 +1,3 @@
-import { clipboard } from 'electron'
 import {
   IPC_CHANNELS,
   type McpClientForm,
@@ -20,6 +19,7 @@ import {
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from '../services/harness-service'
 import { handleIpc } from './handle-ipc'
+import { copyText } from '../app/clipboard'
 import { t } from '@shared/i18n'
 
 /**
@@ -27,7 +27,7 @@ import { t } from '@shared/i18n'
  * real text goes only to the clipboard, the renderer gets the preview.
  */
 export function copyPromptWithSecrets(text: string, secrets: (string | undefined)[]): string {
-  clipboard.writeText(text)
+  copyText(text)
   return maskSecrets(text, secrets)
 }
 

@@ -7,7 +7,7 @@ import {
 } from '@shared/nexus-api'
 import { currentLocale } from './locale'
 import { appLog } from './logging'
-import { offScreen } from './off-screen'
+import { offScreen, offScreenArguments } from './off-screen'
 import { t } from '@shared/i18n'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
@@ -49,7 +49,8 @@ export async function renderPrintWindow<T>(
       webSecurity: true,
       additionalArguments: [
         encodeAppearanceArgument(PRINT_APPEARANCE),
-        encodeLocaleArgument(currentLocale())
+        encodeLocaleArgument(currentLocale()),
+        ...offScreenArguments()
       ]
     }
   })

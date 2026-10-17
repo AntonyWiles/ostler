@@ -14,6 +14,7 @@ import {
   type WatchedProject
 } from '../../src/shared/nexus-api'
 import { electronArgs } from './electron-args'
+import { copiedText } from './copied-text'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
@@ -147,7 +148,7 @@ function makeGitProject(prefix: string): string {
  * Starts a queued task with an external agent, as the person does: once its
  * copy is ready, start it and copy its prompt. Every session has its own
  * token, which reaches the agent only through that prompt, so it is read from
- * the clipboard here.
+ * Nexus's own clipboard here (off screen it never writes the Windows one).
  */
 async function startExternalSession(
   projectId: string,
@@ -173,7 +174,7 @@ async function startExternalSession(
     },
     { projectId, taskId }
   )
-  const prompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const prompt = await copiedText(app)
   const token = /Bearer (\S+)/.exec(prompt)?.[1]
   if (!token) throw new Error('The copied prompt carries no token')
   return { id, token }
@@ -736,7 +737,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect(renderPill).toHaveAttribute('title', /Open its menu to watch the run/)
 
   // The agent works from the copied prompt, exactly as a human pastes it.
-  const copiedPrompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const copiedPrompt = await copiedText(app)
   const sessionToken = /Bearer (\S+)/.exec(copiedPrompt)?.[1] ?? ''
   expect(copiedPrompt).toContain(`You are session ${execution!.session.id}`)
   expect(sessionToken).not.toBe('')
@@ -2518,6 +2519,32 @@ test('prints my week to a PDF from Home', async () => {
   }
 })
 
+test("copies, cuts and pastes with Nexus's own clipboard off screen", async () => {
+  await launchApp(undefined, { fresh: true })
+  const name = window.getByRole('textbox', { name: 'What should we call you?' })
+  // Paste first: it only reads, so the keys are proven to stay in Nexus
+  // before a copy could reach the Windows clipboard.
+  const copied = await window.evaluate(() =>
+    (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI.copyText('Copied by Nexus')
+  )
+  expect(copied.ok).toBe(true)
+  await name.fill('')
+  await name.press('Control+V')
+  await expect(name).toHaveValue('Copied by Nexus')
+
+  await name.fill('Robin')
+  await name.press('Control+A')
+  await name.press('Control+C')
+  await expect.poll(() => copiedText(app)).toBe('Robin')
+  await name.fill('Grace')
+  await name.press('Control+A')
+  await name.press('Control+X')
+  await expect(name).toHaveValue('')
+  await expect.poll(() => copiedText(app)).toBe('Grace')
+  await name.press('Control+V')
+  await expect(name).toHaveValue('Grace')
+})
+
 test('snips the screen to a task from the command palette and finds the picture in its drawer (N4.2a)', async () => {
   await launchApp({
     id: 'snip-project',
@@ -2535,23 +2562,16 @@ test('snips the screen to a task from the command palette and finds the picture 
   await expect(window.getByRole('heading', { level: 1 })).toContainText(
     /Good (morning|afternoon|evening)/
   )
-  // A stubbed capture: no real screen is ever read. Each display gets a plain
-  // picture at its own full resolution, as desktopCapturer would give it.
-  await app.evaluate(({ desktopCapturer, nativeImage, screen }) => {
-    const pixel = nativeImage.createFromDataURL(
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-    )
-    desktopCapturer.getSources = (async () =>
-      screen.getAllDisplays().map((display) => ({
-        id: `screen:${display.id}`,
-        name: 'Screen',
-        display_id: String(display.id),
-        appIcon: null,
-        thumbnail: pixel.resize({
-          width: Math.round(display.bounds.width * display.scaleFactor),
-          height: Math.round(display.bounds.height * display.scaleFactor)
-        })
-      }))) as unknown as typeof desktopCapturer.getSources
+  // Off screen Nexus never reads the real screen: each display gets a picture
+  // it generates. A tripwire stands in for desktopCapturer, so a read would
+  // capture nothing (and the snip would fail) and is counted below.
+  await app.evaluate(({ desktopCapturer }) => {
+    const state = globalThis as unknown as { __screenReads?: number }
+    state.__screenReads = 0
+    desktopCapturer.getSources = (async () => {
+      state.__screenReads = (state.__screenReads ?? 0) + 1
+      return []
+    }) as unknown as typeof desktopCapturer.getSources
   })
 
   const overlayOpened = app.waitForEvent('window', {
@@ -2607,4 +2627,9 @@ test('snips the screen to a task from the command palette and finds the picture 
     'The chart is upside down'
   )
   await expect(window.getByText(stored.library[0].title, { exact: true })).toBeVisible()
+
+  const screenReads = await app.evaluate(
+    () => (globalThis as unknown as { __screenReads?: number }).__screenReads
+  )
+  expect(screenReads).toBe(0)
 })

@@ -1,4 +1,4 @@
-import { app, clipboard } from 'electron'
+import { app } from 'electron'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import * as os from 'os'
@@ -10,6 +10,7 @@ import { appLog, getLog } from '../app/logging'
 import { buildDiagnosticsText, configSecrets } from '../app/diagnostics'
 import { openExternalUrl } from '../app/security'
 import { handleIpc } from './handle-ipc'
+import { copyText } from '../app/clipboard'
 
 export interface DiagnosticsHandlerDependencies {
   configStore: ConfigStore
@@ -90,7 +91,7 @@ export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerD
       },
       { userName: os.userInfo().username, secrets: configSecrets(config) }
     )
-    clipboard.writeText(text)
+    copyText(text)
     appLog.info('Diagnostics copied to the clipboard')
   }
 

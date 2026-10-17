@@ -5,6 +5,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC_CHANNELS } from '@shared/nexus-api/ipc-types'
 import { parseAppearanceArgument } from '@shared/nexus-api/appearance-types'
 import { parseLocaleArgument } from '@shared/nexus-api/locale-types'
+import { OFF_SCREEN_ARGUMENT } from '@shared/off-screen-clipboard'
+import { keepClipboardKeysInNexus } from './preload-clipboard'
 import type {
   NexusAPI,
   WatchEvent,
@@ -1106,3 +1108,8 @@ const api: NexusAPI = {
 }
 
 contextBridge.exposeInMainWorld('nexusAPI', api)
+
+// Off screen (main says so), copy and paste use Nexus's own clipboard, never the Windows one.
+if (process.argv.includes(OFF_SCREEN_ARGUMENT)) {
+  keepClipboardKeysInNexus((channel, ...args) => ipcRenderer.invoke(channel, ...args))
+}

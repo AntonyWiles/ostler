@@ -10,7 +10,7 @@ import { loadWindowState, trackWindowState } from '../window-state'
 import { windowBackground } from './appearance'
 import { currentLocale } from './locale'
 import { t } from '@shared/i18n'
-import { offScreen, showDesktopNotification, showOffScreen } from './off-screen'
+import { offScreen, offScreenArguments, showDesktopNotification, showOffScreen } from './off-screen'
 import { popOutHash } from '@shared/pop-out'
 import { POP_OUT_MIN_SIZE, type PopOutPlace } from './pop-out-windows'
 import { stickyTaskHash, type StickyTaskRef } from '@shared/sticky-task'
@@ -76,7 +76,8 @@ export function createNexusWindow(options: NexusWindowOptions): BrowserWindow {
       webSecurity: true,
       additionalArguments: [
         encodeAppearanceArgument(appearance),
-        encodeLocaleArgument(currentLocale())
+        encodeLocaleArgument(currentLocale()),
+        ...offScreenArguments()
       ],
       // Prevents Chromium's internal focus state from desyncing while the
       // window is backgrounded, which otherwise leaves native controls
