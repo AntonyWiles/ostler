@@ -47,6 +47,10 @@
     "contacts": {
       "label": "Contacts",
       "keywords": "people, clients, suppliers, phone, email, address, vcard, call"
+    },
+    "goals": {
+      "label": "Goals",
+      "keywords": "goals of your own, personal goals, targets, aims, savings, measures, check in, progress"
     }
   },
   "views": {

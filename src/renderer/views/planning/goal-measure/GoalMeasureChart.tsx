@@ -29,7 +29,8 @@ export function GoalMeasureChart({
 }: {
   title: string
   measure: GoalMeasure
-  checkIns: readonly GoalCheckIn[]
+  /** A goal's check-ins, or a goal of one's own's readings (N5.6b). */
+  checkIns: readonly Pick<GoalCheckIn, 'date' | 'value'>[]
   summary: string
 }) {
   const box = useRef<HTMLDivElement>(null)

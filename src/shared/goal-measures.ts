@@ -176,6 +176,61 @@ export function goalProgress(
   return { latest, latestDate: last?.date ?? null, share, expected, gap, pace }
 }
 
+/**
+ * Goals across projects (N5.6b): one goal's readings that count towards
+ * another's, a project goal's towards a goal of one's own.
+ */
+export interface LinkedReadings {
+  measure: GoalMeasure
+  checkIns: readonly Pick<GoalCheckIn, 'date' | 'value'>[]
+}
+
+/** Why one goal's number cannot count towards another's. */
+export type LinkMismatch = 'no-measure' | 'no-target-measure' | 'unit' | 'direction'
+
+/** Units match when they read the same, case and spaces aside ("£" and "£", "km" and "KM"). */
+export function sameUnit(left: string, right: string): boolean {
+  return left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase()
+}
+
+/**
+ * Whether `source`'s number can count towards `target`'s: both need a
+ * measure, with the same unit and the same direction. Null when it can.
+ */
+export function linkMismatch(
+  target: GoalMeasure | null | undefined,
+  source: GoalMeasure | null | undefined
+): LinkMismatch | null {
+  if (!target) return 'no-target-measure'
+  if (!source) return 'no-measure'
+  if (!sameUnit(target.unit, source.unit)) return 'unit'
+  if (target.direction !== source.direction) return 'direction'
+  return null
+}
+
+/**
+ * The readings of goals that count towards one, summed (N5.6b): on each day
+ * any of them was checked in, the sum of each one's latest value by then (its
+ * start value before its first check-in). The last is the sum of their latest
+ * values, so `goalProgress` on these is the one progress rule for both kinds
+ * of goal. No check-ins anywhere give no readings.
+ */
+export function summedCheckIns(
+  linked: readonly LinkedReadings[]
+): { date: string; value: number }[] {
+  const sorted = linked.map((entry) => sortCheckIns(entry.checkIns))
+  const dates = [...new Set(sorted.flat().map((checkIn) => checkIn.date))].sort(compareIsoDates)
+  return dates.map((date) => ({
+    date,
+    value: linked.reduce((sum, entry, index) => {
+      const last = sorted[index]
+        .filter((checkIn) => compareIsoDates(checkIn.date, date) <= 0)
+        .at(-1)
+      return sum + (last?.value ?? entry.measure.startValue)
+    }, 0)
+  }))
+}
+
 /** A measure's number in the person's region, at most two decimals. */
 export function formatMeasureNumber(value: number): string {
   return formatNumber(Math.round(value * 100) / 100, { maximumFractionDigits: 2 })

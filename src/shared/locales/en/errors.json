@@ -773,6 +773,23 @@
     "nextStartTooEarly": "The next round has to start after this round started.",
     "notRepeating": "This milestone doesn’t repeat."
   },
+  "personalGoals": {
+    "notFound": "Goal not found",
+    "inputInvalid": "Send the goal as an object: { title, outcome, measure }",
+    "needsTitle": "A goal needs a title",
+    "fieldText": "{{field}} must be text",
+    "fieldTooLong": "{{field}} can be at most {{max}} characters",
+    "statusInvalid": "A goal’s status is active, achieved or dropped",
+    "checkInNotFound": "Check-in not found",
+    "recorderInvalid": "Only a person or the automation API records check-ins",
+    "restoreInvalid": "Nothing to restore",
+    "personalGoalIdInvalid": "Send personalGoalId: the id of a goal of your own, or null",
+    "noMeasure": "Give “{{title}}” a measure before it counts towards a goal of your own",
+    "noTargetMeasure": "Give “{{title}}” a measure before project goals count towards it",
+    "unitDiffers": "“{{goal}}” counts in “{{goalUnit}}” and “{{title}}” in “{{unit}}”. Only goals with the same unit count towards it.",
+    "directionDiffers": "“{{goal}}” and “{{title}}” go different ways: one is better higher, the other lower. Only goals that go the same way count towards it.",
+    "noUnit": "no unit"
+  },
   "contacts": {
     "tooMany": "{{brand}} keeps at most {{max}} contacts",
     "notFound": "Contact not found",

@@ -5,7 +5,7 @@ import { ContextMenu, IconButton, VisuallyHidden, type MenuEntry } from '../ui'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Icon, PinOff } from '../ui/icons'
 import { usePins } from './PinsProvider'
 import { useOpenPin } from './useOpenPin'
-import { pinExists, pinIcon, pinTitle } from './pin-display'
+import { pinExists, pinIcon, pinShown, pinTitle } from './pin-display'
 import './PinnedSection.css'
 import { t } from '@shared/i18n'
 
@@ -40,7 +40,7 @@ export function PinnedSection({
   const [dragging, setDragging] = useState<string | null>(null)
   const byId = new Map(projects.map((project) => [project.id, project]))
   // A pin of a project that is not shown (disabled) is left out, as its project is.
-  const shown = pins.sidebar.filter((pin) => byId.has(pin.projectId))
+  const shown = pins.sidebar.filter((pin) => pinShown(pin, byId))
   if (!pins.available || shown.length === 0) return null
 
   const toggle = () => {
@@ -145,7 +145,7 @@ export function PinnedSection({
                 {pin.archived && !gone && (
                   <span className="pinned-note">{t('common:pins.archived')}</span>
                 )}
-                {!gone && <ProjectMark project={project} className="project-color" />}
+                {!gone && project && <ProjectMark project={project} className="project-color" />}
               </>
             )}
           </button>

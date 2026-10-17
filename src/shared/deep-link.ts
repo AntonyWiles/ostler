@@ -4,12 +4,13 @@ import type { NavigateRequest } from './nexus-api'
  * Deep links (P8.2): `<BRAND.urlScheme>://inbox`, `…://quick-add`,
  * `…://weekly-review` (N1.5), `…://task/<projectId>/<taskId>`,
  * `…://project/<projectId>/<view>`, and (N4.4a) `…://milestone/<projectId>/<id>`,
- * `…://decision/<projectId>/<id>` and `…://library/<projectId>/<id>`.
+ * `…://decision/<projectId>/<id>` and `…://library/<projectId>/<id>`, and
+ * (N5.6b) `…://goal/<id>`, a goal of one's own.
  * Notifications, the jump list, links in texts and links from other apps all
  * use them.
  *
  * A link is untrusted input from any process on the machine, so the parser
- * accepts exactly these eight shapes and nothing else: ids must be ids (UUIDs), a
+ * accepts exactly these nine shapes and nothing else: ids must be ids (UUIDs), a
  * view must be one the registry knows, and there is no
  * query, fragment, path or extra segment. A link only ever navigates or opens
  * Quick add; it never changes anything.
@@ -63,6 +64,11 @@ export function parseDeepLink(
   if (parts.length === 1 && kind === 'quick-add') {
     return { ok: true, request: { kind: 'quick-add' } }
   }
+  if (parts.length === 2 && kind === 'goal') {
+    const [, id] = parts
+    if (!isEntityId(id)) return { ok: false, reason: 'bad id' }
+    return { ok: true, request: { kind: 'personal-goal', id } }
+  }
   if (parts.length === 3 && kind === 'task') {
     const [, projectId, taskId] = parts
     if (!isEntityId(projectId) || !isEntityId(taskId)) return { ok: false, reason: 'bad id' }
@@ -105,6 +111,8 @@ export function deepLinkFor(request: NavigateRequest, scheme: string): string {
     case 'decision':
     case 'library':
       return `${scheme}://${request.kind}/${request.projectId}/${request.id}`
+    case 'personal-goal':
+      return `${scheme}://goal/${request.id}`
   }
 }
 

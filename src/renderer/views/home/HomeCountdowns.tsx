@@ -5,7 +5,8 @@ import { useDaysOff } from '../../context/DaysOffContext'
 import { ProjectMark } from '../../components/ProjectMark'
 import { canCountDown, usePins } from '../../pins/PinsProvider'
 import { useOpenPin } from '../../pins/useOpenPin'
-import { Button, ProgressBar } from '../../ui'
+import { pinIcon, pinShown } from '../../pins/pin-display'
+import { Button, Icon, ProgressBar } from '../../ui'
 import './HomeCountdowns.css'
 import { t } from '@shared/i18n'
 
@@ -23,7 +24,7 @@ export function HomeCountdowns({ today }: { today: string }) {
   const { daysOff } = useDaysOff()
   const { projects } = useNexus()
   const byId = new Map(projects.map((project) => [project.id, project]))
-  const shown = pins.countdowns.filter((pin) => canCountDown(pin) && byId.has(pin.projectId))
+  const shown = pins.countdowns.filter((pin) => canCountDown(pin) && pinShown(pin, byId))
   if (shown.length === 0) return null
 
   return (
@@ -44,7 +45,11 @@ export function HomeCountdowns({ today }: { today: string }) {
                 onClick={() => void open(pin)}
               >
                 <span className="nexus-home-countdown__words">
-                  <ProjectMark project={byId.get(pin.projectId)} className="project-color" />
+                  {byId.has(pin.projectId) ? (
+                    <ProjectMark project={byId.get(pin.projectId)} className="project-color" />
+                  ) : (
+                    <Icon icon={pinIcon(pin)} />
+                  )}
                   <span>{words}</span>
                 </span>
                 <span className="nexus-home-countdown__date">{dateText}</span>

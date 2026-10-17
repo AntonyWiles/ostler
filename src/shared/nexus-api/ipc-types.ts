@@ -337,6 +337,16 @@ import type { Cost, CostInput, CostQuery, MoneySummary, ProjectBudget } from '..
 import type { Billing, BillingSettings, TimeReport, UnmarkedBilling } from '../time/billing'
 import type { GoalCheckIn, GoalCheckInInput, GoalGlance } from '../goal-measures'
 import type {
+  CreatePersonalGoalInput,
+  DeletedPersonalGoal,
+  GoalCountsTowards,
+  LinkableProjectGoal,
+  PersonalGoalCheckIn,
+  PersonalGoalView,
+  SetCountsTowardsResult,
+  UpdatePersonalGoalInput
+} from '../personal-goals'
+import type {
   Contact,
   ContactInput,
   ContactTask,
@@ -784,6 +794,17 @@ export const IPC_CHANNELS = {
   RECORD_GOAL_CHECK_IN: 'nexus:record-goal-check-in',
   DELETE_GOAL_CHECK_IN: 'nexus:delete-goal-check-in',
   RESTORE_GOAL_CHECK_IN: 'nexus:restore-goal-check-in',
+  LIST_PERSONAL_GOALS: 'nexus:list-personal-goals',
+  CREATE_PERSONAL_GOAL: 'nexus:create-personal-goal',
+  UPDATE_PERSONAL_GOAL: 'nexus:update-personal-goal',
+  DELETE_PERSONAL_GOAL: 'nexus:delete-personal-goal',
+  RESTORE_PERSONAL_GOAL: 'nexus:restore-personal-goal',
+  RECORD_PERSONAL_GOAL_CHECK_IN: 'nexus:record-personal-goal-check-in',
+  DELETE_PERSONAL_GOAL_CHECK_IN: 'nexus:delete-personal-goal-check-in',
+  RESTORE_PERSONAL_GOAL_CHECK_IN: 'nexus:restore-personal-goal-check-in',
+  SET_GOAL_COUNTS_TOWARDS: 'nexus:set-goal-counts-towards',
+  LIST_GOALS_COUNTS_TOWARDS: 'nexus:list-goals-counts-towards',
+  LIST_LINKABLE_PROJECT_GOALS: 'nexus:list-linkable-project-goals',
   QUEUE_PLANNING_WORK_ITEM: 'nexus:queue-planning-work-item',
   QUEUE_PLANNING_WORK_ITEMS: 'nexus:queue-planning-work-items',
   COPY_PLANNING_AGENT_HANDOFF: 'nexus:copy-planning-agent-handoff',
@@ -2118,6 +2139,31 @@ export interface NexusAPI {
   /** Removes the day's check-in; `restoreGoalCheckIn` puts it back. */
   deleteGoalCheckIn(goalId: string, date: string): Promise<Result<GoalCheckIn>>
   restoreGoalCheckIn(goalId: string, checkIn: GoalCheckIn): Promise<Result<GoalCheckIn>>
+  /** Goals of one's own (N5.6b), with their check-ins, links and progress, in one call. */
+  listPersonalGoals(): Promise<Result<PersonalGoalView[]>>
+  createPersonalGoal(input: CreatePersonalGoalInput): Promise<Result<PersonalGoalView>>
+  updatePersonalGoal(id: string, input: UpdatePersonalGoalInput): Promise<Result<PersonalGoalView>>
+  /** Deletes it with its check-ins and links; `restorePersonalGoal` puts it all back. */
+  deletePersonalGoal(id: string): Promise<Result<DeletedPersonalGoal>>
+  restorePersonalGoal(deleted: DeletedPersonalGoal): Promise<Result<PersonalGoalView>>
+  recordPersonalGoalCheckIn(
+    id: string,
+    input: GoalCheckInInput
+  ): Promise<Result<{ checkIn: PersonalGoalCheckIn; replaced: PersonalGoalCheckIn | null }>>
+  deletePersonalGoalCheckIn(id: string, date: string): Promise<Result<PersonalGoalCheckIn>>
+  restorePersonalGoalCheckIn(
+    id: string,
+    checkIn: PersonalGoalCheckIn
+  ): Promise<Result<PersonalGoalCheckIn>>
+  /** Makes a project goal count towards a goal of one's own, or (null) none. */
+  setGoalCountsTowards(
+    goalId: string,
+    personalGoalId: string | null
+  ): Promise<Result<SetCountsTowardsResult>>
+  /** What each of a project's goals counts towards, by goal id. */
+  listGoalsCountsTowards(projectId: string): Promise<Result<Record<string, GoalCountsTowards>>>
+  /** Every project goal with a measure in a project that is on: Add a project goal. */
+  listLinkableProjectGoals(): Promise<Result<LinkableProjectGoal[]>>
   /** Explicit human action: creates or returns the one harness task linked to this work item. */
   queuePlanningWorkItem(
     projectId: string,

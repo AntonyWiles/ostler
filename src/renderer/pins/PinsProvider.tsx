@@ -88,9 +88,16 @@ function samePins(a: PinView[], b: PinView[]): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b)
 }
 
-/** A pin that can count down: a task or milestone that is there and has a date (N5.2b). */
+/**
+ * A pin that can count down: a task, milestone or goal of one's own
+ * (N5.6b) that is there and has a date (N5.2b).
+ */
 export function canCountDown(pin: PinView): boolean {
-  return (pin.kind === 'task' || pin.kind === 'milestone') && pin.exists && Boolean(pin.date)
+  return (
+    (pin.kind === 'task' || pin.kind === 'milestone' || pin.kind === 'personal-goal') &&
+    pin.exists &&
+    Boolean(pin.date)
+  )
 }
 
 const sameItem = (a: PinView, b: PinView): boolean =>
@@ -287,7 +294,10 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       }
       // The item's menu offers its countdown while it is pinned (N5.2b).
       const pinned = find('sidebar', target) ?? find('overview', target)
-      return [entry('sidebar'), entry('overview'), ...(pinned ? countdownItems(pinned) : [])]
+      // A goal of one's own (N5.6b) is in no project, so it has no Overview to pin to.
+      const places =
+        target.kind === 'personal-goal' ? [entry('sidebar')] : [entry('sidebar'), entry('overview')]
+      return [...places, ...(pinned ? countdownItems(pinned) : [])]
     }
 
     return {

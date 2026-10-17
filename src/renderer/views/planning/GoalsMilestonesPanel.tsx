@@ -50,6 +50,8 @@ import { FinishIterationDialog } from '../../iterations/FinishIterationDialog'
 import { useProjectEstimateUnit } from '../../context/NexusContext'
 import { GoalMeasureSection } from './goal-measure/GoalMeasureSection'
 import { useGoalCheckIns } from './goal-measure/useGoalCheckIns'
+import { CountsTowardsDialog, CountsTowardsLine } from './goal-measure/CountsTowards'
+import { useCountsTowards } from '../goals/usePersonalGoals'
 import './GoalsMilestonesPanel.css'
 import './planning-dialogs.css'
 import '../../costs/costs.css'
@@ -234,6 +236,34 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
     useMilestoneAdvisories(ws)
   const today = toIsoDate(new Date())
   const goalCheckIns = useGoalCheckIns(ws.projectId)
+  // Goals across projects (N5.6b): what each goal counts towards, and the one choosing.
+  const countsTowards = useCountsTowards(ws.projectId)
+  const [countingGoal, setCountingGoal] = useState<PlanningGoal | null>(null)
+  const saveCountsTowards = async (
+    goal: PlanningGoal,
+    personalGoalId: string | null,
+    title: string | null
+  ): Promise<boolean> => {
+    const before = countsTowards.countsTowards[goal.id] ?? null
+    const result = await window.nexusAPI.setGoalCountsTowards(goal.id, personalGoalId)
+    if (!result.ok) {
+      toast({ title: t('tasks:countsTowards.couldntSave'), body: result.error, tone: 'danger' })
+      return false
+    }
+    await countsTowards.reload()
+    const words =
+      personalGoalId && title
+        ? t('tasks:countsTowards.saved', { title: goal.title, goal: title })
+        : before
+          ? t('tasks:countsTowards.removed', { title: goal.title, goal: before.title })
+          : null
+    if (words)
+      toastUndo(words, async () => {
+        await window.nexusAPI.setGoalCountsTowards(goal.id, result.value.previous)
+        await countsTowards.reload()
+      })
+    return true
+  }
 
   const goals = ws.goals.filter((goal) => goal.status !== 'archived')
   const archivedGoals = ws.goals.filter((goal) => goal.status === 'archived')
@@ -468,6 +498,15 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
         onWriteReleaseNotes={(iteration) => setReleaseNotes({ kind: 'iteration', iteration })}
       />
 
+      {countingGoal && (
+        <CountsTowardsDialog
+          goal={countingGoal}
+          current={countsTowards.countsTowards[countingGoal.id] ?? null}
+          onClose={() => setCountingGoal(null)}
+          onSave={(personalGoalId, title) => saveCountsTowards(countingGoal, personalGoalId, title)}
+        />
+      )}
+
       {releaseNotes && ws.projectId && (
         <ReleaseNotesDialog
           projectId={ws.projectId}
@@ -512,6 +551,9 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                   <p className="goal-header__outcome" title={goal.outcome}>
                     {goal.outcome}
                   </p>
+                )}
+                {countsTowards.countsTowards[goal.id] && (
+                  <CountsTowardsLine link={countsTowards.countsTowards[goal.id]} />
                 )}
               </div>
               <div className="goal-header__actions">
@@ -565,6 +607,11 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                       label: t('tasks:goalsMilestonesPanel.edit'),
                       icon: Pencil,
                       onSelect: () => setEditing({ kind: 'goal', record: goal })
+                    },
+                    {
+                      label: t('tasks:countsTowards.menu'),
+                      icon: Target,
+                      onSelect: () => setCountingGoal(goal)
                     },
                     {
                       label: t('tasks:goalsMilestonesPanel.delete'),

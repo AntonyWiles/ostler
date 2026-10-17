@@ -97,6 +97,7 @@ import { CostService } from './cost-service'
 import { BillingService } from './billing-service'
 import { ContactsService } from './contacts-service'
 import { GoalCheckInService } from './goal-check-in-service'
+import { PersonalGoalService } from './personal-goal-service'
 import {
   goalProgress,
   parseGoalMeasure,
@@ -361,6 +362,8 @@ export class PlanningService {
   readonly billing: BillingService
   /** Contacts (N6.5): shared by every project, and the tasks that name them, on the same connection. */
   readonly contacts: ContactsService
+  /** Goals of one's own (N5.6b): outside projects, shared by every project, on the same connection. */
+  readonly personalGoals: PersonalGoalService
 
   /**
    * Projects being created from a package (P5.8): their records are written
@@ -499,6 +502,11 @@ export class PlanningService {
       (goalId) => this.getGoal(goalId),
       (projectId) => this.changed(projectId)
     )
+    this.personalGoals = new PersonalGoalService(this.db, {
+      getProjectIds,
+      requireProjectGoal: (goalId) => this.getGoal(goalId),
+      changed: () => this.changed('')
+    })
     this.rounds = new MilestoneRounds(this.db, {
       requireMilestone: (milestoneId) => this.requireMilestone(milestoneId),
       requireProject: (projectId) => this.requireProject(projectId),
@@ -956,6 +964,7 @@ export class PlanningService {
     this.db.transaction(() => {
       this.search.removeEntity('goal', goalId)
       this.db.prepare('DELETE FROM goal_check_ins WHERE goal_id = ?').run(goalId)
+      this.personalGoals.projectGoalDeleted(goalId)
       this.db.prepare('DELETE FROM planning_goals WHERE id = ?').run(goalId)
     })()
   }

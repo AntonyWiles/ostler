@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import type { PinView } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
-import { itemPath, projectPath } from '../navigation/paths'
+import { goalsPath, itemPath, projectPath } from '../navigation/paths'
 import type { ProjectViewId } from '../navigation/registry'
 import { useConfirm, useToast } from '../ui'
 import { pinExists, pinTitle } from './pin-display'
@@ -32,6 +32,9 @@ export function useOpenPin(): (pin: PinView) => Promise<void> {
       case 'project-view':
         // pinExists checked the id is one of the app's views.
         navigate(projectPath(pin.projectId, pin.targetId as ProjectViewId))
+        return
+      case 'personal-goal':
+        navigate(goalsPath(pin.targetId))
         return
       case 'library':
         break

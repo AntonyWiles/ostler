@@ -103,3 +103,13 @@
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
 }
+
+/* Counts towards a goal of one's own (N5.6b). */
+.goal-counts-towards {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  margin: var(--space-100) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}

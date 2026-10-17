@@ -12,6 +12,7 @@ import {
   homePath,
   inboxPath,
   weeklyReviewPath,
+  goalsPath,
   statusUpdatePath,
   itemPath,
   myWorkPath,
@@ -198,6 +199,9 @@ function Shell() {
           case 'decision':
           case 'library':
             navigate(itemPath(request.kind, request.projectId, request.id))
+            return
+          case 'personal-goal':
+            navigate(goalsPath(request.id))
             return
         }
       }),

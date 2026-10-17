@@ -28,6 +28,7 @@ import {
   Trash2,
   Wallet,
   Hourglass,
+  Target,
   type LucideIcon
 } from '../ui/icons'
 import { keywordList, t } from '@shared/i18n'
@@ -241,6 +242,23 @@ export const GLOBAL_VIEWS = [
     },
     isAvailable: always,
     ...lazyView(() => import('../views/weekly-review/WeeklyReviewView'), 'WeeklyReviewView')
+  },
+  {
+    // Goals of one's own (N5.6b, N41): no sidebar row. Reached from the
+    // command palette, Home's Projects section and a pinned goal (D35).
+    id: 'goals',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.goals.label')
+    },
+    icon: Target,
+    order: 45,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:globalViews.goals.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(() => import('../views/goals/GoalsView'), 'GoalsView')
   },
   {
     // The Timeline across projects (N5.4, N39): no sidebar row. Reached from

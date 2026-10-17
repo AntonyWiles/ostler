@@ -72,7 +72,8 @@ import type {
 import {
   LIBRARY_MAX_FILE_BYTES,
   LIBRARY_MAX_TASK_ATTACHMENTS,
-  MAX_RESOLUTION_REASON_LENGTH
+  MAX_RESOLUTION_REASON_LENGTH,
+  PERSONAL_PIN_PROJECT
 } from '@shared/nexus-api'
 import type { AgentSetupSetting } from '@shared/workspace-setup'
 import type { PlanningService } from './planning-service'
@@ -675,6 +676,90 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response: '{ ok: true, value: GoalCheckIn }'
   },
   {
+    method: 'PUT',
+    path: '/goals/:goalId/counts-towards',
+    description:
+      "Make one of this project's goals count towards a goal of your own (N5.6b, see GET /personal-goals), or towards none with null. A goal counts towards at most one; sending another moves it. Both goals need a measure with the same unit (case aside) and the same direction, or it is refused in words. The goal of your own then takes its value as the sum of the latest values of the goals that count towards it. Neither goal's check-ins change, and the link never goes in a project file.",
+    request: 'JSON body: { personalGoalId: string | null }',
+    response:
+      '{ ok: true, value: { goalId, personalGoalId: string | null, previous: string | null } }',
+    exampleBody: { personalGoalId: '00000000-0000-4000-8000-000000000000' }
+  },
+  {
+    method: 'GET',
+    path: '/personal-goals',
+    description:
+      'List goals of your own (N5.6b): goals outside any project, such as "Save £5,000", shared by every project\'s token, as people are. Active first, then achieved, then dropped. Each has the same optional measure as a project goal, its own check-ins, and links: the project goals that count towards it, with their projectId, measure, latest value and mismatch (null while it counts; "unit", "direction" or "no-measure" when its measure changed since and it no longer counts). With links that count, fromLinks is true and readings are the summed latest values of the linked goals on each day any was checked in; without, readings are its own check-ins. progress is { latest, latestDate, share, expected, gap, pace: "ahead" | "on-pace" | "behind" | "reached" }, as for a project goal, or null without a measure. They never go in a project file.',
+    response:
+      '{ ok: true, value: Array<{ id, title, outcome, status: "active" | "achieved" | "dropped", measure: GoalMeasure | null, checkIns: PersonalGoalCheckIn[], links: Array<{ goalId, projectId, title, measure, latest, mismatch, createdAt }>, fromLinks: boolean, readings: Array<{ date, value }>, progress: GoalProgress | null, createdAt, updatedAt }> }'
+  },
+  {
+    method: 'GET',
+    path: '/personal-goals/:personalGoalId',
+    description: 'One goal of your own, as GET /personal-goals lists it.',
+    response: '{ ok: true, value: PersonalGoalView }'
+  },
+  {
+    method: 'POST',
+    path: '/personal-goals',
+    description: 'Add a goal of your own. It starts active.',
+    request:
+      'JSON body: { title: string (up to 160 characters), outcome?: string (up to 4,000), measure?: GoalMeasure } (GoalMeasure as for POST /goals).',
+    response: '{ ok: true, value: PersonalGoalView }',
+    exampleBody: {
+      title: 'Save £5,000',
+      measure: {
+        unit: '£',
+        startValue: 0,
+        targetValue: 5000,
+        startDate: '2026-01-01',
+        targetDate: '2026-12-31'
+      }
+    }
+  },
+  {
+    method: 'PATCH',
+    path: '/personal-goals/:personalGoalId',
+    description:
+      'Change a goal of your own: its title, outcome, status or measure. null takes the measure away and keeps its check-ins. Reaching the target never changes the status: set achieved yourself.',
+    request:
+      'JSON body with any of { title, outcome, status: "active" | "achieved" | "dropped", measure: GoalMeasure | null }.',
+    response: '{ ok: true, value: PersonalGoalView }',
+    exampleBody: { status: 'achieved' }
+  },
+  {
+    method: 'DELETE',
+    path: '/personal-goals/:personalGoalId',
+    description:
+      'Delete a goal of your own with its check-ins and links. The project goals that counted towards it, and their check-ins, stay as they are.',
+    response: '{ ok: true, value: { id, deleted: true } }'
+  },
+  {
+    method: 'GET',
+    path: '/personal-goals/:personalGoalId/check-ins',
+    description:
+      "A goal of your own's check-ins, oldest first, one a day at most. They count only while no project goal counts towards it.",
+    response:
+      '{ ok: true, value: PersonalGoalCheckIn[] } (PersonalGoalCheckIn: { personalGoalId, date: "YYYY-MM-DD", value: number, note, recordedAt })'
+  },
+  {
+    method: 'POST',
+    path: '/personal-goals/:personalGoalId/check-ins',
+    description:
+      'Check in on a goal of your own. A second check-in for the same date replaces the first, and replaced returns the one it replaced. The note is trimmed, at most 500 characters.',
+    request: 'JSON body: { date: "YYYY-MM-DD", value: number, note?: string }',
+    response:
+      '{ ok: true, value: { checkIn: PersonalGoalCheckIn, replaced: PersonalGoalCheckIn | null } }',
+    exampleBody: { date: '2026-10-17', value: 6, note: 'Finished Middlemarch' }
+  },
+  {
+    method: 'DELETE',
+    path: '/personal-goals/:personalGoalId/check-ins/:date',
+    description:
+      "Remove a goal of your own's check-in for that date (YYYY-MM-DD); returns it as it was.",
+    response: '{ ok: true, value: PersonalGoalCheckIn }'
+  },
+  {
     method: 'POST',
     path: '/goals/:goalId/split',
     description:
@@ -1089,17 +1174,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/pins',
     description:
-      'List this project\'s pins (N5.2a): its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view\'s title is null (the app names it from targetId). Countdowns (N5.2b): countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ), null while it is not a countdown.',
+      'List this project\'s pins (N5.2a): its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view\'s title is null (the app names it from targetId). Countdowns (N5.2b): countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ), null while it is not a countdown. personal lists the sidebar pins of goals of your own (N5.6b, kind personal-goal, projectId ""), which belong to no project: their date is the measure\'s target date and done is true once the goal is achieved or dropped.',
     response:
-      '{ ok: true, value: { overview: PinView[], sidebar: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, countdown, exists, title, archived, status?, libraryKind?, url?, viewType?, date?, done?, countdownText? }; date, done and countdownText only on task and milestone pins)'
+      '{ ok: true, value: { overview: PinView[], sidebar: PinView[], personal: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, countdown, exists, title, archived, status?, libraryKind?, url?, viewType?, date?, done?, countdownText? }; date, done and countdownText only on task, milestone and personal-goal pins)'
   },
   {
     method: 'POST',
     path: '/pins',
     description:
-      "Pin one of this project's items, as Pin to sidebar and Pin to Overview do in the app. kind is task, milestone, decision, library (a Library item), saved-view or project-view (targetId is the view's id: overview, board, list, calendar, timeline, milestones, library, decisions…). Pinning what is already pinned in that place returns the pin that is there. The sidebar holds at most 20 pins; a 21st is refused. New pins go at the end.",
+      "Pin one of this project's items, as Pin to sidebar and Pin to Overview do in the app. kind is task, milestone, decision, library (a Library item), saved-view or project-view (targetId is the view's id: overview, board, list, calendar, timeline, milestones, library, decisions…), or personal-goal (N5.6b: a goal of your own from GET /personal-goals, sidebar only). Pinning what is already pinned in that place returns the pin that is there. The sidebar holds at most 20 pins; a 21st is refused. New pins go at the end.",
     request:
-      'JSON body: { place: "sidebar" | "overview", kind: "task" | "milestone" | "decision" | "library" | "saved-view" | "project-view", targetId: string }',
+      'JSON body: { place: "sidebar" | "overview", kind: "task" | "milestone" | "decision" | "library" | "saved-view" | "project-view" | "personal-goal", targetId: string }',
     response: '{ ok: true, value: PinView }',
     exampleBody: { place: 'overview', kind: 'library', targetId: '<library-item-id>' }
   },
@@ -1113,7 +1198,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/pins/:pinId',
     description:
-      "Turn a pin's countdown on or off (N5.2b), as Show as countdown and Stop the countdown do in the app. Only a pin of a milestone with a target date or a task with a due date can count down. At most 3 items count down at once, across every project: turning on a fourth is refused unless replacePinId names one of the three to turn off in the same change. Turning a countdown off turns it off for the item in both places it may be pinned.",
+      "Turn a pin's countdown on or off (N5.2b), as Show as countdown and Stop the countdown do in the app. Only a pin of a milestone with a target date, a task with a due date or a goal of your own whose measure has a target date (N5.6b) can count down. At most 3 items count down at once, across every project: turning on a fourth is refused unless replacePinId names one of the three to turn off in the same change. Turning a countdown off turns it off for the item in both places it may be pinned.",
     request: 'JSON body: { countdown: boolean, replacePinId?: string }',
     response: '{ ok: true, value: PinView } (with countdownText while it counts down)',
     exampleBody: { countdown: true }
@@ -3577,6 +3662,10 @@ export class AutomationHttpServer {
       }
       if (resource === 'goals' && id && action === 'check-ins')
         return this.handleGoalCheckIns(req, res, project, parts, body)
+      if (resource === 'goals' && id && action === 'counts-towards')
+        return this.handleCountsTowards(req, res, project, parts, body)
+      if (resource === 'personal-goals')
+        return this.handlePersonalGoals(req, res, project, parts, body)
       if (
         req.method === 'GET' &&
         resource === 'milestones' &&
@@ -4777,6 +4866,62 @@ export class AutomationHttpServer {
     return respondJson(res, 200, { ok: true, value })
   }
 
+  /**
+   * Goals of one's own (N5.6b): global, like contacts, so any project's token
+   * may manage them, through the service the app uses.
+   */
+  private handlePersonalGoals(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const goals = this.planning!.personalGoals
+    const [, , , id, action, date] = parts
+    if (parts.length > 6 || (action && action !== 'check-ins'))
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (req.method === 'GET' && !id) return respondJson(res, 200, { ok: true, value: goals.list() })
+    if (req.method === 'GET' && id && !action)
+      return respondJson(res, 200, { ok: true, value: goals.get(id) })
+    if (req.method === 'GET' && action && !date)
+      return respondJson(res, 200, { ok: true, value: goals.listCheckIns(id) })
+    let value: unknown
+    if (action) {
+      if (req.method === 'POST' && !date) value = goals.recordCheckIn(id, body, AUTOMATION_ACTOR)
+      else if (req.method === 'DELETE' && date) value = goals.deleteCheckIn(id, date)
+      else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    } else if (req.method === 'POST' && !id) value = goals.create(body)
+    else if (req.method === 'PATCH' && id) value = goals.update(id, body)
+    else if (req.method === 'DELETE' && id) {
+      goals.delete(id)
+      value = { id, deleted: true }
+    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} personal goal`)
+    return respondJson(res, 200, { ok: true, value })
+  }
+
+  /** A goal of the token's project counts towards a goal of one's own, or none (N5.6b). */
+  private handleCountsTowards(
+    req: IncomingMessage,
+    res: ServerResponse,
+    project: WatchedProject,
+    parts: string[],
+    body: Record<string, unknown>
+  ): void {
+    const planning = this.planning!
+    const [, , , goalId] = parts
+    if (parts.length > 5 || req.method !== 'PUT')
+      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+    if (planning.getGoal(goalId).projectId !== project.id)
+      throw new Refusal('Planning goal belongs to another project')
+    if (body.personalGoalId === undefined)
+      throw new Refusal('Send personalGoalId: the id of a goal of your own, or null')
+    const value = planning.personalGoals.setCountsTowards(goalId, body.personalGoalId)
+    this.recordMutation(project, `/${parts.slice(2).join('/')}`, 'PUT goal counts towards')
+    return respondJson(res, 200, { ok: true, value })
+  }
+
   /** Repeating rounds (N5.7a): the schedule, and Start next round now. */
   private handleRounds(
     req: IncomingMessage,
@@ -4820,7 +4965,9 @@ export class AutomationHttpServer {
     if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     const ownPin = (pinId: string) => {
       const pin = pins.get(pinId)
-      if (pin.projectId !== project.id) throw new Refusal('Pin not found')
+      // A goal of one's own's pin (N5.6b) belongs to no project: every token may change it.
+      if (pin.projectId !== project.id && pin.kind !== 'personal-goal')
+        throw new Refusal('Pin not found')
       return pin
     }
     if (req.method === 'GET' && !id) {
@@ -4828,7 +4975,8 @@ export class AutomationHttpServer {
         ok: true,
         value: {
           overview: pins.list({ place: 'overview', projectId: project.id }),
-          sidebar: pins.list({ place: 'sidebar', projectId: project.id })
+          sidebar: pins.list({ place: 'sidebar', projectId: project.id }),
+          personal: pins.list({ place: 'sidebar' }).filter((pin) => pin.kind === 'personal-goal')
         }
       })
     }
@@ -4839,7 +4987,7 @@ export class AutomationHttpServer {
         place: place as never,
         kind: kind as never,
         targetId: targetId as never,
-        projectId: project.id
+        projectId: kind === 'personal-goal' ? PERSONAL_PIN_PROJECT : project.id
       })
     } else if (req.method === 'DELETE' && id && !action) {
       ownPin(id)

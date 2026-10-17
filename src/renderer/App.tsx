@@ -45,6 +45,8 @@ const WeeklyReviewView = GLOBAL_VIEWS.find((view) => view.id === 'weekly-review'
 const TimelineOverviewView = GLOBAL_VIEWS.find((view) => view.id === 'timeline-overview')!.element!
 // And Contacts' (N6.5).
 const ContactsView = GLOBAL_VIEWS.find((view) => view.id === 'contacts')!.element!
+// And Goals' (N5.6b).
+const GoalsView = GLOBAL_VIEWS.find((view) => view.id === 'goals')!.element!
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
 
 /** A page that loads on first use, with a spinner while it does. */
@@ -156,6 +158,14 @@ export function App() {
                                           element={
                                             <Page>
                                               <ContactsView />
+                                            </Page>
+                                          }
+                                        />
+                                        <Route
+                                          path="goals"
+                                          element={
+                                            <Page>
+                                              <GoalsView />
                                             </Page>
                                           }
                                         />
