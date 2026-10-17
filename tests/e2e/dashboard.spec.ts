@@ -2434,6 +2434,14 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
   await window.getByRole('button', { name: 'Continue' }).click()
   await window.getByRole('button', { name: 'Create project' }).click()
   await window.getByRole('button', { name: 'Open the project' }).click()
+  // A new install starts on Essentials, which keeps exports for Standard and up.
+  await window.getByRole('button', { name: 'Showing: Essentials' }).click()
+  await window
+    .getByRole('dialog', { name: 'How much to show' })
+    .getByRole('radio', { name: /Everything/ })
+    .click()
+  await expect(window.getByRole('button', { name: 'Showing: Everything' })).toBeVisible()
+  await window.keyboard.press('Escape')
   await window.getByRole('tab', { name: 'Calendar' }).click()
 
   const base = path.join(dataDir, '..', path.basename(dataDir))
