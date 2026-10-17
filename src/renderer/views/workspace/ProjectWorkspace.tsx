@@ -13,7 +13,12 @@ import {
   useFeatures,
   useViewContext
 } from '../../navigation/features'
-import { availableProjectView, projectViews, type ProjectViewId } from '../../navigation/registry'
+import {
+  hiddenProjectViews,
+  projectViews,
+  projectViewToOpen,
+  type ProjectViewId
+} from '../../navigation/registry'
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
@@ -175,7 +180,9 @@ function Workspace({
   const taskId = here?.kind === 'task' ? here.taskId : null
   // Without a view in the path (a bare project link, a task link): the view
   // used last for this project, or Overview the first time.
-  const view: ProjectViewId = availableProjectView(routeView ?? readLastView(projectId), ctx)
+  // A view in the path opens even when the level hides it (a link, search or
+  // a pin asked for it); the view used last opens only if the level offers it.
+  const view: ProjectViewId = projectViewToOpen(routeView, readLastView(projectId), ctx)
   // "Try another view" on Home's getting-started checklist (P8.1).
   useEffect(() => {
     if (view === 'list' || view === 'calendar' || view === 'timeline')
@@ -275,6 +282,8 @@ function Workspace({
 
   const tabs = projectViews(ctx, 'tab')
   const moreViews = projectViews(ctx, 'more')
+  // Views the level hides: still opened by a link, search or the menu bar.
+  const openable = [...tabs, ...moreViews, ...hiddenProjectViews(ctx)]
 
   // Remember the view, and put a usable view in the path: a bare project
   // link gets its last view, and a view that is not available here (Files
@@ -430,7 +439,7 @@ function Workspace({
       export: () => actions.items(project, ['exportProject'])[0].onSelect?.(),
       print: () => void print('printer'),
       'open-view': (command) => {
-        const target = [...tabs, ...moreViews].find((entry) => entry.id === command.view)
+        const target = openable.find((entry) => entry.id === command.view)
         if (target) setView(target.id)
       }
     },
@@ -438,7 +447,7 @@ function Workspace({
   )
 
   const pins = usePins()
-  const onShow = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
+  const onShow = openable.find((entry) => entry.id === view) ?? tabs[0]
   const moreItems: MenuEntry[] = [
     ...moreViews.map((entry) => ({
       label: entry.label,
@@ -520,7 +529,7 @@ function Workspace({
     ...actions.items(project, ['remove'])
   ]
 
-  const current = [...tabs, ...moreViews].find((entry) => entry.id === view) ?? tabs[0]
+  const current = openable.find((entry) => entry.id === view) ?? tabs[0]
   const ViewElement = current.element
   const queueAttention = ws.queueSummary.running + ws.queueSummary.review
   // Loaded on first open, then kept, so it can slide closed and open again.
@@ -537,7 +546,7 @@ function Workspace({
       <Tabs
         label={t('navigation:projectWorkspace.projectViews')}
         className="nexus-workspace-tabs"
-        value={current.placement === 'tab' ? current.id : ('' as ProjectViewId)}
+        value={tabs.some((entry) => entry.id === current.id) ? current.id : ('' as ProjectViewId)}
         onChange={setView}
         items={tabs.map((entry, index) => ({
           value: entry.id,

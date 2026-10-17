@@ -3,6 +3,7 @@ import type { RendererConfig, RendererProject } from '@shared/nexus-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
 import type { ViewContext } from './registry'
+import { useInterfaceLevel, type InterfaceLevelState } from './interface-level'
 
 /**
  * The feature switches every view's `isAvailable` reads (information-
@@ -111,24 +112,31 @@ export function useFeatures(): Features {
   return useContext(FeaturesContext)
 }
 
-/** The context a view's `isAvailable` reads, for one project or none. */
+/**
+ * The context a view's `isAvailable` reads, for one project or none. With
+ * `levels` (`useInterfaceLevel()`), the registry also offers views by the
+ * person's level; without, it offers everything.
+ */
 export function viewContext(
   features: Features,
-  project?: Pick<RendererProject, 'path'> | null
+  project?: Pick<RendererProject, 'path'> | null,
+  levels?: Pick<InterfaceLevelState, 'level' | 'automation'>
 ): ViewContext {
   return {
     hasFolder: project ? projectFolder(project) !== null : false,
     agents: features.agents,
-    ai: features.ai
+    ai: features.ai,
+    ...(levels ? { level: levels.level, automation: levels.automation } : {})
   }
 }
 
 /** `viewContext` for a project, memoised. */
 export function useViewContext(project?: Pick<RendererProject, 'path'> | null): ViewContext {
   const features = useFeatures()
+  const { level, automation } = useInterfaceLevel()
   const path = project?.path ?? null
   return useMemo(
-    () => viewContext(features, project ? { path } : null),
-    [features, project ? 1 : 0, path]
+    () => viewContext(features, project ? { path } : null, { level, automation }),
+    [features, project ? 1 : 0, path, level, automation]
   )
 }

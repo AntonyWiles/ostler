@@ -5,6 +5,7 @@ import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../context/NexusContext'
 import { useFeatures, viewContext } from '../navigation/features'
+import { useInterfaceLevel } from '../navigation/interface-level'
 import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navigation/registry'
 import {
   homePath,
@@ -90,7 +91,8 @@ export function Sidebar({
   const { projects, areas, refreshProjects } = useNexus()
   const features = useFeatures()
   const activity = useAgentActivity()
-  const views = globalViews(viewContext(features))
+  const levels = useInterfaceLevel()
+  const views = globalViews(viewContext(features, null, levels))
   const inbox = useHomeFeed(() => window.nexusAPI.getInbox())
   const unread = inbox.value?.unreadCount ?? 0
   const here = parseAppPath(location.pathname)
