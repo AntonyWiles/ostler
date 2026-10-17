@@ -72,7 +72,7 @@ function fakeBaselines(initial: BaselineWithEntries[]) {
         entries: []
       }
       list = [made, ...list]
-      return { ok: true, value: summary(made) }
+      return { ok: true as const, value: summary(made) }
     }),
     renameBaseline: async (_projectId, id, name) => {
       const before = list.find((entry) => entry.id === id)!
