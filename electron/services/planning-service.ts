@@ -1345,12 +1345,16 @@ export class PlanningService {
       importBatchId,
       orderKey: '',
       fieldValues: {},
+      fieldFills: {},
       iterationId,
       typeId
     }
     const fieldValues = this.fields.validate(projectId, input.fieldValues)
     for (const [fieldId, value] of fieldValues)
-      if (value !== null) item.fieldValues![fieldId] = value
+      if (value !== null) {
+        item.fieldValues![fieldId] = value
+        item.fieldFills![fieldId] = { filledBy: 'person', sourceHash: null }
+      }
     onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
     onField('dependencyIds', () =>
       this.validateDependencies(item.id, projectId, item.dependencyIds, {
