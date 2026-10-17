@@ -74,9 +74,9 @@ describe('Review agent work before me (N9.5b)', () => {
       const onDisk = JSON.parse(fs.readFileSync(configPath, 'utf-8'))
       expect(onDisk.configVersion).toBeGreaterThanOrEqual(39)
       expect(onDisk.projects[0].autoDispatch.reviewBeforeMe).toBe(false)
-      expect(store.updateProjectAutoDispatchConfig('b', { reviewBeforeMe: true }).reviewBeforeMe).toBe(
-        true
-      )
+      expect(
+        store.updateProjectAutoDispatchConfig('b', { reviewBeforeMe: true }).reviewBeforeMe
+      ).toBe(true)
       expect(store.getProjectAutoDispatchConfig('b').agentsPlanFirst).toBe(false)
       expect(projectReviewBeforeMe(store.getProjects().find((p) => p.id === 'b')!)).toBe(true)
 
@@ -144,8 +144,12 @@ describe('Review agent work before me (N9.5b)', () => {
 
     it('keeps a session out of Needs you and the Inbox only while its review runs', () => {
       const session = (id: string, review?: HarnessSession['review']) =>
-        ({ id, title: id, lastUpdate: '2026-10-18T11:00:00Z', ...(review ? { review } : {}) }) as
-          HarnessSession
+        ({
+          id,
+          title: id,
+          lastUpdate: '2026-10-18T11:00:00Z',
+          ...(review ? { review } : {})
+        }) as HarnessSession
       const reviews = reviewsNeedingYou(
         [
           session('plain'),
@@ -235,7 +239,10 @@ describe('Review agent work before me (N9.5b)', () => {
     })
 
     /** Finishes a task's run, with a change to src/app.ts or none. */
-    async function finishRun(withChange: boolean, provenance: 'external' | 'embedded' = 'external') {
+    async function finishRun(
+      withChange: boolean,
+      provenance: 'external' | 'embedded' = 'external'
+    ) {
       const task = service.addTask(project, 'Change the greeting', 'Say hello.')
       const session =
         provenance === 'embedded'
@@ -297,23 +304,27 @@ describe('Review agent work before me (N9.5b)', () => {
         usage: { inputTokens: 700, outputTokens: 300 }
       })
       expect(service.getAgentUsage(project).day.used).toBeGreaterThanOrEqual(1000)
-      await service.completeSessionWithAutoContinuation(project, reviewer.id, 'Reviewed', review.id, {
-        filesChanged: [],
-        summary: 'One problem.',
-        submittedAt: new Date().toISOString(),
-        ...parseReportExtras({
-          findings: [
-            { file: 'src/app.ts', firstLine: 10, comment: 'Say hi', severity: 'must-fix' }
-          ]
-        })
-      })
+      await service.completeSessionWithAutoContinuation(
+        project,
+        reviewer.id,
+        'Reviewed',
+        review.id,
+        {
+          filesChanged: [],
+          summary: 'One problem.',
+          submittedAt: new Date().toISOString(),
+          ...parseReportExtras({
+            findings: [
+              { file: 'src/app.ts', firstLine: 10, comment: 'Say hi', severity: 'must-fix' }
+            ]
+          })
+        }
+      )
       await service.settleReviewEnds()
       // The reviewer's run never enters review, so it starts no review of its own.
       await new Promise((resolve) => setTimeout(resolve, 100))
       const state = service.getState(project)
-      expect(state.taskQueue.filter((task) => task.reviewOf?.sessionId === reviewer.id)).toEqual(
-        []
-      )
+      expect(state.taskQueue.filter((task) => task.reviewOf?.sessionId === reviewer.id)).toEqual([])
       const reviewed = state.reviewSessions.find((s) => s.id === session.id)!
       expect(reviewed.review?.status).toBe('reported')
       const [finding] = reviewed.reviewerReports!.at(-1)!.findings
@@ -327,7 +338,8 @@ describe('Review agent work before me (N9.5b)', () => {
         'No such reviewer finding'
       )
       expect(
-        service.dismissReviewFinding(project, session.id, finding.id, false).dismissedFindingIds ?? []
+        service.dismissReviewFinding(project, session.id, finding.id, false).dismissedFindingIds ??
+          []
       ).toEqual([])
     })
   })
