@@ -789,5 +789,8 @@
   "taskKey": {
     "prefixInvalid": "A task prefix is two to five letters, A to Z.",
     "prefixTaken": "“{{name}}” already uses that prefix. Choose another."
+  },
+  "commitLinks": {
+    "taskNotFound": "That task isn't in this project."
   }
 }

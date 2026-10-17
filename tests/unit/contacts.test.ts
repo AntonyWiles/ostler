@@ -136,7 +136,7 @@ describe('the contacts migration (N6.5)', () => {
       'role',
       'created_at'
     ])
-    expect(db.pragma('user_version', { simple: true })).toBe(42)
+    expect(db.pragma('user_version', { simple: true })).toBe(43)
     db.close()
   })
 })

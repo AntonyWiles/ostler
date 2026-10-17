@@ -109,6 +109,8 @@
   },
   "inboxSources": {
     "roundStarted": "{{name}} was started",
+    "commitFixes": "Commit {{hash}} says it fixes {{id}}: {{title}}",
+    "commitFixes_comment": "A commit's message said it fixes a task, such as “Commit a1b2c3 says it fixes SHOP-12: Fix the login”.",
     "dueToday": "Due today · {{projectName}}",
     "dueTomorrow": "Due tomorrow · {{projectName}}",
     "overdue": "Overdue · {{projectName}}",

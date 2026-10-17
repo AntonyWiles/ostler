@@ -191,6 +191,11 @@
   },
   "inboxView": {
     "round": "Round started",
+    "commit": "Commit fixes a task",
+    "markAsDone": "Mark as done",
+    "dismiss": "Dismiss",
+    "markedDone": "Marked {{title}} done",
+    "dismissed": "Dismissed",
     "plan": "Plan to approve",
     "inbox": "Inbox",
     "everythingRead": "Everything is read.",

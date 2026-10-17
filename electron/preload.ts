@@ -362,6 +362,8 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.USE_TASK_TEMPLATE, projectId, templateId, overrides),
   getPlanningWorkItems: (projectId, scope) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, projectId, scope),
+  getWorkItemCommits: (projectId, workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_WORK_ITEM_COMMITS, projectId, workItemId),
   getPlanningWorkItemMetrics: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, workItemId),
   getPlanningProjectWorkItemMetrics: (projectId) =>

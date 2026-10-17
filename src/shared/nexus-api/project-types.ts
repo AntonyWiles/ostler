@@ -299,6 +299,22 @@ export interface GitCommit {
   changedFiles?: string[]
 }
 
+/**
+ * A commit whose message names a task's ID (N9.8b): what the task's Commits
+ * section and `GET /work-items/:workItemId/commits` show. `fixes` is true when
+ * the message said it fixes the task ("Fixes SHOP-12").
+ */
+export interface TaskCommit {
+  hash: string
+  abbreviatedHash: string
+  /** The commit's first line, as Git has it: plain text, never markup. */
+  subject: string
+  author: string
+  /** ISO date of the commit. */
+  date: string
+  fixes: boolean
+}
+
 export interface GitGraphRef {
   /** Branch/tag name, with any `HEAD -> `/`tag: ` decoration prefix stripped from branch names. */
   name: string
