@@ -674,7 +674,11 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
               ))}
             </div>
           </div>
-          <div ref={bodyRef} className="ui-timeline__body" style={{ height: bodyHeight }}>
+          <div
+            ref={bodyRef}
+            className={cx('ui-timeline__body', linkDrag && 'is-linking')}
+            style={{ height: bodyHeight }}
+          >
             <svg
               className="ui-timeline__backdrop"
               width={width}
@@ -712,8 +716,31 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                 />
               )}
             </svg>
+            {virtualizer.getVirtualItems().map((virtual) => {
+              const row = rows[virtual.index]
+              const id = getRowId(row)
+              return (
+                <div
+                  key={id}
+                  className={cx('ui-timeline__row', rowClassName?.(row))}
+                  data-row-id={id}
+                  style={{
+                    height: rowHeight,
+                    transform: `translateY(${virtual.start - HEADER_HEIGHT}px)`
+                  }}
+                >
+                  <div className="ui-timeline__label" style={{ width: labelWidth }}>
+                    {renderLabel(row)}
+                  </div>
+                  <svg className="ui-timeline__bars" width={width} height={rowHeight}>
+                    {barsFor(row).map(renderBarGroup)}
+                  </svg>
+                </div>
+              )
+            })}
+            {/* After the rows, so Tab reaches the bars first; drawn behind them. */}
             <svg
-              className={cx('ui-timeline__links', linkDrag && 'is-linking')}
+              className="ui-timeline__links"
               width={width}
               height={bodyHeight}
               style={{ left: labelWidth }}
@@ -806,28 +833,6 @@ export function TimelineGrid<Row, Bar extends TimelineBarSpec>({
                 />
               )}
             </svg>
-            {virtualizer.getVirtualItems().map((virtual) => {
-              const row = rows[virtual.index]
-              const id = getRowId(row)
-              return (
-                <div
-                  key={id}
-                  className={cx('ui-timeline__row', rowClassName?.(row))}
-                  data-row-id={id}
-                  style={{
-                    height: rowHeight,
-                    transform: `translateY(${virtual.start - HEADER_HEIGHT}px)`
-                  }}
-                >
-                  <div className="ui-timeline__label" style={{ width: labelWidth }}>
-                    {renderLabel(row)}
-                  </div>
-                  <svg className="ui-timeline__bars" width={width} height={rowHeight}>
-                    {barsFor(row).map(renderBarGroup)}
-                  </svg>
-                </div>
-              )
-            })}
           </div>
         </div>
       </div>

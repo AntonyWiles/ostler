@@ -220,6 +220,7 @@
 .ui-timeline__links {
   position: absolute;
   top: 0;
+  z-index: 0;
   overflow: visible;
 }
 
@@ -288,7 +289,7 @@
 
 .ui-timeline__bar:hover .ui-timeline__link-handle,
 .ui-timeline__bar:focus-visible .ui-timeline__link-handle,
-.ui-timeline__links.is-linking ~ .ui-timeline__row .ui-timeline__link-handle {
+.ui-timeline__body.is-linking .ui-timeline__link-handle {
   opacity: 1;
 }
 

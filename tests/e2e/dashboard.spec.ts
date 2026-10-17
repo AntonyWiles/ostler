@@ -2034,7 +2034,7 @@ test('draws a start-to-start link with a lag on the Timeline and shows it in the
     timeline.getByRole('button', { name: 'Painting starts 2 days after Plastering starts' })
   ).toBeVisible()
 
-  await timeline.getByRole('button', { name: 'Painting', exact: true }).click()
+  await timeline.locator('.timeline-task__open', { hasText: 'Painting' }).click()
   const drawer = window.locator('.task-drawer')
   await expect(drawer.getByLabel('Title')).toHaveValue('Painting')
   await expect(drawer).toContainText('Starts 2 days after Plastering starts')
