@@ -70,6 +70,7 @@ import { takePendingEventTask } from '../../hooks/event-task'
 import { usePins } from '../../pins/PinsProvider'
 import { useOpenInNewWindow, usePopOutRoute } from '../../shell/pop-out'
 import { t } from '@shared/i18n'
+import { useBaselines } from '../planning/baselines/useBaselines'
 
 /**
  * A project's workspace at `/projects/:projectId/:view` (and
@@ -489,7 +490,20 @@ function Workspace({
   // How much to show: the rarer tools wait for Standard or Everything.
   const shown = useLevelRule()
   const moreAtNextLevel = useMoreAtNextLevel()
+  // A project with a baseline keeps Baselines in its menu at every level; read only below Everything.
+  const { baselines } = useBaselines(shown('more:baselines') ? '' : project.id)
+  const hasBaselines = baselines.length > 0
   const onShow = openable.find((entry) => entry.id === view) ?? tabs[0]
+  const viewPinItems = pins.available
+    ? pins
+        .menuItems({
+          kind: 'project-view',
+          targetId: onShow.id,
+          projectId: project.id,
+          title: onShow.label
+        })
+        .filter((entry): entry is MenuItem => entry.type !== 'separator' && entry.type !== 'group')
+    : []
   const moreItems: MenuEntry[] = [
     ...moreViews.map((entry) => ({
       label: entry.label,
@@ -497,7 +511,7 @@ function Workspace({
       onSelect: () => setView(entry.id)
     })),
     { type: 'separator' as const },
-    ...(popOut
+    ...(popOut || !shown('more:open-in-new-window')
       ? []
       : [
           {
@@ -516,7 +530,7 @@ function Workspace({
         ]
       : []),
     // Run playbook (N9.6b): only while agents are on; the dialog says why it can't run.
-    ...(features.agents
+    ...(features.agents && shown('more:run-playbook')
       ? [
           {
             label: t('agents:playbooks.run'),
@@ -536,33 +550,30 @@ function Workspace({
           }
         ]
       : []),
-    {
-      label: t('views:baselines.save'),
-      icon: Camera,
-      onSelect: () => setBaselineDialog('save')
-    },
-    {
-      label: t('views:baselines.list'),
-      icon: History,
-      onSelect: () => setBaselineDialog('list')
-    },
+    // Baselines: at Everything, or whenever the project has one.
+    ...(shown('more:baselines', hasBaselines)
+      ? [
+          {
+            label: t('views:baselines.save'),
+            icon: Camera,
+            onSelect: () => setBaselineDialog('save')
+          },
+          {
+            label: t('views:baselines.list'),
+            icon: History,
+            onSelect: () => setBaselineDialog('list')
+          }
+        ]
+      : []),
     ...(shown('more:post-update') ? actions.items(project, ['postUpdate']) : []),
     // Pins (N5.2a): the view on show, to the sidebar or this project's Overview.
-    ...(pins.available && shown('more:pins')
+    // At Essentials only an existing pin's Unpin is offered (the level rule is in PinsProvider).
+    ...(viewPinItems.length > 0
       ? [
           {
             type: 'group' as const,
             label: t('common:pins.thisView', { view: onShow.label }),
-            items: pins
-              .menuItems({
-                kind: 'project-view',
-                targetId: onShow.id,
-                projectId: project.id,
-                title: onShow.label
-              })
-              .filter(
-                (entry): entry is MenuItem => entry.type !== 'separator' && entry.type !== 'group'
-              )
+            items: viewPinItems
           }
         ]
       : []),

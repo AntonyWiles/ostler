@@ -4,6 +4,7 @@ import type { StickyTaskRef } from '@shared/sticky-task'
 import { useConfirm, useToast, type MenuEntry } from '../ui'
 import { StickyNote } from '../ui/icons'
 import { t } from '@shared/i18n'
+import { useShown } from '../navigation/interface-level'
 
 /** The oldest pinned task's title, for the five-pinned question; empty when it is gone. */
 async function titleOf(ref: StickyTaskRef): Promise<string> {
@@ -40,11 +41,15 @@ export function usePinToDesktop(): (ref: StickyTaskRef) => Promise<void> {
   )
 }
 
-/** Pin to desktop in a task's menus: its card's and the drawer's. None for a closed task. */
+/**
+ * Pin to desktop in a task's menus: its card's and the drawer's. None for a
+ * closed task, and none below Standard (how much to show).
+ */
 export function useStickyTaskMenuItems(item: PlanningWorkItem): () => MenuEntry[] {
   const pin = usePinToDesktop()
+  const shown = useShown('task-menu:pin-to-desktop')
   return () =>
-    item.archivedAt || item.deletedAt
+    !shown || item.archivedAt || item.deletedAt
       ? []
       : [
           {

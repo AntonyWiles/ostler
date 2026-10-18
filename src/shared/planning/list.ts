@@ -10,6 +10,7 @@ import { addDays, compareIsoDates, daysFromToday, toIsoDate } from '../dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
 import { isStatusHidden } from '../board-columns'
 import { t } from '../i18n'
+import type { LevelledFeature } from '../interface-level'
 import { compareFieldValues } from './custom-fields'
 
 /**
@@ -177,18 +178,39 @@ export function isListGroupBy(value: unknown): value is ListGroupBy {
   )
 }
 
+/** The List's groupings that wait for a level (`FEATURE_LEVELS`), as the Board's do. */
+const LIST_GROUP_LEVELS: Partial<Record<ListGroupBy, LevelledFeature>> = {
+  milestone: 'group:milestone',
+  type: 'group:type'
+}
+
+/** The List's columns that show a field the task drawer levels: the same rule. */
+export const LIST_COLUMN_LEVELS: Partial<Record<ListColumnId, LevelledFeature>> = {
+  start: 'task:start-date',
+  estimate: 'task:estimate',
+  milestone: 'task:milestone'
+}
+
 /**
  * The List's Group by choices: the built-in ones (Type once the project has
  * a type, or while grouped by it), then the project's Choice and Checkbox fields.
  */
 export function listGroupByOptions(
   fields: readonly PlanningFieldDefinition[],
-  options: { hasTypes?: boolean; current?: ListGroupBy } = {}
+  options: {
+    hasTypes?: boolean
+    current?: ListGroupBy
+    /** How much to show (`isShownAt` at the person's level); without it, every choice. */
+    shown?: (feature: LevelledFeature, inUse?: boolean) => boolean
+  } = {}
 ): { value: ListGroupBy; label: string }[] {
+  const shown = options.shown ?? (() => true)
   return [
-    ...LIST_GROUP_BY.filter(
-      (option) => option.value !== 'type' || options.hasTypes || options.current === 'type'
-    ),
+    ...LIST_GROUP_BY.filter((option) => {
+      const key = LIST_GROUP_LEVELS[option.value]
+      if (key && !shown(key, options.current === option.value)) return false
+      return option.value !== 'type' || options.hasTypes || options.current === 'type'
+    }),
     ...fields
       .filter(isGroupableField)
       .map((field) => ({ value: fieldColumnId(field.id), label: field.name }))

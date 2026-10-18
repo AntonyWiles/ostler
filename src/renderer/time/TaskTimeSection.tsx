@@ -17,7 +17,7 @@ import { useFocus } from './FocusProvider'
 import './time.css'
 import '../billing/billing.css'
 import { t } from '@shared/i18n'
-import { useShown } from '../navigation/interface-level'
+import { useLevelRule } from '../navigation/interface-level'
 
 /**
  * The drawer's Time section (R2.3): start or stop the timer on this task, the
@@ -71,8 +71,8 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
   const total = entries.reduce((sum, entry) => sum + entrySeconds(entry, now), 0)
   const summary = timeAgainstEstimate(total, item.estimate, unit)
   const closed = Boolean(item.archivedAt) || Boolean(item.deletedAt)
-  const shown = useShown('task:time', entries.length > 0 || editing !== null)
-  if (!shown) return null
+  const levelRule = useLevelRule()
+  if (!levelRule('task:time', entries.length > 0 || editing !== null)) return null
 
   return (
     <TaskDrawerSection
@@ -96,7 +96,7 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
               </Button>
             )
           )}
-          {!closed && (
+          {!closed && levelRule('task-menu:focus') && (
             <Button
               size="sm"
               variant="ghost"
@@ -155,7 +155,7 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
                 <span className="task-time__actions">
                   {entry.billingId ? (
                     <span className="time-billed">{t('tasks:time.billed')}</span>
-                  ) : (
+                  ) : !levelRule('task:billing', entry.billable) ? null : (
                     <Checkbox
                       label={t('tasks:time.billable')}
                       aria-label={t('tasks:time.billableEntry', {

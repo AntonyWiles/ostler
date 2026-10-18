@@ -3,6 +3,7 @@ import { MAX_CALENDAR_NAME, type ChosenCalendarFile, type OutsideCalendar } from
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { t } from '@shared/i18n'
+import { useShown } from '../../../navigation/interface-level'
 import { useCalendars } from '../../../context/CalendarsContext'
 import { Badge, Button, Dialog, TextField, useToast } from '../../../ui'
 import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
@@ -50,6 +51,7 @@ export function linkUpdatedText(calendar: OutsideCalendar, now = Date.now()): st
 export function CalendarsGroup() {
   const { markSaved, setError } = useSettings()
   const { calendars, refresh } = useCalendars()
+  const levelShown = useShown('settings-group:calendars', calendars.length > 0)
   const { toast, toastUndo } = useToast()
   const [file, setFile] = useState<ChosenCalendarFile | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -95,6 +97,8 @@ export function CalendarsGroup() {
     })
   }
 
+  // How much to show: calendar files and links are Standard, and shown once there is one.
+  if (!levelShown) return null
   return (
     <SettingsGroup
       title={t('settings:calendars.title')}

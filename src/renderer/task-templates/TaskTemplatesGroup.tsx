@@ -9,6 +9,7 @@ import { usePlaybookModelSettings } from './usePlaybookModelSettings'
 import { LayoutTemplate } from '../ui/icons'
 import { SettingsGroup } from '../views/settings/settings-form'
 import { t } from '@shared/i18n'
+import { useShown } from '../navigation/interface-level'
 import { projectSelectOptions } from '../components/areas/project-options'
 
 const EVERY = ''
@@ -25,6 +26,7 @@ export function TaskTemplatesGroup() {
   const features = useFeatures()
   const { toast, toastUndo } = useToast()
   const [templates, setTemplates] = useState<TaskTemplate[]>([])
+  const levelShown = useShown('settings-group:task-templates', templates.length > 0)
   const [editing, setEditing] = useState<TaskTemplate | null>(null)
 
   const load = useCallback(async () => {
@@ -98,6 +100,8 @@ export function TaskTemplatesGroup() {
     </ul>
   )
 
+  // How much to show: task templates are Standard, and shown once there is one.
+  if (!levelShown) return null
   return (
     <SettingsGroup
       title={t('settings:taskTemplatesGroup.title')}

@@ -6,6 +6,7 @@ import { Button, Dialog, EmptyState, Icon, TextField, useToast } from '../../../
 import { LayoutTemplate } from '../../../ui/icons'
 import { SettingsGroup } from '../settings-form'
 import { t } from '@shared/i18n'
+import { useShown } from '../../../navigation/interface-level'
 
 /**
  * Settings › Projects › Templates (P5.8): the templates saved from projects,
@@ -15,6 +16,7 @@ import { t } from '@shared/i18n'
 export function TemplatesGroup() {
   const { toast, toastUndo } = useToast()
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
+  const levelShown = useShown('settings-group:project-templates', templates.length > 0)
   const [renaming, setRenaming] = useState<ProjectTemplateSummary | null>(null)
 
   const load = useCallback(async () => {
@@ -80,6 +82,8 @@ export function TemplatesGroup() {
     }
   }
 
+  // How much to show: project templates are Standard, and shown once there is one.
+  if (!levelShown) return null
   return (
     <SettingsGroup
       title={t('settings:templatesGroup.templates')}

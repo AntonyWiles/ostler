@@ -1,5 +1,10 @@
 import type { StatusUpdate, StatusUpdateHealth } from '@shared/nexus-api'
-import { statusUpdateHealthLabel, updateFreshness } from '@shared/status-updates'
+import {
+  normalizeUpdateReminder,
+  statusUpdateHealthLabel,
+  updateFreshness
+} from '@shared/status-updates'
+import { useShown } from '../../navigation/interface-level'
 import { t } from '@shared/i18n'
 import { Badge, VisuallyHidden, type BadgeTone } from '../../ui'
 import { CircleCheck, OctagonX, TriangleAlert, type LucideIcon } from '../../ui/icons'
@@ -29,7 +34,9 @@ export function StatusHealthBadge({ health }: { health: StatusUpdateHealth }) {
 
 /**
  * Home's chip (N5.5): the latest update's health with its words, "No update
- * yet", or with it "Last update 5 weeks ago" when it is old.
+ * yet", or with it "Last update 5 weeks ago" when it is old. Status updates
+ * are Everything: below it the chip shows only for a project that has an
+ * update or a reminder to post one.
  */
 export function StatusUpdateChip({
   latest,
@@ -41,6 +48,11 @@ export function StatusUpdateChip({
   now?: number
 }) {
   const freshness = updateFreshness(latest, reminder, now)
+  const shown = useShown(
+    'home:status-chips',
+    latest !== null || normalizeUpdateReminder(reminder).cadence !== 'off'
+  )
+  if (!shown) return null
   return (
     <span className="status-update-chip">
       {latest && <VisuallyHidden>{t('projects:statusUpdates.chipPrefix')}</VisuallyHidden>}

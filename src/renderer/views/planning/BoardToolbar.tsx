@@ -7,6 +7,7 @@ import { HiddenTasksNote } from './HiddenTasksNote'
 import { fieldColumnId, isGroupableField } from '@shared/planning/list'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
+import { useLevelRule } from '../../navigation/interface-level'
 
 type GroupBy = PlanningWorkspace['boardGroupBy']
 type SortBy = PlanningWorkspace['boardSortBy']
@@ -19,6 +20,10 @@ type SortBy = PlanningWorkspace['boardSortBy']
 export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: ReactNode }) {
   const viewButtonRef = useRef<HTMLButtonElement | null>(null)
   const [viewOpen, setViewOpen] = useState(false)
+  // How much to show: a grouping the level leaves out still shows while the Board uses it.
+  const shown = useLevelRule()
+  const groupShown = (key: Parameters<typeof shown>[0], value: GroupBy) =>
+    shown(key, ws.boardGroupBy === value)
 
   return (
     <>
@@ -67,16 +72,22 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           onChange={(event) => ws.setBoardGroupBy(event.target.value as GroupBy)}
           options={[
             { value: 'none', label: t('tasks:boardToolbar.none') },
-            { value: 'milestone', label: t('tasks:boardToolbar.milestone') },
-            { value: 'goal', label: t('tasks:boardToolbar.goal') },
-            { value: 'origin', label: t('tasks:boardToolbar.origin') },
+            ...(groupShown('group:milestone', 'milestone')
+              ? [{ value: 'milestone', label: t('tasks:boardToolbar.milestone') }]
+              : []),
+            ...(groupShown('group:goal', 'goal')
+              ? [{ value: 'goal', label: t('tasks:boardToolbar.goal') }]
+              : []),
+            ...(groupShown('group:origin', 'origin')
+              ? [{ value: 'origin', label: t('tasks:boardToolbar.origin') }]
+              : []),
             { value: 'assignee', label: t('tasks:boardToolbar.assignee') },
             // Offered once the project has an iteration (R6.1).
             ...(ws.iterations.length > 0 || ws.boardGroupBy === 'iteration'
               ? [{ value: 'iteration', label: t('tasks:iterations.field') }]
               : []),
             // And once it has a task type (N2.7a).
-            ...(ws.taskTypes.length > 0 || ws.boardGroupBy === 'type'
+            ...((ws.taskTypes.length > 0 && shown('group:type')) || ws.boardGroupBy === 'type'
               ? [{ value: 'type', label: t('tasks:taskTypes.field') }]
               : []),
             ...ws.fields

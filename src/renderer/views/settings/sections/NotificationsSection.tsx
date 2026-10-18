@@ -13,6 +13,7 @@ import { Select, Switch, TextField } from '../../../ui'
 import { useFeatures } from '../../../navigation/features'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 import { t } from '@shared/i18n'
+import { useShown } from '../../../navigation/interface-level'
 
 const DUE_REMINDER_OPTIONS: { value: DueReminderMode; label: string }[] = [
   {
@@ -97,6 +98,8 @@ export function NotificationsSection() {
 /** Focus (N3.5): the two lengths offered, the break and the chime. */
 function FocusGroup() {
   const { config, saveConfig } = useSettings()
+  // How much to show: Focus is Standard, like time tracking.
+  const levelShown = useShown('settings-group:focus')
   const focus = normalizeFocusSettings(config.notifications.focus)
   const save = (changes: Partial<FocusSettings>) =>
     void saveConfig({ notifications: { focus: { ...focus, ...changes } } })
@@ -105,6 +108,7 @@ function FocusGroup() {
     lengths[index] = minutes
     save({ lengths })
   }
+  if (!levelShown) return null
   return (
     <SettingsGroup
       title={t('settings:notificationsSection.focus')}
@@ -149,6 +153,7 @@ function FocusGroup() {
 function RemindersGroup() {
   const { config, saveConfig } = useSettings()
   const notifications = config.notifications
+  const weeklyReviewShown = useShown('global:weekly-review', notifications.weeklyReviewDay !== null)
   return (
     <SettingsGroup
       title={t('settings:notificationsSection.reminders')}
@@ -171,28 +176,35 @@ function RemindersGroup() {
         disabled={notifications.dueReminders === 'off'}
         onCommit={(reminderTime) => void saveConfig({ notifications: { reminderTime } })}
       />
-      <Select
-        label={t('settings:notificationsSection.weeklyReviewReminder')}
-        hint={t('settings:notificationsSection.weeklyReviewHint')}
-        value={
-          notifications.weeklyReviewDay === null ? 'off' : String(notifications.weeklyReviewDay)
-        }
-        onChange={(event) =>
-          void saveConfig({
-            notifications: {
-              weeklyReviewDay: event.target.value === 'off' ? null : Number(event.target.value)
+      {/* The weekly review is Standard; a reminder that is on always shows. */}
+      {weeklyReviewShown && (
+        <>
+          <Select
+            label={t('settings:notificationsSection.weeklyReviewReminder')}
+            hint={t('settings:notificationsSection.weeklyReviewHint')}
+            value={
+              notifications.weeklyReviewDay === null ? 'off' : String(notifications.weeklyReviewDay)
             }
-          })
-        }
-        options={weeklyReviewDayOptions()}
-      />
-      <TimeField
-        label={t('settings:notificationsSection.weeklyReviewAt')}
-        hint={t('settings:notificationsSection.localTime')}
-        value={notifications.weeklyReviewTime}
-        disabled={notifications.weeklyReviewDay === null}
-        onCommit={(weeklyReviewTime) => void saveConfig({ notifications: { weeklyReviewTime } })}
-      />
+            onChange={(event) =>
+              void saveConfig({
+                notifications: {
+                  weeklyReviewDay: event.target.value === 'off' ? null : Number(event.target.value)
+                }
+              })
+            }
+            options={weeklyReviewDayOptions()}
+          />
+          <TimeField
+            label={t('settings:notificationsSection.weeklyReviewAt')}
+            hint={t('settings:notificationsSection.localTime')}
+            value={notifications.weeklyReviewTime}
+            disabled={notifications.weeklyReviewDay === null}
+            onCommit={(weeklyReviewTime) =>
+              void saveConfig({ notifications: { weeklyReviewTime } })
+            }
+          />
+        </>
+      )}
       <Select
         label={t('settings:notificationsSection.keepRemindingEvery')}
         hint={t('settings:notificationsSection.keepRemindingHint')}

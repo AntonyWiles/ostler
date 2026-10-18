@@ -5,7 +5,7 @@ import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { useNexus } from '../context/NexusContext'
 import { useFeatures, viewContext } from '../navigation/features'
-import { useInterfaceLevel } from '../navigation/interface-level'
+import { useInterfaceLevel, useShown } from '../navigation/interface-level'
 import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navigation/registry'
 import {
   homePath,
@@ -306,6 +306,8 @@ function ProjectList({
   const { toast } = useToast()
   const actions = useProjectActions()
   const areaActions = useAreaActions(areas)
+  // How much to show: areas are Standard; once there is one they show at every level.
+  const areasShown = useShown('sidebar:areas', areas.length > 0)
   const stageNames = useProjectStageNames()
   // Shown at once while the save is in flight; dropped when the pushed
   // project list arrives (or the save fails).
@@ -443,12 +445,16 @@ function ProjectList({
             }
           ] satisfies MenuEntry[])
         : []),
-      { type: 'separator' },
-      {
-        label: t('projects:areas.newArea'),
-        icon: Plus,
-        onSelect: areaActions.newArea
-      }
+      ...(areasShown
+        ? ([
+            { type: 'separator' },
+            {
+              label: t('projects:areas.newArea'),
+              icon: Plus,
+              onSelect: areaActions.newArea
+            }
+          ] satisfies MenuEntry[])
+        : [])
     ]
   }
 

@@ -80,7 +80,7 @@ import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
 import { useLevelRule } from '../../navigation/interface-level'
-import { HiddenAtLevelNote } from '../../components/InterfaceLevelSwitch'
+import { HiddenAtLevelNote, useMoreAtNextLevel } from '../../components/InterfaceLevelSwitch'
 import { TriageDrawerSuggestions } from './triage/TriageDrawerSuggestions'
 import './WorkItemDrawer.css'
 import { useFlushOnQuit } from '../../shell/flush-on-quit'
@@ -293,6 +293,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
   const taskIdItems = useTaskIdMenuItems(item)
   const stickyItems = useStickyTaskMenuItems(item)
   const shown = useLevelRule()
+  const moreAtNextLevel = useMoreAtNextLevel()
   return (
     <>
       <Menu
@@ -311,7 +312,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
               ]
             : []),
           // Playbooks (N9.6b): a task template for agents, while agents are on.
-          ...(features.agents
+          ...(features.agents && shown('task-menu:save-playbook')
             ? [
                 {
                   label: t('agents:playbooks.saveAs'),
@@ -323,7 +324,7 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
               ]
             : []),
           // Copy task (N2.4): a new task in Backlog with a link back.
-          ...(!item.deletedAt
+          ...(!item.deletedAt && shown('task-menu:copy-task')
             ? [
                 {
                   label: t('tasks:taskLinks.copy'),
@@ -423,7 +424,9 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
                 projectId: item.projectId,
                 title: item.title
               })
-            : [])
+            : []),
+          // "More in Standard…": what the level leaves out is one choice away.
+          ...(moreAtNextLevel ? [{ type: 'separator' as const }, moreAtNextLevel] : [])
         ]}
       />
       {savingTemplate && (
@@ -493,6 +496,7 @@ function DrawerBody({
   const shown = useLevelRule()
   const hasSubtasks = ws.workItems.some((candidate) => candidate.parentWorkItemId === item.id)
   const somethingHidden = [
+    ws.taskTypes.length === 0 || shown('task:type', Boolean(ws.editTypeId)),
     shown('task:start-date', Boolean(ws.editStartDate)),
     shown('task:show-from', Boolean(ws.editShowFrom)),
     shown('task:milestone', Boolean(ws.editMilestoneId)),
@@ -564,13 +568,15 @@ function DrawerBody({
           onChange={(event) => ws.setEditPriority(event.target.value as PlanningPriority)}
           options={PRIORITY_OPTIONS}
         />
-        <TaskTypeField
-          size="sm"
-          types={ws.taskTypes}
-          value={ws.editTypeId}
-          error={saveErrorOf(ws, 'typeId')}
-          onChange={ws.setEditTypeId}
-        />
+        {shown('task:type', Boolean(ws.editTypeId)) && (
+          <TaskTypeField
+            size="sm"
+            types={ws.taskTypes}
+            value={ws.editTypeId}
+            error={saveErrorOf(ws, 'typeId')}
+            onChange={ws.setEditTypeId}
+          />
+        )}
         {shown('task:milestone', Boolean(ws.editMilestoneId)) && (
           <Select
             label={t('tasks:workItemDrawer.milestone')}
@@ -670,12 +676,14 @@ function DrawerBody({
               </Button>
             )}
             {mode === 'write' && writingHelp.button}
-            <DescriptionHistory
-              workItemId={item.id}
-              current={ws.editDescription}
-              updatedAt={item.updatedAt}
-              onRestore={ws.restoreDescriptionVersion}
-            />
+            {shown('task:description-history') && (
+              <DescriptionHistory
+                workItemId={item.id}
+                current={ws.editDescription}
+                updatedAt={item.updatedAt}
+                onRestore={ws.restoreDescriptionVersion}
+              />
+            )}
             <SegmentedControl
               label={t('tasks:workItemDrawer.descriptionView')}
               size="sm"

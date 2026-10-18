@@ -4,6 +4,7 @@ import { MIN_FILE_PASSWORD_LENGTH, passwordStrength } from '@shared/file-passwor
 import { Button, Checkbox, Dialog, InlineAlert, TextField, useToast } from '../ui'
 import './ExportProjectDialog.css'
 import { t } from '@shared/i18n'
+import { useShown } from '../navigation/interface-level'
 
 /**
  * "Export project…" (P6.1): one `<project>.nexus-project` file (a zip, D29)
@@ -22,6 +23,8 @@ export function ExportProjectDialog({
   const { toast } = useToast()
   const [comments, setComments] = useState(true)
   const [protect, setProtect] = useState(false)
+  // How much to show: a password-protected export is Standard.
+  const passwordShown = useShown('data:export-password')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [busy, setBusy] = useState(false)
@@ -100,17 +103,19 @@ export function ExportProjectDialog({
           onChange={(event) => setComments(event.target.checked)}
           data-autofocus
         />
-        <Checkbox
-          label={t('data:exportProjectDialog.protectWithPassword')}
-          checked={protect}
-          onChange={(event) => {
-            setProtect(event.target.checked)
-            if (!event.target.checked) {
-              setPassword('')
-              setRepeat('')
-            }
-          }}
-        />
+        {passwordShown && (
+          <Checkbox
+            label={t('data:exportProjectDialog.protectWithPassword')}
+            checked={protect}
+            onChange={(event) => {
+              setProtect(event.target.checked)
+              if (!event.target.checked) {
+                setPassword('')
+                setRepeat('')
+              }
+            }}
+          />
+        )}
         {protect && (
           <>
             <TextField

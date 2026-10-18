@@ -34,6 +34,7 @@ import { NoteActionsButton } from '../../../components/note-actions/NoteActionsD
 import { MarkUpCopyButton } from '../../../components/markup/MarkUpCopyButton'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 import { t } from '@shared/i18n'
+import { useShown } from '../../../navigation/interface-level'
 import { formatNumber } from '@shared/format'
 
 const PREVIEW_CHARS = 4000
@@ -75,12 +76,14 @@ export function LibraryDetail({
   const pins = usePins()
   const [busy, setBusy] = useState(false)
   const [lineTasks, setLineTasks] = useState<MakeLineTasksRequest | null>(null)
+  // How much to show: making tasks from lines is Standard.
+  const lineTasksShown = useShown('library:line-tasks')
   const canMakeTasks = isWrittenKind(item.kind) && !item.archivedAt
   // View mode's Make a task (N4.4b): one task from one list item.
   const listItemAction = useCallback(
     (line: number) => {
       const text = noteLines(item.body)[line]
-      if (text === undefined || !isTaskableLine(text)) return null
+      if (!lineTasksShown || text === undefined || !isTaskableLine(text)) return null
       return (
         <IconButton
           size="sm"
@@ -92,7 +95,7 @@ export function LibraryDetail({
         />
       )
     },
-    [item.body]
+    [item.body, lineTasksShown]
   )
 
   useEffect(() => {
