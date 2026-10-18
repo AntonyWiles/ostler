@@ -17,6 +17,7 @@ import { LANGUAGE_SYSTEM } from '@shared/nexus-api'
 import { useLocale } from '../../../i18n/LocaleProvider'
 import { normalizeWorkingHours, parseClockTime } from '@shared/planning/time-blocks'
 import { InterfaceLevelChoices } from '../../../components/InterfaceLevelSwitch'
+import { useShown } from '../../../navigation/interface-level'
 
 interface Choice<T extends string> {
   value: T
@@ -200,6 +201,8 @@ function WindowsGroup() {
   const { config, saveConfig } = useSettings()
   const features = useFeatures()
   const desktop = config.desktop
+  // How much to show: Snip to task is Standard; once it is on it always shows.
+  const snipShown = useShown('settings-group:snip', desktop.snipHotkeyEnabled)
   return (
     <SettingsGroup title={t('settings:general.windows')}>
       <Switch
@@ -243,22 +246,26 @@ function WindowsGroup() {
         disabled={!desktop.quickAddHotkeyEnabled}
         onCommit={(quickAddHotkey) => void saveConfig({ desktop: { quickAddHotkey } })}
       />
-      <Switch
-        label={t('settings:general.snipAnywhere')}
-        hint={t('settings:general.keyStartsSnip')}
-        checked={desktop.snipHotkeyEnabled}
-        onChange={(event) =>
-          void saveConfig({ desktop: { snipHotkeyEnabled: event.target.checked } })
-        }
-      />
-      <HotkeyField
-        label={t('settings:general.snipKey')}
-        hint={t('settings:general.snipKeyHint')}
-        value={desktop.snipHotkey}
-        taken={desktop.quickAddHotkey}
-        disabled={!desktop.snipHotkeyEnabled}
-        onCommit={(snipHotkey) => void saveConfig({ desktop: { snipHotkey } })}
-      />
+      {snipShown && (
+        <>
+          <Switch
+            label={t('settings:general.snipAnywhere')}
+            hint={t('settings:general.keyStartsSnip')}
+            checked={desktop.snipHotkeyEnabled}
+            onChange={(event) =>
+              void saveConfig({ desktop: { snipHotkeyEnabled: event.target.checked } })
+            }
+          />
+          <HotkeyField
+            label={t('settings:general.snipKey')}
+            hint={t('settings:general.snipKeyHint')}
+            value={desktop.snipHotkey}
+            taken={desktop.quickAddHotkey}
+            disabled={!desktop.snipHotkeyEnabled}
+            onCommit={(snipHotkey) => void saveConfig({ desktop: { snipHotkey } })}
+          />
+        </>
+      )}
     </SettingsGroup>
   )
 }
@@ -354,6 +361,8 @@ export function GeneralSection() {
     if (await setAppearance(change)) markSaved()
   }
 
+  // How much to show: Show my progress is Standard; once it is on it always shows.
+  const progressShown = useShown('settings-group:progress', config.ui.showProgress === true)
   return (
     <>
       {/* How much to show: the same choice as the sidebar's switch. */}
@@ -415,14 +424,16 @@ export function GeneralSection() {
 
       <WorkingHoursGroup />
 
-      <SettingsGroup title={t('settings:general.progress.title')}>
-        <Switch
-          label={t('settings:general.progress.show')}
-          hint={t('settings:general.progress.hint')}
-          checked={config.ui.showProgress === true}
-          onChange={(event) => void saveConfig({ ui: { showProgress: event.target.checked } })}
-        />
-      </SettingsGroup>
+      {progressShown && (
+        <SettingsGroup title={t('settings:general.progress.title')}>
+          <Switch
+            label={t('settings:general.progress.show')}
+            hint={t('settings:general.progress.hint')}
+            checked={config.ui.showProgress === true}
+            onChange={(event) => void saveConfig({ ui: { showProgress: event.target.checked } })}
+          />
+        </SettingsGroup>
+      )}
 
       <CalendarsGroup />
 

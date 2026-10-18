@@ -9,6 +9,7 @@ import { Button, Popover, StatusBadge } from '../../ui'
 import { CalendarClock, PanelRightOpen, Target, Timer, Trash2 } from '../../ui/icons'
 import { isBlockPassed, wallMoment } from '@shared/planning/free-time'
 import './time-blocks.css'
+import { useLevelRule } from '../../navigation/interface-level'
 
 /**
  * A time block's card (N3.4a): the task's title, project, time and status,
@@ -34,6 +35,8 @@ export function BlockCard({
 }) {
   const timer = useTimer()
   const focus = useFocus()
+  // How much to show: the block's tools follow their own features' levels.
+  const shown = useLevelRule()
   const project = useProjectList().find((candidate) => candidate.id === block.projectId)
   const running = timer.running?.workItemId === block.workItemId
   const passed = isBlockPassed(block, wallMoment(new Date()))
@@ -54,7 +57,7 @@ export function BlockCard({
       <StatusBadge status={block.status} projectId={block.projectId} />
       {passed && <p className="time-block-card__passed">{t('views:blockMoves.passed')}</p>}
       <div className="time-block-card__actions">
-        {passed && onMoveToFree && (
+        {passed && onMoveToFree && shown('calendar:move-to-free') && (
           <Button
             size="sm"
             variant="primary"
@@ -77,32 +80,36 @@ export function BlockCard({
         >
           {t('views:timeBlocks.openTask')}
         </Button>
-        <Button
-          size="sm"
-          icon={Timer}
-          disabled={running || block.status === 'done'}
-          onClick={() => {
-            void timer.start(block.projectId, block.workItemId)
-            onClose()
-          }}
-        >
-          {running ? t('views:timeBlocks.running') : t('views:timeBlocks.start')}
-        </Button>
-        <Button
-          size="sm"
-          icon={Target}
-          disabled={block.status === 'done'}
-          onClick={() => {
-            onClose()
-            focus.ask({
-              projectId: block.projectId,
-              workItemId: block.workItemId,
-              title: block.title
-            })
-          }}
-        >
-          {t('tasks:focus.focus')}
-        </Button>
+        {shown('task:time', running) && (
+          <Button
+            size="sm"
+            icon={Timer}
+            disabled={running || block.status === 'done'}
+            onClick={() => {
+              void timer.start(block.projectId, block.workItemId)
+              onClose()
+            }}
+          >
+            {running ? t('views:timeBlocks.running') : t('views:timeBlocks.start')}
+          </Button>
+        )}
+        {shown('task-menu:focus') && (
+          <Button
+            size="sm"
+            icon={Target}
+            disabled={block.status === 'done'}
+            onClick={() => {
+              onClose()
+              focus.ask({
+                projectId: block.projectId,
+                workItemId: block.workItemId,
+                title: block.title
+              })
+            }}
+          >
+            {t('tasks:focus.focus')}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"

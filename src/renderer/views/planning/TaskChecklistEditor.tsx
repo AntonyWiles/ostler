@@ -4,6 +4,7 @@ import { Button, Checkbox, IconButton, ProgressBar, TextField } from '../../ui'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from '../../ui/icons'
 import { ChecklistItemDetails } from './ChecklistItemDetails'
 import { t } from '@shared/i18n'
+import { useLevelRule } from '../../navigation/interface-level'
 
 /** "3 of 5 done": the checklist's progress, counted over the saved items. */
 export function checklistProgressText(done: number, total: number): string {
@@ -23,7 +24,8 @@ export function checklistProgressText(done: number, total: number): string {
  *
  * A saved item can have a due date and a person (N2.2, `onDetails`), set from
  * the button beside it and shown as chips. Items are keyed by their text, so
- * a row typed the same as another says it will be one item.
+ * a row typed the same as another says it will be one item. Below Standard
+ * only an item that already has a date or a person shows them (how much to show).
  */
 export function TaskChecklistEditor({
   items,
@@ -57,6 +59,7 @@ export function TaskChecklistEditor({
   const checkedSet = new Set(checked)
   const doneCount = saved.filter((text) => checkedSet.has(text)).length
   const detailOf = new Map(details.map((detail) => [detail.text, detail]))
+  const shown = useLevelRule()
   const trimmed = items.map((entry) => entry.trim())
 
   useEffect(() => {
@@ -104,8 +107,13 @@ export function TaskChecklistEditor({
             const tickable = onCheck !== undefined && text !== '' && saved.includes(text)
             const isChecked = tickable && checkedSet.has(text)
             const duplicate = text !== '' && trimmed.indexOf(text) < index
+            const detail = detailOf.get(text)
             const detailed =
-              onDetails !== undefined && text !== '' && !duplicate && saved.includes(text)
+              onDetails !== undefined &&
+              text !== '' &&
+              !duplicate &&
+              saved.includes(text) &&
+              shown('task:checklist-details', Boolean(detail?.dueDate || detail?.assigneeId))
             return (
               <li
                 key={index}
@@ -158,7 +166,7 @@ export function TaskChecklistEditor({
                   <ChecklistItemDetails
                     text={text}
                     number={index + 1}
-                    detail={detailOf.get(text)}
+                    detail={detail}
                     onChange={(input) => onDetails(text, input)}
                   />
                 )}

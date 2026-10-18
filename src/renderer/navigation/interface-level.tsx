@@ -113,11 +113,14 @@ export function useInterfaceLevel(): InterfaceLevelState {
   return useContext(InterfaceLevelContext)
 }
 
+/** The rule as a function: whether `feature` is offered, or shown because it is in use. */
+export type LevelRule = (feature: LevelledFeature, inUse?: boolean) => boolean
+
 /**
  * The rule as a function, for a list of menu items or fields that each ask:
  * `shown('task:start-date', Boolean(startDate))`.
  */
-export function useLevelRule(): (feature: LevelledFeature, inUse?: boolean) => boolean {
+export function useLevelRule(): LevelRule {
   const { level } = useInterfaceLevel()
   return useCallback(
     (feature: LevelledFeature, inUse = false) => isShownAt(level, feature, inUse),

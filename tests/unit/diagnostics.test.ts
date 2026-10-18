@@ -83,11 +83,35 @@ describe('diagnostics redaction', () => {
     expect(text).toContain('Projects: 1')
     expect(text).toContain('AI configured: yes')
     expect(text).toContain('AI provider: anthropic')
+    expect(text).toContain('Interface level: everything')
     expect(text).not.toContain('Secret Project Name')
     expect(text).not.toContain('secret-project')
     expect(text).not.toContain(AI_KEY)
     expect(text).not.toContain('tok-123')
     expect(text).not.toContain('jordan')
+  })
+})
+
+describe('diagnostics name the interface level', () => {
+  const facts = (level: unknown) => ({
+    appVersion: '0.1.0',
+    versions: {},
+    os: 'Windows',
+    schemaVersion: 2,
+    config: { ...config, ui: { ...config.ui, interfaceLevel: level as 'essentials' } },
+    logLines: []
+  })
+  const context = { userName: 'jordan', secrets: [] }
+
+  it('says which level the person is on', () => {
+    expect(buildDiagnosticsText(facts('essentials'), context)).toContain(
+      'Interface level: essentials'
+    )
+    expect(buildDiagnosticsText(facts('standard'), context)).toContain('Interface level: standard')
+  })
+
+  it('reads a damaged level as Everything, as the app does', () => {
+    expect(buildDiagnosticsText(facts('tiny'), context)).toContain('Interface level: everything')
   })
 })
 

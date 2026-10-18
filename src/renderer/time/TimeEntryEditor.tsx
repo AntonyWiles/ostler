@@ -9,6 +9,7 @@ import { AssigneeField } from '../views/planning/AssigneeField'
 import { Button, Checkbox, DateField, Dialog, InlineAlert, TextField } from '../ui'
 import './time.css'
 import { t } from '@shared/i18n'
+import { useShown } from '../navigation/interface-level'
 
 /** `HH:MM` of a moment, local time. */
 function clockOf(at: number): string {
@@ -46,6 +47,8 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
   )
   const [billable, setBillable] = useState(entry?.billable ?? false)
   const locked = Boolean(entry?.billingId)
+  // Billing waits for Everything, unless this time is billable or billed already.
+  const billingShown = useShown('task:billing', Boolean(entry?.billable) || locked)
   const [error, setError] = useState<string | null>(null)
   const [durationError, setDurationError] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -162,13 +165,15 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
           value={personId}
           onChange={setPersonId}
         />
-        <Checkbox
-          className="time-entry-editor__wide"
-          label={t('tasks:time.billable')}
-          checked={billable}
-          disabled={locked}
-          onChange={(event) => setBillable(event.target.checked)}
-        />
+        {(billingShown || billable) && (
+          <Checkbox
+            className="time-entry-editor__wide"
+            label={t('tasks:time.billable')}
+            checked={billable}
+            disabled={locked}
+            onChange={(event) => setBillable(event.target.checked)}
+          />
+        )}
       </div>
     </Dialog>
   )

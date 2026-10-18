@@ -84,10 +84,12 @@ export const FEATURE_LEVELS = {
   'settings:connections': 'everything',
   'settings:advanced': 'everything',
 
-  // The project More menu.
+  // The project More menu. Run playbook follows the agents' switch alone.
+  'more:open-in-new-window': 'standard',
   'more:plan-tasks': 'standard',
+  'more:run-playbook': 'essentials',
   'more:find-replace': 'standard',
-  'more:pins': 'standard',
+  'more:baselines': 'everything',
   'more:save-template': 'standard',
   'more:export-tasks': 'standard',
   'more:edit-in-excel': 'standard',
@@ -97,7 +99,14 @@ export const FEATURE_LEVELS = {
   'more:post-update': 'everything',
   'more:timeline-slides': 'everything',
 
-  // The task drawer.
+  // Pins (Pin to sidebar and Overview, in every menu that offers them) and countdowns.
+  'pins:pin': 'standard',
+  'pins:countdown': 'standard',
+
+  // The task drawer. Task IDs show at every level; Fill with AI follows Nexus AI's switch.
+  'task:ids': 'essentials',
+  'task:fill-with-ai': 'essentials',
+  'task:type': 'standard',
   'task:start-date': 'standard',
   'task:show-from': 'standard',
   'task:milestone': 'standard',
@@ -108,14 +117,87 @@ export const FEATURE_LEVELS = {
   'task:links': 'standard',
   'task:time': 'standard',
   'task:contacts': 'standard',
+  'task:checklist-details': 'standard',
+  'task:description-history': 'standard',
+  'task:take-turns': 'standard',
+  'task:keep-reminding': 'essentials',
+  'task:billing': 'everything',
   'task:scores': 'everything',
   'task:github': 'everything',
 
-  // The task's own menu.
+  // The task's menus: its card's and the drawer's. Save as playbook follows the agents' switch.
+  'task-menu:copy-task': 'essentials',
+  'task-menu:save-playbook': 'essentials',
   'task-menu:save-template': 'standard',
   'task-menu:block-time': 'standard',
+  'task-menu:focus': 'standard',
+  'task-menu:pin-to-desktop': 'standard',
   'task-menu:wont-do': 'standard',
-  'task-menu:mark-duplicate': 'everything'
+  'task-menu:mark-duplicate': 'everything',
+  'task-menu:copy-branch-name': 'everything',
+
+  // The Board's and the List's toolbars: saved views, and what Group by offers.
+  'toolbar:saved-views': 'standard',
+  'group:milestone': 'standard',
+  'group:goal': 'standard',
+  'group:type': 'standard',
+  'group:origin': 'everything',
+
+  // Milestones, rounds and goals.
+  'milestone:release-notes': 'everything',
+  // Repeat this round and Start next round; Compare rounds needs a series, which only they make.
+  'milestone:rounds': 'everything',
+  'goal:measure': 'standard',
+
+  // The Library.
+  'library:meeting-notes': 'standard',
+  'library:line-tasks': 'standard',
+  'library:live-list': 'standard',
+  'library:mark-up': 'standard',
+
+  // Calendars and time blocks.
+  'calendar:year': 'essentials',
+  'calendar:agenda': 'essentials',
+  'calendar:print-my-week': 'essentials',
+  'calendar:fill-my-day': 'standard',
+  'calendar:move-to-free': 'standard',
+
+  // Data.
+  'data:export-password': 'standard',
+  'data:second-backup': 'essentials',
+
+  // Home. Countdowns, today's events and the progress card show only while
+  // they hold something; their ways in carry the level (pins:countdown,
+  // settings-group:calendars, settings-group:progress).
+  'home:my-day': 'essentials',
+  'home:projects-board': 'standard',
+  'home:status-chips': 'everything',
+
+  // The sidebar. Pinned shows only while something is pinned (pins:pin); a
+  // project's icon shows at every level.
+  'sidebar:areas': 'standard',
+  'sidebar:project-icon': 'essentials',
+
+  // Groups inside Settings.
+  'settings-group:snip': 'standard',
+  'settings-group:progress': 'standard',
+  'settings-group:calendars': 'standard',
+  'settings-group:areas': 'standard',
+  'settings-group:project-templates': 'standard',
+  'settings-group:task-templates': 'standard',
+  'settings-group:days-off': 'standard',
+  'settings-group:focus': 'standard',
+
+  // Groups inside Project settings.
+  'project-settings:stage': 'standard',
+  'project-settings:estimates': 'standard',
+  'project-settings:task-types': 'standard',
+  'project-settings:fields': 'standard',
+  'project-settings:budget': 'everything',
+  'project-settings:github': 'everything',
+  'project-settings:rules': 'everything',
+  'project-settings:status-reminder': 'everything',
+  'project-settings:triage': 'everything'
 } as const satisfies Record<string, InterfaceLevel>
 
 export type LevelledFeature = keyof typeof FEATURE_LEVELS

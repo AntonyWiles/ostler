@@ -4,6 +4,7 @@ import { Button, IconButton } from '../../../ui'
 import { ArrowDown, ArrowUp } from '../../../ui/icons'
 import { SettingsGroup } from '../settings-form'
 import { t } from '@shared/i18n'
+import { useShown } from '../../../navigation/interface-level'
 
 /**
  * Settings › Projects › Areas (N5.1): New area, Rename, reorder and Remove
@@ -12,6 +13,9 @@ import { t } from '@shared/i18n'
 export function AreasGroup({ projects }: { projects: readonly { areaId?: string | null }[] }) {
   const { areas = [] } = useNexus()
   const actions = useAreaActions(areas)
+  // How much to show: Standard, or whenever there is an area.
+  const shown = useShown('settings-group:areas', areas.length > 0)
+  if (!shown) return null
   return (
     <SettingsGroup
       title={t('projects:areas.areas')}
