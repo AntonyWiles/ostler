@@ -741,6 +741,7 @@ export const IPC_CHANNELS = {
   UNARCHIVE_INBOX_ITEMS: 'nexus:unarchive-inbox-items',
   MARK_ALL_INBOX_READ: 'nexus:mark-all-inbox-read',
   SNOOZE_INBOX_REMINDER: 'nexus:snooze-inbox-reminder',
+  QUEUE_SCHEDULED_TASK_NOW: 'nexus:queue-scheduled-task-now',
   GET_PLANNING_RECURRENCE: 'nexus:get-planning-recurrence',
   SET_PLANNING_RECURRENCE: 'nexus:set-planning-recurrence',
   GET_PLANNING_REMINDERS: 'nexus:get-planning-reminders',
@@ -2019,6 +2020,12 @@ export interface NexusAPI {
   markAllInboxRead(): Promise<Result<InboxList>>
   /** A reminder item comes back unread in an hour, or tomorrow at 09:00. */
   snoozeInboxReminder(key: string, until: InboxSnooze): Promise<Result<InboxList>>
+  /**
+   * Queue it now, on the Inbox note of a repeating task's occurrence its
+   * schedule could not queue for agents: the normal queue path's checks, and
+   * the plain reason when it is still refused.
+   */
+  queueScheduledTaskNow(workItemId: string): Promise<Result<InboxList>>
   getPlanningRecurrence(workItemId: string): Promise<Result<PlanningRecurrence | null>>
   /** Null stops the task repeating. */
   setPlanningRecurrence(

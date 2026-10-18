@@ -47,6 +47,11 @@ export interface HomeHandlerDependencies {
   getProject(projectId: string): WatchedProject
   /** Something Home, the Inbox or the reminder timer reads changed. */
   notifyHomeChanged(): void
+  /**
+   * Queue it now on a scheduled occurrence's Inbox note (`queueScheduledTaskNow`
+   * in scheduled-agent-tasks.ts); throws the plain reason when refused.
+   */
+  queueScheduledTaskNow(workItemId: string): void
 }
 
 /** A briefing's bound from the renderer: a whole number of milliseconds. */
@@ -162,7 +167,8 @@ export function registerHomeHandlers({
   myDayService,
   weeklyReviewService,
   getProject,
-  notifyHomeChanged
+  notifyHomeChanged,
+  queueScheduledTaskNow
 }: HomeHandlerDependencies): void {
   const keys = (value: unknown): string[] => {
     if (!Array.isArray(value) || value.length > 500) throw new Error('Send a list of Inbox items')
@@ -283,6 +289,16 @@ export function registerHomeHandlers({
     })
   })
 
+  handleIpc(IPC_CHANNELS.QUEUE_SCHEDULED_TASK_NOW, async (_event, workItemId: string) => {
+    const id = task(String(workItemId)).id
+    try {
+      queueScheduledTaskNow(id)
+    } finally {
+      // Queued or not, the note now says where it stands.
+      notifyHomeChanged()
+    }
+    return inboxService.list()
+  })
   handleIpc(IPC_CHANNELS.GET_PLANNING_RECURRENCE, async (_event, workItemId: string) =>
     planningService.getRecurrence(task(workItemId).id)
   )

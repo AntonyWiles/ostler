@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import type { HarnessService } from '../../electron/services/harness-service'
 import { queueWorkItemForHarness } from '../../electron/services/task-intake'
-import { queueDueScheduledTasks } from '../../electron/services/scheduled-agent-tasks'
+import {
+  queueDueScheduledTasks,
+  queueScheduledTaskNow,
+  type ScheduledQueueDeps
+} from '../../electron/services/scheduled-agent-tasks'
 import { scheduledQueueSource } from '../../electron/services/inbox-sources'
 import {
   LATEST_SCHEMA_VERSION,
@@ -98,26 +102,21 @@ describe('scheduled agent tasks', () => {
   let projectPath: string | null
   const project = () =>
     ({ id: 'p1', name: 'Site', path: projectPath, enabled: true }) as WatchedProject
-  const run = (today: string) =>
-    queueDueScheduledTasks(
-      {
-        planning,
-        getProjects: () => [project()],
-        agentsOn: () => agentsOn,
-        queuedTasks: () => tasks,
-        queue: (target, workItemId) => {
-          queueWorkItemForHarness(
-            planning,
-            harness as unknown as HarnessService,
-            target,
-            workItemId,
-            { allowUnmetDependencies: true, scheduled: true }
-          )
-        },
-        now: () => Date.now()
-      },
-      today
-    )
+  const deps = (): ScheduledQueueDeps => ({
+    planning,
+    getProjects: () => [project()],
+    agentsOn: () => agentsOn,
+    queuedTasks: () => tasks,
+    queue: (target, workItemId) => {
+      queueWorkItemForHarness(planning, harness as unknown as HarnessService, target, workItemId, {
+        allowUnmetDependencies: true,
+        scheduled: true
+      })
+    },
+    now: () => Date.now()
+  })
+  const run = (today: string) => queueDueScheduledTasks(deps(), today)
+  const queueNow = (workItemId: string) => queueScheduledTaskNow(deps(), workItemId, human)
   let reader: Database.Database | null = null
   const inbox = () => {
     reader ??= new Database(databasePath, { readonly: true })
@@ -289,5 +288,110 @@ describe('scheduled agent tasks', () => {
     expect(run('2026-10-14')).toEqual([{ workItemId: next.id, projectId: 'p1', outcome: 'queued' }])
     expect(tasks).toHaveLength(2)
     expect(tasks[1]).toMatchObject({ scheduled: true, status: 'pending' })
+  })
+
+  describe('Queue it now, from the Inbox note', () => {
+    it('is offered on a note that was not queued, never on one that was', () => {
+      const queued = repeating({ targetDate: '2026-10-06' })
+      run('2026-10-07')
+      agentsOn = false
+      const off = repeating({ targetDate: '2026-10-07' })
+      run('2026-10-07')
+      const notes = () => new Map(inbox().map((entry) => [entry.taskId, entry]))
+      expect(notes().get(queued.id)?.queueNow).toBeUndefined()
+      expect(notes().get(off.id)?.queueNow).toBe(true)
+      agentsOn = true
+      queueNow(off.id)
+      expect(notes().get(off.id)).toMatchObject({
+        title: 'Queued for agents: Update the dependencies'
+      })
+      expect(notes().get(off.id)?.queueNow).toBeUndefined()
+    })
+
+    it('queues it at the person’s click on the schedule’s path, and the note says so', () => {
+      agentsOn = false
+      const item = repeating({ targetDate: '2026-10-07' })
+      run('2026-10-07')
+      // Never queued later on its own, even once agents are on.
+      agentsOn = true
+      vi.setSystemTime(new Date(2026, 9, 8, 10, 0))
+      expect(run('2026-10-08')).toEqual([])
+      expect(tasks).toHaveLength(0)
+
+      const queued = queueNow(item.id)
+      expect(queued).toMatchObject({ status: 'ready', linkedHarnessTaskId: tasks[0].id })
+      expect(queued.scheduledQueue).toMatchObject({ outcome: 'queued', at: Date.now() })
+      expect(tasks).toHaveLength(1)
+      expect(tasks[0]).toMatchObject({ status: 'pending', scheduled: true })
+      // Moved to Ready by the person, not by the schedule.
+      const moved = planning
+        .listActivity('p1', item.id)
+        .entries.filter((entry) => entry.kind === 'status')
+      expect(moved.map((entry) => entry.actor.kind)).toEqual(['human'])
+      expect(inbox()).toEqual([
+        expect.objectContaining({
+          title: 'Queued for agents: Update the dependencies',
+          body: 'Weekly · Site',
+          createdAt: Date.now()
+        })
+      ])
+      // Once: it is not queued a second time, from the note or the next check.
+      expect(() => queueNow(item.id)).toThrow(
+        'Only a repeating task its schedule could not queue for agents can be queued from its Inbox note'
+      )
+      expect(run('2026-10-08')).toEqual([])
+      expect(tasks).toHaveLength(1)
+    })
+
+    it('is refused with the usual plain reason while it still holds, and the note says it as it stands', () => {
+      projectPath = null
+      const item = repeating({ targetDate: '2026-10-07' })
+      run('2026-10-07')
+      const at = planning.getWorkItem(item.id).scheduledQueue!.at
+      expect(() => queueNow(item.id)).toThrow('Not queued: the project has no linked folder')
+      // The folder is linked, but agents are now off: the note says the new reason, in its place.
+      projectPath = tempDir
+      agentsOn = false
+      vi.setSystemTime(new Date(2026, 9, 7, 12, 0))
+      expect(() => queueNow(item.id)).toThrow('Not queued: agents are off')
+      expect(planning.getWorkItem(item.id).scheduledQueue).toMatchObject({
+        outcome: 'agentsOff',
+        at
+      })
+      expect(inbox()).toEqual([
+        expect.objectContaining({
+          body: 'Not queued: agents are off · Site',
+          createdAt: at,
+          queueNow: true
+        })
+      ])
+      expect(tasks).toHaveLength(0)
+      expect(planning.getWorkItem(item.id)).toMatchObject({
+        status: 'backlog',
+        linkedHarnessTaskId: null
+      })
+    })
+
+    it('says why the queue path refused it, as the schedule would', () => {
+      const item = repeating({ targetDate: '2026-10-07' })
+      planning.updateWorkItem(item.id, { status: 'active' }, human)
+      run('2026-10-07')
+      expect(() => queueNow(item.id)).toThrow(/^Not queued: Only Ready work can be queued/)
+      expect(planning.getWorkItem(item.id).scheduledQueue?.outcome).toBe('refused')
+      // Back in Ready, it queues.
+      planning.updateWorkItem(item.id, { status: 'ready' }, human)
+      expect(queueNow(item.id).scheduledQueue?.outcome).toBe('queued')
+      expect(tasks).toHaveLength(1)
+    })
+
+    it('is refused for a task its schedule never acted on, and not offered once the task is done', () => {
+      const later = repeating({ targetDate: '2026-10-20' })
+      expect(() => queueNow(later.id)).toThrow(/can be queued from its Inbox note/)
+      agentsOn = false
+      const item = repeating({ targetDate: '2026-10-07' })
+      run('2026-10-07')
+      planning.updateWorkItem(item.id, { status: 'done' }, human)
+      expect(inbox().find((entry) => entry.taskId === item.id)?.queueNow).toBeUndefined()
+    })
   })
 })

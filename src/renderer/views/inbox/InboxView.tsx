@@ -48,6 +48,7 @@ import {
   Mail,
   MailOpen,
   Megaphone,
+  Play,
   Repeat,
   Undo2,
   Zap,
@@ -272,6 +273,25 @@ export function InboxView() {
     void feed.reload()
   }
 
+  /**
+   * Queue it now (N9.7): an occurrence its schedule could not queue goes to
+   * agents at the person's click, on the normal queue path. Still refused,
+   * the plain reason shows and the note says it.
+   */
+  const queueNow = async (item: InboxEntry) => {
+    if (!item.taskId) return
+    const result = await window.nexusAPI.queueScheduledTaskNow(item.taskId)
+    if (result.ok) {
+      feed.setValue(result.value)
+      // The note now says it was queued, in the words the Inbox uses.
+      const now = result.value.items.find((entry) => entry.key === item.key)
+      toast({ title: now?.title ?? t('views:inboxView.queuedNow'), tone: 'success' })
+    } else {
+      toast({ title: t('views:inboxView.couldntQueueNow'), body: result.error, tone: 'danger' })
+      void feed.reload()
+    }
+  }
+
   const stopReminding = async (item: InboxEntry) => {
     if (!item.taskId) return
     const result = await window.nexusAPI.stopPlanningReminder(
@@ -447,6 +467,16 @@ export function InboxView() {
                           onClick={() => void archive(item, t('views:inboxView.dismissed'))}
                         />
                       </>
+                    )}
+                    {item.kind === 'scheduled' && item.queueNow && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={Play}
+                        onClick={() => void queueNow(item)}
+                      >
+                        {t('views:inboxView.queueNow')}
+                      </Button>
                     )}
                     {item.kind === 'import' && (
                       <IconButton

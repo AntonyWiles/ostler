@@ -231,6 +231,10 @@
     "downloadedInstallsWhenRestart": "{{brand}} {{version}} is downloaded and installs when you restart.",
     "updatingFailed": "Updating failed: {{detail}}"
   },
+  "scheduledAgentTasks": {
+    "notWaiting": "Only a repeating task its schedule could not queue for agents can be queued from its Inbox note",
+    "projectOff": "This task's project is not available"
+  },
   "planningWorkflowService": {
     "onlyReadyWorkCan": "Only Ready work can be queued for an agent",
     "completeAllDependenciesBefore": "Complete all dependencies before queuing this work for an agent",
