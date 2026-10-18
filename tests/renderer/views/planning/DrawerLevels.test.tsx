@@ -77,7 +77,7 @@ describe('the task drawer at each level', () => {
     expect(screen.queryByLabelText('Estimate')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Dependencies' })).toBeNull()
 
-    expect(screen.getByText(/Some fields are hidden at Essentials/)).toBeVisible()
+    expect(screen.getByText('Empty fields are hidden at Essentials.')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Show Standard' }))
     expect(onChange).toHaveBeenCalledWith('standard')
   })
@@ -103,7 +103,7 @@ describe('the task drawer at each level', () => {
   it('shows every field, with no note, at Everything', async () => {
     await openDrawer('everything')
     expect(screen.getByLabelText('Start date')).toBeVisible()
-    expect(screen.queryByText(/Some fields are hidden/)).toBeNull()
+    expect(screen.queryByText(/fields are hidden/)).toBeNull()
   })
 
   it('leaves the rarer task actions out of the menu below Everything', async () => {

@@ -44,6 +44,30 @@ export function fieldsHiddenByType<F extends Pick<PlanningFieldDefinition, 'id'>
 }
 
 /**
+ * Whether a field's value, saved or still being typed, holds something: an
+ * empty text, an unticked checkbox or no choices hold nothing.
+ */
+export function fieldHoldsValue(value: unknown): boolean {
+  if (value === undefined || value === null || value === false) return false
+  if (typeof value === 'string') return value.trim() !== ''
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.length > 0
+  return true
+}
+
+/**
+ * The fields a task of this type hides that hold a value (the drawer's note
+ * counts only these: what the person cannot see and might miss).
+ */
+export function hiddenFieldsWithValues<F extends Pick<PlanningFieldDefinition, 'id'>>(
+  fields: readonly F[],
+  type: TypeLike | null | undefined,
+  values: Readonly<Record<string, unknown>>
+): F[] {
+  return fieldsHiddenByType(fields, type).filter((field) => fieldHoldsValue(values[field.id]))
+}
+
+/**
  * The fields offered for tasks of several types at once (the plan grid's
  * columns): every field one of them shows. Any task with no type shows all.
  */

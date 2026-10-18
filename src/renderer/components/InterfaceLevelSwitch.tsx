@@ -14,6 +14,7 @@ import {
 } from '../ui'
 import { Grid2x2, Grid3x3, Square, type LucideIcon } from '../ui/icons'
 import { t } from '@shared/i18n'
+import { HiddenFieldsNote } from './HiddenFieldsNote'
 import './InterfaceLevelSwitch.css'
 
 /**
@@ -153,21 +154,27 @@ export function useMoreAtNextLevel(): MenuItem | null {
 }
 
 /**
- * A quiet line under a form the level has shortened, such as the task
- * drawer's fields: what is left out is one click away. Nothing at Everything.
+ * A quiet line under a form the level has shortened: the task drawer's empty
+ * fields, or the settings a project does not use yet. What is left out is one
+ * click away. Nothing at Everything. Reads like the drawer's note for a task
+ * type, through the same `HiddenFieldsNote`.
  */
-export function HiddenAtLevelNote() {
+export function HiddenAtLevelNote({ what }: { what: 'fields' | 'settings' }) {
   const { level, setLevel } = useInterfaceLevel()
   const next = nextLevel(level)
   if (!next) return null
   return (
-    <p className="interface-level-hidden-note">
-      <Icon icon={LEVEL_ICONS[level]} />
-      <span>{t('navigation:interfaceLevel.someHidden', { level: levelName(level) })}</span>
-      <Button size="sm" variant="ghost" onClick={() => void setLevel(next)}>
-        {t('navigation:interfaceLevel.showLevel', { level: levelName(next) })}
-      </Button>
-    </p>
+    <HiddenFieldsNote
+      icon={<Icon icon={LEVEL_ICONS[level]} />}
+      message={t(
+        what === 'fields'
+          ? 'navigation:interfaceLevel.emptyFieldsHidden'
+          : 'navigation:interfaceLevel.unusedSettingsHidden',
+        { level: levelName(level) }
+      )}
+      action={t('navigation:interfaceLevel.showLevel', { level: levelName(next) })}
+      onAction={() => void setLevel(next)}
+    />
   )
 }
 

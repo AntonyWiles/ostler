@@ -653,7 +653,7 @@ function DrawerBody({
         </div>
         {item.parentWorkItemId && <PhaseFields ws={ws} item={item} />}
       </div>
-      {somethingHidden && <HiddenAtLevelNote />}
+      {somethingHidden && <HiddenAtLevelNote what="fields" />}
 
       <TaskCustomFieldsSection ws={ws} />
 

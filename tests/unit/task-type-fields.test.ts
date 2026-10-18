@@ -10,7 +10,9 @@ import {
   fieldsForType,
   fieldsForTypes,
   fieldsHiddenByType,
-  fillFromTypeTemplate
+  fieldHoldsValue,
+  fillFromTypeTemplate,
+  hiddenFieldsWithValues
 } from '../../src/shared/task-type-fields'
 import { templateFormValues } from '../../src/shared/task-templates'
 
@@ -216,6 +218,22 @@ describe('task type fields and templates', () => {
     expect(fieldsForTypes(fields, [onlyA, onlyB]).map((field) => field.id)).toEqual(['a', 'b'])
     expect(fieldsForTypes(fields, [onlyA, null])).toHaveLength(3)
     expect(fieldsForTypes(fields, [])).toHaveLength(3)
+  })
+
+  it('counts only the hidden fields that hold a value', () => {
+    const fields = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f' }]
+    const onlyA = { id: 't1', fieldIds: ['a'] }
+    const values = { a: 'shown', b: 'Steps', c: '   ', d: false, e: [], f: 0 }
+    // Blank text, an unticked box and no choices hold nothing; a zero does.
+    expect(hiddenFieldsWithValues(fields, onlyA, values).map((field) => field.id)).toEqual([
+      'b',
+      'f'
+    ])
+    expect(hiddenFieldsWithValues(fields, null, values)).toEqual([])
+    expect(fieldHoldsValue(true)).toBe(true)
+    expect(fieldHoldsValue(['x'])).toBe(true)
+    expect(fieldHoldsValue(null)).toBe(false)
+    expect(fieldHoldsValue(undefined)).toBe(false)
   })
 })
 
