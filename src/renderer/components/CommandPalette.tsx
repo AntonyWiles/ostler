@@ -242,7 +242,11 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const currentView = here?.kind === 'project' ? here.view : null
   const openInNewWindow = useOpenInNewWindow()
 
+  // Built only while the palette is open: closed, it still re-renders on every
+  // project and view switch (it reads the route), and building every
+  // project's views and settings then cost each switch tens of milliseconds.
   const commands = useMemo<Command[]>(() => {
+    if (!open) return []
     const go = (to: string) => () => {
       navigate(to)
       setOpen(false)
@@ -782,6 +786,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     }
     return list
   }, [
+    open,
     projects,
     areas,
     savedViews,

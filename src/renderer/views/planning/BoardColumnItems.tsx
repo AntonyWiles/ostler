@@ -55,15 +55,27 @@ export function BoardColumnItems(props: ColumnItemsProps) {
   return <VirtualColumnItems {...props} />
 }
 
-/** The nearest ancestor that scrolls vertically: the page's content area. */
+/**
+ * The nearest ancestor that scrolls vertically: the page's content area.
+ * An ancestor that could scroll but is as tall as its content is passed over:
+ * the Board's columns scroll sideways (`overflow-x: auto`), which makes their
+ * `overflow-y` auto too, yet they grow with their cards and never scroll down.
+ * Taking them for the scroller made every card of a long column count as on
+ * screen, so all of them rendered. When nothing scrolls yet (a short page),
+ * the nearest that could is the answer.
+ */
 export function scrollParent(element: HTMLElement | null): HTMLElement | null {
+  let nearest: HTMLElement | null = null
   let current = element?.parentElement ?? null
   while (current) {
     const { overflowY } = getComputedStyle(current)
-    if (overflowY === 'auto' || overflowY === 'scroll') return current
+    if (overflowY === 'auto' || overflowY === 'scroll') {
+      if (current.scrollHeight > current.clientHeight) return current
+      nearest ??= current
+    }
     current = current.parentElement
   }
-  return null
+  return nearest
 }
 
 /** The indexes to render: the visible range plus the pinned ones, in order. */

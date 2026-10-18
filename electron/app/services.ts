@@ -2296,6 +2296,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         people: peopleService,
         library: libraryService,
         packages: projectPackageService,
+        timeBlocks: timeBlockService,
+        calendars: outsideCalendarService,
         projectsParent,
         log: (message) => console.log(`seed:scale: ${message}`)
       })

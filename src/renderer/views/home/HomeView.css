@@ -46,6 +46,12 @@
   color: var(--color-text-secondary);
 }
 
+/* "Show 12 more" under a long Today, Upcoming or Needs you. */
+.nexus-home-more {
+  align-self: flex-start;
+  margin-top: var(--space-100);
+}
+
 @media (width < 1000px) {
   .nexus-home {
     padding: var(--space-400);

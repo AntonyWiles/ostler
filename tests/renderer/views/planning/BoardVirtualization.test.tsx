@@ -3,7 +3,11 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanningWorkItem } from '@shared/nexus-api'
 import { BoardView } from '@renderer/views/planning/BoardView'
-import { VIRTUALIZE_ABOVE, withPinned } from '@renderer/views/planning/BoardColumnItems'
+import {
+  VIRTUALIZE_ABOVE,
+  scrollParent,
+  withPinned
+} from '@renderer/views/planning/BoardColumnItems'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider } from '@renderer/ui'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
@@ -92,6 +96,35 @@ describe('Board column virtualisation (P9.1)', () => {
     const dataTransfer = { getData: () => 'r149', setData: vi.fn(), dropEffect: '' }
     fireEvent.drop(document.querySelector('.nexus-planning-column--active')!, { dataTransfer })
     expect(dropWorkItem).toHaveBeenCalledWith('active', undefined, 'r149', expect.any(Array))
+  })
+
+  it('scrolls with the page, not with the columns that only scroll sideways', () => {
+    // The page's content area scrolls; the Board's columns, `overflow-x: auto`
+    // and so `overflow-y: auto` too, grow with their cards and never scroll down.
+    const page = document.createElement('div')
+    page.style.overflowY = 'auto'
+    const columns = document.createElement('div')
+    columns.style.overflowX = 'auto'
+    columns.style.overflowY = 'auto'
+    const list = document.createElement('div')
+    columns.append(list)
+    page.append(columns)
+    document.body.append(page)
+    const size = (element: HTMLElement, client: number, scroll: number) => {
+      Object.defineProperty(element, 'clientHeight', { configurable: true, value: client })
+      Object.defineProperty(element, 'scrollHeight', { configurable: true, value: scroll })
+    }
+    try {
+      size(page, 600, 25_000)
+      size(columns, 24_900, 24_900)
+      expect(scrollParent(list)).toBe(page)
+      // A short page where nothing scrolls yet: the nearest that could.
+      size(page, 600, 600)
+      size(columns, 400, 400)
+      expect(scrollParent(list)).toBe(columns)
+    } finally {
+      page.remove()
+    }
   })
 
   it('always renders the pinned cards (the dragged one, the cursor) with the visible range', () => {

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type {
+  HomeChecklistItem,
+  HomeDay,
   HomeTask,
   MyDayLeftOver,
   NeedsYouEntry,
@@ -63,6 +65,7 @@ import { PlanMyDayDialog } from '../../components/my-day/PlanMyDayDialog'
 import { useAddToMyDay } from '../../hooks/useMyDay'
 import { MyDaySection } from './MyDaySection'
 import { ChecklistItemRows } from './ChecklistItemRows'
+import { HOME_LIST_LIMIT, HomeListMore, shareLimit } from './HomeListMore'
 import { listDayName } from './my-day-text'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
@@ -284,14 +287,12 @@ export function HomeView() {
               ) : work.value.today.length === 0 && todayItems.length === 0 ? (
                 <p className="nexus-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
               ) : (
-                <>
-                  <TaskRows
-                    tasks={withoutMyDay(work.value.today, myDay)}
-                    myDayIds={myDayIds}
-                    onChanged={() => void work.reload()}
-                  />
-                  <ChecklistItemRows items={todayItems} onChanged={() => void work.reload()} />
-                </>
+                <TodayRows
+                  tasks={withoutMyDay(work.value.today, myDay)}
+                  items={todayItems}
+                  myDayIds={myDayIds}
+                  onChanged={() => void work.reload()}
+                />
               )}
             </Section>
 
@@ -304,21 +305,11 @@ export function HomeView() {
               ) : work.value.upcoming.length === 0 ? (
                 <p className="nexus-home-quiet">{t('views:homeView.nothingDueNext7')}</p>
               ) : (
-                work.value.upcoming.map((day) => (
-                  <section key={day.date} className="nexus-home-day" aria-label={dayName(day.date)}>
-                    <h3>{dayName(day.date)}</h3>
-                    <TaskRows
-                      tasks={day.tasks}
-                      myDayIds={myDayIds}
-                      onChanged={() => void work.reload()}
-                    />
-                    <ChecklistItemRows
-                      items={day.items ?? []}
-                      showDue={false}
-                      onChanged={() => void work.reload()}
-                    />
-                  </section>
-                ))
+                <UpcomingDays
+                  days={work.value.upcoming}
+                  myDayIds={myDayIds}
+                  onChanged={() => void work.reload()}
+                />
               )}
             </Section>
           </div>
@@ -331,9 +322,7 @@ export function HomeView() {
             ) : needs.value.length === 0 ? (
               <p className="nexus-home-quiet">{t('views:homeView.nothingWaiting')}</p>
             ) : (
-              <NeedsYouList
-                items={needs.value.map((entry) => needsYouItem(entry, projects, setOpenPlan))}
-              />
+              <NeedsYouRows entries={needs.value} projects={projects} onOpenPlan={setOpenPlan} />
             )}
           </Section>
 
@@ -438,6 +427,99 @@ function needsYouItem(
         ? taskPath(entry.projectId, entry.taskId)
         : projectPath(entry.projectId, 'agents')
   }
+}
+
+/** Today's tasks, then its dated checklist items: the first `HOME_LIST_LIMIT` of them. */
+function TodayRows({
+  tasks,
+  items,
+  myDayIds,
+  onChanged
+}: {
+  tasks: HomeTask[]
+  items: HomeChecklistItem[]
+  myDayIds: ReadonlySet<string>
+  onChanged: () => void
+}) {
+  const [all, setAll] = useState(false)
+  const [taskCount, itemCount] = shareLimit([tasks.length, items.length], HOME_LIST_LIMIT, all)
+  return (
+    <>
+      <TaskRows tasks={tasks.slice(0, taskCount)} myDayIds={myDayIds} onChanged={onChanged} />
+      <ChecklistItemRows items={items.slice(0, itemCount)} onChanged={onChanged} />
+      <HomeListMore
+        total={tasks.length + items.length}
+        expanded={all}
+        onToggle={() => setAll(!all)}
+      />
+    </>
+  )
+}
+
+/** The next seven days, by day: the first `HOME_LIST_LIMIT` rows across them. */
+function UpcomingDays({
+  days,
+  myDayIds,
+  onChanged
+}: {
+  days: HomeDay[]
+  myDayIds: ReadonlySet<string>
+  onChanged: () => void
+}) {
+  const [all, setAll] = useState(false)
+  const counts = shareLimit(
+    days.flatMap((day) => [day.tasks.length, (day.items ?? []).length]),
+    HOME_LIST_LIMIT,
+    all
+  )
+  const total = days.reduce((sum, day) => sum + day.tasks.length + (day.items ?? []).length, 0)
+  return (
+    <>
+      {days.map((day, index) => {
+        const taskCount = counts[index * 2]
+        const itemCount = counts[index * 2 + 1]
+        if (taskCount + itemCount === 0) return null
+        return (
+          <section key={day.date} className="nexus-home-day" aria-label={dayName(day.date)}>
+            <h3>{dayName(day.date)}</h3>
+            <TaskRows
+              tasks={day.tasks.slice(0, taskCount)}
+              myDayIds={myDayIds}
+              onChanged={onChanged}
+            />
+            <ChecklistItemRows
+              items={(day.items ?? []).slice(0, itemCount)}
+              showDue={false}
+              onChanged={onChanged}
+            />
+          </section>
+        )
+      })}
+      <HomeListMore total={total} expanded={all} onToggle={() => setAll(!all)} />
+    </>
+  )
+}
+
+/** What needs you: the first `HOME_LIST_LIMIT`, each made into a row only when shown. */
+function NeedsYouRows({
+  entries,
+  projects,
+  onOpenPlan
+}: {
+  entries: NeedsYouEntry[]
+  projects: ReturnType<typeof useNexus>['projects']
+  onOpenPlan: (plan: { projectId: string; sessionId: string }) => void
+}) {
+  const [all, setAll] = useState(false)
+  const [count] = shareLimit([entries.length], HOME_LIST_LIMIT, all)
+  return (
+    <>
+      <NeedsYouList
+        items={entries.slice(0, count).map((entry) => needsYouItem(entry, projects, onOpenPlan))}
+      />
+      <HomeListMore total={entries.length} expanded={all} onToggle={() => setAll(!all)} />
+    </>
+  )
 }
 
 const REVIEWER_TEXT: Record<NonNullable<NeedsYouEntry['reviewer']>, string> = {
