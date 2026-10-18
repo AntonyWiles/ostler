@@ -85,10 +85,20 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     return main
   }
 
-  const saveTo = async (title: string, defaultName: string, filters: Electron.FileFilter[]) => {
+  /**
+   * The one save dialog for every export, print and edit. Its button says what
+   * the action is called: Save for Save as PDF and Edit in Excel, Export for
+   * an export.
+   */
+  const saveTo = async (
+    title: string,
+    buttonLabel: string,
+    defaultName: string,
+    filters: Electron.FileFilter[]
+  ) => {
     const choice = await dialog.showSaveDialog(window(), {
       title,
-      buttonLabel: 'Export',
+      buttonLabel,
       defaultPath: path.join(app.getPath('documents'), defaultName),
       filters,
       properties: ['createDirectory', 'showOverwriteConfirmation']
@@ -173,6 +183,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const project = getProject(projectId)
       const chosen = await saveTo(
         t('errors:importHandlers.export', { projectName: project.name }),
+        t('errors:importHandlers.exportButton'),
         `${safeFileName(project.name)}.nexus-project`,
         [{ name: t('errors:importHandlers.projectFile'), extensions: ['nexus-project'] }]
       )
@@ -193,6 +204,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const { text } = buildTasksCsv(planningService, project, request)
       const chosen = await saveTo(
         t('errors:importHandlers.exportTasksCsv'),
+        t('errors:importHandlers.exportButton'),
         `${safeFileName(request?.fileName || `${project.name} tasks`)}.csv`,
         [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
       )
@@ -215,6 +227,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       })
       const chosen = await saveTo(
         t('errors:importHandlers.editInExcel'),
+        t('errors:importHandlers.saveButton'),
         `${safeFileName(request?.fileName || `${project.name} tasks`)}.csv`,
         [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
       )
@@ -307,6 +320,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const { text } = buildProjectCalendarFile(planningService, project, options)
       const chosen = await saveTo(
         t('errors:importHandlers.exportCalendarFile'),
+        t('errors:importHandlers.exportButton'),
         `${safeFileName(project.name)}.ics`,
         [{ name: t('errors:importHandlers.calendarFile'), extensions: ['ics'] }]
       )
@@ -324,6 +338,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const { bytes } = buildProjectTimelineSlides(planningService, project, options)
       const chosen = await saveTo(
         t('errors:importHandlers.exportTimelineSlides'),
+        t('errors:importHandlers.exportButton'),
         `${safeFileName(`${project.name} timeline`)}.pptx`,
         [{ name: t('errors:importHandlers.powerPointFile'), extensions: ['pptx'] }]
       )
@@ -346,6 +361,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       )
       const chosen = await saveTo(
         t('errors:importHandlers.shareWebPage'),
+        t('errors:importHandlers.exportButton'),
         `${safeFileName(project.name)}.html`,
         [{ name: t('errors:importHandlers.webPage'), extensions: ['html', 'htm'] }]
       )
@@ -368,6 +384,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       }
       const chosen = await saveTo(
         t('errors:importHandlers.savePdf'),
+        t('errors:importHandlers.saveButton'),
         `${safeFileName(`${project.name} - ${VIEW_NAMES[request.view]}`)}.pdf`,
         [{ name: 'PDF', extensions: ['pdf'] }]
       )
@@ -389,6 +406,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
     }
     const chosen = await saveTo(
       t('errors:importHandlers.savePdf'),
+      t('errors:importHandlers.saveButton'),
       `${safeFileName(
         t('errors:importHandlers.myWeekFile', {
           date: formatIsoDate(request.today, { day: 'numeric', month: 'long' })
@@ -415,6 +433,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       }
       const chosen = await saveTo(
         t('errors:importHandlers.savePdf'),
+        t('errors:importHandlers.saveButton'),
         `${safeFileName(t('errors:importHandlers.yearInReviewFile', { year: request.year }))}.pdf`,
         [{ name: 'PDF', extensions: ['pdf'] }]
       )
@@ -447,6 +466,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       }
       const chosen = await saveTo(
         t('errors:importHandlers.savePdf'),
+        t('errors:importHandlers.saveButton'),
         `${safeFileName(t('errors:importHandlers.timelineOverviewFile'))}.pdf`,
         [{ name: 'PDF', extensions: ['pdf'] }]
       )
@@ -483,6 +503,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       }
       const chosen = await saveTo(
         t('errors:importHandlers.savePdf'),
+        t('errors:importHandlers.saveButton'),
         `${safeFileName(t('errors:importHandlers.roundsFile', { name: comparison.seriesName }))}.pdf`,
         [{ name: 'PDF', extensions: ['pdf'] }]
       )
@@ -499,6 +520,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const { comparison, measure } = roundsRequest(request)
       const chosen = await saveTo(
         t('errors:importHandlers.exportCsv'),
+        t('errors:importHandlers.exportButton'),
         `${safeFileName(t('errors:importHandlers.roundsFile', { name: comparison.seriesName }))}.csv`,
         [{ name: 'CSV (comma separated)', extensions: ['csv'] }]
       )

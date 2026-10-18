@@ -161,6 +161,32 @@ describe('Home and the Inbox (P5.6)', () => {
     ])
   })
 
+  it('getNeedsYou leaves out On hold and Done projects, as Today and Upcoming do', () => {
+    planning.createWorkItem('p1', { title: 'Stuck here', status: 'blocked' }, human)
+    planning.createWorkItem('p2', { title: 'Stuck on hold', status: 'blocked' }, human)
+    planning.createWorkItem('p3', { title: 'Stuck when done', status: 'blocked' }, human)
+    agentsOn = true
+    projects = [
+      { ...project('p1', 'Website'), stage: 'planning' },
+      { ...project('p2', 'Garden'), stage: 'on-hold' },
+      { ...project('p3', 'Taxes'), stage: 'done' }
+    ] as WatchedProject[]
+    // p2's agent question and review go with it.
+    expect(
+      home()
+        .getNeedsYou()
+        .map((entry) => entry.title)
+    ).toEqual(['Stuck here'])
+    // Back to Active: they come back.
+    projects = [project('p1', 'Website'), { ...project('p2', 'Garden'), stage: 'active' }]
+    expect(
+      home()
+        .getNeedsYou()
+        .map((entry) => entry.title)
+        .sort()
+    ).toEqual(['Fix the gate', 'Stuck here', 'Stuck on hold', 'Which colour?'])
+  })
+
   const inbox = () => {
     const service = new InboxService(planning.database)
     service.registerSource(

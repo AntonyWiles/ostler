@@ -125,6 +125,27 @@ describe('Repeating rounds in the Goals and milestones panel (N5.7a)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Repeat this round…' }))
     expect(screen.getByRole('dialog', { name: 'Repeat this round' })).toBeInTheDocument()
   })
+
+  it('offers Repeat this round on a milestone with no tasks yet', async () => {
+    const previewMilestoneRound = vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        name: 'Accounts · May 2027',
+        start: '2027-05-01',
+        end: '2027-05-10',
+        taskCount: 0,
+        repeatingCount: 0
+      }
+    }))
+    const ws = await workspace([milestone({ status: 'planned' })], [], { previewMilestoneRound })
+    render(<GoalsMilestonesPanel ws={ws} />)
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Accounts' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Repeat this round…' }))
+    const dialog = screen.getByRole('dialog', { name: 'Repeat this round' })
+    expect(
+      await within(dialog).findByText(/No tasks yet: the ones this round has by then are copied\.$/)
+    ).toBeInTheDocument()
+  })
 })
 
 describe('The Repeat this round dialog (N5.7a)', () => {

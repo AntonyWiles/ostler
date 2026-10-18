@@ -102,7 +102,7 @@ describe('P5.1 task essentials', () => {
       expect(people.list().map((person) => person.name)).toEqual(['me'])
       expect(people.list({ includeArchived: true }).map((person) => person.name)).toContain('Cy')
       expect(planning.getWorkItem(item.id).assigneeId).toBe(cy.id)
-      expect(() => people.setMe(cy.id)).toThrow('Unarchive this person first')
+      expect(() => people.setMe(cy.id)).toThrow('Bring this person back first')
       expect(people.unarchive(cy.id).archivedAt).toBeNull()
       expect(() => people.archive(people.getMe()!.id)).toThrow(/before archiving yourself/)
     })

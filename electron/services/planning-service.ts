@@ -2880,7 +2880,8 @@ export class PlanningService {
   /**
    * Copy task (N2.4): a new task in Backlog, at the end, with the same title
    * marked "(copy)", description, checklist (unticked), labels, priority,
-   * estimate, person, dates and custom field values, and a "copied from" link
+   * estimate, person, dates, milestone, iteration and custom field values,
+   * and a "copied from" link
    * back. Comments, activity, attachments and agent links stay behind. It is
    * a create like any other, so rules and repeats see it as one.
    */
@@ -2892,7 +2893,11 @@ export class PlanningService {
     // The one copying path, shared with a new round's copies (N5.7a).
     const copy = this.createWorkItem(
       source.projectId,
-      taskCopyInput(source, { title: copyTitle(source.title) }),
+      taskCopyInput(source, {
+        title: copyTitle(source.title),
+        milestoneId: source.milestoneId,
+        iterationId: source.iterationId ?? null
+      }),
       actor
     )
     const link = this.addWorkItemLink(copy.id, source.id, 'copied-from', actor)

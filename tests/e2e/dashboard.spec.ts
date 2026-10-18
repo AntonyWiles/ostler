@@ -941,7 +941,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await window.getByRole('menuitem', { name: 'Cancel task' }).click()
   const cancelConfirm = window.getByRole('alertdialog', { name: 'Cancel "E2E managed task"?' })
   await expect(
-    cancelConfirm.getByText(/The task goes back to Ready, so you can queue it again later/)
+    cancelConfirm.getByText(
+      /the task stays in Ready\. While agents are on, every task in Ready is queued, so it is queued again straight away/
+    )
   ).toBeVisible()
   await cancelConfirm.getByRole('button', { name: 'Cancel task' }).click()
   await expect(managedExecution.getByText('Cancelled', { exact: true })).toBeVisible()

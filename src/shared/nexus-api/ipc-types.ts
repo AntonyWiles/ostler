@@ -2598,9 +2598,8 @@ export interface NexusAPI {
   getLibraryImage(projectId: string, itemId: string): Promise<Result<PictureBytes>>
   /**
    * Mark up a copy (N4.2b): saves the marked-up PNG as a new Library image with
-   * the original's AI access, attached to the task named (or, from the
-   * Library, to every task the original is attached to). The original is
-   * never changed.
+   * the original's AI access, attached to the task named (from the Library,
+   * with no task, it starts unattached). The original is never changed.
    */
   saveMarkedUpCopy(
     projectId: string,

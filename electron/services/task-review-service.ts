@@ -65,7 +65,8 @@ export class TaskReviewService {
       throw new Error(t('errors:taskReviewService.taskReviewAlreadyRunning'))
     this.running.add(key)
     try {
-      // The gate, before any evidence is read: a project kept out of AI is refused.
+      // The gate, before any evidence is read: refused while Nexus AI is not set
+      // up, or for a project Nexus does not have. There is no per-project switch.
       const ai = requireAi(this.getConfig(), project.id)
       const backward = this.buildBackwardEvidence(project, workItem)
       const forward = this.buildForwardEvidence(project, workItem)
@@ -158,7 +159,8 @@ export class TaskReviewService {
     reviewId: string,
     includeComment: boolean
   ): Promise<{ review: TaskReview; createdWorkItem: PlanningWorkItem }> {
-    // The gate first: a project kept out of AI is refused before anything is read.
+    // The gate first, before anything is read: refused while Nexus AI is not set
+    // up, or for a project Nexus does not have. There is no per-project switch.
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
     const review = this.requireReview(projectId, workItemId, reviewId)

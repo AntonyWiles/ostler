@@ -43,7 +43,7 @@
     "untitledTask": "Untitled task",
     "openLink": "Open link",
     "open": "Open",
-    "unarchive": "Unarchive",
+    "unarchive": "Bring back",
     "archive": "Archive",
     "delete2": "Delete \"{{itemTitle}}\"?",
     "permanentlyRemovesItemRevisions": "This permanently removes the item, its revisions, its links and its stored files. Archive it instead to keep it.",

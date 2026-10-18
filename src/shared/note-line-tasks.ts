@@ -1,7 +1,7 @@
 import { BRAND } from './brand'
 import { extractItemLinks } from './item-links'
 import type { LibraryItem, PlanningPriority } from './nexus-api'
-import { parseQuickAdd, type QuickAddContext } from './quick-add'
+import { captureAssigneeId, parseQuickAdd, quickAddMeId, type QuickAddContext } from './quick-add'
 
 /**
  * Make a task from a line (N4.4b): selected lines of a Library note become
@@ -72,8 +72,9 @@ export function isTaskableLine(line: string): boolean {
 /**
  * The tasks lines `from`..`to` make. `each`: one per line that can make a
  * task, each read with quick add's grammar (`#label`, `@person`, `!high`,
- * dates). `one`: the first such line is the title (read the same way), the
- * rest of the selected lines the description.
+ * dates), and assigned to Me when it names nobody, as quick add does.
+ * `one`: the first such line is the title (read the same way), the rest of
+ * the selected lines the description.
  */
 export function lineTaskDrafts(
   body: string,
@@ -96,7 +97,8 @@ export function lineTaskDrafts(
       title: parsed.title || noteLineParts(lines[line]).words.trim(),
       description,
       labels: parsed.labels,
-      assigneeId: parsed.assigneeId,
+      // No @person: Me, as quick add does.
+      assigneeId: captureAssigneeId(parsed.assigneeId, quickAddMeId(context.people)),
       priority: parsed.priority,
       dueDate: parsed.dueDate,
       line

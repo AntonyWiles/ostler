@@ -99,7 +99,8 @@ export class AIService {
       if (!conv) throw new Error('Conversation not found')
 
       const config = this.getConfig()
-      // The gate: refuses a project kept out of AI before anything is read.
+      // The gate, before anything is read: refused while Nexus AI is not set up,
+      // or for a project Nexus does not have. There is no per-project switch.
       const { provider, model } = requireAi(config, projectScope)
 
       // Only the project notes chat reads the library, and an attachment is

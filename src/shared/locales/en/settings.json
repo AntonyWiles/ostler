@@ -423,8 +423,8 @@
     "archive": "Archive",
     "chooseSomeoneElseFirst": "Choose someone else as you first",
     "archive2": "Archive {{personName}}",
-    "restore": "Restore",
-    "restore2": "Restore {{personName}}",
+    "restore": "Bring back",
+    "restore2": "Bring back {{personName}}",
     "showArchivedPeople": "Show archived people ({{archivedCount}})",
     "addPerson": "Add a person",
     "name": "Name",
@@ -444,7 +444,7 @@
   },
   "projectsSection": {
     "projects": "Your projects",
-    "archivedProjectsHiddenSidebar": "Archived projects are hidden from the sidebar and Home until you restore them.",
+    "archivedProjectsHiddenSidebar": "Archived projects are hidden from the sidebar and Home until you bring them back.",
     "newProject": "New project…",
     "noProjectsYet": "No projects yet",
     "projectHoldsTasksMilestones": "A project holds your tasks, milestones, documents and decisions. Create one to begin.",
@@ -458,11 +458,11 @@
     "archived2": "Archived {{projectName}}",
     "noFolder": "No folder",
     "archive": "Archive",
-    "restore": "Restore",
+    "restore": "Bring back",
     "removed": "Removed {{removingName}}",
     "deletedSDataProjects": "Deleted $t(common:count.record, {\"count\": {{recordCount}} }) and $t(common:count.folder, {\"count\": {{folderCount}} }) of {{removingName}}'s data. Your project's own files weren't touched.",
     "archive2": "Archive {{projectName}}",
-    "restore2": "Restore {{projectName}}"
+    "restore2": "Bring back {{projectName}}"
   },
   "taskTemplatesGroup": {
     "title": "Task templates",

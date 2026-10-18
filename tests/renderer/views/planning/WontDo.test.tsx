@@ -105,7 +105,7 @@ describe('Archive marks won’t do (N1.2)', () => {
       .closest('[role="row"]') as HTMLElement
     expect(within(droppedRow).getByText('Won’t do')).toBeTruthy()
     expect(within(droppedRow).getByText('Out of scope')).toBeTruthy()
-    expect(within(droppedRow).getByRole('button', { name: 'Reopen' })).toBeTruthy()
+    expect(within(droppedRow).getByRole('button', { name: 'Bring back' })).toBeTruthy()
     const finishedRow = within(table).getByText('Shipped').closest('[role="row"]') as HTMLElement
     expect(within(finishedRow).queryByText('Won’t do')).toBeNull()
 

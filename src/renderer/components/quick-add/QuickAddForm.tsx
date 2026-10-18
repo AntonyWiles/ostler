@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { todayIsoDate } from '@shared/dates'
-import { parseQuickAdd, type QuickAddToken } from '@shared/quick-add'
+import { captureAssigneeId, parseQuickAdd, type QuickAddToken } from '@shared/quick-add'
 import { useNexus } from '../../context/NexusContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useFeatures } from '../../navigation/features'
@@ -196,10 +196,11 @@ export function QuickAddForm({
     setBusy(true)
     setError(null)
     // What you capture is yours unless you name someone (or the template
-    // does): so it shows in your Upcoming on Home, which lists only tasks
-    // assigned to you.
-    const assigneeId =
-      parsed.assigneeId ?? (template?.body.assigneeId ? null : (people.me?.id ?? null))
+    // does): capture's one rule.
+    const assigneeId = captureAssigneeId(
+      parsed.assigneeId,
+      template?.body.assigneeId ? null : (people.me?.id ?? null)
+    )
     // With a task template (N2.1), the line's words fill only what they
     // name: a date or #label typed in the line wins over the template's.
     const result = template

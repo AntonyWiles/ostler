@@ -16,7 +16,8 @@ type SnipPreview = import('../../src/shared/snip').SnipPreview
 /**
  * Mark up (N4.2b): a marked-up snip replaces the waiting one before Add; a
  * marked-up copy of a Library picture is a new item with the original's AI
- * access, attached to the same task, and the original never changes.
+ * access, attached to the task it was made from (unattached from the
+ * Library), and the original never changes.
  */
 
 const PROJECT = 'project-one'
@@ -107,21 +108,19 @@ describe('Mark up a copy', () => {
     expect(library.agentAttachments(PROJECT, task.id).given).toEqual([])
   })
 
-  it('from the Library, attaches the copy to every task the original is attached to', async () => {
+  it('from the Library, starts the copy unattached, even when the original is on tasks', async () => {
     const one = planning.createWorkItem(PROJECT, { title: 'One' }, human)
     const two = planning.createWorkItem(PROJECT, { title: 'Two' }, human)
-    const other = planning.createWorkItem(PROJECT, { title: 'Not this one' }, human)
     const original = await importPicture()
     library.attachToWorkItem(PROJECT, one.id, original.id, 'human')
     library.attachToWorkItem(PROJECT, two.id, original.id, 'human')
     const copy = await library.saveMarkedUpCopy(PROJECT, original.id, null, MARKED)
-    expect(
-      library
-        .listItemAttachments(PROJECT, copy.id)
-        .map((link) => link.workItemId)
-        .sort()
-    ).toEqual([one.id, two.id].sort())
-    expect(library.listWorkItemAttachments(PROJECT, other.id)).toEqual([])
+    expect(library.listItemAttachments(PROJECT, copy.id)).toEqual([])
+    for (const task of [one, two]) {
+      expect(library.listWorkItemAttachments(PROJECT, task.id).map((e) => e.item.id)).toEqual([
+        original.id
+      ])
+    }
   })
 
   it('refuses bytes that are not a PNG', async () => {

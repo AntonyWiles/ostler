@@ -360,3 +360,50 @@ describe('ExecutionQueueSection run models (D42)', () => {
     expect(screen.getByText('Model: claude-haiku-5-5')).toBeTruthy()
   })
 })
+
+describe('ExecutionQueueSection Clear queue', () => {
+  it('says the tasks stay in Ready and are queued again while agents are on', async () => {
+    installNexusApi({
+      getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
+    })
+    const tasks = [task('t1', 'One', 'pending'), task('t2', 'Two', 'pending')]
+    const cancelHarnessTask = vi.fn()
+    render(
+      <ConfirmProvider>
+        <ExecutionQueueSection
+          id="p1"
+          harnessState={harnessState(tasks)}
+          reviewSessions={[]}
+          runnableHarnessTasks={tasks}
+          planningWorkItems={[]}
+          planningMilestones={[]}
+          harnessBusy={false}
+          openPlanningTask={vi.fn()}
+          copyPlanningTaskHandoff={vi.fn()}
+          startSandboxedSession={vi.fn()}
+          startEmbeddedSession={vi.fn()}
+          nudgeHarnessTask={vi.fn()}
+          toggleHarnessTaskAutoContinue={vi.fn()}
+          changeHarnessTaskPriority={vi.fn()}
+          cancelHarnessTask={cancelHarnessTask}
+          resumeSessionPrompt={vi.fn()}
+          runHarnessAction={vi.fn()}
+          persistHarnessQueueOrder={vi.fn()}
+        />
+      </ConfirmProvider>
+    )
+    const clear = screen.getByRole('button', { name: 'Clear queue' })
+    expect(clear).toHaveAttribute(
+      'title',
+      'Cancel every queued agent run. Their tasks stay in Ready, so while agents are on they are queued again straight away.'
+    )
+    fireEvent.click(clear)
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Cancel all 2 queued agent runs?'
+    })
+    expect(dialog).toHaveTextContent(
+      'Their history is kept, and their tasks stay in Ready. While agents are on, every task in Ready is queued, so they are queued again straight away. To keep one waiting, put it on hold instead.'
+    )
+    expect(cancelHarnessTask).not.toHaveBeenCalled()
+  })
+})
