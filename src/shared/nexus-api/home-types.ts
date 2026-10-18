@@ -292,6 +292,11 @@ export interface InboxItem {
    * as done's Undo puts it back.
    */
   fromStatus?: PlanningWorkItemStatus
+  /**
+   * An occurrence its repeat's schedule could not queue for agents, its task
+   * not done (scheduled): the Inbox offers Queue it now.
+   */
+  queueNow?: boolean
 }
 
 /** An Inbox item with its stored state. */

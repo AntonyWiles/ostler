@@ -623,6 +623,8 @@ const api: NexusAPI = {
   markAllInboxRead: () => ipcRenderer.invoke(IPC_CHANNELS.MARK_ALL_INBOX_READ),
   snoozeInboxReminder: (key, until) =>
     ipcRenderer.invoke(IPC_CHANNELS.SNOOZE_INBOX_REMINDER, key, until),
+  queueScheduledTaskNow: (workItemId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUEUE_SCHEDULED_TASK_NOW, workItemId),
   getPlanningRecurrence: (workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_RECURRENCE, workItemId),
   setPlanningRecurrence: (workItemId, input) =>

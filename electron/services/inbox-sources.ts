@@ -416,7 +416,8 @@ export function scheduledQueueText(
  * Scheduled agent tasks (N9.7): one note per occurrence its repeat's schedule
  * acted on, "Queued for agents: Update the dependencies" with how it repeats,
  * or "Not queued for agents: …" with why, opening the task, until archived or
- * a month old. Review follows as for any run.
+ * a month old. A note that was not queued offers Queue it now while its task
+ * is not done. Review follows as for any run.
  */
 export function scheduledQueueSource(
   db: Database.Database,
@@ -429,7 +430,7 @@ export function scheduledQueueSource(
     const names = new Map(projects.map((project) => [project.id, project.name]))
     const rows = db
       .prepare(
-        `SELECT item.id, item.project_id, item.title, item.scheduled_queue,
+        `SELECT item.id, item.project_id, item.title, item.status, item.scheduled_queue,
                 item.scheduled_queue_at, item.scheduled_queue_note, recurrence.rule
          FROM planning_work_items item
          LEFT JOIN planning_recurrences recurrence ON recurrence.work_item_id = item.id
@@ -444,6 +445,7 @@ export function scheduledQueueSource(
       id: string
       project_id: string
       title: string
+      status: string
       scheduled_queue: PlanningScheduledQueueOutcome
       scheduled_queue_at: number
       scheduled_queue_note: string | null
@@ -470,7 +472,8 @@ export function scheduledQueueSource(
         body: why ? t('desktop:inboxSources.scheduledBody', { why, projectName }) : projectName,
         projectId: row.project_id,
         taskId: row.id,
-        createdAt: row.scheduled_queue_at
+        createdAt: row.scheduled_queue_at,
+        ...(!queued && row.status !== 'done' ? { queueNow: true } : {})
       }
     })
   }

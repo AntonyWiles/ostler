@@ -7,7 +7,9 @@ import type {
 } from '@shared/nexus-api'
 import { todayIsoDate } from '@shared/dates'
 import { projectFolder } from '@shared/project-folder'
+import { t } from '@shared/i18n'
 import type { PlanningService } from './planning-service'
+import { scheduledQueueText } from './inbox-sources'
 
 /** How the hourly check is named in an occurrence's activity when it moves it to Ready. */
 const SCHEDULE_ACTOR: PlanningActor = { kind: 'system' }
@@ -41,8 +43,10 @@ export interface ScheduledQueueResult {
  * in the database, so a restart or days missed while Nexus was closed catch
  * it up once and never queue it twice. When it cannot be queued (agents off,
  * no linked folder, already queued or running, or refused) the occurrence
- * stays an ordinary task the person can queue, and the Inbox says why.
- * Whether queued work starts by itself is the project's auto-dispatch.
+ * stays an ordinary task the person can queue, and the Inbox says why. It is
+ * never queued later on its own: the Inbox note offers Queue it now
+ * (`queueScheduledTaskNow`). Whether queued work starts by itself is the
+ * project's auto-dispatch.
  */
 export function queueDueScheduledTasks(
   deps: ScheduledQueueDeps,
@@ -67,10 +71,45 @@ export function queueDueScheduledTasks(
   return results
 }
 
+/**
+ * Queue it now, from the Inbox note of an occurrence its schedule could not
+ * queue: the person's click, on the same path and with the same checks as
+ * the schedule's own queuing. Queued, the note says so; refused, the note
+ * says why as it stands now, and the error carries the same plain reason.
+ */
+export function queueScheduledTaskNow(
+  deps: ScheduledQueueDeps,
+  workItemId: string,
+  actor: PlanningActor
+): PlanningWorkItem {
+  const item = deps.planning.getWorkItem(workItemId)
+  const outcome = item.scheduledQueue?.outcome
+  if (!outcome || outcome === 'queued') throw new Error(t('errors:scheduledAgentTasks.notWaiting'))
+  const project = deps
+    .getProjects()
+    .find((candidate) => candidate.id === item.projectId && candidate.enabled)
+  if (!project) throw new Error(t('errors:scheduledAgentTasks.projectOff'))
+  const now = deps.now ?? Date.now
+  const result = queueOne(deps, project, item, actor)
+  if (result.outcome === 'queued') {
+    deps.planning.replaceScheduledQueue(item.id, 'queued', now(), null)
+    return deps.planning.getWorkItem(item.id)
+  }
+  // The note keeps its place in the Inbox and says why as it stands now.
+  deps.planning.replaceScheduledQueue(
+    item.id,
+    result.outcome,
+    item.scheduledQueue?.at ?? now(),
+    result.note
+  )
+  throw new Error(scheduledQueueText(result.outcome, result.note))
+}
+
 function queueOne(
   deps: ScheduledQueueDeps,
   project: WatchedProject,
-  item: PlanningWorkItem
+  item: PlanningWorkItem,
+  actor: PlanningActor = SCHEDULE_ACTOR
 ): { outcome: PlanningScheduledQueueOutcome; note: string | null } {
   if (!deps.agentsOn()) return { outcome: 'agentsOff', note: null }
   if (projectFolder(project) === null) return { outcome: 'noFolder', note: null }
@@ -83,8 +122,7 @@ function queueOne(
   }
   try {
     // A new occurrence waits in Backlog; only Ready work can be queued.
-    if (item.status === 'backlog')
-      deps.planning.updateWorkItem(item.id, { status: 'ready' }, SCHEDULE_ACTOR)
+    if (item.status === 'backlog') deps.planning.updateWorkItem(item.id, { status: 'ready' }, actor)
     deps.queue(project, item.id)
     return { outcome: 'queued', note: null }
   } catch (error) {

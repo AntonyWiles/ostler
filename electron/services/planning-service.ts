@@ -3487,6 +3487,29 @@ export class PlanningService {
     return changes > 0
   }
 
+  /**
+   * Queue it now on an occurrence its schedule could not queue: what was
+   * recorded is replaced. False when nothing was recorded or it was queued,
+   * so a queued occurrence is never queued again this way.
+   */
+  replaceScheduledQueue(
+    workItemId: string,
+    outcome: PlanningScheduledQueueOutcome,
+    at: number,
+    note: string | null = null
+  ): boolean {
+    const item = this.getWorkItem(workItemId)
+    const changes = this.db
+      .prepare(
+        `UPDATE planning_work_items
+         SET scheduled_queue = ?, scheduled_queue_at = ?, scheduled_queue_note = ?
+         WHERE id = ? AND scheduled_queue IS NOT NULL AND scheduled_queue != 'queued'`
+      )
+      .run(outcome, at, note, item.id).changes
+    if (changes > 0) this.changed(item.projectId)
+    return changes > 0
+  }
+
   /** A task's reminders still to come, then any that keeps reminding now (N1.7). */
   listReminders(workItemId: string): PlanningReminder[] {
     return this.reminders.pendingForTask(this.getWorkItem(workItemId).id)

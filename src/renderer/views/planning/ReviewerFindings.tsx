@@ -16,8 +16,10 @@ import './LineComments.css'
  * with Ask a reviewer and the severity filter, general findings above the
  * diff, and each line finding under its lines and in the list beside it.
  * Always labelled as the reviewer's, with the severity in words. A finding
- * reaches the agent only when the person copies it into a comment of their
- * own (Send back as mine); Nexus never sends findings on.
+ * reaches the agent only when the person makes it their own (Send back as
+ * mine): a line finding becomes a line comment, a general finding a paragraph
+ * of the Send back reason, both editable before sending. Nexus never sends
+ * findings on.
  */
 
 /** Severity filter: every severity, or one. */
@@ -62,6 +64,20 @@ export function copiedToDrafts(
       draft.lastLine === finding.lastLine &&
       draft.comment === finding.comment
   )
+}
+
+/** Whether the Send back reason still holds a general finding's words as they were added. */
+export function inReason(finding: HarnessReviewFinding, reason: string): boolean {
+  const words = finding.comment.trim()
+  return words.length > 0 && reason.includes(words)
+}
+
+/** The reason with a general finding's words added as a paragraph of their own, at the end. */
+export function withFindingInReason(reason: string, finding: HarnessReviewFinding): string {
+  if (inReason(finding, reason)) return reason
+  const before = reason.trimEnd()
+  const words = finding.comment.trim()
+  return before ? `${before}\n\n${words}` : words
 }
 
 /** The top of Review changes: where the review stands, its counts, Ask a reviewer and the filter. */
@@ -166,7 +182,10 @@ export function FindingCard({
   finding: HarnessReviewFinding
   dismissed: boolean
   copied: boolean
-  /** Send back as mine is offered: a line finding, the work still in review, room for a draft. */
+  /**
+   * Send back as mine is offered: the work still in review, and for a line
+   * finding room for a draft.
+   */
   canCopy: boolean
   showWhere: boolean
   onCopy: () => void
@@ -203,10 +222,18 @@ export function FindingCard({
             size="sm"
             variant="secondary"
             disabled={copied}
-            aria-label={t('agents:reviewer.sendBackAsMineLabel', { where })}
+            aria-label={
+              finding.general
+                ? t('agents:reviewer.sendBackAsMineGeneralLabel', { where })
+                : t('agents:reviewer.sendBackAsMineLabel', { where })
+            }
             onClick={onCopy}
           >
-            {copied ? t('agents:reviewer.copied') : t('agents:reviewer.sendBackAsMine')}
+            {copied
+              ? finding.general
+                ? t('agents:reviewer.inReason')
+                : t('agents:reviewer.copied')
+              : t('agents:reviewer.sendBackAsMine')}
           </Button>
         )}
         <Button

@@ -28,6 +28,8 @@ export function RejectWorkForm({
   runAgain = false,
   initialChoice = { model: '', effort: '' },
   commentCount = 0,
+  reason: givenReason,
+  onReasonChange,
   onReject
 }: {
   projectId: string
@@ -38,13 +40,22 @@ export function RejectWorkForm({
   initialChoice?: AgentRunChoice
   /** Draft line comments Send back carries (N9.2a); with any, the reason may be empty. */
   commentCount?: number
+  /**
+   * The reason, when the caller keeps it: Review changes does, so Send back as
+   * mine on a general finding can add the finding's words to it. Left out, the
+   * form keeps its own.
+   */
+  reason?: string
+  onReasonChange?: (reason: string) => void
   onReject: (
     reason: string,
     disposition: HarnessTaskRejection['disposition'],
     runAgainWith?: AgentRunChoice
   ) => void
 }) {
-  const [reason, setReason] = useState('')
+  const [ownReason, setOwnReason] = useState('')
+  const reason = givenReason ?? ownReason
+  const setReason = onReasonChange ?? setOwnReason
   const [disposition, setDisposition] = useState<HarnessTaskRejection['disposition']>('retry')
   const [choice, setChoice] = useState<AgentRunChoice>(initialChoice)
   const settings = useAgentModelSettings(projectId)

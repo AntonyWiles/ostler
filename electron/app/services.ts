@@ -145,7 +145,11 @@ import { GithubLinkService } from '../services/github/github-link-service'
 import { registerGithubHandlers } from '../ipc/github-handlers'
 import { BRAND } from '@shared/brand'
 import { ReminderService, reminderTaskReader } from '../services/reminder-service'
-import { queueDueScheduledTasks } from '../services/scheduled-agent-tasks'
+import {
+  queueDueScheduledTasks,
+  queueScheduledTaskNow,
+  type ScheduledQueueDeps
+} from '../services/scheduled-agent-tasks'
 import { WeeklyReviewService } from '../services/weekly-review-service'
 import { WeeklyReviewReminder, weeklyReviewSource } from '../services/weekly-review-reminder'
 import { inQuietHours } from '@shared/reminder-settings'
@@ -1004,7 +1008,16 @@ function registerHandlers(): void {
     myDayService,
     weeklyReviewService,
     getProject,
-    notifyHomeChanged
+    notifyHomeChanged,
+    queueScheduledTaskNow: (workItemId) => {
+      const item = queueScheduledTaskNow(
+        scheduledQueueDeps(),
+        workItemId,
+        planningService.humanActor()
+      )
+      const project = configStore.getProjects().find((entry) => entry.id === item.projectId)
+      if (project) notifyHarnessState(project)
+    }
   })
 
   registerProgressHandlers({ progressService })
@@ -1281,6 +1294,26 @@ function notifyHarnessState(project: WatchedProject): void {
   void dispatcherService?.evaluate(project.id).catch((err) => {
     console.error(`Auto-dispatcher evaluation failed for project ${project.id}:`, err)
   })
+}
+
+/**
+ * What scheduled agent tasks (N9.7) queue with: the schedule's own check and
+ * the person's Queue it now take the same path, marked as scheduled.
+ */
+function scheduledQueueDeps(): ScheduledQueueDeps {
+  return {
+    planning: planningService,
+    getProjects: () => configStore.getProjects(),
+    agentsOn: () => configStore.get().harness.enabled,
+    queuedTasks: (project) => harnessService.getState(project).taskQueue,
+    queue: (project, workItemId) => {
+      queueWorkItemForHarnessService(planningService, harnessService, project, workItemId, {
+        allowUnmetDependencies: true,
+        attachments: agentAttachmentsFor(project.id, workItemId),
+        scheduled: true
+      })
+    }
+  }
 }
 
 /** Reserves a harness handoff for a planning work item and adds/reprioritizes its queue entry. */
@@ -1709,19 +1742,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     },
     // Scheduled agent tasks (N9.7): an occurrence whose day has come goes to agents.
     queueScheduledTasks: () => {
-      const results = queueDueScheduledTasks({
-        planning: planningService,
-        getProjects: () => configStore.getProjects(),
-        agentsOn: () => configStore.get().harness.enabled,
-        queuedTasks: (project) => harnessService.getState(project).taskQueue,
-        queue: (project, workItemId) => {
-          queueWorkItemForHarnessService(planningService, harnessService, project, workItemId, {
-            allowUnmetDependencies: true,
-            attachments: agentAttachmentsFor(project.id, workItemId),
-            scheduled: true
-          })
-        }
-      })
+      const results = queueDueScheduledTasks(scheduledQueueDeps())
       if (results.length === 0) return
       for (const projectId of new Set(results.map((result) => result.projectId))) {
         const project = configStore.getProjects().find((candidate) => candidate.id === projectId)

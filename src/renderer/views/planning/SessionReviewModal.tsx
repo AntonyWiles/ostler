@@ -26,8 +26,10 @@ import {
   FindingCard,
   FindingsList,
   GeneralFindings,
+  inReason,
   ReviewerSummary,
   useDismissedFindings,
+  withFindingInReason,
   type SeverityFilter
 } from './ReviewerFindings'
 import { REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
@@ -138,6 +140,8 @@ export function SessionReviewModal({
   const [diffPanelOpen, setDiffPanelOpen] = useState(false)
   const [showTranscript, setShowTranscript] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
+  // Kept here so Send back as mine on a general finding can add to it.
+  const [sendBackReason, setSendBackReason] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
   // Walk through (N9.1): the stop shown, or null while the walkthrough is closed.
   const [stopIndex, setStopIndex] = useState<number | null>(null)
@@ -273,14 +277,27 @@ export function SessionReviewModal({
     )
     jumpToLines(finding)
   }
+  /**
+   * Send back as mine on a general finding: it has no lines to comment on, so
+   * its words become a paragraph of the Send back reason, which the person can
+   * edit before sending.
+   */
+  const addFindingToReason = (finding: HarnessReviewFinding) => {
+    setSendBackReason((reason) => withFindingInReason(reason, finding))
+    setRejectOpen(true)
+  }
   const renderFinding = (finding: HarnessReviewFinding, showWhere: boolean) => (
     <FindingCard
       finding={finding}
       dismissed={findingsOf.dismissed.includes(finding.id)}
-      copied={copiedToDrafts(finding, comments.drafts)}
-      canCopy={finishedForComments && !finding.general && !comments.full}
+      copied={
+        finding.general
+          ? rejectOpen && inReason(finding, sendBackReason)
+          : copiedToDrafts(finding, comments.drafts)
+      }
+      canCopy={finishedForComments && (finding.general ? !nothingChanged : !comments.full)}
       showWhere={showWhere}
-      onCopy={() => copyFinding(finding)}
+      onCopy={() => (finding.general ? addFindingToReason(finding) : copyFinding(finding))}
       onDismiss={(on) => void findingsOf.toggle(finding.id, on)}
       onJump={finding.general ? undefined : () => jumpToLines(finding)}
     />
@@ -407,7 +424,11 @@ export function SessionReviewModal({
           variant="secondary"
           disabled={harnessBusy}
           title={t('agents:sessionReviewModal.sendWorkBackReason')}
-          onClick={() => setRejectOpen((open) => !open)}
+          onClick={() => {
+            // Cancel send back drops the reason, as closing the form always has.
+            if (rejectOpen) setSendBackReason('')
+            setRejectOpen(!rejectOpen)
+          }}
         >
           {rejectOpen ? t('agents:taskReview.cancelSendBack') : t('agents:taskReview.sendBack')}
         </Button>
@@ -822,6 +843,8 @@ export function SessionReviewModal({
               busy={harnessBusy}
               initialChoice={{ model: task?.model ?? '', effort: task?.effort ?? '' }}
               commentCount={comments.drafts.length}
+              reason={sendBackReason}
+              onReasonChange={setSendBackReason}
               onReject={(reason, disposition, runAgainWith) => {
                 const sent = comments.drafts
                 void runAndClose(async () => {

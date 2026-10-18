@@ -151,7 +151,9 @@ function renderModal(extra: Partial<HarnessSession> = {}) {
     })
   )
   const startHarnessReview = vi.fn(async () => ({ ok: true as const, value: TASK }))
+  const sendBackHarnessTaskWork = vi.fn(async () => ({ ok: true as const, value: session() }))
   installNexusApi({
+    sendBackHarnessTaskWork,
     getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }),
     saveHarnessReviewDrafts,
     applyHarnessTaskWork,
@@ -177,7 +179,8 @@ function renderModal(extra: Partial<HarnessSession> = {}) {
     saveHarnessReviewDrafts,
     applyHarnessTaskWork,
     dismissHarnessReviewFinding,
-    startHarnessReview
+    startHarnessReview,
+    sendBackHarnessTaskWork
   }
 }
 
@@ -250,6 +253,52 @@ describe('reviewer findings in Review changes', () => {
     expect(
       within(comments).getByRole('button', { name: /Edit the comment on src\/a\.ts, lines 2 to 3/ })
     ).toBeInTheDocument()
+  })
+
+  it('Send back as mine on a general finding adds its words to the Send back reason, editable before sending', async () => {
+    const { saveHarnessReviewDrafts, sendBackHarnessTaskWork } = renderModal(reviewed)
+    const general = await screen.findByRole('region', { name: 'General findings' })
+    // What the person already wrote stays first; the finding is a paragraph of its own.
+    fireEvent.click(screen.getByRole('button', { name: 'Send back…' }))
+    const reason = screen.getByLabelText('Why are you sending it back?') as HTMLTextAreaElement
+    fireEvent.change(reason, { target: { value: 'The parser is wrong.  ' } })
+    const add = within(general).getByRole('button', {
+      name: 'Add the finding on src/b.ts to my Send back reason'
+    })
+    fireEvent.click(add)
+    expect(reason.value).toBe('The parser is wrong.\n\nNo test for this')
+    // Once is enough: it says where the words went, and is not offered again.
+    expect(add).toHaveTextContent('In your reason')
+    expect((add as HTMLButtonElement).disabled).toBe(true)
+    // Not a line comment: there are no lines to put it on.
+    expect(saveHarnessReviewDrafts).not.toHaveBeenCalled()
+
+    const edited = 'The parser is wrong.\n\nNo test for this: add one for the empty case.'
+    fireEvent.change(reason, { target: { value: edited } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send back' }))
+    await waitFor(() => expect(sendBackHarnessTaskWork).toHaveBeenCalled())
+    expect(sendBackHarnessTaskWork.mock.calls[0]).toEqual(['p1', 's2', edited, 'retry', undefined])
+  })
+
+  it('Send back as mine on a general finding opens Send back with its words when it was closed', async () => {
+    renderModal(reviewed)
+    const general = await screen.findByRole('region', { name: 'General findings' })
+    expect(screen.queryByLabelText('Why are you sending it back?')).toBeNull()
+    fireEvent.click(
+      within(general).getByRole('button', {
+        name: 'Add the finding on src/b.ts to my Send back reason'
+      })
+    )
+    const reason = screen.getByLabelText('Why are you sending it back?') as HTMLTextAreaElement
+    expect(reason.value).toBe('No test for this')
+    // Cancel drops the reason, as closing Send back always has, and offers the finding again.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByLabelText('Why are you sending it back?')).toBeNull()
+    expect(
+      within(general).getByRole('button', {
+        name: 'Add the finding on src/b.ts to my Send back reason'
+      })
+    ).toHaveTextContent('Send back as mine')
   })
 
   it('Dismiss marks a finding dismissed, and Apply asks first only while must-fix findings are open', async () => {
