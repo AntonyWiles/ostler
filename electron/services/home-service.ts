@@ -23,7 +23,13 @@ import { matchesFilter, type TaskFilter } from '@shared/task-filter'
 import { isNewToday } from '@shared/planning/show-from'
 import { MY_DAY_HIGH_PRIORITY_LIMIT } from '@shared/planning/my-day'
 import { queryAssignedTasks, queryWorkloadTasks } from './assigned-tasks'
-import { filterable, homeTaskColumns, toHomeTask, type HomeTaskRow } from './home-task-row'
+import {
+  availableNowSql,
+  filterable,
+  homeTaskColumns,
+  toHomeTask,
+  type HomeTaskRow
+} from './home-task-row'
 import { queryLeftOver, queryMyDay } from './my-day-service'
 import { queryChecklistItems } from './home-checklist-items'
 import { queryTimelineOverview } from './timeline-overview'
@@ -184,7 +190,7 @@ export class HomeService {
               `SELECT ${homeTaskColumns()} FROM planning_work_items
                WHERE project_id IN (${projects.map(() => '?').join(', ')})
                  AND archived_at IS NULL AND deleted_at IS NULL AND status <> 'done'
-                 AND someday = 0 AND in_triage = 0 AND (show_from IS NULL OR show_from <= ?)
+                 AND ${availableNowSql()}
                  AND target_date IS NULL AND priority IN ('critical', 'high') AND assignee_id = ?
                ORDER BY CASE priority WHEN 'critical' THEN 0 ELSE 1 END, updated_at DESC
                LIMIT ?`

@@ -35,6 +35,17 @@ export function homeTaskColumns(alias?: string): string {
   return COLUMNS.map((column) => (alias ? `${alias}.${column}` : column)).join(', ')
 }
 
+/**
+ * `hiddenReason`'s rule (`@shared/planning/show-from`) in SQL: the task is not
+ * in To triage, not in Someday, and its show-from date is not after today.
+ * Takes one parameter, today's `YYYY-MM-DD`. Every Home query that keeps only
+ * available tasks uses this, so SQL and the shared rule cannot drift apart.
+ */
+export function availableNowSql(alias?: string): string {
+  const c = alias ? `${alias}.` : ''
+  return `${c}in_triage = 0 AND ${c}someday = 0 AND (${c}show_from IS NULL OR ${c}show_from <= ?)`
+}
+
 export interface HomeTaskRow {
   id: string
   project_id: string

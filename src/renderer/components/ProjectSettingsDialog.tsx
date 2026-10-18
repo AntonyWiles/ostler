@@ -173,6 +173,27 @@ export function ProjectSettingsDialog({
     }
   }, [project.id, readUses])
 
+  // Each levelled group, shown or not: the one place the dialog asks, so the
+  // note below appears only when the level really leaves something out.
+  const show = {
+    stage: levelRule(
+      'project-settings:stage',
+      normalizeProjectStage(current.stage) !== DEFAULT_PROJECT_STAGE
+    ),
+    statusReminder: levelRule(
+      'project-settings:status-reminder',
+      normalizeUpdateReminder(current.updateReminder).cadence !== 'off'
+    ),
+    triage: levelRule('project-settings:triage', current.triageCaptures === true),
+    budget: levelRule('project-settings:budget', uses.budget),
+    github: levelRule('project-settings:github', Boolean(current.githubRepository)),
+    estimates: levelRule('project-settings:estimates', current.estimateUnit === 'hours'),
+    taskTypes: levelRule('project-settings:task-types', uses.taskTypes),
+    fields: levelRule('project-settings:fields', uses.fields),
+    rules: levelRule('project-settings:rules', uses.rules)
+  }
+  const somethingHidden = Object.values(show).includes(false)
+
   useEffect(() => {
     if (!saved) return
     const timer = setTimeout(() => setSaved(false), 2000)
@@ -347,10 +368,7 @@ export function ProjectSettingsDialog({
               ]}
             />
           )}
-          {levelRule(
-            'project-settings:stage',
-            normalizeProjectStage(current.stage) !== DEFAULT_PROJECT_STAGE
-          ) && (
+          {show.stage && (
             <Select
               label={t('projects:projectStages.stage')}
               hint={t('projects:projectStages.stageHint')}
@@ -364,21 +382,16 @@ export function ProjectSettingsDialog({
               }))}
             />
           )}
-          {levelRule(
-            'project-settings:status-reminder',
-            normalizeUpdateReminder(current.updateReminder).cadence !== 'off'
-          ) && (
+          {show.statusReminder && (
             <StatusUpdateReminderFields
               value={current.updateReminder}
               onChange={(updateReminder) => void saveAppearance({ updateReminder })}
             />
           )}
-          {levelRule('project-settings:triage', current.triageCaptures === true) && (
-            <TriageSetting project={current} onSaved={done} onError={setError} />
-          )}
+          {show.triage && <TriageSetting project={current} onSaved={done} onError={setError} />}
         </Group>
 
-        {levelRule('project-settings:budget', uses.budget) && (
+        {show.budget && (
           <Group
             title={t('projects:costs.budget')}
             description={t('projects:costs.budgetSettingsDescription')}
@@ -413,7 +426,7 @@ export function ProjectSettingsDialog({
           )}
         </Group>
 
-        {levelRule('project-settings:github', Boolean(current.githubRepository)) && (
+        {show.github && (
           <Group
             title={t('projects:projectSettingsDialog.github')}
             description={t('projects:projectSettingsDialog.githubDescription')}
@@ -422,7 +435,7 @@ export function ProjectSettingsDialog({
           </Group>
         )}
 
-        {levelRule('project-settings:estimates', current.estimateUnit === 'hours') && (
+        {show.estimates && (
           <Group
             title={t('projects:projectSettingsDialog.estimates')}
             description={t('projects:projectSettingsDialog.howProjectsTaskEstimates')}
@@ -477,7 +490,7 @@ export function ProjectSettingsDialog({
           <ProjectLabelsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
         </Group>
 
-        {levelRule('project-settings:task-types', uses.taskTypes) && (
+        {show.taskTypes && (
           <Group
             title={t('projects:projectSettingsDialog.taskTypes')}
             description={t('projects:projectSettingsDialog.taskTypesDescription')}
@@ -490,7 +503,7 @@ export function ProjectSettingsDialog({
           </Group>
         )}
 
-        {levelRule('project-settings:fields', uses.fields) && (
+        {show.fields && (
           <Group
             title={t('projects:projectSettingsDialog.fields')}
             description={t('projects:projectSettingsDialog.fieldsDescription')}
@@ -511,14 +524,14 @@ export function ProjectSettingsDialog({
           />
         </Group>
 
-        {levelRule('project-settings:rules', uses.rules) && (
+        {show.rules && (
           <Group title={t('projects:rules.title')} description={t('projects:rules.description')}>
             <ProjectRulesManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
           </Group>
         )}
 
-        {/* "More in Standard…": what the level leaves out here is one click away. */}
-        <HiddenAtLevelNote what="settings" />
+        {/* What the level leaves out here is one click away, and only when it leaves something out. */}
+        {somethingHidden && <HiddenAtLevelNote what="settings" />}
 
         {autoRun && (
           <Group title={t('projects:projectSettingsDialog.board')}>

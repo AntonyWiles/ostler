@@ -569,7 +569,7 @@
     "start": "Start",
     "due2": "Due",
     "duration": "Duration",
-    "dependencies": "Dependencies",
+    "dependencies": "Waits on",
     "conflicts": "Conflicts",
     "dragTaskUnscheduledOnto": "Drag a task from Unscheduled onto the timeline to give it a day, or set its dates in the task.",
     "tasksShowHereOnce": "Tasks show here once they have a start or due date.",

@@ -590,7 +590,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   // The checklist is a list of rows (P4.1).
   await details.getByRole('button', { name: 'Add item' }).click()
   await details.getByLabel('Checklist item 2').fill('Status is visible')
-  const addDependency = details.getByRole('combobox', { name: 'Add a dependency' })
+  const addDependency = details.getByRole('combobox', { name: 'Add a task it waits on' })
   await addDependency.fill('Define planning')
   await addDependency.press('Enter')
   // Every field saved as it changed; closing saves what is still typed first (D30).
@@ -628,12 +628,12 @@ test('creates and moves persistent work in a project workspace', async () => {
 
   await window.getByRole('button', { name: 'Open Define planning contract', exact: true }).click()
   details = window.getByRole('dialog', { name: 'Define planning contract' })
-  const addCycle = details.getByRole('combobox', { name: 'Add a dependency' })
+  const addCycle = details.getByRole('combobox', { name: 'Add a task it waits on' })
   await addCycle.fill('Render planning')
   await addCycle.press('Enter')
   // The picker saves at once, so the cycle is refused in place (P4.1).
   await expect(details.getByRole('alert').first()).toContainText(
-    'Planning dependencies cannot contain a cycle'
+    "Tasks can't wait on each other in a loop"
   )
   // A save that failed asks before the drawer closes: discard that one change (D30).
   await details.getByRole('button', { name: 'Close' }).click()
@@ -2392,7 +2392,13 @@ test('exports the sample project as one file and imports it back under a free na
   }, exportPath)
   try {
     await window.getByRole('button', { name: 'More project actions' }).click()
-    await window.getByRole('menuitem', { name: 'Export project…' }).click()
+    // The long More menu reads in labelled parts: its views, then Import and export.
+    const more = window.getByRole('menu')
+    await expect(more.getByRole('group', { name: 'Views' })).toBeVisible()
+    await window
+      .getByRole('group', { name: 'Import and export' })
+      .getByRole('menuitem', { name: 'Export project…' })
+      .click()
     const exporter = window.getByRole('dialog', { name: /^Export / })
     await exporter.getByRole('button', { name: 'Choose where…' }).click()
     await expect(exporter).toHaveCount(0)

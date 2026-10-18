@@ -229,6 +229,26 @@ describe('SettingsView', () => {
     expect(getHarnessState).not.toHaveBeenCalled()
   })
 
+  it("Agents shows the agent API's port beside agents' switch, and Advanced does not", async () => {
+    config = merge(config, { harness: { enabled: true } })
+    renderSettings('agents')
+    await heading('Agents')
+    const group = (await screen.findByRole('heading', { name: 'Agent API' })).closest('section')!
+    const port = within(group as HTMLElement).getByRole('spinbutton', { name: 'Port' })
+    expect(port).toHaveValue(config.harness.port)
+    fireEvent.change(port, { target: { value: '9100' } })
+    fireEvent.blur(port)
+    await waitFor(() => expect(updateConfig).toHaveBeenCalledWith({ harness: { port: 9100 } }))
+  })
+
+  it('Advanced has no port: each API keeps its port beside its own switch', async () => {
+    config = merge(config, { harness: { enabled: true } })
+    renderSettings('advanced')
+    await heading('Advanced')
+    expect(screen.queryByRole('spinbutton', { name: /port/i })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Ports' })).toBeNull()
+  })
+
   it('Connections turns the automation API on with agents off, and shows its port', async () => {
     nexus.projects = [garden]
     renderSettings('connections')

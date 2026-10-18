@@ -75,7 +75,7 @@ describe('the task drawer at each level', () => {
     expect(screen.queryByLabelText('Show from')).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Milestone' })).toBeNull()
     expect(screen.queryByLabelText('Estimate')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Dependencies' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Waits on' })).toBeNull()
 
     expect(screen.getByText('Empty fields are hidden at Essentials.')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Show Standard' }))
@@ -89,7 +89,7 @@ describe('the task drawer at each level', () => {
       { editStartDate: '2026-11-02', editDependencyIds: ['b'] }
     )
     expect(screen.getByLabelText('Start date')).toHaveValue('2026-11-02')
-    expect(screen.getByRole('heading', { name: 'Dependencies' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Waits on' })).toBeVisible()
   })
 
   it('shows the planning fields at Standard', async () => {
@@ -97,7 +97,7 @@ describe('the task drawer at each level', () => {
     expect(screen.getByLabelText('Start date')).toBeVisible()
     expect(screen.getByLabelText('Show from')).toBeVisible()
     expect(screen.getByRole('combobox', { name: 'Milestone' })).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Dependencies' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Waits on' })).toBeVisible()
   })
 
   it('shows every field, with no note, at Everything', async () => {

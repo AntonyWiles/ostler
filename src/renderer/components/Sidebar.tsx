@@ -31,7 +31,7 @@ import { HelpMenu } from './help/HelpMenu'
 import { SidebarLevelSwitch } from './InterfaceLevelSwitch'
 import { dropProject, moveProject } from './sidebar-order'
 import { ProjectMark } from './ProjectMark'
-import { normalizeProjectStage } from '@shared/project-stages'
+import { isStageInPlay, normalizeProjectStage } from '@shared/project-stages'
 import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { PinnedSection } from '../pins/PinnedSection'
@@ -537,9 +537,10 @@ function ProjectList({
   const renderProject = (project: RendererProject) => {
     const active = project.id === currentProjectId
     // On hold and Done (N5.3) are marked quietly; the order stays the person's.
-    const stage = normalizeProjectStage(project.stage)
-    const resting = stage === 'on-hold' || stage === 'done'
-    const stageWord = resting ? projectStageName(stage, stageNames.names) : null
+    const resting = !isStageInPlay(project.stage)
+    const stageWord = resting
+      ? projectStageName(normalizeProjectStage(project.stage), stageNames.names)
+      : null
     const label = stageWord
       ? t('projects:projectStages.sidebarLabel', { projectName: project.name, stage: stageWord })
       : project.name

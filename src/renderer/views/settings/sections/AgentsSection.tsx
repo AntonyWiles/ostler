@@ -278,6 +278,22 @@ function AgentDetails() {
         />
       </SettingsGroup>
 
+      {/* The agent API's port, beside agents' own switch, as the automation
+          API's port is beside its switch in Connections. */}
+      <SettingsGroup
+        title={t('agents:agentsSection.agentApi')}
+        description={t('agents:agentsSection.agentApiDescription')}
+      >
+        <CommittedNumberField
+          label={t('agents:agentsSection.agentApiPort')}
+          min={1024}
+          max={65535}
+          value={harness.port}
+          hint={t('agents:agentsSection.agentApiPortHint')}
+          onCommit={(port) => void saveConfig({ harness: { port } })}
+        />
+      </SettingsGroup>
+
       <ProjectAgentSettings />
     </>
   )

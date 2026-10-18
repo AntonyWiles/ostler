@@ -60,12 +60,19 @@ export function normalizeProjectStageNames(raw: unknown): ProjectStageNames {
 }
 
 /**
+ * Whether a stage is in play: Planning or Active. On hold and Done are at
+ * rest. `isProjectInPlay` and the sidebar's quiet stage mark both read it.
+ */
+export function isStageInPlay(stage: unknown): boolean {
+  const normalized = normalizeProjectStage(stage)
+  return normalized === 'planning' || normalized === 'active'
+}
+
+/**
  * The one rule (N38): a project is in play when it is enabled and its stage
- * is Planning or Active. Home's Today and Upcoming, My work and the Inbox's
- * blocker nudges keep only projects in play.
+ * is Planning or Active. Home's Today, Upcoming and Needs you, My work, the
+ * Inbox's blocker nudges and status update reminders keep only projects in play.
  */
 export function isProjectInPlay(project: { enabled: boolean; stage?: unknown }): boolean {
-  if (!project.enabled) return false
-  const stage = normalizeProjectStage(project.stage)
-  return stage === 'planning' || stage === 'active'
+  return project.enabled && isStageInPlay(project.stage)
 }

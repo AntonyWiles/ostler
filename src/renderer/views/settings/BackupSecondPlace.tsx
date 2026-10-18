@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import type { BackupEntry } from '@shared/nexus-api'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { Button, Dialog, InlineAlert, useConfirm, VisuallyHidden } from '../../ui'
-import { formatBytes } from '../../utils/format'
-import { formatDateTime } from '@shared/format'
+import { formatDateTime, formatFileSize } from '@shared/format'
 import { toIsoDate, shiftIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import './BackupSecondPlace.css'
@@ -187,7 +186,7 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
                 return (
                   <tr key={backup.id}>
                     <td>{date}</td>
-                    <td>{formatBytes(backup.sizeBytes)}</td>
+                    <td>{formatFileSize(backup.sizeBytes)}</td>
                     <td className="nexus-settings-table-actions">
                       <Button
                         size="sm"

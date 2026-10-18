@@ -25,7 +25,7 @@ import {
 } from '@shared/nexus-ai-prompts'
 import { boundAskHistory, removeUnknownCitations } from '@shared/ask-nexus'
 import { fieldValueText } from '@shared/planning/custom-fields'
-import { todayIsoDate } from '@shared/dates'
+import { toIsoDate, todayIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { AIChatMessage, AIProviderInterface } from './ai-provider'
@@ -433,8 +433,9 @@ function lines(parts: (string | null | undefined | false)[]): string {
   return parts.filter((part): part is string => Boolean(part && part.trim())).join('\n')
 }
 
+/** The person's own calendar day, the same day `todayIsoDate` calls today. */
 function dateOf(timestamp: number): string {
-  return new Date(timestamp).toISOString().slice(0, 10)
+  return toIsoDate(new Date(timestamp))
 }
 
 function toAskSource(hit: AskHit, number: number): AskSource {

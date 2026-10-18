@@ -289,7 +289,11 @@ describe('Project settings at each level', () => {
     aiProfile: 'auto'
   } as RendererProject
 
-  function renderSettings(level: InterfaceLevel, overrides: Partial<NexusAPI> = {}) {
+  function renderSettings(
+    level: InterfaceLevel,
+    overrides: Partial<NexusAPI> = {},
+    projectOverrides: Partial<RendererProject> = {}
+  ) {
     installNexusApi({
       ...baseApi,
       getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
@@ -304,7 +308,7 @@ describe('Project settings at each level', () => {
     render(
       shell(
         <ProjectSettingsDialog
-          project={settingsProject}
+          project={{ ...settingsProject, ...projectOverrides }}
           onClose={() => undefined}
           onChanged={() => undefined}
         />,
@@ -349,5 +353,45 @@ describe('Project settings at each level', () => {
     })
     expect(await screen.findByRole('heading', { name: 'Task types', level: 3 })).toBeVisible()
     expect(heading('Rules')).toBeNull()
+  })
+
+  it('says settings are hidden at Standard while the project leaves some unused', async () => {
+    renderSettings('standard')
+    expect(await screen.findByRole('heading', { name: 'Task types', level: 3 })).toBeVisible()
+    expect(
+      screen.getByText('Settings this project doesn’t use yet are hidden at Standard.')
+    ).toBeVisible()
+  })
+
+  it('says nothing is hidden when the project uses every group', async () => {
+    renderSettings(
+      'standard',
+      {
+        getPlanningTaskTypes: async () => ({
+          ok: true,
+          value: [{ id: 'bug', projectId: 'p1', name: 'Bug', icon: 'bug', order: 0 }] as never
+        }),
+        getPlanningFields: async () => ({ ok: true, value: [{ id: 'f1' }] as never }),
+        getPlanningRules: async () => ({ ok: true, value: [{ id: 'r1' }] as never }),
+        getBudget: async () => ({ ok: true, value: { amount: 50000 } as never })
+      },
+      {
+        stage: 'active',
+        updateReminder: { cadence: 'weekly', weekday: 1, since: '2026-01-05' },
+        triageCaptures: true,
+        githubRepository: 'acme/shop',
+        estimateUnit: 'hours'
+      }
+    )
+    expect(await screen.findByRole('heading', { name: 'Rules', level: 3 })).toBeVisible()
+    expect(heading('Budget')).toBeVisible()
+    expect(heading('GitHub')).toBeVisible()
+    expect(screen.queryByText(/doesn’t use yet are hidden/)).toBeNull()
+  })
+
+  it('says nothing at Everything', async () => {
+    renderSettings('everything')
+    expect(await screen.findByRole('heading', { name: 'Rules', level: 3 })).toBeVisible()
+    expect(screen.queryByText(/doesn’t use yet are hidden/)).toBeNull()
   })
 })

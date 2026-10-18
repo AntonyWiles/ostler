@@ -57,20 +57,20 @@
     - heading "Subtasks" [level=3]
     - button "Add subtask"
     - paragraph: No subtasks. Split this task into steps.
-  - region "Dependencies":
-    - heading "Dependencies" [level=3]
-    - paragraph: Tasks that must be done before this one.
+  - region "Waits on":
+    - heading "Waits on" [level=3]
+    - paragraph: Tasks this one waits on, and how.
     - list "Waits on":
       - listitem:
         - img "Backlog"
         - button "Send the invitations"
-        - button "Remove Send the invitations from dependencies"
-    - text: Add a dependency
-    - combobox "Add a dependency"
+        - button "Stop waiting on Send the invitations"
+    - text: Add a task it waits on
+    - combobox "Add a task it waits on"
   - region "Repeat":
     - heading "Repeat" [level=3]
     - button "Repeat…"
-    - paragraph: When you mark this task done, the next one is created with the same title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone. Dependencies, agent links, subtasks, comments and attachments are not copied.
+    - paragraph: When you mark this task done, the next one is created with the same title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone. What it waits on, agent links, subtasks, comments and attachments are not copied.
     - paragraph: Does not repeat.
   - region "Reminders":
     - heading "Reminders" [level=3]

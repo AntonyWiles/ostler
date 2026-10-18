@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import {
   isProjectInPlay,
+  isStageInPlay,
   normalizeProjectStage,
   normalizeProjectStageNames,
   parseProjectStage,
@@ -35,6 +36,15 @@ describe('the in-play rule (N5.3)', () => {
     for (const [enabled, stage, inPlay] of cases) {
       expect(isProjectInPlay({ enabled, stage })).toBe(inPlay)
     }
+  })
+
+  it('reads the stage alone the same way, for the sidebar and status update reminders', () => {
+    expect(isStageInPlay('planning')).toBe(true)
+    expect(isStageInPlay('active')).toBe(true)
+    expect(isStageInPlay(undefined)).toBe(true)
+    expect(isStageInPlay('something else')).toBe(true)
+    expect(isStageInPlay('on-hold')).toBe(false)
+    expect(isStageInPlay('done')).toBe(false)
   })
 
   it('reads an unknown stage as Active, refuses one when setting, and trims names', () => {

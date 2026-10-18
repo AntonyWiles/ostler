@@ -9,7 +9,6 @@ import type {
   LibraryItemSourceLink,
   UpdateLibraryItemInput
 } from '@shared/nexus-api'
-import { formatBytes } from '../../../utils/format'
 import {
   Badge,
   Button,
@@ -35,7 +34,7 @@ import { MarkUpCopyButton } from '../../../components/markup/MarkUpCopyButton'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 import { t } from '@shared/i18n'
 import { useShown } from '../../../navigation/interface-level'
-import { formatNumber } from '@shared/format'
+import { formatFileSize, formatNumber } from '@shared/format'
 
 const PREVIEW_CHARS = 4000
 
@@ -361,7 +360,7 @@ export function LibraryDetail({
             <dd title={item.file.fileName}>{item.file.fileName}</dd>
             <dt>{t('library:libraryDetail.type')}</dt>
             <dd>
-              {item.file.mimeType} · {formatBytes(item.file.sizeBytes)}
+              {item.file.mimeType} · {formatFileSize(item.file.sizeBytes)}
             </dd>
             {item.file.width && item.file.height && (
               <>

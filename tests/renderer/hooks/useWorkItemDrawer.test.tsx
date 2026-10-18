@@ -88,14 +88,14 @@ describe('task drawer saves as you go (D30)', () => {
     let failing = true
     const { hook, updatePlanningWorkItem } = await workspaceWith(async (id, patch, saved) =>
       failing
-        ? { ok: false, error: 'Planning dependencies cannot contain a cycle' }
+        ? { ok: false, error: "Tasks can't wait on each other in a loop" }
         : { ok: true, value: { ...saved, id, ...patch } as PlanningWorkItem }
     )
     act(() => hook.result.current.setEditDependencyIds(['b']))
     await waitFor(() => expect(hook.result.current.saveFailures).toHaveLength(1))
     expect(hook.result.current.saveFailures[0]).toEqual({
       field: 'dependencyIds',
-      message: 'Planning dependencies cannot contain a cycle'
+      message: "Tasks can't wait on each other in a loop"
     })
     expect(hook.result.current.editDependencyIds).toEqual(['b'])
     expect(hook.result.current.saveStatus).toBe('failed')
