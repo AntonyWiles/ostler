@@ -3,6 +3,7 @@ import type {
   NexusConfig,
   NotificationType,
   PlanningReminder,
+  PlanningWorkItem,
   WatchedProject
 } from '@shared/nexus-api'
 import { nextNudge, type PlanningReminders } from './planning-reminders'
@@ -18,6 +19,25 @@ const NO_QUIET_HOURS: QuietHours = {
   quietHoursEnabled: false,
   quietHoursStart: '22:00',
   quietHoursEnd: '07:00'
+}
+
+/**
+ * `getTask` for the app's ReminderService, read from the plan. An archived or
+ * recycled task has nothing to open, so its reminder stays quiet; so does one
+ * that is gone.
+ */
+export function reminderTaskReader(planning: {
+  getWorkItem(workItemId: string): PlanningWorkItem
+}): ReminderServiceDependencies['getTask'] {
+  return (workItemId) => {
+    try {
+      const item = planning.getWorkItem(workItemId)
+      if (item.archivedAt || item.deletedAt) return null
+      return { title: item.title, targetDate: item.targetDate }
+    } catch {
+      return null
+    }
+  }
 }
 
 /** The timer never waits longer than this, and the hourly check runs this often. */

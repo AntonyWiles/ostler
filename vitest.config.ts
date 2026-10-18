@@ -7,11 +7,18 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Unpacks Electron's binary once, before any worker starts (startup-smoke runs it).
+    globalSetup: ['./tests/global-setup.ts'],
     setupFiles: ['./tests/setup-components.ts'],
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
-    alias: {
-      '@shared': resolve(__dirname, 'src/shared'),
-      '@renderer': resolve(__dirname, 'src/renderer')
-    }
+    alias: [
+      { find: '@shared', replacement: resolve(__dirname, 'src/shared') },
+      { find: '@renderer', replacement: resolve(__dirname, 'src/renderer') },
+      // Tests run in Node, not Electron: see the file for what that means.
+      {
+        find: /^electron$/,
+        replacement: resolve(__dirname, 'tests/helpers/electron-outside-electron.ts')
+      }
+    ]
   }
 })

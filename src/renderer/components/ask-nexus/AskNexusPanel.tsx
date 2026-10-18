@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MutableRefObject
+} from 'react'
 import type { AskNexusProgress, AskSource, LibraryItem } from '@shared/nexus-api'
 import { useNexus } from '../../context/NexusContext'
 import { Button, Dialog, InlineAlert, Spinner, Switch, TextField } from '../../ui'
@@ -67,7 +74,9 @@ export function AskNexusPanel({
     []
   )
   // Closing with more than one question asks first: the conversation is not saved.
-  useEffect(() => {
+  // A layout effect, so the guard knows of an answer as soon as it is on the page:
+  // a Close clicked before passive effects ran closed without asking.
+  useLayoutEffect(() => {
     closeGuard.current = (proceed) => {
       if (turns.length > 1) setClosing(() => proceed)
       else proceed()

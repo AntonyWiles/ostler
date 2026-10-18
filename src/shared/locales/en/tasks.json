@@ -604,7 +604,6 @@
     "title": "Description history",
     "description": "What the description said before each sitting of changes. The newest 50 are kept, on this PC only.",
     "versions": "Versions",
-    "byWhen": "{{name}}, {{when}}",
     "length_one": "{{count}} character",
     "length_other": "{{count}} characters",
     "comparing": "Comparing…",

@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { statusUpdateReminderSource } from '../../electron/services/status-update-reminder'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateNexusDatabase
+} from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import {
@@ -195,7 +199,7 @@ describe('status updates (N5.5)', () => {
       before.close()
       const result = await migrateNexusDatabase(file, options, MIGRATIONS)
       expect(result.from).toBe(34)
-      expect(result.to).toBe(56)
+      expect(result.to).toBe(LATEST_SCHEMA_VERSION)
       const db = new Database(file)
       try {
         expect(db.prepare('SELECT title FROM planning_work_items').all()).toEqual([

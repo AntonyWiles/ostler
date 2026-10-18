@@ -15,7 +15,6 @@
     "stageFiles_other": "Searching the files in {{count}} projects…",
     "stageWriting": "Writing the answer…",
     "stopped": "Stopped. Ask again when you're ready.",
-    "answer": "Answer",
     "sources": "Sources",
     "noSources": "{{brand}} found nothing that matches this question.",
     "sourcesCut": "Some sources were shortened or left out to keep the request small, so the answer may be incomplete.",

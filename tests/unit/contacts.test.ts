@@ -14,6 +14,7 @@ import { ProjectScaffoldService } from '../../electron/services/project-scaffold
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { filterVocabulary } from '../../electron/ipc/filter-from-words-handlers'
+import { LATEST_SCHEMA_VERSION } from '../../electron/services/database/migrations'
 import { openContactAddress, openExternalUrl } from '../../electron/app/security'
 import { buildFilterFromWordsUserPrompt } from '../../src/shared/nexus-ai-prompts'
 import {
@@ -135,7 +136,7 @@ describe('the contacts migration (N6.5)', () => {
       'role',
       'created_at'
     ])
-    expect(db.pragma('user_version', { simple: true })).toBe(56)
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA_VERSION)
     db.close()
   })
 })

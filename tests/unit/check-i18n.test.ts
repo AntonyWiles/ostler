@@ -144,8 +144,13 @@ describe('check-i18n (P11.1)', () => {
       ])
     })
 
-    it('passes the real repository', () => {
-      expect(check().errors).toEqual([])
+    // It parses every source file in src/, electron/ and scripts/ with TypeScript: about
+    // 1.5 s on an idle machine, and well past Vitest's default 5 s while the other
+    // workers of a full run hold every core. The work is the test, so it gets the time.
+    it('passes the real repository, with no unused English key', { timeout: 30_000 }, () => {
+      const { errors, warnings } = check()
+      expect(errors).toEqual([])
+      expect(warnings).toEqual([])
     })
   })
 })

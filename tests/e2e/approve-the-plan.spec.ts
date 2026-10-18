@@ -8,6 +8,7 @@ import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 import { electronArgs } from './electron-args'
+import { withClipboard } from './clipboard-lock'
 
 /**
  * Approve the plan (N9.3b): a plan-first task's agent sends a plan, the person
@@ -136,13 +137,22 @@ test('a plan-first run sends a plan, the person approves it from Needs you, and 
       }
       const session = await api.startHarnessTaskSession(projectId, taskId)
       if (!session.ok) throw new Error(session.error)
-      const copied = await api.copyHarnessSessionPrompt(projectId, session.value.id)
-      if (!copied.ok) throw new Error(copied.error)
       return session.value.id
     },
     { projectId: project.id, taskId }
   )
-  const prompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  // Copied and read back under the clipboard lock (clipboard-lock.ts).
+  const prompt = await withClipboard(async () => {
+    await window.evaluate(
+      async ({ projectId, sessionId }) => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const copied = await api.copyHarnessSessionPrompt(projectId, sessionId)
+        if (!copied.ok) throw new Error(copied.error)
+      },
+      { projectId: project.id, sessionId }
+    )
+    return app.evaluate(({ clipboard }) => clipboard.readText())
+  })
   const token = /Bearer (\S+)/.exec(prompt)?.[1]
   expect(token).toBeTruthy()
   const harness = (method: string, urlPath: string, body?: unknown) =>

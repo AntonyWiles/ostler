@@ -8,7 +8,11 @@ import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 
-describe('Nexus harness workflow', () => {
+// Each test makes a real task copy (a Git worktree), commits in it and applies a review
+// state: some twenty Git processes. About 1.5 s alone, but Windows starts processes
+// slowly while other suites hold every core, and the 5 s default ran out there with
+// no assertion failing. The work is the test, so it gets the time.
+describe('Nexus harness workflow', { timeout: 30_000 }, () => {
   let root: string
   let project: WatchedProject
   let database: EventDatabase

@@ -1,4 +1,11 @@
-import { createContext, createElement, useContext, useEffect, useRef, type ReactNode } from 'react'
+import {
+  createContext,
+  createElement,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  type ReactNode
+} from 'react'
 
 type BackdropRef = React.RefObject<HTMLDivElement | null>
 
@@ -106,7 +113,9 @@ export function useDismissable(
   const backdropRef = useRef<HTMLDivElement | null>(null)
   const parent = useContext(ParentContext)
 
-  useEffect(() => {
+  // A layout effect, so Escape works from the moment the overlay is on the page:
+  // a key pressed (or a test acting) before passive effects ran was lost.
+  useLayoutEffect(() => {
     if (!enabled) return
     const entry: DismissableEntry = {
       dismiss: () => dismissRef.current(),

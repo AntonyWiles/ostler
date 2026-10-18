@@ -14,6 +14,7 @@ import {
   type WatchedProject
 } from '../../src/shared/nexus-api'
 import { electronArgs } from './electron-args'
+import { withClipboard } from './clipboard-lock'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
@@ -167,13 +168,21 @@ async function startExternalSession(
       }
       const session = await api.startHarnessTaskSession(projectId, taskId)
       if (!session.ok) throw new Error(session.error)
-      const copied = await api.copyHarnessSessionPrompt(projectId, session.value.id)
-      if (!copied.ok) throw new Error(copied.error)
       return session.value.id
     },
     { projectId, taskId }
   )
-  const prompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const prompt = await withClipboard(async () => {
+    await window.evaluate(
+      async ({ projectId, id }) => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const copied = await api.copyHarnessSessionPrompt(projectId, id)
+        if (!copied.ok) throw new Error(copied.error)
+      },
+      { projectId, id }
+    )
+    return app.evaluate(({ clipboard }) => clipboard.readText())
+  })
   const token = /Bearer (\S+)/.exec(prompt)?.[1]
   if (!token) throw new Error('The copied prompt carries no token')
   return { id, token }
@@ -699,33 +708,37 @@ test('creates and moves persistent work in a project workspace', async () => {
       matchingTasks: 1
     })
 
-  const execution = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-    const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
-    const configResult = await api.getConfig()
-    if (!planningResult.ok || !configResult.ok) return null
-    const item = planningResult.value.find(
-      (candidate) => candidate.title === 'Render planning cards'
-    )
-    if (!item?.linkedHarnessTaskId) return null
-    const sessionResult = await api.startHarnessTaskSession(
-      'e2e-planning-project',
-      item.linkedHarnessTaskId
-    )
-    if (!sessionResult.ok) return null
-    // The renderer never holds the session token: main builds the prompt,
-    // copies it, and returns it masked.
-    const promptResult = await api.copyHarnessSessionPrompt(
-      'e2e-planning-project',
-      sessionResult.value.id
-    )
-    return promptResult.ok
-      ? {
-          session: sessionResult.value,
-          port: configResult.value.harness.port,
-          preview: promptResult.value
-        }
-      : null
+  // Started and copied under the clipboard lock, and read back at once (clipboard-lock.ts).
+  const { execution, copiedPrompt } = await withClipboard(async () => {
+    const execution = await window.evaluate(async () => {
+      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
+      const configResult = await api.getConfig()
+      if (!planningResult.ok || !configResult.ok) return null
+      const item = planningResult.value.find(
+        (candidate) => candidate.title === 'Render planning cards'
+      )
+      if (!item?.linkedHarnessTaskId) return null
+      const sessionResult = await api.startHarnessTaskSession(
+        'e2e-planning-project',
+        item.linkedHarnessTaskId
+      )
+      if (!sessionResult.ok) return null
+      // The renderer never holds the session token: main builds the prompt,
+      // copies it, and returns it masked.
+      const promptResult = await api.copyHarnessSessionPrompt(
+        'e2e-planning-project',
+        sessionResult.value.id
+      )
+      return promptResult.ok
+        ? {
+            session: sessionResult.value,
+            port: configResult.value.harness.port,
+            preview: promptResult.value
+          }
+        : null
+    })
+    return { execution, copiedPrompt: await app.evaluate(({ clipboard }) => clipboard.readText()) }
   })
   expect(execution).not.toBeNull()
   // The card's agent pill says Running; its tooltip carries the detail (P4.1).
@@ -736,7 +749,6 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect(renderPill).toHaveAttribute('title', /Open its menu to watch the run/)
 
   // The agent works from the copied prompt, exactly as a human pastes it.
-  const copiedPrompt = await app.evaluate(({ clipboard }) => clipboard.readText())
   const sessionToken = /Bearer (\S+)/.exec(copiedPrompt)?.[1] ?? ''
   expect(copiedPrompt).toContain(`You are session ${execution!.session.id}`)
   expect(sessionToken).not.toBe('')

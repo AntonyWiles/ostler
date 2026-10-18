@@ -8,7 +8,11 @@ import type { HarnessService } from '../../electron/services/harness-service'
 import { queueWorkItemForHarness } from '../../electron/services/task-intake'
 import { queueDueScheduledTasks } from '../../electron/services/scheduled-agent-tasks'
 import { scheduledQueueSource } from '../../electron/services/inbox-sources'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateNexusDatabase
+} from '../../electron/services/database/migrations'
 import type { HarnessTask, WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -38,7 +42,7 @@ describe('migration 56', () => {
     `)
     before.close()
     const result = await migrateNexusDatabase(dbPath, options)
-    expect(result.to).toBe(56)
+    expect(result.to).toBe(LATEST_SCHEMA_VERSION)
     const db = new Database(dbPath)
     expect(db.prepare('SELECT go_to_agents FROM planning_recurrences').get()).toEqual({
       go_to_agents: 0

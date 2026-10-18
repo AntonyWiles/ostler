@@ -27,7 +27,7 @@ function loadTable(file = TABLE, stringsFile = STRINGS) {
   new Function('module', 'exports', outputText)(module, module.exports)
   const table = module.exports
   const strings = JSON.parse(fs.readFileSync(stringsFile, 'utf8'))
-  const label = (key) => {
+  const t = (key) => {
     const value = key
       .split(':')[1]
       .split('.')
@@ -37,18 +37,18 @@ function loadTable(file = TABLE, stringsFile = STRINGS) {
   }
   return {
     ...table,
-    markupHeading: label('navigation:markupShortcutsHeading'),
+    markupHeading: t('navigation:markupShortcutsHeading'),
     markupShortcuts: (table.MARKUP_SHORTCUTS ?? []).map((entry) => ({
       ...entry,
-      label: label(table.markupShortcutLabelKey(entry.id))
+      label: t(table.markupShortcutLabelKey(entry.id))
     })),
     shortcutGroups: () =>
       table.shortcutGroups().map((group) => ({
         ...group,
-        label: label(table.shortcutGroupLabelKey(group.id)),
+        label: t(table.shortcutGroupLabelKey(group.id)),
         shortcuts: group.shortcuts.map((entry) => ({
           ...entry,
-          label: label(table.shortcutLabelKey(entry.id))
+          label: t(table.shortcutLabelKey(entry.id))
         }))
       }))
   }

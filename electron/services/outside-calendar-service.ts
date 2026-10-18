@@ -52,7 +52,6 @@ export interface OutsideCalendarServiceDependencies {
 
 /** A calendar as callers see it: its stored time zones and link stay inside. */
 function shown(calendar: StoredCalendar): OutsideCalendar {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { timeZones, linkSecret, etag, lastModified, ...rest } = calendar
   return rest
 }
@@ -513,7 +512,6 @@ export class OutsideCalendarService {
     if (typeof id !== 'string' || !id) throw new Error(t('errors:outsideCalendars.notFound'))
     const calendar = this.repository.get(id)
     if (!calendar || calendar.removed) throw new Error(t('errors:outsideCalendars.notFound'))
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { removed, ...rest } = calendar
     return rest
   }

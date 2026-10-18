@@ -339,6 +339,27 @@ describe('Ask Nexus', () => {
       expect(screen.queryByRole('dialog', { name: 'Ask Nexus' })).toBeNull()
     })
 
+    it('asks first even when closed the moment the second answer shows', async () => {
+      setup({ view: 'search', entry: '/search', askNexus: twoAnswers() })
+      const dialog = await openAndAsk('Which tiles?')
+      // Close as soon as the answer is on the page, before React's passive
+      // effects have run: a fast click, or a test that has just found it.
+      const observer = new MutationObserver(() => {
+        if (!within(dialog).queryByRole('button', { name: 'Open source 1: Kitchen tiles' })) return
+        observer.disconnect()
+        fireEvent.click(closeButton(dialog))
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+      fireEvent.change(within(dialog).getByRole('textbox', { name: 'Follow-up question' }), {
+        target: { value: 'What about the kitchen?' }
+      })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ask' }))
+      expect(
+        await screen.findByRole('alertdialog', { name: 'This conversation is not saved. Close?' })
+      ).toBeTruthy()
+      observer.disconnect()
+    })
+
     it('saves from the close warning into a chosen project, opens the note, and undoes', async () => {
       const { createLibraryItem, deleteLibraryItem } = setup({
         view: 'search',

@@ -12,7 +12,11 @@ import {
   validatePlaybookAgent
 } from '../../electron/services/playbooks'
 import { formatPlanningTaskDetails } from '../../electron/services/task-intake'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateNexusDatabase
+} from '../../electron/services/database/migrations'
 import { parseTaskTemplateAgent, parseTaskTemplateBody } from '../../src/shared/task-templates'
 import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
 import type {
@@ -62,9 +66,9 @@ describe('migration 55', () => {
       .run()
     before.close()
     const result = await migrateNexusDatabase(dbPath, options)
-    expect(result.to).toBe(56)
+    expect(result.to).toBe(LATEST_SCHEMA_VERSION)
     const db = new Database(dbPath)
-    expect(db.pragma('user_version', { simple: true })).toBe(56)
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA_VERSION)
     expect(
       db.prepare("SELECT playbook FROM planning_task_templates WHERE id = 't1'").get()
     ).toEqual({ playbook: 0 })

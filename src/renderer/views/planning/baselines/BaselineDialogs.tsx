@@ -33,11 +33,14 @@ export function SaveBaselineDialog({
   const [name, setName] = useState(() => suggestedBaselineName(todayIsoDate()))
   const [replaceId, setReplaceId] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // A save the main process refused: its reason, under a title that says what failed.
+  const [saveFailed, setSaveFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const atLimit = baselines.length >= MAX_BASELINES
 
   const save = async () => {
     const clean = baselineName(name)
+    setSaveFailed(false)
     if (clean === null) {
       setError(t('views:baselines.nameInvalid'))
       return
@@ -54,6 +57,7 @@ export function SaveBaselineDialog({
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
+      setSaveFailed(true)
       return
     }
     toast({ title: t('views:baselines.saved', { name: result.value.name }), tone: 'success' })
@@ -80,7 +84,14 @@ export function SaveBaselineDialog({
     >
       <div className="baseline-form">
         <p className="baseline-form__note">{t('views:baselines.saveDescription')}</p>
-        {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+        {error && (
+          <InlineAlert
+            tone="danger"
+            title={saveFailed ? t('views:baselines.couldNotSave') : undefined}
+          >
+            {error}
+          </InlineAlert>
+        )}
         <TextField
           label={t('views:baselines.name')}
           value={name}

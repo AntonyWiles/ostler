@@ -8,6 +8,7 @@ import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 import { electronArgs } from './electron-args'
+import { withClipboard } from './clipboard-lock'
 
 /**
  * Reviewer notes in Review changes (N9.5b): with Review agent work before me
@@ -63,6 +64,21 @@ test.afterEach(async () => {
   fs.rmSync(projectDir, { recursive: true, force: true })
 })
 
+/** Copies a session's prompt, as the person does, and reads it back from the clipboard. */
+function copyPrompt(projectId: string, sessionId: string): Promise<string> {
+  return withClipboard(async () => {
+    await window.evaluate(
+      async ({ projectId, sessionId }) => {
+        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const copied = await api.copyHarnessSessionPrompt(projectId, sessionId)
+        if (!copied.ok) throw new Error(copied.error)
+      },
+      { projectId, sessionId }
+    )
+    return app.evaluate(({ clipboard }) => clipboard.readText())
+  })
+}
+
 /** Starts a connected agent on a queued task once its copy is ready; its id, copy and token. */
 async function startAgent(taskId: string) {
   const started = await window.evaluate(
@@ -79,13 +95,11 @@ async function startAgent(taskId: string) {
       }
       const session = await api.startHarnessTaskSession(projectId, taskId)
       if (!session.ok) throw new Error(session.error)
-      const copied = await api.copyHarnessSessionPrompt(projectId, session.value.id)
-      if (!copied.ok) throw new Error(copied.error)
       return { id: session.value.id, worktree: session.value.workspace!.worktreePath }
     },
     { projectId: PROJECT_ID, taskId }
   )
-  const prompt = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const prompt = await copyPrompt(PROJECT_ID, started.id)
   const token = /Bearer (\S+)/.exec(prompt)?.[1]
   expect(token).toBeTruthy()
   return { ...started, token: token! }

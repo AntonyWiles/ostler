@@ -246,6 +246,31 @@ describe('Save a baseline and Baselines (N7.4)', () => {
     expect(store.names()).not.toContain('Plan 3')
   })
 
+  it('says the save failed, and why, when it is refused', async () => {
+    const store = fakeBaselines([])
+    store.api.createBaseline = vi.fn(async () => ({
+      ok: false as const,
+      error: 'The disk is full.'
+    }))
+    installNexusApi(store.api)
+    const onClose = vi.fn()
+    render(
+      <ToastProvider>
+        <SaveBaselineDialog projectId="p1" onClose={onClose} />
+      </ToastProvider>
+    )
+    act(() => screen.getByRole('button', { name: 'Save baseline' }).click())
+    expect(await screen.findByText("Couldn't save the baseline")).toBeInTheDocument()
+    expect(screen.getByText('The disk is full.')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+
+    // Typing again clears it; a name that is not valid is not a failed save.
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '  ' } })
+    act(() => screen.getByRole('button', { name: 'Save baseline' }).click())
+    expect(await screen.findByText('Give it a name of up to 80 characters.')).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't save the baseline")).toBeNull()
+  })
+
   it('lists baselines, renames one, and deletes one with undo', async () => {
     const store = fakeBaselines([AGREED, { ...AGREED, id: 'b2', name: 'First draft' }])
     installNexusApi(store.api)

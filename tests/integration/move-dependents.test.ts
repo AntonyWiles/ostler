@@ -36,7 +36,6 @@ describe('PATCH /work-items/:workItemId moveDependents (N7.1)', () => {
   let planning: PlanningService
   let people: PeopleService
   let server: AutomationHttpServer
-  let meId: string
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-move-dependents-'))
@@ -44,7 +43,7 @@ describe('PATCH /work-items/:workItemId moveDependents (N7.1)', () => {
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
     people = new PeopleService(databasePath)
-    meId = people.ensureMe('Jordan').id
+    people.ensureMe('Jordan')
     server = new AutomationHttpServer(
       () => projects,
       path.join(root, 'runtime'),

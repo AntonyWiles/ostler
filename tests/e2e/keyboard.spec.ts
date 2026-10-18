@@ -209,6 +209,9 @@ test('creates a project, adds a task and edits every field in the drawer, by key
   await page.keyboard.type('Done by keyboard.')
   await tabTo(page, drawer.getByRole('button', { name: 'Add item' }))
   await page.keyboard.press('Enter')
+  // The new item takes focus once it has rendered: keys typed before then went
+  // to the button, and the item's text began part-way through.
+  await expect(drawer.getByRole('textbox', { name: 'Checklist item 1' })).toBeFocused()
   await page.keyboard.type('Checked by keyboard')
   await page.keyboard.press('Enter')
   // Escape closes the drawer, and closing saves whatever is still typed (D30).

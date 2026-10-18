@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModalBackdrop } from '@renderer/components/ModalBackdrop'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
@@ -21,6 +22,26 @@ describe('useDismissable', () => {
       </ModalBackdrop>
     )
     pressEscape()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes on Escape from the moment it is on the page', () => {
+    // Anything that sees the overlay as soon as it is in the page (a test's
+    // findBy, a fast key press) comes before React's passive effects. The
+    // sibling below runs at that point: just after the overlay's commit.
+    function PressEscapeNow() {
+      useLayoutEffect(() => pressEscape(), [])
+      return null
+    }
+    const onClose = vi.fn()
+    render(
+      <>
+        <ModalBackdrop className="backdrop" onClose={onClose}>
+          <div role="dialog">body</div>
+        </ModalBackdrop>
+        <PressEscapeNow />
+      </>
+    )
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
