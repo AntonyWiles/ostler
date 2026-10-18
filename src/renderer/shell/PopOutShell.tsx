@@ -10,7 +10,7 @@ import { useNexus } from '../context/NexusContext'
 import { homePath } from '../navigation/paths'
 import { useShortcuts } from '../navigation/shortcuts'
 import { IconButton, Menu } from '../ui'
-import { AppMenu, AppWindow, Check } from '../ui/icons'
+import { AppMenu, AppWindow } from '../ui/icons'
 import { ShellProviders } from './AppShell'
 import { describePopOutRoute, PopOutRouteProvider } from './pop-out'
 import { MAIN_CONTENT_ID, useRouteFocus } from './route-focus'
@@ -138,7 +138,8 @@ function PopOutTitleBar({ route, title }: { route: string; title: string }) {
         items={[
           {
             label: t('navigation:popOut.reopenAtStart'),
-            icon: reopen ? Check : undefined,
+            checked: reopen,
+            hint: t('navigation:popOut.reopenAtStartHint'),
             onSelect: toggleReopen
           },
           {

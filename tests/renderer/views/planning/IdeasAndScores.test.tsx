@@ -225,7 +225,8 @@ describe('the Someday list’s scores (N1.1b)', () => {
       .getAllByRole('columnheader')
       .findIndex((header) => /Impact/.test(header.textContent ?? ''))
     fireEvent.keyDown(cells[impactIndex], { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: '3' }))
+    // The scores are radios (menuitemradio), the one chosen ticked.
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: '3' }))
     await waitFor(() => expect(updatePlanningWorkItem).toHaveBeenCalledWith('c', { impact: 3 }))
   })
 })

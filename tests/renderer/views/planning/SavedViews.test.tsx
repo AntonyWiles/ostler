@@ -54,7 +54,10 @@ const count = () => screen.getByText(/ of 3 tasks$/).textContent
 const views = () => screen.getByRole('button', { name: /^Views: / })
 const choose = (name: string | RegExp) => {
   fireEvent.click(views())
-  fireEvent.click(screen.getByRole('menuitem', { name }))
+  // A saved view is one of the views' radios; the rest are actions.
+  fireEvent.click(
+    screen.queryByRole('menuitem', { name }) ?? screen.getByRole('menuitemradio', { name })
+  )
 }
 
 async function addPriorityFilter() {
@@ -157,7 +160,7 @@ describe('saved views', () => {
     })
     await waitFor(() => expect(saved.views.some((view) => view.id === 'v-urgent')).toBe(true))
     fireEvent.click(views())
-    expect(screen.getByRole('menuitem', { name: 'On fire' })).toBeTruthy()
+    expect(screen.getByRole('menuitemradio', { name: 'On fire' })).toBeTruthy()
   })
 
   it('opens the view named in the address (the palette\'s "Open view")', async () => {

@@ -108,6 +108,55 @@ describe('Menu', () => {
     fireEvent.keyDown(trigger, { key: 'ArrowUp' })
     expect(focusedName()).toBe('Delete')
   })
+  it('reads an item that shows a tick as a checkbox, or a radio, with its state', () => {
+    const toggle = vi.fn()
+    render(
+      <Menu
+        label="Window menu"
+        items={[
+          { label: 'Reopen at start', checked: true, onSelect: toggle },
+          { label: 'Keep on top', checked: false, onSelect: vi.fn() },
+          {
+            type: 'group',
+            label: 'Views',
+            items: [
+              { label: 'Default view', checked: false, checkKind: 'radio', onSelect: vi.fn() },
+              { label: 'Urgent', checked: true, checkKind: 'radio', onSelect: vi.fn() }
+            ]
+          },
+          { label: 'Show the main window', onSelect: vi.fn() }
+        ]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Window menu' }))
+    const reopen = screen.getByRole('menuitemcheckbox', { name: 'Reopen at start' })
+    expect(reopen).toHaveAttribute('aria-checked', 'true')
+    // A tick shows only while it is checked, hidden from screen readers.
+    expect(reopen.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    const onTop = screen.getByRole('menuitemcheckbox', { name: 'Keep on top' })
+    expect(onTop).toHaveAttribute('aria-checked', 'false')
+    expect(onTop.querySelector('svg')).toBeNull()
+    expect(screen.getByRole('menuitemradio', { name: 'Urgent' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    expect(screen.getByRole('menuitemradio', { name: 'Default view' })).toHaveAttribute(
+      'aria-checked',
+      'false'
+    )
+    // A plain action stays a menuitem, with no checked state.
+    expect(screen.getByRole('menuitem', { name: 'Show the main window' })).not.toHaveAttribute(
+      'aria-checked'
+    )
+    // Arrow keys and Enter work across all three kinds.
+    expect(document.activeElement).toBe(reopen)
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(onTop)
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' })
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' })
+    expect(toggle).toHaveBeenCalledOnce()
+  })
+
   it('shows the hint of an item on hover, such as why it is disabled', () => {
     const { trigger } = setup()
     fireEvent.click(trigger)

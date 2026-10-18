@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { IconButton } from './IconButton'
 import { Portal } from './Portal'
-import { Ellipsis, Icon, type LucideIcon } from './icons'
+import { Check, Ellipsis, Icon, type LucideIcon } from './icons'
 import { useAnchoredLayer } from './overlay/layer'
 import type { Placement } from './overlay/position'
 import { nextRovingIndex, typeaheadIndex } from './roving'
@@ -29,7 +29,23 @@ export interface MenuItem {
   disabled?: boolean
   /** Shown on hover: what the item does, or why it is disabled. */
   hint?: string
+  /**
+   * Set for an item that is ticked or not: it shows a tick in place of its
+   * icon while checked, and is read as checked or not checked (WCAG 4.1.2).
+   */
+  checked?: boolean
+  /**
+   * How a ticked item reads: 'checkbox' (the default) for a setting that is
+   * on or off, 'radio' for the one chosen of a group.
+   */
+  checkKind?: 'checkbox' | 'radio'
   onSelect: () => void
+}
+
+/** The ARIA role of an item: a plain action, or a checkbox or radio with `checked`. */
+export function menuItemRole(item: Pick<MenuItem, 'checked' | 'checkKind'>) {
+  if (item.checked === undefined) return 'menuitem'
+  return item.checkKind === 'radio' ? 'menuitemradio' : 'menuitemcheckbox'
 }
 
 export interface MenuSeparator {
@@ -159,13 +175,15 @@ export function MenuList({
   const renderItem = (item: MenuItem) => {
     index += 1
     const own = index
+    const icon = item.checked === undefined ? item.icon : item.checked ? Check : undefined
     return (
       <div
         key={`item-${own}`}
         ref={(node) => {
           itemRefs.current[own] = node
         }}
-        role="menuitem"
+        role={menuItemRole(item)}
+        aria-checked={item.checked}
         tabIndex={own === active ? 0 : -1}
         aria-disabled={item.disabled || undefined}
         title={item.hint}
@@ -178,7 +196,7 @@ export function MenuList({
           if (!item.disabled && own !== active) focusItem(own)
         }}
       >
-        <span className="ui-menu__icon">{item.icon && <Icon icon={item.icon} />}</span>
+        <span className="ui-menu__icon">{icon && <Icon icon={icon} />}</span>
         <span className="ui-menu__text">
           <span className="ui-menu__label">{item.label}</span>
           {item.hint && (

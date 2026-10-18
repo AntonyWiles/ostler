@@ -2222,7 +2222,7 @@ test('builds a filter, saves it as a view, and reopens it after a restart', asyn
 
   // Back to the default view, cleared.
   await window.getByRole('button', { name: 'Views: Urgent' }).click()
-  await window.getByRole('menuitem', { name: 'Default view' }).click()
+  await window.getByRole('menuitemradio', { name: 'Default view' }).click()
   await window.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(count).toHaveText('3 of 3 tasks')
 
@@ -2232,7 +2232,7 @@ test('builds a filter, saves it as a view, and reopens it after a restart', asyn
   await window.getByRole('tab', { name: 'List' }).click()
   await expect(window.locator('.task-toolbar__count')).toHaveText('3 of 3 tasks')
   await window.getByRole('button', { name: /^Views: Default view/ }).click()
-  await window.getByRole('menuitem', { name: 'Urgent' }).click()
+  await window.getByRole('menuitemradio', { name: 'Urgent' }).click()
   await expect(window.getByRole('button', { name: 'Views: Urgent' })).toBeVisible()
   await expect(window.locator('.task-toolbar__count')).toHaveText('2 of 3 tasks')
   await expect(window.getByText('Fix the footer')).toBeVisible()

@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
 import { electronArgs } from './electron-args'
 import { copiedText } from './copied-text'
+import { audit, describeFindings } from './a11y-app'
 
 /**
  * Reviewer notes in Review changes (N9.5b): with Review agent work before me
@@ -245,4 +246,21 @@ test('a finished run is reviewed first, and the person sends a finding back as t
   expect(drafts).toEqual([
     expect.objectContaining({ file: 'README.md', firstLine: 2, comment: 'Say who the readers are' })
   ])
+
+  // Sent back, the toast offers Remember this for next time; its dialog passes
+  // axe (docs/accessibility.md), and Escape closes it without saving.
+  await dialog.getByRole('button', { name: 'Send back…', exact: true }).click()
+  await dialog
+    .getByRole('textbox', { name: /Why are you sending it back/ })
+    .fill('Name the readers.')
+  await dialog.getByRole('button', { name: /^(Send back|Run again)$/ }).click()
+  await expect(dialog).toBeHidden()
+  await window.getByRole('button', { name: 'Remember this for next time' }).click()
+  const lesson = window.getByRole('dialog', { name: 'Remember this for next time' })
+  await expect(lesson).toBeVisible()
+  await window.waitForTimeout(300)
+  const findings = await audit(window, 'remember this for next time')
+  expect(findings, describeFindings(findings)).toEqual([])
+  await window.keyboard.press('Escape')
+  await expect(lesson).toBeHidden()
 })

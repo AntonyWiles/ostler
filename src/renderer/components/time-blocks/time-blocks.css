@@ -54,7 +54,8 @@
 }
 
 .time-block__time {
-  color: var(--color-text-muted);
+  /* Secondary, not muted: muted text is under 4.5:1 on the block's tint (WCAG 1.4.3). */
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

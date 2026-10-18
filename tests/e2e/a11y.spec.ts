@@ -1,6 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import * as fs from 'fs'
 import * as path from 'path'
+import { randomBytes } from 'node:crypto'
+import type { NexusAPI, WatchedProject } from '../../src/shared/nexus-api'
 import {
   audit,
   closeAudit,
@@ -60,6 +62,22 @@ async function auditDialog(
   const findings = await audit(page, where)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+  return findings
+}
+
+/**
+ * auditDialog for a dialog opened from `opener`, a button or the button of
+ * the menu it is in: Escape closes it and focus is back on `opener`.
+ */
+async function auditDialogFrom(
+  page: Page,
+  opener: Locator,
+  name: string | RegExp,
+  where: string,
+  open: () => Promise<void>
+): Promise<Finding[]> {
+  const findings = await auditDialog(page, name, where, open)
+  await expect(opener, `focus back after ${where}`).toBeFocused()
   return findings
 }
 
@@ -173,6 +191,347 @@ for (const mode of MODES) {
     )
     expect(findings, describeFindings(findings)).toEqual([])
   })
+
+  test(`the screens and dialogs added since, with something in them, pass axe (${mode})`, async () => {
+    test.setTimeout(300_000)
+    const token = randomBytes(24).toString('hex')
+    target = await launchForAudit({
+      theme: mode === 'dark' ? 'dark' : 'light',
+      density: mode === 'compact' ? 'compact' : 'comfortable',
+      agents: true,
+      projects: [tokenProject(token)],
+      ui: { showProgress: true }
+    })
+    if (mode === 'forced') await target.page.emulateMedia({ forcedColors: 'active' })
+    const page = target.page
+    await page.locator('main').first().waitFor()
+    const { projectId } = await createSampleProject(page)
+    const seeded = await seedNextPass(page, projectId)
+    await addOutsideEvent(target.dataDir, token, seeded.today)
+    const findings: Finding[] = []
+    const visit = async (route: string, where: string) => {
+      await openPath(page, route)
+      findings.push(...(await audit(page, where)))
+    }
+
+    // Home with My day, a passed block, progress and a countdown.
+    await visit('/home', 'home with my day')
+    await expect(page.getByRole('region', { name: 'My day' })).toBeVisible()
+    const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
+    for (const [opener, name, where] of [
+      ['Change my day', 'Plan my day', 'plan my day'],
+      ['Fill my day', 'Fill my day', 'fill my day'],
+      ['Move them', 'Move passed blocks', 'move them']
+    ] as const) {
+      findings.push(
+        ...(await auditDialogFrom(page, button(opener), name, where, () => button(opener).click()))
+      )
+    }
+
+    // Global views with something in them.
+    await visit('/weekly-review', 'weekly review')
+    await visit('/goals', 'goals')
+    await expect(page.getByText('Run ten kilometres').first()).toBeVisible()
+    await visit('/contacts', 'contacts')
+    await expect(page.getByText('Sam Builder').first()).toBeVisible()
+
+    // A project's newer views, each holding what was made for it.
+    const holding: Record<string, string> = {
+      triage: 'Call the plumber',
+      someday: 'A garden shed',
+      matrix: seeded.taskTitle,
+      costs: 'Paint',
+      shopping: 'Brushes'
+    }
+    for (const [view, text] of Object.entries(holding)) {
+      await openPath(page, `/projects/${projectId}/${view}`)
+      await expect(page.getByText(text).first(), view).toBeVisible()
+      findings.push(...(await audit(page, `project › ${view}`)))
+    }
+
+    // The Timeline with links between bars, compared with a baseline.
+    await visit(`/projects/${projectId}/timeline`, 'timeline with links')
+    await page.getByRole('combobox', { name: 'Compare with' }).selectOption({ label: 'Plan A' })
+    await page.waitForTimeout(300)
+    findings.push(...(await audit(page, 'timeline compared with a baseline')))
+
+    // The Calendar's Week with blocks, an outside event and a day off; Year and Agenda.
+    await openPath(page, `/projects/${projectId}/calendar`)
+    for (const period of ['Week', 'Year', 'Agenda']) {
+      await page.getByRole('radio', { name: period }).click()
+      await page.waitForTimeout(300)
+      if (period === 'Week') await expect(page.getByText('Team meeting').first()).toBeVisible()
+      findings.push(...(await audit(page, `calendar › ${period} with blocks and days off`)))
+    }
+    await page.getByRole('radio', { name: 'Month' }).click()
+
+    // Milestones: Repeat this round, Write release notes and Compare rounds.
+    await openPath(page, `/projects/${projectId}/milestones`)
+    findings.push(...(await audit(page, 'milestones with rounds')))
+    const milestoneMenu = page
+      .getByRole('button', { name: `More actions for ${seeded.milestoneName}` })
+      .first()
+    const fromMenu = (menu: Locator, item: string | RegExp) => async () => {
+      await menu.click()
+      await page.getByRole('menuitem', { name: item }).click()
+    }
+    findings.push(
+      ...(await auditDialogFrom(
+        page,
+        milestoneMenu,
+        'Repeat this round',
+        'repeat this round',
+        fromMenu(milestoneMenu, /Repeat this round|Change how it repeats/)
+      )),
+      ...(await auditDialogFrom(
+        page,
+        milestoneMenu,
+        'Write release notes',
+        'write release notes',
+        fromMenu(milestoneMenu, 'Write release notes')
+      ))
+    )
+    const compare = page.getByRole('button', {
+      name: `Compare rounds of ${seeded.milestoneName}`
+    })
+    findings.push(
+      ...(await auditDialogFrom(page, compare, /^Compare rounds/, 'compare rounds', () =>
+        compare.click()
+      ))
+    )
+
+    // The task drawer's newer dialogs.
+    await openPath(page, `/projects/${projectId}/tasks/${seeded.taskId}`)
+    await expect(page.getByRole('dialog').first()).toBeVisible()
+    findings.push(...(await audit(page, 'task drawer with links, blocks and a type')))
+    const taskMenu = page.getByRole('button', { name: 'Task actions' })
+    findings.push(
+      ...(await auditDialogFrom(
+        page,
+        taskMenu,
+        /^Block time for/,
+        'block time',
+        fromMenu(taskMenu, 'Block time…')
+      )),
+      ...(await auditDialogFrom(
+        page,
+        taskMenu,
+        /as a duplicate$/,
+        'mark as duplicate',
+        fromMenu(taskMenu, 'Mark as duplicate…')
+      ))
+    )
+    await fromMenu(taskMenu, 'Save as playbook…')()
+    const savePlaybook = page.getByRole('dialog', { name: 'Save as playbook' })
+    await expect(savePlaybook).toBeVisible()
+    await page.waitForTimeout(300)
+    findings.push(...(await audit(page, 'save as playbook')))
+    await savePlaybook.getByRole('button', { name: 'Save playbook' }).click()
+    await expect(savePlaybook).toBeHidden()
+
+    // Run playbook and Project settings (a task type, the task IDs), from the More menu.
+    await openPath(page, `/projects/${projectId}/board`)
+    const projectMenu = page.getByRole('button', { name: 'More project actions' })
+    findings.push(
+      ...(await auditDialogFrom(
+        page,
+        projectMenu,
+        'Run playbook',
+        'run playbook',
+        fromMenu(projectMenu, 'Run playbook…')
+      )),
+      ...(await auditDialogFrom(
+        page,
+        projectMenu,
+        'Sample project settings',
+        'project settings',
+        fromMenu(projectMenu, 'Project settings…')
+      ))
+    )
+
+    // Insert a live list, from a note's editor in the Library.
+    await openPath(page, `/projects/${projectId}/library`)
+    await page.getByText(seeded.noteTitle).first().click()
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    const insert = page.getByRole('button', { name: 'Insert a live list' })
+    findings.push(
+      ...(await auditDialogFrom(page, insert, 'Insert a live list', 'insert a live list', () =>
+        insert.click()
+      ))
+    )
+
+    expect(findings, describeFindings(findings)).toEqual([])
+  })
+}
+
+/** A project that lives only in Nexus, with an automation token the suite knows. */
+function tokenProject(token: string): WatchedProject {
+  return {
+    id: 'a11y-token-project',
+    name: 'Errands',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    automationToken: token
+  }
+}
+
+/**
+ * Puts something in each screen the sweep opens: a capture waiting in To
+ * triage, an idea in Someday, a cost, a shopping item, a contact, a goal of
+ * one's own, a task type, links and dates for the Timeline with a baseline,
+ * a milestone with two rounds and a countdown, My day with a block today and
+ * one passed, a day off, and a note in the Library.
+ */
+async function seedNextPass(page: Page, projectId: string) {
+  return page.evaluate(async (projectId) => {
+    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const must = async <T>(
+      result: Promise<{ ok: true; value: T } | { ok: false; error: string }>
+    ) => {
+      const settled = await result
+      if (!settled.ok) throw new Error(settled.error)
+      return settled.value
+    }
+    const local = (offset: number) => {
+      const date = new Date()
+      date.setDate(date.getDate() + offset)
+      const pad = (value: number) => String(value).padStart(2, '0')
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    }
+    const today = local(0)
+    await must(api.updateProject(projectId, { triageCaptures: true }))
+    await must(
+      api.createPlanningWorkItem(projectId, { title: 'Call the plumber', capture: 'quick-add' })
+    )
+    await must(
+      api.createPlanningWorkItem(projectId, {
+        title: 'A garden shed',
+        someday: true,
+        impact: 4,
+        effort: 2
+      })
+    )
+    await must(
+      api.createCost(projectId, {
+        date: today,
+        amount: 1250,
+        description: 'Paint',
+        category: 'Materials',
+        state: 'paid'
+      })
+    )
+    await must(api.createShoppingItem(projectId, { name: 'Brushes', quantity: 2, estimate: 800 }))
+    await must(
+      api.createContact({
+        name: 'Sam Builder',
+        organisation: 'Builders',
+        emails: ['sam@example.invalid']
+      })
+    )
+    await must(api.createPersonalGoal({ title: 'Run ten kilometres', outcome: 'By the spring' }))
+    const type = await must(api.createPlanningTaskType(projectId, { name: 'Bug' }))
+
+    const tasks = (await must(api.getPlanningWorkItems(projectId))).filter(
+      (item) => !item.parentWorkItemId && !item.someday
+    )
+    const [first, second, third] = tasks
+    await must(
+      api.updatePlanningWorkItem(first.id, {
+        startDate: local(0),
+        targetDate: local(2),
+        typeId: type.id
+      })
+    )
+    await must(
+      api.updatePlanningWorkItem(second.id, {
+        startDate: local(3),
+        targetDate: local(5),
+        dependencyIds: [first.id]
+      })
+    )
+    await must(api.addPlanningWorkItemLink(first.id, third.id, 'relates'))
+    await must(api.createBaseline(projectId, { name: 'Plan A' }))
+
+    const milestone = await must(
+      api.createPlanningMilestone(projectId, { name: 'Sprint', targetDate: local(9) })
+    )
+    await must(api.updatePlanningWorkItem(first.id, { milestoneId: milestone.id }))
+    await must(
+      api.setMilestoneRepeat(milestone.id, {
+        rule: { every: 'week', interval: 2 },
+        lengthDays: 10,
+        nextStart: local(14)
+      })
+    )
+    await must(api.startNextMilestoneRound(milestone.id))
+    const pin = await must(
+      api.createPin({ place: 'sidebar', kind: 'milestone', targetId: milestone.id, projectId })
+    )
+    await must(api.setPinCountdown(pin.id, { countdown: true }))
+
+    await must(api.addToMyDay(first.id, { date: today }))
+    await must(api.addToMyDay(third.id, { date: today }))
+    await must(
+      api.createTimeBlock({
+        workItemId: first.id,
+        date: today,
+        startMinute: 600,
+        lengthMinutes: 60
+      })
+    )
+    await must(
+      api.createTimeBlock({
+        workItemId: third.id,
+        date: local(-1),
+        startMinute: 600,
+        lengthMinutes: 60
+      })
+    )
+    await must(api.createDayOff({ firstDate: local(1), name: 'Bank holiday' }))
+    const note = await must(
+      api.createLibraryItem(projectId, { kind: 'note', title: 'Meeting notes', body: 'Agenda' })
+    )
+    return {
+      today,
+      taskId: first.id,
+      taskTitle: first.title,
+      milestoneName: milestone.name,
+      noteTitle: note.title
+    }
+  }, projectId)
+}
+
+/** An outside calendar with a meeting today, through the automation API (the app needs a file). */
+async function addOutsideEvent(dataDir: string, token: string, today: string): Promise<void> {
+  const config = JSON.parse(fs.readFileSync(path.join(dataDir, 'config.json'), 'utf8')) as {
+    automationApi: { port: number }
+  }
+  const day = today.replace(/-/g, '')
+  const text = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'UID:a11y-meeting',
+    'SUMMARY:Team meeting',
+    `DTSTART:${day}T130000`,
+    `DTEND:${day}T140000`,
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n')
+  const response = await fetch(
+    `http://127.0.0.1:${config.automationApi.port}/automation/a11y-token-project/calendars`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ name: 'Work', text })
+    }
+  )
+  expect(response.ok, await response.text()).toBe(true)
 }
 
 /** The page zoom main has applied, in percent. */

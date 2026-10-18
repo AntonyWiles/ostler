@@ -9,6 +9,7 @@ import {
   DEFAULT_CONFIG,
   SAMPLE_TEMPLATE_ID,
   type NexusAPI,
+  type NexusConfig,
   type DensitySetting,
   type ThemeSetting,
   type WatchedProject
@@ -58,6 +59,8 @@ export async function launchForAudit(options: {
   /** Projects already registered, such as a scratch Git repository. */
   projects?: WatchedProject[]
   viewport?: { width: number; height: number }
+  /** Settings beside the theme and density, such as Show my progress. */
+  ui?: Partial<NexusConfig['ui']>
 }): Promise<A11yApp> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-a11y-'))
   const harnessPort = await freePort()
@@ -73,7 +76,10 @@ export async function launchForAudit(options: {
           theme: options.theme,
           density: options.density ?? 'comfortable',
           firstRunCompleted: !options.fresh,
-          lastSeenVersion: options.fresh ? '' : APP_VERSION
+          lastSeenVersion: options.fresh ? '' : APP_VERSION,
+          // How much to show: Everything, so every view and control is audited.
+          interfaceLevel: 'everything',
+          ...options.ui
         },
         harness: { ...DEFAULT_CONFIG.harness, enabled: options.agents ?? false, port: harnessPort },
         automationApi: {

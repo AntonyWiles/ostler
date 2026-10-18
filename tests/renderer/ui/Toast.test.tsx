@@ -46,6 +46,27 @@ describe('useToast', () => {
     expect(notes).toHaveFocus()
   })
 
+  it('names both of its actions aloud when it has two, in the order they show', () => {
+    const api = setup()
+    act(() => {
+      api().toast({
+        title: 'Eight windows are open',
+        body: 'Close the oldest, Board, and open this one?',
+        action: { label: 'Close it and open', onClick: () => {} },
+        secondaryAction: { label: 'Leave them', onClick: () => {} }
+      })
+    })
+    const live = document.querySelector('[data-announcer]')!
+    expect(live.textContent?.trim()).toBe(
+      'Eight windows are open. Close the oldest, Board, and open this one? ' +
+        'Leave them and Close it and open are available.'
+    )
+    const buttons = within(screen.getByRole('region', { name: 'Notifications' }))
+      .getAllByRole('button')
+      .map((button) => button.textContent)
+    expect(buttons.slice(0, 2)).toEqual(['Leave them', 'Close it and open'])
+  })
+
   it('dismisses itself after 6 s, and from its dismiss button', () => {
     const api = setup()
     act(() => {

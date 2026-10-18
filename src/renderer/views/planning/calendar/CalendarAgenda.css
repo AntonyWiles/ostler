@@ -61,6 +61,14 @@
   min-width: 0;
 }
 
+/* An outside event and a time block are rows here too, as tall as a task's
+   (WCAG 2.5.8: the rows stack 4px apart, so each must be 24px or more). */
+.calendar-agenda__items .calendar-event,
+.calendar-agenda__items .time-block-chip {
+  min-height: var(--space-800);
+  padding-block: var(--space-100);
+}
+
 .calendar-agenda__span {
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
