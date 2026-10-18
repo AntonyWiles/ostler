@@ -1,5 +1,5 @@
 import type { LibraryAiAccess, LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
-import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/nexus-api'
+import { LIBRARY_MAX_ALWAYS_IMAGES, LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS } from '@shared/nexus-api'
 import { ProgressBar } from '../../../ui'
 import { ACCESS_OPTIONS } from './libraryUi'
 import { t } from '@shared/i18n'
@@ -26,7 +26,11 @@ export function LibraryRail({ items, access, onAccess, tag, onTag, context }: Li
         <div className="nexus-library-kicker">{t('library:libraryRail.context')}</div>
         {context ? (
           <>
-            <div title={t('library:libraryRail.textAlwaysItemsSent')}>
+            <div
+              title={t('library:libraryRail.textAlwaysItemsSent', {
+                planningBudget: formatNumber(LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS)
+              })}
+            >
               <ProgressBar
                 label={t('library:libraryRail.text')}
                 showLabel

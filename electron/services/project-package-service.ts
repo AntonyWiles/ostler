@@ -874,14 +874,17 @@ export class ProjectPackageService {
   /**
    * The project as a package. A template drops comments, activity, agent
    * links and completed state (Done tasks go back to the backlog, ticks are
-   * cleared); P6.1's full export builds on the `export` kind.
+   * cleared); P6.1's full export builds on the `export` kind. Like a written
+   * file or template, a package too large to import again is refused.
    */
   exportProjectAsPackage(
     projectId: string,
     options: ExportPackageOptions,
     today = todayIsoDate()
   ): ProjectPackage {
-    return this.buildPackage(projectId, options, today).pkg
+    const { pkg } = this.buildPackage(projectId, options, today)
+    refuseUnimportable(pkg)
+    return pkg
   }
 
   /**

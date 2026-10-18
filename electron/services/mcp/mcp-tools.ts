@@ -141,12 +141,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Whether `value` asks, anywhere, for a task to be queued for agents. */
-function asksToQueue(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(asksToQueue)
+/**
+ * Body fields that, set to true, reach agent work, which D39 keeps away from
+ * MCP, with the refusal each gets: queuing a task for agents now, sending a
+ * repeating task's occurrences to agents later, and cancelling queued work.
+ */
+const AGENT_WORK_FLAGS: ReadonlyArray<readonly [string, string]> = [
+  ['autoQueue', 'Queuing tasks for agents is not available over MCP; leave autoQueue out'],
+  [
+    'goToAgents',
+    'Sending a repeating task to agents is not available over MCP; leave goToAgents out'
+  ],
+  [
+    'cancelQueuedWork',
+    'Cancelling work queued for agents is not available over MCP; leave cancelQueuedWork out'
+  ]
+]
+
+/** Whether `value` sets `flag` to true anywhere. */
+function setsFlag(value: unknown, flag: string): boolean {
+  if (Array.isArray(value)) return value.some((entry) => setsFlag(entry, flag))
   if (!isRecord(value)) return false
   return Object.entries(value).some(
-    ([key, nested]) => (key === 'autoQueue' && nested === true) || asksToQueue(nested)
+    ([key, nested]) => (key === flag && nested === true) || setsFlag(nested, flag)
   )
 }
 
@@ -193,10 +210,11 @@ export function mcpRouteRequest(tool: McpToolDefinition, args: unknown): McpRout
     if (!isRecord(input.body)) throw new Refusal('body must be an object')
     body = input.body
   }
-  // autoQueue marks a task for agents to pick up by themselves: that queues
-  // agent work, which D39 keeps away from MCP.
-  if (asksToQueue(body)) {
-    throw new Refusal('Queuing tasks for agents is not available over MCP; leave autoQueue out')
+  // autoQueue marks a task for agents to pick up by themselves, goToAgents
+  // queues a repeating task's occurrences, cancelQueuedWork cancels a queued
+  // task: all agent work, which D39 keeps away from MCP.
+  for (const [flag, refusal] of AGENT_WORK_FLAGS) {
+    if (setsFlag(body, flag)) throw new Refusal(refusal)
   }
   // Plan first (N9.3b) is how agent work runs, which D39 also keeps away.
   if (namesPlanFirst(body)) {

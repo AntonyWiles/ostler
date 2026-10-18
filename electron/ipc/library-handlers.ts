@@ -159,7 +159,13 @@ export function registerLibraryHandlers({
       return libraryService.saveMarkedUpCopy(project.id, itemId, workItemId, png)
     }
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY, (project, selectedItemIds?: string[]) =>
-    libraryService.buildLibraryAiContextSummary(project.id, selectedItemIds ?? [])
+  projectIpc(
+    IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY,
+    (project, selectedItemIds?: string[], use?: unknown) =>
+      libraryService.buildLibraryAiContextSummary(
+        project.id,
+        selectedItemIds ?? [],
+        use === 'planning' ? 'planning' : 'chat'
+      )
   )
 }

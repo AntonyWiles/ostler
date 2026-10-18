@@ -140,6 +140,7 @@ import type {
   ImportLibraryFileInput,
   ImportLibraryResult,
   LibraryAiContextSummary,
+  LibraryContextUse,
   LibraryAttachedBy,
   LibraryItem,
   LibraryItemAttachmentLink,
@@ -2755,9 +2756,11 @@ export interface NexusAPI {
     projectId: string,
     itemId: string
   ): Promise<Result<LibraryItemAttachmentLink[]>>
+  /** What a library context holds; `use` picks the chat's budget (default) or a planning action's. */
   getLibraryAiContextSummary(
     projectId: string,
-    selectedItemIds?: string[]
+    selectedItemIds?: string[],
+    use?: LibraryContextUse
   ): Promise<Result<LibraryAiContextSummary>>
 
   // --- Subscriptions (returns unsubscribe function) ---

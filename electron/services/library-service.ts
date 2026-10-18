@@ -8,6 +8,7 @@ import {
   DEFAULT_AI_ACCESS,
   SNIP_AI_ACCESS,
   LIBRARY_CONTEXT_BUDGET_CHARS,
+  LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS,
   LIBRARY_MAX_ALWAYS_IMAGES,
   LIBRARY_MAX_EXTRACTED_CHARS,
   LIBRARY_MAX_FILE_BYTES,
@@ -17,6 +18,7 @@ import {
   LIBRARY_VISION_MAX_EDGE
 } from '@shared/nexus-api'
 import type {
+  LibraryContextUse,
   CreateLibraryItemInput,
   ImportLibraryFileInput,
   ImportLibraryResult,
@@ -1144,13 +1146,17 @@ export class LibraryService {
     const overflow: LibraryItem[] = []
     let totalChars = 0
     let overBudget = false
-    for (const item of [...selected, ...always]) {
+    // The primary brief, when it is sent at all, goes first and whole, even
+    // when it alone is over the budget; the other items fill what is left.
+    const sent = [...selected, ...always]
+    const brief = sent.find((item) => item.isPrimaryBrief) ?? null
+    for (const item of brief ? [brief, ...sent.filter((entry) => entry !== brief)] : sent) {
       if (overBudget) {
         overflow.push(item)
         continue
       }
       const section = this.renderSection(item, attachedImageIds.has(item.id))
-      if (totalChars + section.length > budgetChars) {
+      if (item !== brief && totalChars + section.length > budgetChars) {
         overBudget = true
         overflow.push(item)
         continue
@@ -1221,9 +1227,13 @@ export class LibraryService {
   /** The context's shape without its content: safe for the renderer. */
   buildLibraryAiContextSummary(
     projectId: string,
-    selectedItemIds: string[] = []
+    selectedItemIds: string[] = [],
+    use: LibraryContextUse = 'chat'
   ): LibraryAiContextSummary {
-    const context = this.buildLibraryAiContext(projectId, { selectedItemIds })
+    const context = this.buildLibraryAiContext(projectId, {
+      selectedItemIds,
+      budgetChars: libraryContextBudget(use)
+    })
     return {
       included: context.included,
       listed: context.listed,
@@ -1286,6 +1296,11 @@ const LIBRARY_CONTEXT_HEADER = [
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 /** Primary brief, other briefs, guides, everything else; newest first within each. */
+/** The text budget of a library context made for this use. */
+export function libraryContextBudget(use: LibraryContextUse): number {
+  return use === 'planning' ? LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS : LIBRARY_CONTEXT_BUDGET_CHARS
+}
+
 function compareAlwaysItems(a: LibraryItem, b: LibraryItem): number {
   const rank = (item: LibraryItem): number =>
     item.isPrimaryBrief ? 0 : item.kind === 'brief' ? 1 : item.kind === 'guide' ? 2 : 3
