@@ -44,7 +44,13 @@ function renderTriage(
         <StaticFeaturesProvider value={{ agents: false, ai }}>
           <StaticPeopleProvider people={[]}>
             <TriageView
-              ws={{ projectId: 'p1', workItems: [ORIGINAL], milestones: [], openWorkItem }}
+              ws={{
+                projectId: 'p1',
+                workItems: [ORIGINAL],
+                milestones: [],
+                openWorkItem,
+                loadPlanning: async () => undefined
+              }}
             />
           </StaticPeopleProvider>
         </StaticFeaturesProvider>

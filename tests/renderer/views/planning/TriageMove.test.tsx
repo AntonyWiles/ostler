@@ -36,6 +36,8 @@ vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
   useProjectList: () => projects
 }))
 
+const onUndone = vi.fn()
+
 const ITEM = makeWorkItem('a', { title: 'Weed the beds', inTriage: true, capturedBy: 'quick-add' })
 
 function renderMove(landsInTriage: boolean) {
@@ -58,6 +60,7 @@ function renderMove(landsInTriage: boolean) {
         workItems={[ITEM]}
         onClose={vi.fn()}
         onDone={vi.fn()}
+        onUndone={onUndone}
       />
     </ToastProvider>
   )
@@ -67,6 +70,7 @@ function renderMove(landsInTriage: boolean) {
 describe('Move to project from To triage', () => {
   beforeEach(() => {
     __resetDismissableStackForTests()
+    onUndone.mockReset()
   })
 
   it('says the task lands in the Backlog of a project that does not triage, and offers undo', async () => {
@@ -81,6 +85,15 @@ describe('Move to project from To triage', () => {
     expect(await screen.findByText('Moved “Weed the beds” to Garden’s Backlog')).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(undoTriageMove).toHaveBeenCalledWith('p1', move))
+  })
+
+  it('tells To triage once the move is undone, so it reads the task back', async () => {
+    const { undoTriageMove } = renderMove(false)
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(onUndone).toHaveBeenCalledTimes(1))
+    expect(undoTriageMove).toHaveBeenCalledTimes(1)
   })
 
   it('says the task waits in the To triage of a project that triages', async () => {

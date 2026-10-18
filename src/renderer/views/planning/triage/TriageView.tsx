@@ -46,6 +46,12 @@ export interface TriageWorkspace {
   milestones: PlanningMilestone[]
   /** Opens a task in the drawer: a suggested duplicate's Open (N4.3b). */
   openWorkItem?: (item: PlanningWorkItem) => void
+  /**
+   * Reads the project's tasks again. A decision changes them in main, which
+   * tells other windows but not this one, so the Board and the List would
+   * miss an accepted task until something else reloaded them.
+   */
+  loadPlanning: () => Promise<unknown>
 }
 
 /** The decisions, each with its key (shown on its button). */
@@ -113,7 +119,7 @@ function acceptedFields(item: PlanningWorkItem): TriageAcceptFields {
  * key per decision acts on the row in focus.
  */
 export function TriageView({ ws }: { ws: TriageWorkspace }) {
-  const { toast, toastUndo } = useToast()
+  const { toast, toastUndo: showUndo } = useToast()
   const [list, setList] = useState<TriageList | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
@@ -125,14 +131,16 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
   const features = useFeatures()
   const suggestions = useTriageSuggestions(projectId)
 
-  const load = useCallback(async () => {
+  /** Reads the list again; the rows it read, or null when it couldn't. */
+  const load = useCallback(async (): Promise<PlanningWorkItem[] | null> => {
     const result = await window.nexusAPI.getTriage(projectId)
     if (!result.ok) {
       setError(result.error)
-      return
+      return null
     }
     setError(null)
     setList(result.value)
+    return result.value.items
   }, [projectId])
 
   // Every task change in the project reloads the workspace's tasks: reload too.
@@ -140,22 +148,49 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
     void load()
   }, [load, ws.workItems])
 
+  const loadPlanning = ws.loadPlanning
+  /**
+   * After a decision or its undo: To triage and the project's tasks, both
+   * read again. An undo that brings a task back without changing the planned
+   * tasks (Move to project's, Won't do's, Duplicate of's) would otherwise
+   * leave it unseen here. The rows To triage read, or null.
+   */
+  const refresh = useCallback(async () => {
+    const [rows] = await Promise.all([load(), loadPlanning()])
+    return rows
+  }, [load, loadPlanning])
+
+  /** A decision's toast with Undo, which reads everything again once it has undone. */
+  const toastUndo = useCallback(
+    (title: string, undo: () => void | Promise<unknown>) =>
+      showUndo(title, async () => {
+        await undo()
+        await refresh()
+      }),
+    [showUndo, refresh]
+  )
+
   const items = list?.items ?? []
   const draft = (item: PlanningWorkItem) => drafts[item.id] ?? draftOf(item)
   const setDraft = (item: PlanningWorkItem, change: Partial<Draft>) =>
     setDrafts((current) => ({ ...current, [item.id]: { ...draft(item), ...change } }))
 
-  const focusRow = (index: number) => {
-    const target = items[Math.max(0, Math.min(index, items.length - 1))]
+  /** Focuses the row at `index` (clamped) of `rows`, the rows shown now unless given. */
+  const focusRow = (index: number, rows: PlanningWorkItem[] = items) => {
+    const target = rows[Math.max(0, Math.min(index, rows.length - 1))]
     if (!target) return
-    focusIndex.current = items.indexOf(target)
+    focusIndex.current = rows.indexOf(target)
     rowRefs.current.get(target.id)?.focus()
   }
 
-  /** After a decision, focus stays where the row was: on the next one. */
+  /**
+   * After a decision, focus stays where the row was: on the next one. The
+   * rows are the ones just read, not this render's, which still hold the
+   * decided row (its element is gone, so focusing it would drop focus).
+   */
   const decided = async (index: number) => {
-    await load()
-    requestAnimationFrame(() => focusRow(index))
+    const rows = await refresh()
+    if (rows) requestAnimationFrame(() => focusRow(index, rows))
   }
 
   const failed = (message: string) =>
@@ -321,6 +356,7 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
         workItems={ws.workItems}
         onClose={() => setDialog(null)}
         onDone={(index) => void decided(index)}
+        onUndone={() => void refresh()}
       />
     </div>
   )
