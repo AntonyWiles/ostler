@@ -96,8 +96,7 @@ export function ProjectSettingsDialog({
   const [colors, setColors] = useState<string[]>([])
   const [autoRun, setAutoRun] = useState<ProjectAutoDispatchConfig | null>(null)
   const [aiSettings, setAiSettings] = useState<ProjectAiSettings | null>(null)
-  // AI is set up. Inside a project kept out of AI, features.ai is off there,
-  // and this is where it is turned back on.
+  // Nexus AI is set up: one switch for every project, with no per-project one.
   const aiSetUp = features.ai
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)

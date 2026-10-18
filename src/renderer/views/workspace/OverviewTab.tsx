@@ -62,7 +62,6 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
     }
   }
   const gitState = useGitState(project.id, features.hasFolder)
-  // Set up, but this project is kept out of AI: no "Set up AI" tip either.
 
   // Until the project's tasks first arrive, its numbers would read "0 Open".
   // A load that failed says so above the view instead.

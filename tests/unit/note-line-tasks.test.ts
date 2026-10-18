@@ -52,6 +52,20 @@ describe('lineTaskDrafts', () => {
     expect(third.dueDate).toMatch(/^2026-10-1[0-9]$/)
   })
 
+  it('assigns a line that names nobody to Me, as quick add does', () => {
+    const withMe: QuickAddContext = {
+      ...CONTEXT,
+      people: [...CONTEXT.people, { id: 'me', name: 'Robin', isMe: true }]
+    }
+    const [first, second, third] = lineTaskDrafts(body, 1, 4, 'each', withMe)
+    expect(first.assigneeId).toBe('me')
+    expect(second.assigneeId).toBe('sam')
+    expect(third.assigneeId).toBe('me')
+    expect(lineTaskDrafts(body, 1, 5, 'one', withMe)[0].assigneeId).toBe('me')
+    // With nobody set as Me, nobody, as quick add.
+    expect(lineTaskDrafts(body, 1, 1, 'each', CONTEXT)[0].assigneeId).toBeNull()
+  })
+
   it('makes one task: the first line the title, the rest the description', () => {
     const drafts = lineTaskDrafts(body, 1, 5, 'one', CONTEXT)
     expect(drafts).toHaveLength(1)

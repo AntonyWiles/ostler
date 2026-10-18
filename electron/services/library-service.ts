@@ -832,13 +832,13 @@ export class LibraryService {
 
   /**
    * Mark up a copy (N4.2b, N32): stores a marked-up PNG as a new Library
-   * image, "<name> (marked up).png", with the original's AI access, and
-   * attaches it to the task named or, from the Library (`workItemId` null),
-   * to every task the original is attached to. The original item and its
-   * file are never changed. The copy is attached as `human` even when it is
-   * human only, as its original may be: `agentAttachments` still never gives
-   * it to an agent. A task already at the cap is skipped from the Library, and
-   * refused when it is the task named.
+   * image, "<name> (marked up).png", with the original's AI access. From a
+   * task's drawer it is attached to that task; from the Library (`workItemId`
+   * null) it starts unattached, for the person to attach where it belongs.
+   * The original item and its file are never changed. The copy is attached
+   * as `human` even when it is human only, as its original may be:
+   * `agentAttachments` still never gives it to an agent. A task already at
+   * the cap is refused.
    */
   async saveMarkedUpCopy(
     projectId: string,
@@ -851,15 +851,13 @@ export class LibraryService {
       throw new Error('Only a picture can be marked up')
     }
     if (!(png instanceof Uint8Array) || !isPng(png)) throw new Error('A marked-up copy is a PNG')
-    const targets =
-      workItemId === null
-        ? this.listItemAttachments(projectId, original.id).map((link) => link.workItemId)
-        : [workItemId]
-    for (const target of targets) this.assertWorkItemInProject(projectId, target)
-    const full = (target: string) =>
-      this.repository.countAttachments(target) >= LIBRARY_MAX_TASK_ATTACHMENTS
-    if (workItemId !== null && full(workItemId)) {
-      throw new Error(t('errors:libraryService.workItemCanCarry', { LIBRARY_MAX_TASK_ATTACHMENTS }))
+    if (workItemId !== null) {
+      this.assertWorkItemInProject(projectId, workItemId)
+      if (this.repository.countAttachments(workItemId) >= LIBRARY_MAX_TASK_ATTACHMENTS) {
+        throw new Error(
+          t('errors:libraryService.workItemCanCarry', { LIBRARY_MAX_TASK_ATTACHMENTS })
+        )
+      }
     }
     const { item } = await this.importFile(
       projectId,
@@ -868,13 +866,10 @@ export class LibraryService {
       original.aiAccess
     )
     if (item.kind !== 'image') throw new Error('A marked-up copy is a PNG')
-    const attached = targets.filter(
-      (target) => this.repository.hasAttachment(item.id, target) || !full(target)
-    )
-    for (const target of attached) {
-      this.repository.upsertAttachment(projectId, item.id, target, 'human', item.revision)
+    if (workItemId !== null) {
+      this.repository.upsertAttachment(projectId, item.id, workItemId, 'human', item.revision)
+      this.notifyAttachmentsChanged(projectId, [workItemId])
     }
-    if (attached.length > 0) this.notifyAttachmentsChanged(projectId, attached)
     return item
   }
 

@@ -9,6 +9,7 @@ import { HarnessService } from '../../electron/services/harness-service'
 import { OpenCodeRunnerService } from '../../electron/services/opencode-runner-service'
 import { PlanningService } from '../../electron/services/planning-service'
 import { DispatcherService } from '../../electron/services/dispatcher-service'
+import { queueWorkItemForHarness } from '../../electron/services/task-intake'
 import type { WatchedProject } from '../../src/shared/nexus-api'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -137,6 +138,49 @@ describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
     await dispatcher.evaluate(project.id)
 
     expect(queued.sort()).toEqual([shown.id, past.id].sort())
+  })
+
+  it('queues a cancelled task again at once while it is in Ready and agents are on', async () => {
+    // What Cancel's confirmation says: the task stays in Ready, and Ready work is queued.
+    const dispatcher = new DispatcherService(
+      harnessService,
+      openCodeRunnerService,
+      planningService,
+      configStore,
+      () => {},
+      (queueProject, workItemId) =>
+        queueWorkItemForHarness(planningService, harnessService, queueProject, workItemId, {
+          allowUnmetDependencies: true
+        })
+    )
+    const human = { kind: 'human' as const }
+    const item = planningService.createWorkItem(
+      project.id,
+      { title: 'Tidy the logs', status: 'ready' },
+      human
+    )
+    await dispatcher.evaluate(project.id)
+    // Queuing makes the task's copy: let it finish, so nothing is left running.
+    await harnessService.prepareCopies(project, 10)
+    const first = planningService.getWorkItem(item.id).linkedHarnessTaskId!
+    expect(first).toBeTruthy()
+
+    // Cancel, as the queue's Cancel does it.
+    harnessService.cancelTask(project, first, item.id)
+    planningService.clearHarnessHandoff(project.id, item.id, first)
+    expect(planningService.getWorkItem(item.id)).toMatchObject({
+      status: 'ready',
+      linkedHarnessTaskId: null
+    })
+
+    await dispatcher.evaluate(project.id)
+    await harnessService.prepareCopies(project, 10)
+    const again = planningService.getWorkItem(item.id).linkedHarnessTaskId
+    expect(again).toBeTruthy()
+    expect(again).not.toBe(first)
+    const queue = harnessService.getState(project).taskQueue
+    expect(queue.find((task) => task.id === first)?.status).toBe('cancelled')
+    expect(queue.find((task) => task.id === again)?.status).toBe('pending')
   })
 
   it('defaults to disabled (off) and concurrency 0 for every project', () => {

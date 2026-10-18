@@ -383,10 +383,10 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const roundActionsFor = (milestone: PlanningMilestone): RoundActions | undefined => {
     if (ws.milestones.some((candidate) => candidate.previousRoundId === milestone.id))
       return undefined
-    const hasTasks = ws.workItems.some((item) => item.milestoneId === milestone.id)
     const on = milestone.repeat?.on === true
+    // Offered with no tasks yet too: a round copies the tasks it has when the next one starts.
     return {
-      ...(hasTasks || milestone.repeat ? { repeat: () => setRepeating(milestone) } : {}),
+      repeat: () => setRepeating(milestone),
       ...(on
         ? {
             startNow: () => void startNextRound(milestone),

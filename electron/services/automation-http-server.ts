@@ -2495,7 +2495,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/work-items/:workItemId/copy',
     description:
-      'Copy a task, as the app’s Copy task does: a new task in Backlog at the end of the order, with the same title followed by "(copy)", description, checklist (unticked), labels, priority, estimate, assignee, start, due and show-from dates and custom field values, and a "copied-from" link back. Comments, activity, attachments, waits-on, milestone, iteration, subtasks and agent links are not copied. It is a create like POST /work-items, so rules see it as one.',
+      'Copy a task, as the app’s Copy task does: a new task in Backlog at the end of the order, with the same title followed by "(copy)", description, checklist (unticked), labels, priority, estimate, assignee, start, due and show-from dates, milestone, iteration and custom field values, and a "copied-from" link back. Comments, activity, attachments, waits-on, subtasks and agent links are not copied. It is a create like POST /work-items, so rules see it as one.',
     request: 'No body.',
     response: '{ ok: true, value: { workItem: PlanningWorkItem, link: TaskLink } }'
   },

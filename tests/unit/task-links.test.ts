@@ -192,6 +192,11 @@ describe('Links between tasks (N2.4)', () => {
       const person = people.create({ name: 'Alex' })
       people.close()
       const milestone = planning.createMilestone('p1', { name: 'M1', outcome: '' })
+      const iteration = planning.iterations.create('p1', {
+        name: 'Sprint 4',
+        startDate: '2026-10-05',
+        endDate: '2026-10-16'
+      })
       const blocker = create('Something first')
       const source = create('Write the guide', {
         description: 'All of it',
@@ -206,6 +211,7 @@ describe('Links between tasks (N2.4)', () => {
         showFrom: '2026-10-07',
         fieldValues: { [field.id]: 5 },
         milestoneId: milestone.id,
+        iterationId: iteration.id,
         dependencyIds: [blocker.id]
       })
       planning.setChecklistItemChecked(source.id, 'Outline', true, human)
@@ -229,7 +235,9 @@ describe('Links between tasks (N2.4)', () => {
         targetDate: '2026-10-10',
         showFrom: '2026-10-07',
         fieldValues: { [field.id]: 5 },
-        milestoneId: null,
+        // The milestone and iteration come too: the copy is part of the same plan.
+        milestoneId: milestone.id,
+        iterationId: iteration.id,
         dependencyIds: [],
         linkedHarnessTaskId: null
       })

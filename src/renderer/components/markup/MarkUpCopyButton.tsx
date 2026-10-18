@@ -10,9 +10,8 @@ import { t } from '@shared/i18n'
  * Mark up a copy (N4.2b): on a picture attached to a task, or a picture in
  * the Library. Opens the editor on the picture and saves a new Library
  * image, "<name> (marked up).png", with the original's AI access, attached
- * to the task (`workItemId`) or, from the Library, to every task the
- * original is attached to. The original is never changed. Shown only for
- * pictures a canvas can open.
+ * to the task (`workItemId`); from the Library it starts unattached. The
+ * original is never changed. Shown only for pictures a canvas can open.
  */
 export function MarkUpCopyButton({
   item,

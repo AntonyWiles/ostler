@@ -270,7 +270,7 @@ describe('Turned down (N1.1b)', () => {
     expect(within(list).queryByText('Closed task')).toBeNull()
     expect(within(list).queryByText('Finished idea')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reopen “Blockchain”' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bring back “Blockchain”' }))
     await waitFor(() =>
       expect(ws.reopenWorkItem).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }))
     )

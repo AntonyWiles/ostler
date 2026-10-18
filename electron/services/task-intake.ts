@@ -48,7 +48,7 @@ export function queueWorkItemForHarness(
   // nothing for queued work to run in.
   requireProjectFolder(project, 'Queuing a task for an agent')
   if (sourceItem.deletedAt) throw new Error('This item is in the recycle bin; restore it first')
-  if (sourceItem.archivedAt) throw new Error('This item is archived; restore it first')
+  if (sourceItem.archivedAt) throw new Error('This item is archived; bring it back first')
   // A task in Someday or hidden until later is not for now (N1.1a). Today is
   // this PC's local date, the same day the person sees.
   const hidden = hiddenQueueRefusal(sourceItem, todayIsoDate())

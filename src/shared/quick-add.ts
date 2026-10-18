@@ -264,6 +264,21 @@ function findProject(name: string, projects: QuickAddProject[]): QuickAddProject
   return prefix.length === 1 ? prefix[0] : null
 }
 
+/**
+ * Who a captured task is for, the one rule for capture: the @person the words
+ * name, else Me, so it shows in your Upcoming on Home, which lists only tasks
+ * assigned to you. Null when nobody is named and no one is Me. Quick add and
+ * Make a task from a line both ask this.
+ */
+export function captureAssigneeId(named: string | null, meId: string | null): string | null {
+  return named ?? meId
+}
+
+/** Me among the people quick add reads, or null. */
+export function quickAddMeId(people: readonly QuickAddPerson[]): string | null {
+  return people.find((person) => person.isMe)?.id ?? null
+}
+
 export function parseQuickAdd(text: string, context: QuickAddContext): QuickAddResult {
   const list = words(text)
   const ignore = new Set(context.ignore ?? [])

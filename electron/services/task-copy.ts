@@ -3,8 +3,10 @@ import type { CreatePlanningWorkItemInput, PlanningWorkItem } from '@shared/nexu
 export interface TaskCopyOptions {
   /** The copy's title: Copy task marks it "(copy)", a new round keeps it. */
   title: string
-  /** The copy's milestone; left out, it has none (Copy task). */
+  /** The copy's milestone: Copy task keeps the task's, a round's copies go to the round. */
   milestoneId?: string | null
+  /** The copy's iteration: Copy task keeps the task's; left out (a round), none. */
+  iterationId?: string | null
   /** Moves each of the copy's dates (a new round); left out, they stay as they are. */
   shiftDate?: (value: string) => string
 }
@@ -14,9 +16,9 @@ export interface TaskCopyOptions {
  * one path): the description, the checklist (unticked: a new task has no
  * ticks), labels, priority, estimate, person, dates, custom field values and
  * the task's type, in Backlog, the first column. Comments, activity,
- * attachments, time entries, agent links, the parent, waits-on links, the
- * iteration and the repeat stay behind: each caller adds what it carries
- * over. A field added to tasks later is copied by adding it here.
+ * attachments, time entries, agent links, the parent, waits-on links and
+ * the repeat stay behind. The milestone and iteration are each caller's to
+ * give. A field added to tasks later is copied by adding it here.
  */
 export function taskCopyInput(
   source: PlanningWorkItem,
@@ -38,6 +40,7 @@ export function taskCopyInput(
     showFrom: date(source.showFrom),
     fieldValues: source.fieldValues ?? {},
     typeId: source.typeId ?? null,
-    ...(options.milestoneId !== undefined ? { milestoneId: options.milestoneId } : {})
+    ...(options.milestoneId !== undefined ? { milestoneId: options.milestoneId } : {}),
+    ...(options.iterationId !== undefined ? { iterationId: options.iterationId } : {})
   }
 }

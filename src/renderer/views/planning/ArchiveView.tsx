@@ -129,10 +129,15 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
         : window.nexusAPI.unarchivePlanningWorkItem(item.id)
     )
     if (done.length === 0) return
+    // The recycle bin restores; the Archive brings back what was set aside.
     toastUndo(
-      done.length === 1
-        ? t('tasks:archiveView.restored', { title: done[0].title })
-        : t('tasks:archiveView.restoredTasks', { count: done.length }),
+      isBin
+        ? done.length === 1
+          ? t('tasks:archiveView.restored', { title: done[0].title })
+          : t('tasks:archiveView.restoredTasks', { count: done.length })
+        : done.length === 1
+          ? t('tasks:archiveView.broughtBack', { title: done[0].title })
+          : t('tasks:archiveView.broughtBackTasks', { count: done.length }),
       async () => {
         for (const item of done)
           await (isBin
@@ -233,7 +238,9 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
               {t('tasks:archiveView.selected', { chosenCount: chosen.length })}
             </span>
             <Button icon={RotateCcw} disabled={busy} onClick={() => void restore(chosen)}>
-              {t('tasks:archiveView.restore', { chosenCount: chosen.length })}
+              {isBin
+                ? t('tasks:archiveView.restore', { chosenCount: chosen.length })
+                : t('tasks:archiveView.bringBack', { chosenCount: chosen.length })}
             </Button>
             {isBin ? (
               <Button
@@ -398,7 +405,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                 )}
                 <span role="cell" className="archive-table__actions">
                   <Button size="sm" disabled={busy} onClick={() => void restore([item])}>
-                    {wontDo && !isBin ? t('tasks:wontDo.reopen') : t('tasks:archiveView.restore2')}
+                    {isBin ? t('tasks:archiveView.restore2') : t('tasks:archiveView.bringBack2')}
                   </Button>
                   {isBin ? (
                     <Button

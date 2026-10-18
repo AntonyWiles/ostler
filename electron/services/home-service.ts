@@ -301,9 +301,13 @@ export class HomeService {
     return queryTimelineOverview(this.deps.db, this.enabledProjects())
   }
 
-  /** Blocked tasks, and, while agents are on, agent questions and reviews waiting. */
+  /**
+   * Blocked tasks, and, while agents are on, agent questions and reviews
+   * waiting, in the projects in play: like Today, Upcoming and My work, an On
+   * hold or Done project is left out until it moves back to Active.
+   */
   getNeedsYou(): NeedsYouEntry[] {
-    const projects = this.enabledProjects()
+    const projects = this.inPlayProjects()
     if (projects.length === 0) return []
     const rows = this.deps.db
       .prepare(

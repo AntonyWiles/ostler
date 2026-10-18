@@ -43,7 +43,9 @@
     "editInExcel": "Edit in Excel",
     "bringChangesBack": "Bring changes back",
     "roundsFile": "Rounds of {{name}}",
-    "exportCsv": "Export CSV"
+    "exportCsv": "Export CSV",
+    "exportButton": "Export",
+    "saveButton": "Save"
   },
   "libraryHandlers": {
     "importIntoLibrary": "Import into library",
@@ -101,7 +103,7 @@
     "restoreItemRecycleBin": "Restore this item from the recycle bin first",
     "wontDoDone": "This task is done. Archive finished work instead of closing it as won’t do.",
     "wontDoAlready": "This task is already closed as won’t do",
-    "wontDoArchived": "This task is archived. Reopen it first.",
+    "wontDoArchived": "This task is archived. Bring it back first.",
     "wontDoReasonTooLong": "The reason can be at most {{max}} characters",
     "blockerWasNotFound": "Blocker was not found",
     "blockerAlreadyResolved": "Blocker is already resolved",
@@ -330,7 +332,7 @@
   },
   "peopleService": {
     "chooseSomeoneElseBefore": "Choose someone else as you before archiving yourself",
-    "unarchivePersonFirst": "Unarchive this person first",
+    "unarchivePersonFirst": "Bring this person back first",
     "personNotFound": "Person not found",
     "personNeedsName": "A person needs a name",
     "nameCanMostCharacters": "A name can be at most {{MAX_NAME}} characters",

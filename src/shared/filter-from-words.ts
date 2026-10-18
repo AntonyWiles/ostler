@@ -57,9 +57,18 @@ export interface FilterVocabulary {
   contacts?: Array<{ id: string; name: string }>
 }
 
-/** The lists `capVocabulary` can cut. */
-export type FilterVocabularyList =
-  'labels' | 'milestones' | 'goals' | 'iterations' | 'types' | 'people' | 'contacts'
+/** The lists `capVocabulary` can cut: each has its own note in words. */
+export const FILTER_VOCABULARY_LISTS = [
+  'labels',
+  'milestones',
+  'goals',
+  'iterations',
+  'types',
+  'people',
+  'contacts'
+] as const
+
+export type FilterVocabularyList = (typeof FILTER_VOCABULARY_LISTS)[number]
 
 /** Why part of the answer was left out, for the box to say in words. */
 export type FilterWordsNote =
@@ -206,7 +215,8 @@ function mapName(kind: FilterValueKind, name: string, vocabulary: FilterVocabula
   }
 }
 
-const LIST_KINDS: readonly FilterValueKind[] = [
+/** Value kinds that are lists of names: an unknown one gives an `unknownName` note. */
+export const LIST_KINDS: readonly FilterValueKind[] = [
   'statuses',
   'priorities',
   'people',

@@ -318,11 +318,24 @@ describe('repeating rounds (N5.7a)', () => {
     expect(planning.rounds.startDueRounds([], '2027-09-01')).toEqual([])
   })
 
+  it('repeats a milestone with no tasks yet, and copies the tasks it has by then', () => {
+    const empty = planning.createMilestone('p1', { name: 'Newsletter', targetDate: '2027-03-10' })
+    const repeating = repeatMonthly(empty.id)
+    expect(repeating.repeat?.on).toBe(true)
+    expect(
+      planning.rounds.preview(empty.id, { rule: MONTHLY, lengthDays: 10, nextStart: '2027-04-01' })
+    ).toMatchObject({ taskCount: 0, repeatingCount: 0 })
+    planning.createWorkItem('p1', { title: 'Write it', milestoneId: empty.id }, human)
+    const round = planning.rounds.startNextRound(empty.id, human)
+    expect(tasksOf(round.id).map((item) => item.title)).toEqual(['Write it'])
+  })
+
   it('shares Copy task’s copying code: Copy task still marks the copy and links it', () => {
-    const { gather } = accounts()
+    const { gather, milestone } = accounts()
     const { workItem, link } = planning.copyWorkItem(gather.id, human)
     expect(workItem.title).toBe('Gather receipts (copy)')
-    expect(workItem.milestoneId).toBeNull()
+    // Copy task keeps the milestone; a round's copies go to the new round instead.
+    expect(workItem.milestoneId).toBe(milestone.id)
     expect(workItem.roundSourceId).toBeUndefined()
     expect(link.kind).toBe('copied-from')
   })
