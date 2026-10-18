@@ -205,6 +205,7 @@ const api: NexusAPI = {
   undoTriageMove: (projectId, move) =>
     ipcRenderer.invoke(IPC_CHANNELS.UNDO_TRIAGE_MOVE, projectId, move),
   getTriage: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TRIAGE, projectId),
+  getTriageWaiting: () => ipcRenderer.invoke(IPC_CHANNELS.GET_TRIAGE_WAITING),
   suggestTriage: (projectId, workItemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.SUGGEST_AI_TRIAGE, projectId, workItemId),
   getTryRun: (projectId, sessionId) =>

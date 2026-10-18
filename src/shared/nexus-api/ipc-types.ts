@@ -515,6 +515,7 @@ export const IPC_CHANNELS = {
   MOVE_TRIAGED_WORK_ITEM: 'nexus:move-triaged-work-item',
   UNDO_TRIAGE_MOVE: 'nexus:undo-triage-move',
   GET_TRIAGE: 'nexus:get-triage',
+  GET_TRIAGE_WAITING: 'nexus:get-triage-waiting',
   // Triage suggestions (N4.3b): Nexus AI suggests; nothing is saved.
   SUGGEST_AI_TRIAGE: 'nexus:suggest-ai-triage',
   HARNESS_SEND_BACK_TASK_WORK: 'nexus:harness-send-back-task-work',
@@ -1376,6 +1377,8 @@ export interface NexusAPI {
   undoTriageMove(projectId: string, move: TriageMoveResult): Promise<Result<PlanningWorkItem>>
   /** To triage in one call: the waiting tasks, oldest first, and each one's first picture. */
   getTriage(projectId: string): Promise<Result<TriageList>>
+  /** The projects with a task waiting in To triage, where To triage is offered with the setting off. */
+  getTriageWaiting(): Promise<Result<string[]>>
   /**
    * Suggest (N4.3b): a priority, labels and likely duplicates for a task in
    * To triage, from Nexus AI over candidates Nexus's search found. Saves nothing.

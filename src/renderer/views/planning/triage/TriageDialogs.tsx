@@ -50,6 +50,13 @@ export function TriageDialogs({
 
   const originals = workItems.filter((candidate) => candidate.id !== item.id)
   const otherProjects = projects.filter((project) => project.id !== projectId && project.enabled)
+  // Where the moved task lands follows the chosen project's triage setting.
+  const target = otherProjects.find((project) => project.id === choice)
+  const moveHint = !target
+    ? t('tasks:triage.moveHint')
+    : target.triageCaptures === true
+      ? t('tasks:triage.moveHintTriage')
+      : t('tasks:triage.moveHintBacklog')
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -75,8 +82,12 @@ export function TriageDialogs({
         if (!result.ok) return failed(result.error)
         const move = result.value
         const to = projects.find((project) => project.id === choice)
-        toastUndo(t('tasks:triage.moved', { title: item.title, project: to?.name ?? '' }), () =>
-          window.nexusAPI.undoTriageMove(projectId, move)
+        toastUndo(
+          t(move.workItem.inTriage ? 'tasks:triage.moved' : 'tasks:triage.movedToBacklog', {
+            title: item.title,
+            project: to?.name ?? ''
+          }),
+          () => window.nexusAPI.undoTriageMove(projectId, move)
         )
       }
       onClose()
@@ -150,7 +161,7 @@ export function TriageDialogs({
             <Select
               data-autofocus
               label={t('tasks:triage.toProject')}
-              hint={t('tasks:triage.moveHint')}
+              hint={moveHint}
               value={choice}
               onChange={(event) => setChoice(event.target.value)}
               options={[

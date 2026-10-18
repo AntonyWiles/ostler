@@ -58,6 +58,11 @@ export interface ViewContext {
    * what exists: a hidden view still opens from a link or search.
    */
   level?: InterfaceLevel
+  /**
+   * Inside a project: its To triage can hold something, because Triage new
+   * captures is on or a task waits there. Absent: yes (global views, tests).
+   */
+  triage?: boolean
 }
 
 export interface ViewDefinition<Props = object> {
@@ -78,6 +83,12 @@ export interface ViewDefinition<Props = object> {
   /** Extra words the command palette matches. */
   keywords?: string[]
   isAvailable(ctx: ViewContext): boolean
+  /**
+   * Whether an available view is offered (tabs, the More menu, the command
+   * palette, the menu bar) when it has nothing to show. Absent: always. Like
+   * a view the level hides, an unoffered view still opens from its path.
+   */
+  isOffered?(ctx: ViewContext): boolean
   /** Lazy, so Files (and Monaco) load only when opened. Absent: no page of its own. */
   element?: ComponentType<Props>
   /** Loads the view's code without rendering it (P9.1: warmed after the first screen). */
@@ -533,6 +544,8 @@ export const PROJECT_VIEWS = [
       return keywordList('navigation:views.triage.keywords')
     },
     isAvailable: always,
+    // Offered only when it can hold something: the setting is on or a task waits.
+    isOffered: (ctx: ViewContext) => ctx.triage !== false,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/TriageTab'), 'TriageTab')
   },
   {
@@ -707,14 +720,31 @@ function isShownIn(entry: { id: string; scope: 'global' | 'project' }, ctx: View
   return isShownAt(ctx.level ?? FALLBACK_LEVEL, key, inUse)
 }
 
+/** Whether an available view is offered in `ctx` apart from its level (`isOffered`). */
+function isOffered(
+  view: Pick<ViewDefinition, 'isAvailable' | 'isOffered'>,
+  ctx: ViewContext
+): boolean {
+  return view.isOffered ? view.isOffered(ctx) : true
+}
+
 /** The project views available in `ctx` and offered at its level, with this placement, in order. */
 export function projectViews(
   ctx: ViewContext,
   placement: 'tab' | 'more' = 'tab'
 ): ProjectViewDefinition[] {
   return byOrder(PROJECT_VIEWS).filter(
-    (view) => view.placement === placement && view.isAvailable(ctx) && isShownIn(view, ctx)
+    (view) =>
+      view.placement === placement &&
+      view.isAvailable(ctx) &&
+      isOffered(view, ctx) &&
+      isShownIn(view, ctx)
   )
+}
+
+/** Every project view that opens in `ctx` from its path, offered or not, in order. */
+export function openableProjectViews(ctx: ViewContext): ProjectViewDefinition[] {
+  return byOrder(PROJECT_VIEWS).filter((view) => view.isAvailable(ctx))
 }
 
 /** Every available project view offered at the level, tabs first. */
@@ -724,7 +754,9 @@ export function allProjectViews(ctx: ViewContext): ProjectViewDefinition[] {
 
 /** The project views that exist in `ctx` but its level does not offer, in order. */
 export function hiddenProjectViews(ctx: ViewContext): ProjectViewDefinition[] {
-  return byOrder(PROJECT_VIEWS).filter((view) => view.isAvailable(ctx) && !isShownIn(view, ctx))
+  return byOrder(PROJECT_VIEWS).filter(
+    (view) => view.isAvailable(ctx) && isOffered(view, ctx) && !isShownIn(view, ctx)
+  )
 }
 
 /** Global views: the sidebar's ('tab', the default), or every one ('all'), offered at the level. */
@@ -796,7 +828,9 @@ export function projectViewToOpen(
 ): ProjectViewId {
   if (routeView) return availableProjectView(routeView, ctx)
   const last = findProjectView(lastView)
-  return last && last.isAvailable(ctx) && isShownIn(last, ctx) ? last.id : DEFAULT_PROJECT_VIEW
+  return last && last.isAvailable(ctx) && isOffered(last, ctx) && isShownIn(last, ctx)
+    ? last.id
+    : DEFAULT_PROJECT_VIEW
 }
 
 /** Whether a project view is offered at `ctx.level` (it may still be open by link). */

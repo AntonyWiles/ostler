@@ -339,6 +339,8 @@ describe('triage (N4.3a)', () => {
 
   describe('Move to project', () => {
     it('makes the task again in the other project’s triage and bins the original', async () => {
+      // The other project triages new captures, so the task waits there.
+      triaged.add('p2')
       planning.createWorkItem('p2', { title: 'Labelled', labels: ['outdoors'] }, human)
       const waiting = capture('p1', {
         title: 'Fix the gate',
@@ -398,6 +400,82 @@ describe('triage (N4.3a)', () => {
       expect(library.listItems('p2')).toEqual([])
     })
 
+    it('lands as an ordinary Backlog task in a project that does not triage, and undo puts it back', async () => {
+      const waiting = capture('p1', { title: 'Weed the beds', priority: 'high' })
+      const note = library.createItem('p1', { kind: 'note', title: 'Beds', aiAccess: 'always' })
+      library.attachToWorkItem('p1', waiting.id, note.id, 'human')
+
+      const move = await moveFromTriage(
+        { planning, library },
+        projects[0],
+        waiting.id,
+        projects[1],
+        human
+      )
+
+      expect(move.workItem).toMatchObject({
+        projectId: 'p2',
+        title: 'Weed the beds',
+        priority: 'high',
+        status: 'backlog',
+        inTriage: false,
+        capturedBy: null
+      })
+      expect(planning.listWorkItems('p2', 'triage')).toEqual([])
+      expect(planning.listWorkItems('p2', 'planned').map((item) => item.id)).toEqual([
+        move.workItem.id
+      ])
+      expect(library.listWorkItemAttachments('p2', move.workItem.id)).toHaveLength(1)
+
+      undoTriageMove(
+        { planning, library },
+        projects[0],
+        { ...move, workItemId: move.workItem.id },
+        human
+      )
+      expect(planning.getWorkItem(waiting.id)).toMatchObject({ deletedAt: null, inTriage: true })
+      expect(() => planning.getWorkItem(move.workItem.id)).toThrow()
+      expect(library.listItems('p2')).toEqual([])
+    })
+
+    it('does not undo a move once the moved task was changed or accepted', async () => {
+      const toBacklog = await moveFromTriage(
+        { planning, library },
+        projects[0],
+        capture('p1', { title: 'Edited later' }).id,
+        projects[1],
+        human
+      )
+      vi.setSystemTime(new Date(2026, 9, 7, 10, 5))
+      planning.updateWorkItem(toBacklog.workItem.id, { priority: 'low' }, human)
+      expect(() =>
+        undoTriageMove(
+          { planning, library },
+          projects[0],
+          { ...toBacklog, workItemId: toBacklog.workItem.id },
+          human
+        )
+      ).toThrow('The moved task has been decided on; it cannot be undone')
+
+      triaged.add('p3')
+      const toTriage = await moveFromTriage(
+        { planning, library },
+        projects[0],
+        capture('p1', { title: 'Accepted later' }).id,
+        projects[2],
+        human
+      )
+      acceptFromTriage(planning, projects[2], toTriage.workItem.id, {}, human)
+      expect(() =>
+        undoTriageMove(
+          { planning, library },
+          projects[0],
+          { ...toTriage, workItemId: toTriage.workItem.id },
+          human
+        )
+      ).toThrow('The moved task has been decided on; it cannot be undone')
+    })
+
     it('moves nothing when a Library copy fails', async () => {
       const waiting = capture('p1')
       const note = library.createItem('p1', { kind: 'note', title: 'Kept', aiAccess: 'always' })
@@ -430,6 +508,24 @@ describe('triage (N4.3a)', () => {
       await expect(
         moveFromTriage({ planning, library }, projects[0], plain.id, projects[1], human)
       ).rejects.toThrow('This task is not in To triage')
+    })
+  })
+
+  describe('where To triage is offered', () => {
+    it('lists the registered projects with a live task waiting in To triage', () => {
+      expect(planning.listProjectsWithTriage()).toEqual([])
+      capture('p1')
+      capture('p1')
+      triaged.add('p2')
+      const binned = capture('p2')
+      planning.createWorkItem('p3', { title: 'Plain' }, human)
+      expect(planning.listProjectsWithTriage()).toEqual(['p1', 'p2'])
+      planning.moveWorkItemToBin(binned.id, human)
+      // Turning triage off with nothing waiting leaves nothing to offer.
+      triaged.delete('p2')
+      expect(planning.listProjectsWithTriage()).toEqual(['p1'])
+      acceptAllFromTriage(planning, projects[0], human)
+      expect(planning.listProjectsWithTriage()).toEqual([])
     })
   })
 

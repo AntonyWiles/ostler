@@ -14,9 +14,9 @@ import {
   useViewContext
 } from '../../navigation/features'
 import {
-  hiddenProjectViews,
   isProjectViewShown,
   levelOfEntry,
+  openableProjectViews,
   projectViews,
   projectViewToOpen,
   type ProjectViewId
@@ -303,8 +303,9 @@ function Workspace({
 
   const tabs = projectViews(ctx, 'tab')
   const moreViews = projectViews(ctx, 'more')
-  // Views the level hides: still opened by a link, search or the menu bar.
-  const openable = [...tabs, ...moreViews, ...hiddenProjectViews(ctx)]
+  // Views the level hides, or To triage with nothing in it: still opened by
+  // a link, search or the menu bar.
+  const openable = openableProjectViews(ctx)
 
   // Remember the view, and put a usable view in the path: a bare project
   // link gets its last view, and a view that is not available here (Files

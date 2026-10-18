@@ -160,6 +160,7 @@ describe('automation-http-server.ts triage (N4.3a)', () => {
   })
 
   it('moves a task in triage to another project, and still reorders with a placement', async () => {
+    // Garden does not triage new captures: the task lands there as an ordinary task.
     const waiting = await call<PlanningWorkItem>('POST', '/work-items', {
       title: 'Wrong project',
       triage: true
@@ -171,12 +172,32 @@ describe('automation-http-server.ts triage (N4.3a)', () => {
     expect(moved.value.workItem).toMatchObject({
       projectId: 'garden',
       title: 'Wrong project',
-      inTriage: true
+      status: 'backlog',
+      inTriage: false
     })
     expect(moved.value.movedFromId).toBe(waiting.value.id)
     expect(planning.getWorkItem(waiting.value.id).deletedAt).not.toBeNull()
+    const gardenTriage = await call<PlanningWorkItem[]>(
+      'GET',
+      '/work-items?scope=triage',
+      undefined,
+      1
+    )
+    expect(gardenTriage.value).toEqual([])
+
+    // With triage on in Garden, the next one waits in its To triage.
+    const turnedOn = await call('PUT', '/triage', { enabled: true }, 1)
+    expect(turnedOn.status).toBe(200)
+    const next = await call<PlanningWorkItem>('POST', '/work-items', {
+      title: 'Also wrong',
+      triage: true
+    })
+    const movedAgain = await call<TriageMoveResult>('POST', `/work-items/${next.value.id}/move`, {
+      projectId: 'garden'
+    })
+    expect(movedAgain.value.workItem).toMatchObject({ projectId: 'garden', inTriage: true })
     const garden = await call<PlanningWorkItem[]>('GET', '/work-items?scope=triage', undefined, 1)
-    expect(garden.value.map((item) => item.title)).toEqual(['Wrong project'])
+    expect(garden.value.map((item) => item.title)).toEqual(['Also wrong'])
 
     const plain = await call<PlanningWorkItem>('POST', '/work-items', { title: 'Plain' })
     const refused = await call('POST', `/work-items/${plain.value.id}/move`, {

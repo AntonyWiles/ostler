@@ -3,7 +3,10 @@ import {
   allProjectViews,
   availableProjectView,
   globalViews,
+  hiddenProjectViews,
+  openableProjectViews,
   PROJECT_VIEWS,
+  projectViewToOpen,
   projectViews,
   SETTINGS_SECTIONS,
   settingsSections,
@@ -140,6 +143,24 @@ describe('navigation registry', () => {
     )
     expect(availableProjectView('portfolio', noFolder)).toBe('overview')
     expect(availableProjectView(null, noFolder)).toBe('overview')
+  })
+
+  it('offers To triage only when it can hold something, and still opens it from its path', () => {
+    const empty: ViewContext = { hasFolder: false, agents: false, ai: false, triage: false }
+    for (const ctx of [empty, { ...empty, level: 'essentials' as const }]) {
+      expect(ids(projectViews(ctx, 'more'))).not.toContain('triage')
+      expect(ids(allProjectViews(ctx))).not.toContain('triage')
+      // Not listed as hidden by the level either: there is nothing in it.
+      expect(ids(hiddenProjectViews(ctx))).not.toContain('triage')
+      expect(ids(openableProjectViews(ctx))).toContain('triage')
+      expect(projectViewToOpen('triage', null, ctx)).toBe('triage')
+    }
+    // The view used last is not reopened once it is no longer offered.
+    expect(projectViewToOpen(null, 'triage', empty)).toBe('overview')
+
+    const holding = { ...empty, triage: true }
+    expect(ids(projectViews(holding, 'more'))).toContain('triage')
+    expect(projectViewToOpen(null, 'triage', holding)).toBe('triage')
   })
 
   it('has unique, stable ids', () => {

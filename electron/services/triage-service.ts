@@ -93,10 +93,12 @@ export function acceptAllFromTriage(
 }
 
 /**
- * Move to project: the task is made again in the other project's To triage
- * with its Library attachments copied into that project's Library, and the
- * original goes to the recycle bin. The files are copied first: if a copy
- * fails, nothing is moved. If the move itself is refused, the copies go.
+ * Move to project: the task is made again in the other project, in its To
+ * triage when that project triages new captures and as an ordinary Backlog
+ * task when it does not (`moveTriagedWorkItem`), with its Library
+ * attachments copied into that project's Library, and the original goes to
+ * the recycle bin. The files are copied first: if a copy fails, nothing is
+ * moved. If the move itself is refused, the copies go.
  */
 export async function moveFromTriage(
   deps: { planning: PlanningService; library: LibraryService | null },
@@ -125,6 +127,8 @@ export async function moveFromTriage(
 /**
  * Undo of Move to project: the original comes back from the recycle bin into
  * To triage, and the new task and the Library copies made for it are removed.
+ * Only while the new task is as the move left it: still waiting in To triage,
+ * or, where it landed as an ordinary task, never changed since.
  */
 export function undoTriageMove(
   deps: { planning: PlanningService; library: LibraryService | null },
@@ -136,11 +140,19 @@ export function undoTriageMove(
   if (original.projectId !== project.id)
     throw new Refusal('Planning work item belongs to another project')
   const made = deps.planning.getWorkItem(move.workItemId)
-  if (!made.inTriage) throw new Refusal('The moved task has been decided on; it cannot be undone')
+  if (!asMoved(made)) throw new Refusal('The moved task has been decided on; it cannot be undone')
   const restored = deps.planning.restoreWorkItem(original.id, actor)
   deps.planning.deleteWorkItem(made.id, actor)
   removeCopies(deps.library, made.projectId, move.copiedItemIds ?? [])
   return restored
+}
+
+function asMoved(made: PlanningWorkItem): boolean {
+  if (made.inTriage) return true
+  // Accepted from To triage keeps its capturedBy; an ordinary landing has none.
+  return (
+    !made.capturedBy && made.updatedAt === made.createdAt && !made.archivedAt && !made.deletedAt
+  )
 }
 
 function removeCopies(library: LibraryService | null, projectId: string, ids: string[]): void {
