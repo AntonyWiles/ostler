@@ -787,13 +787,6 @@ button.task-library-list__open:hover .task-library-list__title {
   min-width: 12rem;
 }
 
-/* Fields a task's type hides (N2.7b): how many, and a way to show them. */
-.task-custom-fields__hidden {
-  margin: var(--space-200) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-body-sm);
-}
-
 /* Under an AI field (N8.4): who filled it, and Fill with AI. */
 .task-custom-fields__ai {
   display: flex;

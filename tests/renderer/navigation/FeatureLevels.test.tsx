@@ -321,7 +321,9 @@ describe('Project settings at each level', () => {
     for (const name of ['Task types', 'Fields', 'Estimates', 'GitHub', 'Rules', 'Budget'])
       expect(heading(name), name).toBeNull()
     expect(screen.queryByLabelText('Stage')).toBeNull()
-    expect(screen.getByText(/hidden at Essentials/)).toBeVisible()
+    expect(
+      screen.getByText('Settings this project doesn’t use yet are hidden at Essentials.')
+    ).toBeVisible()
   })
 
   it('adds the planning groups at Standard and the rest at Everything', async () => {

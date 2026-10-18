@@ -46,27 +46,58 @@ describe('the drawer’s fields for a task type (N2.7b)', () => {
     base = await renderPlanningWorkspace()
   })
 
-  it('shows only the type’s fields, says how many more are hidden, and shows them on request', () => {
+  const drawerFor = (editFieldValues: Record<string, unknown>) =>
     render(
       <TaskCustomFieldsSection
         ws={withWorkspace(base, {
           fields: FIELDS,
           taskTypes: [bug],
           editTypeId: 'y1',
-          editFieldValues: { f1: 'Click save', f2: '1.2' },
+          editFieldValues: editFieldValues as PlanningWorkspace['editFieldValues'],
           saveFailures: []
         })}
       />
     )
+
+  it('shows only the type’s fields, counts the hidden ones with values, and shows them on request', () => {
+    drawerFor({ f1: 'Click save', f2: '1.2', f3: 'Acme' })
     expect(screen.getByLabelText('Version')).toHaveValue('1.2')
     expect(screen.queryByLabelText('Steps')).toBeNull()
-    expect(screen.getByText(/2 more fields are hidden for Bug/)).toBeVisible()
+    const sentence = screen.getByText('2 more fields with values are hidden for Bug.')
+    expect(sentence).toBeVisible()
+    // The same note as the level's, so the two read alike.
+    expect(sentence.closest('p')).toHaveClass('hidden-fields-note')
     fireEvent.click(screen.getByRole('button', { name: 'Show them' }))
-    // The hidden value was kept all along.
+    // The hidden values were kept all along.
     expect(screen.getByLabelText('Steps')).toHaveValue('Click save')
-    expect(screen.getByLabelText('Customer')).toBeVisible()
+    expect(screen.getByLabelText('Customer')).toHaveValue('Acme')
+    expect(screen.getByText('Showing the fields Bug hides.')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Hide them' }))
     expect(screen.queryByLabelText('Steps')).toBeNull()
+  })
+
+  it('counts only hidden fields that hold a value, never the empty ones', () => {
+    // Customer is hidden too, but blank: it is not counted.
+    drawerFor({ f1: 'Click save', f3: '  ' })
+    expect(screen.getByText('1 more field with a value is hidden for Bug.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show them' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Show all fields' })).toBeNull()
+  })
+
+  it('offers a quiet Show all fields when no hidden field holds a value', () => {
+    drawerFor({ f2: '1.2' })
+    expect(screen.queryByText(/hidden for Bug/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show them' })).toBeNull()
+    const showAll = screen.getByRole('button', { name: 'Show all fields' })
+    // The link alone, with no sentence beside it.
+    expect(showAll.closest('p')).toHaveTextContent(/^Show all fields$/)
+    fireEvent.click(showAll)
+    expect(screen.getByLabelText('Steps')).toHaveValue('')
+    expect(screen.getByLabelText('Customer')).toBeVisible()
+    expect(screen.getByText('Showing the fields Bug hides.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide them' }))
+    expect(screen.queryByLabelText('Steps')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show all fields' })).toBeVisible()
   })
 
   it('shows every field, with no note, for a task with no type', () => {

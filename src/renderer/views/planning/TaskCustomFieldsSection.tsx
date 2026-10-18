@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { customDrawerField } from '../../hooks/planning/drawer-saves'
-import { fieldsForType, fieldsHiddenByType, taskTypeOf } from '@shared/task-type-fields'
+import {
+  fieldsForType,
+  fieldsHiddenByType,
+  hiddenFieldsWithValues,
+  taskTypeOf
+} from '@shared/task-type-fields'
 import { Button } from '../../ui'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { CustomFieldInput } from './CustomFieldInput'
@@ -10,7 +15,9 @@ import type { PlanningFieldDefinition, PlanningWorkItem } from '@shared/nexus-ap
 import { isAiField, isAiFilled, isAiFillOutOfDate } from '@shared/planning/ai-fields'
 import { useFeatures } from '../../navigation/features'
 import { useAiFieldFill } from '../../hooks/planning/useAiFieldFill'
-import { Sparkles } from '../../ui/icons'
+import { Icon, Sparkles } from '../../ui/icons'
+import { HiddenFieldsNote } from '../../components/HiddenFieldsNote'
+import { taskTypeGlyph } from '../../task-types/task-type-icons'
 import { AiValueMark } from './AiFieldMark'
 
 /**
@@ -64,9 +71,10 @@ function AiFieldActions({
  * their order. Each saves the way the drawer saves everything (D30): typed
  * text and numbers after the pause, everything else at once.
  *
- * N2.7b: only the fields the task's type shows, with a note of how many it
- * hides and a way to show them. Hidden values are kept, so they come back
- * when the type changes back.
+ * N2.7b: only the fields the task's type shows. The note under them counts
+ * the hidden fields that hold a value ("2 more fields with values are hidden
+ * for Bug", Show them); with none, it is a quiet Show all fields. Hidden
+ * values are kept, so they come back when the type changes back.
  */
 export function TaskCustomFieldsSection({ ws }: { ws: PlanningWorkspace }) {
   const [showHidden, setShowHidden] = useState(false)
@@ -80,6 +88,8 @@ export function TaskCustomFieldsSection({ ws }: { ws: PlanningWorkspace }) {
   const item = ws.selectedWorkItem
   const type = taskTypeOf(ws.taskTypes, ws.editTypeId)
   const hidden = fieldsHiddenByType(ws.fields, type)
+  // The note counts only hidden fields that hold a value: what the person might miss.
+  const withValues = hiddenFieldsWithValues(ws.fields, type, ws.editFieldValues)
   // Another task, or another type, starts with its hidden fields hidden again.
   useEffect(() => setShowHidden(false), [ws.selectedWorkItemId, type?.id])
   if (ws.fields.length === 0) return null
@@ -122,17 +132,31 @@ export function TaskCustomFieldsSection({ ws }: { ws: PlanningWorkspace }) {
         </div>
       )}
       {type && hidden.length > 0 && (
-        <p className="task-custom-fields__hidden">
-          {showHidden
-            ? t('tasks:taskTypes.fieldsShownForType', { name: type.name })
-            : t('tasks:taskTypes.fieldsHiddenForType', {
-                count: hidden.length,
-                name: type.name
-              })}{' '}
-          <Button size="sm" variant="ghost" onClick={() => setShowHidden((value) => !value)}>
-            {showHidden ? t('tasks:taskTypes.hideThem') : t('tasks:taskTypes.showThem')}
-          </Button>
-        </p>
+        <HiddenFieldsNote
+          icon={
+            showHidden || withValues.length > 0 ? (
+              <Icon icon={taskTypeGlyph(type.icon)} />
+            ) : undefined
+          }
+          message={
+            showHidden
+              ? t('tasks:taskTypes.fieldsShownForType', { name: type.name })
+              : withValues.length > 0
+                ? t('tasks:taskTypes.fieldsWithValuesHiddenForType', {
+                    count: withValues.length,
+                    name: type.name
+                  })
+                : undefined
+          }
+          action={
+            showHidden
+              ? t('tasks:taskTypes.hideThem')
+              : withValues.length > 0
+                ? t('tasks:taskTypes.showThem')
+                : t('tasks:taskTypes.showAllFields')
+          }
+          onAction={() => setShowHidden((value) => !value)}
+        />
       )}
     </TaskDrawerSection>
   )

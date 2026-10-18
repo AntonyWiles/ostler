@@ -518,7 +518,7 @@ export function ProjectSettingsDialog({
         )}
 
         {/* "More in Standard…": what the level leaves out here is one click away. */}
-        <HiddenAtLevelNote />
+        <HiddenAtLevelNote what="settings" />
 
         {autoRun && (
           <Group title={t('projects:projectSettingsDialog.board')}>
