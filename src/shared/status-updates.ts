@@ -6,7 +6,7 @@ import {
   shiftIsoDate,
   toIsoDate
 } from './dates'
-import { normalizeProjectStage } from './project-stages'
+import { isProjectInPlay } from './project-stages'
 import { t } from './i18n'
 
 /**
@@ -191,9 +191,7 @@ export function updateReminderDue(
   latestPostedAt: number | null,
   now: number
 ): string | null {
-  if (!project.enabled) return null
-  const stage = normalizeProjectStage(project.stage)
-  if (stage === 'on-hold' || stage === 'done') return null
+  if (!isProjectInPlay(project)) return null
   const day = lastReminderDay(
     normalizeUpdateReminder(project.updateReminder),
     toIsoDate(new Date(now))

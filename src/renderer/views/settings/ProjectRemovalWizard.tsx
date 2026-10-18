@@ -10,10 +10,9 @@ import { ChevronLeft, ChevronRight } from '../../ui/icons'
 import { WizardSteps } from '../../components/WizardSteps'
 import '../planning/planning-dialogs.css'
 import './ProjectRemovalWizard.css'
-import { formatBytes } from '../../utils/format'
 import { projectFolder } from '@shared/project-folder'
 import { t } from '@shared/i18n'
-import { formatDateTime } from '@shared/format'
+import { formatDateTime, formatFileSize } from '@shared/format'
 import { Trans } from '../../i18n/Trans'
 
 /**
@@ -269,7 +268,7 @@ export function ProjectRemovalWizard({
                         count={inventory.libraryItemCount}
                         values={{
                           count: inventory.libraryItemCount,
-                          bytes: formatBytes(inventory.libraryBytes),
+                          bytes: formatFileSize(inventory.libraryBytes),
                           folder: inventory.libraryDir ?? ''
                         }}
                         components={{ code: <code /> }}
@@ -369,7 +368,7 @@ export function ProjectRemovalWizard({
               {(inventory?.libraryFileCount ?? 0) > 0 &&
                 t('projects:projectRemovalWizard.archiveAlsoIncludesLibrarys', {
                   count: inventory?.libraryFileCount,
-                  bytes: formatBytes(inventory?.libraryBytes ?? 0)
+                  bytes: formatFileSize(inventory?.libraryBytes ?? 0)
                 })}
             </p>
             <div>
@@ -416,9 +415,9 @@ export function ProjectRemovalWizard({
                         {file.rows > 0
                           ? t('projects:projectRemovalWizard.rowsAndSize', {
                               count: file.rows,
-                              size: formatBytes(file.bytes)
+                              size: formatFileSize(file.bytes)
                             })
-                          : formatBytes(file.bytes)}
+                          : formatFileSize(file.bytes)}
                       </span>
                     </li>
                   ))}
@@ -461,7 +460,7 @@ export function ProjectRemovalWizard({
                     count={inventory.libraryFileCount}
                     values={{
                       count: inventory.libraryFileCount,
-                      bytes: formatBytes(inventory.libraryBytes),
+                      bytes: formatFileSize(inventory.libraryBytes),
                       folder: inventory.libraryDir
                     }}
                     components={{ code: <code /> }}

@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import type { HomeChecklistItem, WatchedProject } from '@shared/nexus-api'
+import { availableNowSql } from './home-task-row'
 
 interface ItemRow {
   work_item_id: string
@@ -45,7 +46,7 @@ export function queryChecklistItems(
          AND d.due_date IS NOT NULL AND (? IS NULL OR d.due_date <= ?)
          AND c.work_item_id IS NULL
          AND w.archived_at IS NULL AND w.deleted_at IS NULL AND w.status <> 'done'
-         AND w.someday = 0 AND w.in_triage = 0 AND (w.show_from IS NULL OR w.show_from <= ?)
+         AND ${availableNowSql('w')}
          AND (d.assignee_id = ? OR (? = 1 AND d.assignee_id IS NULL AND d.due_date <= ?))
        ORDER BY d.due_date, w.title, d.criterion_text`
     )

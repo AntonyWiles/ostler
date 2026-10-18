@@ -11,7 +11,7 @@ import { isIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import { hiddenReason } from '@shared/planning/show-from'
 import { MAX_ORDER_KEY_LENGTH, orderKeyBetween, spacedOrderKeys } from '@shared/planning/order-key'
-import { homeTaskColumns, toHomeTask, type HomeTaskRow } from './home-task-row'
+import { availableNowSql, homeTaskColumns, toHomeTask, type HomeTaskRow } from './home-task-row'
 import type { PlanningService } from './planning-service'
 
 /**
@@ -26,8 +26,7 @@ import type { PlanningService } from './planning-service'
 export const MAX_MY_DAY_TASKS = 200
 
 /** A task leaves My day when it leaves Home: archived (Won't do too), in the bin, or hidden. */
-const LIVE_TASK = `w.archived_at IS NULL AND w.deleted_at IS NULL AND w.in_triage = 0
-  AND w.someday = 0 AND (w.show_from IS NULL OR w.show_from <= ?)`
+const LIVE_TASK = `w.archived_at IS NULL AND w.deleted_at IS NULL AND ${availableNowSql('w')}`
 
 function placeholders(count: number): string {
   return Array.from({ length: count }, () => '?').join(', ')

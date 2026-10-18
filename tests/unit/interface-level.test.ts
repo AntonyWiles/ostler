@@ -160,7 +160,7 @@ describe('the level of every feature', () => {
     'task:estimate': 'estimates',
     'task:time-blocks': 'time blocks',
     'task:subtasks': 'subtasks',
-    'task:dependencies': 'dependencies',
+    'task:dependencies': 'Waits on',
     'task:links': 'links between tasks',
     'task:time': 'time tracking',
     'task:contacts': "a task's contacts",

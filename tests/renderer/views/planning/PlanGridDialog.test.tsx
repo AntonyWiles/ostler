@@ -99,7 +99,7 @@ describe('PlanGridDialog', () => {
     fireEvent.change(titleCell(1), { target: { value: 'Plan' } })
     fireEvent.keyDown(labelsCell(1), { key: 'Enter' })
     fireEvent.change(titleCell(2), { target: { value: 'Step' } })
-    expect(screen.getByText('2 tasks, 0 subtasks, 0 dependencies')).toBeTruthy()
+    expect(screen.getByText('2 tasks, 0 subtasks, 0 Waits on links')).toBeTruthy()
 
     fireEvent.keyDown(titleCell(2), { key: 'ArrowRight', altKey: true, shiftKey: true })
 

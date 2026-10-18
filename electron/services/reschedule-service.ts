@@ -25,6 +25,7 @@ import {
   type DependentMoveSkip,
   type TaskDateMove
 } from '@shared/planning/move-dependents'
+import { myWorkingDays } from '@shared/planning/working-days'
 import type { PlanningService } from './planning-service'
 
 /** What moving what waits on a change did (N7.1). */
@@ -216,7 +217,7 @@ export class RescheduleService {
   /**
    * Move what waits on it (N7.1): the plan for date changes made (or about to
    * be made) to tasks, built from each task's project read once
-   * (`planDependentMoves`), on Me's working days. Changes nothing.
+   * (`planDependentMoves`), on Me's working days and days off. Changes nothing.
    */
   planDependents(moves: readonly TaskDateMove[], projectId?: string): DependentMovePlan {
     const checked = dependentMoves(moves)
@@ -234,7 +235,11 @@ export class RescheduleService {
       projectIds.add(item.projectId)
     }
     const tasks = [...projectIds].flatMap((id) => this.deps.planning.listWorkItems(id))
-    return planDependentMoves(tasks, checked, this.deps.getMe()?.workingDays)
+    return planDependentMoves(
+      tasks,
+      checked,
+      myWorkingDays(this.deps.getMe(), this.deps.getDaysOff?.() ?? [])
+    )
   }
 
   /** Plans and applies what waits on `moves` in one transaction (the API's `moveDependents`). */

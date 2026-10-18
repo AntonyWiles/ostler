@@ -9,8 +9,9 @@ import { formatRelativeTime } from '@shared/format'
 import { Trans } from '../../../i18n/Trans'
 
 /**
- * Settings › Advanced: file activity (the watcher), Git polling, ports and
- * developer notes. Technical words are allowed here and nowhere else.
+ * Settings › Advanced: file activity (the watcher), Git polling, Nexus AI's
+ * context size, version history and developer notes. Technical words are
+ * allowed here; an API's port sits beside its own switch (Agents, Connections).
  */
 export function AdvancedSection() {
   const { config, saveConfig } = useSettings()
@@ -65,22 +66,6 @@ export function AdvancedSection() {
             value={config.ai.contextTokens}
             hint={t('settings:advancedSection.contextSizeHint')}
             onCommit={(contextTokens) => void saveConfig({ ai: { contextTokens } })}
-          />
-        </SettingsGroup>
-      )}
-
-      {features.agents && (
-        <SettingsGroup
-          title={t('settings:advancedSection.ports')}
-          description={t('settings:advancedSection.listensThesePortsComputer')}
-        >
-          <CommittedNumberField
-            label={t('settings:advancedSection.agentApiHarnessPort')}
-            min={1024}
-            max={65535}
-            value={config.harness.port}
-            hint={t('settings:advancedSection.changingRestartsAgentApi')}
-            onCommit={(port) => void saveConfig({ harness: { port } })}
           />
         </SettingsGroup>
       )}

@@ -118,7 +118,7 @@ describe('Task drawer', () => {
     ]
     render(shell(<WorkItemDrawer ws={drawerWorkspace(parent, items)} />))
 
-    const picker = screen.getByRole('combobox', { name: 'Add a dependency' })
+    const picker = screen.getByRole('combobox', { name: 'Add a task it waits on' })
     fireEvent.click(picker)
     const options = screen.getAllByRole('option').map((option) => option.textContent)
     expect(options.some((text) => text?.includes('Another task'))).toBe(true)
@@ -142,7 +142,7 @@ describe('Task drawer', () => {
     )
     const list = within(screen.getByRole('list', { name: 'Waits on' }))
     expect(list.getByRole('img', { name: 'Done' })).toBeTruthy()
-    fireEvent.click(list.getByRole('button', { name: 'Remove Task B from dependencies' }))
+    fireEvent.click(list.getByRole('button', { name: 'Stop waiting on Task B' }))
     expect(setEditDependencyIds).toHaveBeenCalled()
   })
 

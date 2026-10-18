@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { BackupEntry, BackupReason } from '@shared/nexus-api'
-import { formatBytes } from '../../utils/format'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { Button, Switch, useConfirm, VisuallyHidden } from '../../ui'
 import { CommittedNumberField, SettingsGroup } from './settings-form'
 import { BackupSecondPlace } from './BackupSecondPlace'
 import { t } from '@shared/i18n'
-import { formatDateTime } from '@shared/format'
+import { formatDateTime, formatFileSize } from '@shared/format'
 
 interface BackupsSectionProps {
   config: RendererConfig
@@ -162,7 +161,7 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
                 <tr key={backup.id}>
                   <td>{date}</td>
                   <td>{KIND_LABELS[backup.reason]}</td>
-                  <td>{formatBytes(backup.sizeBytes)}</td>
+                  <td>{formatFileSize(backup.sizeBytes)}</td>
                   <td className="nexus-settings-table-actions">
                     <Button
                       size="sm"

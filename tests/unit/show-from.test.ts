@@ -6,6 +6,8 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { queueWorkItemForHarness } from '../../electron/services/task-intake'
 import type { HarnessService } from '../../electron/services/harness-service'
 import { createMigratedDatabase } from '../helpers/database'
+import Database from 'better-sqlite3'
+import { availableNowSql } from '../../electron/services/home-task-row'
 import {
   hiddenQueueRefusal,
   hiddenReason,
@@ -57,6 +59,34 @@ describe('isHiddenNow (N1.1a)', () => {
     expect(hiddenQueueRefusal({ someday: true }, TODAY)).toBe('Bring it back from Someday first')
     expect(hiddenQueueRefusal({ showFrom: '2027-03-01' }, TODAY)).toBe('It is hidden until 1 March')
     expect(hiddenQueueRefusal({ showFrom: TODAY }, TODAY)).toBeNull()
+  })
+})
+
+describe("Home's SQL reads the same rule", () => {
+  it('keeps exactly the tasks hiddenReason calls available', () => {
+    const db = new Database(':memory:')
+    try {
+      db.exec('CREATE TABLE probe (id INTEGER, in_triage INTEGER, someday INTEGER, show_from TEXT)')
+      const cases = []
+      let id = 0
+      for (const inTriage of [false, true])
+        for (const someday of [false, true])
+          for (const showFrom of [null, '2026-10-06', TODAY, '2026-10-08'])
+            cases.push({ id: ++id, inTriage, someday, showFrom })
+      const insert = db.prepare('INSERT INTO probe VALUES (?, ?, ?, ?)')
+      for (const c of cases) insert.run(c.id, c.inTriage ? 1 : 0, c.someday ? 1 : 0, c.showFrom)
+      const kept = (
+        db
+          .prepare(`SELECT id FROM probe p WHERE ${availableNowSql('p')} ORDER BY id`)
+          .all(TODAY) as {
+          id: number
+        }[]
+      ).map((row) => row.id)
+      expect(kept).toEqual(cases.filter((c) => hiddenReason(c, TODAY) === null).map((c) => c.id))
+      expect(kept.length).toBe(3)
+    } finally {
+      db.close()
+    }
   })
 })
 

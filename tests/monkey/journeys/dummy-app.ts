@@ -433,7 +433,7 @@ const plan: Phase = {
         const drawer = ui.dialog(task.title)
         for (const key of task.dependsOn) {
           const dependency = TASKS.find((entry) => entry.key === key)!
-          const field = drawer.combobox('Add a dependency')
+          const field = drawer.combobox('Add a task it waits on')
           await hand.fill(field, dependency.title.slice(0, 24))
           await hand.wait('the suggestions open', 300)
           await hand.press('Enter')

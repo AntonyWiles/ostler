@@ -89,7 +89,7 @@ import { isProjectIcon } from '@shared/project-icons'
 import { PROJECT_ICON_GLYPHS } from './project-icon-glyphs'
 import { joinSentences, keywordList, t } from '@shared/i18n'
 import { describePopOutRoute, useOpenInNewWindow } from '../shell/pop-out'
-import { parseTaskKey, taskIdLabel } from '@shared/task-key'
+import { parseTaskKey, taskIdLabel, taskKey } from '@shared/task-key'
 
 interface Command {
   id: string
@@ -123,7 +123,7 @@ function keyResultId(
   results: SearchResult[],
   typed: { prefix: string; number: number }
 ): string | null {
-  const key = `${typed.prefix}-${typed.number}`
+  const key = taskKey(typed.prefix, typed.number)
   return results.find((result) => result.type === 'task' && result.key === key)?.id ?? null
 }
 /** Content results the palette shows; "See all results" has the rest. */

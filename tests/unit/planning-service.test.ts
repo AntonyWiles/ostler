@@ -135,7 +135,7 @@ describe('PlanningService', () => {
       { kind: 'human' }
     )
     expect(() => service.deleteGoal(goal.id)).toThrow('has milestones')
-    expect(() => service.deleteMilestone(milestone.id)).toThrow('has work items')
+    expect(() => service.deleteMilestone(milestone.id)).toThrow('This milestone still has tasks')
   })
 
   it('deletes unlinked work but protects linked agent execution records', () => {
@@ -227,7 +227,7 @@ describe('PlanningService', () => {
 
     expect(() =>
       service.updateWorkItem(first.id, { dependencyIds: [second.id] }, { kind: 'human' })
-    ).toThrow('Planning dependencies cannot contain a cycle')
+    ).toThrow("Tasks can't wait on each other in a loop")
     expect(() =>
       service.createWorkItem(
         'project-one',
@@ -254,7 +254,7 @@ describe('PlanningService', () => {
     )
 
     expect(() => service.prepareHarnessHandoff('project-one', item.id)).toThrow(
-      'Complete all dependencies before queuing this work for an agent'
+      'Finish the tasks this one waits on before queuing it for an agent'
     )
     service.updateWorkItem(dependency.id, { status: 'done' }, { kind: 'human' })
 

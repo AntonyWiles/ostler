@@ -127,13 +127,56 @@ describe('planDependentMoves (N7.1)', () => {
     // Saturday 17: on to Monday 19.
     expect(toDue(planDependentMoves(tasks, moves))).toEqual({ b: '2026-10-19' })
     // A person who works Saturdays.
-    expect(toDue(planDependentMoves(tasks, moves, [1, 2, 3, 4, 5, 6]))).toEqual({
+    expect(toDue(planDependentMoves(tasks, moves, { workingDays: [1, 2, 3, 4, 5, 6] }))).toEqual({
       b: '2026-10-17'
     })
     // Tuesday to Saturday: Saturday is a working day.
-    expect(toDue(planDependentMoves(tasks, moves, [2, 3, 4, 5, 6]))).toEqual({ b: '2026-10-17' })
+    expect(toDue(planDependentMoves(tasks, moves, { workingDays: [2, 3, 4, 5, 6] }))).toEqual({
+      b: '2026-10-17'
+    })
     // Monday only (a day a week): on to Monday.
-    expect(toDue(planDependentMoves(tasks, moves, [1]))).toEqual({ b: '2026-10-19' })
+    expect(toDue(planDependentMoves(tasks, moves, { workingDays: [1] }))).toEqual({
+      b: '2026-10-19'
+    })
+  })
+
+  it('skips days off too, by the one working-day rule', () => {
+    const tasks = [
+      task({ id: 'a', targetDate: '2026-10-16' }),
+      task({ id: 'b', targetDate: '2026-10-16', dependencyIds: ['a'] })
+    ]
+    const moves = [move('a', '2026-10-16', '2026-10-17')]
+    const bankHoliday = {
+      personId: null,
+      firstDate: '2026-10-19',
+      lastDate: '2026-10-19',
+      name: 'Bank holiday'
+    }
+    const myLeave = {
+      personId: 'me',
+      firstDate: '2026-10-20',
+      lastDate: '2026-10-20',
+      name: 'Leave'
+    }
+    const someoneElses = {
+      personId: 'sam',
+      firstDate: '2026-10-21',
+      lastDate: '2026-10-21',
+      name: 'Leave'
+    }
+    // Saturday 17: past the weekend, everyone's Monday off and my Tuesday off, to Wednesday 21.
+    expect(
+      toDue(
+        planDependentMoves(tasks, moves, {
+          personId: 'me',
+          daysOff: [bankHoliday, myLeave, someoneElses]
+        })
+      )
+    ).toEqual({ b: '2026-10-21' })
+    // With nobody as Me, only everyone's days off count.
+    expect(
+      toDue(planDependentMoves(tasks, moves, { personId: null, daysOff: [bankHoliday, myLeave] }))
+    ).toEqual({ b: '2026-10-20' })
   })
 
   it('stops at a cycle, moving each task once', () => {

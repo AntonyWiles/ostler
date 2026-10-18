@@ -1,10 +1,10 @@
 import type { PlanningDependencyLink, PlanningWorkItem } from '../nexus-api'
-import { DEFAULT_WORKING_DAYS } from '../nexus-api'
-import { isIsoDate, isoDaysBetween, isoWeekday, shiftIsoDate } from '../dates'
+import { isIsoDate, isoDaysBetween } from '../dates'
 import { shiftTaskDates } from './calendar'
 import { dependencyLinksOf } from './dependency-links'
 import { dependencyLinkConflict, taskTimelineBar } from './timeline'
 import type { RescheduleChange } from './reschedule'
+import { isOwnWorkingDay, nextWorkingDay, type PersonWorkingDays } from './working-days'
 
 /**
  * Move what waits on it (N7.1, decision N49): when a task's due date moves
@@ -56,19 +56,13 @@ export interface DependentMovePlan {
   skipped: DependentMoveSkip[]
 }
 
-/** An ISO weekday, 1 Monday to 7 Sunday. */
-function weekdayNumber(date: string): number {
-  const day = isoWeekday(date)
-  return day === 0 ? 7 : day
-}
-
-/** How many days after `date` the first working day is (0 when it is one). */
-function daysToWorkingDay(date: string, workingDays: readonly number[]): number {
-  const valid = workingDays.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7)
-  const allowed = new Set(valid.length > 0 ? valid : DEFAULT_WORKING_DAYS)
-  let extra = 0
-  while (!allowed.has(weekdayNumber(shiftIsoDate(date, extra)))) extra++
-  return extra
+/**
+ * How many days after `date` the first working day is (0 when it is one), by
+ * the one working-day rule: the person's weekdays and their days off.
+ */
+function daysToWorkingDay(date: string, days: PersonWorkingDays): number {
+  if (isOwnWorkingDay(date, days)) return 0
+  return isoDaysBetween(date, nextWorkingDay(date, days.personId ?? null, days))
 }
 
 /** How many days a move pushes what waits on it: later due dates only. */
@@ -91,7 +85,8 @@ export function startMoveDays(move: TaskDateMove): number {
  * whose due date moved later by N days pushes each task waiting on it that
  * would now start before it is due: that task moves by N days, keeping its
  * own start-to-due gap (`shiftTaskDates`), and on to the next working day
- * when its first day is not one (later, never earlier). Then the same is
+ * when its first day is not one (later, never earlier; `working-days`' rule,
+ * so a day off counts as well as the weekend). Then the same is
  * asked of the tasks waiting on it, by the days it moved. Each task moves at
  * most once, which also stops the plan at a cycle; the moved tasks themselves
  * never move again. Done tasks and tasks without a due date are listed as
@@ -100,7 +95,7 @@ export function startMoveDays(move: TaskDateMove): number {
 export function planDependentMoves(
   tasks: readonly DependentTask[],
   moves: readonly TaskDateMove[],
-  workingDays: readonly number[] = DEFAULT_WORKING_DAYS
+  workingDays: PersonWorkingDays = {}
 ): DependentMovePlan {
   const current = new Map(tasks.map((task) => [task.id, { ...task }]))
   for (const move of moves) {

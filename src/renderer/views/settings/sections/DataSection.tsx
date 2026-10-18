@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { formatFileSize } from '@shared/format'
 import type { AgentStorageUsage, DatabaseStats, LibraryTextProgress } from '@shared/nexus-api'
-import { formatBytes } from '../../../utils/format'
 import { Button, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
@@ -65,7 +65,7 @@ export function DataSection() {
         <dl className="nexus-settings-stats">
           <Stat
             label={t('settings:dataSection.databaseSize')}
-            value={stats ? formatBytes(stats.sizeBytes) : '…'}
+            value={stats ? formatFileSize(stats.sizeBytes) : '…'}
           />
           <Stat
             label={t('settings:dataSection.fileActivityRecords')}
@@ -183,7 +183,7 @@ function AgentStorageGroup() {
             usage
               ? t('settings:dataSection.copiesSize', {
                   count: usage.copies,
-                  size: formatBytes(usage.copiesBytes)
+                  size: formatFileSize(usage.copiesBytes)
                 })
               : '…'
           }
@@ -204,7 +204,7 @@ function AgentStorageGroup() {
       {usage && usage.legacyBytes > 0 && (
         <div className="nexus-settings-inline-actions">
           <span className="nexus-settings-text">
-            {t('settings:dataSection.oldAgentFiles', { size: formatBytes(usage.legacyBytes) })}
+            {t('settings:dataSection.oldAgentFiles', { size: formatFileSize(usage.legacyBytes) })}
           </span>
           <Button size="sm" variant="danger" disabled={busy} onClick={() => void removeLegacy()}>
             {t('settings:dataSection.remove')}

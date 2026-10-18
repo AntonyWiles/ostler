@@ -505,12 +505,64 @@ function Workspace({
         })
         .filter((entry): entry is MenuItem => entry.type !== 'separator' && entry.type !== 'group')
     : []
+  // Import and export, then print: labelled groups, so a long menu reads in parts.
+  const transferItems: MenuItem[] = [
+    ...actions.items(project, ['import', 'exportProject']),
+    ...(shown('more:export-tasks') ? actions.items(project, ['exportTasks']) : []),
+    ...(shown('more:edit-in-excel')
+      ? [{ label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel }]
+      : []),
+    ...(view === 'calendar' && shown('more:export-calendar')
+      ? actions.items(project, ['exportCalendar'])
+      : []),
+    ...(view === 'timeline' && shown('more:timeline-slides')
+      ? [
+          {
+            label: t('views:timelineSlides.menuItem'),
+            icon: Presentation,
+            onSelect: exportSlides
+          }
+        ]
+      : []),
+    ...(shown('more:share-report') ? actions.items(project, ['shareReport']) : []),
+    ...(view === 'list' && shown('more:export-view-csv')
+      ? [
+          {
+            label: t('navigation:projectWorkspace.exportViewCsv'),
+            icon: FileSpreadsheet,
+            onSelect: () => void exportView()
+          }
+        ]
+      : [])
+  ]
+  const printItems: MenuItem[] = isPrintableView(view)
+    ? [
+        {
+          label: t('navigation:projectWorkspace.print'),
+          icon: Printer,
+          onSelect: () => void print('printer')
+        },
+        {
+          label: t('navigation:projectWorkspace.savePdf'),
+          icon: FileDown,
+          onSelect: () => void print('pdf')
+        }
+      ]
+    : []
   const moreItems: MenuEntry[] = [
-    ...moreViews.map((entry) => ({
-      label: entry.label,
-      icon: entry.icon,
-      onSelect: () => setView(entry.id)
-    })),
+    ...(moreViews.length > 0
+      ? [
+          {
+            type: 'group' as const,
+            label: t('navigation:projectWorkspace.viewsGroup'),
+            items: moreViews.map((entry) => ({
+              label: entry.label,
+              icon: entry.icon,
+              onSelect: () => setView(entry.id)
+            }))
+          }
+        ]
+      : []),
     { type: 'separator' as const },
     ...(popOut || !shown('more:open-in-new-window')
       ? []
@@ -582,44 +634,17 @@ function Workspace({
     ...actions.items(project, ['settings']),
     ...(shown('more:save-template') ? actions.items(project, ['template']) : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['import', 'exportProject']),
-    ...(shown('more:export-tasks') ? actions.items(project, ['exportTasks']) : []),
-    ...(shown('more:edit-in-excel')
-      ? [{ label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel }]
-      : []),
-    ...(view === 'calendar' && shown('more:export-calendar')
-      ? actions.items(project, ['exportCalendar'])
-      : []),
-    ...(view === 'timeline' && shown('more:timeline-slides')
+    {
+      type: 'group' as const,
+      label: t('navigation:projectWorkspace.importExportGroup'),
+      items: transferItems
+    },
+    ...(printItems.length > 0
       ? [
           {
-            label: t('views:timelineSlides.menuItem'),
-            icon: Presentation,
-            onSelect: exportSlides
-          }
-        ]
-      : []),
-    ...(shown('more:share-report') ? actions.items(project, ['shareReport']) : []),
-    ...(view === 'list' && shown('more:export-view-csv')
-      ? [
-          {
-            label: t('navigation:projectWorkspace.exportViewCsv'),
-            icon: FileSpreadsheet,
-            onSelect: () => void exportView()
-          }
-        ]
-      : []),
-    ...(isPrintableView(view)
-      ? [
-          {
-            label: t('navigation:projectWorkspace.print'),
-            icon: Printer,
-            onSelect: () => void print('printer')
-          },
-          {
-            label: t('navigation:projectWorkspace.savePdf'),
-            icon: FileDown,
-            onSelect: () => void print('pdf')
+            type: 'group' as const,
+            label: t('navigation:projectWorkspace.printGroup'),
+            items: printItems
           }
         ]
       : []),
