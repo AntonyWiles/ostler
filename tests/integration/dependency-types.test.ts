@@ -137,6 +137,15 @@ describe('waits-on types and lag on the automation API (N7.2a)', () => {
     expect(patched.value.dependencyLinks).toEqual([
       { id: first.id, type: 'finish-to-finish', lagDays: -1 }
     ])
+    // The change is in the task's activity, as the app's would be.
+    const activity = await call<{ entries: { field?: string; summary: string }[] }>(
+      `/work-items/${created.value.id}/activity`,
+      undefined,
+      'GET'
+    )
+    expect(activity.value.entries.filter((entry) => entry.field === 'dependencyLink').length).toBe(
+      1
+    )
 
     const refused = await call(
       `/work-items/${created.value.id}`,

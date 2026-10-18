@@ -51,6 +51,8 @@ export type PlanningChangeField =
   | 'type'
   | 'labels'
   | 'dependencies'
+  /** One waits-on link's type or lag changed (N7.2a); the values are `{ id, type, lagDays }`. */
+  | 'dependencyLink'
   | 'checklist'
   | 'checklistTick'
   | 'verification'

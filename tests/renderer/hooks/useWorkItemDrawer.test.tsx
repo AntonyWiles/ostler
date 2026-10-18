@@ -214,4 +214,25 @@ describe('task drawer checklist renames (N2.2)', () => {
       })
     )
   })
+
+  it('retries a failed rename as a rename, so the item keeps its date and person', async () => {
+    const { hook, item, updatePlanningWorkItem } = await workspaceWith()
+    let failing = true
+    const renamePlanningChecklistItem = vi.fn(async (id: string, _from: string, to: string) =>
+      failing
+        ? { ok: false as const, error: 'The database is busy' }
+        : { ok: true as const, value: { ...item, id, acceptanceCriteria: [to] } }
+    )
+    window.nexusAPI.renamePlanningChecklistItem = renamePlanningChecklistItem
+    act(() => hook.result.current.setEditCriteria(['One more'], true))
+    await waitFor(() => expect(hook.result.current.saveFailures).toHaveLength(1), {
+      timeout: TYPING_PAUSE_MS + 1000
+    })
+    failing = false
+    act(() => hook.result.current.retrySaves())
+    await waitFor(() => expect(renamePlanningChecklistItem).toHaveBeenCalledTimes(2))
+    expect(renamePlanningChecklistItem).toHaveBeenLastCalledWith('a', 'One', 'One more')
+    await waitFor(() => expect(hook.result.current.saveFailures).toHaveLength(0))
+    expect(updatePlanningWorkItem).not.toHaveBeenCalled()
+  })
 })

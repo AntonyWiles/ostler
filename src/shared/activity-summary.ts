@@ -15,6 +15,8 @@ import { currentLanguage, t } from './i18n'
 import { LINK_ROLE_ORDER, linkRoleLabel } from './planning/links'
 import { statusUpdateHealthLabel, type StatusUpdateHealth } from './status-updates'
 import { formatMeasureValue } from './goal-measures'
+import { dependencyLinkWords } from './planning/dependency-link-words'
+import { normalisedDependencyLink } from './planning/dependency-links'
 
 /** What an agent run did, as the activity feed tells it (P5.2). */
 export type AgentActivityAction =
@@ -292,6 +294,14 @@ function changeSummary(
           remove: t('tasks:activitySummary.removedDependencies', { count })
         })
       )
+    case 'dependencyLink': {
+      const value = (to ?? {}) as { id?: unknown }
+      const link = normalisedDependencyLink({ ...value, id: String(value.id ?? '') })
+      return t('tasks:activitySummary.changedWaitsOn', {
+        who,
+        link: dependencyLinkWords(link, quoted(context.workItemTitle(link.id)))
+      })
+    }
     case 'checklist':
       return listChange(
         who,

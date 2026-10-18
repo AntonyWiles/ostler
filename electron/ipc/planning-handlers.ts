@@ -1,6 +1,7 @@
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { syncAgentWorkItemStatus } from '../services/agent-status-sync'
+import { updateWorkItemThroughQueue } from '../services/queue-exit'
 import { buildHarnessSessionPrompt } from '@shared/agent-prompts'
 import { IPC_CHANNELS } from '@shared/nexus-api'
 import { projectFolder } from '@shared/project-folder'
@@ -409,7 +410,20 @@ export function registerPlanningHandlers({
   handleIpc(
     IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
     async (_event, workItemId: string, updates: UpdatePlanningWorkItemInput) => {
-      const workItem = planningService.updateWorkItem(workItemId, updates, human())
+      const linkedBefore = planningService.getWorkItem(workItemId).linkedHarnessTaskId
+      // A queued task's move out of Ready or into Someday goes through the queue.
+      const workItem = linkedBefore
+        ? updateWorkItemThroughQueue(
+            planningService,
+            harnessService,
+            getProject(planningService.getWorkItem(workItemId).projectId),
+            workItemId,
+            updates,
+            human()
+          )
+        : planningService.updateWorkItem(workItemId, updates, human())
+      if (linkedBefore && (updates.status !== undefined || workItem.leftQueue))
+        notifyHarnessState(getProject(workItem.projectId))
       if (updates.priority && workItem.linkedHarnessTaskId) {
         const project = getProject(workItem.projectId)
         const linkedTask = harnessService
@@ -439,7 +453,28 @@ export function registerPlanningHandlers({
     async (_event, workItemId: string, placement: PlanningWorkItemPlacement) => {
       if (typeof workItemId !== 'string' || !placement || typeof placement !== 'object')
         throw new Refusal('A task and where it goes are required')
-      const workItem = planningService.moveWorkItemInOrder(workItemId, placement, human())
+      const current = planningService.getWorkItem(workItemId)
+      const { status, ...place } = placement
+      // A move to another column is a status change: through the queue's rule.
+      const workItem =
+        current.linkedHarnessTaskId && status !== undefined
+          ? updateWorkItemThroughQueue(
+              planningService,
+              harnessService,
+              getProject(current.projectId),
+              workItemId,
+              { status },
+              human(),
+              (updates) =>
+                planningService.moveWorkItemInOrder(
+                  workItemId,
+                  { ...place, ...(updates.status !== undefined ? { status: updates.status } : {}) },
+                  human()
+                )
+            )
+          : planningService.moveWorkItemInOrder(workItemId, placement, human())
+      if (current.linkedHarnessTaskId && status !== undefined)
+        notifyHarnessState(getProject(workItem.projectId))
       if (placement.status === 'done') {
         try {
           notifyHarnessState(getProject(workItem.projectId))

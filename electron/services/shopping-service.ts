@@ -27,6 +27,7 @@ interface ShoppingRow {
   cost_id: string | null
   bought_on: string | null
   price_paid: number | null
+  cost_state: string | null
   created_at: number
   updated_at: number
 }
@@ -42,9 +43,14 @@ export interface StoredShoppingItem {
   costId: string | null
 }
 
-/** The list and its suppliers' names and what each bought item cost, in one query. */
+/**
+ * The list and its suppliers' names and what each bought item cost, in one
+ * query. Bought is read from the cost: an item is bought while the cost it
+ * points at is paid, so a cost switched back to planned un-buys it.
+ */
 const SELECT_ITEMS = `
-  SELECT s.*, c.name AS supplier_name, k.date AS bought_on, k.amount AS price_paid
+  SELECT s.*, c.name AS supplier_name, k.date AS bought_on, k.amount AS price_paid,
+    k.state AS cost_state
   FROM shopping_items s
   LEFT JOIN contacts c ON c.id = s.contact_id
   LEFT JOIN costs k ON k.id = s.cost_id`
@@ -55,7 +61,10 @@ const SELECT_ITEMS = `
  * a paid cost through `CostService` in the same transaction, so the Budget
  * card and the Costs view count the purchase once, as a cost; unticking it
  * deletes that cost, and deleting the cost unticks the item (the foreign
- * key clears `cost_id`).
+ * key clears `cost_id`). The cost is the one record of the purchase: the
+ * item is bought while that cost is paid, so switching it back to planned on
+ * the Costs view un-buys the item, and ticking the item again pays that same
+ * cost rather than making a second one.
  */
 export class ShoppingService {
   constructor(
@@ -156,7 +165,12 @@ export class ShoppingService {
     const item = this.get(projectId, itemId)
     if (item.costId !== null) throw new Refusal('This item is already bought')
     const { pricePaid, date } = parseBuy(input)
+    const planned = this.plannedCostOf(item.id)
     const cost = this.db.transaction(() => {
+      // Its cost was switched back to planned: paying it is buying the item.
+      if (planned)
+        return this.costs.update(projectId, planned, { state: 'paid', amount: pricePaid, date })
+          .after
       const made = this.costs.create(projectId, {
         date,
         amount: pricePaid,
@@ -184,6 +198,17 @@ export class ShoppingService {
     const cost = this.db.transaction(() => this.costs.delete(projectId, item.costId))()
     this.changed(projectId)
     return { item: this.get(projectId, item.id), cost }
+  }
+
+  /** The planned cost an item still points at (bought, then switched back to planned), or null. */
+  private plannedCostOf(itemId: string): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT s.cost_id AS id FROM shopping_items s JOIN costs k ON k.id = s.cost_id
+         WHERE s.id = ? AND k.state <> 'paid'`
+      )
+      .get(itemId) as { id: string } | undefined
+    return row?.id ?? null
   }
 
   /** Undo of unticking: the same cost back, and the item ticked again. */
@@ -387,9 +412,10 @@ function toItem(row: ShoppingRow): ShoppingItem {
     supplierName: row.supplier_name,
     workItemId: row.work_item_id,
     orderKey: row.order_key,
-    costId: row.cost_id,
-    boughtOn: row.bought_on,
-    pricePaid: row.price_paid,
+    // Bought only while its cost is paid (see SELECT_ITEMS).
+    costId: row.cost_state === 'paid' ? row.cost_id : null,
+    boughtOn: row.cost_state === 'paid' ? row.bought_on : null,
+    pricePaid: row.cost_state === 'paid' ? row.price_paid : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }

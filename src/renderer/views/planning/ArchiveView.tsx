@@ -81,6 +81,17 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
     void load()
   }, [load])
 
+  // An archived task edited in the drawer: its row shows what was saved at once.
+  const edited = ws.closedWorkItem
+  useEffect(() => {
+    if (!edited) return
+    setItems((current) =>
+      current.some((item) => item.id === edited.id && item !== edited)
+        ? current.map((item) => (item.id === edited.id ? edited : item))
+        : current
+    )
+  }, [edited])
+
   // Housekeeping can move items while this view is open.
   useEffect(
     () =>

@@ -311,6 +311,43 @@ describe('ShoppingService (N6.3b)', () => {
     expect(planning.shopping.get(project.id, item.id).costId).toBe(cost.id)
   })
 
+  it('switching its paid cost back to planned un-buys the item, and paying it buys it again', async () => {
+    const { project } = await kitchen()
+    const item = planning.shopping.create(project.id, { name: 'Grout', estimate: 700 })
+    const { cost } = planning.shopping.buy(project.id, item.id, {
+      pricePaid: 650,
+      date: '2026-10-17'
+    })
+    // The Costs view's state switch: the cost is the one record.
+    planning.costs.update(project.id, cost.id, { state: 'planned' })
+    expect(planning.shopping.get(project.id, item.id)).toMatchObject({
+      costId: null,
+      boughtOn: null,
+      pricePaid: null
+    })
+    // The Shopping list and the Budget card read the same answer.
+    expect(stillToBuy(planning.shopping.list(project.id))).toBe(700)
+    expect(planning.costs.summary(project.id)).toMatchObject({
+      paid: 0,
+      planned: 650,
+      stillToBuy: 700
+    })
+    // Ticking it again pays that same cost; no second cost is made.
+    const again = planning.shopping.buy(project.id, item.id, {
+      pricePaid: 640,
+      date: '2026-10-18'
+    })
+    expect(again.cost).toMatchObject({ id: cost.id, state: 'paid', amount: 640 })
+    expect(planning.costs.list(project.id)).toHaveLength(1)
+    // Marking it paid on the Costs view ticks it too.
+    planning.costs.update(project.id, cost.id, { state: 'planned' })
+    planning.costs.markPaid(project.id, cost.id)
+    expect(planning.shopping.get(project.id, item.id)).toMatchObject({
+      costId: cost.id,
+      pricePaid: 640
+    })
+  })
+
   it('keeps still to buy apart from planned costs, so nothing is counted twice', async () => {
     const { project } = await kitchen()
     planning.costs.create(project.id, { date: '2026-11-01', amount: 20_000, description: 'Fitter' })

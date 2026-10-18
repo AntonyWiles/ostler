@@ -1,4 +1,5 @@
 import { useRepeatNotice } from './useRepeatNotice'
+import { useRequeueUndo, type LeftQueue } from './useRequeueUndo'
 import React from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import type {
@@ -86,6 +87,11 @@ export function useWorkItemActions(
   const reload = () => void loadPlanning()
   // Add to My day (N1.4): a hidden task comes back, so the lists read again.
   const addToMyDay = useAddToMyDay(reload)
+  const requeueUndo = useRequeueUndo(projectId, loadPlanning, setError)
+  const refreshHarness = async () => {
+    const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+    if (harnessResult.ok) setHarnessState(harnessResult.value)
+  }
 
   const replaceItem = (updated: PlanningWorkItem) =>
     setWorkItems((current) =>
@@ -184,10 +190,11 @@ export function useWorkItemActions(
 
   /**
    * Moving a card that already has a queue entry. The board must never claim a
-   * state the harness contradicts, so these moves change the harness rather
-   * than the stored status: Blocked holds the queue entry, moving back out
-   * releases it. Anything with an agent actually running says what to do first
-   * instead of quietly lying about it.
+   * state the harness contradicts: Blocked holds the queue entry and Ready
+   * releases it; any other move takes a task nobody has started out of the
+   * queue (one rule in the main process), with an Undo that moves it back and
+   * queues it again. Anything with an agent actually running says what to do
+   * first instead of quietly lying about it.
    *
    * Returns true when it handled the move.
    */
@@ -218,8 +225,8 @@ export function useWorkItemActions(
       return true
     }
 
-    // Pending: hold and release are exactly Blocked and un-Blocked.
-    if (status === 'blocked' || current === 'blocked') {
+    // Pending: hold and release are exactly Blocked and back to Ready.
+    if (status === 'blocked' || (current === 'blocked' && status === 'ready')) {
       await runBusy(
         status === 'blocked'
           ? t('tasks:useWorkItemActions.couldntHoldQueuedTask')
@@ -231,15 +238,26 @@ export function useWorkItemActions(
             status === 'blocked'
           )
           assertResult(result)
-          const harnessResult = await window.nexusAPI.getHarnessState(projectId)
-          if (harnessResult.ok) setHarnessState(harnessResult.value)
+          await refreshHarness()
         },
         { subject: item.id }
       )
       return true
     }
 
-    setError(t('tasks:useWorkItemActions.queuedAgentBlockHold', { itemTitle: item.title }))
+    // Any other column: out of the queue, in the same step as the move.
+    await runBusy(
+      t('tasks:useWorkItemActions.couldntMoveTaskTry'),
+      async () => {
+        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
+        assertResult(result)
+        replaceItem(result.value)
+        noticeRepeat(result.value)
+        await refreshHarness()
+        if (result.value.leftQueue) requeueUndo.offer([{ item, undo: { status: 'ready' } }])
+      },
+      { subject: item.id }
+    )
     return true
   }
 
@@ -325,6 +343,7 @@ export function useWorkItemActions(
     await runBusy(t('tasks:useWorkItemActions.couldntUpdateSelectedTasks'), async () => {
       const succeeded: string[] = []
       const failed: string[] = []
+      const left: LeftQueue[] = []
       for (const itemId of itemIds) {
         const item = workItems.find((candidate) => candidate.id === itemId)
         if (!item) {
@@ -339,9 +358,15 @@ export function useWorkItemActions(
           succeeded.push(item.title)
           replaceItem(result.value)
           noticeRepeat(result.value)
+          // Queued work is Ready work: Undo puts it back there and queues it.
+          if (result.value.leftQueue) left.push({ item, undo: { status: 'ready' } })
         } else {
           failed.push(`${item.title}: ${result.error}`)
         }
+      }
+      if (left.length > 0) {
+        await refreshHarness()
+        requeueUndo.offer(left)
       }
       if (failed.length > 0) {
         setError(
@@ -769,6 +794,8 @@ export function useWorkItemActions(
     const changing = items.filter((item) => Boolean(item.someday) !== someday)
     if (changing.length === 0) return
     const changed: PlanningWorkItem[] = []
+    // Taken out of the agent queue by the move (one rule in the main process).
+    const leftQueue: PlanningWorkItem[] = []
     await runBusy(t('tasks:someday.couldntChange'), async () => {
       const failed: string[] = []
       for (const item of changing) {
@@ -776,9 +803,11 @@ export function useWorkItemActions(
         if (result.ok) {
           changed.push(item)
           replaceItem(result.value)
+          if (result.value.leftQueue) leftQueue.push(item)
         } else failed.push(`${item.title}: ${result.error}`)
       }
       if (failed.length > 0) setError(failed.join('; '))
+      if (leftQueue.length > 0) await refreshHarness()
     })
     if (changed.length === 0) return
     const message =
@@ -789,14 +818,23 @@ export function useWorkItemActions(
         : t(someday ? 'tasks:someday.movedTasks' : 'tasks:someday.broughtBackTasks', {
             count: changed.length
           })
-    toastUndo(message, async () => {
-      for (const item of changed) {
-        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
-          someday: !someday
-        })
-        if (result.ok) replaceItem(result.value)
-      }
-    })
+    toastUndo(
+      message,
+      async () => {
+        for (const item of changed) {
+          const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
+            someday: !someday
+          })
+          if (result.ok) replaceItem(result.value)
+        }
+        // Back from Someday, a task that was queued is queued again.
+        if (leftQueue.length > 0) {
+          await requeueUndo.requeue(leftQueue)
+          await loadPlanning()
+        }
+      },
+      leftQueue.length > 0 ? t('tasks:someday.leftQueue', { count: leftQueue.length }) : undefined
+    )
   }
 
   const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {

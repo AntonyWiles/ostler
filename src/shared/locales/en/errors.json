@@ -386,6 +386,9 @@
     "reviewHasNoProposal": "This review has no proposal to accept",
     "nexusCouldNotGenerate": "{{brand}} could not generate a task review."
   },
+  "queueExit": {
+    "agentRunning": "An agent is working on \"{{title}}\". Stop or finish the agent run before you move it."
+  },
   "planningDeletion": {
     "onlyItemsRecycleBin": "Only items in the recycle bin can be deleted forever"
   },

@@ -1,4 +1,5 @@
 import { useRepeatNotice } from './useRepeatNotice'
+import { useRequeueUndo } from './useRequeueUndo'
 import { useEffect, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import type {
@@ -9,7 +10,8 @@ import type {
   PlanningPriority,
   PlanningWorkItem,
   PlanningWorkItemStatus,
-  PlanningDependencyLink
+  PlanningDependencyLink,
+  UpdatePlanningWorkItemInput
 } from '@shared/nexus-api'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'
 import type { PlanningRunner } from './usePlanningRunner'
@@ -44,6 +46,7 @@ export function useWorkItemDrawer(
   const { workItems, loadPlanning } = records
   const { setWorkItems } = records.internal
   const noticeRepeat = useRepeatNotice(loadPlanning)
+  const requeueUndo = useRequeueUndo(projectId, loadPlanning, setError)
   const { offer: offerMoveDependents } = useMoveDependents()
 
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
@@ -166,6 +169,15 @@ export function useWorkItemDrawer(
       setWorkItems((current) =>
         current.map((candidate) => (candidate.id === updated.id ? updated : candidate))
       )
+      // An archived task is not on the Board: the drawer and the Archive's
+      // row read this copy, so it takes what was saved too.
+      setClosedItem((current) => (current?.id === updated.id ? updated : current))
+      // The change took it out of the agent queue (a move out of Ready, Someday,
+      // a later show-from date): the queue is read again, and Undo queues it.
+      if (updated.leftQueue && before) {
+        void loadPlanning()
+        requeueUndo.offer([{ item: before, undo: queueUndoOf(before, updated) }])
+      }
       // A due date moved later: offer to move what waits on it (N7.1).
       if (before)
         void offerMoveDependents([taskDateMove(before, updated)], () => void loadPlanning())
@@ -491,6 +503,8 @@ export function useWorkItemDrawer(
     selectedWorkItem,
     openWorkItem,
     openClosedWorkItem,
+    /** The archived task last opened from the Archive, as last saved; null when none was. */
+    closedWorkItem: closedItem,
     closeWorkItem,
     editTitle: titleValue,
     setEditTitle,
@@ -564,6 +578,20 @@ export function useWorkItemDrawer(
 }
 
 export type WorkItemDrawer = ReturnType<typeof useWorkItemDrawer>
+
+/** What puts back the change that took a queued task out of the queue. */
+function queueUndoOf(
+  before: PlanningWorkItem,
+  after: PlanningWorkItem
+): UpdatePlanningWorkItemInput {
+  const undo: UpdatePlanningWorkItemInput = {}
+  // Queued work is Ready work.
+  if (after.status !== before.status) undo.status = 'ready'
+  if (Boolean(after.someday) !== Boolean(before.someday)) undo.someday = Boolean(before.someday)
+  if ((after.showFrom ?? null) !== (before.showFrom ?? null))
+    undo.showFrom = before.showFrom ?? null
+  return undo
+}
 
 /** `values` with one field set, or without it when `value` is empty. */
 function withFieldValue(

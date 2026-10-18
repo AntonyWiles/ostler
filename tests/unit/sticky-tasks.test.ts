@@ -127,6 +127,18 @@ describe('pinning and unpinning (N5.8b)', () => {
     expect(stored()).toEqual([])
   })
 
+  it('removing a project unpins its tasks, and leaves the others pinned', () => {
+    const projects = ['p1', 'p2']
+    const { stickies, created, stored } = setup([], projects)
+    stickies.pin(ref('t1', 'p1'))
+    stickies.pin(ref('t2', 'p2'))
+    projects.splice(projects.indexOf('p2'), 1)
+    stickies.unpinRemovedProjects()
+    expect(created[1].destroyed).toBe(true)
+    expect(created[0].destroyed).toBe(false)
+    expect(stored().map((entry) => entry.taskId)).toEqual(['t1'])
+  })
+
   it('remembers where a window was moved', () => {
     const { stickies, created, stored } = setup()
     stickies.pin(ref('t1'))

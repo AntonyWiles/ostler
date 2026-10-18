@@ -96,4 +96,37 @@ describe('PlanningService waits-on types and lag (N7.2a)', () => {
     const report = make('Report', { dependencyIds: [data.id] })
     expect(service.unmetDependencyCount('project-one', report.id)).toBe(1)
   })
+
+  it('writes a type or lag change to the task’s activity, as an id change is', () => {
+    const plaster = make('Plaster')
+    const paint = make('Paint', { dependencyIds: [plaster.id] })
+    service.updateWorkItem(
+      paint.id,
+      { dependencyLinks: [{ id: plaster.id, type: 'start-to-start', lagDays: 2 }] },
+      human
+    )
+    service.updateWorkItem(
+      paint.id,
+      { dependencyLinks: [{ id: plaster.id, type: 'start-to-start', lagDays: -1 }] },
+      human
+    )
+    const changes = service
+      .listActivity('project-one', paint.id)
+      .entries.filter((entry) => entry.field === 'dependencyLink')
+    expect(changes.map((entry) => entry.summary)).toEqual([
+      'Someone made it wait like this: Starts 1 day before “Plaster” starts',
+      'Someone made it wait like this: Starts 2 days after “Plaster” starts'
+    ])
+    // Nothing is written when neither changed.
+    service.updateWorkItem(
+      paint.id,
+      { dependencyLinks: [{ id: plaster.id, type: 'start-to-start', lagDays: -1 }] },
+      human
+    )
+    expect(
+      service
+        .listActivity('project-one', paint.id)
+        .entries.filter((entry) => entry.field === 'dependencyLink')
+    ).toHaveLength(2)
+  })
 })

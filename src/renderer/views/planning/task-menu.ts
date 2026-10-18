@@ -45,6 +45,8 @@ export function taskMenuItems(
   const deletionBlocker = ws.deletionBlocker(item)
   const current = ws.projectedStatus(item)
   const linked = item.linkedHarnessTaskId !== null
+  // Queued, not started: Blocked holds it, another column takes it out of the queue.
+  const queuedOnly = linked && ws.harnessTaskFor(item)?.status === 'pending'
 
   const agentItems: MenuItem[] = []
   if (features.agents) {
@@ -150,8 +152,12 @@ export function taskMenuItems(
       items: ws.statusWords.visible(current).map((status) => ({
         label: ws.statusWords.label(status),
         icon: STATUS_ICONS[status],
-        disabled: ws.busy || linked || current === status,
-        hint: linked ? t('tasks:taskMenu.queuedAgentDragBlocked') : undefined,
+        disabled: ws.busy || (linked && !queuedOnly) || current === status,
+        hint: linked
+          ? queuedOnly
+            ? t('tasks:taskMenu.queuedAgentDragBlocked')
+            : t('tasks:workItemDrawer.queuedAgentStatusFollows')
+          : undefined,
         onSelect: () => void ws.moveWorkItem(item, status)
       }))
     },
