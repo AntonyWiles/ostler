@@ -54,8 +54,8 @@ export function registerDaysOffHandlers({
   mutating(IPC_CHANNELS.IMPORT_DAYS_OFF, (input: DaysOffImportInput) =>
     daysOffService.importFile(input)
   )
-  mutating(IPC_CHANNELS.REMOVE_DAYS_OFF_FILE, (fileName: string) =>
-    daysOffService.removeFile(fileName)
+  mutating(IPC_CHANNELS.REMOVE_DAYS_OFF_FILE, (fileName: string, personId?: string | null) =>
+    daysOffService.removeFile(fileName, personId)
   )
   handleIpc(IPC_CHANNELS.PREVIEW_DAYS_OFF_IMPORT, async (_event, input: DaysOffImportInput) =>
     daysOffService.importFile(input, { dryRun: true })

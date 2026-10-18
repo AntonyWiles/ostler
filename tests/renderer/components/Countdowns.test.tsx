@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CreatePinInput,
   NexusAPI,
+  Person,
   PinView,
   RendererProject,
   SetPinCountdownInput
@@ -13,6 +14,7 @@ import type {
 import { PinsProvider } from '@renderer/pins/PinsProvider'
 import { PinnedSection } from '@renderer/pins/PinnedSection'
 import { HomeCountdowns } from '@renderer/views/home/HomeCountdowns'
+import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { installNexusApi } from '../fixtures/nexus-api'
 
@@ -208,6 +210,31 @@ describe("Home's countdown cards (N5.2b)", () => {
       within(cards[0]).getByRole('button', { name: /^Open Launch, 12 days to Launch/ })
     )
     expect(screen.getByTestId('where').textContent).toContain('m1')
+  })
+
+  it("counts Me's own working days, as the tray and the automation API do", async () => {
+    const api = countdownApi([pinView({ countdown: true })])
+    installNexusApi(api as Partial<NexusAPI>)
+    const me: Person = {
+      id: 'me',
+      name: 'Ana',
+      initials: 'A',
+      color: '#3b82f6',
+      isMe: true,
+      archivedAt: null,
+      weeklyCapacityHours: null,
+      // A four-day week: Fridays are not working days.
+      workingDays: [1, 2, 3, 4],
+      createdAt: 0,
+      updatedAt: 0
+    }
+    renderWithPins(
+      <StaticPeopleProvider people={[me]}>
+        <HomeCountdowns today={TODAY} />
+      </StaticPeopleProvider>
+    )
+    const region = await screen.findByRole('region', { name: 'Countdowns' })
+    expect(within(region).getByText('12 days to Launch (7 working days)')).toBeTruthy()
   })
 
   it('says done and offers to turn off the countdown of a done item', async () => {

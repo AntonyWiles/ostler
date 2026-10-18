@@ -1877,10 +1877,18 @@ export interface NexusAPI {
   /** Shows the open dialog for a holiday calendar file (.ics); null when cancelled. */
   chooseDaysOffFile(): Promise<Result<DaysOffFile | null>>
   previewDaysOffImport(input: DaysOffImportInput): Promise<Result<DaysOffImportPreview>>
-  /** Adds the file's days off, replacing those from an earlier load of the same file. */
+  /**
+   * Adds the file's days off, replacing those from an earlier load of the
+   * same file for the same person (or for everyone again); a load for
+   * someone else is kept.
+   */
   importDaysOff(input: DaysOffImportInput): Promise<Result<DaysOffImportResult>>
-  /** Removes every day off that came from this file and returns them, for the undo. */
-  removeDaysOffFile(fileName: string): Promise<Result<DayOff[]>>
+  /**
+   * Removes the days off that came from this file and returns them, for the
+   * undo: one load of it (a person, or null for everyone's), or every load
+   * when `personId` is left out.
+   */
+  removeDaysOffFile(fileName: string, personId?: string | null): Promise<Result<DayOff[]>>
   /** Outside calendars (N3.3a, global): .ics files shown read-only beside tasks. */
   getOutsideCalendars(): Promise<Result<OutsideCalendar[]>>
   /** Shows the open dialog for a calendar file and reads it; null when cancelled. */

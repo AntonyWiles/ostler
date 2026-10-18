@@ -235,6 +235,43 @@ describe('what counts as finished (N3.6)', () => {
       true
     )
   })
+
+  it("Home's streak is Me's own: Me's days off and everyone's are skipped, not someone else's leave", () => {
+    // Thursday 8, Saturday 10, Tuesday 13 and Wednesday 14 October 2026 each have a finish.
+    for (const day of ['2026-10-08', '2026-10-10', '2026-10-13', '2026-10-14'])
+      move(task('Finished on ' + day), 'done', at(day))
+    const bankHoliday = {
+      personId: null,
+      firstDate: '2026-10-09',
+      lastDate: '2026-10-09',
+      name: 'Bank holiday'
+    }
+    const leaveOnMonday = (personId: string) => ({
+      personId,
+      firstDate: '2026-10-12',
+      lastDate: '2026-10-12',
+      name: 'Leave'
+    })
+    const streak = (who: Person | null, onLeave: string[]) =>
+      new ProgressService({
+        db: planning.database,
+        getProjects: () => projects,
+        getMe: () => who,
+        getDaysOff: () => [bankHoliday, ...onLeave.map(leaveOnMonday)],
+        getTimeEntries: () => [],
+        now: () => at('2026-10-14')
+      }).home({ today: '2026-10-14', weekStart: 1 }).streak
+
+    // Wednesday, Tuesday, Me's Monday off skipped, Sunday skipped, Saturday's finish counts,
+    // Friday's bank holiday skipped, Thursday; Wednesday 7 had nothing and ends it.
+    expect(streak(me, ['me'])).toBe(4)
+    // Someone else's leave on Monday is not mine: Monday had nothing and ends it.
+    expect(streak(me, ['someone'])).toBe(2)
+    // With nobody as Me, no one's leave counts, only everyone's days off.
+    expect(streak(null, ['me'])).toBe(2)
+    // Me's own working days: with Mondays not among them, Monday is skipped without any leave.
+    expect(streak({ ...me, workingDays: [2, 3, 4, 5] }, [])).toBe(4)
+  })
 })
 
 describe('the streak and the weeks (N3.6)', () => {
@@ -272,6 +309,33 @@ describe('the streak and the weeks (N3.6)', () => {
       })
     expect(workingDayStreak(holiday, '2026-10-14', withDayOff)).toBe(4)
     expect(workingDayStreak(holiday, '2026-10-14', weekdays)).toBe(2)
+  })
+
+  it('counts a finish on a weekend, and skips an empty weekend', () => {
+    // Friday 9, Saturday 10 and Monday 12 October: Saturday's finish counts too.
+    const weekend = new Set(['2026-10-09', '2026-10-10', '2026-10-12'])
+    expect(workingDayStreak(weekend, '2026-10-12', weekdays)).toBe(3)
+    // Sunday 11 had nothing: skipped, not a break.
+    expect(workingDayStreak(new Set(['2026-10-10', '2026-10-12']), '2026-10-12', weekdays)).toBe(2)
+    // A weekend alone, today Sunday with nothing yet: Saturday still counts.
+    expect(workingDayStreak(new Set(['2026-10-10']), '2026-10-11', weekdays)).toBe(1)
+    // An empty weekend between two working days does not break the run.
+    expect(workingDayStreak(new Set(['2026-10-09', '2026-10-12']), '2026-10-12', weekdays)).toBe(2)
+  })
+
+  it("skips Me's own day off with nothing finished, but not someone else's", () => {
+    const days = new Set(['2026-10-12', '2026-10-14'])
+    const off = (personId: string) => (date: string) =>
+      isWorkingDay(date, 'me', {
+        workingDays: [1, 2, 3, 4, 5],
+        daysOff: [{ personId, firstDate: '2026-10-13', lastDate: '2026-10-13', name: 'Leave' }]
+      })
+    // Tuesday 13 is my day off: skipped.
+    expect(workingDayStreak(days, '2026-10-14', off('me'))).toBe(2)
+    // Tuesday 13 is someone else's leave: still my working day, and it had nothing.
+    expect(workingDayStreak(days, '2026-10-14', off('someone'))).toBe(1)
+    // A finish on my day off counts.
+    expect(workingDayStreak(new Set([...days, '2026-10-13']), '2026-10-14', off('me'))).toBe(3)
   })
 
   it('a working day with nothing finished ends it, but today does not before it ends', () => {

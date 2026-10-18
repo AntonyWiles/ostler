@@ -28,9 +28,11 @@ export interface HomeProgress {
   /** The last eight weeks, the oldest first; the last is this week. */
   weeks: ProgressWeek[]
   /**
-   * Working days in a row, back from today, with at least one task finished.
-   * Non-working days and days off are skipped; today counts once something is
-   * finished and does not break the streak before it ends.
+   * Days in a row, back from today, with at least one task finished. A day
+   * with a finish counts whatever day it is; a day that is not one of Me's
+   * working days (a weekend, Me's or everyone's day off) with nothing
+   * finished is skipped; a working day with nothing
+   * finished ends it, except today, which does not break it before it ends.
    */
   streak: number
 }

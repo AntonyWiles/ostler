@@ -369,6 +369,8 @@
     "files": "Calendar files",
     "fileDays_one": "{{count}} day off",
     "fileDays_other": "{{count}} days off",
+    "fileForEveryone": "{{fileName}}, for everyone",
+    "fileForPerson": "{{fileName}}, for {{person}}",
     "removeFile": "Remove all from this file",
     "removeFileLabel": "Remove all days off from {{fileName}}",
     "edit": "Edit",

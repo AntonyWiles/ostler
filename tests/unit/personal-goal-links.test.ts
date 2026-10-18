@@ -37,7 +37,7 @@ describe('a goal of one’s own outside Nexus (N5.6b)', () => {
       date: '2026-11-21',
       done: false
     }
-    expect(countdownEntries([pin], '2026-10-12', [])).toEqual([
+    expect(countdownEntries([pin], '2026-10-12', { daysOff: [] })).toEqual([
       {
         pinId: 'pin-goal',
         label: '40 days to Save £5,000 (29 working days)',

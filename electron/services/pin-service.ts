@@ -18,12 +18,15 @@ import { orderKeyBetween } from '@shared/planning/order-key'
 import { Refusal } from '@shared/refusal'
 import { todayIsoDate } from '@shared/dates'
 import { COUNTDOWN_MAX, countdownWords } from '@shared/planning/countdown'
-import type { DayOffSpan } from '@shared/planning/working-days'
+import type { PersonWorkingDays } from '@shared/planning/working-days'
 
-/** What a countdown is worded with: the person's local date and everyone's days off. */
-export interface CountdownContext {
+/**
+ * What a countdown is worded with: the person's local date and their own
+ * working days (`myWorkingDays`: Me's working days and days off, and
+ * everyone's).
+ */
+export interface CountdownContext extends PersonWorkingDays {
   today: string
-  daysOff: readonly DayOffSpan[]
 }
 
 interface PinRow {
@@ -97,10 +100,9 @@ export function isPinKind(value: unknown): value is PinKind {
  * item leaves the pin, which then shows as gone.
  */
 export class PinService {
-  /** Today and the days off a countdown is worded with (N5.2b); set by the app. */
+  /** Today and the working days a countdown is worded with (N5.2b); set by the app. */
   private countdownContext: () => CountdownContext = () => ({
-    today: todayIsoDate(),
-    daysOff: []
+    today: todayIsoDate()
   })
 
   constructor(
@@ -109,7 +111,7 @@ export class PinService {
     private readonly changed: (projectId: string) => void = () => {}
   ) {}
 
-  /** Where today and the days off come from when a countdown is worded. */
+  /** Where today and the working days come from when a countdown is worded. */
   setCountdownContext(context: () => CountdownContext): void {
     this.countdownContext = context
   }
@@ -447,7 +449,7 @@ export class PinService {
         countdownText = countdownWords(
           { title: row.title, date, done: Boolean(done) },
           context.today,
-          { daysOff: context.daysOff }
+          context
         )
       }
       return {

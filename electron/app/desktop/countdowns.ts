@@ -1,7 +1,7 @@
 import type { NavigateRequest, PinView } from '@shared/nexus-api'
 import { todayIsoDate } from '@shared/dates'
 import { countdownWords, shortCountdownTitle } from '@shared/planning/countdown'
-import type { DayOffSpan } from '@shared/planning/working-days'
+import type { PersonWorkingDays } from '@shared/planning/working-days'
 
 /**
  * Countdowns in the tray menu and the jump list (N5.2b, N37), as data: each
@@ -19,7 +19,7 @@ export interface CountdownEntry {
 export function countdownEntries(
   pins: readonly PinView[],
   today: string,
-  daysOff: readonly DayOffSpan[]
+  workingDays: PersonWorkingDays
 ): CountdownEntry[] {
   const entries: CountdownEntry[] = []
   for (const pin of pins) {
@@ -30,7 +30,7 @@ export function countdownEntries(
       label: countdownWords(
         { title: shortCountdownTitle(pin.title), date: pin.date, done: pin.done === true },
         today,
-        { daysOff }
+        workingDays
       ),
       request:
         pin.kind === 'task'

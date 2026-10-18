@@ -25,6 +25,32 @@ export interface WorkingDayContext {
   daysOff?: readonly DayOffSpan[]
 }
 
+/**
+ * One person's working days, ready for the rule: whose they are, their
+ * working weekdays and the days off (everyone's and anyone's; the rule keeps
+ * the ones that count for them). Countdowns and the streak read the
+ * person's own, built by `myWorkingDays`.
+ */
+export interface PersonWorkingDays extends WorkingDayContext {
+  /** The person, or null for nobody in particular: then only everyone's days off count. */
+  personId?: string | null
+}
+
+/**
+ * The person's own working days (decision for countdowns and the streak):
+ * Me's working weekdays, Me's days off and everyone's. With nobody as Me,
+ * Monday to Friday less everyone's days off; other people's leave never
+ * counts. Main and the renderer both build it here, so every surface agrees.
+ */
+export function myWorkingDays(
+  me: { id: string; workingDays?: readonly number[] } | null | undefined,
+  daysOff: readonly DayOffSpan[]
+): PersonWorkingDays {
+  return me
+    ? { personId: me.id, workingDays: me.workingDays, daysOff }
+    : { personId: null, daysOff }
+}
+
 /** The longest stretch of days the rule looks through for the next working day. */
 const SEARCH_LIMIT_DAYS = 3660
 
@@ -85,6 +111,11 @@ export function dayOffOn(
   return (
     index.everyone.get(date) ?? (personId ? index.byPerson.get(personId)?.get(date) : null) ?? null
   )
+}
+
+/** Whether `date` is a working day for the person these working days belong to. */
+export function isOwnWorkingDay(date: string, days: PersonWorkingDays = {}): boolean {
+  return isWorkingDay(date, days.personId ?? null, days)
 }
 
 /** Everyone's day off on `date`, or null (a bank holiday, not anyone's leave). */

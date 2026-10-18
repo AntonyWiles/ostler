@@ -64,11 +64,12 @@ export function progressWeeks(
 }
 
 /**
- * Working days in a row, back from `today`, with at least one task finished.
- * A day that is not a working day (a weekend, a day off) is skipped: it
- * neither counts nor breaks the streak. Today counts once something is
- * finished, and a today with nothing yet does not break it: the day is not
- * over.
+ * Days in a row, back from `today`, with at least one task finished. A day
+ * with a finish counts, whatever day it is (a Saturday's finish counts too).
+ * A day that is not a working day (a weekend, a day off) with nothing
+ * finished is skipped: it neither counts nor breaks the streak. A working day
+ * with nothing finished ends it, except today: a today with nothing yet does
+ * not break it, the day is not over.
  */
 export function workingDayStreak(
   finishedDays: ReadonlySet<string>,
@@ -78,9 +79,8 @@ export function workingDayStreak(
   let streak = 0
   for (let back = 0; back < STREAK_LIMIT_DAYS; back++) {
     const date = shiftIsoDate(today, -back)
-    if (!isWorkingDay(date)) continue
     if (finishedDays.has(date)) streak++
-    else if (back > 0) break
+    else if (back > 0 && isWorkingDay(date)) break
   }
   return streak
 }

@@ -33,8 +33,9 @@ export interface DaysOffServiceDependencies {
  * `YYYY-MM-DD` with the last day not before the first and at most a year
  * apart, and a person who exists (or nobody, for everyone). Archiving a
  * person keeps their days off. Importing a calendar file reads its all-day
- * events (`ics-read.ts`); loading a file with the same name again replaces
- * the days that came from it.
+ * events (`ics-read.ts`); loading a file with the same name again for the
+ * same person (or for everyone again) replaces the days that came from it,
+ * while the same name for someone else is another load and keeps both.
  */
 export class DaysOffService {
   private readonly db: Database.Database
@@ -144,8 +145,9 @@ export class DaysOffService {
   /**
    * Reads a holiday calendar file into days off for everyone or one person.
    * With `dryRun` nothing changes and the result is the preview; otherwise
-   * the days that came from a file of the same name are replaced, in one
-   * transaction.
+   * the days that came from a file of the same name for the same person (or
+   * for everyone, again) are replaced, in one transaction. The same name for
+   * a different person is a separate load: both are kept.
    */
   importFile(input: DaysOffImportInput, options: { dryRun?: boolean } = {}): DaysOffImportResult {
     const fileName = this.fileName(input?.fileName)
@@ -161,7 +163,7 @@ export class DaysOffService {
           : event.lastDate,
       name: event.name
     }))
-    const previous = this.repository.listFromFile(fileName)
+    const previous = this.repository.listFromFile(fileName, personId)
     const preview: DaysOffImportResult = {
       fileName,
       personId,
@@ -183,18 +185,23 @@ export class DaysOffService {
       updatedAt: now
     }))
     this.db.transaction(() => {
-      this.repository.deleteFromFile(fileName)
+      this.repository.deleteFromFile(fileName, personId)
       for (const day of added) this.repository.insert(day)
     })()
     return { ...preview, added, replaced: previous }
   }
 
-  /** Removes every day off that came from this file and returns them, for the undo. */
-  removeFile(fileName: string): DayOff[] {
+  /**
+   * Removes the days off that came from this file and returns them, for the
+   * undo: one load of it (`personId` a person, or null for everyone's), or
+   * every load of it when `personId` is left out.
+   */
+  removeFile(fileName: string, personId?: string | null): DayOff[] {
     const name = this.fileName(fileName)
+    const person = personId === undefined ? undefined : this.loadPerson(personId)
     return this.db.transaction(() => {
-      const removed = this.repository.listFromFile(name)
-      this.repository.deleteFromFile(name)
+      const removed = this.repository.listFromFile(name, person)
+      this.repository.deleteFromFile(name, person)
       return removed
     })()
   }
@@ -232,6 +239,17 @@ export class DaysOffService {
     if (value === null || value === undefined || value === '') return null
     if (typeof value !== 'string' || !this.deps.personExists(value))
       throw new Error(t('errors:daysOffService.personNotFound'))
+    return value
+  }
+
+  /**
+   * The person a load of a file is for, or null for everyone. A person
+   * archived or removed since still names their own load, so this checks
+   * the shape only.
+   */
+  private loadPerson(value: unknown): string | null {
+    if (value === null || value === '') return null
+    if (typeof value !== 'string') throw new Error(t('errors:daysOffService.personNotFound'))
     return value
   }
 

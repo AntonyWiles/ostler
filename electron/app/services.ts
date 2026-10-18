@@ -102,6 +102,7 @@ import { registerGoalCheckInHandlers } from '../ipc/goal-check-in-handlers'
 import { registerPersonalGoalHandlers } from '../ipc/personal-goal-handlers'
 import { statusUpdateReminderSource } from '../services/status-update-reminder'
 import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
+import { myWorkingDays, type PersonWorkingDays } from '@shared/planning/working-days'
 import { todayIsoDate } from '@shared/dates'
 import { countdownEntries, type CountdownEntry } from './desktop/countdowns'
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
@@ -626,15 +627,25 @@ function osUserName(): string {
   }
 }
 
-/** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
+/**
+ * The person's own working days, for countdowns (Home, the tray, the jump
+ * list, the automation API) and the streak: Me's working days, Me's days off
+ * and everyone's; Monday to Friday less everyone's when nobody is Me.
+ */
+function ownWorkingDays(): PersonWorkingDays {
+  return myWorkingDays(peopleService.getMe(), daysOffService.list())
+}
+
+/** A day off was added, changed or removed: countdowns, the streak and the days-off lists. */
 function notifyDaysOffChanged(): void {
-  // A day off changes a countdown's working days (N5.2b).
+  // A day off changes a countdown's working days (N5.2b) and what the streak skips.
   desktopHooks?.countdownsChanged()
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
     field: 'daysOff',
     data: null
   })
+  notifyHomeChanged()
 }
 
 /** An outside calendar or its events changed (N3.3a): the Calendar and Home re-read events. */
@@ -655,14 +666,16 @@ function notifyContactsChanged(): void {
   })
 }
 
+/** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
 function notifyPeopleChanged(): void {
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId: '',
     field: 'people',
     data: null
   })
-  // Who Me is decides what Home lists.
+  // Who Me is, and Me's working days, decide what Home lists and how countdowns count.
   notifyHomeChanged()
+  desktopHooks?.countdownsChanged()
 }
 
 /** The project list or a project's config changed: the renderer re-reads its projects. */
@@ -1725,10 +1738,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   daysOffService = new DaysOffService(databasePath, {
     personExists: (id) => peopleService.exists(id)
   })
-  // A countdown's words (N5.2b): the local date and everyone's days off, read when worded.
+  // A countdown's words (N5.2b): the local date and my own working days, read when worded.
   planningService.pins.setCountdownContext(() => ({
     today: todayIsoDate(),
-    daysOff: daysOffService.list()
+    ...ownWorkingDays()
   }))
   outsideCalendarService = new OutsideCalendarService(databasePath, {
     readFile: readCalendarFile,
@@ -2252,7 +2265,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       focusService.stop()
     },
     countdowns: (today) =>
-      countdownEntries(planningService.pins.countdowns(), today, daysOffService.list()),
+      countdownEntries(planningService.pins.countdowns(), today, ownWorkingDays()),
     seedScale: async (projectsParent) => {
       const { seedScaleDataset } = await import('./dev-seed/seed-scale')
       await seedScaleDataset({

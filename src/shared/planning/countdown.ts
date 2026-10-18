@@ -1,13 +1,14 @@
 import { t } from '../i18n'
 import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate, todayIsoDate } from '../dates'
-import { countWorkingDays, type WorkingDayContext } from './working-days'
+import { countWorkingDays, type PersonWorkingDays } from './working-days'
 
 /**
  * Countdowns (N5.2b, N37): the one place a countdown is worded, so Home, the
  * tray menu, the jump list and the automation API all say the same thing.
  * Dates only, on local `YYYY-MM-DD` strings: "today" is the person's local
- * date. Working days are nobody's in particular (Monday to Friday, less
- * everyone's days off), as the rule in `working-days.ts` decides them.
+ * date. Working days are the person's own (`myWorkingDays`: Me's working
+ * days, less Me's days off and everyone's), as the rule in `working-days.ts`
+ * decides them.
  */
 
 /** At most this many countdowns show at once. */
@@ -36,11 +37,11 @@ export function countdownDays(date: string, today: string): number {
 export function countdownWorkingDays(
   date: string,
   today: string,
-  context: WorkingDayContext = {}
+  mine: PersonWorkingDays = {}
 ): number {
   return compareIsoDates(date, today) >= 0
-    ? countWorkingDays(shiftIsoDate(today, 1), date, null, context)
-    : countWorkingDays(shiftIsoDate(date, 1), today, null, context)
+    ? countWorkingDays(shiftIsoDate(today, 1), date, mine.personId ?? null, mine)
+    : countWorkingDays(shiftIsoDate(date, 1), today, mine.personId ?? null, mine)
 }
 
 /**
@@ -51,7 +52,7 @@ export function countdownWorkingDays(
 export function countdownWords(
   subject: CountdownSubject,
   today: string,
-  context: WorkingDayContext = {}
+  mine: PersonWorkingDays = {}
 ): string {
   const title = subject.title
   if (subject.done) return t('common:countdowns.done', { title })
@@ -65,7 +66,7 @@ export function countdownWords(
       ? t('common:countdowns.daysTo', { count: days, title })
       : t('common:countdowns.daysAgo', { count: -days, title })
   if (Math.abs(days) <= WORKING_DAYS_AFTER) return words
-  const working = countdownWorkingDays(subject.date, today, context)
+  const working = countdownWorkingDays(subject.date, today, mine)
   if (working === Math.abs(days)) return words
   return t('common:countdowns.withWorkingDays', {
     words,

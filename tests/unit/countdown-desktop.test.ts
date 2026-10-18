@@ -7,6 +7,7 @@ import {
   type CountdownEntry
 } from '../../electron/app/desktop/countdowns'
 import { parseDeepLink } from '../../src/shared/deep-link'
+import { myWorkingDays } from '../../src/shared/planning/working-days'
 import type { PinView } from '../../src/shared/nexus-api'
 
 const P1 = '0f8fad5b-d9cb-469f-a165-70867728950e'
@@ -63,7 +64,7 @@ describe('countdown entries (N5.2b)', () => {
         pin({ id: 'off', countdown: false })
       ],
       '2026-03-02',
-      []
+      { daysOff: [] }
     )
     expect(entries).toEqual([
       {
@@ -77,6 +78,16 @@ describe('countdown entries (N5.2b)', () => {
         request: { kind: 'task', projectId: P1, taskId: TASK }
       }
     ])
+  })
+
+  it('counts my own working days in the tray and the jump list, as Home and the API do', () => {
+    const mine = myWorkingDays({ id: 'me', workingDays: [1, 2, 3, 4, 5] }, [
+      { personId: 'me', firstDate: '2026-03-05', lastDate: '2026-03-05', name: 'Dentist' },
+      { personId: 'someone', firstDate: '2026-03-09', lastDate: '2026-03-13', name: 'Leave' }
+    ])
+    expect(countdownEntries([pin({})], '2026-03-02', mine)[0].label).toBe(
+      '12 days to Launch (8 working days)'
+    )
   })
 })
 
