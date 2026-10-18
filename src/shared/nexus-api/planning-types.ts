@@ -389,6 +389,11 @@ export interface PlanningWorkItem {
    * write: the run, which the write's undo passes back as `undoRuleRun`.
    */
   ruleRun?: PlanningRuleRunSummary
+  /**
+   * Only on the item a write returns, when that write took it out of the
+   * agent queue (it was queued, not started): its Undo queues it again.
+   */
+  leftQueue?: boolean
   /** It has a repeat rule (P5.6); read for filters (P5.7), set with `setRecurrence`. */
   recurring?: boolean
   /** The import it came in with (P6.1), or null; "Undo import" uses it. */

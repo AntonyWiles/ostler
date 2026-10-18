@@ -58,7 +58,10 @@ export function TaskBulkBar({
   })
 
   const moveTo = async (status: PlanningWorkItemStatus) => {
-    const movable = selected.filter((item) => !item.linkedHarnessTaskId)
+    // Queued work nobody has started moves too, out of the queue; a run's does not.
+    const movable = selected.filter(
+      (item) => !item.linkedHarnessTaskId || ws.harnessTaskFor(item)?.status === 'pending'
+    )
     const kept = selected.length - movable.length
     await ws.bulkUpdateWorkItems(
       movable.map((item) => item.id),

@@ -134,6 +134,15 @@ export class StickyTaskWindows<W extends StickyWindowLike> {
     if (win && !win.isDestroyed()) win.close()
   }
 
+  /**
+   * A project was removed: its pinned tasks are unpinned and their windows
+   * close, rather than staying on the desktop to say the project is gone.
+   */
+  unpinRemovedProjects(): void {
+    for (const entry of this.deps.read())
+      if (!this.deps.projectExists(entry.projectId)) this.unpin(entry)
+  }
+
   /** At start: reopens every pinned task, where it was left. */
   restore(): void {
     for (const entry of this.deps.read()) {

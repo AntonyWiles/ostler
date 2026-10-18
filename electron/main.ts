@@ -372,7 +372,11 @@ async function startApp(): Promise<void> {
   })
   services.setDesktopHooks({
     inboxChanged: () => integration.inboxChanged(),
-    projectsChanged: () => integration.projectsChanged(),
+    projectsChanged: () => {
+      integration.projectsChanged()
+      // A removed project's sticky tasks go with it.
+      stickyWindows.unpinRemovedProjects()
+    },
     configChanged: () => integration.configChanged(),
     agentQuestionArrived: () => integration.agentQuestionArrived(),
     progress: (source, value) => integration.setProgress(source, value),

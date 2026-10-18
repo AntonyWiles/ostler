@@ -27,6 +27,7 @@ import {
   type ActivityRecord,
   type AgentActivityAction
 } from '@shared/activity-summary'
+import { dependencyLinksOf } from '@shared/planning/dependency-links'
 import { BRAND } from '@shared/brand'
 import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
 import type { PeopleRepository } from './database/people-repository'
@@ -355,6 +356,13 @@ export class PlanningActivity {
     if (!sameSet(before.labels, after.labels)) record('labels', before.labels, after.labels)
     if (!sameSet(before.dependencyIds, after.dependencyIds))
       record('dependencies', before.dependencyIds, after.dependencyIds)
+    // A link kept but waiting another way: its type or lag, one row per link.
+    const linksBefore = new Map(dependencyLinksOf(before).map((link) => [link.id, link]))
+    for (const link of dependencyLinksOf(after)) {
+      const was = linksBefore.get(link.id)
+      if (was && (was.type !== link.type || was.lagDays !== link.lagDays))
+        record('dependencyLink', was, link)
+    }
     if (!sameSet(before.acceptanceCriteria, after.acceptanceCriteria))
       record('checklist', before.acceptanceCriteria, after.acceptanceCriteria)
   }

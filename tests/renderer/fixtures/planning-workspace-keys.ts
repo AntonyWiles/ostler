@@ -48,6 +48,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'closeCreate',
   'closeDecisionEdit',
   'closeWorkItem',
+  'closedWorkItem',
   'collapsedLaneIds',
   'columns',
   'commentCounts',

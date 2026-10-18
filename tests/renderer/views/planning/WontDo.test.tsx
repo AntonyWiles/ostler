@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/nexus-api'
+import { usePlanningWorkspace, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { WontDoDialog, type WontDoDialogWorkspace } from '@renderer/views/planning/WontDoDialog'
 import { ArchiveView } from '@renderer/views/planning/ArchiveView'
 import { makeWorkItem } from '../../fixtures/planning-records'
-import { renderPlanningWorkspace } from '../../fixtures/planning-workspace'
+import { emptyPlanningReads, renderPlanningWorkspace } from '../../fixtures/planning-workspace'
+import { installNexusApi } from '../../fixtures/nexus-api'
 
 function dialogWorkspace(
   workItems: PlanningWorkItem[],
@@ -116,5 +118,37 @@ describe('Archive marks won’t do (N1.2)', () => {
     fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'finished' } })
     expect(screen.queryByText('Dropped idea')).toBeNull()
     expect(screen.getByText('Shipped')).toBeTruthy()
+  })
+})
+
+describe('Archive rows follow the drawer', () => {
+  it('shows an edit made in the drawer to an archived task at once', async () => {
+    const shipped = makeWorkItem('f', { title: 'Shipped', status: 'done', archivedAt: 2 })
+    const updatePlanningWorkItem = vi.fn(
+      async (id: string, patch: UpdatePlanningWorkItemInput) => ({
+        ok: true as const,
+        value: { ...shipped, id, ...patch } as PlanningWorkItem
+      })
+    )
+    installNexusApi({
+      ...emptyPlanningReads(),
+      getPlanningWorkItems: async (_projectId, scope) => ({
+        ok: true,
+        value: scope === 'archived' ? [shipped] : []
+      }),
+      updatePlanningWorkItem
+    })
+    let ws: PlanningWorkspace | null = null
+    function Archive() {
+      ws = usePlanningWorkspace('p1', () => {})
+      return <ArchiveView ws={ws} mode="archive" />
+    }
+    render(<Archive />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Shipped' }))
+    act(() => ws!.setEditTitle('Shipped to everyone'))
+    act(() => ws!.flushEdits())
+    await waitFor(() => expect(updatePlanningWorkItem).toHaveBeenCalledTimes(1))
+    // No reload: the row reads what was saved.
+    expect(await screen.findByRole('button', { name: 'Shipped to everyone' })).toBeTruthy()
   })
 })

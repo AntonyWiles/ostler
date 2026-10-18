@@ -261,6 +261,8 @@ interface Failed {
   /** False for an undo: it is not a change of its own, so a retry does not record one. */
   record: boolean
   message: string
+  /** The failed save was a checklist rename: a retry renames again, never replaces the list. */
+  rename?: ChecklistRename | null
 }
 
 export interface DrawerSavesOptions {
@@ -347,7 +349,7 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
             ...(undoRuleRun ? { undoRuleRun } : {})
           })
       if (!result.ok) {
-        remember(field, { itemId, value, before, record, message: result.error })
+        remember(field, { itemId, value, before, record, message: result.error, rename })
         return
       }
       failed.current.delete(field)
@@ -369,7 +371,8 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
         value,
         before,
         record,
-        message: error instanceof Error ? error.message : String(error)
+        message: error instanceof Error ? error.message : String(error),
+        rename
       })
     } finally {
       const left = (inFlight.current.get(field) ?? 1) - 1
@@ -388,7 +391,9 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     before: unknown,
     itemId: string,
     record: boolean,
-    undoRuleRun?: string
+    undoRuleRun?: string,
+    /** A retry's own rename, worked out when it was first sent. */
+    retriedRename?: ChecklistRename | null
   ) => {
     const normalized = normalizeSavedValue(field, value)
     // One checklist item's text edited since the last save: a rename, so its
@@ -400,9 +405,11 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
         ? savedValueOf(item, field, latest.current.statusOf)
         : undefined
     const rename =
-      field === 'acceptanceCriteria' && !undoRuleRun && Array.isArray(sent)
-        ? checklistRename(sent as string[], normalized as string[])
-        : null
+      retriedRename !== undefined
+        ? retriedRename
+        : field === 'acceptanceCriteria' && !undoRuleRun && Array.isArray(sent)
+          ? checklistRename(sent as string[], normalized as string[])
+          : null
     requested.current.set(field, normalized)
     inFlight.current.set(field, (inFlight.current.get(field) ?? 0) + 1)
     jobs.current += 1
@@ -493,7 +500,17 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
     const retries = [...failed.current]
     failed.current.clear()
     for (const [field, failure] of retries) {
-      enqueue(field, failure.value, failure.before, failure.itemId, failure.record)
+      // What was sent is already the failed value, so the rename is the one
+      // worked out the first time: compared again, it would replace the list.
+      enqueue(
+        field,
+        failure.value,
+        failure.before,
+        failure.itemId,
+        failure.record,
+        undefined,
+        failure.rename ?? null
+      )
     }
     publishFailures()
     syncStatus()

@@ -145,6 +145,7 @@ import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { criticalPath } from '@shared/planning/critical-path'
 import { queueNewTask, queueWorkItemForHarness } from './task-intake'
+import { updateWorkItemThroughQueue } from './queue-exit'
 import { checkTemplateBodyAgent, runPlaybook, validatePlaybookAgent } from './playbooks'
 import { validateAgentRunChoice, validateRunAgainChoice } from './agent-run-model'
 import type { AgentRunChoice } from '@shared/agent-model'
@@ -1552,7 +1553,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/work-items/:workItemId',
     description:
-      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, show-from date (showFrom), Someday (someday: true moves the task to Someday, false brings it back), impact and effort (1 to 5, or null to clear), assignee, estimate, autoQueue, planFirst ("default", "yes" or "no"; read when the task is next queued), or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. The project’s rules (GET /rules) run on this change as on one made in the app; when they did something, the returned item has ruleRun { id, ruleNames }, and a later PATCH that puts the old values back can send undoRuleRun: <that id> to undo what the rules did too (the undo itself sets off no rules). Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
+      'Update work-item title, description, status, priority, milestone, labels, acceptance criteria, dependencies, due date (targetDate), start date, show-from date (showFrom), Someday (someday: true moves the task to Someday, false brings it back), impact and effort (1 to 5, or null to clear), assignee, estimate, autoQueue, planFirst ("default", "yes" or "no"; read when the task is next queued), or custom field values (fieldValues: only the fields you send change; null clears one). Changing acceptanceCriteria drops the ticks of items whose text is no longer on the list. A queued item follows the app’s queue rule: while no agent has claimed its task, status blocked holds the task and ready releases it, and any other status, someday: true or a showFrom later than today cancels the task and clears the link (the returned item has leftQueue: true; queue it again with POST /tasks to undo); while an agent runs it or its work waits for review, the change is refused. The project’s rules (GET /rules) run on this change as on one made in the app; when they did something, the returned item has ruleRun { id, ruleNames }, and a later PATCH that puts the old values back can send undoRuleRun: <that id> to undo what the rules did too (the undo itself sets off no rules). Note: parentWorkItemId, taskCode, phaseCode, phaseName, and the verification fields are not writable here — they are read-only on the returned PlanningWorkItem, set only by the guided Agent Plan & Split workflow (task/phase identity) or the in-app AI review accept flow (verification).',
     request:
       'JSON body with any fields accepted by POST /work-items, plus optional moveDependents: true | "preview". When the due date moves later by N days, moveDependents: true also moves every task that waits on this one and is now too early for its link (as GET /dependency-conflicts judges it, with the link’s type and lag; a start-to-start link is pushed by how far this task’s first day moved) later by N days, keeping its start-to-due gap and landing on one of Me’s working days (GET /people; Monday to Friday when unknown), then the tasks waiting on those, each once, all in the same transaction. Done tasks and tasks without a due date never move. Moving a task earlier moves nothing else. moveDependents: "preview" changes nothing and returns the plan for the change as sent.',
     response:
@@ -4190,7 +4191,31 @@ export class AutomationHttpServer {
           if (typeof given !== 'string') throw new Refusal(`${field} must be a string`)
           ;(placement as Record<string, string>)[field] = given
         }
-        value = this.planning.moveWorkItemInOrder(id, placement, AUTOMATION_ACTOR)
+        const current = this.planning.getWorkItem(id)
+        const { status, ...place } = placement
+        const planning = this.planning
+        value =
+          current.linkedHarnessTaskId && status !== undefined
+            ? updateWorkItemThroughQueue(
+                planning,
+                this.harness,
+                project,
+                id,
+                { status: status as PlanningWorkItemStatus },
+                AUTOMATION_ACTOR,
+                (updates) =>
+                  planning.moveWorkItemInOrder(
+                    id,
+                    {
+                      ...place,
+                      ...(updates.status !== undefined ? { status: updates.status } : {})
+                    },
+                    AUTOMATION_ACTOR
+                  )
+              )
+            : planning.moveWorkItemInOrder(id, placement, AUTOMATION_ACTOR)
+        if (current.linkedHarnessTaskId && status !== undefined)
+          this.onHarnessStateChange?.(project)
       } else if (
         req.method === 'POST' &&
         resource === 'work-items' &&
@@ -6315,8 +6340,21 @@ export class AutomationHttpServer {
     const planning = this.planning!
     const { moveDependents, ...patch } = body
     const input = patch as UpdatePlanningWorkItemInput
-    if (moveDependents === undefined || moveDependents === false)
-      return planning.updateWorkItem(current.id, input, AUTOMATION_ACTOR)
+    // A queued task's move out of Ready or into Someday: the app's queue rule.
+    const update = () => {
+      const saved = updateWorkItemThroughQueue(
+        planning,
+        this.harness,
+        project,
+        current.id,
+        input,
+        AUTOMATION_ACTOR
+      )
+      if (current.linkedHarnessTaskId && (input.status !== undefined || saved.leftQueue))
+        this.onHarnessStateChange?.(project)
+      return saved
+    }
+    if (moveDependents === undefined || moveDependents === false) return update()
     if (moveDependents !== true && moveDependents !== 'preview')
       throw new Refusal('moveDependents must be true or "preview"')
     const reschedule = this.rescheduleService()
@@ -6330,7 +6368,7 @@ export class AutomationHttpServer {
       )
     }
     return planning.runInTransaction(() => {
-      const workItem = planning.updateWorkItem(current.id, input, AUTOMATION_ACTOR)
+      const workItem = update()
       const dependents = reschedule.moveDependents(
         [{ ...from, toDue: workItem.targetDate, toStart: workItem.startDate }],
         AUTOMATION_ACTOR,

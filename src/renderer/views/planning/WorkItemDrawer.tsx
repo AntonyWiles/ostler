@@ -265,7 +265,8 @@ function TaskIdBadge({ item }: { item: PlanningWorkItem }) {
 
 /** The status, as a Select that reads like a StatusBadge. A queued task moves through the queue. */
 function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkItem }) {
-  const linked = item.linkedHarnessTaskId !== null
+  // A queued task nobody has started moves out of the queue; a run's status is its own.
+  const linked = item.linkedHarnessTaskId !== null && ws.harnessTaskFor(item)?.status !== 'pending'
   return (
     <div className={`task-drawer__status ui-status-badge--${ws.editStatus}`}>
       <Icon icon={STATUS_ICONS[ws.editStatus]} className="task-drawer__status-icon" />

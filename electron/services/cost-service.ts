@@ -150,12 +150,14 @@ export class CostService {
     }>
     const summary = summarizeCosts(rows, budget.amount, budget.currency)
     summary.count = rows.reduce((sum, row) => sum + row.n, 0)
-    // The shopping list's unbought estimates (N6.3b), kept apart from planned costs.
+    // The shopping list's unbought estimates (N6.3b), kept apart from planned
+    // costs. Unbought as the list reads it: no paid cost behind the item.
     summary.stillToBuy = (
       this.db
         .prepare(
-          `SELECT COALESCE(SUM(estimate), 0) AS amount FROM shopping_items
-           WHERE project_id = ? AND cost_id IS NULL`
+          `SELECT COALESCE(SUM(s.estimate), 0) AS amount FROM shopping_items s
+           LEFT JOIN costs k ON k.id = s.cost_id
+           WHERE s.project_id = ? AND (k.id IS NULL OR k.state <> 'paid')`
         )
         .get(projectId) as { amount: number }
     ).amount
