@@ -1736,7 +1736,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     sealLink: encryptApiKey,
     openLink: decryptApiKey,
     fetchLink: (link, conditions) =>
-      fetchCalendarLink(link, conditions, { userAgent: BRAND.fullName })
+      fetchCalendarLink(link, conditions, { userAgent: BRAND.fullName }),
+    // Showing a hidden link fetches it at once; the Calendar reads again when it is in.
+    onShownFetched: notifyCalendarsChanged
   })
   calendarLinkSchedule = new CalendarLinkSchedule({
     hasLinks: () => outsideCalendarService.hasLinks(),

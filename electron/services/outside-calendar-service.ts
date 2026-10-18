@@ -48,6 +48,11 @@ export interface OutsideCalendarServiceDependencies {
   sealLink?(link: string): string
   openLink?(secret: string): string
   fetchLink?(link: string, conditions: CalendarLinkConditions): Promise<CalendarLinkResult>
+  /**
+   * After the fetch that showing a hidden link calendar starts: the Calendar
+   * and Settings read again (`update` itself answers before it finishes).
+   */
+  onShownFetched?(): void
 }
 
 /** A calendar as callers see it: its stored time zones and link stay inside. */
@@ -228,16 +233,25 @@ export class OutsideCalendarService {
     return run
   }
 
-  /** Whether any calendar is a link: with none, the schedule fetches nothing. */
+  /**
+   * Whether any shown calendar is a link: with none, the schedule fetches
+   * nothing. A hidden link is paused until it is shown again.
+   */
   hasLinks(): boolean {
-    return this.repository.list().some((calendar) => calendar.kind === 'link')
+    return this.repository.list().some((calendar) => calendar.kind === 'link' && !calendar.hidden)
   }
 
-  /** Fetches every link calendar, one after another (the schedule's pass). */
+  /**
+   * Fetches every shown link calendar, one after another (the schedule's
+   * pass). A hidden one is skipped, as is one hidden or removed while the
+   * pass waited its turn.
+   */
   async refreshLinks(): Promise<number> {
     let count = 0
     for (const calendar of this.repository.list()) {
       if (calendar.kind !== 'link') continue
+      const latest = this.repository.get(calendar.id)
+      if (!latest || latest.removed || latest.hidden) continue
       try {
         await this.refresh(calendar.id)
         count += 1
@@ -258,6 +272,8 @@ export class OutsideCalendarService {
       updatedAt: this.now()
     }
     this.repository.update(next)
+    // A hidden link was not fetched; showing it fetches it at once, then hourly as before.
+    if (current.kind === 'link' && current.hidden && !next.hidden) this.fetchShown(id)
     return shown(next)
   }
 
@@ -400,6 +416,14 @@ export class OutsideCalendarService {
       },
       read
     )
+  }
+
+  /** The fetch that showing a hidden link starts; it records its own failure. */
+  private fetchShown(id: string): void {
+    this.refresh(id)
+      .catch(() => undefined) // Removed meanwhile: nothing to record.
+      .then(() => this.deps.onShownFetched?.())
+      .catch(() => undefined)
   }
 
   /** Records why a fetch failed; the calendar's events stay as they were. */

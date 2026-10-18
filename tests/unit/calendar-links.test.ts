@@ -293,6 +293,83 @@ describe('calendar links (N3.3b)', () => {
     expect(service.hasLinks()).toBe(true)
   })
 
+  it('pauses a hidden link; showing it fetches it once at once', async () => {
+    const shownFetched = vi.fn()
+    service.close()
+    service = make({ onShownFetched: shownFetched })
+    const work = await service.addLink({ link: LINK, name: 'Work' })
+    const file = service.addText({ name: 'File', text: ics('From a file') })
+    expect(fetchLink).toHaveBeenCalledTimes(1)
+
+    service.update(work.id, { hidden: true })
+    expect(service.hasLinks()).toBe(false)
+    expect(await service.refreshLinks()).toBe(0)
+    expect(fetchLink).toHaveBeenCalledTimes(1)
+    // Hiding it again, renaming it or showing a file fetches nothing.
+    service.update(work.id, { hidden: true, name: 'Office' })
+    service.update(file.id, { hidden: true })
+    service.update(file.id, { hidden: false })
+    await Promise.resolve()
+    expect(fetchLink).toHaveBeenCalledTimes(1)
+
+    fetchLink.mockResolvedValueOnce({
+      notModified: false,
+      text: ics('Shown again'),
+      etag: '"v2"',
+      lastModified: null
+    })
+    now += 3 * 24 * 60 * 60 * 1000
+    const shown = service.update(work.id, { hidden: false })
+    // The answer comes before the fetch, which then runs once.
+    expect(shown.hidden).toBe(false)
+    await vi.waitFor(() => expect(shownFetched).toHaveBeenCalledTimes(1))
+    expect(fetchLink).toHaveBeenCalledTimes(2)
+    expect(fetchLink).toHaveBeenLastCalledWith(LINK, {
+      etag: '"v1"',
+      lastModified: 'Sat, 17 Oct 2026 08:00:00 GMT'
+    })
+    expect(service.get(work.id)).toMatchObject({ fetchedAt: now, failure: null })
+    expect(titles()).toContain('Shown again')
+    expect(service.hasLinks()).toBe(true)
+    expect(await service.refreshLinks()).toBe(1)
+    expect(fetchLink).toHaveBeenCalledTimes(3)
+  })
+
+  it('records a failed fetch on showing, as the hourly fetch does', async () => {
+    const shownFetched = vi.fn()
+    service.close()
+    service = make({ onShownFetched: shownFetched })
+    const work = await service.addLink({ link: LINK, name: 'Work' })
+    service.update(work.id, { hidden: true })
+    fetchLink.mockRejectedValueOnce(new CalendarLinkError('timeout'))
+    service.update(work.id, { hidden: false })
+    await vi.waitFor(() => expect(shownFetched).toHaveBeenCalledTimes(1))
+    expect(service.get(work.id)).toMatchObject({ failure: 'timeout', failedAt: now })
+    expect(titles()).toEqual(['Pangolin meeting'])
+  })
+
+  it('skips a link hidden while a pass waits its turn', async () => {
+    const one = await service.addLink({ link: LINK, name: 'One' })
+    const two = await service.addLink({
+      link: 'https://calendar.example.test/b/two.ics',
+      name: 'Two'
+    })
+    let release: () => void = () => {}
+    fetchLink.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ notModified: true })
+        })
+    )
+    const pass = service.refreshLinks()
+    await vi.waitFor(() => expect(fetchLink).toHaveBeenCalledTimes(3))
+    expect(service.list().map((calendar) => calendar.id)).toEqual([one.id, two.id])
+    service.update(two.id, { hidden: true })
+    release()
+    expect(await pass).toBe(1)
+    expect(fetchLink).toHaveBeenCalledTimes(3)
+  })
+
   it('has no links until one is added, and files are not refreshed', () => {
     expect(service.hasLinks()).toBe(false)
     const file = service.addText({ name: 'File', text: ics('From a file') })

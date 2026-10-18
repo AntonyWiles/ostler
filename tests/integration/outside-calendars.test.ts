@@ -106,7 +106,7 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
       expect.arrayContaining([
         'GET /calendars',
         'POST /calendars',
-        'PUT /calendars/:calendarId',
+        'PATCH /calendars/:calendarId',
         'DELETE /calendars/:calendarId',
         'GET /calendars/:calendarId/events'
       ])
@@ -142,7 +142,7 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
     const replaced = await call<OutsideCalendar>(
       `/calendars/${id}`,
       { text: ICS.replace('BYDAY=MO,TU,WE,TH,FR', 'BYDAY=MO'), name: 'Office' },
-      'PUT'
+      'PATCH'
     )
     expect(replaced.value.name).toBe('Office')
     const fewer = await call<CalendarOccurrence[]>(
@@ -151,7 +151,7 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
       'GET'
     )
     expect(fewer.value).toHaveLength(1)
-    expect((await call(`/calendars/${id}`, {}, 'PUT')).status).toBe(400)
+    expect((await call(`/calendars/${id}`, {}, 'PATCH')).status).toBe(400)
 
     const removed = await call<OutsideCalendar>(`/calendars/${id}`, undefined, 'DELETE')
     expect(removed.value.name).toBe('Office')

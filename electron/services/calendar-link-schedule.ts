@@ -2,7 +2,9 @@
  * When subscribed calendar links are fetched (N3.3b, decision N27 A): once a
  * minute after Nexus starts (never during the cold start), then every hour
  * while it runs. Adding a link and Refresh fetch on their own; nothing else
- * does. With no link, no pass fetches anything. A pass fetches the links one
+ * does. A hidden link is paused: no pass fetches it, and showing it again
+ * fetches it at once (`OutsideCalendarService.update`), then hourly as before.
+ * With no shown link, no pass fetches anything. A pass fetches the links one
  * after another, and a pass never starts while the last is still running.
  */
 
@@ -10,8 +12,9 @@ export const FIRST_FETCH_DELAY_MS = 60_000
 export const FETCH_INTERVAL_MS = 60 * 60_000
 
 export interface CalendarLinkScheduleDependencies {
+  /** Whether any shown calendar is a link. */
   hasLinks(): boolean
-  /** Fetches every link, one after another. */
+  /** Fetches every shown link, one after another. */
   refreshLinks(): Promise<unknown>
   /** After a pass that fetched: the Calendar and Settings read again. */
   onRefreshed?(): void
