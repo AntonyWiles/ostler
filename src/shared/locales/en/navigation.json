@@ -424,6 +424,7 @@
     "couldNotOpen": "Couldn't open a new window",
     "windowMenu": "Window menu",
     "reopenAtStart": "Reopen at start",
+    "reopenAtStartHint": "Open this window again at start if it is open when you quit",
     "showMainWindow": "Show the main window",
     "home": "Home",
     "projectView": "{{projectName}} - {{view}}"

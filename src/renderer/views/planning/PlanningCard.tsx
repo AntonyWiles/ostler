@@ -83,7 +83,8 @@ const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
 const MAX_LABELS = 3
 
 /** Clicks on these belong to them, not to the card's "open". */
-const INTERACTIVE = 'button, a, input, select, textarea, label, [role="menuitem"]'
+const INTERACTIVE =
+  'button, a, input, select, textarea, label, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]'
 
 /**
  * A task on the Board: a two-line title, one

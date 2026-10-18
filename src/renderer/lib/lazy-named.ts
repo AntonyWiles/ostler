@@ -1,4 +1,13 @@
-import { lazy, useState, type LazyExoticComponent } from 'react'
+import {
+  createElement,
+  lazy,
+  Suspense,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type LazyExoticComponent,
+  type ReactElement
+} from 'react'
 
 /** Every lazy component's loader, as its module declares it. */
 const loads = new Set<() => Promise<unknown>>()
@@ -15,6 +24,24 @@ export function lazyNamed<Module extends Record<string, any>, Name extends keyof
 ): LazyExoticComponent<Module[Name]> {
   loads.add(load)
   return lazy(async () => ({ default: (await load())[name] }))
+}
+
+/**
+ * A lazy dialog or other layer that loads on its own: `lazyNamed` inside a
+ * Suspense boundary of its own, which shows nothing while it loads. Without
+ * one, the nearest boundary would hide everything else it holds until the
+ * code arrives (a drawer the dialog was opened from, with the focus in it),
+ * so focus could not go back to what opened the dialog (WCAG 2.4.3).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyLayer<Module extends Record<string, any>, Name extends keyof Module & string>(
+  load: () => Promise<Module>,
+  name: Name
+): (props: ComponentProps<Module[Name]>) => ReactElement {
+  const Lazy = lazyNamed(load, name) as unknown as ComponentType<ComponentProps<Module[Name]>>
+  return function LazyLayer(props: ComponentProps<Module[Name]>) {
+    return createElement(Suspense, { fallback: null }, createElement(Lazy, props))
+  }
 }
 
 /**

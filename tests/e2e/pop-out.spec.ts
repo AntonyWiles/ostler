@@ -155,8 +155,14 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
   await expect(groupRows.filter({ hasText: 'Ready' })).toContainText('0')
 
   // Reopen at start, from the pop-out's title bar menu.
+  // A checkbox item: read as not checked, and saying what it does.
   await board.getByRole('button', { name: 'Window menu' }).click()
-  await board.getByRole('menuitem', { name: 'Reopen at start' }).click()
+  const reopen = board.getByRole('menuitemcheckbox', { name: 'Reopen at start' })
+  await expect(reopen).toHaveAttribute('aria-checked', 'false')
+  await expect(reopen).toHaveAccessibleDescription(
+    'Open this window again at start if it is open when you quit'
+  )
+  await reopen.click()
   await expect(async () => {
     const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'config.json'), 'utf8')) as {
       popOuts: { windows: { route: string; reopenAtStart: boolean }[] }
@@ -175,4 +181,11 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
     reopened.locator('.nexus-planning-column--done').getByText('Book the venue')
   ).toBeVisible()
   expect(app.windows().length).toBeGreaterThanOrEqual(2)
+  // Reopened, its menu reads Reopen at start as checked.
+  await reopened.getByRole('button', { name: 'Window menu' }).click()
+  await expect(reopened.getByRole('menuitemcheckbox', { name: 'Reopen at start' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
+  await reopened.keyboard.press('Escape')
 })

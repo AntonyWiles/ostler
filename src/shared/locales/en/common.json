@@ -202,7 +202,8 @@
     "notifications": "Notifications",
     "dismissNotification": "Dismiss notification",
     "undo": "Undo",
-    "available": "{{actionLabel}} is available."
+    "available": "{{actionLabel}} is available.",
+    "availableBoth": "{{firstLabel}} and {{secondLabel}} are available."
   },
   "toolbar": {
     "moreActions": "More actions"

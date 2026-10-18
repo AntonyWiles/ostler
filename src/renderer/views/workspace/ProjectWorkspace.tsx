@@ -60,7 +60,7 @@ import { useRenderedMark } from '../../lib/perf-marks'
 import { ProjectHeader } from './ProjectHeader'
 import { RunModelDialog } from '../planning/RunModelDialog'
 import { RunPlaybookDialog, runPlaybookBlocker } from '../../task-templates/RunPlaybookDialog'
-import { lazyNamed, useLatch } from '../../lib/lazy-named'
+import { lazyLayer, lazyNamed, useLatch } from '../../lib/lazy-named'
 import { usePeople } from '../../context/PeopleContext'
 import { templateFormValues } from '@shared/task-templates'
 import { todayIsoDate } from '@shared/dates'
@@ -144,12 +144,12 @@ const ExportTimelineSlidesDialog = lazyNamed(
   () => import('../../components/share/ExportTimelineSlidesDialog'),
   'ExportTimelineSlidesDialog'
 )
-const WontDoDialog = lazyNamed(() => import('../planning/WontDoDialog'), 'WontDoDialog')
-const BlockTimeFor = lazyNamed(
+const WontDoDialog = lazyLayer(() => import('../planning/WontDoDialog'), 'WontDoDialog')
+const BlockTimeFor = lazyLayer(
   () => import('../../components/time-blocks/BlockTimeDialog'),
   'BlockTimeFor'
 )
-const MarkDuplicateDialog = lazyNamed(
+const MarkDuplicateDialog = lazyLayer(
   () => import('../planning/MarkDuplicateDialog'),
   'MarkDuplicateDialog'
 )
@@ -764,7 +764,14 @@ function Workspace({
         {ws.aiDraft && <AiBreakdownDialog ws={ws} />}
         {ws.aiDecisionDraft && <AiDecisionDialog ws={ws} />}
         {planAndSplit && ws.agentPlanGoal && <AgentPlanWizard ws={ws} />}
-        {drawerWanted && <WorkItemDrawer ws={ws} />}
+      </Suspense>
+      {/*
+       * The drawer has a boundary of its own: a dialog opened from it that is
+       * still loading would otherwise hide the drawer while it loads, and the
+       * focus with it, so focus could not go back to the drawer's menu.
+       */}
+      <Suspense fallback={null}>{drawerWanted && <WorkItemDrawer ws={ws} />}</Suspense>
+      <Suspense fallback={null}>
         {ws.wontDoTargets && <WontDoDialog ws={ws} targets={ws.wontDoTargets} />}
         {ws.blockTimeTarget && (
           <BlockTimeFor item={ws.blockTimeTarget} onClose={() => ws.setBlockTimeTarget(null)} />

@@ -146,12 +146,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** What a toast says aloud: its title, its body when that is text, and its action. */
-export function toastWords(options: Pick<ToastOptions, 'title' | 'body' | 'action'>): string {
+/**
+ * What a toast says aloud: its title, its body when that is text, and its
+ * actions, both of them when it has two, in the order they show.
+ */
+export function toastWords(
+  options: Pick<ToastOptions, 'title' | 'body' | 'action' | 'secondaryAction'>
+): string {
   const body = typeof options.body === 'string' ? options.body : ''
-  const action = options.action
-    ? t('common:toast.available', { actionLabel: options.action.label })
-    : ''
+  // The secondary action shows first, beside the main one.
+  const labels = [options.secondaryAction?.label, options.action?.label].filter(
+    (label): label is string => !!label?.trim()
+  )
+  const action =
+    labels.length === 2
+      ? t('common:toast.availableBoth', { firstLabel: labels[0], secondLabel: labels[1] })
+      : labels.length === 1
+        ? t('common:toast.available', { actionLabel: labels[0] })
+        : ''
   return [options.title, body, action]
     .map((part) => part.trim())
     .filter(Boolean)

@@ -54,12 +54,14 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
       items: [
         {
           label: t('tasks:viewsMenu.defaultView'),
-          icon: active === null ? Check : undefined,
+          checked: active === null,
+          checkKind: 'radio' as const,
           onSelect: () => view.selectView(null)
         },
         ...view.views.map((saved) => ({
           label: saved.name,
-          icon: active?.id === saved.id ? Check : undefined,
+          checked: active?.id === saved.id,
+          checkKind: 'radio' as const,
           onSelect: () => view.selectView(saved.id)
         }))
       ]

@@ -4,7 +4,7 @@ import type { ListTreeRow } from '@shared/planning/list'
 import { SCORE_STEPS, type ScoreField } from '@shared/planning/idea-scores'
 import { t } from '@shared/i18n'
 import { Button, IconButton, MenuList, type DataTableColumn } from '../../../ui'
-import { Ban, Check, Undo2 } from '../../../ui/icons'
+import { Ban, Undo2 } from '../../../ui/icons'
 import { EditableCell, type ListEditing } from '../list/ListCells'
 
 /** What the Someday view's own columns need: the workspace and the List's editing state. */
@@ -60,6 +60,9 @@ export function scoreColumn(
             entries={[
               {
                 label: t('tasks:ideas.none'),
+                // One of the scores' radios: checked while there is no score.
+                checked: row.item[field] == null,
+                checkKind: 'radio' as const,
                 disabled: row.item[field] == null,
                 onSelect: () => {
                   close(row)
@@ -68,7 +71,8 @@ export function scoreColumn(
               },
               ...SCORE_STEPS.map((step) => ({
                 label: String(step),
-                icon: row.item[field] === step ? Check : undefined,
+                checked: row.item[field] === step,
+                checkKind: 'radio' as const,
                 onSelect: () => {
                   close(row)
                   if (row.item[field] !== step)
