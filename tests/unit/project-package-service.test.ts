@@ -244,8 +244,19 @@ describe('createProjectFromPackage', () => {
     )
     expect(project).toMatchObject({ name: 'Try it out', color: '#3b82f6', path: null })
     expect(planning.listWorkItems(project.id).map((item) => item.title)).toContain(
-      'Drag me to In progress'
+      'Pick the weekend'
     )
+  })
+
+  it('lays the sample project out Essentials first, then Standard, then Everything', async () => {
+    const { project } = await service.createProjectFromTemplate('sample', {}, TODAY)
+    const levels = ['Essentials', 'Standard', 'Everything']
+    const todo = planning
+      .listWorkItems(project.id)
+      .filter((item) => item.status === 'backlog' && !item.parentId)
+      .map((item) => levels.indexOf(item.labels[0]))
+    expect(todo).toEqual([...todo].sort((a, b) => a - b))
+    expect(todo[0]).toBe(0)
   })
 
   it.each([

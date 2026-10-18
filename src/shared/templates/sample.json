@@ -2,239 +2,481 @@
   "format": "nexus-project-package",
   "version": 1,
   "template": {
-    "description": "A short tour: each task teaches you something by doing it.",
+    "description": "A weekend away with three friends. Read the tasks from top to bottom: the first ones use the basics, the later ones show more.",
     "icon": "sparkles"
   },
   "project": {
     "name": "Sample project",
     "color": "#8b5cf6",
-    "estimateUnit": "points"
+    "estimateUnit": "hours"
   },
-  "people": [],
-  "labels": [
+  "people": [
     {
-      "name": "tour",
-      "color": "#8b5cf6"
+      "ref": "sam",
+      "name": "Sam (demo)",
+      "initials": "S",
+      "color": "#0ea5e9"
     },
     {
-      "name": "example",
-      "color": "#14b8a6"
+      "ref": "priya",
+      "name": "Priya (demo)",
+      "initials": "P",
+      "color": "#f97316"
+    },
+    {
+      "ref": "jordan",
+      "name": "Jordan (demo)",
+      "initials": "J",
+      "color": "#22c55e"
+    }
+  ],
+  "labels": [
+    {
+      "name": "Essentials",
+      "color": "#22c55e"
+    },
+    {
+      "name": "Standard",
+      "color": "#3b82f6"
+    },
+    {
+      "name": "Everything",
+      "color": "#a855f7"
     }
   ],
   "fields": [
     {
-      "ref": "f1",
-      "name": "Size",
+      "ref": "where",
+      "name": "Where",
       "type": "choice",
       "options": [
         {
-          "ref": "small",
-          "name": "Small",
-          "color": "#22c55e"
+          "ref": "home",
+          "name": "At home",
+          "color": "#64748b"
         },
         {
-          "ref": "medium",
-          "name": "Medium",
-          "color": "#f59e0b"
-        },
-        {
-          "ref": "large",
-          "name": "Large",
-          "color": "#ef4444"
+          "ref": "lake",
+          "name": "At the lake",
+          "color": "#0ea5e9"
         }
       ]
+    },
+    {
+      "ref": "bookingRef",
+      "name": "Booking reference",
+      "type": "text"
     }
   ],
   "goals": [
     {
       "ref": "g1",
-      "title": "Learn the basics",
-      "outcome": "You can plan a real project on your own."
+      "title": "A relaxed weekend away together",
+      "outcome": "Four friends get a weekend at the lake, without anyone doing all the organising.",
+      "measure": {
+        "unit": "£ in the trip pot",
+        "startValue": 0,
+        "targetValue": 400,
+        "startDate": "+0d",
+        "targetDate": "+21d",
+        "direction": "up"
+      }
     }
   ],
   "milestones": [
     {
       "ref": "m1",
-      "name": "Getting started",
-      "targetDate": "+3d",
+      "name": "Everything booked",
+      "targetDate": "+10d",
       "goalRef": "g1",
-      "outcome": "You know your way around"
+      "outcome": "Somewhere to stay and a way to get there.",
+      "successCriteria": ["The cabin is booked", "Everyone knows how they are getting there"]
     },
     {
       "ref": "m2",
-      "name": "Plan a small party",
-      "targetDate": "+10d",
+      "name": "The weekend away",
+      "targetDate": "+24d",
       "goalRef": "g1",
-      "outcome": "A milestone whose tasks wait for each other",
-      "successCriteria": ["Every task in this milestone is done"]
+      "outcome": "Two days at the lake.",
+      "successCriteria": ["Everyone came home happy"]
+    }
+  ],
+  "taskTypes": [
+    {
+      "ref": "booking",
+      "name": "Booking",
+      "icon": "calendar",
+      "color": "#0ea5e9",
+      "fieldRefs": ["bookingRef"]
+    },
+    {
+      "ref": "errand",
+      "name": "Errand",
+      "icon": "circle-dot",
+      "color": "#f59e0b",
+      "fieldRefs": ["where"]
     }
   ],
   "tasks": [
     {
-      "ref": "t1",
-      "title": "Open me to see a task's details",
-      "milestoneRef": "m1",
-      "description": "Click a task card to open its details. Here you can change its status, priority, due date, labels and checklist, and leave comments. Everything you change saves as you go, and Ctrl+Z undoes it.",
+      "ref": "e1",
+      "title": "Pick the weekend",
+      "description": "Find a weekend when all four of us are free.\n\n**This task shows:** a task's details. Click a card to open it: change its status, priority, due date and who it is assigned to, and read the comments at the bottom. Everything saves as you go, and Ctrl+Z undoes it.",
+      "status": "backlog",
       "priority": "high",
-      "labels": ["tour"]
+      "labels": ["Essentials"],
+      "assigneeRef": "priya",
+      "dueDate": "+2d"
     },
     {
-      "ref": "t2",
-      "title": "Drag me to In progress",
-      "milestoneRef": "m1",
-      "description": "On the Board, drag this card to the In progress column: moving a card changes the task's status. The Board is in Manual order, so a card you drop between two others stays exactly there, even after a restart. With a card focused, Alt+Up and Alt+Down move it too.",
+      "ref": "e2",
+      "title": "Ask everyone what food they like",
+      "description": "So nobody goes hungry.\n\n**This task shows:** a checklist, for breaking a task into small steps. Tick the rest off.",
+      "status": "backlog",
       "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t4",
-      "title": "Tick this checklist",
-      "milestoneRef": "m1",
-      "description": "A checklist breaks a task into small steps.",
-      "priority": "medium",
-      "labels": ["tour"],
+      "labels": ["Essentials"],
+      "assigneeRef": "sam",
+      "dueDate": "+5d",
       "checklist": [
         {
-          "text": "Open this task",
+          "text": "Sam",
+          "checked": true
+        },
+        {
+          "text": "Priya",
+          "checked": true
+        },
+        {
+          "text": "Jordan",
           "checked": false
         },
         {
-          "text": "Tick this item",
-          "checked": false
-        },
-        {
-          "text": "Tick the last item",
+          "text": "Me",
           "checked": false
         }
       ]
     },
     {
-      "ref": "t5",
-      "title": "Give me a due date, then open the Calendar",
-      "milestoneRef": "m1",
-      "description": "Set a due date in the task's details, then switch to the Calendar view to see it on that day.",
+      "ref": "e3",
+      "title": "Put money in the trip pot",
+      "description": "A little every week adds up.\n\n**This task shows:** a repeating task. Mark it Done and the next one appears a week later.",
+      "status": "backlog",
       "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t7",
-      "title": "Press Ctrl+K to find anything",
-      "milestoneRef": "m1",
-      "description": "Ctrl+K opens the command palette. Type a task's name, a view, or an action.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t8",
-      "title": "Write a note in the Library",
-      "milestoneRef": "m1",
-      "description": "The Library keeps briefs, notes and files next to your work. Open it and add a note.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t9",
-      "title": "Give me a Size, then show it on cards",
-      "milestoneRef": "m1",
-      "description": "This project has a custom field, Size. Open this task and choose a size in its Fields section. Then, on the Board, open View options and tick Size under Fields on cards. Add fields of your own in Project settings, from the project's More menu.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t10",
-      "title": "Start a timer on me",
-      "milestoneRef": "m1",
-      "description": "Press Ctrl+K, choose Start timer on… and pick this task. The status bar shows the running time: click its square button to stop. Time tracking is part of Standard: to see the time on each task and the Timesheet, select the button at the bottom of the sidebar and choose Standard.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t11",
-      "title": "Assign me to yourself, then open My work",
-      "milestoneRef": "m1",
-      "description": "Open this task and choose Assign to me (or pick yourself as its Assignee). Then press G then M for My work: every open task assigned to you, in every project, in one list. My work is part of Standard: to keep it in the sidebar, select the button at the bottom of the sidebar and choose Standard.",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t12",
-      "title": "Plan several tasks at once",
-      "milestoneRef": "m1",
-      "description": "Press Ctrl+K and choose Plan several tasks. Type a title on each row, press Enter in the last cell for a new row, then choose Create. At Standard it is also in the project's More menu (the … button in its header).",
-      "priority": "medium",
-      "labels": ["tour"]
-    },
-    {
-      "ref": "t13",
-      "title": "Water the plants",
-      "description": "An example of a recurring task: mark it Done and the next one appears, a week later.",
-      "priority": "medium",
-      "labels": ["example"],
-      "dueDate": "+2d",
+      "labels": ["Essentials"],
+      "dueDate": "+3d",
       "recurrence": {
         "rule": {
           "every": "week",
           "interval": 1,
-          "weekdays": [6]
+          "weekdays": [5]
         },
-        "endsOn": null,
+        "endsOn": "+21d",
         "remaining": null
       }
     },
     {
-      "ref": "t14",
-      "title": "Pick a theme for the party",
-      "milestoneRef": "m2",
-      "description": "The tasks in this milestone wait for each other: each one depends on the one before.",
-      "priority": "medium",
-      "labels": ["example"],
-      "dueDate": "+4d",
-      "fieldValues": {
-        "f1": "small"
-      }
+      "ref": "e4",
+      "title": "Check what time the lake café opens",
+      "description": "We want breakfast there on Saturday.\n\n**This task shows:** dates on the Calendar. Open the Calendar view and find this task on its day. Drag it to another day to move it.",
+      "status": "backlog",
+      "priority": "low",
+      "labels": ["Essentials"],
+      "dueDate": "+20d"
     },
     {
-      "ref": "t15",
-      "title": "Send the invitations",
-      "milestoneRef": "m2",
+      "ref": "s1",
+      "title": "Book the cabin",
+      "description": "Two nights, four beds, near the water. Waits until we have picked the weekend.\n\n**This task shows:** Standard features: a milestone, a task it waits on, a start date and an estimate (see it on the Timeline), a task type with its own field, and a decision that explains it.",
+      "status": "backlog",
+      "priority": "high",
+      "labels": ["Standard"],
+      "milestoneRef": "m1",
+      "typeRef": "booking",
+      "assigneeRef": "jordan",
+      "startDate": "+3d",
+      "dueDate": "+6d",
+      "estimate": 1,
+      "dependsOnRefs": ["e1"]
+    },
+    {
+      "ref": "s2",
+      "title": "Sort out how we get there",
+      "description": "One car, or the train?\n\n**This task shows:** a checklist where each item has its own person and date.",
+      "status": "backlog",
       "priority": "medium",
-      "labels": ["example"],
+      "labels": ["Standard"],
+      "milestoneRef": "m1",
+      "dueDate": "+9d",
+      "estimate": 1,
+      "dependsOnRefs": ["s1"],
+      "checklist": [
+        {
+          "text": "Compare train times",
+          "checked": false,
+          "assigneeRef": "sam",
+          "dueDate": "+7d"
+        },
+        {
+          "text": "Ask to borrow the big car",
+          "checked": false,
+          "assigneeRef": "jordan",
+          "dueDate": "+7d"
+        },
+        {
+          "text": "Tell everyone the plan",
+          "checked": false,
+          "dueDate": "+9d"
+        }
+      ]
+    },
+    {
+      "ref": "s3",
+      "title": "Plan the meals",
+      "description": "Who cooks what.\n\n**This task shows:** subtasks, each its own task with its own person.",
+      "status": "backlog",
+      "priority": "medium",
+      "labels": ["Standard"],
+      "milestoneRef": "m2",
+      "dueDate": "+14d",
+      "dependsOnRefs": ["e2"]
+    },
+    {
+      "ref": "s3a",
+      "parentRef": "s3",
+      "title": "Friday dinner",
+      "status": "backlog",
+      "priority": "medium",
+      "labels": ["Standard"],
+      "milestoneRef": "m2",
+      "assigneeRef": "sam"
+    },
+    {
+      "ref": "s3b",
+      "parentRef": "s3",
+      "title": "Saturday picnic",
+      "status": "backlog",
+      "priority": "medium",
+      "labels": ["Standard"],
+      "milestoneRef": "m2",
+      "assigneeRef": "priya"
+    },
+    {
+      "ref": "s4",
+      "title": "Weekly catch-up call",
+      "description": "Ten minutes on a Sunday to see where we are.\n\n**This task shows:** taking turns. It repeats every week, and each time it goes to the next person in the list.",
+      "status": "backlog",
+      "priority": "low",
+      "labels": ["Standard"],
+      "dueDate": "+6d",
+      "recurrence": {
+        "rule": {
+          "every": "week",
+          "interval": 1,
+          "weekdays": [0]
+        },
+        "endsOn": "+21d",
+        "remaining": null,
+        "rotationRefs": ["sam", "priya", "jordan"],
+        "nextIndex": 0
+      },
+      "assigneeRef": "sam"
+    },
+    {
+      "ref": "s5",
+      "title": "Check the weather forecast",
+      "description": "No point looking before the week of the trip.\n\n**This task shows:** Show from. This task stays out of the way until a few days before the trip.",
+      "status": "backlog",
+      "priority": "medium",
+      "labels": ["Standard"],
+      "milestoneRef": "m2",
+      "showFrom": "+20d",
+      "dueDate": "+22d"
+    },
+    {
+      "ref": "s7",
+      "title": "Next year: a whole week away",
+      "description": "An idea for later.\n\n**This task shows:** Someday. It is parked out of the Board until you want it; find it in the Someday view.",
+      "status": "backlog",
+      "priority": "low",
+      "labels": ["Standard"],
+      "someday": true
+    },
+    {
+      "ref": "s6",
+      "title": "Set up Nexus AI (optional)",
+      "description": "Nexus works fully without AI. If you would like help writing tasks and summaries, choose Standard with the button at the bottom of the sidebar, then open Settings › AI and choose a provider. Remove this task if you don't want it.",
+      "status": "backlog",
+      "priority": "low",
+      "labels": ["Standard"]
+    },
+    {
+      "ref": "x1",
+      "title": "Pay the cabin deposit",
+      "description": "Half now, half on arrival.\n\n**This task shows:** Everything features: the project's budget and its costs. Open the Costs view to see what is planned and what is paid.",
+      "status": "backlog",
+      "priority": "high",
+      "labels": ["Everything"],
+      "milestoneRef": "m1",
+      "typeRef": "booking",
+      "assigneeRef": "jordan",
       "dueDate": "+7d",
-      "dependsOnRefs": ["t14"],
-      "fieldValues": {
-        "f1": "medium"
-      }
+      "dependsOnRefs": ["s1"]
     },
     {
-      "ref": "t16",
-      "title": "Buy the food",
-      "milestoneRef": "m2",
+      "ref": "x2",
+      "title": "Buy the picnic food",
+      "description": "The day before we leave.\n\n**This task shows:** the Shopping list. Its items belong to this task; tick them off in the Shopping list view as you buy them.",
+      "status": "backlog",
       "priority": "medium",
-      "labels": ["example"],
-      "dueDate": "+10d",
-      "dependsOnRefs": ["t15"],
+      "labels": ["Everything"],
+      "milestoneRef": "m2",
+      "typeRef": "errand",
+      "assigneeRef": "priya",
+      "dueDate": "+23d",
       "fieldValues": {
-        "f1": "large"
-      }
+        "where": "home"
+      },
+      "dependsOnRefs": ["s3"]
+    },
+    {
+      "ref": "x3",
+      "title": "Hire kayaks for Saturday",
+      "description": "Only if the weather is good.\n\n**This task shows:** impact and effort scores, for choosing between ideas.",
+      "status": "backlog",
+      "priority": "low",
+      "labels": ["Everything"],
+      "milestoneRef": "m2",
+      "typeRef": "booking",
+      "impact": 4,
+      "effort": 2
+    },
+    {
+      "ref": "a1",
+      "title": "Make a group chat",
+      "description": "Somewhere for the four of us to talk.\n\n**This task shows:** the Board's columns. This one is In progress. Drag a card to another column to change its status.",
+      "status": "active",
+      "priority": "medium",
+      "labels": ["Essentials"],
+      "assigneeRef": "sam"
+    },
+    {
+      "ref": "d1",
+      "title": "Agree to go away together",
+      "description": "Done! Finished tasks sit in Done for a while, then move to the Archive.",
+      "status": "done",
+      "priority": "medium",
+      "labels": ["Essentials"]
     }
   ],
   "decisions": [
     {
-      "title": "Use a sample project to learn",
-      "decision": "Try things out here first, and remove this project when you are done.",
-      "context": "A real project is easier to start once you know where everything is.",
-      "alternatives": "Read a manual first.",
+      "title": "Stay at the lake, not in the city",
+      "context": "We wanted somewhere quiet that all four of us can reach in two hours.",
+      "decision": "Book a cabin at the lake.",
+      "alternatives": "A city break: more to do, but louder and dearer.",
+      "consequences": "We need a car or the train, and we bring our own food.",
       "date": "+0d",
-      "taskRefs": ["t1"]
+      "taskRefs": ["s1"]
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "taskRef": "e1",
+      "authorRef": "sam",
+      "body": "Any weekend except the first one works for me."
+    },
+    {
+      "taskRef": "e1",
+      "authorRef": "jordan",
+      "body": "Same here. The third weekend would be perfect."
+    },
+    {
+      "taskRef": "s1",
+      "authorRef": "priya",
+      "body": "I found a nice one with a jetty. Details are in the Trip plan brief in the Library."
+    }
+  ],
+  "budget": {
+    "amount": 80000,
+    "currency": "GBP"
+  },
+  "costs": [
+    {
+      "date": "+7d",
+      "amount": 15000,
+      "description": "Cabin deposit",
+      "category": "Stay",
+      "taskRef": "x1",
+      "milestoneRef": "m1",
+      "state": "planned"
+    },
+    {
+      "date": "+24d",
+      "amount": 15000,
+      "description": "Cabin balance",
+      "category": "Stay",
+      "milestoneRef": "m2",
+      "state": "planned"
+    },
+    {
+      "date": "+24d",
+      "amount": 8000,
+      "description": "Kayak hire",
+      "category": "Fun",
+      "taskRef": "x3",
+      "state": "planned"
+    }
+  ],
+  "shopping": [
+    {
+      "name": "Bread rolls",
+      "quantity": 8,
+      "estimate": 300,
+      "taskRef": "x2"
+    },
+    {
+      "name": "Strawberries",
+      "quantity": 2,
+      "unit": "punnets",
+      "estimate": 500,
+      "taskRef": "x2"
+    },
+    {
+      "name": "Lemonade",
+      "quantity": 3,
+      "unit": "bottles",
+      "estimate": 450,
+      "taskRef": "x2"
+    }
+  ],
+  "columns": {
+    "names": {
+      "backlog": "To do"
+    },
+    "hidden": ["ready", "blocked", "review"]
+  },
   "library": [
     {
       "kind": "note",
       "title": "Read me",
-      "summary": "What this sample project is for",
-      "body": "This project is here to try things out. Change anything you like, and remove it when you are done: Remove is in the project's More menu. When you want more, the sidebar's Help menu opens the user guide, which covers Workload, iterations, rules, GitHub links, a calendar file and a shareable report, importing from other tools, and the optional Nexus AI and coding agents."
+      "summary": "What this demo is and how to read it",
+      "body": "This demo project plans a weekend away for four friends: you, Sam, Priya and Jordan. Sam, Priya and Jordan are made-up people, marked (demo) in People.\n\nRead the To do column from top to bottom. Each task says what it shows:\n\n- **Essentials** tasks use what everyone sees from the start: tasks, the Board, the List, the Calendar and the Library.\n- **Standard** tasks add milestones, the Timeline, decisions, goals, subtasks and tasks that wait on each other. To see these views, choose Standard with the button at the bottom of the sidebar.\n- **Everything** tasks add costs, the shopping list and scores. Choose Everything to see them.\n\nSome tasks are not on the Board on purpose: Check the weather forecast stays hidden until near the trip, and Next year: a whole week away is in Someday.\n\nChange anything you like. When you are done, remove the project from its More menu. The user guide, in Help, covers the rest."
+    },
+    {
+      "kind": "brief",
+      "title": "Trip plan",
+      "summary": "Where, when and who",
+      "body": "**Where:** a cabin at the lake, two hours away.\n\n**When:** a weekend about three weeks from now.\n\n**Who:** you, Sam, Priya and Jordan.\n\n**Budget:** £800 for the cabin, travel and food, shared four ways."
+    }
+  ],
+  "pins": [
+    {
+      "kind": "library",
+      "index": 0
+    },
+    {
+      "kind": "milestone",
+      "index": 1
     }
   ]
 }

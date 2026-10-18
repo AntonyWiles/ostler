@@ -2371,11 +2371,13 @@ test('exports the sample project as one file and imports it back under a free na
   // Recent activity tells the sample's tasks as one row that expands to them.
   const recent = window.locator('.recent-activity')
   await expect(
-    recent.getByText(/^Robin added 14 tasks from the “Welcome to Nexus” template$/)
+    recent.getByText(/^Robin added 18 tasks from the “Welcome to Nexus” template$/)
   ).toBeVisible()
-  await recent.getByRole('button', { name: 'Show the 14 tasks' }).click()
+  await recent.getByRole('button', { name: 'Show the 18 tasks' }).click()
   await expect(
-    recent.locator('.activity-group__tasks').getByRole('button', { name: 'Water the plants' })
+    recent
+      .locator('.activity-group__tasks')
+      .getByRole('button', { name: 'Put money in the trip pot' })
   ).toBeVisible()
 
   // Export project writes one file where the person chose.
@@ -2490,7 +2492,7 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
     await expect(share).toHaveCount(0)
     const html = fs.readFileSync(pagePath, 'utf8')
     expect(html).toContain('<h1>Welcome to Nexus</h1>')
-    expect(html).toContain('Water the plants')
+    expect(html).toContain('Put money in the trip pot')
     expect(html.toLowerCase()).not.toContain('<script')
   } finally {
     fs.rmSync(calendarPath, { force: true })
