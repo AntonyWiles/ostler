@@ -547,7 +547,8 @@ const api: NexusAPI = {
   chooseDaysOffFile: () => ipcRenderer.invoke(IPC_CHANNELS.CHOOSE_DAYS_OFF_FILE),
   previewDaysOffImport: (input) => ipcRenderer.invoke(IPC_CHANNELS.PREVIEW_DAYS_OFF_IMPORT, input),
   importDaysOff: (input) => ipcRenderer.invoke(IPC_CHANNELS.IMPORT_DAYS_OFF, input),
-  removeDaysOffFile: (fileName) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_DAYS_OFF_FILE, fileName),
+  removeDaysOffFile: (fileName, personId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_DAYS_OFF_FILE, fileName, personId),
   getOutsideCalendars: () => ipcRenderer.invoke(IPC_CHANNELS.GET_OUTSIDE_CALENDARS),
   chooseCalendarFile: () => ipcRenderer.invoke(IPC_CHANNELS.CHOOSE_CALENDAR_FILE),
   addCalendarFile: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_CALENDAR_FILE, input),

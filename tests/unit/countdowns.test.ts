@@ -16,7 +16,7 @@ import {
   countdownWords,
   countdownWorkingDays
 } from '../../src/shared/planning/countdown'
-import type { DayOffSpan } from '../../src/shared/planning/working-days'
+import { myWorkingDays, type DayOffSpan } from '../../src/shared/planning/working-days'
 
 const P1 = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const P2 = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
@@ -54,6 +54,35 @@ describe('countdown words (N5.2b)', () => {
       { personId: 'someone', firstDate: '2026-03-11', lastDate: '2026-03-12', name: 'Leave' }
     ]
     expect(countdownWords(launch('2026-03-14'), TODAY, { daysOff })).toBe(
+      '12 days to Launch (8 working days)'
+    )
+  })
+
+  it("counts my own working days: Me's days off and everyone's, not another person's leave", () => {
+    const daysOff: DayOffSpan[] = [
+      { personId: null, firstDate: '2026-03-10', lastDate: '2026-03-10', name: 'Holiday' },
+      { personId: 'me', firstDate: '2026-03-05', lastDate: '2026-03-05', name: 'Dentist' },
+      { personId: 'someone', firstDate: '2026-03-11', lastDate: '2026-03-12', name: 'Leave' }
+    ]
+    const me = { id: 'me', workingDays: [1, 2, 3, 4, 5] }
+    // Nine weekdays, less everyone's holiday and my Thursday off.
+    expect(countdownWords(launch('2026-03-14'), TODAY, myWorkingDays(me, daysOff))).toBe(
+      '12 days to Launch (7 working days)'
+    )
+    // Another person's leave never changes my countdown.
+    const without = daysOff.filter((day) => day.personId !== 'someone')
+    expect(countdownWorkingDays('2026-03-14', TODAY, myWorkingDays(me, without))).toBe(7)
+    // My working days: a four-day week (no Fridays) leaves out 6 and 13 March too.
+    expect(
+      countdownWords(
+        launch('2026-03-14'),
+        TODAY,
+        myWorkingDays({ id: 'me', workingDays: [1, 2, 3, 4] }, daysOff)
+      )
+    ).toBe('12 days to Launch (5 working days)')
+    // Nobody as Me: Monday to Friday less everyone's days off, no one's leave.
+    expect(myWorkingDays(null, daysOff)).toEqual({ personId: null, daysOff })
+    expect(countdownWords(launch('2026-03-14'), TODAY, myWorkingDays(null, daysOff))).toBe(
       '12 days to Launch (8 working days)'
     )
   })
@@ -144,6 +173,21 @@ describe('countdowns on pins (N5.2b)', () => {
     ).toEqual([pin.id])
 
     daysOff = [{ personId: null, firstDate: '2026-03-10', lastDate: '2026-03-10', name: 'Hol' }]
+    expect(pins().countdowns()[0].countdownText).toBe('12 days to Launch (8 working days)')
+  })
+
+  it("words a pin's countdown with my own working days, as the app gives them", () => {
+    const pin = pins().setCountdown(pinTask('Launch', '2026-03-14').id, { countdown: true })
+    expect(pin.countdownText).toBe('12 days to Launch (9 working days)')
+    const leave: DayOffSpan[] = [
+      { personId: 'me', firstDate: '2026-03-05', lastDate: '2026-03-05', name: 'Dentist' },
+      { personId: 'someone', firstDate: '2026-03-11', lastDate: '2026-03-12', name: 'Leave' }
+    ]
+    planning.pins.setCountdownContext(() => ({
+      today: TODAY,
+      ...myWorkingDays({ id: 'me', workingDays: [1, 2, 3, 4, 5] }, leave)
+    }))
+    // My Thursday off counts; someone else's leave does not.
     expect(pins().countdowns()[0].countdownText).toBe('12 days to Launch (8 working days)')
   })
 

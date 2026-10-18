@@ -155,6 +155,29 @@ describe('automation-http-server.ts /days-off routes (N3.2)', () => {
     expect(removed.value).toHaveLength(1)
     expect(daysOff.list()).toEqual([])
     expect((await call('/days-off', undefined, 'DELETE')).status).toBe(400)
+
+    // The same file for a person and for everyone: two loads, each removed on its own.
+    const sam = people.create({ name: 'Sam' })
+    await call('/days-off/import', { fileName: 'holidays.ics', text: ICS, personId: sam.id })
+    const forEveryone = await call<{ replacedCount: number }>('/days-off/import', {
+      fileName: 'holidays.ics',
+      text: ICS
+    })
+    expect(forEveryone.value.replacedCount).toBe(0)
+    expect(daysOff.list()).toHaveLength(2)
+    const everyones = await call<DayOff[]>(
+      '/days-off?sourceFile=holidays.ics&personId=everyone',
+      undefined,
+      'DELETE'
+    )
+    expect(everyones.value.map((day) => day.personId)).toEqual([null])
+    const sams = await call<DayOff[]>(
+      `/days-off?sourceFile=holidays.ics&personId=${sam.id}`,
+      undefined,
+      'DELETE'
+    )
+    expect(sams.value.map((day) => day.personId)).toEqual([sam.id])
+    expect(daysOff.list()).toEqual([])
     expect((await call('/days-off/import', { fileName: 'x.ics', text: 'nope' })).status).toBe(400)
   })
 })

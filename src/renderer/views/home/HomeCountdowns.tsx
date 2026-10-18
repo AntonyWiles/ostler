@@ -1,7 +1,9 @@
 import { formatIsoDate } from '@shared/dates'
 import { countdownProgress, countdownWords } from '@shared/planning/countdown'
+import { myWorkingDays } from '@shared/planning/working-days'
 import { useNexus } from '../../context/NexusContext'
 import { useDaysOff } from '../../context/DaysOffContext'
+import { usePeople } from '../../context/PeopleContext'
 import { ProjectMark } from '../../components/ProjectMark'
 import { canCountDown, usePins } from '../../pins/PinsProvider'
 import { useOpenPin } from '../../pins/useOpenPin'
@@ -22,10 +24,13 @@ export function HomeCountdowns({ today }: { today: string }) {
   const pins = usePins()
   const open = useOpenPin()
   const { daysOff } = useDaysOff()
+  const { me } = usePeople()
   const { projects } = useNexus()
   const byId = new Map(projects.map((project) => [project.id, project]))
   const shown = pins.countdowns.filter((pin) => canCountDown(pin) && pinShown(pin, byId))
   if (shown.length === 0) return null
+  // My own working days, as main words the tray's and the API's countdowns.
+  const mine = myWorkingDays(me, daysOff)
 
   return (
     <section className="nexus-home-countdowns" aria-label={t('common:countdowns.heading')}>
@@ -34,7 +39,7 @@ export function HomeCountdowns({ today }: { today: string }) {
           const title = pin.title ?? ''
           const date = pin.date!
           const done = pin.done === true
-          const words = countdownWords({ title, date, done }, today, { daysOff })
+          const words = countdownWords({ title, date, done }, today, mine)
           const dateText = formatIsoDate(date)
           return (
             <li key={pin.id} className="nexus-home-countdown">

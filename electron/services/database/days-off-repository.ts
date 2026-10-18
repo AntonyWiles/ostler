@@ -94,14 +94,32 @@ export class DaysOffRepository {
     this.db.prepare('DELETE FROM days_off WHERE id = ?').run(id)
   }
 
-  listFromFile(sourceFile: string): DayOff[] {
-    const rows = this.db
-      .prepare('SELECT * FROM days_off WHERE source_file = ? ORDER BY first_date, id')
-      .all(sourceFile) as DayOffRow[]
+  /**
+   * The days off a file brought: one load of it (for everyone, `personId`
+   * null, or for one person), or every load of it when `personId` is left out.
+   */
+  listFromFile(sourceFile: string, personId?: string | null): DayOff[] {
+    const rows = (
+      personId === undefined
+        ? this.db
+            .prepare('SELECT * FROM days_off WHERE source_file = ? ORDER BY first_date, id')
+            .all(sourceFile)
+        : this.db
+            .prepare(
+              'SELECT * FROM days_off WHERE source_file = ? AND person_id IS ? ORDER BY first_date, id'
+            )
+            .all(sourceFile, personId)
+    ) as DayOffRow[]
     return rows.map(toDayOff)
   }
 
-  deleteFromFile(sourceFile: string): void {
-    this.db.prepare('DELETE FROM days_off WHERE source_file = ?').run(sourceFile)
+  /** Removes the days off a file brought: one load of it, or every load when `personId` is left out. */
+  deleteFromFile(sourceFile: string, personId?: string | null): void {
+    if (personId === undefined)
+      this.db.prepare('DELETE FROM days_off WHERE source_file = ?').run(sourceFile)
+    else
+      this.db
+        .prepare('DELETE FROM days_off WHERE source_file = ? AND person_id IS ?')
+        .run(sourceFile, personId)
   }
 }

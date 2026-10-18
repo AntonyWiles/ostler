@@ -20,7 +20,7 @@ import {
   isProgressWeekStart,
   progressWeeks
 } from '@shared/planning/progress'
-import { isWorkingDay, type DayOffSpan } from '@shared/planning/working-days'
+import { isOwnWorkingDay, myWorkingDays, type DayOffSpan } from '@shared/planning/working-days'
 import type { TimeTracking } from './time-tracking'
 
 /** The longest span `/progress` answers for, in days (about ten years). */
@@ -154,10 +154,9 @@ export class ProgressService {
       startOfDay(from),
       startOfDay(shiftIsoDate(query.today, 1))
     )
-    const context = { workingDays: me?.workingDays, daysOff: this.deps.getDaysOff() }
-    return homeProgress(finished, query.today, weekStart, (date) =>
-      isWorkingDay(date, me?.id ?? null, context)
-    )
+    // The streak is Me's own: Me's working days and days off, and everyone's.
+    const mine = myWorkingDays(me, this.deps.getDaysOff())
+    return homeProgress(finished, query.today, weekStart, (date) => isOwnWorkingDay(date, mine))
   }
 
   /** `/progress`: tasks finished per week in one project, local days `from` to `to`. */

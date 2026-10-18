@@ -30,13 +30,26 @@ export function dayOffDates(day: Pick<DayOff, 'firstDate' | 'lastDate'>): string
   })
 }
 
+/** A load of a file, named with whom it is for: "england.ics, for everyone". */
+function fileLoadLabel(
+  fileName: string,
+  personId: string | null,
+  byId: ReadonlyMap<string, Person>
+): string {
+  return personId === null
+    ? t('settings:daysOff.fileForEveryone', { fileName })
+    : t('settings:daysOff.fileForPerson', { fileName, person: byId.get(personId)?.name ?? '' })
+}
+
 /**
  * Settings › People › Days off (N3.2, decision N25): days nobody works (bank
  * holidays, for Everyone) and each person's leave. Add a day or a range by
  * hand, edit it, or remove it with an undo toast. Import a holiday
  * calendar… reads an `.ics` file in main and previews its all-day events
- * before adding them; loading the same file again replaces its days, and
- * Remove all from this file takes them away (with undo). What a day off does
+ * before adding them; loading the same file again for the same person (or
+ * for everyone again) replaces its days, while a load for someone else is
+ * kept beside it, and Remove all from this file takes one load away (with
+ * undo). What a day off does
  * elsewhere is `@shared/planning/working-days`'s.
  */
 export function DaysOffGroup() {
@@ -70,9 +83,20 @@ export function DaysOffGroup() {
       .map(([personId, days]) => ({ person: people.byId.get(personId) ?? null, personId, days }))
       .sort((a, b) => (a.person?.name ?? '').localeCompare(b.person?.name ?? ''))
   }, [daysOff, people.byId])
-  const files = [...new Set(daysOff.map((day) => day.sourceFile).filter((name) => name !== null))]
-    .map((name) => name as string)
-    .sort((a, b) => a.localeCompare(b))
+  // Each load of a file: the same name for two people is two loads, each removed on its own.
+  const files = useMemo(() => {
+    const loads = new Map<string, { fileName: string; personId: string | null; count: number }>()
+    for (const day of daysOff) {
+      if (day.sourceFile === null) continue
+      const key = JSON.stringify([day.sourceFile, day.personId])
+      const load = loads.get(key) ?? { fileName: day.sourceFile, personId: day.personId, count: 0 }
+      load.count++
+      loads.set(key, load)
+    }
+    return [...loads.values()]
+      .map((load) => ({ ...load, label: fileLoadLabel(load.fileName, load.personId, people.byId) }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }, [daysOff, people.byId])
 
   const remove = async (day: DayOff) => {
     const removed = await changed(await window.nexusAPI.removeDayOff(day.id))
@@ -82,12 +106,17 @@ export function DaysOffGroup() {
     })
   }
 
-  const removeFile = async (fileName: string) => {
-    const removed = await changed(await window.nexusAPI.removeDaysOffFile(fileName))
+  const removeFile = async (load: { fileName: string; personId: string | null; label: string }) => {
+    const removed = await changed(
+      await window.nexusAPI.removeDaysOffFile(load.fileName, load.personId)
+    )
     if (!removed) return
-    toastUndo(t('settings:daysOff.removedFile', { count: removed.length, fileName }), async () => {
-      await changed(await window.nexusAPI.restoreDaysOff(removed))
-    })
+    toastUndo(
+      t('settings:daysOff.removedFile', { count: removed.length, fileName: load.label }),
+      async () => {
+        await changed(await window.nexusAPI.restoreDaysOff(removed))
+      }
+    )
   }
 
   const chooseFile = async () => {
@@ -189,20 +218,18 @@ export function DaysOffGroup() {
             {t('settings:daysOff.files')}
           </h4>
           <ul className="nexus-settings-people" aria-labelledby="days-off-files">
-            {files.map((fileName) => (
-              <li key={fileName} className="nexus-settings-person">
+            {files.map((load) => (
+              <li key={`${load.fileName} ${load.personId ?? ''}`} className="nexus-settings-person">
                 <span className="nexus-settings-person-name">
-                  {fileName}
+                  {load.label}
                   <span className="nexus-settings-person-capacity">
-                    {t('settings:daysOff.fileDays', {
-                      count: daysOff.filter((day) => day.sourceFile === fileName).length
-                    })}
+                    {t('settings:daysOff.fileDays', { count: load.count })}
                   </span>
                 </span>
                 <Button
                   size="sm"
-                  aria-label={t('settings:daysOff.removeFileLabel', { fileName })}
-                  onClick={() => void removeFile(fileName)}
+                  aria-label={t('settings:daysOff.removeFileLabel', { fileName: load.label })}
+                  onClick={() => void removeFile(load)}
                 >
                   {t('settings:daysOff.removeFile')}
                 </Button>
@@ -225,14 +252,20 @@ export function DaysOffGroup() {
           file={file}
           people={people.active}
           onClose={() => setFile(null)}
-          onImported={async (fileName, added, replaced) => {
+          onImported={async (fileName, personId, added, replaced) => {
             setFile(null)
             await refresh()
             markSaved()
-            toastUndo(t('settings:daysOff.imported', { count: added, fileName }), async () => {
-              await changed(await window.nexusAPI.removeDaysOffFile(fileName))
-              if (replaced.length > 0) await changed(await window.nexusAPI.restoreDaysOff(replaced))
-            })
+            const label = fileLoadLabel(fileName, personId, people.byId)
+            toastUndo(
+              t('settings:daysOff.imported', { count: added, fileName: label }),
+              async () => {
+                // Undo takes away this load only; a load of the same file for someone else stays.
+                await changed(await window.nexusAPI.removeDaysOffFile(fileName, personId))
+                if (replaced.length > 0)
+                  await changed(await window.nexusAPI.restoreDaysOff(replaced))
+              }
+            )
           }}
         />
       )}
@@ -362,7 +395,12 @@ function ImportDialog({
   file: DaysOffFile
   people: readonly Person[]
   onClose: () => void
-  onImported: (fileName: string, added: number, replaced: DayOff[]) => Promise<void>
+  onImported: (
+    fileName: string,
+    personId: string | null,
+    added: number,
+    replaced: DayOff[]
+  ) => Promise<void>
 }) {
   const [personId, setPersonId] = useState(EVERYONE)
   const [preview, setPreview] = useState<DaysOffImportPreview | null>(null)
@@ -398,7 +436,12 @@ function ImportDialog({
       setError(result.error)
       return
     }
-    await onImported(result.value.fileName, result.value.added.length, result.value.replaced)
+    await onImported(
+      result.value.fileName,
+      result.value.personId,
+      result.value.added.length,
+      result.value.replaced
+    )
   }
 
   return (

@@ -58,9 +58,11 @@ function setup(initial: DayOff[] = []) {
       days.push(...restored)
       return ok(restored)
     }),
-    removeDaysOffFile: vi.fn(async (fileName: string) => {
-      const removed = days.filter((entry) => entry.sourceFile === fileName)
-      days = days.filter((entry) => entry.sourceFile !== fileName)
+    removeDaysOffFile: vi.fn(async (fileName: string, personId?: string | null) => {
+      const inLoad = (entry: DayOff) =>
+        entry.sourceFile === fileName && (personId === undefined || entry.personId === personId)
+      const removed = days.filter(inLoad)
+      days = days.filter((entry) => !inLoad(entry))
       return ok(removed)
     }),
     chooseDaysOffFile: vi.fn(async () => ok({ fileName: 'england.ics', text: 'BEGIN:VCALENDAR' })),
@@ -188,9 +190,28 @@ describe('DaysOffGroup (N3.2)', () => {
     expect(api.importDaysOff).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add 1 day off' }))
     await waitFor(() => expect(api.importDaysOff).toHaveBeenCalled())
+    // Each load says who it is for, and Remove all from this file takes away that load only.
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove all days off from england.ics' })
+      await screen.findByRole('button', {
+        name: 'Remove all days off from england.ics, for everyone'
+      })
     )
-    await waitFor(() => expect(api.removeDaysOffFile).toHaveBeenCalledWith('england.ics'))
+    await waitFor(() => expect(api.removeDaysOffFile).toHaveBeenCalledWith('england.ics', null))
+  })
+
+  it('lists the same file loaded for two people as two loads, each removed on its own', async () => {
+    const api = setup([
+      day({ id: 'a', sourceFile: 'team.ics', personId: null, name: 'Boxing Day' }),
+      day({ id: 'b', sourceFile: 'team.ics', personId: 'sam', name: 'Boxing Day' })
+    ])
+    const files = await screen.findByRole('list', { name: 'Calendar files' })
+    expect(within(files).getByText('team.ics, for everyone')).toBeInTheDocument()
+    expect(within(files).getByText('team.ics, for Sam')).toBeInTheDocument()
+    fireEvent.click(
+      within(files).getByRole('button', { name: 'Remove all days off from team.ics, for Sam' })
+    )
+    await waitFor(() => expect(api.removeDaysOffFile).toHaveBeenCalledWith('team.ics', 'sam'))
+    await waitFor(() => expect(within(files).queryByText('team.ics, for Sam')).toBeNull())
+    expect(within(files).getByText('team.ics, for everyone')).toBeInTheDocument()
   })
 })

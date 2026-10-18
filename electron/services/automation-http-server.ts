@@ -1196,7 +1196,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/pins',
     description:
-      'List this project\'s pins (N5.2a): its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view\'s title is null (the app names it from targetId). Countdowns (N5.2b): countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ), null while it is not a countdown. personal lists the sidebar pins of goals of your own (N5.6b, kind personal-goal, projectId ""), which belong to no project: their date is the measure\'s target date and done is true once the goal is achieved or dropped.',
+      'List this project\'s pins (N5.2a): its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view\'s title is null (the app names it from targetId). Countdowns (N5.2b): countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ; the working days are your own: the working days of Me, less the days off of Me and of everyone, or Monday to Friday less the days off of everyone with nobody as Me), null while it is not a countdown. personal lists the sidebar pins of goals of your own (N5.6b, kind personal-goal, projectId ""), which belong to no project: their date is the measure\'s target date and done is true once the goal is achieved or dropped.',
     response:
       '{ ok: true, value: { overview: PinView[], sidebar: PinView[], personal: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, countdown, exists, title, archived, status?, libraryKind?, url?, viewType?, date?, done?, countdownText? }; date, done and countdownText only on task, milestone and personal-goal pins)'
   },
@@ -2327,15 +2327,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'DELETE',
     path: '/days-off',
     description:
-      'Remove every day off a calendar file brought, as Remove all from this file does in the app: ?sourceFile=<file name> (required). Returns the removed days.',
-    request: 'Query: sourceFile',
+      'Remove the days off a calendar file brought, as Remove all from this file does in the app: ?sourceFile=<file name> (required). A file loaded for different people is a separate load for each: ?personId=<person id> removes the load for that person only, and ?personId=everyone the load for everyone; left out, every load of the file goes. Returns the removed days.',
+    request: 'Query: sourceFile, personId? (a person id, or everyone)',
     response: '{ ok: true, value: DayOff[] }'
   },
   {
     method: 'POST',
     path: '/days-off/import',
     description:
-      'Import a holiday calendar file (iCalendar .ics text, as Outlook, Google Calendar and gov.uk give them), as Settings › People › Days off › Import a holiday calendar… does. Its all-day events become days off for everyone, or for one person with personId. DTEND is exclusive (the day after the last day). A yearly repeat on a fixed date (RRULE:FREQ=YEARLY with nothing but UNTIL, COUNT or INTERVAL) is expanded from this year to five years ahead; other repeats and timed events are listed under skipped and not added. Loading a file with the same fileName again replaces the days that came from it (replacedCount). Up to 5 MB and 10,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. ?dryRun=1 returns the preview and writes nothing.',
+      'Import a holiday calendar file (iCalendar .ics text, as Outlook, Google Calendar and gov.uk give them), as Settings › People › Days off › Import a holiday calendar… does. Its all-day events become days off for everyone, or for one person with personId. DTEND is exclusive (the day after the last day). A yearly repeat on a fixed date (RRULE:FREQ=YEARLY with nothing but UNTIL, COUNT or INTERVAL) is expanded from this year to five years ahead; other repeats and timed events are listed under skipped and not added. Loading a file with the same fileName again for the same person (or for everyone again) replaces the days that came from that load (replacedCount); the same fileName for a different person is a separate load and both are kept. Up to 5 MB and 10,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. ?dryRun=1 returns the preview and writes nothing.',
     request:
       'JSON body: { fileName: string, text: string, personId?: string | null }. Query: dryRun?=1',
     response:
@@ -5809,7 +5809,11 @@ export class AutomationHttpServer {
       const sourceFile = query.get('sourceFile')
       if (!sourceFile)
         throw new Refusal('Send ?sourceFile=<file name>, or DELETE /days-off/:dayOffId')
-      value = service.removeFile(sourceFile)
+      const personText = query.get('personId')
+      value = service.removeFile(
+        sourceFile,
+        personText === null ? undefined : personText === 'everyone' ? null : personText
+      )
     } else {
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     }

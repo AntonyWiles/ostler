@@ -121,6 +121,46 @@ describe('DaysOffService (N3.2)', () => {
     expect(service.list().map((day) => day.name)).toEqual(['Christmas Day'])
   })
 
+  it('keeps the same file name loaded for two people, and replaces only the same person’s load', () => {
+    const alexId = people.create({ name: 'Alex' }).id
+    const team = ics(['20260803', 'Away'])
+    service.importFile({ fileName: 'team.ics', text: team, personId: samId })
+    // The same name for someone else is another load: both are kept.
+    const alex = service.importFile({ fileName: 'team.ics', text: team, personId: alexId })
+    expect(alex.replacedCount).toBe(0)
+    expect(
+      service
+        .list()
+        .map((day) => day.personId)
+        .sort()
+    ).toEqual([alexId, samId].sort())
+    // For everyone it is a third load, and the preview says it replaces nothing.
+    expect(
+      service.importFile({ fileName: 'team.ics', text: team }, { dryRun: true }).replacedCount
+    ).toBe(0)
+    service.importFile({ fileName: 'team.ics', text: team })
+    expect(service.list()).toHaveLength(3)
+
+    // The same name for the same person (or for everyone again) replaces that load only.
+    const samAgain = service.importFile({
+      fileName: 'team.ics',
+      text: ics(['20260810', 'Away again']),
+      personId: samId
+    })
+    expect(samAgain.replaced.map((day) => day.personId)).toEqual([samId])
+    const everyoneAgain = service.importFile({ fileName: 'team.ics', text: team })
+    expect(everyoneAgain.replaced.map((day) => day.personId)).toEqual([null])
+    expect(service.list()).toHaveLength(3)
+
+    // Removing one load leaves the others; with no person given, every load of the file goes.
+    expect(service.removeFile('team.ics', alexId).map((day) => day.personId)).toEqual([alexId])
+    expect(service.removeFile('team.ics', null).map((day) => day.personId)).toEqual([null])
+    expect(service.list().map((day) => [day.personId, day.name])).toEqual([[samId, 'Away again']])
+    service.importFile({ fileName: 'team.ics', text: team, personId: alexId })
+    expect(service.removeFile('team.ics')).toHaveLength(2)
+    expect(service.list()).toEqual([])
+  })
+
   it('refuses to import a file with nothing to add', () => {
     expect(() => service.importFile({ fileName: 'x.ics', text: ics() })).toThrow(/no all-day/)
     expect(() => service.importFile({ fileName: 'x.ics', text: 'nope' })).toThrow(/not a calendar/)
