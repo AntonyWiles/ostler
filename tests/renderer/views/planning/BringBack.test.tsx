@@ -61,13 +61,18 @@ describe('Bring back and Restore', () => {
 
     const archive = render(<ArchiveView ws={ws} mode="archive" />)
     const archiveRow = (await screen.findByText('Shipped')).closest('[role="row"]') as HTMLElement
+    // The bin's extra column is keyed to a class, not to its translated label.
+    expect(archive.container.querySelector('.archive-view')?.classList).not.toContain(
+      'archive-view--bin'
+    )
     expect(within(archiveRow).getByRole('button', { name: 'Bring back' })).toBeTruthy()
     fireEvent.click(within(archiveRow).getByRole('checkbox'))
     expect(screen.getByRole('button', { name: 'Bring back 1' })).toBeTruthy()
     archive.unmount()
 
-    render(<ArchiveView ws={ws} mode="bin" />)
+    const bin = render(<ArchiveView ws={ws} mode="bin" />)
     const binRow = (await screen.findByText('Old idea')).closest('[role="row"]') as HTMLElement
+    expect(bin.container.querySelector('.archive-view')?.classList).toContain('archive-view--bin')
     expect(within(binRow).getByRole('button', { name: 'Restore' })).toBeTruthy()
     fireEvent.click(within(binRow).getByRole('checkbox'))
     expect(screen.getByRole('button', { name: 'Restore 1' })).toBeTruthy()

@@ -44,6 +44,15 @@
   background: var(--color-surface-selected);
 }
 
+/* High contrast: every card's border is CanvasText, so the goal you came to
+   is outlined in Highlight. */
+@media (forced-colors: active) {
+  .goals-view__goal.is-highlighted {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}
+
 .goals-view__goal-head {
   display: flex;
   flex-wrap: wrap;

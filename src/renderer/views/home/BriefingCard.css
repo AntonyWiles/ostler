@@ -59,6 +59,13 @@
   border-radius: var(--radius-full);
 }
 
+/* The dot is the project's own colour, as on Home's board, in high contrast too. */
+@media (forced-colors: active) {
+  .nexus-briefing__dot {
+    forced-color-adjust: none;
+  }
+}
+
 .nexus-briefing__project ul {
   display: flex;
   flex-direction: column;

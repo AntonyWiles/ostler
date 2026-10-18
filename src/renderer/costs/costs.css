@@ -44,6 +44,24 @@
   white-space: nowrap;
 }
 
+/* At 900 px the editing row's fields would push the table past the view:
+   the fields shrink to their columns, and the table scrolls sideways only if
+   it still does not fit. */
+.costs-table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.costs-table__row--editing .ui-input-box,
+.costs-table__row--editing .ui-select {
+  min-width: calc(var(--space-1200) * 1.5);
+}
+
+.costs-table__row--editing input,
+.costs-table__row--editing select {
+  width: 100%;
+}
+
 .costs-table {
   width: 100%;
   border-collapse: collapse;
@@ -53,7 +71,7 @@
 .costs-table th,
 .costs-table td {
   padding: var(--space-150) var(--space-200);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
   text-align: start;
   vertical-align: middle;
 }
@@ -69,8 +87,8 @@
 }
 
 .costs-table__row:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .costs-table__row--editing {
@@ -158,7 +176,7 @@
   overflow: hidden;
   border-radius: var(--radius-full);
   background: var(--color-surface-sunken);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
 }
 
 .budget-card__bar[data-over] {
@@ -171,6 +189,40 @@
 
 .budget-card__bar-planned {
   background: var(--color-accent-subtle);
+}
+
+/* High contrast drops fills: paid stays solid Highlight, planned is hatched,
+   and an over-budget bar gets a thicker edge rather than a colour. */
+@media (forced-colors: active) {
+  .budget-card__bar-paid,
+  .budget-card__bar-planned {
+    forced-color-adjust: none;
+  }
+
+  .budget-card__bar-paid {
+    background: Highlight;
+  }
+
+  .budget-card__bar-planned {
+    background: repeating-linear-gradient(
+      135deg,
+      CanvasText 0 var(--border-width),
+      Canvas var(--border-width) var(--space-100)
+    );
+  }
+
+  .budget-card__bar[data-over] {
+    border-width: var(--focus-ring-width);
+  }
+
+  .costs-state {
+    border: var(--border-width) solid CanvasText;
+  }
+
+  .costs-table__row--editing {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
 }
 
 .budget-card__categories {
@@ -186,7 +238,7 @@
   justify-content: space-between;
   gap: var(--space-200);
   padding: var(--space-100) 0;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-width) solid var(--color-border);
   font-size: var(--text-body-sm);
 }
 
@@ -211,7 +263,7 @@
   align-items: center;
   gap: var(--space-200);
   min-height: var(--control-height-sm);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .task-costs__date {

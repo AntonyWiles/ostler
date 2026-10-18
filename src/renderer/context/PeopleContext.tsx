@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CreatePersonInput, Person } from '@shared/nexus-api'
+import { PROJECT_COLORS } from '@shared/project-colors'
 import { unwrapResult } from '../utils/unwrap-result'
 
 /**
@@ -98,7 +99,7 @@ export function StaticPeopleProvider({
         id: `new-${input.name}`,
         name: input.name,
         initials: '',
-        color: '#3b82f6',
+        color: PROJECT_COLORS[0],
         isMe: false,
         archivedAt: null,
         weeklyCapacityHours: null,

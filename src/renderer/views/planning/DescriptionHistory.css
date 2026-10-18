@@ -59,6 +59,21 @@
   background: var(--color-accent-subtle);
 }
 
+@media (forced-colors: active) {
+  .description-history__version {
+    border-left-color: Canvas;
+  }
+
+  .description-history__version.is-selected {
+    border-left-color: Highlight;
+  }
+
+  .description-history__version:focus-visible {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}
+
 .description-history__when {
   font-weight: var(--weight-semibold);
 }

@@ -122,4 +122,10 @@
   .calendar-year__day.is-today {
     border-width: var(--focus-ring-width);
   }
+
+  /* The stripes are a background image, which high contrast removes. */
+  .calendar-year__grid .is-day-off {
+    outline: var(--border-width) dashed CanvasText;
+    outline-offset: calc(-1 * var(--border-width));
+  }
 }

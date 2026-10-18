@@ -199,10 +199,16 @@
   }
 }
 
+/* Series keep their chart colours in high contrast, lines and points as well
+   as bars, so they still match the legend's swatches. */
 @media (forced-colors: active) {
   .ui-chart__stack,
   .ui-chart__bars rect,
-  .ui-chart__swatch {
+  .ui-chart__line,
+  .ui-chart__area,
+  .ui-chart__point,
+  .ui-chart__swatch,
+  .goal-measure-chart__point {
     forced-color-adjust: none;
   }
 }

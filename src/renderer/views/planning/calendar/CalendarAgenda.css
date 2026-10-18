@@ -51,7 +51,7 @@
 .calendar-agenda__row.calendar-chip {
   flex-wrap: wrap;
   gap: var(--space-200);
-  min-height: var(--space-800);
+  min-height: var(--control-height);
   padding: var(--space-100) var(--space-200);
   font-size: var(--text-body);
 }
@@ -62,10 +62,11 @@
 }
 
 /* An outside event and a time block are rows here too, as tall as a task's
-   (WCAG 2.5.8: the rows stack 4px apart, so each must be 24px or more). */
+   (WCAG 2.5.8: the rows stack 4px apart, so each must be 24px or more; the
+   control height is 32px, or 28px in compact density). */
 .calendar-agenda__items .calendar-event,
 .calendar-agenda__items .time-block-chip {
-  min-height: var(--space-800);
+  min-height: var(--control-height);
   padding-block: var(--space-100);
 }
 
@@ -84,7 +85,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-200);
-  min-height: var(--space-800);
+  min-height: var(--control-height);
   padding: var(--space-100) var(--space-200);
   font-weight: var(--weight-semibold);
 }

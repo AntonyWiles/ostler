@@ -63,6 +63,10 @@
   display: flex;
   gap: var(--space-300);
   align-items: flex-end;
+  /* Many rounds in a 900 px window wrap rather than overflow; each round
+     keeps its label under its own pair of bars. */
+  flex-wrap: wrap;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -97,6 +101,14 @@
 
 .compare-rounds__bar.is-took {
   background: var(--chart-1);
+}
+
+/* High contrast removes fills: the solid bar stays solid in CanvasText. */
+@media (forced-colors: active) {
+  .compare-rounds__bar.is-took {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 .compare-rounds__label {

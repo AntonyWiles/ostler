@@ -98,6 +98,24 @@
   background: var(--color-accent-subtle);
 }
 
+/* High contrast: only the highlighted or picked lines show the bar, and the
+   line number's focus is an outline (box-shadows are removed there). */
+@media (forced-colors: active) {
+  .diff-patch__line {
+    border-left-color: Canvas;
+  }
+
+  .diff-patch__line--highlight,
+  .diff-patch__line--selected {
+    border-left-color: Highlight;
+  }
+
+  .diff-patch__number--button:focus-visible {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}
+
 /* A comment, or the comment form, under its lines: ordinary text, not code. */
 .diff-patch__after {
   margin: var(--space-100) var(--space-300) var(--space-200) calc(8ch + var(--space-400));

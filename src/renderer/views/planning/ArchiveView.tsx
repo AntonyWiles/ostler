@@ -227,7 +227,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
 
   return (
     <section
-      className="archive-view"
+      className={isBin ? 'archive-view archive-view--bin' : 'archive-view'}
       aria-label={isBin ? t('tasks:archiveView.recycleBin') : t('tasks:archiveView.archive')}
     >
       <header className="archive-view__header">

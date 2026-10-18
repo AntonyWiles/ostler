@@ -129,3 +129,16 @@
   background: var(--color-surface);
   color: var(--color-text-muted);
 }
+
+/* High contrast flattens the shading of hours outside the working hours, so
+   they are hatched in GrayText instead. The cells hold no text. */
+@media (forced-colors: active) {
+  .week-hours__cell.is-outside {
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(
+      135deg,
+      GrayText 0 var(--border-width),
+      Canvas var(--border-width) var(--space-200)
+    );
+  }
+}

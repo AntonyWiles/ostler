@@ -4,7 +4,7 @@
   align-items: center;
   gap: var(--space-200);
   padding: var(--space-300);
-  border: 1px dashed var(--color-border-strong);
+  border: var(--border-width) dashed var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
