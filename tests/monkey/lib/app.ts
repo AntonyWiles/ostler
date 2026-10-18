@@ -7,6 +7,7 @@ import type { MonkeyOptions } from './options'
 import type { Recorder } from './recorder'
 import { PAGE_PROBE_SCRIPT } from './page-probe'
 import { electronArgs } from '../../e2e/electron-args'
+import { copiedText } from '../../e2e/copied-text'
 
 /**
  * Starting, restarting and stopping Nexus for a monkey run: always on the
@@ -316,8 +317,9 @@ export async function drainNativeCalls(app: ElectronApplication): Promise<Native
     .catch(() => [])
 }
 
+/** What Nexus last copied: off screen, as the monkey runs it, its own clipboard, never the Windows one. */
 export async function readClipboard(app: ElectronApplication): Promise<string> {
-  return app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')
+  return copiedText(app).catch(() => '')
 }
 
 /**

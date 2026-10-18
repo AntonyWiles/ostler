@@ -7,6 +7,7 @@ import {
 } from '@shared/nexus-api'
 import { snipHashPath, type SnipDisplay } from '@shared/snip'
 import { offScreen, showOffScreen } from '../window'
+import { offScreenArguments } from '../off-screen'
 import { currentLocale } from '../locale'
 import type { CapturedDisplay, SnipImage, SnipOverlays } from './snip'
 
@@ -36,13 +37,6 @@ function wrap(image: NativeImage): SnipImage {
   }
 }
 
-/**
- * Every display's picture at its own full resolution and scale (N4.2a).
- * `desktopCapturer` fits each screen into one thumbnail size, so it is asked
- * for the largest display's pixels; the crop then uses each capture's own
- * size, so a display it scaled still crops right. Protected content (DRM
- * video) comes back black: that is Windows, not an error.
- */
 /** A marked-up snip's PNG as a picture (N4.2b); null when Electron cannot read it. */
 export function snipImageFromPng(png: Uint8Array): SnipImage | null {
   const image = nativeImage.createFromBuffer(
@@ -51,8 +45,37 @@ export function snipImageFromPng(png: Uint8Array): SnipImage | null {
   return image.isEmpty() ? null : wrap(image)
 }
 
+/** The colour of an off-screen snip's picture, as BGRA bytes: Nexus's slate. */
+const SYNTHETIC_PIXEL = [0x3b, 0x29, 0x1e, 0xff]
+
+/**
+ * Off screen, a display's "picture": one plain colour at the display's own
+ * full resolution, made here. The real screen is never read.
+ */
+function syntheticCapture(display: Electron.Display): CapturedDisplay {
+  const width = Math.round(display.bounds.width * display.scaleFactor)
+  const height = Math.round(display.bounds.height * display.scaleFactor)
+  const pixels = Buffer.alloc(width * height * 4)
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    pixels.set(SYNTHETIC_PIXEL, offset)
+  }
+  // At scale 1, as desktopCapturer's thumbnails are: its size is its pixels.
+  const image = nativeImage.createFromBitmap(pixels, { width, height })
+  return { display: toSnipDisplay(display), image: wrap(image) }
+}
+
+/**
+ * Every display's picture at its own full resolution and scale (N4.2a).
+ * `desktopCapturer` fits each screen into one thumbnail size, so it is asked
+ * for the largest display's pixels; the crop then uses each capture's own
+ * size, so a display it scaled still crops right. Protected content (DRM
+ * video) comes back black: that is Windows, not an error. Off screen
+ * (`offScreen`) `desktopCapturer` is never asked: each display gets a
+ * generated picture of its size instead, so a test never reads the screen.
+ */
 export async function captureDisplays(): Promise<CapturedDisplay[]> {
   const displays = screen.getAllDisplays()
+  if (offScreen) return displays.map(syntheticCapture)
   const width = Math.max(...displays.map((d) => Math.round(d.bounds.width * d.scaleFactor)))
   const height = Math.max(...displays.map((d) => Math.round(d.bounds.height * d.scaleFactor)))
   const sources = await desktopCapturer.getSources({
@@ -104,7 +127,8 @@ export function openSnipOverlays(displays: SnipDisplay[], onGone: () => void): S
         webSecurity: true,
         additionalArguments: [
           encodeAppearanceArgument(OVERLAY_APPEARANCE),
-          encodeLocaleArgument(currentLocale())
+          encodeLocaleArgument(currentLocale()),
+          ...offScreenArguments()
         ]
       }
     })

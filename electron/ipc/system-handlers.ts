@@ -1,4 +1,4 @@
-import { clipboard, shell } from 'electron'
+import { shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,6 +12,7 @@ import { openExternalUrl } from '../app/security'
 import { currentLocale } from '../app/locale'
 import { appLog } from '../app/logging'
 import { offScreen } from '../app/off-screen'
+import { copyText, offScreenCopiedText } from '../app/clipboard'
 import { t } from '@shared/i18n'
 
 export interface SystemHandlerDependencies {
@@ -98,7 +99,14 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
     if (typeof text !== 'string' || text.length > 250_000) {
       throw new Error('Clipboard text is invalid or too large')
     }
-    clipboard.writeText(text)
+    copyText(text)
+  })
+
+  // Off screen the paste key pastes from Nexus's own clipboard; on screen
+  // Chromium pastes from the Windows one, and this answers nothing.
+  handleIpc(IPC_CHANNELS.READ_OFF_SCREEN_CLIPBOARD, () => {
+    if (!offScreen) throw new Error('Only off screen')
+    return offScreenCopiedText()
   })
 
   handleIpc(IPC_CHANNELS.GET_DATABASE_STATS, () => database.getStats())

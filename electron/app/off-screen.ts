@@ -6,6 +6,7 @@ import {
   type MessageBoxOptions,
   type NotificationConstructorOptions
 } from 'electron'
+import { OFF_SCREEN_ARGUMENT } from '@shared/off-screen-clipboard'
 import { appLog } from './logging'
 
 /**
@@ -22,6 +23,15 @@ export const offScreen =
   process.env['NEXUS_ON_SCREEN'] !== '1' &&
   (process.env['NEXUS_OFF_SCREEN'] === '1' ||
     process.argv.some((arg) => arg.startsWith('--remote-debugging-port')))
+
+/**
+ * What every page Nexus opens is told about the switch (its
+ * additionalArguments): off screen, its preload keeps the copy, cut and paste
+ * keys to Nexus's own clipboard (`preload-clipboard.ts`).
+ */
+export function offScreenArguments(): string[] {
+  return offScreen ? [OFF_SCREEN_ARGUMENT] : []
+}
 
 /**
  * Moves `win` left of all displays and shows it without focus or a taskbar

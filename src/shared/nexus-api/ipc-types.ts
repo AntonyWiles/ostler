@@ -930,6 +930,8 @@ export const IPC_CHANNELS = {
   GET_LOCALE: 'nexus:get-locale',
   OPEN_CHECKOUT: 'nexus:open-checkout',
   COPY_TEXT: 'nexus:copy-text',
+  /** Off screen only, for the preload's paste key: the text in Nexus's own clipboard. */
+  READ_OFF_SCREEN_CLIPBOARD: 'nexus:read-off-screen-clipboard',
   GET_DATABASE_STATS: 'nexus:get-database-stats',
   PRUNE_DATABASE: 'nexus:prune-database',
 
