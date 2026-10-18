@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_CONFIG,
+  LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS,
   type NexusConfig,
   type PlanningGoal,
   type PlanningWorkItem
@@ -678,5 +679,63 @@ describe('AIPlanningService', () => {
         confidence: 'high'
       }
     ])
+  })
+})
+
+describe('the Library a planning action reads', () => {
+  it('asks for the planning budget, not the chat one', async () => {
+    const buildLibraryAiContext = vi.fn(() => ({
+      markdown: '',
+      images: [],
+      included: [],
+      listed: [],
+      totalChars: 0,
+      budgetChars: LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS,
+      imageCount: 0,
+      maxImages: 8,
+      overBudget: false,
+      imagesDropped: 0
+    }))
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-'))
+    directories.push(directory)
+    const service = new AIPlanningService(
+      directory,
+      configured,
+      () => ({ aiVisibleItem: () => null, buildLibraryAiContext }),
+      () => null,
+      async () => 'software'
+    )
+    const suggestions = Array.from({ length: 5 }, (_, index) => ({
+      title: `Task ${index + 1}`,
+      description: 'Do it.',
+      priority: 'medium',
+      acceptanceCriteria: ['Done.'],
+      rationale: 'Because.',
+      evidence: ['Planning work item: Existing work']
+    }))
+    chat.mockReturnValue(
+      response(`\`\`\`json\n${JSON.stringify({ summary: 'Next.', suggestions })}\n\`\`\``)
+    )
+
+    await service.generateNextTasks(
+      'project-one',
+      'Project One',
+      {},
+      {
+        goals: 0,
+        milestones: 0,
+        workItems: 0,
+        watchEvents: 0,
+        gitCommits: 0,
+        harnessEvents: 0,
+        windowDays: 14
+      }
+    )
+
+    expect(buildLibraryAiContext).toHaveBeenCalledWith(
+      'project-one',
+      expect.objectContaining({ budgetChars: LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS })
+    )
+    expect(LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS).toBe(100_000)
   })
 })

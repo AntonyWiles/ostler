@@ -156,9 +156,9 @@
   "libraryRail": {
     "libraryFilters": "Library filters",
     "context": "{{aiName}} context",
-    "textAlwaysItemsSent": "Text from Always items sent with every {{aiName}} request",
+    "textAlwaysItemsSent": "Text from Always items sent with each {{aiName}} chat message. The project brief always goes whole; planning with {{aiName}} reads up to {{planningBudget}} characters.",
     "text": "Text",
-    "overBudgetSomeText": "Over budget: some text is cut.",
+    "overBudgetSomeText": "Over budget: some items are only named, not sent.",
     "alwaysImagesOverLimit_one": "{{count}} Always image over the limit is not sent",
     "alwaysImagesOverLimit_other": "{{count}} Always images over the limit are not sent",
     "imagesAlwaysItemsSent": "Images from Always items sent with every {{aiName}} request",

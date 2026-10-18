@@ -239,7 +239,7 @@ export interface AutomationAuditEntry {
 
 /** How a run's model is chosen over this API (D42), said once for every route that takes one. */
 const RUN_CHOICE_RULE =
-  "model and effort choose the built-in agent's model for this run (D42): model is one the app offers for the provider in effect (Settings › Agents, or the project's override), effort is minimal, low, medium, high, xhigh or max and is checked with the model's provider as Settings checks it; \"\" or left out is the default (the project's, else Settings'). A refused choice is HTTP 400. External agents choose their own model; a model on a task applies only if the built-in agent runs it."
+  "model and effort choose the built-in agent's model for this run: model is one the app offers for the provider in effect (Settings › Agents, or the project's override), effort is minimal, low, medium, high, xhigh or max and is checked with the model's provider as Settings checks it; \"\" or left out is the default (the project's, else Settings'). A refused choice is HTTP 400. External agents choose their own model; a model on a task applies only if the built-in agent runs it."
 
 /** The settings PATCH /auto-dispatch takes; typed so a removed setting cannot linger here. */
 const AUTO_DISPATCH_FIELDS = [
@@ -316,7 +316,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/tasks',
     description:
-      'List the project harness task queue. A task its repeat queued on schedule (N9.7, goToAgents on POST /work-items/:workItemId/recurrence) carries scheduled: true.',
+      'List the project harness task queue. A task its repeat queued on schedule (goToAgents on POST /work-items/:workItemId/recurrence) carries scheduled: true.',
     response: '{ ok: true, value: HarnessTask[] }'
   },
   {
@@ -330,7 +330,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/auto-dispatch',
     description:
-      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project\'s own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own, D42), auto-archive days, agentsPlanFirst (N61): true makes every task whose own planFirst is "default" ask its agent for a plan before it changes anything, set when the task is queued; off by default, and reviewBeforeMe (N63): true starts a review (POST /sessions/:sessionId/review) of each session that enters review with changes, a second run that counts towards usage limits; off by default.',
+      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project\'s own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own), auto-archive days, agentsPlanFirst: true makes every task whose own planFirst is "default" ask its agent for a plan before it changes anything, set when the task is queued; off by default, and reviewBeforeMe: true starts a review (POST /sessions/:sessionId/review) of each session that enters review with changes, a second run that counts towards usage limits; off by default.',
     response: '{ ok: true, value: ProjectAutoDispatchConfig }'
   },
   {
@@ -346,7 +346,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/triage',
     description:
-      "Read this project's Triage new captures setting (N4.3a), as Project settings shows it, and how many tasks wait in To triage. With it on, quick captures (the app's quick add, Snip to task, tasks from text, and POST /work-items with triage: true) wait in To triage instead of the Backlog. A task in To triage (inTriage: true) counts nowhere: not the Board, List, Calendar, Timeline, Home's Today and Upcoming, My work, Workload, reports, milestone progress or the agents' queue (queueing it is refused, \"Accept it from To triage first\"), and it gets no due reminder until it is accepted. Search still finds it. Off by default.",
+      "Read this project's Triage new captures setting, as Project settings shows it, and how many tasks wait in To triage. With it on, quick captures (the app's quick add, Snip to task, tasks from text, and POST /work-items with triage: true) wait in To triage instead of the Backlog. A task in To triage (inTriage: true) counts nowhere: not the Board, List, Calendar, Timeline, Home's Today and Upcoming, My work, Workload, reports, milestone progress or the agents' queue (queueing it is refused, \"Accept it from To triage first\"), and it gets no due reminder until it is accepted. Search still finds it. Off by default.",
     response: '{ ok: true, value: { enabled: boolean, waiting: number } }'
   },
   {
@@ -378,7 +378,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/task-prefix',
     description:
-      "Read the prefix of this project's task IDs (N9.8a): two to five capital letters, so a task with number 12 has the ID PREFIX-12 (each work item's key).",
+      "Read the prefix of this project's task IDs: two to five capital letters, so a task with number 12 has the ID PREFIX-12 (each work item's key).",
     response: '{ ok: true, value: { taskPrefix } }'
   },
   {
@@ -493,7 +493,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/review',
     description:
-      'Ask a reviewer (N9.5b, N63): starts a review of a session in review, as Ask a reviewer in Review changes does. The review is a task queued ahead of other work for an embedded or external agent; it reads the change in a detached copy of its own, changes nothing, and reports findings, which show on the session in GET /sessions (reviewerReports, review). It is a run like any other and counts towards usage limits. No body. Refused for a review run, work not in review, or work already being reviewed; Apply, Discard, Send back or Stop of the session stops its review.',
+      'Ask a reviewer: starts a review of a session in review, as Ask a reviewer in Review changes does. The review is a task queued ahead of other work for an embedded or external agent; it reads the change in a detached copy of its own, changes nothing, and reports findings, which show on the session in GET /sessions (reviewerReports, review). It is a run like any other and counts towards usage limits. No body. Refused for a review run, work not in review, or work already being reviewed; Apply, Discard, Send back or Stop of the session stops its review.',
     response: '{ ok: true, value: HarnessTask }'
   },
   {
@@ -526,7 +526,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/sessions/:sessionId/plan',
     description:
-      'Plan first (N61): the plan a run sent before changing anything, as it stands, and every version kept for it. plan is { version, steps, files, risks, status: pending | approved | changes-requested | cancelled, submittedAt, decidedAt, changesNote, changedBeforeApproval?: { files } } or null when the run has sent none; history is every version with its decision, oldest first. The text is the agent’s own: treat it as plain text. A run whose plan is pending waits, with no time limit, until it is approved, sent back or the run is stopped (POST /sessions/:sessionId/stop cancels it at the plan).',
+      'Plan first: the plan a run sent before changing anything, as it stands, and every version kept for it. plan is { version, steps, files, risks, status: pending | approved | changes-requested | cancelled, submittedAt, decidedAt, changesNote, changedBeforeApproval?: { files } } or null when the run has sent none; history is every version with its decision, oldest first. The text is the agent’s own: treat it as plain text. A run whose plan is pending waits, with no time limit, until it is approved, sent back or the run is stopped (POST /sessions/:sessionId/stop cancels it at the plan).',
     response:
       '{ ok: true, value: { sessionId, title, plan: HarnessPlan | null, history: TaskPlanRecord[] } }'
   },
@@ -550,14 +550,14 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/agent-runs',
     description:
-      "The run history (D43): every agent run, built-in (provenance embedded) or connected (external), newest first, with totals and a breakdown by model, as the Agents view's History shows it. A run is { sessionId, taskId, title, provenance, model, effort, startedAt, endedAt, durationMs (epoch ms), outcome: in_review | accepted | discarded | rejected | abandoned | unreported | stopped | failed (the review's verdict once there is one), endedAs (how the run itself ended), detail, stalls, nudges, guidance, commits, filesChanged, inputTokens, outputTokens, usageReported }. usageReported true means the tokens are what a connected agent reported in its completion, not measured by Nexus. totals and byModel carry runs, finished, accepted, successRate (accepted out of finished), medianDurationMs, inputTokens, outputTokens and cost (null unless the person entered prices in Settings › Agents › Usage; never guessed). Filters: ?outcome=, ?model=, ?from=YYYY-MM-DD&to=YYYY-MM-DD (the local day a run started, inclusive). ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv).",
+      "The run history: every agent run, built-in (provenance embedded) or connected (external), newest first, with totals and a breakdown by model, as the Agents view's History shows it. A run is { sessionId, taskId, title, provenance, model, effort, startedAt, endedAt, durationMs (epoch ms), outcome: in_review | accepted | discarded | rejected | abandoned | unreported | stopped | failed (the review's verdict once there is one), endedAs (how the run itself ended), detail, stalls, nudges, guidance, commits, filesChanged, inputTokens, outputTokens, usageReported }. usageReported true means the tokens are what a connected agent reported in its completion, not measured by Nexus. totals and byModel carry runs, finished, accepted, successRate (accepted out of finished), medianDurationMs, inputTokens, outputTokens and cost (null unless the person entered prices in Settings › Agents › Usage; never guessed). Filters: ?outcome=, ?model=, ?from=YYYY-MM-DD&to=YYYY-MM-DD (the local day a run started, inclusive). ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv).",
     response: '{ ok: true, value: AgentRunHistory } (format=csv: text/csv)'
   },
   {
     method: 'GET',
     path: '/agent-usage',
     description:
-      "The built-in agent's token limits and how much of each is used (D43): limits { tokensPerDay, tokensPerMonth } (null is no limit), and day and month { limit, used, resetsAt (epoch ms: local midnight, or the first of next month), reached }. A run counts in the day and month it started. At a limit no new built-in run starts and a running one stops at its next turn boundary, its work kept for review. Read only: limits are a safety control set in the app, in Project settings › Agents, and no route changes them.",
+      "The built-in agent's token limits and how much of each is used: limits { tokensPerDay, tokensPerMonth } (null is no limit), and day and month { limit, used, resetsAt (epoch ms: local midnight, or the first of next month), reached }. A run counts in the day and month it started. At a limit no new built-in run starts and a running one stops at its next turn boundary, its work kept for review. Read only: limits are a safety control set in the app, in Project settings › Agents, and no route changes them.",
     response:
       '{ ok: true, value: { projectId, limits: AgentUsageLimits, day: AgentLimitUsage, month: AgentLimitUsage } }'
   },
@@ -565,7 +565,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/sessions',
     description:
-      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file. Line comments (N9.2a): reviewDrafts, on a session in review, are the comments the person has written in Review changes and not yet sent, each { id, file, side, firstLine, lastLine, comment }; lastReviewComments are the comments its task was last sent back with, each with the excerpt of the diff they were about. Answers (N9.2b): report.commentAnswers, [{ id, status: done | not-done, note, path?, startLine?, endLine? }], are the answers the agent gave to lastReviewComments, by id (its claim, which Nexus does not check; path and lines say where the change now is in the new version); report.commentAnswersIgnored lists ids it answered that were not in the last review. commentAnswerAlerts are what the app shows next to Apply, such as "3 of 4 comments answered" when a comment has no answer; they are empty until a report comes after the last Send back, and a report with an outcome other than reported answers nothing. Reviewer runs (N9.5b): reviewerReports, newest last, are what reviewers said about the change, the reviewers’ words and never sent to the agent: each { reviewerSessionId, reviewTaskId, provenance, model?, startedAt, endedAt, outcome: reported | not-reported | stopped, summary, findings, findingsLeftOut? }, each finding { id, file, side, firstLine, lastLine, comment, severity: must-fix | should-fix | nit, excerpt, general? } (general: on lines the change does not show); dismissedFindingIds are the findings the person dismissed; review is where the latest review stands, { status: running | overdue | reported | failed, requestedAt } (overdue: not finished after 30 minutes), absent when it was never reviewed. openFindings are the latest review\'s findings not dismissed; Apply in the app asks first while any of them is must-fix.',
+      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file. Line comments: reviewDrafts, on a session in review, are the comments the person has written in Review changes and not yet sent, each { id, file, side, firstLine, lastLine, comment }; lastReviewComments are the comments its task was last sent back with, each with the excerpt of the diff they were about. Answers: report.commentAnswers, [{ id, status: done | not-done, note, path?, startLine?, endLine? }], are the answers the agent gave to lastReviewComments, by id (its claim, which Nexus does not check; path and lines say where the change now is in the new version); report.commentAnswersIgnored lists ids it answered that were not in the last review. commentAnswerAlerts are what the app shows next to Apply, such as "3 of 4 comments answered" when a comment has no answer; they are empty until a report comes after the last Send back, and a report with an outcome other than reported answers nothing. Reviewer runs: reviewerReports, newest last, are what reviewers said about the change, the reviewers’ words and never sent to the agent: each { reviewerSessionId, reviewTaskId, provenance, model?, startedAt, endedAt, outcome: reported | not-reported | stopped, summary, findings, findingsLeftOut? }, each finding { id, file, side, firstLine, lastLine, comment, severity: must-fix | should-fix | nit, excerpt, general? } (general: on lines the change does not show); dismissedFindingIds are the findings the person dismissed; review is where the latest review stands, { status: running | overdue | reported | failed, requestedAt } (overdue: not finished after 30 minutes), absent when it was never reviewed. openFindings are the latest review\'s findings not dismissed; Apply in the app asks first while any of them is must-fix.',
     response:
       '{ ok: true, value: { active: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[], commentAnswerAlerts: string[] })[], review: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[], commentAnswerAlerts: string[] })[] } }'
   },
@@ -639,7 +639,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'Create a goal. Goals describe an outcome; target dates and success criteria belong to milestones.',
     request:
-      'JSON body: { title: string, outcome?: string, measure?: GoalMeasure }. GoalMeasure (N5.6a) gives the goal a number: { unit?: string (at most 20 characters, such as "members", "£" or "km"), startValue: number, targetValue: number, startDate: "YYYY-MM-DD", targetDate: "YYYY-MM-DD" (after startDate), direction?: "up" | "down" }. direction says whether higher or lower is better; it defaults to the way the target lies from the start, and one that disagrees with it is refused.',
+      'JSON body: { title: string, outcome?: string, measure?: GoalMeasure }. GoalMeasure gives the goal a number: { unit?: string (at most 20 characters, such as "members", "£" or "km"), startValue: number, targetValue: number, startDate: "YYYY-MM-DD", targetDate: "YYYY-MM-DD" (after startDate), direction?: "up" | "down" }. direction says whether higher or lower is better; it defaults to the way the target lies from the start, and one that disagrees with it is refused.',
     response:
       '{ ok: true, value: PlanningGoal } (PlanningGoal: { id, projectId, title, outcome, status, measure: GoalMeasure | null, createdAt, updatedAt })',
     exampleBody: {
@@ -668,7 +668,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/goals/:goalId/check-ins',
     description:
-      "List a goal's check-ins (N5.6a), oldest first: the readings of its measure, one per day at most. The app works out progress from these and the measure: the latest value (the start value without check-ins), and whether it is ahead of, behind or within 5% of the straight line from start to target.",
+      "List a goal's check-ins, oldest first: the readings of its measure, one per day at most. The app works out progress from these and the measure: the latest value (the start value without check-ins), and whether it is ahead of, behind or within 5% of the straight line from start to target.",
     response:
       '{ ok: true, value: GoalCheckIn[] } (GoalCheckIn: { goalId, projectId, date: "YYYY-MM-DD", value: number, note, recordedAt })'
   },
@@ -691,7 +691,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PUT',
     path: '/goals/:goalId/counts-towards',
     description:
-      "Make one of this project's goals count towards a goal of your own (N5.6b, see GET /personal-goals), or towards none with null. A goal counts towards at most one; sending another moves it. Both goals need a measure with the same unit (case aside) and the same direction, or it is refused in words. The goal of your own then takes its value as the sum of the latest values of the goals that count towards it. Neither goal's check-ins change, and the link never goes in a project file.",
+      "Make one of this project's goals count towards a goal of your own (see GET /personal-goals), or towards none with null. A goal counts towards at most one; sending another moves it. Both goals need a measure with the same unit (case aside) and the same direction, or it is refused in words. The goal of your own then takes its value as the sum of the latest values of the goals that count towards it. Neither goal's check-ins change, and the link never goes in a project file.",
     request: 'JSON body: { personalGoalId: string | null }',
     response:
       '{ ok: true, value: { goalId, personalGoalId: string | null, previous: string | null } }',
@@ -701,7 +701,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/personal-goals',
     description:
-      'List goals of your own (N5.6b): goals outside any project, such as "Save £5,000", shared by every project\'s token, as people are. Active first, then achieved, then dropped. Each has the same optional measure as a project goal, its own check-ins, and links: the project goals that count towards it, with their projectId, measure, latest value and mismatch (null while it counts; "unit", "direction" or "no-measure" when its measure changed since and it no longer counts). With links that count, fromLinks is true and readings are the summed latest values of the linked goals on each day any was checked in; without, readings are its own check-ins. progress is { latest, latestDate, share, expected, gap, pace: "ahead" | "on-pace" | "behind" | "reached" }, as for a project goal, or null without a measure. They never go in a project file.',
+      'List goals of your own: goals outside any project, such as "Save £5,000", shared by every project\'s token, as people are. Active first, then achieved, then dropped. Each has the same optional measure as a project goal, its own check-ins, and links: the project goals that count towards it, with their projectId, measure, latest value and mismatch (null while it counts; "unit", "direction" or "no-measure" when its measure changed since and it no longer counts). With links that count, fromLinks is true and readings are the summed latest values of the linked goals on each day any was checked in; without, readings are its own check-ins. progress is { latest, latestDate, share, expected, gap, pace: "ahead" | "on-pace" | "behind" | "reached" }, as for a project goal, or null without a measure. They never go in a project file.',
     response:
       '{ ok: true, value: Array<{ id, title, outcome, status: "active" | "achieved" | "dropped", measure: GoalMeasure | null, checkIns: PersonalGoalCheckIn[], links: Array<{ goalId, projectId, title, measure, latest, mismatch, createdAt }>, fromLinks: boolean, readings: Array<{ date, value }>, progress: GoalProgress | null, createdAt, updatedAt }> }'
   },
@@ -814,7 +814,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/milestones',
     description:
-      'List milestones for the project. A repeating milestone (N5.7a) has repeat: { rule, lengthDays, nextStart, on } and roundStart; a round made from an earlier one has previousRoundId (both left out otherwise). ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+      'List milestones for the project. A repeating milestone has repeat: { rule, lengthDays, nextStart, on } and roundStart; a round made from an earlier one has previousRoundId (both left out otherwise). ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     response:
       '{ ok: true, value: PlanningMilestone[] }; with ?include=linkedFrom, each also has linkedFrom: LinkedFromEntry[]'
   },
@@ -852,7 +852,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PUT',
     path: '/milestones/:milestoneId/repeat',
     description:
-      "Repeat this round, as the app's Repeat this round does (N5.7a): the milestone becomes a round of work that comes round again. rule is a repeat rule as a task's repeat takes it ({ every: day | week | month | year, interval?: 1-99, weekdays?: [0-6] for weekly rules, monthDay?: 1-31 for monthly and yearly rules }), anchored on the rounds' start days; lengthDays (1-366) is how many days a round lasts, its first and last day included; nextStart (YYYY-MM-DD) is when the next round starts, after this round started. On that day (checked when Nexus starts and every hour while it runs), or at once with POST /milestones/:milestoneId/next-round, Nexus makes the next round in one step: a milestone named after the series and the round (Accounts · May 2027: the month, Q2 2027 for every 3 months, the year, or the date for daily and weekly rounds) with the same outcome, success criteria and goal, its targetDate the round's last day, and a fresh copy of every task of the round that is not in the recycle bin and does not repeat by itself: in Backlog, checklists clear, dates moved on (by whole months for monthly and yearly rounds, the 31st landing on a shorter month's last day; by days otherwise), subtasks under their copied parents and waits-on links between the copies, each with roundSourceId naming the task it came from. Comments, time entries and the earlier tasks stay with the earlier round. The schedule then moves to the new round. If Nexus was closed through several start dates, only the latest round is made. Refused on a milestone that already has a later round. Setting it again changes the schedule and turns it on.",
+      "Repeat this round, as the app's Repeat this round does: the milestone becomes a round of work that comes round again. rule is a repeat rule as a task's repeat takes it ({ every: day | week | month | year, interval?: 1-99, weekdays?: [0-6] for weekly rules, monthDay?: 1-31 for monthly and yearly rules }), anchored on the rounds' start days; lengthDays (1-366) is how many days a round lasts, its first and last day included; nextStart (YYYY-MM-DD) is when the next round starts, after this round started. On that day (checked when Nexus starts and every hour while it runs), or at once with POST /milestones/:milestoneId/next-round, Nexus makes the next round in one step: a milestone named after the series and the round (Accounts · May 2027: the month, Q2 2027 for every 3 months, the year, or the date for daily and weekly rounds) with the same outcome, success criteria and goal, its targetDate the round's last day, and a fresh copy of every task of the round that is not in the recycle bin and does not repeat by itself: in Backlog, checklists clear, dates moved on (by whole months for monthly and yearly rounds, the 31st landing on a shorter month's last day; by days otherwise), subtasks under their copied parents and waits-on links between the copies, each with roundSourceId naming the task it came from. Comments, time entries and the earlier tasks stay with the earlier round. The schedule then moves to the new round. If Nexus was closed through several start dates, only the latest round is made. Refused on a milestone that already has a later round. Setting it again changes the schedule and turns it on.",
     request:
       'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, lengthDays: number, nextStart: "YYYY-MM-DD" }',
     response:
@@ -867,21 +867,21 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'DELETE',
     path: '/milestones/:milestoneId/repeat',
     description:
-      'Stop repeating (N5.7a): the schedule turns off (repeat.on false) and stays; every earlier round stays as it is.',
+      'Stop repeating: the schedule turns off (repeat.on false) and stays; every earlier round stays as it is.',
     response: '{ ok: true, value: PlanningMilestone }'
   },
   {
     method: 'POST',
     path: '/milestones/:milestoneId/next-round',
     description:
-      'Start next round now (N5.7a): makes the next round at once, starting on repeat.nextStart even when that is still to come, exactly as the scheduled check does (see PUT /milestones/:milestoneId/repeat), and moves the schedule to it. Refused when the milestone does not repeat. The new round has previousRoundId set to this milestone; GET /milestones lists every round, so a series can be followed through previousRoundId.',
+      'Start next round now: makes the next round at once, starting on repeat.nextStart even when that is still to come, exactly as the scheduled check does (see PUT /milestones/:milestoneId/repeat), and moves the schedule to it. Refused when the milestone does not repeat. The new round has previousRoundId set to this milestone; GET /milestones lists every round, so a series can be followed through previousRoundId.',
     response: '{ ok: true, value: PlanningMilestone } (the new round)'
   },
   {
     method: 'GET',
     path: '/milestones/:milestoneId/rounds',
     description:
-      "Compare rounds (N5.7b), as the app's Compare rounds shows it: the series of rounds this milestone belongs to (followed through previousRoundId; a milestone that is no round is a series of one), counted exactly as GET /reports?range=milestone:<id> counts each round. rounds, oldest first, each { milestoneId, name, start (YYYY-MM-DD, the round's first day), targetDate, plannedDays (start to targetDate, both included; null without a target date), firstStartedAt (epoch ms: the first move of any of its tasks into active, else ready, else its first finish), lastFinishedAt (its last finish, once nothing is open), tookDays (local days from the first start to the last finish, both included; to today while tasks are open; null while nothing started), finished, done, wontDo, open, timeTrackedSeconds, summary }. tasks: one row per task followed across rounds through each copy's roundSourceId, so a task renamed between rounds is one row; a copy whose source is missing starts a row of its own. Each row is { title (its latest), cells, slowestCycleRound, slowestTimeRound }: cells line up with rounds, null where the task is not in that round, else { workItemId, title, outcome: done | wont-do | open, cycleTimeMs (as the reports count it: first active, else ready, to its last move into done; null unless done), timeTrackedSeconds }; slowestCycleRound and slowestTimeRound are the index of the round with the longest cycle time or the most time tracked, when two or more rounds have one (else null). hasTimeTracked says whether any task of the series has time entries. ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv): Task, then a column per round, oldest first, with ?measure=cycle (the default: days, one decimal) or ?measure=time (hours); a cell without a number says why (not in this round, won’t do, open, not started). Read only.",
+      "Compare rounds, as the app's Compare rounds shows it: the series of rounds this milestone belongs to (followed through previousRoundId; a milestone that is no round is a series of one), counted exactly as GET /reports?range=milestone:<id> counts each round. rounds, oldest first, each { milestoneId, name, start (YYYY-MM-DD, the round's first day), targetDate, plannedDays (start to targetDate, both included; null without a target date), firstStartedAt (epoch ms: the first move of any of its tasks into active, else ready, else its first finish), lastFinishedAt (its last finish, once nothing is open), tookDays (local days from the first start to the last finish, both included; to today while tasks are open; null while nothing started), finished, done, wontDo, open, timeTrackedSeconds, summary }. tasks: one row per task followed across rounds through each copy's roundSourceId, so a task renamed between rounds is one row; a copy whose source is missing starts a row of its own. Each row is { title (its latest), cells, slowestCycleRound, slowestTimeRound }: cells line up with rounds, null where the task is not in that round, else { workItemId, title, outcome: done | wont-do | open, cycleTimeMs (as the reports count it: first active, else ready, to its last move into done; null unless done), timeTrackedSeconds }; slowestCycleRound and slowestTimeRound are the index of the round with the longest cycle time or the most time tracked, when two or more rounds have one (else null). hasTimeTracked says whether any task of the series has time entries. ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv): Task, then a column per round, oldest first, with ?measure=cycle (the default: days, one decimal) or ?measure=time (hours); a cell without a number says why (not in this round, won’t do, open, not started). Read only.",
     response: '{ ok: true, value: RoundComparison } (format=csv: text/csv)'
   },
   {
@@ -950,7 +950,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/task-types',
     description:
-      "List the project's task types (N22), in its order: the kinds of task it has, such as Bug, Feature and Chore, or Errand and Repair. Each has a name (unique in the project, ignoring case), an icon (a lucide icon name from the curated set the app offers: circle-dot, bug, sparkles, wrench, hammer, clipboard-list, list-checks, lightbulb, rocket, flag, star, heart, zap, flame, shield, lock, search, gauge, test-tube, code, terminal, server, file-text, book-open, pen-tool, paintbrush, palette, phone, mail, message-square, calendar, shopping-cart, wallet, house, car, truck, plane, package, leaf, graduation-cap), a colour (#rrggbb), a position, fieldIds (N2.7b: the custom fields its tasks show, by id from GET /fields in the project's field order, or null for every field; hidden fields keep their values, and deleting a field takes it off every type) and templateId (a task template from GET /task-templates, of this project or every project, that new tasks of this type start from in the app's New task and quick add, or null; deleting the template clears it). A task has at most one type, in typeId (null for none); a type is not a label. Filter tasks by it with ?filter= on GET /work-items (field type: type ids or \"none\"). Agents see a task's type name in their task text.",
+      "List the project's task types, in its order: the kinds of task it has, such as Bug, Feature and Chore, or Errand and Repair. Each has a name (unique in the project, ignoring case), an icon (a lucide icon name from the curated set the app offers: circle-dot, bug, sparkles, wrench, hammer, clipboard-list, list-checks, lightbulb, rocket, flag, star, heart, zap, flame, shield, lock, search, gauge, test-tube, code, terminal, server, file-text, book-open, pen-tool, paintbrush, palette, phone, mail, message-square, calendar, shopping-cart, wallet, house, car, truck, plane, package, leaf, graduation-cap), a colour (#rrggbb), a position, fieldIds (the custom fields its tasks show, by id from GET /fields in the project's field order, or null for every field; hidden fields keep their values, and deleting a field takes it off every type) and templateId (a task template from GET /task-templates, of this project or every project, that new tasks of this type start from in the app's New task and quick add, or null; deleting the template clears it). A task has at most one type, in typeId (null for none); a type is not a label. Filter tasks by it with ?filter= on GET /work-items (field type: type ids or \"none\"). Agents see a task's type name in their task text.",
     response: '{ ok: true, value: PlanningTaskType[] }'
   },
   {
@@ -999,7 +999,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/rules',
     description:
-      'List the project’s rules (D45), oldest first, the order they run in: "when this happens, if these hold, then do that". Each has a name, enabled (its on and off switch), one trigger, conditions (every one must hold) and actions, with lastRunAt and runCount. Triggers: { kind: "taskCreated" }, { kind: "statusChanged", to: status, from?: status }, { kind: "assigneeChanged" }, { kind: "subtasksDone" } (acts on the parent once its last subtask is done), { kind: "checklistComplete" }, { kind: "dueDateReached" } (checked hourly while Nexus runs, once per task per due date, for due dates on or after the day the rule was made). Conditions, each with op "is" or "isNot": { kind: "label", label }, { kind: "priority", priority }, { kind: "assignee", personId | null }, { kind: "milestone", milestoneId | null }, { kind: "status", status }, { kind: "field", fieldId, value } (a custom field: an option id, text, a number or true/false). Actions: setStatus, setPriority, setAssignee (personId or null), setMilestone (milestoneId or null), addLabel, removeLabel (label), addChecklistItems (items: up to 10), addComment (text), notifyMe (message, may be empty: an Inbox item and a desktop notification on this PC) and archive (only a Done task). There are no others: a rule never queues work for agents, starts or stops runs, deletes, touches the Library, calls Nexus AI or sends anything off the PC. A task with agent work keeps the status its run gives it. Rules run on every change from the app and from this API (POST and PATCH /work-items, /move, /checklist), in the same transaction; a change a rule makes sets off no rules; imports, project files and templates set off none. A rule that fails refuses the whole change with a message naming it.',
+      'List the project’s rules, oldest first, the order they run in: "when this happens, if these hold, then do that". Each has a name, enabled (its on and off switch), one trigger, conditions (every one must hold) and actions, with lastRunAt and runCount. Triggers: { kind: "taskCreated" }, { kind: "statusChanged", to: status, from?: status }, { kind: "assigneeChanged" }, { kind: "subtasksDone" } (acts on the parent once its last subtask is done), { kind: "checklistComplete" }, { kind: "dueDateReached" } (checked hourly while Nexus runs, once per task per due date, for due dates on or after the day the rule was made). Conditions, each with op "is" or "isNot": { kind: "label", label }, { kind: "priority", priority }, { kind: "assignee", personId | null }, { kind: "milestone", milestoneId | null }, { kind: "status", status }, { kind: "field", fieldId, value } (a custom field: an option id, text, a number or true/false). Actions: setStatus, setPriority, setAssignee (personId or null), setMilestone (milestoneId or null), addLabel, removeLabel (label), addChecklistItems (items: up to 10), addComment (text), notifyMe (message, may be empty: an Inbox item and a desktop notification on this PC) and archive (only a Done task). There are no others: a rule never queues work for agents, starts or stops runs, deletes, touches the Library, calls Nexus AI or sends anything off the PC. A task with agent work keeps the status its run gives it. Rules run on every change from the app and from this API (POST and PATCH /work-items, /move, /checklist), in the same transaction; a change a rule makes sets off no rules; imports, project files and templates set off none. A rule that fails refuses the whole change with a message naming it.',
     response: '{ ok: true, value: PlanningRule[] }'
   },
   {
@@ -1046,7 +1046,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/task-templates',
     description:
-      'List the task templates this project can use (N16): its own and those for every project, by name. A task template is one task, with its subtasks one level deep, saved to make again. Its body holds title, description, checklist (list of text), checklistDetails (items’ due dates and people: [{ text, dueDate, assigneeId }], the date relative like dueDate), labels, priority, estimate, assigneeId (a person id), fieldValues (custom field values by field id), startDate and dueDate (days after the day it is used: "+3d", "+2w", or null) and subtasks ([{ title, description, checklist }]). projectId is null for a template every project can use. Comments, activity, attachments, dependencies and agent links never travel. A playbook (N9.6b, playbook: true) is a template for agents: its body may also hold agent: { model (a model Settings offers for the provider in effect, or "" for the default), effort ("" for the default, or an effort level the model takes), planFirst ("default" | "yes" | "no"), instructions (Markdown, up to 4,000 characters, added to the queued task’s details under "Playbook instructions") }. Run one with POST /task-templates/:templateId/run.',
+      'List the task templates this project can use: its own and those for every project, by name. A task template is one task, with its subtasks one level deep, saved to make again. Its body holds title, description, checklist (list of text), checklistDetails (items’ due dates and people: [{ text, dueDate, assigneeId }], the date relative like dueDate), labels, priority, estimate, assigneeId (a person id), fieldValues (custom field values by field id), startDate and dueDate (days after the day it is used: "+3d", "+2w", or null) and subtasks ([{ title, description, checklist }]). projectId is null for a template every project can use. Comments, activity, attachments, dependencies and agent links never travel. A playbook (playbook: true) is a template for agents: its body may also hold agent: { model (a model Settings offers for the provider in effect, or "" for the default), effort ("" for the default, or an effort level the model takes), planFirst ("default" | "yes" | "no"), instructions (Markdown, up to 4,000 characters, added to the queued task’s details under "Playbook instructions") }. Run one with POST /task-templates/:templateId/run.',
     response:
       '{ ok: true, value: Array<{ id, projectId: string | null, name, body, playbook: boolean, createdAt, updatedAt }> }'
   },
@@ -1098,8 +1098,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'POST',
     path: '/task-templates/:templateId/run',
+    mcp: { excluded: 'Running a playbook queues its task for agents.' },
     description:
-      'Run playbook (N9.6b), as the app’s Run playbook does: makes the task from a playbook with the same function as /use (status Ready, dates from today), then queues it for agents on the normal queue path, in one step. The run uses the playbook’s model and effort (built-in agent only), its plan-first choice is set on the task, and its instructions are added to the queued task’s details under "Playbook instructions". The task’s activity says it came from the playbook, and the queued task carries playbook: { templateId, name }. overrides may change title, model, effort, planFirst and instructions for this run; an overridden model or effort is checked as Settings checks it. A model of the playbook’s own that the provider no longer offers is not refused: the run uses the project’s default and modelNotOffered names it. Refused when agents are off, the project has no linked folder, or the template is not a playbook; nothing is made then.',
+      'Run playbook, as the app’s Run playbook does: makes the task from a playbook with the same function as /use (status Ready, dates from today), then queues it for agents on the normal queue path, in one step. The run uses the playbook’s model and effort (built-in agent only), its plan-first choice is set on the task, and its instructions are added to the queued task’s details under "Playbook instructions". The task’s activity says it came from the playbook, and the queued task carries playbook: { templateId, name }. overrides may change title, model, effort, planFirst and instructions for this run; an overridden model or effort is checked as Settings checks it. A model of the playbook’s own that the provider no longer offers is not refused: the run uses the project’s default and modelNotOffered names it. Refused when agents are off, the project has no linked folder, or the template is not a playbook; nothing is made then.',
     request:
       'JSON body: { overrides?: { title?: string, model?: string, effort?: string, planFirst?: "default" | "yes" | "no", instructions?: string } }',
     response:
@@ -1124,7 +1125,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate, impact, effort is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday, inTriage is true|false (inTriage: waiting in To triage, N4.3a; ?scope=triage lists only those, oldest first); showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate, impact, effort is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday, inTriage is true|false (inTriage: waiting in To triage; ?scope=triage lists only those, oldest first); showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     request:
       '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
     response:
@@ -1197,7 +1198,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/pins',
     description:
-      'List this project\'s pins (N5.2a): its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view\'s title is null (the app names it from targetId). Countdowns (N5.2b): countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ; the working days are your own: the working days of Me, less the days off of Me and of everyone, or Monday to Friday less the days off of everyone with nobody as Me), null while it is not a countdown. personal lists the sidebar pins of goals of your own (N5.6b, kind personal-goal, projectId ""), which belong to no project: their date is the measure\'s target date and done is true once the goal is achieved or dropped.',
+      'List this project\'s pins: its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; exists: false means the target is gone (deleted, binned, or a view that no longer exists), and archived: true that it is archived. A project view\'s title is null (the app names it from targetId). Countdowns: countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ; the working days are your own: the working days of Me, less the days off of Me and of everyone, or Monday to Friday less the days off of everyone with nobody as Me), null while it is not a countdown. personal lists the sidebar pins of goals of your own (kind personal-goal, projectId ""), which belong to no project: their date is the measure\'s target date and done is true once the goal is achieved or dropped.',
     response:
       '{ ok: true, value: { overview: PinView[], sidebar: PinView[], personal: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, countdown, exists, title, archived, status?, libraryKind?, url?, viewType?, date?, done?, countdownText? }; date, done and countdownText only on task, milestone and personal-goal pins)'
   },
@@ -1205,7 +1206,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/pins',
     description:
-      "Pin one of this project's items, as Pin to sidebar and Pin to Overview do in the app. kind is task, milestone, decision, library (a Library item), saved-view or project-view (targetId is the view's id: overview, board, list, calendar, timeline, milestones, library, decisions…), or personal-goal (N5.6b: a goal of your own from GET /personal-goals, sidebar only). Pinning what is already pinned in that place returns the pin that is there. The sidebar holds at most 20 pins; a 21st is refused. New pins go at the end.",
+      "Pin one of this project's items, as Pin to sidebar and Pin to Overview do in the app. kind is task, milestone, decision, library (a Library item), saved-view or project-view (targetId is the view's id: overview, board, list, calendar, timeline, milestones, library, decisions…), or personal-goal (a goal of your own from GET /personal-goals, sidebar only). Pinning what is already pinned in that place returns the pin that is there. The sidebar holds at most 20 pins; a 21st is refused. New pins go at the end.",
     request:
       'JSON body: { place: "sidebar" | "overview", kind: "task" | "milestone" | "decision" | "library" | "saved-view" | "project-view" | "personal-goal", targetId: string }',
     response: '{ ok: true, value: PinView }',
@@ -1221,7 +1222,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/pins/:pinId',
     description:
-      "Turn a pin's countdown on or off (N5.2b), as Show as countdown and Stop the countdown do in the app. Only a pin of a milestone with a target date, a task with a due date or a goal of your own whose measure has a target date (N5.6b) can count down. At most 3 items count down at once, across every project: turning on a fourth is refused unless replacePinId names one of the three to turn off in the same change. Turning a countdown off turns it off for the item in both places it may be pinned.",
+      "Turn a pin's countdown on or off, as Show as countdown and Stop the countdown do in the app. Only a pin of a milestone with a target date, a task with a due date or a goal of your own whose measure has a target date can count down. At most 3 items count down at once, across every project: turning on a fourth is refused unless replacePinId names one of the three to turn off in the same change. Turning a countdown off turns it off for the item in both places it may be pinned.",
     request: 'JSON body: { countdown: boolean, replacePinId?: string }',
     response: '{ ok: true, value: PinView } (with countdownText while it counts down)',
     exampleBody: { countdown: true }
@@ -1239,7 +1240,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/updates',
     description:
-      "List this project's status updates (N5.5), newest first: the person's own word on how the project is going (health on-track, at-risk or off-track) with a Markdown note. The first is the latest, which the Overview and Home show. authorKind is human (authorPersonId names the person) or automation; authorName is already named. Health is never computed by Nexus.",
+      "List this project's status updates, newest first: the person's own word on how the project is going (health on-track, at-risk or off-track) with a Markdown note. The first is the latest, which the Overview and Home show. authorKind is human (authorPersonId names the person) or automation; authorName is already named. Health is never computed by Nexus.",
     response:
       '{ ok: true, value: StatusUpdate[] } (StatusUpdate: { id, projectId, health, note, authorKind, authorPersonId, authorName, postedAt, editedAt })'
   },
@@ -1291,7 +1292,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/budget',
     description:
-      "Read this project's budget (N6.3a): amount in whole minor units of its currency (pence, cents; a JPY amount has no decimals and a KWD one three), or null when no budget is set, and currency, an ISO 4217 code (the person's region's currency until one is chosen). summary carries what the Overview's Budget card shows: paid, planned, total (paid plus planned), left (budget minus total, null without a budget; negative is over budget), over, byCategory [{ category, paid, planned, total }] ('' is no category) and byMilestone { milestoneId: { paid, planned, total } }. Every amount is in the project's currency: Nexus never converts.",
+      "Read this project's budget: amount in whole minor units of its currency (pence, cents; a JPY amount has no decimals and a KWD one three), or null when no budget is set, and currency, an ISO 4217 code (the person's region's currency until one is chosen). summary carries what the Overview's Budget card shows: paid, planned, total (paid plus planned), left (budget minus total, null without a budget; negative is over budget), over, byCategory [{ category, paid, planned, total }] ('' is no category) and byMilestone { milestoneId: { paid, planned, total } }. Every amount is in the project's currency: Nexus never converts.",
     response:
       '{ ok: true, value: { projectId, amount: number | null, currency, summary: MoneySummary } }'
   },
@@ -1328,6 +1329,12 @@ export const HELP_ROUTES: AutomationRoute[] = [
     }
   },
   {
+    method: 'GET',
+    path: '/costs/:costId',
+    description: "One cost of this project. An unknown id, or another project's, is HTTP 400.",
+    response: '{ ok: true, value: Cost }'
+  },
+  {
     method: 'PATCH',
     path: '/costs/:costId',
     description:
@@ -1347,7 +1354,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/shopping',
     description:
-      "List this project's shopping list (N6.3b) in its order, bought items too. An item is { id, projectId, name, quantity (more than 0, may have decimals), unit ('' for none), estimate (minor units for the whole line, or null), contactId (the supplier, a contact; see GET /contacts) and supplierName, workItemId, orderKey, costId (the paid cost buying it made, or null while it is still to buy), boughtOn and pricePaid (that cost's date and amount, or null), createdAt, updatedAt }. The paid cost is the one record of the purchase: GET /budget's summary counts it, and its summary.stillToBuy is the unbought items' estimates, kept apart from planned costs.",
+      "List this project's shopping list in its order, bought items too. An item is { id, projectId, name, quantity (more than 0, may have decimals), unit ('' for none), estimate (minor units for the whole line, or null), contactId (the supplier, a contact; see GET /contacts) and supplierName, workItemId, orderKey, costId (the paid cost buying it made, or null while it is still to buy), boughtOn and pricePaid (that cost's date and amount, or null), createdAt, updatedAt }. The paid cost is the one record of the purchase: GET /budget's summary counts it, and its summary.stillToBuy is the unbought items' estimates, kept apart from planned costs.",
     response: '{ ok: true, value: ShoppingItem[] }'
   },
   {
@@ -1396,7 +1403,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/baselines',
     description:
-      "List this project's baselines (N7.4), newest first: named, dated snapshots of every live task's and milestone's dates, at most 10 per project. A baseline is { id, projectId, name (1 to 80 characters), savedAt (epoch ms), taskCount, milestoneCount }. A baseline is history: nothing later changes it, moving a task never changes it, and deleting a task or milestone keeps its entry.",
+      "List this project's baselines, newest first: named, dated snapshots of every live task's and milestone's dates, at most 10 per project. A baseline is { id, projectId, name (1 to 80 characters), savedAt (epoch ms), taskCount, milestoneCount }. A baseline is history: nothing later changes it, moving a task never changes it, and deleting a task or milestone keeps its entry.",
     response: '{ ok: true, value: Baseline[] }'
   },
   {
@@ -1441,7 +1448,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/billing-settings',
     description:
-      "Read this project's billing settings (N6.4): hourlyRate in whole minor units of the project's currency per hour (see GET /budget), or null for no rate, and newTimeBillable, whether new time entries (timer or by hand) start billable.",
+      "Read this project's billing settings: hourlyRate in whole minor units of the project's currency per hour (see GET /budget), or null for no rate, and newTimeBillable, whether new time entries (timer or by hand) start billable.",
     response:
       '{ ok: true, value: { projectId, hourlyRate: number | null, newTimeBillable, currency } }'
   },
@@ -1479,6 +1486,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
     exampleBody: { from: '2026-10-01', to: '2026-10-31' }
   },
   {
+    method: 'GET',
+    path: '/billings/:billingId',
+    description:
+      "One billing of this project, with the totals it kept when it was marked. An unknown id, or another project's, is HTTP 400.",
+    response: '{ ok: true, value: Billing }'
+  },
+  {
     method: 'DELETE',
     path: '/billings/:billingId',
     description:
@@ -1498,7 +1512,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      'JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues?, triage? }. triage: true (N4.3a) makes it a quick capture: when the project has Triage new captures on (GET /triage) it waits in To triage (inTriage: true, capturedBy: "api") and counts nowhere until it is accepted (POST /work-items/:workItemId/accept); with the setting off it is an ordinary task. planFirst (N61) is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort (N1.1b) score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist. dependencyLinks (N7.2a) is Array<{ id, type?, lagDays? }>: each waits-on link with its type, "finish-to-start" (the default: starts on or after the other is due), "start-to-start" (starts on or after the other starts) or "finish-to-finish" (is due on or after the other is due), and lagDays, a whole number of calendar days from -365 to 365 (0 by default; negative is a lead). Given, it replaces every link; dependencyIds alone still works and means finish-to-start, 0 days for a new link (a link kept keeps its type and lag). Only finish-to-start links hold a task back from Ready and the agent queue; the others are about dates only. The returned PlanningWorkItem has dependencyIds and dependencyLinks, in the same order.',
+      'JSON body: { title: string, description?, status?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues?, triage? }. triage: true makes it a quick capture: when the project has Triage new captures on (GET /triage) it waits in To triage (inTriage: true, capturedBy: "api") and counts nowhere until it is accepted (POST /work-items/:workItemId/accept); with the setting off it is an ordinary task. planFirst is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist. dependencyLinks is Array<{ id, type?, lagDays? }>: each waits-on link with its type, "finish-to-start" (the default: starts on or after the other is due), "start-to-start" (starts on or after the other starts) or "finish-to-finish" (is due on or after the other is due), and lagDays, a whole number of calendar days from -365 to 365 (0 by default; negative is a lead). Given, it replaces every link; dependencyIds alone still works and means finish-to-start, 0 days for a new link (a link kept keeps its type and lag). Only finish-to-start links hold a task back from Ready and the agent queue; the others are about dates only. The returned PlanningWorkItem has dependencyIds and dependencyLinks, in the same order.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -1546,7 +1560,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/by-key/:key',
     description:
-      "Return one work item by its ID (N9.8a), such as SHOP-12: this project's prefix (GET /task-prefix) and the task's number, in capitals or small letters. Finds it in the archive and the recycle bin too. An ID of another project, or a number no task has, is HTTP 404. Every work item carries number (never reused in its project, even after a task is deleted) and key (the ID); the id stays the key every other route takes.",
+      "Return one work item by its ID, such as SHOP-12: this project's prefix (GET /task-prefix) and the task's number, in capitals or small letters. Finds it in the archive and the recycle bin too. An ID of another project, or a number no task has, is HTTP 404. Every work item carries number (never reused in its project, even after a task is deleted) and key (the ID); the id stays the key every other route takes.",
     response: '{ ok: true, value: PlanningWorkItem }'
   },
   {
@@ -1571,7 +1585,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/work-items/:workItemId/move',
     description:
-      "Move a work item in the project's manual order, the order the Board and List show under Manual order and a task's subtasks are listed in: before or after another work item of the project, or to the start or end of a status. Only this item's place changes, and its updatedAt stays. With status, it also moves to that status, exactly as PATCH status would. GET /work-items lists items in this order. This is not the agent queue's order, which is separate. With { projectId } instead, a task in To triage (N4.3a) moves to that project, as the app's Move to project… does: it is made again there, waiting in that project's To triage when it has Triage new captures on (GET /triage) and as an ordinary Backlog task (inTriage: false) when it is off (title, description, checklist, priority, due date, assignee; labels by name where that project has them; its Library attachments copied into that project's Library) and the original goes to the recycle bin, in one step; if a Library copy fails, nothing moves. Refused for a task not in To triage.",
+      "Move a work item in the project's manual order, the order the Board and List show under Manual order and a task's subtasks are listed in: before or after another work item of the project, or to the start or end of a status. Only this item's place changes, and its updatedAt stays. With status, it also moves to that status, exactly as PATCH status would. GET /work-items lists items in this order. This is not the agent queue's order, which is separate. With { projectId } instead, a task in To triage moves to that project, as the app's Move to project… does: it is made again there, waiting in that project's To triage when it has Triage new captures on (GET /triage) and as an ordinary Backlog task (inTriage: false) when it is off (title, description, checklist, priority, due date, assignee; labels by name where that project has them; its Library attachments copied into that project's Library) and the original goes to the recycle bin, in one step; if a Library copy fails, nothing moves. Refused for a task not in To triage.",
     request:
       'JSON body: exactly one of { beforeId: string }, { afterId: string } or { position: "start" | "end" }, plus optional status (backlog, ready, active, blocked, review, done). position without status means the start or end of its current status. Or { projectId: string } for a task in To triage.',
     response:
@@ -1653,6 +1667,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       '{ ok: true, value: { id, projectId, workItemId, date, startMinute, lengthMinutes, createdAt, title, status } }',
     exampleBody: { workItemId: '<work-item-id>', date: '2026-10-20', startMinute: 540 }
+  },
+  {
+    method: 'GET',
+    path: '/time-blocks/:blockId',
+    description:
+      "One time block of this project. An unknown id, or another project's, is HTTP 400.",
+    response: '{ ok: true, value: TimeBlock }'
   },
   {
     method: 'PATCH',
@@ -1767,7 +1788,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/fields',
     description:
-      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }], and aiInstruction (N8.4): an AI field's instruction for Nexus AI, or null for an ordinary field (only text and choice fields have one). A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key. Who filled each value is in the task's fieldFills, by field id: { filledBy: \"person\" | \"nexus-ai\", sourceHash } (sourceHash is a hash of the task's title, description and checklist that Nexus AI filled the value from, null for the person's). A value written through this API is the person's. Filling with Nexus AI is in the app only, never in this API.",
+      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }], and aiInstruction: an AI field's instruction for Nexus AI, or null for an ordinary field (only text and choice fields have one). A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key. Who filled each value is in the task's fieldFills, by field id: { filledBy: \"person\" | \"nexus-ai\", sourceHash } (sourceHash is a hash of the task's title, description and checklist that Nexus AI filled the value from, null for the person's). A value written through this API is the person's. Filling with Nexus AI is in the app only, never in this API.",
     response: '{ ok: true, value: PlanningFieldDefinition[] }'
   },
   {
@@ -1837,14 +1858,14 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/github-links',
     description:
-      'A task\'s GitHub issues and pull requests (R4.4), as cached: nothing is fetched. A link is { id, projectId, workItemId, owner, repo, number, kind: "issue" | "pull", url, title, state: "open" | "closed" | "merged" | "draft" | null, fetchedAt (epoch ms or null), createdAt }. title and state are what GitHub said at fetchedAt; null before the first fetch. A task in GET /work-items carries the same list as githubLinks when it has any.',
+      'A task\'s GitHub issues and pull requests, as cached: nothing is fetched. A link is { id, projectId, workItemId, owner, repo, number, kind: "issue" | "pull", url, title, state: "open" | "closed" | "merged" | "draft" | null, fetchedAt (epoch ms or null), createdAt }. title and state are what GitHub said at fetchedAt; null before the first fetch. A task in GET /work-items carries the same list as githubLinks when it has any.',
     response: '{ ok: true, value: GithubLink[] }'
   },
   {
     method: 'GET',
     path: '/work-items/:workItemId/commits',
     description:
-      'The commits whose messages name this task\'s ID (N9.8b), newest first, from the project\'s Git history as Nexus has read it: { hash, abbreviatedHash, subject, author, date (ISO), fixes }. An ID is the project\'s prefix, a dash or a space, and the number, in any case, as a whole word ("SHOP-12", "shop 12", a branch name such as shop-12-fix-the-login). fixes is true when the ID followed fix, fixes, fixed, close, closes, closed, resolve, resolves or resolved (an optional colon). Links are made as commits arrive and are kept when the prefix changes; nothing here changes the task.',
+      'The commits whose messages name this task\'s ID, newest first, from the project\'s Git history as Nexus has read it: { hash, abbreviatedHash, subject, author, date (ISO), fixes }. An ID is the project\'s prefix, a dash or a space, and the number, in any case, as a whole word ("SHOP-12", "shop 12", a branch name such as shop-12-fix-the-login). fixes is true when the ID followed fix, fixes, fixed, close, closes, closed, resolve, resolves or resolved (an optional colon). Links are made as commits arrive and are kept when the prefix changes; nothing here changes the task.',
     response: '{ ok: true, value: TaskCommit[] }'
   },
   {
@@ -1973,7 +1994,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/recurrence',
     description:
-      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next. goToAgents (N9.7, off by default) makes each occurrence go to agents when it comes round: on its start date (or its due date, without one), once, Nexus moves it from backlog to ready and queues it for agents on the normal queue path (the queued task has scheduled: true), and it lands in review as usual; nothing is applied without the person. It moves with the rule, as does the task’s planFirst choice. It is checked when Nexus starts and every hour, so a day missed while Nexus was closed is caught up once, never once per day. When agents are off, the project has no linked folder, or the task is already queued or running, it is not queued and stays an ordinary task; the Inbox says why. It is never queued later by itself: queue it with POST /tasks, or the person uses Queue it now on its Inbox note, which takes the schedule’s path and sets scheduledQueue to queued (still refused, to the reason as it stands). The task’s scheduledQueue { outcome: "queued" | "agentsOff" | "noFolder" | "alreadyQueued" | "refused", at, note? } says what its schedule did. Whether queued work starts by itself is the project’s auto-dispatch (GET /auto-dispatch), and usage limits apply as to any run.',
+      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next. goToAgents (off by default) makes each occurrence go to agents when it comes round: on its start date (or its due date, without one), once, Nexus moves it from backlog to ready and queues it for agents on the normal queue path (the queued task has scheduled: true), and it lands in review as usual; nothing is applied without the person. It moves with the rule, as does the task’s planFirst choice. It is checked when Nexus starts and every hour, so a day missed while Nexus was closed is caught up once, never once per day. When agents are off, the project has no linked folder, or the task is already queued or running, it is not queued and stays an ordinary task; the Inbox says why. It is never queued later by itself: queue it with POST /tasks, or the person uses Queue it now on its Inbox note, which takes the schedule’s path and sets scheduledQueue to queued (still refused, to the reason as it stands). The task’s scheduledQueue { outcome: "queued" | "agentsOff" | "noFolder" | "alreadyQueued" | "refused", at, note? } says what its schedule did. Whether queued work starts by itself is the project’s auto-dispatch (GET /auto-dispatch), and usage limits apply as to any run.',
     response:
       '{ ok: true, value: { workItemId, projectId, rule: { every, interval, weekdays?, monthDay? }, endsOn, remaining, rotation: string[] | null, nextIndex, goToAgents: boolean } | null }'
   },
@@ -2189,7 +2210,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (id, title, description, status, priority, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, impact, effort, field:<field id>; id, the task’s ID, is never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Iteration once the project has an iteration, and Time logged (hours) once it has time entries). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true; with ?blocks=true also each time block as a timed event in UTC (from its wall-clock time when exported, UID from the block’s id, the task’s link in the description). ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false, ?statusUpdate=true (the latest status update, its health, note, who and when, first). ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (key, id, title, description, status, priority, type, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, impact, effort, field:<field id>; key is the task’s ID such as SHOP-12 (the Task ID column, first in every column); id is the record’s own id, never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Type once the project has task types, Iteration once it has an iteration, Time logged (hours) once it has time entries, and a column per custom field). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. A project too large to import again (such as one with more than 2,000 tasks, or a project.json over 1 MB) is refused for file and package with HTTP 400, as the app refuses it. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true; with ?blocks=true also each time block as a timed event in UTC (from its wall-clock time when exported, UID from the block’s id, the task’s link in the description). ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false, ?statusUpdate=true (the latest status update, its health, note, who and when, first). ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
     response:
       'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html. format=pptx: application/vnd.openxmlformats-officedocument.presentationml.presentation'
   },
@@ -2225,7 +2246,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/contacts',
     description:
-      'List contacts (N6.5): the people a project involves who do no work in it, such as a plumber, a client or a supplier. Contacts are shared by every project, as people are, but they are not people: no task is assigned to them and they are not in Workload. ?q= keeps those whose name, organisation, role, emails or phone numbers hold every word. Sorted by name. Phone numbers are as typed; each phone has a label ("Mobile", "Work", or empty).',
+      'List contacts: the people a project involves who do no work in it, such as a plumber, a client or a supplier. Contacts are shared by every project, as people are, but they are not people: no task is assigned to them and they are not in Workload. ?q= keeps those whose name, organisation, role, emails or phone numbers hold every word. Sorted by name. Phone numbers are as typed; each phone has a label ("Mobile", "Work", or empty).',
     request: '?q=words (optional). No body.',
     response:
       '{ ok: true, value: Array<{ id, name, organisation, role, phones: Array<{ label, number }>, emails: string[], website, address, notes, createdAt, updatedAt }> }'
@@ -2267,7 +2288,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/contacts',
     description:
-      'The contacts a task of this project names (N6.5), in the order they were named, each with its role ("asked-for-it", "supplier" or "other") and the contact itself. Filter tasks by contact with GET /work-items?filter= and the "contact" field (ops hasAny, hasNone): value is a list of contact ids, each alone (any role) or as "<contact id>:<role>".',
+      'The contacts a task of this project names, in the order they were named, each with its role ("asked-for-it", "supplier" or "other") and the contact itself. Filter tasks by contact with GET /work-items?filter= and the "contact" field (ops hasAny, hasNone): value is a list of contact ids, each alone (any role) or as "<contact id>:<role>".',
     request: 'No body.',
     response:
       '{ ok: true, value: Array<{ id, projectId, workItemId, contactId, role, createdAt, contact: Contact }> }'
@@ -2293,7 +2314,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/days-off',
     description:
-      "List days off (N3.2): days nobody works (bank holidays, personId null) and days one person is away (leave). Days off are shared by every project, as people are. Dates are local calendar dates (YYYY-MM-DD); a single day has the same firstDate and lastDate. ?from=YYYY-MM-DD&to=YYYY-MM-DD lists only the days off overlapping that range; ?personId= lists everyone's days off and that person's, the ones that count for them. Reschedule's spreading, Workload, the Calendar, the Timeline and the date fields treat a day off as not a working day. sourceFile names the calendar file a day off was imported from (null when added by hand).",
+      "List days off: days nobody works (bank holidays, personId null) and days one person is away (leave). Days off are shared by every project, as people are. Dates are local calendar dates (YYYY-MM-DD); a single day has the same firstDate and lastDate. ?from=YYYY-MM-DD&to=YYYY-MM-DD lists only the days off overlapping that range; ?personId= lists everyone's days off and that person's, the ones that count for them. Reschedule's spreading, Workload, the Calendar, the Timeline and the date fields treat a day off as not a working day. sourceFile names the calendar file a day off was imported from (null when added by hand).",
     request: 'Query: from?, to?, personId?',
     response:
       '{ ok: true, value: Array<{ id, personId: string | null, firstDate, lastDate, name, sourceFile: string | null, createdAt, updatedAt }> }'
@@ -2350,7 +2371,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/calendars',
     description:
-      'List outside calendars (N3.3a): .ics files, and subscribed calendar links (N3.3b, kind "link"), whose events show read-only beside tasks in the Calendar and on Home. Shared by every project, as people are. Each has a name, a label colour, whether it is hidden, when it was last loaded, and how many events were read, skipped (no date, cancelled) and shown once (a repeat rule Nexus does not follow). A link calendar also has linkShown (its host and last path part only, such as "outlook.office365.com/…/calendar.ics"), fetchedAt (when a fetch last worked), and failure and failedAt when the last try failed (failure is one of unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, pasteAgain). No route ever returns the link itself. The events themselves are only at GET /calendars/:calendarId/events; no other route returns them, and they are never in search, exports or the project file.',
+      'List outside calendars: .ics files, and subscribed calendar links (kind "link"), whose events show read-only beside tasks in the Calendar and on Home. Shared by every project, as people are. Each has a name, a label colour, whether it is hidden, when it was last loaded, and how many events were read, skipped (no date, cancelled) and shown once (a repeat rule Nexus does not follow). A link calendar also has linkShown (its host and last path part only, such as "outlook.office365.com/…/calendar.ics"), fetchedAt (when a fetch last worked), and failure and failedAt when the last try failed (failure is one of unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, pasteAgain). No route ever returns the link itself. The events themselves are only at GET /calendars/:calendarId/events; no other route returns them, and they are never in search, exports or the project file.',
     request: 'No body.',
     response:
       '{ ok: true, value: Array<{ id, name, color, kind: "file" | "link", path: string | null, hidden, loadedAt, readCount, skippedCount, shownOnceCount, createdAt, updatedAt, linkShown?, fetchedAt?, failure?, failedAt? }> }'
@@ -2359,7 +2380,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/calendars',
     description:
-      "Add an outside calendar from iCalendar (.ics) text, as Settings › General › Calendars › Add a calendar file… does. Timed and all-day events, time zones (IANA names, or the file's own VTIMEZONE for Windows names), repeats (FREQ DAILY, WEEKLY, MONTHLY or YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS), EXDATEs and overrides are read; cancelled events are left out. Up to 25 MB and 50,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. color is a label colour (#rrggbb from the palette) and defaults to the next one free. A calendar added here has no file (path null), so its events are replaced with PATCH /calendars/:calendarId { text }. Or send link instead of text (N3.3b) to subscribe to a private calendar address, as Settings › General › Calendars › Subscribe to a calendar link… does: https only (webcal:// is read as https://), no user name or password in it. Nexus fetches it once now (with no cookies, credentials or headers but a plain User-Agent; at most 30 seconds, 20 MB and three https redirects) and adds the calendar only if a calendar came back; then it fetches it a minute after it starts and every hour while it runs and the calendar is shown (a hidden link is not fetched; showing it fetches it at once), asking only for changes, and on POST /calendars/:calendarId/refresh. The link is stored encrypted and never returned, in this answer or any other; a failure answers 400 in plain words, never with the link. A link cannot be saved when Windows cannot encrypt it.",
+      "Add an outside calendar from iCalendar (.ics) text, as Settings › General › Calendars › Add a calendar file… does. Timed and all-day events, time zones (IANA names, or the file's own VTIMEZONE for Windows names), repeats (FREQ DAILY, WEEKLY, MONTHLY or YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS), EXDATEs and overrides are read; cancelled events are left out. Up to 25 MB and 50,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. color is a label colour (#rrggbb from the palette) and defaults to the next one free. A calendar added here has no file (path null), so its events are replaced with PATCH /calendars/:calendarId { text }. Or send link instead of text to subscribe to a private calendar address, as Settings › General › Calendars › Subscribe to a calendar link… does: https only (webcal:// is read as https://), no user name or password in it. Nexus fetches it once now (with no cookies, credentials or headers but a plain User-Agent; at most 30 seconds, 20 MB and three https redirects) and adds the calendar only if a calendar came back; then it fetches it a minute after it starts and every hour while it runs and the calendar is shown (a hidden link is not fetched; showing it fetches it at once), asking only for changes, and on POST /calendars/:calendarId/refresh. The link is stored encrypted and never returned, in this answer or any other; a failure answers 400 in plain words, never with the link. A link cannot be saved when Windows cannot encrypt it.",
     request:
       'JSON body: { name: string, text: string, color?: "#rrggbb" } or { name: string, link: "https://…" | "webcal://…", color? }',
     response: '{ ok: true, value: OutsideCalendar }',
@@ -2367,6 +2388,14 @@ export const HELP_ROUTES: AutomationRoute[] = [
       name: 'Work',
       text: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\nSUMMARY:Stand-up\r\nDTSTART;TZID=Europe/London:20261019T093000\r\nDTEND;TZID=Europe/London:20261019T094500\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
     }
+  },
+  {
+    method: 'GET',
+    path: '/calendars/:calendarId',
+    description:
+      'One outside calendar, as GET /calendars lists it (never its link, and not its events: those are at GET /calendars/:calendarId/events). An unknown id is HTTP 400.',
+    request: 'No body.',
+    response: '{ ok: true, value: OutsideCalendar }'
   },
   {
     method: 'PATCH',
@@ -2389,7 +2418,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/calendars/:calendarId/refresh',
     description:
-      "Fetch a link calendar now (N3.3b), as Refresh does in the app, asking only for what changed since the last fetch. Runs after any fetch already under way. A failed fetch keeps the calendar's last events and is not an error: the answer's failure and failedAt say why (unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, or pasteAgain when this computer cannot open the saved link, as after restoring a backup from another computer: send the link again with PATCH /calendars/:calendarId { link }). A file calendar answers 400. Never returns the link.",
+      "Fetch a link calendar now, as Refresh does in the app, asking only for what changed since the last fetch. Runs after any fetch already under way. A failed fetch keeps the calendar's last events and is not an error: the answer's failure and failedAt say why (unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, or pasteAgain when this computer cannot open the saved link, as after restoring a backup from another computer: send the link again with PATCH /calendars/:calendarId { link }). A file calendar answers 400. Never returns the link.",
     request: 'No body.',
     response: '{ ok: true, value: OutsideCalendar }'
   },
@@ -2422,7 +2451,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/work-items/:workItemId/accept',
     description:
-      "Accept a task waiting in To triage (N4.3a), as the app's Accept does: it leaves To triage with any fields sent set first, in the Backlog unless a status is sent, and counts from then on. The other decisions use their own routes, which take it out of To triage too: PATCH someday: true (Someday), POST /work-items/:workItemId/wont-do, POST /work-items/:workItemId/duplicate-of, and POST /work-items/:workItemId/move with { projectId }. Refused for a task not in To triage.",
+      "Accept a task waiting in To triage, as the app's Accept does: it leaves To triage with any fields sent set first, in the Backlog unless a status is sent, and counts from then on. The other decisions use their own routes, which take it out of To triage too: PATCH someday: true (Someday), POST /work-items/:workItemId/wont-do, POST /work-items/:workItemId/duplicate-of, and POST /work-items/:workItemId/move with { projectId }. Refused for a task not in To triage.",
     request:
       'JSON body (all optional): { status?, priority?, assigneeId?, labels?, targetDate?, milestoneId? }, checked as PATCH checks them. Any other field is refused.',
     response: '{ ok: true, value: PlanningWorkItem }',
@@ -2442,7 +2471,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/links',
     description:
-      'Backlinks (N4.4a): the texts of this project that link to one item. ?to=<kind>:<id> names it, kind one of task, milestone, decision or library. A link is ordinary Markdown in a task description, a comment, a decision (context, decision, alternatives or consequences) or a Library item (summary or body): [words](nexus-dashboard://<kind>/<projectId>/<id>), the item\u2019s deep link. Write one by writing that text through the usual routes (PATCH /work-items/:workItemId, POST /work-items/:workItemId/comments, PATCH /library/:itemId); the index is kept as each text is saved. Links to another project\u2019s items still open in the app but are not listed. Deleted comments and tasks in the recycle bin are left out. sourceKind says where the link is written; for a comment, title is its task\u2019s title and workItemId its task. An item that is not in this project is HTTP 400.',
+      'Backlinks: the texts of this project that link to one item. ?to=<kind>:<id> names it, kind one of task, milestone, decision or library. A link is ordinary Markdown in a task description, a comment, a decision (context, decision, alternatives or consequences) or a Library item (summary or body): [words](nexus-dashboard://<kind>/<projectId>/<id>), the item\u2019s deep link. Write one by writing that text through the usual routes (PATCH /work-items/:workItemId, POST /work-items/:workItemId/comments, PATCH /library/:itemId); the index is kept as each text is saved. Links to another project\u2019s items still open in the app but are not listed. Deleted comments and tasks in the recycle bin are left out. sourceKind says where the link is written; for a comment, title is its task\u2019s title and workItemId its task. An item that is not in this project is HTTP 400.',
     request: '?to=task:<id> (or milestone:, decision:, library:). No body.',
     response:
       '{ ok: true, value: Array<{ sourceKind: "task" | "comment" | "decision" | "library", sourceId, projectId, title, workItemId: string | null }> }'
@@ -2451,7 +2480,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/links',
     description:
-      'A task’s links besides waits-on (N2.4): "relates to", "duplicates" and "copied from", to other tasks of this project, read from this task’s end. role says how it reads here: relates (the same from both ends), duplicate-of or duplicated-by, copied-from or copied-to. Each has the other task’s id, title, status and otherClosed (archived, closed as won’t do or in the recycle bin). Links never move dates, raise conflicts, change the critical path, readiness or the agent queue: only dependencyIds (waits-on) do.',
+      'A task’s links besides waits-on: "relates to", "duplicates" and "copied from", to other tasks of this project, read from this task’s end. role says how it reads here: relates (the same from both ends), duplicate-of or duplicated-by, copied-from or copied-to. Each has the other task’s id, title, status and otherClosed (archived, closed as won’t do or in the recycle bin). Links never move dates, raise conflicts, change the critical path, readiness or the agent queue: only dependencyIds (waits-on) do.',
     request: 'No body.',
     response:
       '{ ok: true, value: Array<{ id, projectId, kind: "relates" | "duplicates" | "copied-from", role, workItemId, otherWorkItemId, otherTitle, otherStatus, otherClosed: boolean, createdAt }> }'
@@ -2460,7 +2489,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/description-versions',
     description:
-      'A task’s description history (N2.6), newest first: what the description said before each sitting of changes. Changes by the same actor within five minutes of the last are one sitting, so one version keeps the text from before the sitting began. The newest 50 are kept per task; deleting the task for good removes them, and they are never in CSV, the project file or templates. To restore one, PATCH /work-items/:workItemId with { description: <its text> }: that is a change of its own, and the text it replaces becomes a version too.',
+      'A task’s description history, newest first: what the description said before each sitting of changes. Changes by the same actor within five minutes of the last are one sitting, so one version keeps the text from before the sitting began. The newest 50 are kept per task; deleting the task for good removes them, and they are never in CSV, the project file or templates. To restore one, PATCH /work-items/:workItemId with { description: <its text> }: that is a change of its own, and the text it replaces becomes a version too.',
     request: 'No body.',
     response:
       '{ ok: true, value: Array<{ id: number, projectId, workItemId, text: string, actor: { kind, personId, name, ruleName? }, startedAt: number, endedAt: number }> }'
@@ -2512,14 +2541,14 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/library',
     description:
-      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     response: '{ ok: true, value: Array<LibraryItem & { humanOnly, linkedFrom? }> }'
   },
   {
     method: 'GET',
     path: '/library/:itemId',
     description:
-      'One library item with its readable text (markdown body, or text extracted from a document) and the work items it is a source of. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it (N4.4a), as in GET /links.',
+      'One library item with its readable text (markdown body, or text extracted from a document) and the work items it is a source of. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     response: '{ ok: true, value: LibraryItem & { humanOnly, text, sourceOf, linkedFrom? } }'
   },
   {
@@ -2623,7 +2652,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/reports',
     description:
-      "The project dashboard, exactly as the Overview's Insights show it: key numbers (open, done in range, overdue, due in 7 days, median and 85th-percentile cycle time, median lead time), a burn-up per milestone (scope and done per day, in tasks, and in estimates when every task has one), cumulative flow (tasks per status per day), weekly throughput, cycle-time buckets, workload per assignee and the at-risk list (overdue, blocked over 3 days, dependency conflicts, milestones behind pace with the forecast as a range of days, or 'not enough history'), and while an iteration is active its burn-down as iterationBurndown (remaining tasks and estimate at the end of each day against an ideal line, from the status history; null after today), whatever the range. Each chart carries a one-sentence summary. Query: range=30d (default), 90d or milestone:<milestoneId>, which also narrows every section to that milestone's tasks. Days before a task existed are left out rather than drawn as zeros. splitBy=type (N2.7b) adds byType to throughput and cycleTime, as the Overview's Split by type draws them: one entry per series, each { series: { key (a type id, \"none\" for tasks with no type, or \"other\"), name, icon, color (null for No type and Other), typeIds }, then weeks and total (throughput) or buckets and sampleSize (cycle time), and summary (\"Bug: …\") }. The series are the types that finished something in range, in the project's order, then No type; past six, the six that finished most keep their own and the rest share Other, last. The series' weeks and buckets sum exactly to the unsplit chart. A project with no task types gets empty lists. Any other splitBy is refused.",
+      "The project dashboard, exactly as the Overview's Insights show it: key numbers (open, done in range, overdue, due in 7 days, median and 85th-percentile cycle time, median lead time), a burn-up per milestone (scope and done per day, in tasks, and in estimates when every task has one), cumulative flow (tasks per status per day), weekly throughput, cycle-time buckets, workload per assignee and the at-risk list (overdue, blocked over 3 days, dependency conflicts, milestones behind pace with the forecast as a range of days, or 'not enough history'), and while an iteration is active its burn-down as iterationBurndown (remaining tasks and estimate at the end of each day against an ideal line, from the status history; null after today), whatever the range. Each chart carries a one-sentence summary. Query: range=30d (default), 90d or milestone:<milestoneId>, which also narrows every section to that milestone's tasks. Days before a task existed are left out rather than drawn as zeros. splitBy=type adds byType to throughput and cycleTime, as the Overview's Split by type draws them: one entry per series, each { series: { key (a type id, \"none\" for tasks with no type, or \"other\"), name, icon, color (null for No type and Other), typeIds }, then weeks and total (throughput) or buckets and sampleSize (cycle time), and summary (\"Bug: …\") }. The series are the types that finished something in range, in the project's order, then No type; past six, the six that finished most keep their own and the rest share Other, last. The series' weeks and buckets sum exactly to the unsplit chart. A project with no task types gets empty lists. Any other splitBy is refused.",
     response:
       '{ ok: true, value: { projectId, range, rangeLabel, from, to, generatedAt, estimateUnit, keyNumbers, burnUp: [...], cumulativeFlow: { points, summary }, throughput: { weeks, summary, byType? }, cycleTime: { buckets, sampleSize, summary, byType? }, workload: { rows, summary }, atRisk: { overdue, blocked, conflicts, lateMilestones, unforecastMilestones, summary } } }'
   },
@@ -2631,7 +2660,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/conventions',
     description:
-      'Read the project\'s conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as NEXUS_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none. lessons lists the project\'s lessons from earlier reviews (N9.6a), oldest first: agents read the ones that are on (enabled) after the conventions, under "Lessons from earlier reviews", each with the date it was added (addedAt, ms). source is the send-back it came from, or null.',
+      'Read the project\'s conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as NEXUS_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none. lessons lists the project\'s lessons from earlier reviews, oldest first: agents read the ones that are on (enabled) after the conventions, under "Lessons from earlier reviews", each with the date it was added (addedAt, ms). source is the send-back it came from, or null.',
     response:
       '{ ok: true, value: { agentConventions: string, lessons: [{ id, text, enabled, addedAt, source: { sessionId, taskTitle } | null }] } }'
   },
@@ -2720,7 +2749,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/critical-path',
     description:
-      "Show critical path, as the Timeline does: the chain of open tasks that sets the project's end (the latest due date among open tasks), and how many calendar days every other open dated task can slip. ?milestoneId= measures against that milestone's targetDate (or its latest task's due date when it has none), counting its tasks and everything they wait on. Worked out from the dates as set and the waits-on links (finish to start: a task may start on the day what it waits on is due). A task's span is startDate to targetDate; a targetDate or a startDate alone is one day. Done tasks are left out; open tasks with no dates are listed in undatedTaskIds and not counted. slackDays is negative when a task is already late against the end; critical is slackDays <= 0. chains lists the critical tasks first to last, at most 10 (moreChains is true when more tie). An unknown milestoneId answers 404.",
+      "Show critical path, as the Timeline does: the chain of open tasks that sets the project's end (the latest due date among open tasks), and how many calendar days every other open dated task can slip. ?milestoneId= measures against that milestone's targetDate (or its latest task's due date when it has none), counting its tasks and everything they wait on. Worked out from the dates as set and the waits-on links, each by its type and lagDays (finish to start: a task may start on the day what it waits on is due plus the lag; start to start: on its first day plus the lag; finish to finish: be due on its due date plus the lag). A task's span is startDate to targetDate; a targetDate or a startDate alone is one day. Done tasks are left out; open tasks with no dates are listed in undatedTaskIds and not counted. slackDays is negative when a task is already late against the end; critical is slackDays <= 0. chains lists the critical tasks first to last, at most 10 (moreChains is true when more tie). An unknown milestoneId answers 404.",
     request: 'Optional query ?milestoneId=',
     response:
       "{ ok: true, value: { milestoneId: string | null, end: YYYY-MM-DD | null, endFrom: 'milestone' | 'tasks', chains: string[][], moreChains: boolean, tasks: Array<{ taskId, start, end, latestEnd, slackDays, critical }>, undatedTaskIds: string[] } }"
@@ -3388,7 +3417,7 @@ export class AutomationHttpServer {
       if (
         resource === 'time-blocks' &&
         req.method === 'POST' &&
-        ((id === 'fill' && !action) || (id && action === 'move-to-free'))
+        ((id === 'fill' && !action) || (id && action === 'move-to-free' && parts.length === 5))
       ) {
         return this.handleBlockMoves(req, res, project, id!, action, body)
       }
@@ -3412,7 +3441,7 @@ export class AutomationHttpServer {
         if (!this.harness) throw new Error('Harness API unavailable')
         return respondJson(res, 200, { ok: true, value: this.harness.getState(project).taskQueue })
       }
-      if (this.harness && resource === 'tasks') {
+      if (this.harness && resource === 'tasks' && parts.length <= 5) {
         let value: unknown
         if (req.method === 'POST' && !id && !action) {
           if (!this.planning) throw new Error('Planning API unavailable')
@@ -3539,7 +3568,7 @@ export class AutomationHttpServer {
           }
         })
       }
-      if (resource === 'sessions' && id && action === 'guidance') {
+      if (resource === 'sessions' && id && action === 'guidance' && parts.length === 5) {
         return await this.handleGuidance(req, res, project, id, body)
       }
       if (resource === 'sessions') {
@@ -3591,7 +3620,7 @@ export class AutomationHttpServer {
           res.end(picture.bytes)
           return
         }
-        if (req.method === 'GET' && id && action === 'transcript') {
+        if (req.method === 'GET' && id && action === 'transcript' && parts.length === 5) {
           if (!this.getSessionTranscript) throw new Error('Session transcripts unavailable')
           return respondJson(res, 200, {
             ok: true,
@@ -3611,7 +3640,7 @@ export class AutomationHttpServer {
           this.onHarnessStateChange?.(project)
           return respondJson(res, 200, { ok: true, value: task })
         }
-        if (req.method === 'POST' && id && action === 'stop') {
+        if (req.method === 'POST' && id && action === 'stop' && parts.length === 5) {
           if (!this.stopEmbeddedSession) throw new Error('Embedded runner unavailable')
           const note = typeof body?.note === 'string' ? body.note.trim() : ''
           await this.stopEmbeddedSession(project, id, note || undefined)
@@ -3628,6 +3657,7 @@ export class AutomationHttpServer {
         if (
           req.method === 'POST' &&
           id &&
+          parts.length === 5 &&
           (action === 'apply' || action === 'discard' || action === 'send-back')
         ) {
           // Mirrors the desktop review actions, including keeping a linked
@@ -3697,7 +3727,7 @@ export class AutomationHttpServer {
               : all
           return respondJson(res, 200, { ok: true, value })
         }
-        if (req.method === 'POST' && id && action === 'answer') {
+        if (req.method === 'POST' && id && action === 'answer' && parts.length === 5) {
           if (!this.answerQuestion) throw new Error('Embedded runner unavailable')
           const answer = typeof body?.answer === 'string' ? body.answer.trim() : ''
           if (!answer) throw new Refusal('answer is required')
@@ -3823,7 +3853,7 @@ export class AutomationHttpServer {
       }
       if (resource === 'milestones' && id && (action === 'repeat' || action === 'next-round'))
         return this.handleRounds(req, res, project, parts, body)
-      if (req.method === 'GET' && resource === 'goals')
+      if (req.method === 'GET' && resource === 'goals' && !id)
         return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
       if (
         req.method === 'GET' &&
@@ -3836,7 +3866,7 @@ export class AutomationHttpServer {
           ok: true,
           value: this.releaseNotes(project, resource, id, req)
         })
-      if (req.method === 'GET' && resource === 'milestones')
+      if (req.method === 'GET' && resource === 'milestones' && !id)
         return respondJson(res, 200, {
           ok: true,
           value: this.withLinkedFrom(
@@ -3951,7 +3981,7 @@ export class AutomationHttpServer {
           value: { ...found, status: projectWorkItemStatus(found, harness) }
         })
       }
-      if (req.method === 'GET' && resource === 'work-items') {
+      if (req.method === 'GET' && resource === 'work-items' && !id) {
         const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
         const scope = params.get('scope')
         const items = this.withLinkedFrom(
@@ -4023,7 +4053,7 @@ export class AutomationHttpServer {
           value: criticalPath(this.projectedWorkItems(project, 'live'), milestone ?? null)
         })
       }
-      if (req.method === 'GET' && resource === 'blockers')
+      if (req.method === 'GET' && resource === 'blockers' && !id)
         return respondJson(res, 200, {
           ok: true,
           value: this.planning.listOpenBlockers(project.id)
@@ -4039,11 +4069,17 @@ export class AutomationHttpServer {
         } else {
           value = createWorkItemBatch(this.planning, project.id, rows, AUTOMATION_ACTOR)
         }
-      } else if (req.method === 'POST' && resource === 'goals' && id && action === 'split')
+      } else if (
+        req.method === 'POST' &&
+        resource === 'goals' &&
+        id &&
+        action === 'split' &&
+        parts.length === 5
+      )
         value = splitGoal(this.planning, project.id, id, body, AUTOMATION_ACTOR)
       else if (req.method === 'POST' && resource === 'goals' && !id)
         value = this.planning.createGoal(project.id, body as unknown as CreatePlanningGoalInput)
-      else if (req.method === 'PATCH' && resource === 'goals' && id) {
+      else if (req.method === 'PATCH' && resource === 'goals' && id && !action) {
         const current = this.planning.getGoal(id)
         if (current.projectId !== project.id)
           throw new Refusal('Planning goal belongs to another project')
@@ -4053,7 +4089,7 @@ export class AutomationHttpServer {
           project.id,
           body as unknown as CreatePlanningMilestoneInput
         )
-      else if (req.method === 'PATCH' && resource === 'milestones' && id) {
+      else if (req.method === 'PATCH' && resource === 'milestones' && id && !action) {
         const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
         if (!current) throw new Refusal('Planning milestone not found')
         value = this.planning.updateMilestone(id, body as UpdatePlanningMilestoneInput)
@@ -4105,7 +4141,7 @@ export class AutomationHttpServer {
           AUTOMATION_ACTOR
         )
         if (this.library) this.library.notify(toProject)
-      } else if (req.method === 'PATCH' && resource === 'work-items' && id) {
+      } else if (req.method === 'PATCH' && resource === 'work-items' && id && !action) {
         const current = this.planning.getWorkItem(id)
         if (current.projectId !== project.id)
           throw new Refusal('Planning work item belongs to another project')
@@ -4148,6 +4184,7 @@ export class AutomationHttpServer {
         req.method === 'POST' &&
         resource === 'work-items' &&
         id &&
+        parts.length === 5 &&
         (action === 'archive' ||
           action === 'unarchive' ||
           action === 'restore' ||
@@ -4320,19 +4357,24 @@ export class AutomationHttpServer {
       } else if (resource === 'iterations' && parts.length <= 5) {
         // Iterations (R6.1): the same rules as the app, through planning.iterations.
         const iterations = this.planning.iterations
-        if (id) iterations.requireInProject(id, project.id)
+        // This project's iteration, checked once the route is known to be one.
+        const own = (iterationId: string): string => {
+          iterations.requireInProject(iterationId, project.id)
+          return iterationId
+        }
         if (req.method === 'POST' && !id)
           value = iterations.create(project.id, body as unknown as CreatePlanningIterationInput)
         else if (req.method === 'PATCH' && id && !action)
-          value = iterations.update(id, body as UpdatePlanningIterationInput)
-        else if (req.method === 'POST' && id && action === 'start') value = iterations.start(id)
+          value = iterations.update(own(id), body as UpdatePlanningIterationInput)
+        else if (req.method === 'POST' && id && action === 'start')
+          value = iterations.start(own(id))
         else if (req.method === 'POST' && id && action === 'finish')
           value = iterations.finish(
-            id,
+            own(id),
             body.carryOver as PlanningIterationCarryOver,
             AUTOMATION_ACTOR
           )
-        else if (req.method === 'DELETE' && id && !action) value = iterations.delete(id)
+        else if (req.method === 'DELETE' && id && !action) value = iterations.delete(own(id))
         else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (req.method === 'POST' && resource === 'fields' && !id) {
         value = this.planning.createField(project.id, body as unknown as CreatePlanningFieldInput)
@@ -4378,7 +4420,13 @@ export class AutomationHttpServer {
           'agent',
           resolutionOptions
         )
-      } else if (req.method === 'POST' && resource === 'blockers' && id && action === 'resolve') {
+      } else if (
+        req.method === 'POST' &&
+        resource === 'blockers' &&
+        id &&
+        action === 'resolve' &&
+        parts.length === 5
+      ) {
         value = this.planning.resolveBlocker(
           id,
           body.choice as string,
@@ -4558,7 +4606,7 @@ export class AutomationHttpServer {
         body.overrides ?? {}
       )
     }
-    if (action) return undefined
+    if (action || (method !== 'PATCH' && method !== 'DELETE')) return undefined
     const current = templates.requireUsableIn(id, project.id)
     if (method === 'PATCH') {
       const projectId = body.scope !== undefined ? scopeOf(body.scope) : current.projectId
@@ -5476,7 +5524,7 @@ export class AutomationHttpServer {
       templates.deleteTemplate(id)
       return done({ id, deleted: true }, 'delete template')
     }
-    if (req.method === 'POST' && id && action === 'create-project') {
+    if (req.method === 'POST' && id && action === 'create-project' && parts.length === 5) {
       const result = await templates.createProjectFromTemplate(id, {
         name: typeof body.name === 'string' ? body.name : undefined,
         color: typeof body.color === 'string' ? body.color : undefined

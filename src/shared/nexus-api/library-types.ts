@@ -26,8 +26,20 @@ export const MEETING_NOTES_AI_ACCESS: LibraryAiAccess = 'when-selected'
 /** A picture from Snip to task: When selected, attached to its task through the usual gate. */
 export const SNIP_AI_ACCESS: LibraryAiAccess = 'when-selected'
 
-/** Text budget for the full sections of one AI request's library context. */
-export const LIBRARY_CONTEXT_BUDGET_CHARS = 100_000
+/**
+ * Text budget for the full sections of one Nexus AI chat message's library
+ * context: it goes with every message, so it stays small. The project's
+ * primary brief is always sent whole, first, even when it alone is longer;
+ * the other items fill what is left.
+ */
+export const LIBRARY_CONTEXT_BUDGET_CHARS = 20_000
+/**
+ * The same budget for a planning action (plans, task splits and the other
+ * drafts made from the Library), which runs once and needs the guides whole.
+ */
+export const LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS = 100_000
+/** Which budget a library context is made for. */
+export type LibraryContextUse = 'chat' | 'planning'
 /** Images from 'always' items included in one request. */
 export const LIBRARY_MAX_ALWAYS_IMAGES = 4
 /** Images of any access level included in one request. */

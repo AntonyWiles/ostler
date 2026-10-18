@@ -731,7 +731,7 @@ describe('saved templates', () => {
     expect(service.listTemplates().find((entry) => entry.id === saved.id)?.name).toBe('Parties')
   })
 
-  it('refuses to export or save as a template a project too large to import again', async () => {
+  it('refuses to export, as a file or a package, or save as a template a project too large to import again', async () => {
     const { project } = await service.createProjectFromPackage(PARTY, {}, TODAY)
     for (let index = 0; index < 130; index += 1)
       planning.createWorkItem(
@@ -742,6 +742,10 @@ describe('saved templates', () => {
     const target = path.join(tempDir, 'big.nexus-project')
     expect(() => service.exportProjectFile(project.id, target)).toThrow(/1 MB/)
     expect(fs.existsSync(target)).toBe(false)
+    // The package the automation API's export returns is checked the same way.
+    expect(() =>
+      service.exportProjectAsPackage(project.id, { kind: 'export', relativeDates: false })
+    ).toThrow(/1 MB/)
     expect(() => service.saveProjectAsTemplate(project.id, { name: 'Big' })).toThrow(/1 MB/)
     expect(fs.existsSync(path.join(tempDir, 'templates'))).toBe(false)
   })

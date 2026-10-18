@@ -1068,8 +1068,13 @@ const api: NexusAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_WORK_ITEM_ATTACHMENTS, projectId, workItemId),
   listItemAttachments: (projectId, itemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_ITEM_ATTACHMENTS, projectId, itemId),
-  getLibraryAiContextSummary: (projectId, selectedItemIds) =>
-    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY, projectId, selectedItemIds),
+  getLibraryAiContextSummary: (projectId, selectedItemIds, use) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY,
+      projectId,
+      selectedItemIds,
+      use
+    ),
 
   // --- Subscriptions ---
   onWatchEvent: (callback) => subscribe<WatchEvent>(IPC_CHANNELS.ON_WATCH_EVENT, callback),

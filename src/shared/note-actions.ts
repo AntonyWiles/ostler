@@ -1,4 +1,4 @@
-import { LIBRARY_CONTEXT_BUDGET_CHARS } from './nexus-api/library-types'
+import { LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS } from './nexus-api/library-types'
 import type { TasksFromTextDraft, TextTaskApproval, TextTaskSuggestion } from './tasks-from-text'
 
 /**
@@ -10,10 +10,10 @@ import type { TasksFromTextDraft, TextTaskApproval, TextTaskSuggestion } from '.
  */
 
 /**
- * The longest note sent: the most the Library sends Nexus AI at once. A
- * longer note is refused with a message, never cut.
+ * The longest note sent: the most the Library sends a planning action at
+ * once. A longer note is refused with a message, never cut.
  */
-export const NOTE_ACTIONS_MAX_CHARS = LIBRARY_CONTEXT_BUDGET_CHARS
+export const NOTE_ACTIONS_MAX_CHARS = LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS
 /** At most this many proposed decisions. */
 export const NOTE_ACTIONS_MAX_DECISIONS = 8
 

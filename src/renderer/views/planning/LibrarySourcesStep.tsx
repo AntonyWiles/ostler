@@ -46,9 +46,11 @@ export function LibrarySourcesStep({
   const selectedKey = selectedIds.join(',')
   useEffect(() => {
     let active = true
-    void window.nexusAPI.getLibraryAiContextSummary(projectId, selectedIds).then((result) => {
-      if (active && result.ok) setSummary(result.value)
-    })
+    void window.nexusAPI
+      .getLibraryAiContextSummary(projectId, selectedIds, 'planning')
+      .then((result) => {
+        if (active && result.ok) setSummary(result.value)
+      })
     return () => {
       active = false
     }

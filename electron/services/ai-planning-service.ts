@@ -54,6 +54,7 @@ import {
   NEXUS_AI_COMMENT_SUMMARY_SYSTEM_PROMPT,
   NEXUS_AI_RELEASE_NOTES_SYSTEM_PROMPT,
   buildReleaseNotesUserPrompt,
+  LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS,
   PROMPT_VERSIONS,
   visionEnabled
 } from '@shared/nexus-api'
@@ -296,7 +297,12 @@ export class AIPlanningService {
   }> {
     const config = this.getConfig()
     const library = this.getLibrary()
-    const context = library?.buildLibraryAiContext(projectId, { selectedItemIds }) ?? null
+    // A planning action runs once and needs the guides whole: the larger budget.
+    const context =
+      library?.buildLibraryAiContext(projectId, {
+        selectedItemIds,
+        budgetChars: LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS
+      }) ?? null
     let content: string | AIContentPart[] = prompt
     let sources: AIDraftSource[] = []
     if (library && context && libraryContextHasContent(context)) {
