@@ -15,7 +15,7 @@ import {
   readAcceptFields,
   undoTriageMove
 } from '../services/triage-service'
-import { projectIpcHandlers } from './handle-ipc'
+import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { triageSuggestionInput } from './triage-suggest-input'
 
 export interface TriageHandlerDependencies {
@@ -99,6 +99,7 @@ export function registerTriageHandlers({
     }
     return { items, pictures }
   })
+  handleIpc(IPC_CHANNELS.GET_TRIAGE_WAITING, () => planningService.listProjectsWithTriage())
   // Suggest (N4.3b): the gate comes first; the task, its labels and the
   // search candidates are read after it. Nothing is saved.
   projectIpc(IPC_CHANNELS.SUGGEST_AI_TRIAGE, (project, workItemId: unknown) => {

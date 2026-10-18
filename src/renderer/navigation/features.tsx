@@ -23,6 +23,11 @@ export interface Features {
   aiProfile?: 'software' | 'general'
   /** False until the config has been read: nothing is hidden for good before then. */
   loaded: boolean
+  /**
+   * The projects with a task waiting in To triage (`getTriageWaiting`), kept
+   * up to date as tasks change. Absent until read: To triage is offered.
+   */
+  triageWaiting?: ReadonlySet<string>
 }
 
 const NOT_LOADED: Features = { agents: false, ai: false, loaded: false }
@@ -33,27 +38,51 @@ export function featuresFromConfig(config: Pick<RendererConfig, 'harness' | 'ai'
 
 const FeaturesContext = createContext<Features>(NOT_LOADED)
 
-/** Reads the config once, and again whenever main says a setting changed. */
+/**
+ * Reads the config once, and again whenever main says a setting changed; and
+ * which projects have a task waiting in To triage, again whenever tasks change.
+ */
 export function FeaturesProvider({ children }: { children: ReactNode }) {
   const [features, setFeatures] = useState<Features>(NOT_LOADED)
+  const [triageWaiting, setTriageWaiting] = useState<ReadonlySet<string> | undefined>(undefined)
 
   useEffect(() => {
     let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
     const load = async () => {
       const result = await window.nexusAPI.getConfig()
       if (!cancelled && result.ok) setFeatures(featuresFromConfig(result.value))
     }
+    const loadTriage = async () => {
+      try {
+        const result = await window.nexusAPI.getTriageWaiting()
+        if (!cancelled && result.ok) setTriageWaiting(new Set(result.value))
+      } catch {
+        // Not known: To triage stays offered.
+      }
+    }
     void load()
+    void loadTriage()
     const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
       if (update.field === 'config') void load()
+      if (update.field === 'planning') {
+        // A burst of task changes reads once.
+        if (timer) clearTimeout(timer)
+        timer = setTimeout(() => void loadTriage(), 150)
+      }
     })
     return () => {
       cancelled = true
+      if (timer) clearTimeout(timer)
       unsubscribe()
     }
   }, [])
 
-  return <FeaturesContext.Provider value={features}>{children}</FeaturesContext.Provider>
+  const value = useMemo<Features>(
+    () => (triageWaiting ? { ...features, triageWaiting } : features),
+    [features, triageWaiting]
+  )
+  return <FeaturesContext.Provider value={value}>{children}</FeaturesContext.Provider>
 }
 
 /** Fixed switches, for a component rendered on its own (tests, the component gallery). */
@@ -61,7 +90,7 @@ export function StaticFeaturesProvider({
   value,
   children
 }: {
-  value: Pick<Features, 'agents' | 'ai'>
+  value: Pick<Features, 'agents' | 'ai' | 'triageWaiting'>
   children: ReactNode
 }) {
   return (
@@ -119,24 +148,47 @@ export function useFeatures(): Features {
  */
 export function viewContext(
   features: Features,
-  project?: Pick<RendererProject, 'path'> | null,
+  project?: ViewProject | null,
   levels?: Pick<InterfaceLevelState, 'level' | 'automation'>
 ): ViewContext {
+  const triage = project ? triageOffered(project, features.triageWaiting) : undefined
   return {
     hasFolder: project ? projectFolder(project) !== null : false,
     agents: features.agents,
     ai: features.ai,
-    ...(levels ? { level: levels.level, automation: levels.automation } : {})
+    ...(levels ? { level: levels.level, automation: levels.automation } : {}),
+    ...(triage === undefined ? {} : { triage })
   }
 }
 
+/** What `viewContext` reads of a project. Without `id`, To triage is offered. */
+export type ViewProject = Pick<RendererProject, 'path'> &
+  Partial<Pick<RendererProject, 'id' | 'triageCaptures'>>
+
+/**
+ * To triage is offered only when it can hold something: the project's
+ * Triage new captures is on, or a task waits in it. Undefined (offered)
+ * while that is not known.
+ */
+export function triageOffered(
+  project: ViewProject,
+  waiting: ReadonlySet<string> | undefined
+): boolean | undefined {
+  if (project.triageCaptures === true) return true
+  if (project.id === undefined || waiting === undefined) return undefined
+  return waiting.has(project.id)
+}
+
 /** `viewContext` for a project, memoised. */
-export function useViewContext(project?: Pick<RendererProject, 'path'> | null): ViewContext {
+export function useViewContext(project?: ViewProject | null): ViewContext {
   const features = useFeatures()
   const { level, automation } = useInterfaceLevel()
   const path = project?.path ?? null
+  const id = project?.id
+  const triageCaptures = project?.triageCaptures
   return useMemo(
-    () => viewContext(features, project ? { path } : null, { level, automation }),
-    [features, project ? 1 : 0, path, level, automation]
+    () =>
+      viewContext(features, project ? { path, id, triageCaptures } : null, { level, automation }),
+    [features, project ? 1 : 0, path, id, triageCaptures, level, automation]
   )
 }

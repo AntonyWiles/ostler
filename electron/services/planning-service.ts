@@ -1166,6 +1166,21 @@ export class PlanningService {
     return scope === 'triage' ? items.sort((a, b) => a.createdAt - b.createdAt) : items
   }
 
+  /**
+   * The registered projects with at least one live task waiting in To triage,
+   * in one query: where To triage is offered even with the setting off.
+   */
+  listProjectsWithTriage(): string[] {
+    const known = new Set(this.getProjectIds())
+    const rows = this.db
+      .prepare(
+        'SELECT DISTINCT project_id FROM planning_work_items ' +
+          'WHERE in_triage = 1 AND archived_at IS NULL AND deleted_at IS NULL'
+      )
+      .all() as { project_id: string }[]
+    return rows.map((row) => row.project_id).filter((id) => known.has(id))
+  }
+
   /** Live and archived items: everything that still counts as the project's history. */
   private listKeptWorkItems(projectId: string): PlanningWorkItem[] {
     return this.selectWorkItems(projectId, 'deleted_at IS NULL')
@@ -1978,9 +1993,12 @@ export class PlanningService {
 
   /**
    * Move to project (N4.3a): makes a task in To triage again in another
-   * project's To triage (title, description, checklist, priority, due date,
-   * assignee; labels by name where that project has them) and puts the
-   * original in the recycle bin, in one transaction.
+   * project (title, description, checklist, priority, due date, assignee;
+   * labels by name where that project has them) and puts the original in the
+   * recycle bin, in one transaction. The new task follows that project's
+   * Triage new captures setting: it waits in its To triage when the setting
+   * is on, and is an ordinary Backlog task there when it is off. The app
+   * and the automation API both move through here.
    */
   moveTriagedWorkItem(
     workItemId: string,
@@ -2010,7 +2028,7 @@ export class PlanningService {
         actor,
         'human',
         null,
-        { triage: source.capturedBy ?? 'quick-add' }
+        this.triageOn(toProjectId) ? { triage: source.capturedBy ?? 'quick-add' } : {}
       )
       this.moveWorkItemToBin(source.id, actor)
       return created

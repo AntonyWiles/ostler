@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import type { RendererConfig } from '@shared/nexus-api'
+import { act, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { ProjectStateUpdate, RendererConfig } from '@shared/nexus-api'
 import {
   canPlanAndSplit,
   FeaturesProvider,
   featuresFromConfig,
   ProjectFeaturesProvider,
   StaticFeaturesProvider,
-  useFeatures
+  triageOffered,
+  useFeatures,
+  viewContext,
+  type Features
 } from '@renderer/navigation/features'
 import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
 
@@ -99,5 +102,64 @@ describe('ProjectFeaturesProvider', () => {
   it('keeps Plan and split away while agents are off', async () => {
     renderProject('software', false)
     expect(await screen.findByText(/profile=software plan=false/)).toBeInTheDocument()
+  })
+})
+
+describe('where To triage is offered', () => {
+  const loaded: Features = { agents: false, ai: false, loaded: true }
+  const off = { id: 'p1', path: null, triageCaptures: false }
+
+  it('offers it while the setting is on or a task waits, and not otherwise', () => {
+    const waiting = new Set(['p2'])
+    expect(triageOffered({ ...off, triageCaptures: true }, waiting)).toBe(true)
+    expect(triageOffered({ ...off, id: 'p2' }, waiting)).toBe(true)
+    expect(triageOffered(off, waiting)).toBe(false)
+    // Not known yet: offered, so nothing is hidden by mistake.
+    expect(triageOffered(off, undefined)).toBeUndefined()
+    expect(triageOffered({ path: null }, waiting)).toBeUndefined()
+
+    expect(viewContext({ ...loaded, triageWaiting: waiting }, off).triage).toBe(false)
+    expect(viewContext({ ...loaded, triageWaiting: waiting }, { ...off, id: 'p2' }).triage).toBe(
+      true
+    )
+    expect(viewContext({ ...loaded, triageWaiting: waiting }, null).triage).toBeUndefined()
+  })
+
+  it('reads the projects with tasks waiting, and again when tasks change', async () => {
+    vi.useFakeTimers()
+    try {
+      let waiting = ['p1']
+      let listener: ((update: ProjectStateUpdate) => void) | null = null
+      installNexusApi({
+        getConfig: async () => ({ ok: true, value: config(false, false) }),
+        getTriageWaiting: async () => ({ ok: true, value: waiting }),
+        onProjectStateChange: (callback) => {
+          listener = callback
+          return () => {}
+        }
+      })
+      function WaitingProbe() {
+        const { triageWaiting } = useFeatures()
+        return <p>{`waiting=${triageWaiting ? [...triageWaiting].join(',') : 'unknown'}`}</p>
+      }
+      render(
+        <FeaturesProvider>
+          <WaitingProbe />
+        </FeaturesProvider>
+      )
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync()
+      })
+      expect(screen.getByText('waiting=p1')).toBeInTheDocument()
+
+      waiting = []
+      await act(async () => {
+        listener?.({ projectId: 'p1', field: 'planning' } as ProjectStateUpdate)
+        await vi.advanceTimersByTimeAsync(200)
+      })
+      expect(screen.getByText('waiting=')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
