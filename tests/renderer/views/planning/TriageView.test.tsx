@@ -20,6 +20,8 @@ const ITEMS = () => [
   makeWorkItem('b', { title: 'Snipped bug', inTriage: true, capturedBy: 'snip' })
 ]
 
+const loadPlanning = vi.fn(async () => undefined)
+
 function renderTriage(api: Partial<NexusAPI> = {}, items = ITEMS()) {
   installNexusApi({
     getTriage: async () => ({ ok: true, value: { items, pictures: {} } }),
@@ -29,7 +31,7 @@ function renderTriage(api: Partial<NexusAPI> = {}, items = ITEMS()) {
     <ToastProvider>
       <ConfirmProvider>
         <StaticPeopleProvider people={[]}>
-          <TriageView ws={{ projectId: 'p1', workItems: [], milestones: [] }} />
+          <TriageView ws={{ projectId: 'p1', workItems: [], milestones: [], loadPlanning }} />
         </StaticPeopleProvider>
       </ConfirmProvider>
     </ToastProvider>
@@ -42,6 +44,7 @@ const row = (title: string) =>
 describe('To triage (N4.3a)', () => {
   beforeEach(() => {
     __resetDismissableStackForTests()
+    loadPlanning.mockClear()
   })
   afterEach(() => {
     vi.restoreAllMocks()
@@ -125,6 +128,65 @@ describe('To triage (N4.3a)', () => {
         reason: 'Fixed it myself'
       })
     )
+  })
+
+  it('keeps focus in the list after a decision: on the row that took the decided one’s place', async () => {
+    const all = ITEMS()
+    let waiting = all
+    const acceptTriagedWorkItem = vi.fn(async () => {
+      waiting = all.filter((item) => item.id !== 'a')
+      return { ok: true as const, value: makeWorkItem('a', { inTriage: false }) }
+    })
+    renderTriage({
+      getTriage: async () => ({ ok: true, value: { items: waiting, pictures: {} } }),
+      acceptTriagedWorkItem
+    })
+    await screen.findByText('Call the plumber')
+    const first = row('Call the plumber')
+    first.focus()
+    fireEvent.keyDown(first, { key: 'a' })
+    await waitFor(() => expect(screen.queryByText('Call the plumber')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(row('Snipped bug')))
+    // The Board and the List read the project's tasks again, the accepted one among them.
+    expect(loadPlanning).toHaveBeenCalled()
+  })
+
+  it('shows the task again once its decision is undone, though the planned tasks never changed', async () => {
+    const all = ITEMS()
+    let waiting = all
+    const closePlanningWorkItemAsWontDo = vi.fn(async () => {
+      waiting = all.filter((item) => item.id !== 'a')
+      return {
+        ok: true as const,
+        value: { workItem: makeWorkItem('a'), closedIds: ['a'], cancelledTask: false }
+      }
+    })
+    const unarchivePlanningWorkItem = vi.fn(async () => ({
+      ok: true as const,
+      value: makeWorkItem('a')
+    }))
+    const updatePlanningWorkItem = vi.fn(async () => {
+      waiting = all
+      return { ok: true as const, value: makeWorkItem('a', { inTriage: true }) }
+    })
+    renderTriage({
+      getTriage: async () => ({ ok: true, value: { items: waiting, pictures: {} } }),
+      closePlanningWorkItemAsWontDo,
+      unarchivePlanningWorkItem,
+      updatePlanningWorkItem
+    })
+    await screen.findByText('Call the plumber')
+    fireEvent.keyDown(row('Call the plumber'), { key: 'w' })
+    const dialog = await screen.findByRole('dialog', { name: /Close “Call the plumber”/ })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close as won’t do' }))
+    await waitFor(() => expect(screen.queryByText('Call the plumber')).toBeNull())
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', { inTriage: true })
+    )
+    expect(await screen.findByText('Call the plumber')).toBeTruthy()
+    expect(screen.getByText('2 tasks to triage')).toBeTruthy()
   })
 
   it('does not decide while typing in a row’s field', async () => {

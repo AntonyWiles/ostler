@@ -23,15 +23,27 @@ export function TriageDialogs({
   projectId,
   workItems,
   onClose,
-  onDone
+  onDone,
+  onUndone
 }: {
   dialog: TriageDialog | null
   projectId: string
   workItems: PlanningWorkItem[]
   onClose: () => void
   onDone: (index: number) => void
+  /**
+   * After an Undo has brought the task back: To triage reads its list again.
+   * Undoing Won't do or Move to project leaves the planned tasks as they
+   * were, so nothing else would tell it to.
+   */
+  onUndone?: () => void
 }) {
-  const { toast, toastUndo } = useToast()
+  const { toast, toastUndo: showUndo } = useToast()
+  const toastUndo = (title: string, undo: () => void | Promise<unknown>) =>
+    showUndo(title, async () => {
+      await undo()
+      onUndone?.()
+    })
   const projects = useProjectList()
   const [reason, setReason] = useState('')
   const [choice, setChoice] = useState('')

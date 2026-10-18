@@ -22,6 +22,7 @@ import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
 import { ProjectMark } from '../../components/ProjectMark'
 import { useNexus } from '../../context/NexusContext'
 import {
+  allDismissed,
   clearProgress,
   readProgress,
   reviewCounts,
@@ -73,7 +74,7 @@ export function WeeklyReviewView() {
   const [finishing, setFinishing] = useState(false)
   const review = feed.value
   const step = WEEKLY_REVIEW_STEPS[progress.step]
-  const dismissed = new Set(progress.dismissed)
+  const dismissed = allDismissed(progress)
 
   const setProgress = (change: (current: ReviewProgress) => ReviewProgress) =>
     setProgressState((current) => {
@@ -139,11 +140,19 @@ export function WeeklyReviewView() {
 
   /** Still on and Keep: leaves it off this review only. */
   const leaveOff = (task: HomeTask, words: string) => {
-    setProgress((current) => ({ ...current, dismissed: [...current.dismissed, task.id] }))
+    // The step it was left off in: not a change there, wherever else it changed.
+    const at = step
+    setProgress((current) => ({
+      ...current,
+      dismissed: { ...current.dismissed, [at]: [...(current.dismissed[at] ?? []), task.id] }
+    }))
     toastUndo(words, () =>
       setProgress((current) => ({
         ...current,
-        dismissed: current.dismissed.filter((id) => id !== task.id)
+        dismissed: {
+          ...current.dismissed,
+          [at]: (current.dismissed[at] ?? []).filter((id) => id !== task.id)
+        }
       }))
     )
   }

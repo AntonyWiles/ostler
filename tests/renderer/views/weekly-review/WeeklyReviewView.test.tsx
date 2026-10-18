@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WeeklyReview, WeeklyReviewTask } from '@shared/nexus-api'
@@ -126,6 +126,57 @@ describe('WeeklyReviewView (N1.5)', () => {
     })
     // Finishing forgets where the person was.
     expect(window.localStorage.getItem(REVIEW_PROGRESS_KEY)).toBeNull()
+  })
+
+  it('counts a task changed in one step and kept in a later one as changed where it changed', async () => {
+    const { api, view } = setup()
+    // Moved to Someday, "Old idea" leaves the stale step and shows in Someday, as it does in main.
+    api.updatePlanningWorkItem.mockImplementation(async () => ({
+      ok: true as const,
+      value: {} as never
+    }))
+    api.getWeeklyReview.mockImplementation(async () => ({
+      ok: true as const,
+      value:
+        api.updatePlanningWorkItem.mock.calls.length > 0
+          ? review({ stale: [], someday: [task('c', 'Learn the banjo'), task('b', 'Old idea')] })
+          : review()
+    }))
+    window.localStorage.setItem(REVIEW_PROGRESS_KEY, JSON.stringify({ step: 3, skipped: [] }))
+    view()
+    expect(await heading(/^Nothing changed in 14 days \(1\)$/)).toBeTruthy()
+    click(/^Someday$/)
+    expect(await heading(/^Nothing changed in 14 days \(0\)$/)).toBeTruthy()
+
+    click(/^Next$/)
+    expect(await heading(/^Someday \(2\)$/)).toBeTruthy()
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Actions for Old idea' })).getByRole('button', {
+        name: 'Keep'
+      })
+    )
+    expect(await heading(/^Someday \(1\)$/)).toBeTruthy()
+
+    click(/^Next$/)
+    click(/^Next$/)
+    click(/^Finish review$/)
+    await waitFor(() => expect(api.finishWeeklyReview).toHaveBeenCalledTimes(1))
+    expect(api.finishWeeklyReview).toHaveBeenCalledWith({
+      stale: { shown: 1, changed: 1 },
+      someday: { shown: 2, changed: 0 },
+      upcoming: { shown: 0, changed: 0 },
+      milestones: { shown: 0, changed: 0 }
+    })
+  })
+
+  it('reads a review left half-way with its kept tasks stored before they were kept by step', async () => {
+    const { view } = setup()
+    window.localStorage.setItem(
+      REVIEW_PROGRESS_KEY,
+      JSON.stringify({ step: 4, skipped: [], dismissed: ['c'] })
+    )
+    view()
+    expect(await heading(/^Someday \(0\)$/)).toBeTruthy()
   })
 
   it('undoes an action from its toast', async () => {
