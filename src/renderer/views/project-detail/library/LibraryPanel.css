@@ -689,3 +689,22 @@
   flex-direction: column;
   gap: var(--space-300);
 }
+
+/* At 900 px the three columns left the list a sliver: the item's detail goes
+   under the rail and the list, at full width. Last in the file, so it wins
+   over the columns set above. */
+@container project-detail (max-width: 900px) {
+  .nexus-library {
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .nexus-library-detail {
+    grid-column: 1 / -1;
+    max-height: 45vh;
+  }
+
+  .nexus-library-editor {
+    grid-column: 2 / -1;
+  }
+}

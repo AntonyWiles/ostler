@@ -91,6 +91,17 @@
   font-size: var(--text-body-sm);
 }
 
+/* High contrast flattens the boxes' fills: every box keeps an edge. */
+@media (forced-colors: active) {
+  .matrix-box {
+    border-color: CanvasText;
+  }
+
+  .matrix-box.is-drop-target {
+    border-color: Highlight;
+  }
+}
+
 @media (max-width: 900px) {
   .matrix__grid {
     grid-template-columns: minmax(0, 1fr);

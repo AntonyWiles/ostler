@@ -230,3 +230,19 @@
 .ui-calendar__popover-list > li {
   height: var(--calendar-chip, calc(var(--space-500) + var(--space-100)));
 }
+
+/* Windows high contrast removes background images and box-shadows: a day
+   off keeps a dashed outline (as on the Timeline), and the focused day an
+   outline in place of its inset ring. */
+@media (forced-colors: active) {
+  .ui-calendar__day.is-day-off {
+    outline: var(--border-width) dashed CanvasText;
+    outline-offset: calc(-1 * var(--space-100));
+  }
+
+  .ui-calendar__day:focus-visible,
+  .ui-calendar--week .ui-calendar__day.is-today:focus-visible {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}

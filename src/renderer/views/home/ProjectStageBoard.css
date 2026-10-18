@@ -115,6 +115,11 @@
 }
 
 @media (forced-colors: active) {
+  /* The columns' fill is flattened: each keeps an edge. */
+  .project-stage-column {
+    border-color: CanvasText;
+  }
+
   .project-stage-column.is-drop-target {
     border-color: Highlight;
   }

@@ -191,6 +191,11 @@ describe('the Costs view (N6.3a)', () => {
     wrap(<CostsView {...viewProps} />)
     await screen.findByText('Hall deposit')
     fireEvent.click(screen.getByRole('button', { name: 'Add cost' }))
+    // The editing row's fields shrink to their columns at 900 px, and the
+    // table scrolls sideways inside its own box rather than the page.
+    const editing = screen.getByLabelText('Description').closest('tr')!
+    expect(editing.classList).toContain('costs-table__row--editing')
+    expect(editing.closest('table')!.parentElement!.classList).toContain('costs-table-scroll')
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Cake' } })
     fireEvent.change(screen.getByLabelText('Amount (GBP)'), { target: { value: '1,234.50' } })
     fireEvent.keyDown(screen.getByLabelText('Amount (GBP)'), { key: 'Enter' })

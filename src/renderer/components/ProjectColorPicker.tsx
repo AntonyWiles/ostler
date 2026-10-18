@@ -1,42 +1,27 @@
 import './NewProjectWizard.css'
 import { t } from '@shared/i18n'
+import { PROJECT_COLORS } from '@shared/project-colors'
 
-/** Names for the project palette, so a colour swatch has an accessible name. */
-const COLOR_NAMES: Record<string, string> = {
-  get '#3b82f6'() {
-    return t('projects:projectColorPicker.blue')
-  },
-  get '#8b5cf6'() {
-    return t('projects:projectColorPicker.violet')
-  },
-  get '#ec4899'() {
-    return t('projects:projectColorPicker.pink')
-  },
-  get '#f59e0b'() {
-    return t('projects:projectColorPicker.amber')
-  },
-  get '#10b981'() {
-    return t('projects:projectColorPicker.emerald')
-  },
-  get '#ef4444'() {
-    return t('projects:projectColorPicker.red')
-  },
-  get '#06b6d4'() {
-    return t('projects:projectColorPicker.cyan')
-  },
-  get '#f97316'() {
-    return t('projects:projectColorPicker.orange')
-  },
-  get '#84cc16'() {
-    return t('projects:projectColorPicker.lime')
-  },
-  get '#6366f1'() {
-    return t('projects:projectColorPicker.indigo')
-  }
-}
+/**
+ * Names for the project palette, in `PROJECT_COLORS` order, so a colour
+ * swatch has an accessible name. The colours themselves live only there.
+ */
+const PALETTE_NAMES: ReadonlyArray<() => string> = [
+  () => t('projects:projectColorPicker.blue'),
+  () => t('projects:projectColorPicker.violet'),
+  () => t('projects:projectColorPicker.pink'),
+  () => t('projects:projectColorPicker.amber'),
+  () => t('projects:projectColorPicker.emerald'),
+  () => t('projects:projectColorPicker.red'),
+  () => t('projects:projectColorPicker.cyan'),
+  () => t('projects:projectColorPicker.orange'),
+  () => t('projects:projectColorPicker.lime'),
+  () => t('projects:projectColorPicker.indigo')
+]
 
 export function projectColorName(color: string): string {
-  return COLOR_NAMES[color.toLowerCase()] ?? color
+  const name = PALETTE_NAMES[PROJECT_COLORS.indexOf(color.toLowerCase())]
+  return name ? name() : color
 }
 
 interface ProjectColorPickerProps {

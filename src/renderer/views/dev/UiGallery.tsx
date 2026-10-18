@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
 import { TASK_PRIORITIES, TASK_STATUSES } from '@shared/task-labels'
 import { isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
+import { PROJECT_COLORS } from '@shared/project-colors'
 import {
   Avatar,
   AvatarGroup,
@@ -758,7 +759,7 @@ const GALLERY_PEOPLE = [
     id: 'me',
     name: 'Ada Lovelace',
     initials: 'AL',
-    color: '#8b5cf6',
+    color: PROJECT_COLORS[1],
     isMe: true,
     archivedAt: null,
     weeklyCapacityHours: null,
@@ -770,7 +771,7 @@ const GALLERY_PEOPLE = [
     id: 'grace',
     name: 'Grace Hopper',
     initials: 'GH',
-    color: '#10b981',
+    color: PROJECT_COLORS[4],
     isMe: false,
     archivedAt: null,
     weeklyCapacityHours: null,

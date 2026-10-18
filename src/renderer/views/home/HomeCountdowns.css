@@ -14,7 +14,7 @@
   flex-direction: column;
   gap: var(--space-100);
   padding: var(--space-200) var(--space-300);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
 }
@@ -34,8 +34,8 @@
 }
 
 .nexus-home-countdown__open:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
   border-radius: var(--radius-md);
 }
 

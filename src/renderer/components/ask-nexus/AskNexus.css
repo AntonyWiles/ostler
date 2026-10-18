@@ -145,7 +145,7 @@
 
 .ask-nexus__conversation > .ask-nexus__answer + .ask-nexus__answer {
   padding-top: var(--space-300);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .ask-nexus__asked {

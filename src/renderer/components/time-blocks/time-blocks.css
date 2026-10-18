@@ -207,7 +207,9 @@
   color: var(--color-text-muted);
   font-size: var(--text-caption);
 }
+/* The chip has no border of its own (`border: none` leaves the width at
+   medium, 3 px), so a passed block gets a whole thin dashed one. */
 .time-block-chip.is-passed {
-  border-style: dashed;
+  border: var(--border-width) dashed currentColor;
   color: var(--color-text-muted);
 }

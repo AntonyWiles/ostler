@@ -37,7 +37,9 @@
   background: var(--color-surface);
 }
 
-.archive-view[aria-label='Recycle bin'] .archive-table {
+/* The recycle bin has one more column. A class, not its label: the label is
+   translated. */
+.archive-view--bin .archive-table {
   --archive-columns: auto minmax(0, 1fr) calc(var(--space-1200) * 2.5) calc(var(--space-1200) * 2)
     calc(var(--space-1200) * 3) auto;
 }
@@ -92,7 +94,7 @@
 
 @media (width < 1100px) {
   .archive-table,
-  .archive-view[aria-label='Recycle bin'] .archive-table {
+  .archive-view--bin .archive-table {
     --archive-columns: auto minmax(0, 1fr) auto;
   }
 

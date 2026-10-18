@@ -371,100 +371,104 @@ export function CostsView({ project, ws }: ProjectViewProps) {
           description={t('projects:costs.noCostsDescription')}
         />
       ) : (
-        <table className="costs-table" aria-label={t('projects:costs.costs')}>
-          <thead>
-            <tr>
-              <th scope="col">{t('projects:costs.date')}</th>
-              <th scope="col">{t('projects:costs.description')}</th>
-              <th scope="col">{t('projects:costs.category')}</th>
-              <th scope="col">{t('projects:costs.taskOrMilestone')}</th>
-              <th scope="col">{t('projects:costs.state')}</th>
-              <th scope="col" className="costs-table__amount">
-                {t('projects:costs.amount')}
-              </th>
-              <th scope="col">
-                <span className="costs-view__sr">{t('projects:costs.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {editing === 'new' && editRow('new')}
-            {shown.map((cost, index) =>
-              editing === cost.id ? (
-                editRow(cost.id)
-              ) : (
-                <tr
-                  key={cost.id}
-                  ref={(element) => {
-                    if (element) rowRefs.current.set(cost.id, element)
-                    else rowRefs.current.delete(cost.id)
-                  }}
-                  className="costs-table__row"
-                  tabIndex={index === 0 ? 0 : -1}
-                  aria-label={t('projects:costs.rowLabel', {
-                    description: cost.description,
-                    amount: money(cost.amount),
-                    state: costStateLabel(cost.state)
-                  })}
-                  onKeyDown={(event) => onRowKey(event, cost, index)}
-                  onDoubleClick={() => startEditing(cost)}
-                >
-                  <td className="costs-table__date">{formatIsoDate(cost.date)}</td>
-                  <td>{cost.description}</td>
-                  <td className="costs-table__muted">
-                    {cost.category || t('projects:costs.noCategory')}
-                  </td>
-                  <td className="costs-table__muted">{linkText(cost)}</td>
-                  <td>
-                    <span className="costs-state" data-state={cost.state}>
-                      {costStateLabel(cost.state)}
-                    </span>
-                  </td>
-                  <td className="costs-table__amount costs-amount">{money(cost.amount)}</td>
-                  <td className="costs-table__actions">
-                    {cost.state === 'planned' && (
+        <div className="costs-table-scroll">
+          <table className="costs-table" aria-label={t('projects:costs.costs')}>
+            <thead>
+              <tr>
+                <th scope="col">{t('projects:costs.date')}</th>
+                <th scope="col">{t('projects:costs.description')}</th>
+                <th scope="col">{t('projects:costs.category')}</th>
+                <th scope="col">{t('projects:costs.taskOrMilestone')}</th>
+                <th scope="col">{t('projects:costs.state')}</th>
+                <th scope="col" className="costs-table__amount">
+                  {t('projects:costs.amount')}
+                </th>
+                <th scope="col">
+                  <span className="costs-view__sr">{t('projects:costs.actions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {editing === 'new' && editRow('new')}
+              {shown.map((cost, index) =>
+                editing === cost.id ? (
+                  editRow(cost.id)
+                ) : (
+                  <tr
+                    key={cost.id}
+                    ref={(element) => {
+                      if (element) rowRefs.current.set(cost.id, element)
+                      else rowRefs.current.delete(cost.id)
+                    }}
+                    className="costs-table__row"
+                    tabIndex={index === 0 ? 0 : -1}
+                    aria-label={t('projects:costs.rowLabel', {
+                      description: cost.description,
+                      amount: money(cost.amount),
+                      state: costStateLabel(cost.state)
+                    })}
+                    onKeyDown={(event) => onRowKey(event, cost, index)}
+                    onDoubleClick={() => startEditing(cost)}
+                  >
+                    <td className="costs-table__date">{formatIsoDate(cost.date)}</td>
+                    <td>{cost.description}</td>
+                    <td className="costs-table__muted">
+                      {cost.category || t('projects:costs.noCategory')}
+                    </td>
+                    <td className="costs-table__muted">{linkText(cost)}</td>
+                    <td>
+                      <span className="costs-state" data-state={cost.state}>
+                        {costStateLabel(cost.state)}
+                      </span>
+                    </td>
+                    <td className="costs-table__amount costs-amount">{money(cost.amount)}</td>
+                    <td className="costs-table__actions">
+                      {cost.state === 'planned' && (
+                        <IconButton
+                          size="sm"
+                          icon={CircleCheck}
+                          label={t('projects:costs.markPaidNamed', {
+                            description: cost.description
+                          })}
+                          onClick={() => setPaying(cost)}
+                        />
+                      )}
                       <IconButton
                         size="sm"
-                        icon={CircleCheck}
-                        label={t('projects:costs.markPaidNamed', { description: cost.description })}
-                        onClick={() => setPaying(cost)}
+                        icon={Pencil}
+                        label={t('projects:costs.editNamed', { description: cost.description })}
+                        onClick={() => startEditing(cost)}
                       />
-                    )}
-                    <IconButton
-                      size="sm"
-                      icon={Pencil}
-                      label={t('projects:costs.editNamed', { description: cost.description })}
-                      onClick={() => startEditing(cost)}
-                    />
-                    <IconButton
-                      size="sm"
-                      icon={Trash2}
-                      label={t('projects:costs.deleteNamed', { description: cost.description })}
-                      onClick={() => void remove(cost)}
-                    />
-                  </td>
-                </tr>
-              )
-            )}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" colSpan={5}>
-                {t('projects:costs.totals', {
-                  paid: money(totals.paid),
-                  planned: money(totals.planned)
-                })}
-              </th>
-              <td
-                className="costs-table__amount costs-amount"
-                aria-label={t('projects:costs.total')}
-              >
-                {money(totals.total)}
-              </td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
+                      <IconButton
+                        size="sm"
+                        icon={Trash2}
+                        label={t('projects:costs.deleteNamed', { description: cost.description })}
+                        onClick={() => void remove(cost)}
+                      />
+                    </td>
+                  </tr>
+                )
+              )}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colSpan={5}>
+                  {t('projects:costs.totals', {
+                    paid: money(totals.paid),
+                    planned: money(totals.planned)
+                  })}
+                </th>
+                <td
+                  className="costs-table__amount costs-amount"
+                  aria-label={t('projects:costs.total')}
+                >
+                  {money(totals.total)}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       )}
       {paying && (
         <MarkPaidDialog

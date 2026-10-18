@@ -124,9 +124,22 @@ time {
   .is-drop-target,
   .nexus-sidebar-link.active,
   .nexus-library-row.selected,
-  .nexus-library-tile.selected {
+  .nexus-library-tile.selected,
+  .nexus-library-banner.selected,
+  .nexus-library-rail-item.active {
     outline: var(--focus-ring-width) solid Highlight;
     outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  /* Where a dragged row lands. Rows draw it as an inset box-shadow, which
+     Windows high contrast removes, so it becomes a border on that side.
+     Important: this file loads before the rows' own border rules. */
+  .is-drop-before {
+    border-top: var(--focus-ring-width) solid Highlight !important;
+  }
+
+  .is-drop-after {
+    border-bottom: var(--focus-ring-width) solid Highlight !important;
   }
 }
 

@@ -177,7 +177,27 @@
   font-size: var(--text-body-sm);
 }
 
-@media (max-width: 900px) {
+/* High contrast flattens the cells' fills: every cell and the tray keep an
+   edge, a quick win a thicker one beside its words. */
+@media (forced-colors: active) {
+  .idea-grid__cell,
+  .idea-tray {
+    border-color: CanvasText;
+  }
+
+  .idea-grid__cell--quick-win {
+    border-width: var(--focus-ring-width);
+  }
+
+  .idea-grid__cell.is-drop-target,
+  .idea-tray.is-drop-target {
+    border-color: Highlight;
+  }
+}
+
+/* Below 1000 px (the app's narrow breakpoint) the five columns of cards
+   need the whole width, so the tray goes under the grid. */
+@media (width < 1000px) {
   .idea-board__body {
     grid-template-columns: minmax(0, 1fr);
   }
