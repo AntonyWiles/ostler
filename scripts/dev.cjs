@@ -1,20 +1,49 @@
 /*
  * Development launcher that mirrors output to a persistent log without
  * changing the normal interactive `npm run dev` experience.
+ *
+ * `npm run dev -- --fresh` (or `npm run dev:fresh`) starts Nexus as a new
+ * install sees it, every time: the data folder C:\temp\nexus-roadmap\fresh-install
+ * is emptied first and no config.json is written, so the welcome, the
+ * new-install config migrations and empty browser storage all run as on a
+ * person's first start. Your own data folder is never touched.
  */
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
+const { scratchDataDir, assertDeletable } = require('./scratch-paths.cjs')
 
 const projectRoot = path.resolve(__dirname, '..')
 const defaultUserDataDirectory = path.join(
   process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'),
   'nexus-dashboard'
 )
+const fresh = process.argv.slice(2).includes('--fresh')
+const freshDirectory = scratchDataDir('fresh-install')
+if (fresh) {
+  try {
+    fs.rmSync(assertDeletable(freshDirectory), { recursive: true, force: true })
+  } catch (error) {
+    process.stderr.write(
+      `Could not empty ${freshDirectory} (${error.code || error.message}).\n` +
+        'Close the Nexus window from the last fresh run, then run it again.\n'
+    )
+    process.exit(1)
+  }
+  process.env.NEXUS_USER_DATA = freshDirectory
+}
 const dataDirectory = process.env.NEXUS_USER_DATA || defaultUserDataDirectory
 const logDirectory = path.join(dataDirectory, 'logs')
 const logPath = path.join(logDirectory, 'dev.log')
+const nativeBindingPath = path.join(
+  projectRoot,
+  'node_modules',
+  'better-sqlite3',
+  'build',
+  'Release',
+  'better_sqlite3.node'
+)
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 const npmExecPath = process.env.npm_execpath
 
@@ -70,12 +99,35 @@ async function waitForExit(child) {
   })
 }
 
+/**
+ * True while another Nexus started from this checkout (your usual
+ * `npm run dev`) has the native binding loaded. It is then already built for
+ * Electron, and Windows refuses to replace it, so the rebuild is skipped.
+ */
+function nativeBindingInUse() {
+  if (process.platform !== 'win32' || !fs.existsSync(nativeBindingPath)) return false
+  try {
+    fs.closeSync(fs.openSync(nativeBindingPath, 'r+'))
+    return false
+  } catch (error) {
+    return Boolean(error && ['EBUSY', 'EPERM', 'EACCES'].includes(error.code))
+  }
+}
+
 async function main() {
-  header('npm run dev started')
+  header(fresh ? 'npm run dev --fresh started (a new install)' : 'npm run dev started')
+  if (fresh) write(`Fresh install: data in ${freshDirectory}, emptied first\n`, process.stdout)
   write(`Writing development output to ${logPath}\n`, process.stdout)
 
-  const rebuild = runNpm(['run', 'rebuild:native'])
-  const rebuildResult = await waitForExit(rebuild)
+  let rebuildResult = { code: 0, signal: null }
+  if (nativeBindingInUse()) {
+    write(
+      'Native binding in use by a running Nexus: already built, rebuild skipped\n',
+      process.stdout
+    )
+  } else {
+    rebuildResult = await waitForExit(runNpm(['run', 'rebuild:native']))
+  }
   if (rebuildResult.code !== 0) {
     header(
       `native rebuild failed (exit ${rebuildResult.code ?? rebuildResult.signal ?? 'unknown'})`

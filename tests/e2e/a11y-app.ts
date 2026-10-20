@@ -77,8 +77,6 @@ export async function launchForAudit(options: {
           density: options.density ?? 'comfortable',
           firstRunCompleted: !options.fresh,
           lastSeenVersion: options.fresh ? '' : APP_VERSION,
-          // How much to show: Everything, so every view and control is audited.
-          interfaceLevel: 'everything',
           ...options.ui
         },
         harness: { ...DEFAULT_CONFIG.harness, enabled: options.agents ?? false, port: harnessPort },

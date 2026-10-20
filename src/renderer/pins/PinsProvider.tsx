@@ -18,8 +18,6 @@ import { Hourglass, Pin, PinOff } from '../ui/icons'
 import { CountdownLimitDialog } from './CountdownLimitDialog'
 import { pinTitle } from './pin-display'
 import { t } from '@shared/i18n'
-import { isShownAt } from '@shared/interface-level'
-import { useInterfaceLevel } from '../navigation/interface-level'
 
 /** Something a pin can point at, as a menu knows it. */
 export interface PinTarget {
@@ -113,9 +111,6 @@ const sameItem = (a: PinView, b: PinView): boolean =>
  */
 export function PinsProvider({ children }: { children: ReactNode }) {
   const { toast, toastUndo } = useToast()
-  // How much to show: pinning and countdowns wait for Standard; Unpin and a
-  // running countdown's Stop always show, since they are the person's own.
-  const { level } = useInterfaceLevel()
   const location = useLocation()
   const here = parseAppPath(location.pathname)
   const projectId = here && 'projectId' in here ? here.projectId : null
@@ -268,7 +263,6 @@ export function PinsProvider({ children }: { children: ReactNode }) {
     const countdownItems: PinsApi['countdownItems'] = (pinned) => {
       if (!canCountDown(pinned)) return []
       const on = countdowns.some((entry) => sameItem(entry, pinned))
-      if (!isShownAt(level, 'pins:countdown', on)) return []
       return [
         {
           label: t(on ? 'common:countdowns.hide' : 'common:countdowns.show'),
@@ -301,11 +295,8 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       // The item's menu offers its countdown while it is pinned (N5.2b).
       const pinned = find('sidebar', target) ?? find('overview', target)
       // A goal of one's own (N5.6b) is in no project, so it has no Overview to pin to.
-      const places = (
-        target.kind === 'personal-goal'
-          ? ['sidebar' as const]
-          : ['sidebar' as const, 'overview' as const]
-      ).filter((place) => isShownAt(level, 'pins:pin', find(place, target) !== null))
+      const places: PinPlace[] =
+        target.kind === 'personal-goal' ? ['sidebar'] : ['sidebar', 'overview']
       return [...places.map(entry), ...(pinned ? countdownItems(pinned) : [])]
     }
 
@@ -323,7 +314,7 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       setCountdown,
       countdownItems
     }
-  }, [sidebar, overviews, countdowns, toast, toastUndo, reload, setCountdown, level])
+  }, [sidebar, overviews, countdowns, toast, toastUndo, reload, setCountdown])
 
   return (
     <PinsContext.Provider value={api}>

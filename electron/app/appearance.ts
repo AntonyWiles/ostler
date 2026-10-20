@@ -13,6 +13,7 @@ import {
   type ResolvedTheme
 } from '@shared/nexus-api'
 import { Refusal } from '@shared/refusal'
+import { MAX_DISMISSED_TIPS, isTipId } from '@shared/tips'
 import { isValidLanguageSetting } from './locale'
 
 /**
@@ -98,6 +99,20 @@ export function assertValidAppearanceUpdate(ui: NexusConfigUpdate['ui']): void {
     (typeof ui.lastSeenVersion !== 'string' || ui.lastSeenVersion.length > 64)
   ) {
     throw new Error('The last seen version is a short version string')
+  }
+  if (ui.tips !== undefined) {
+    const tips: unknown = ui.tips
+    if (typeof tips !== 'object' || tips === null) throw new Error('Tips are a setting object')
+    const { enabled, dismissed } = tips as Record<string, unknown>
+    if (enabled !== undefined && typeof enabled !== 'boolean')
+      throw new Error('Tips are either on or off')
+    if (
+      dismissed !== undefined &&
+      (!Array.isArray(dismissed) ||
+        dismissed.length > MAX_DISMISSED_TIPS ||
+        !dismissed.every(isTipId))
+    )
+      throw new Error('Dismissed tips are a short list of tip ids')
   }
   // The checklist changes through its own calls (recordGettingStarted), which only tick.
   if (ui.gettingStarted !== undefined) {

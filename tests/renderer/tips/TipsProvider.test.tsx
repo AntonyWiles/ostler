@@ -1,0 +1,243 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BRAND } from '@shared/brand'
+import type { RendererConfig, RendererProject } from '@shared/nexus-api'
+import type { TipsSettings } from '@shared/tips'
+import { TipsProvider, TIP_COOLDOWN_MS, TIP_DELAY_MS } from '@renderer/tips/TipsProvider'
+import { SAMPLE_TOUR } from '@renderer/tips/catalog'
+import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
+
+const project = (id: string, name: string) =>
+  ({ id, name, enabled: true, path: null }) as unknown as RendererProject
+
+const projects = [project('sample', BRAND.sampleProjectName), project('mine', 'My project')]
+
+vi.mock('@renderer/context/NexusContext', () => ({
+  useNexus: () => ({ projects, refreshProjects: async () => {} })
+}))
+
+/** Everything the tour and the tips point at, on one page. */
+function Page() {
+  const location = useLocation()
+  return (
+    <div>
+      <p data-testid="where">{location.pathname}</p>
+      <header data-tour="project-header">
+        <input aria-label="Name" />
+        <button type="button" data-tour="new-task">
+          New task
+        </button>
+      </header>
+      <div className="nexus-workspace-tabs">
+        <div role="tablist" aria-label="Views" />
+      </div>
+      <div className="board">
+        <div className="board__columns">
+          <section className="board-column">
+            <div className="task-card">Pick the weekend</div>
+          </section>
+          <section className="board-column" />
+        </div>
+      </div>
+      <button type="button" data-tour="search">
+        Search
+      </button>
+      <button type="button" data-tour="help">
+        Help
+      </button>
+    </div>
+  )
+}
+
+async function setUp(path: string, tips: TipsSettings = { enabled: true, dismissed: [] }) {
+  const updateConfig = vi.fn(async (update: { ui?: { tips?: TipsSettings } }) => ({
+    ok: true as const,
+    value: {
+      ...RENDERER_DEFAULT_CONFIG,
+      ui: { ...RENDERER_DEFAULT_CONFIG.ui, tips: update.ui?.tips ?? tips }
+    } as RendererConfig
+  }))
+  installNexusApi({
+    getConfig: async () => ({
+      ok: true,
+      value: { ...RENDERER_DEFAULT_CONFIG, ui: { ...RENDERER_DEFAULT_CONFIG.ui, tips } }
+    }),
+    updateConfig: updateConfig as never
+  })
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <TipsProvider>
+        <Page />
+      </TipsProvider>
+    </MemoryRouter>
+  )
+  // The settings load first; then the timers that offer tips run.
+  await wait(0)
+  return { updateConfig }
+}
+
+async function wait(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
+describe('tips and the tour', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    // jsdom lays nothing out: every element counts as on screen.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('offers the tour in the sample project after a moment, without taking focus', async () => {
+    await setUp('/projects/sample/overview')
+    const name = screen.getByLabelText('Name')
+    name.focus()
+    await wait(100)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    await wait(TIP_DELAY_MS + 700)
+    const invite = screen.getByRole('region', { name: /take a quick tour/i })
+    expect(invite).toBeTruthy()
+    expect(document.activeElement).toBe(name)
+  })
+
+  it('shows nothing outside the sample project, or with tips off', async () => {
+    await setUp('/projects/mine/overview')
+    await wait(TIP_DELAY_MS * 3)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    cleanup()
+    await setUp('/projects/sample/overview', { enabled: false, dismissed: [] })
+    await wait(TIP_DELAY_MS * 3)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+  })
+
+  it('walks through the views with Next, Back and the dots, opening each one', async () => {
+    const { updateConfig } = await setUp('/projects/sample/board')
+    await wait(TIP_DELAY_MS + 700)
+    expect(screen.getByText(new RegExp(`in ${SAMPLE_TOUR.length} short steps`))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show me around' }))
+    await wait(200)
+    expect(screen.getByText(`1 of ${SAMPLE_TOUR.length}`)).toBeTruthy()
+    // The person asked for the tour, so it takes focus.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /next/i }))
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
+
+    // The views step opens the Overview.
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    await wait(200)
+    expect(screen.getByTestId('where').textContent).toBe('/projects/sample/overview')
+    expect(screen.getByText(`2 of ${SAMPLE_TOUR.length}`)).toBeTruthy()
+
+    // The board's step opens the Board.
+    const board = SAMPLE_TOUR.findIndex((step) => step.view === 'board') + 1
+    fireEvent.click(screen.getByRole('button', { name: `Go to step ${board}` }))
+    await wait(200)
+    expect(screen.getByTestId('where').textContent).toBe('/projects/sample/board')
+    expect(screen.getByText(`${board} of ${SAMPLE_TOUR.length}`)).toBeTruthy()
+
+    // On to the card, which says what the Board's own tip would.
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    await wait(200)
+    expect(screen.getByText(`${board + 1} of ${SAMPLE_TOUR.length}`)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /back/i }))
+    await wait(200)
+
+    // Back to the Overview's own step: this page has nothing it points at, so
+    // it is skipped the way the person was going, back to step 2.
+    fireEvent.click(screen.getByRole('button', { name: /back/i }))
+    await wait(3600)
+    await wait(300)
+    expect(screen.getByText(`2 of ${SAMPLE_TOUR.length}`)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: `Go to step ${SAMPLE_TOUR.length}` }))
+    await wait(200)
+    expect(screen.getByText(`${SAMPLE_TOUR.length} of ${SAMPLE_TOUR.length}`)).toBeTruthy()
+    expect(
+      screen
+        .getByRole('button', { name: `Go to step ${SAMPLE_TOUR.length}` })
+        .getAttribute('aria-current')
+    ).toBe('step')
+    fireEvent.click(screen.getByRole('button', { name: /done/i }))
+    await wait(50)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    // The tour, and the Board's tip, which the card step already said.
+    expect(updateConfig).toHaveBeenCalledWith({
+      ui: { tips: { enabled: true, dismissed: ['tour:sample', 'tip:board-drag'] } }
+    })
+  })
+
+  it('closes the tour with Escape from inside it, and remembers it was seen', async () => {
+    const { updateConfig } = await setUp('/projects/sample/overview')
+    await wait(TIP_DELAY_MS + 700)
+    fireEvent.click(screen.getByRole('button', { name: 'Show me around' }))
+    await wait(200)
+    fireEvent.keyDown(screen.getByTestId('coachmark'), { key: 'ArrowRight' })
+    await wait(200)
+    expect(screen.getByText(`2 of ${SAMPLE_TOUR.length}`)).toBeTruthy()
+    fireEvent.keyDown(screen.getByTestId('coachmark'), { key: 'Escape' })
+    await wait(50)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    expect(updateConfig).toHaveBeenCalledWith({
+      ui: { tips: { enabled: true, dismissed: ['tour:sample'] } }
+    })
+  })
+
+  it('"Not now" puts the invitation away without saving anything', async () => {
+    const { updateConfig } = await setUp('/projects/sample/overview')
+    await wait(TIP_DELAY_MS + 700)
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    await wait(TIP_COOLDOWN_MS + TIP_DELAY_MS * 3)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    expect(updateConfig).not.toHaveBeenCalled()
+  })
+
+  it('"Don\'t show this again" turns the invitation down for good', async () => {
+    const { updateConfig } = await setUp('/projects/sample/overview')
+    await wait(TIP_DELAY_MS + 700)
+    fireEvent.click(screen.getByRole('button', { name: "Don't show this again" }))
+    expect(updateConfig).toHaveBeenCalledWith({
+      ui: { tips: { enabled: true, dismissed: ['tour:sample'] } }
+    })
+  })
+
+  it('shows a view\'s tip once the tour is answered; "Got it" keeps it closed', async () => {
+    const { updateConfig } = await setUp('/projects/sample/board', {
+      enabled: true,
+      dismissed: ['tour:sample']
+    })
+    await wait(TIP_DELAY_MS + 700)
+    expect(screen.getByRole('region', { name: /drag to move a task on/i })).toBeTruthy()
+    // The card is highlighted, the next column outlined, and a faint copy glides between them.
+    await wait(300)
+    expect(screen.getByText('Drag to the next column')).toBeTruthy()
+    expect(document.querySelector('.nexus-tip-highlight:not(.is-drop)')).not.toBeNull()
+    expect(document.querySelector('.nexus-tip-highlight.is-drop')).not.toBeNull()
+    expect(document.querySelector('.nexus-tip-ghost')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+    expect(updateConfig).toHaveBeenCalledWith({
+      ui: { tips: { enabled: true, dismissed: ['tour:sample', 'tip:board-drag'] } }
+    })
+  })
+
+  it('"Turn off tips" turns every tip off', async () => {
+    const { updateConfig } = await setUp('/projects/sample/board', {
+      enabled: true,
+      dismissed: ['tour:sample']
+    })
+    await wait(TIP_DELAY_MS + 700)
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off tips' }))
+    await wait(50)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    expect(updateConfig).toHaveBeenCalledWith({
+      ui: { tips: { enabled: false, dismissed: ['tour:sample'] } }
+    })
+  })
+})

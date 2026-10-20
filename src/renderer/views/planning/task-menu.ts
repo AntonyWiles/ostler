@@ -23,22 +23,19 @@ import {
 } from '../../ui/icons'
 import type { TimerApi } from '../../time/TimerProvider'
 import type { FocusApi } from '../../time/FocusProvider'
-import type { LevelRule } from '../../navigation/interface-level'
 import { t } from '@shared/i18n'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 
 /**
  * A task's actions, for its card's right-click menu and its More menu: one
  * list, so both offer the same things. Agent and AI items appear only while
- * their feature is on (D10, D11), and the rest by how much to show (`shown`).
- * The rules about what may move, queue or be
+ * their feature is on (D10, D11). The rules about what may move, queue or be
  * deleted stay where they live (the workspace); this only offers them.
  */
 export function taskMenuItems(
   item: PlanningWorkItem,
   ws: PlanningWorkspace,
   features: { agents: boolean; ai: boolean },
-  shown: LevelRule,
   timer?: TimerApi,
   focus?: FocusApi
 ): MenuEntry[] {
@@ -105,10 +102,7 @@ export function taskMenuItems(
       onSelect: () => ws.openWorkItem(item)
     },
     // The timer (R2.3): one across Nexus, so starting here stops any other.
-    ...(timer &&
-    !item.archivedAt &&
-    !item.deletedAt &&
-    shown('task:time', timer.running?.workItemId === item.id)
+    ...(timer && !item.archivedAt && !item.deletedAt
       ? [
           timer.running?.workItemId === item.id
             ? {
@@ -127,7 +121,7 @@ export function taskMenuItems(
         ]
       : []),
     // Focus (N3.5): a countdown on the same timer.
-    ...(focus && !item.archivedAt && !item.deletedAt && shown('task-menu:focus')
+    ...(focus && !item.archivedAt && !item.deletedAt
       ? [
           {
             label: t('tasks:focus.focusMenu'),
@@ -161,28 +155,24 @@ export function taskMenuItems(
         onSelect: () => void ws.moveWorkItem(item, status)
       }))
     },
-    ...(shown('task:milestone', item.milestoneId !== null)
-      ? [
-          {
-            type: 'group' as const,
-            label: t('tasks:taskMenu.milestone'),
-            items: [
-              {
-                label: t('tasks:taskMenu.noMilestone'),
-                icon: Flag,
-                disabled: ws.busy || item.milestoneId === null,
-                onSelect: () => void ws.assignWorkItemMilestone(item, null)
-              },
-              ...ws.milestones.map((milestone) => ({
-                label: milestone.name,
-                icon: Flag,
-                disabled: ws.busy || item.milestoneId === milestone.id,
-                onSelect: () => void ws.assignWorkItemMilestone(item, milestone.id)
-              }))
-            ]
-          }
-        ]
-      : []),
+    {
+      type: 'group' as const,
+      label: t('tasks:taskMenu.milestone'),
+      items: [
+        {
+          label: t('tasks:taskMenu.noMilestone'),
+          icon: Flag,
+          disabled: ws.busy || item.milestoneId === null,
+          onSelect: () => void ws.assignWorkItemMilestone(item, null)
+        },
+        ...ws.milestones.map((milestone) => ({
+          label: milestone.name,
+          icon: Flag,
+          disabled: ws.busy || item.milestoneId === milestone.id,
+          onSelect: () => void ws.assignWorkItemMilestone(item, milestone.id)
+        }))
+      ]
+    },
     ...(agentItems.length > 0 ? [{ type: 'separator' as const }, ...agentItems] : []),
     { type: 'separator' },
     // My day (N1.4): picked for today, with undo in its toast.
@@ -195,16 +185,12 @@ export function taskMenuItems(
             onSelect: () => void ws.addToMyDay(item)
           },
           // Time blocks (N3.4a): the keyboard way to put the task into the week.
-          ...(shown('task-menu:block-time')
-            ? [
-                {
-                  label: t('views:timeBlocks.menu'),
-                  icon: CalendarClock,
-                  hint: t('views:timeBlocks.menuHint'),
-                  onSelect: () => ws.setBlockTimeTarget(item)
-                }
-              ]
-            : [])
+          {
+            label: t('views:timeBlocks.menu'),
+            icon: CalendarClock,
+            hint: t('views:timeBlocks.menuHint'),
+            onSelect: () => ws.setBlockTimeTarget(item)
+          }
         ]
       : []),
     // Someday (N1.1a): a flag, not a status, with undo in its toast.
@@ -232,7 +218,7 @@ export function taskMenuItems(
       onSelect: () => void ws.archiveWorkItem(item)
     },
     // Won't do (N1.2): every unfinished task; running or in-review work refuses.
-    ...(canCloseAsWontDo(item, current) && shown('task-menu:wont-do')
+    ...(canCloseAsWontDo(item, current)
       ? [
           {
             label: t('tasks:wontDo.menu'),

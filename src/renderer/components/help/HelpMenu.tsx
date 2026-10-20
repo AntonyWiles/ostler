@@ -1,7 +1,18 @@
 import { useOptionalHelp } from '../../help/HelpProvider'
 import { shortcut } from '../../navigation/shortcuts'
 import { Menu, Tooltip } from '../../ui'
-import { BookOpen, Bug, CircleHelp, Copy, Gift, Icon, Info, Keyboard } from '../../ui/icons'
+import {
+  BookOpen,
+  Bug,
+  CircleHelp,
+  Copy,
+  Gift,
+  Icon,
+  Info,
+  Keyboard,
+  Signpost
+} from '../../ui/icons'
+import { useOptionalTips } from '../../tips/TipsProvider'
 import { t } from '@shared/i18n'
 
 /**
@@ -10,6 +21,7 @@ import { t } from '@shared/i18n'
  */
 export function HelpMenu({ collapsed }: { collapsed: boolean }) {
   const help = useOptionalHelp()
+  const tips = useOptionalTips()
   // Outside the app shell (a component rendered on its own) there is no Help.
   if (!help) return null
   return (
@@ -28,6 +40,16 @@ export function HelpMenu({ collapsed }: { collapsed: boolean }) {
           shortcut: shortcut('shortcut-help').keys,
           onSelect: help.showShortcuts
         },
+        ...(tips
+          ? [
+              {
+                label: t('navigation:helpMenu.takeTheTour'),
+                icon: Signpost,
+                hint: t('navigation:helpMenu.takeTheTourHint'),
+                onSelect: tips.startTour
+              }
+            ]
+          : []),
         { label: t('navigation:helpMenu.whatSNew'), icon: Gift, onSelect: help.showWhatsNew },
         { type: 'separator' },
         {
@@ -50,6 +72,7 @@ export function HelpMenu({ collapsed }: { collapsed: boolean }) {
             {...trigger}
             type="button"
             className="nexus-sidebar-link nexus-sidebar-help"
+            data-tour="help"
             aria-label={collapsed ? t('navigation:helpMenu.help') : undefined}
           >
             <Icon icon={CircleHelp} />

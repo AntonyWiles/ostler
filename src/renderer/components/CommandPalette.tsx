@@ -5,22 +5,16 @@ import { SAVED_VIEW_TYPE_LABELS } from '@shared/saved-views'
 import { useNexus } from '../context/NexusContext'
 import { projectFolder } from '@shared/project-folder'
 import { useFeatures, viewContext } from '../navigation/features'
-import { useInterfaceLevel } from '../navigation/interface-level'
-import { INTERFACE_LEVELS } from '@shared/interface-level'
-import { LEVEL_ICONS, levelDescription, levelName } from './InterfaceLevelSwitch'
 import {
   allProjectViews,
   globalViews,
   projectViews,
-  settingsSections,
-  hiddenGlobalViews,
-  hiddenProjectViews,
-  hiddenSettingsSections,
-  levelOfEntry
+  settingsSections
 } from '../navigation/registry'
 import { projectViewKeys, shortcut } from '../navigation/shortcuts'
 import { recordGettingStarted } from '../help/record-getting-started'
 import { useOptionalHelp } from '../help/HelpProvider'
+import { useOptionalTips } from '../tips/TipsProvider'
 import {
   homePath,
   inboxPath,
@@ -72,6 +66,7 @@ import {
   Megaphone,
   Search,
   Settings,
+  Signpost,
   Sparkles,
   Square,
   Timer,
@@ -110,11 +105,6 @@ interface Command {
   run: () => void
 }
 
-/** "In Standard": where a view or setting the level hides lives. */
-function inLevel(entry: Parameters<typeof levelOfEntry>[0]): string {
-  return t('navigation:interfaceLevel.inLevel', { level: levelName(levelOfEntry(entry)) })
-}
-
 /** How long typing settles before the content search runs. */
 const SEARCH_DELAY_MS = 120
 
@@ -147,7 +137,6 @@ interface CommandPaletteProps {
 export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPaletteProps) {
   const { projects, areas } = useNexus()
   const features = useFeatures()
-  const levels = useInterfaceLevel()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
   const { toast } = useToast()
@@ -157,6 +146,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const printYearInReview = usePrintYearInReview()
   const showProgress = useShowProgress()
   const help = useOptionalHelp()
+  const tips = useOptionalTips()
   const navigate = useNavigate()
   const location = useLocation()
   const setOpen = onOpenChange
@@ -297,7 +287,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     }
 
     if (currentProject) {
-      const ctx = viewContext(features, currentProject, levels)
+      const ctx = viewContext(features, currentProject)
       const tabs = projectViews(ctx)
       for (const view of allProjectViews(ctx)) {
         list.push({
@@ -307,19 +297,6 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           icon: view.icon,
           keys: projectViewKeys(tabs.findIndex((tab) => tab.id === view.id)),
           keywords: view.keywords,
-          run: go(projectPath(currentProject.id, view.id))
-        })
-      }
-      // How much to show: a view the level hides is still found by name.
-      for (const view of hiddenProjectViews(ctx)) {
-        list.push({
-          id: `current:${view.id}`,
-          group: currentProject.name,
-          label: view.label,
-          icon: view.icon,
-          hint: inLevel(view),
-          keywords: view.keywords,
-          searchOnly: true,
           run: go(projectPath(currentProject.id, view.id))
         })
       }
@@ -575,10 +552,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       })
     }
 
-    const globalCtx = viewContext(features, null, levels)
-    const hiddenGlobal = hiddenGlobalViews(globalCtx)
-    for (const view of [...globalViews(globalCtx, 'all'), ...hiddenGlobal]) {
-      const hidden = hiddenGlobal.includes(view)
+    const globalCtx = viewContext(features, null)
+    for (const view of globalViews(globalCtx, 'all')) {
       const to =
         view.id === 'home'
           ? homePath()
@@ -618,7 +593,6 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         // A shortcut a later package builds is not offered yet.
         keys: keys && !keys.since ? keys.keys : undefined,
         keywords: view.keywords,
-        ...(hidden ? { hint: inLevel(view), searchOnly: true } : {}),
         run: go(to)
       })
     }
@@ -653,7 +627,18 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           Copy,
           keywordList('navigation:commandPalette.keywords.diagnostics'),
           () => void help.copyDiagnostics()
-        ]
+        ],
+        ...(tips
+          ? [
+              [
+                'help:tour',
+                t('navigation:commandPalette.takeTheTour'),
+                Signpost,
+                keywordList('navigation:commandPalette.keywords.tour'),
+                tips.startTour
+              ] as [string, string, LucideIcon, string[], () => void]
+            ]
+          : [])
       ]
       for (const [id, label, icon, keywords, run, keys] of helpCommands) {
         list.push({
@@ -692,16 +677,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
 
     for (const project of projects) {
       if (project.id === currentProject?.id) continue
-      const projectCtx = viewContext(features, project, levels)
-      const hiddenHere = hiddenProjectViews(projectCtx)
-      for (const view of [...allProjectViews(projectCtx), ...hiddenHere]) {
+      const projectCtx = viewContext(features, project)
+      for (const view of allProjectViews(projectCtx)) {
         list.push({
           id: `view:${project.id}:${view.id}`,
           group: t('navigation:commandPalette.projectViews'),
           label: `${project.name}: ${view.label}`,
           icon: view.icon,
           keywords: view.keywords,
-          ...(hiddenHere.includes(view) ? { hint: inLevel(view) } : {}),
           searchOnly: true,
           run: go(projectPath(project.id, view.id))
         })
@@ -726,33 +709,14 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       )
     }
 
-    const hiddenSections = hiddenSettingsSections(globalCtx)
-    for (const section of [...settingsSections(globalCtx), ...hiddenSections]) {
+    for (const section of settingsSections(globalCtx)) {
       list.push({
         id: `settings:${section.id}`,
         group: t('navigation:commandPalette.settings'),
         label: t('navigation:commandPalette.settings2', { sectionLabel: section.label }),
         icon: Settings,
         keywords: section.keywords,
-        ...(hiddenSections.includes(section) ? { hint: inLevel(section), searchOnly: true } : {}),
         run: go(settingsPath(section.id))
-      })
-    }
-
-    // How much to show: the two levels you are not on.
-    for (const choice of INTERFACE_LEVELS) {
-      if (choice === levels.level) continue
-      list.push({
-        id: `level:${choice}`,
-        group: t('navigation:interfaceLevel.paletteGroup'),
-        label: t('navigation:interfaceLevel.paletteShow', { level: levelName(choice) }),
-        icon: LEVEL_ICONS[choice],
-        hint: levelDescription(choice),
-        keywords: keywordList('navigation:interfaceLevel.keywords'),
-        run: () => {
-          setOpen(false)
-          void levels.setLevel(choice)
-        }
       })
     }
 
@@ -792,7 +756,6 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     savedViews,
     navigate,
     features,
-    levels,
     currentProject,
     currentView,
     openInNewWindow,
@@ -802,6 +765,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     printYearInReview,
     showProgress,
     help,
+    tips,
     timer,
     focus,
     askNexus,

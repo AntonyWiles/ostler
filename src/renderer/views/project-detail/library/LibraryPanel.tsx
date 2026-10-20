@@ -25,7 +25,6 @@ import { Icon, Library, Plus, Sparkles, Upload } from '../../../ui/icons'
 import { LIBRARY_SECTIONS } from './libraryUi'
 import './LibraryPanel.css'
 import { t } from '@shared/i18n'
-import { useShown } from '../../../navigation/interface-level'
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -53,7 +52,6 @@ type LinkModalState = { item: LibraryItem | null; initialUrl?: string } | null
  * do not.
  */
 export function LibraryPanel({ projectId, initialItemId, initialNewKind }: LibraryPanelProps) {
-  const meetingNotesShown = useShown('library:meeting-notes')
   const features = useFeatures()
   const navigate = useNavigate()
   const [allItems, setAllItems] = useState<LibraryItem[]>([])
@@ -523,15 +521,10 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                   },
                   { label: t('library:libraryPanel.newGuide'), onSelect: () => startNew('guide') },
                   { label: t('library:libraryPanel.newNote'), onSelect: () => startNew('note') },
-                  // Meeting notes are Standard (how much to show).
-                  ...(meetingNotesShown
-                    ? [
-                        {
-                          label: t('library:libraryPanel.newMeetingNotes'),
-                          onSelect: () => startNew('note', 'meeting')
-                        }
-                      ]
-                    : []),
+                  {
+                    label: t('library:libraryPanel.newMeetingNotes'),
+                    onSelect: () => startNew('note', 'meeting')
+                  },
                   { type: 'separator' },
                   {
                     label: t('library:libraryPanel.addLink'),

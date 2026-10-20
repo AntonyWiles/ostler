@@ -6,7 +6,6 @@ import type {
 } from '@shared/nexus-api'
 import { stepPlacement } from '@shared/planning/board'
 import {
-  LIST_COLUMN_LEVELS,
   fieldIdOf,
   groupTasks,
   listGroupByOptions,
@@ -14,7 +13,6 @@ import {
   type ListGroupBy,
   type ListTreeRow
 } from '@shared/planning/list'
-import { useLevelRule } from '../../../navigation/interface-level'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import { compareBestFirst, type ScoreField } from '@shared/planning/idea-scores'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
@@ -175,13 +173,7 @@ function ColumnPicker({
       : (fields.find((field) => field.id === fieldId)?.name ?? '')
   }
   const isField = (id: ListColumnKey) => fieldIdOf(id) !== null
-  // How much to show: a column of a field the level leaves out is offered while it shows.
-  const shown = useLevelRule()
-  const offered = (column: ListViewSettings['columns'][number]) => {
-    const key = LIST_COLUMN_LEVELS[column.id as ListColumnId]
-    return !key || shown(key, column.visible)
-  }
-  const builtIn = settings.columns.filter((column) => !isField(column.id) && offered(column))
+  const builtIn = settings.columns.filter((column) => !isField(column.id))
   const custom = settings.columns.filter((column) => isField(column.id))
   const needle = query.trim().toLowerCase()
   const shownCustom = custom.filter((column) => fieldName(column.id).toLowerCase().includes(needle))
@@ -231,6 +223,7 @@ function ColumnPicker({
         size="sm"
         variant="ghost"
         icon={Columns3Cog}
+        className="list-view__columns"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
@@ -290,7 +283,6 @@ function ListViewOptions({
   /** The project has task types (N2.7a), so Group by offers Type. */
   hasTypes: boolean
 }) {
-  const shown = useLevelRule()
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   return (
@@ -332,12 +324,10 @@ function ListViewOptions({
           size="sm"
           value={groupBy}
           onChange={(event) => onGroupBy(event.target.value as ListGroupBy)}
-          options={listGroupByOptions(fields, { hasTypes, current: groupBy, shown }).map(
-            (option) => ({
-              value: option.value,
-              label: option.label
-            })
-          )}
+          options={listGroupByOptions(fields, { hasTypes, current: groupBy }).map((option) => ({
+            value: option.value,
+            label: option.label
+          }))}
         />
         <Checkbox
           label={t('views:listView.hideDone')}
@@ -384,7 +374,6 @@ export function ListView({
    */
   someday?: boolean
 }) {
-  const levelRule = useLevelRule()
   const people = usePeople()
   const announce = useAnnounce()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
@@ -695,8 +684,6 @@ export function ListView({
     return false
   }
 
-  // Find and replace is Standard, as in the More menu; Ctrl+H still opens it.
-  const findReplaceShown = levelRule('more:find-replace')
   const toolbar =
     someday && selectedIds.length === 0 ? (
       <Toolbar label={t('tasks:someday.viewTitle')} className="task-toolbar" end={toolbarEnd}>
@@ -734,15 +721,13 @@ export function ListView({
               fields={ws.fields}
               hasTypes={ws.taskTypes.length > 0}
             />
-            {findReplaceShown && (
-              <IconButton
-                icon={Replace}
-                variant="secondary"
-                label={t('navigation:projectWorkspace.findReplace')}
-                shortcut={shortcut('find-replace').keys}
-                onClick={() => ws.setFindReplaceOpen(true)}
-              />
-            )}
+            <IconButton
+              icon={Replace}
+              variant="secondary"
+              label={t('navigation:projectWorkspace.findReplace')}
+              shortcut={shortcut('find-replace').keys}
+              onClick={() => ws.setFindReplaceOpen(true)}
+            />
             {toolbarEnd}
           </>
         }

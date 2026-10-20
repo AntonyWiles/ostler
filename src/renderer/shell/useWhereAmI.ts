@@ -15,7 +15,6 @@ import {
   projectViews
 } from '../navigation/registry'
 import { projectViewKeys } from '../navigation/shortcuts'
-import { useInterfaceLevel } from '../navigation/interface-level'
 
 export interface WhereAmI {
   /** The open project, if any. */
@@ -34,7 +33,6 @@ export function useWhereAmI(): WhereAmI {
   const location = useLocation()
   const { projects } = useNexus()
   const features = useFeatures()
-  const levels = useInterfaceLevel()
   const here = parseAppPath(location.pathname)
   const projectId = here && 'projectId' in here ? here.projectId : null
   const project = projectId ? (projects.find((entry) => entry.id === projectId) ?? null) : null
@@ -53,7 +51,7 @@ export function useWhereAmI(): WhereAmI {
       }
       return { label: page?.label ?? null, context }
     }
-    const ctx = viewContext(features, project, levels)
+    const ctx = viewContext(features, project)
     const routeView = here.kind === 'project' ? here.view : null
     const viewId = projectViewToOpen(routeView, readLastView(project.id), ctx)
     const tabs = projectViews(ctx, 'tab')
@@ -68,7 +66,7 @@ export function useWhereAmI(): WhereAmI {
       recentProjectIds
     }
     return { label: findProjectView(viewId)?.label ?? null, context }
-  }, [project, here?.kind, here && 'view' in here ? here.view : null, features, levels])
+  }, [project, here?.kind, here && 'view' in here ? here.view : null, features])
 
   const contextKey = JSON.stringify(context)
   useEffect(() => {

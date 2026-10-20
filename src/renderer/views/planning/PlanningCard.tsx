@@ -56,8 +56,6 @@ import { checklistDateLabel, nextDatedChecklistItem } from '@shared/planning/che
 import { formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { formatDateTime, formatList } from '@shared/format'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
-import { useLevelRule } from '../../navigation/interface-level'
-import { useMoreAtNextLevel } from '../../components/InterfaceLevelSwitch'
 
 const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
   queued: {
@@ -162,11 +160,8 @@ export function PlanningCard({
   const taskIdItems = useTaskIdMenuItems(item)
   // Pin to desktop (N5.8b).
   const stickyItems = useStickyTaskMenuItems(item)
-  // How much to show: the menu offers the level's tools, then "More in Standard…".
-  const shown = useLevelRule()
-  const moreAtNextLevel = useMoreAtNextLevel()
   const menuItems = () => [
-    ...taskMenuItems(item, ws, features, shown, timer, focusApi),
+    ...taskMenuItems(item, ws, features, timer, focusApi),
     ...taskIdItems(),
     ...stickyItems(),
     ...pinEntries(pins, {
@@ -174,8 +169,7 @@ export function PlanningCard({
       targetId: item.id,
       projectId: item.projectId,
       title: item.title
-    }),
-    ...(moreAtNextLevel ? [{ type: 'separator' as const }, moreAtNextLevel] : [])
+    })
   ]
 
   // Agent facts, read only while agents are on.

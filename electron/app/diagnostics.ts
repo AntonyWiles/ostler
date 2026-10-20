@@ -1,6 +1,5 @@
 import type { NexusConfig } from '@shared/nexus-api'
 import { BRAND } from '@shared/brand'
-import { normalizeInterfaceLevel } from '@shared/interface-level'
 
 /**
  * The text behind Settings › About › Copy diagnostics: what a user pastes into
@@ -41,8 +40,6 @@ export function buildDiagnosticsText(facts: DiagnosticsFacts, redaction: Redacti
     `Database schema version: ${facts.schemaVersion}`,
     `Config version: ${config.configVersion}`,
     `Projects: ${config.projects.length}`,
-    // How much to show: a missing button in a report is often just the level.
-    `Interface level: ${normalizeInterfaceLevel(config.ui.interfaceLevel)}`,
     '',
     `AI configured: ${config.ai.apiKey && config.ai.model ? 'yes' : 'no'}`,
     `AI provider: ${config.ai.provider}`,

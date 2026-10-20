@@ -1,0 +1,289 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode
+} from 'react'
+import { Portal } from '../ui/Portal'
+import { Button } from '../ui/Button'
+import { IconButton } from '../ui/IconButton'
+import { ArrowLeft, ArrowRight, Check, Icon, Lightbulb, X } from '../ui/icons'
+import { cx } from '../ui/cx'
+import { t } from '@shared/i18n'
+import { overlayViewport } from '../ui/overlay/layer'
+import { placeTip, type TipPosition, type TipSide } from './placement'
+import type { TipPointer } from './catalog'
+import { TipHighlights, type HighlightMark } from './TipHighlights'
+import './Coachmark.css'
+
+export interface CoachmarkStepper {
+  index: number
+  count: number
+  onBack: () => void
+  onNext: () => void
+  onGoTo: (index: number) => void
+}
+
+export interface CoachmarkProps {
+  /** The element pointed at. */
+  target: Element
+  side: TipSide
+  /** A short word above the title: "Tip", "Tour". */
+  eyebrow: string
+  title: string
+  body: string
+  /** Close (X). */
+  onClose: () => void
+  closeLabel: string
+  /** Steps of a walkthrough: dots, "2 of 7", Back and Next. */
+  stepper?: CoachmarkStepper
+  /** The buttons at the bottom, when it is not a walkthrough. */
+  actions?: ReactNode
+  /** Links under the buttons, such as "Don't show tips". */
+  footer?: ReactNode
+  /** Take focus on show: only when the person asked for it (they started the walkthrough). */
+  takeFocus?: boolean
+  /** Highlights on exactly what to click or drag (`TipPointer`). */
+  pointers?: readonly TipPointer[]
+}
+
+function rectOf(element: Element) {
+  const box = element.getBoundingClientRect()
+  return { top: box.top, left: box.left, width: box.width, height: box.height }
+}
+
+function sameRect(a: ReturnType<typeof rectOf> | null, b: ReturnType<typeof rectOf>) {
+  return !!a && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height
+}
+
+/** How often the tip checks whether its target moved (a drawer sliding in, a list loading). */
+const FOLLOW_MS = 200
+
+/** More steps than this, and the dots get a row of their own above Back and Next. */
+const LONG_TOUR = 8
+
+/** Where each pointer's control is now; one whose control is not on the page is left out. */
+function measurePointers(pointers: readonly TipPointer[]): HighlightMark[] {
+  const marks: HighlightMark[] = []
+  for (const pointer of pointers) {
+    const from = pointer.find()
+    if (!from) continue
+    const to = pointer.to ? pointer.to(from) : null
+    // A drag with nowhere to go says nothing: leave it out rather than mark nothing.
+    if (pointer.to && !to) continue
+    marks.push({ from: rectOf(from), to: to ? rectOf(to) : null, label: pointer.label() })
+  }
+  return marks
+}
+
+/**
+ * A small note beside the element it explains, with an arrow pointing at it
+ * and a softly glowing ring around it; what to click or drag gets a highlight
+ * of its own (`TipHighlights`). Not modal: the window stays usable, nothing is
+ * dimmed, and it never takes focus unless the person started a walkthrough.
+ * It is a labelled landmark, so a screen reader can find it, and Escape (from
+ * inside) or the X closes it.
+ */
+export function Coachmark({
+  target,
+  side,
+  eyebrow,
+  title,
+  body,
+  onClose,
+  closeLabel,
+  stepper,
+  actions,
+  footer,
+  takeFocus = false,
+  pointers
+}: CoachmarkProps) {
+  const titleId = useId()
+  const bodyId = useId()
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const primaryRef = useRef<HTMLButtonElement | null>(null)
+  const [anchor, setAnchor] = useState(() => rectOf(target))
+  const [position, setPosition] = useState<TipPosition | null>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [marks, setMarks] = useState<HighlightMark[]>([])
+
+  // Follow the target: scrolling, resizing and anything that moves it.
+  useEffect(() => {
+    let last: ReturnType<typeof rectOf> | null = null
+    let lastMarks = ''
+    const measure = () => {
+      if (pointers) {
+        const nextMarks = measurePointers(pointers)
+        const key = JSON.stringify(nextMarks)
+        if (key !== lastMarks) {
+          lastMarks = key
+          setMarks(nextMarks)
+        }
+      }
+      if (!target.isConnected) return
+      const next = rectOf(target)
+      if (sameRect(last, next)) return
+      last = next
+      setAnchor(next)
+    }
+    measure()
+    const timer = window.setInterval(measure, FOLLOW_MS)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', measure, true)
+    }
+  }, [target, pointers])
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const measured = { width: panel.offsetWidth, height: panel.offsetHeight }
+    setSize(measured)
+    setPosition(placeTip(anchor, measured, side, overlayViewport()))
+  }, [anchor, side, title, body, stepper?.index])
+
+  // Bring the target into view when it is off screen.
+  useEffect(() => {
+    const box = target.getBoundingClientRect()
+    if (
+      box.bottom < 0 ||
+      box.top > window.innerHeight ||
+      box.right < 0 ||
+      box.left > window.innerWidth
+    )
+      target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [target])
+
+  // Once placed: a hidden panel cannot take focus.
+  const placed = position !== null
+  useEffect(() => {
+    if (takeFocus && placed) (primaryRef.current ?? panelRef.current)?.focus()
+  }, [takeFocus, placed, stepper?.index])
+
+  const onKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose()
+        return
+      }
+      if (!stepper || (event.target as HTMLElement).closest('input, textarea')) return
+      if (event.key === 'ArrowRight' && stepper.index < stepper.count - 1) {
+        event.preventDefault()
+        stepper.onNext()
+      } else if (event.key === 'ArrowLeft' && stepper.index > 0) {
+        event.preventDefault()
+        stepper.onBack()
+      }
+    },
+    [onClose, stepper]
+  )
+
+  const style: CSSProperties = position
+    ? { top: position.top, left: position.left, ['--tip-arrow' as string]: `${position.arrow}px` }
+    : { top: 0, left: 0, visibility: 'hidden' }
+  const ring: CSSProperties = {
+    top: anchor.top - 4,
+    left: anchor.left - 4,
+    width: anchor.width + 8,
+    height: anchor.height + 8
+  }
+  const last = stepper ? stepper.index === stepper.count - 1 : false
+  // When the thing to click is the target itself, its highlight is ring enough.
+  const targetMarked = marks.some((mark) => sameRect(mark.from, anchor))
+
+  return (
+    <Portal>
+      {!targetMarked && <div className="nexus-coachmark-ring" style={ring} aria-hidden="true" />}
+      {marks.length > 0 && position && (
+        <TipHighlights
+          tip={{ top: position.top, left: position.left, width: size.width, height: size.height }}
+          marks={marks}
+        />
+      )}
+      <div
+        ref={panelRef}
+        role="region"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        tabIndex={-1}
+        className={cx('nexus-coachmark', position && `nexus-coachmark--${position.side}`)}
+        style={style}
+        onKeyDown={onKeyDown}
+        data-testid="coachmark"
+      >
+        <span className="nexus-coachmark__arrow" aria-hidden="true" />
+        <div className="nexus-coachmark__head">
+          <span className="nexus-coachmark__eyebrow">
+            <Icon icon={Lightbulb} className="nexus-coachmark__eyebrow-icon" />
+            {eyebrow}
+            {stepper && (
+              <span className="nexus-coachmark__count">
+                {t('onboarding:tips.stepOf', { step: stepper.index + 1, count: stepper.count })}
+              </span>
+            )}
+          </span>
+          <IconButton icon={X} size="sm" label={closeLabel} onClick={onClose} />
+        </div>
+        <h2 id={titleId} className="nexus-coachmark__title">
+          {title}
+        </h2>
+        <p id={bodyId} className="nexus-coachmark__body">
+          {body}
+        </p>
+        {stepper ? (
+          <div
+            className={cx(
+              'nexus-coachmark__stepper',
+              stepper.count > LONG_TOUR && 'nexus-coachmark__stepper--long'
+            )}
+          >
+            <div
+              className="nexus-coachmark__dots"
+              role="group"
+              aria-label={t('onboarding:tips.steps')}
+            >
+              {Array.from({ length: stepper.count }, (_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className={cx('nexus-coachmark__dot', index === stepper.index && 'is-current')}
+                  aria-label={t('onboarding:tips.goToStep', { step: index + 1 })}
+                  aria-current={index === stepper.index ? 'step' : undefined}
+                  onClick={() => stepper.onGoTo(index)}
+                />
+              ))}
+            </div>
+            <div className="nexus-coachmark__nav">
+              {stepper.index > 0 && (
+                <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={stepper.onBack}>
+                  {t('onboarding:tips.back')}
+                </Button>
+              )}
+              <Button
+                ref={primaryRef}
+                size="sm"
+                variant="primary"
+                iconEnd={last ? Check : ArrowRight}
+                onClick={stepper.onNext}
+              >
+                {last ? t('onboarding:tips.done') : t('onboarding:tips.next')}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          actions && <div className="nexus-coachmark__actions">{actions}</div>
+        )}
+        {footer && <div className="nexus-coachmark__footer">{footer}</div>}
+      </div>
+    </Portal>
+  )
+}

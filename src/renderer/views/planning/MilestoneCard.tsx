@@ -41,7 +41,6 @@ import { MilestoneDue } from './MilestoneDue'
 import type { MilestoneProgress } from './milestone-progress'
 import './MilestoneCard.css'
 import { t } from '@shared/i18n'
-import { useShown } from '../../navigation/interface-level'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { HEALTH_TONE } from '@shared/planning/health'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
@@ -292,7 +291,6 @@ export function MilestoneCard({
     )
   const done = progress.byStatus.done.length
   const pins = usePins()
-  const releaseNotesShown = useShown('milestone:release-notes')
   const repeating = repeatText(milestone)
 
   return (
@@ -331,16 +329,11 @@ export function MilestoneCard({
             ...(rounds?.stop
               ? [{ label: t('tasks:rounds.stopRepeating'), icon: Pause, onSelect: rounds.stop }]
               : []),
-            // Write release notes is Everything (how much to show).
-            ...(releaseNotesShown
-              ? [
-                  {
-                    label: t('tasks:releaseNotes.write'),
-                    icon: ScrollText,
-                    onSelect: onWriteReleaseNotes
-                  }
-                ]
-              : []),
+            {
+              label: t('tasks:releaseNotes.write'),
+              icon: ScrollText,
+              onSelect: onWriteReleaseNotes
+            },
             {
               label: t('tasks:milestoneCard.delete'),
               icon: Trash2,

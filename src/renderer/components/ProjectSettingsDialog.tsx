@@ -32,17 +32,8 @@ import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectIconPicker } from './ProjectIconPicker'
 import { ProjectLessonsGroup } from './ProjectLessonsGroup'
-import { HiddenAtLevelNote } from './InterfaceLevelSwitch'
 import type { ProjectIcon } from '@shared/project-icons'
-import {
-  DEFAULT_PROJECT_STAGE,
-  normalizeProjectStage,
-  PROJECT_STAGES,
-  type ProjectStage
-} from '@shared/project-stages'
-import { normalizeUpdateReminder } from '@shared/status-updates'
-import { isBelow } from '@shared/interface-level'
-import { useInterfaceLevel, useLevelRule } from '../navigation/interface-level'
+import { normalizeProjectStage, PROJECT_STAGES, type ProjectStage } from '@shared/project-stages'
 import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { useSavedDraft } from '../hooks/useSavedDraft'
@@ -72,39 +63,6 @@ import './ProjectSettingsDialog.css'
 import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
-
-/** Which of Project settings' levelled groups hold something in this project. */
-interface ProjectSettingsUses {
-  taskTypes: boolean
-  fields: boolean
-  rules: boolean
-  budget: boolean
-}
-
-const NOTHING_USED: ProjectSettingsUses = {
-  taskTypes: false,
-  fields: false,
-  rules: false,
-  budget: false
-}
-
-async function readProjectSettingsUses(projectId: string): Promise<ProjectSettingsUses> {
-  const [types, fields, rules, budget, billing] = await Promise.all([
-    window.nexusAPI.getPlanningTaskTypes(projectId),
-    window.nexusAPI.getPlanningFields(projectId),
-    window.nexusAPI.getPlanningRules(projectId),
-    window.nexusAPI.getBudget(projectId),
-    window.nexusAPI.getBillingSettings(projectId)
-  ])
-  return {
-    taskTypes: types.ok && types.value.length > 0,
-    fields: fields.ok && fields.value.length > 0,
-    rules: rules.ok && rules.value.length > 0,
-    budget:
-      (budget.ok && budget.value.amount !== null) ||
-      (billing.ok && (billing.value.hourlyRate !== null || billing.value.newTimeBillable))
-  }
-}
 
 interface ProjectSettingsDialogProps {
   project: RendererProject
@@ -155,44 +113,6 @@ export function ProjectSettingsDialog({
       if (result.ok) setAiSettings(result.value)
     })
   }, [project.id])
-
-  // How much to show: a group the level leaves out still shows when this
-  // project uses it. What it uses is read only below Everything.
-  const levelRule = useLevelRule()
-  const { level } = useInterfaceLevel()
-  const [uses, setUses] = useState<ProjectSettingsUses>(NOTHING_USED)
-  const readUses = isBelow(level, 'everything')
-  useEffect(() => {
-    if (!readUses) return
-    let cancelled = false
-    void readProjectSettingsUses(project.id).then((found) => {
-      if (!cancelled) setUses(found)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [project.id, readUses])
-
-  // Each levelled group, shown or not: the one place the dialog asks, so the
-  // note below appears only when the level really leaves something out.
-  const show = {
-    stage: levelRule(
-      'project-settings:stage',
-      normalizeProjectStage(current.stage) !== DEFAULT_PROJECT_STAGE
-    ),
-    statusReminder: levelRule(
-      'project-settings:status-reminder',
-      normalizeUpdateReminder(current.updateReminder).cadence !== 'off'
-    ),
-    triage: levelRule('project-settings:triage', current.triageCaptures === true),
-    budget: levelRule('project-settings:budget', uses.budget),
-    github: levelRule('project-settings:github', Boolean(current.githubRepository)),
-    estimates: levelRule('project-settings:estimates', current.estimateUnit === 'hours'),
-    taskTypes: levelRule('project-settings:task-types', uses.taskTypes),
-    fields: levelRule('project-settings:fields', uses.fields),
-    rules: levelRule('project-settings:rules', uses.rules)
-  }
-  const somethingHidden = Object.values(show).includes(false)
 
   useEffect(() => {
     if (!saved) return
@@ -368,38 +288,30 @@ export function ProjectSettingsDialog({
               ]}
             />
           )}
-          {show.stage && (
-            <Select
-              label={t('projects:projectStages.stage')}
-              hint={t('projects:projectStages.stageHint')}
-              value={normalizeProjectStage(current.stage)}
-              onChange={(event) =>
-                void saveAppearance({ stage: event.target.value as ProjectStage })
-              }
-              options={PROJECT_STAGES.map((stage) => ({
-                value: stage,
-                label: projectStageName(stage, stageNames.names)
-              }))}
-            />
-          )}
-          {show.statusReminder && (
-            <StatusUpdateReminderFields
-              value={current.updateReminder}
-              onChange={(updateReminder) => void saveAppearance({ updateReminder })}
-            />
-          )}
-          {show.triage && <TriageSetting project={current} onSaved={done} onError={setError} />}
+          <Select
+            label={t('projects:projectStages.stage')}
+            hint={t('projects:projectStages.stageHint')}
+            value={normalizeProjectStage(current.stage)}
+            onChange={(event) => void saveAppearance({ stage: event.target.value as ProjectStage })}
+            options={PROJECT_STAGES.map((stage) => ({
+              value: stage,
+              label: projectStageName(stage, stageNames.names)
+            }))}
+          />
+          <StatusUpdateReminderFields
+            value={current.updateReminder}
+            onChange={(updateReminder) => void saveAppearance({ updateReminder })}
+          />
+          <TriageSetting project={current} onSaved={done} onError={setError} />
         </Group>
 
-        {show.budget && (
-          <Group
-            title={t('projects:costs.budget')}
-            description={t('projects:costs.budgetSettingsDescription')}
-          >
-            <ProjectBudgetRow projectId={current.id} />
-            <ProjectBillingFields projectId={current.id} />
-          </Group>
-        )}
+        <Group
+          title={t('projects:costs.budget')}
+          description={t('projects:costs.budgetSettingsDescription')}
+        >
+          <ProjectBudgetRow projectId={current.id} />
+          <ProjectBillingFields projectId={current.id} />
+        </Group>
 
         <Group
           title={t('projects:projectSettingsDialog.folder')}
@@ -426,31 +338,27 @@ export function ProjectSettingsDialog({
           )}
         </Group>
 
-        {show.github && (
-          <Group
-            title={t('projects:projectSettingsDialog.github')}
-            description={t('projects:projectSettingsDialog.githubDescription')}
-          >
-            <ProjectGithubRepository project={current} onSaved={done} setError={setError} />
-          </Group>
-        )}
+        <Group
+          title={t('projects:projectSettingsDialog.github')}
+          description={t('projects:projectSettingsDialog.githubDescription')}
+        >
+          <ProjectGithubRepository project={current} onSaved={done} setError={setError} />
+        </Group>
 
-        {show.estimates && (
-          <Group
-            title={t('projects:projectSettingsDialog.estimates')}
-            description={t('projects:projectSettingsDialog.howProjectsTaskEstimates')}
-          >
-            <SegmentedControl
-              label={t('projects:projectSettingsDialog.estimate')}
-              value={current.estimateUnit ?? 'points'}
-              onChange={(unit) => void saveEstimateUnit(unit)}
-              options={[
-                { value: 'points', label: t('projects:projectSettingsDialog.points') },
-                { value: 'hours', label: t('projects:projectSettingsDialog.hours') }
-              ]}
-            />
-          </Group>
-        )}
+        <Group
+          title={t('projects:projectSettingsDialog.estimates')}
+          description={t('projects:projectSettingsDialog.howProjectsTaskEstimates')}
+        >
+          <SegmentedControl
+            label={t('projects:projectSettingsDialog.estimate')}
+            value={current.estimateUnit ?? 'points'}
+            onChange={(unit) => void saveEstimateUnit(unit)}
+            options={[
+              { value: 'points', label: t('projects:projectSettingsDialog.points') },
+              { value: 'hours', label: t('projects:projectSettingsDialog.hours') }
+            ]}
+          />
+        </Group>
 
         <Group
           title={t('projects:taskPrefix.title')}
@@ -490,27 +398,23 @@ export function ProjectSettingsDialog({
           <ProjectLabelsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
         </Group>
 
-        {show.taskTypes && (
-          <Group
-            title={t('projects:projectSettingsDialog.taskTypes')}
-            description={t('projects:projectSettingsDialog.taskTypesDescription')}
-          >
-            <ProjectTaskTypesManager
-              projectId={current.id}
-              onError={setError}
-              onSaved={labelsSaved}
-            />
-          </Group>
-        )}
+        <Group
+          title={t('projects:projectSettingsDialog.taskTypes')}
+          description={t('projects:projectSettingsDialog.taskTypesDescription')}
+        >
+          <ProjectTaskTypesManager
+            projectId={current.id}
+            onError={setError}
+            onSaved={labelsSaved}
+          />
+        </Group>
 
-        {show.fields && (
-          <Group
-            title={t('projects:projectSettingsDialog.fields')}
-            description={t('projects:projectSettingsDialog.fieldsDescription')}
-          >
-            <ProjectFieldsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
-          </Group>
-        )}
+        <Group
+          title={t('projects:projectSettingsDialog.fields')}
+          description={t('projects:projectSettingsDialog.fieldsDescription')}
+        >
+          <ProjectFieldsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
+        </Group>
 
         <Group
           title={t('projects:boardColumns.title')}
@@ -524,14 +428,9 @@ export function ProjectSettingsDialog({
           />
         </Group>
 
-        {show.rules && (
-          <Group title={t('projects:rules.title')} description={t('projects:rules.description')}>
-            <ProjectRulesManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
-          </Group>
-        )}
-
-        {/* What the level leaves out here is one click away, and only when it leaves something out. */}
-        {somethingHidden && <HiddenAtLevelNote what="settings" />}
+        <Group title={t('projects:rules.title')} description={t('projects:rules.description')}>
+          <ProjectRulesManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
+        </Group>
 
         {autoRun && (
           <Group title={t('projects:projectSettingsDialog.board')}>

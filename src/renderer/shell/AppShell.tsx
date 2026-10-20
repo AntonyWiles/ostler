@@ -28,6 +28,7 @@ import { useShortcuts } from '../navigation/shortcuts'
 import { readLastProject } from '../navigation/last-view'
 import { AgentActivityProvider } from './AgentActivity'
 import { HelpProvider, useHelp } from '../help/HelpProvider'
+import { TipsProvider } from '../tips/TipsProvider'
 import { useImportDialog } from '../components/import/useImportDialog'
 import { useAppearance } from '../ui/theme/ThemeProvider'
 import { TitleBar, useCustomTitleBar } from './TitleBar'
@@ -78,7 +79,9 @@ function useNarrowWindow(): boolean {
 export function AppShell() {
   return (
     <ShellProviders>
-      <Shell />
+      <TipsProvider>
+        <Shell />
+      </TipsProvider>
     </ShellProviders>
   )
 }

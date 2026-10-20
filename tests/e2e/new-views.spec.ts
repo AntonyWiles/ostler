@@ -6,15 +6,12 @@ import * as path from 'path'
 import * as net from 'node:net'
 import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
-import type { InterfaceLevel } from '../../src/shared/interface-level'
 import { electronArgs } from './electron-args'
 
 /**
  * The newer views, each driven end to end the way a person meets them: To
- * triage, Goals, countdowns, the Shopping list and the weekly review. Every
- * test starts where a new install does, on Essentials, and switches to the
- * level the feature needs first. Nexus runs off screen on a scratch data
- * folder.
+ * triage, Goals, countdowns, the Shopping list and the weekly review. Nexus
+ * runs off screen on a scratch data folder.
  */
 
 const moduleRequire = createRequire(__filename)
@@ -73,8 +70,7 @@ async function launch(projects: WatchedProject[]): Promise<void> {
         ui: {
           ...DEFAULT_CONFIG.ui,
           firstRunCompleted: true,
-          lastSeenVersion: APP_VERSION,
-          interfaceLevel: 'essentials'
+          lastSeenVersion: APP_VERSION
         },
         harness: { ...DEFAULT_CONFIG.harness, enabled: false, port },
         automationApi: { ...DEFAULT_CONFIG.automationApi, enabled: false, port: automationPort }
@@ -104,24 +100,6 @@ async function launch(projects: WatchedProject[]): Promise<void> {
     /Good (morning|afternoon|evening)/,
     { timeout: 20_000 }
   )
-}
-
-const LEVEL_NAMES: Record<InterfaceLevel, string> = {
-  essentials: 'Essentials',
-  standard: 'Standard',
-  everything: 'Everything'
-}
-
-/** Switches How much to show from the sidebar, as a person would. */
-async function showLevel(level: InterfaceLevel): Promise<void> {
-  await window.getByRole('button', { name: /^Showing: / }).click()
-  await window
-    .getByRole('dialog', { name: 'How much to show' })
-    .getByRole('radio', { name: new RegExp(LEVEL_NAMES[level]) })
-    .click()
-  await expect(window.getByRole('button', { name: `Showing: ${LEVEL_NAMES[level]}` })).toBeVisible()
-  await window.keyboard.press('Escape')
-  await expect(window.getByRole('dialog', { name: 'How much to show' })).toHaveCount(0)
 }
 
 /** The titles of a project's planned tasks, or of those waiting in its To triage. */
@@ -172,7 +150,6 @@ test.afterEach(async () => {
 test('To triage: two quick captures, one accepted by keyboard, one moved and moved back', async () => {
   test.setTimeout(90_000)
   await launch([project('triage-house', 'House'), project('triage-garden', 'Garden')])
-  await showLevel('everything')
 
   // Triage new captures, in House's Project settings.
   await openProject('House')
@@ -272,7 +249,6 @@ test('Goals: a goal of my own with a unit, summing the project goals that count 
     },
     { start: isoDay(-30), target: isoDay(60), today: isoDay(0) }
   )
-  await showLevel('standard')
 
   // Goals, from the command palette.
   await window.keyboard.press('Control+K')
@@ -339,7 +315,6 @@ test('Countdowns: a pinned task with a due date counts down on Home', async () =
     })
     if (!made.ok) throw new Error(made.error)
   }, isoDay(3))
-  await showLevel('standard')
 
   // Pin it to the sidebar from its drawer.
   await openProject('Kitchen')
@@ -384,7 +359,6 @@ test('Shopping list: two items with prices, one bought, and the Budget card foll
     const set = await nexus.setBudget('shopping-bathroom', { amount: 20000, currency: 'GBP' })
     if (!set.ok) throw new Error(set.error)
   })
-  await showLevel('everything')
   await openProject('Bathroom')
 
   /** The Overview's Budget card: each number by its term, and the still-to-buy line. */
@@ -453,7 +427,6 @@ test('Weekly review: opened from Home, stepped through and finished', async () =
     },
     { overdue: isoDay(-2), soon: isoDay(2) }
   )
-  await showLevel('standard')
 
   // Home offers the review, with none done yet.
   await window.getByRole('link', { name: 'Home' }).click()

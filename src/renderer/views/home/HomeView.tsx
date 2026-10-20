@@ -81,7 +81,6 @@ import { QuickAddForm } from '../../components/quick-add/QuickAddForm'
 import { useOpenInNewWindow, usePopOutRoute } from '../../shell/pop-out'
 import './HomeView.css'
 import { t } from '@shared/i18n'
-import { useLevelRule } from '../../navigation/interface-level'
 import { formatDate } from '@shared/format'
 
 /**
@@ -108,8 +107,6 @@ export function HomeView() {
   const openInNewWindow = useOpenInNewWindow()
   // Show my progress (N3.6): while it is off, Home asks for nothing more.
   const showProgress = useShowProgress()
-  // How much to show: Home's links into views the level hides wait for that level.
-  const shown = useLevelRule()
   const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
   const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
   // Wrapped, so "not read yet" (null) differs from "no review yet" (record: null).
@@ -161,26 +158,18 @@ export function HomeView() {
         </div>
         {!empty && (
           <div className="nexus-home-header-actions">
-            {shown('global:weekly-review', Boolean(lastReview.value?.record)) && (
-              <>
-                <span className="nexus-home-last-review">
-                  {lastReview.value === null
-                    ? ''
-                    : lastReview.value.record
-                      ? t('views:weeklyReview.lastReview', {
-                          when: relativeTimeText(lastReview.value.record.finishedAt)
-                        })
-                      : t('views:weeklyReview.noReviewYet')}
-                </span>
-                <Button
-                  size="sm"
-                  icon={ClipboardCheck}
-                  onClick={() => navigate(weeklyReviewPath())}
-                >
-                  {t('views:weeklyReview.start')}
-                </Button>
-              </>
-            )}
+            <span className="nexus-home-last-review">
+              {lastReview.value === null
+                ? ''
+                : lastReview.value.record
+                  ? t('views:weeklyReview.lastReview', {
+                      when: relativeTimeText(lastReview.value.record.finishedAt)
+                    })
+                  : t('views:weeklyReview.noReviewYet')}
+            </span>
+            <Button size="sm" icon={ClipboardCheck} onClick={() => navigate(weeklyReviewPath())}>
+              {t('views:weeklyReview.start')}
+            </Button>
             <Menu
               label={t('views:briefing.menu')}
               renderTrigger={(trigger) => (
@@ -204,7 +193,7 @@ export function HomeView() {
                   onSelect: () => void printMyWeek('pdf')
                 },
                 // Open in new window (N5.8a), except in Home's own pop-out.
-                ...(popOut || !shown('more:open-in-new-window')
+                ...(popOut
                   ? []
                   : [
                       { type: 'separator' as const },
@@ -275,9 +264,7 @@ export function HomeView() {
                       {t('views:reschedule.open')}
                     </Button>
                   )}
-                  {shown('global:my-work') && (
-                    <Link to={myWorkPath()}>{t('views:homeView.seeAllMyWork')}</Link>
-                  )}
+                  <Link to={myWorkPath()}>{t('views:homeView.seeAllMyWork')}</Link>
                 </>
               }
             >
@@ -330,13 +317,9 @@ export function HomeView() {
             title={t('views:homeView.projects')}
             actions={
               <>
-                {shown('home:projects-board', projectsLayout === 'board') && (
-                  <ProjectsLayoutSwitch value={projectsLayout} onChange={setProjectsLayout} />
-                )}
-                {shown('global:timeline-overview') && (
-                  <Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>
-                )}
-                {shown('global:goals') && <Link to={goalsPath()}>{t('views:goals.open')}</Link>}
+                <ProjectsLayoutSwitch value={projectsLayout} onChange={setProjectsLayout} />
+                <Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>
+                <Link to={goalsPath()}>{t('views:goals.open')}</Link>
               </>
             }
           >

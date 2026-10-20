@@ -75,7 +75,6 @@ import {
 export { conflictText } from './timeline-drawing'
 import { compareBaseline, planItemDates } from '@shared/planning/baselines'
 import { useBaseline, useBaselines } from '../baselines/useBaselines'
-import { useShown } from '../../../navigation/interface-level'
 import {
   baselineSummaryWords,
   milestoneBaselineWords,
@@ -252,8 +251,6 @@ export function TimelineView({
   // Compare with (N7.4): the chosen baseline against the live plan, by the one rule.
   const { baselines, reload: reloadBaselines } = useBaselines(ws.projectId)
   const chosenBaseline = baselines.find((entry) => entry.id === settings.compareWith) ?? null
-  // How much to show: Save baseline waits for Everything unless the project has one.
-  const showBaselines = useShown('more:baselines', baselines.length > 0)
   const baselineRecord = useBaseline(ws.projectId, chosenBaseline?.id ?? null)
   const comparison = useMemo(() => {
     if (!baselineRecord || !chosenBaseline) return null
@@ -627,11 +624,9 @@ export function TimelineView({
           >
             {t('views:timelineView.showTable')}
           </Button>
-          {showBaselines && (
-            <Button size="sm" variant="ghost" icon={Camera} onClick={() => setSavingBaseline(true)}>
-              {t('views:baselines.save')}
-            </Button>
-          )}
+          <Button size="sm" variant="ghost" icon={Camera} onClick={() => setSavingBaseline(true)}>
+            {t('views:baselines.save')}
+          </Button>
           {toolbarEnd}
         </>
       }
@@ -667,6 +662,7 @@ export function TimelineView({
         onChange={(event) => update({ groupBy: event.target.value as TimelineGroupBy })}
       />
       <Checkbox
+        className="timeline-view__critical-path"
         label={t('views:timelineView.showCriticalPath')}
         checked={settings.criticalPath}
         onChange={(event) => update({ criticalPath: event.target.checked })}

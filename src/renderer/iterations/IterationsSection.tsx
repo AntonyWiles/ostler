@@ -6,7 +6,6 @@ import { CircleCheck, Ellipsis, Pencil, Play, ScrollText, Trash2 } from '../ui/i
 import { estimateAmount, iterationDates, iterationStatusLabel } from './iteration-words'
 import './iterations.css'
 import { t } from '@shared/i18n'
-import { useShown } from '../navigation/interface-level'
 
 const STATUS_TONE: Record<PlanningIteration['status'], BadgeTone> = {
   active: 'info',
@@ -34,7 +33,6 @@ export function IterationsSection({
   /** Write release notes (N9.9) from the iteration's finished tasks. */
   onWriteReleaseNotes: (iteration: PlanningIteration) => void
 }) {
-  const releaseNotesShown = useShown('milestone:release-notes')
   const unit = useProjectEstimateUnit(ws.projectId)
   if (ws.iterations.length === 0) return null
   const anyActive = ws.iterations.some((iteration) => iteration.status === 'active')
@@ -118,16 +116,11 @@ export function IterationsSection({
                       icon: Pencil,
                       onSelect: () => onEdit(iteration)
                     },
-                    // Write release notes is Everything (how much to show).
-                    ...(releaseNotesShown
-                      ? [
-                          {
-                            label: t('tasks:releaseNotes.write'),
-                            icon: ScrollText,
-                            onSelect: () => onWriteReleaseNotes(iteration)
-                          }
-                        ]
-                      : []),
+                    {
+                      label: t('tasks:releaseNotes.write'),
+                      icon: ScrollText,
+                      onSelect: () => onWriteReleaseNotes(iteration)
+                    },
                     {
                       label: t('tasks:iterations.delete'),
                       icon: Trash2,

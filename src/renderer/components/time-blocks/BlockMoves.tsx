@@ -9,7 +9,6 @@ import type {
 import { formatIsoDate } from '@shared/dates'
 import { clockTime } from '@shared/planning/time-blocks'
 import { t } from '@shared/i18n'
-import { useShown } from '../../navigation/interface-level'
 import { blockTimeRange } from '../../hooks/useTimeBlocks'
 import { Button, Dialog, useToast } from '../../ui'
 import { CalendarClock } from '../../ui/icons'
@@ -110,10 +109,7 @@ export function PassedBlocks({
   onChanged?: () => void
 }) {
   const [open, setOpen] = useState(false)
-  // How much to show: moving to free time is Standard; the passed blocks still count.
-  const moveShown = useShown('calendar:move-to-free')
   if (blocks.length === 0) return null
-  if (!moveShown) return <span>{t('views:blockMoves.passedCount', { count: blocks.length })}</span>
   return (
     <>
       <span>{t('views:blockMoves.passedCount', { count: blocks.length })}</span>
@@ -351,9 +347,6 @@ export function FillDayButton({
   variant?: 'secondary' | 'ghost'
 }) {
   const [open, setOpen] = useState(false)
-  // How much to show: Fill my day is Standard.
-  const shown = useShown('calendar:fill-my-day')
-  if (!shown) return null
   return (
     <>
       <Button

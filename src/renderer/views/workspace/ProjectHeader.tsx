@@ -28,7 +28,7 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
   const gitState = useGitState(project.id, folder !== null)
 
   return (
-    <header className="nexus-workspace-header">
+    <header className="nexus-workspace-header" data-tour="project-header">
       <ProjectMark
         project={{ color: project.color || 'var(--color-accent)', icon: project.icon }}
         className="nexus-workspace-dot"
@@ -55,7 +55,7 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
         content={t('navigation:projectHeader.quickAddPress')}
         shortcut={shortcut('new-task').keys}
       >
-        <Button variant="primary" icon={Plus} onClick={onNewTask}>
+        <Button variant="primary" icon={Plus} onClick={onNewTask} data-tour="new-task">
           {t('navigation:projectHeader.newTask')}
         </Button>
       </Tooltip>

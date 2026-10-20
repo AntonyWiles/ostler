@@ -29,7 +29,6 @@ import { RecurrenceRuleFields, useRuleDraft } from './RecurrenceRuleFields'
 import { usePeople } from '../../context/PeopleContext'
 import { TYPING_PAUSE_MS } from '../../hooks/planning/drawer-saves'
 import { t } from '@shared/i18n'
-import { useShown } from '../../navigation/interface-level'
 import { formatDate, formatDateTime } from '@shared/format'
 
 /**
@@ -234,8 +233,6 @@ function RepeatDialog({
   const [endsOn, setEndsOn] = useState(current?.endsOn ?? '')
   const [remaining, setRemaining] = useState<number | null>(current?.remaining ?? 5)
   const [rotation, setRotation] = useState<string[] | null>(current?.rotation ?? null)
-  // Take turns waits for Standard, unless the repeat already takes turns.
-  const takeTurnsShown = useShown('task:take-turns', (current?.rotation?.length ?? 0) > 0)
   const [goToAgents, setGoToAgents] = useState(current?.goToAgents ?? false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -392,9 +389,7 @@ function RepeatDialog({
             )}
           </RadioGroup>
         )}
-        {preset !== 'none' && takeTurnsShown && (
-          <TakeTurnsEditor rotation={rotation} onChange={setRotation} />
-        )}
+        {preset !== 'none' && <TakeTurnsEditor rotation={rotation} onChange={setRotation} />}
         {preset !== 'none' && canGoToAgents && (
           <Switch
             label={t('tasks:taskRepeatSection.goToAgents')}

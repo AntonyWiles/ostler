@@ -6,7 +6,8 @@ import type {
 } from '@shared/nexus-api'
 import { useState, type KeyboardEvent } from 'react'
 import { isValidHotkey, sameHotkey } from '@shared/nexus-api'
-import { Radio, RadioGroup, Select, Switch, TextField } from '../../../ui'
+import { Button, Radio, RadioGroup, Select, Switch, TextField, useToast } from '../../../ui'
+import { useOptionalTips } from '../../../tips/TipsProvider'
 import { useFeatures } from '../../../navigation/features'
 import { accentTokens } from '../../../ui/theme/accent'
 import { useAppearance } from '../../../ui/theme/ThemeProvider'
@@ -16,8 +17,6 @@ import { languageName, t } from '@shared/i18n'
 import { LANGUAGE_SYSTEM } from '@shared/nexus-api'
 import { useLocale } from '../../../i18n/LocaleProvider'
 import { normalizeWorkingHours, parseClockTime } from '@shared/planning/time-blocks'
-import { InterfaceLevelChoices } from '../../../components/InterfaceLevelSwitch'
-import { useShown } from '../../../navigation/interface-level'
 
 interface Choice<T extends string> {
   value: T
@@ -201,8 +200,6 @@ function WindowsGroup() {
   const { config, saveConfig } = useSettings()
   const features = useFeatures()
   const desktop = config.desktop
-  // How much to show: Snip to task is Standard; once it is on it always shows.
-  const snipShown = useShown('settings-group:snip', desktop.snipHotkeyEnabled)
   return (
     <SettingsGroup title={t('settings:general.windows')}>
       <Switch
@@ -246,26 +243,22 @@ function WindowsGroup() {
         disabled={!desktop.quickAddHotkeyEnabled}
         onCommit={(quickAddHotkey) => void saveConfig({ desktop: { quickAddHotkey } })}
       />
-      {snipShown && (
-        <>
-          <Switch
-            label={t('settings:general.snipAnywhere')}
-            hint={t('settings:general.keyStartsSnip')}
-            checked={desktop.snipHotkeyEnabled}
-            onChange={(event) =>
-              void saveConfig({ desktop: { snipHotkeyEnabled: event.target.checked } })
-            }
-          />
-          <HotkeyField
-            label={t('settings:general.snipKey')}
-            hint={t('settings:general.snipKeyHint')}
-            value={desktop.snipHotkey}
-            taken={desktop.quickAddHotkey}
-            disabled={!desktop.snipHotkeyEnabled}
-            onCommit={(snipHotkey) => void saveConfig({ desktop: { snipHotkey } })}
-          />
-        </>
-      )}
+      <Switch
+        label={t('settings:general.snipAnywhere')}
+        hint={t('settings:general.keyStartsSnip')}
+        checked={desktop.snipHotkeyEnabled}
+        onChange={(event) =>
+          void saveConfig({ desktop: { snipHotkeyEnabled: event.target.checked } })
+        }
+      />
+      <HotkeyField
+        label={t('settings:general.snipKey')}
+        hint={t('settings:general.snipKeyHint')}
+        value={desktop.snipHotkey}
+        taken={desktop.quickAddHotkey}
+        disabled={!desktop.snipHotkeyEnabled}
+        onCommit={(snipHotkey) => void saveConfig({ desktop: { snipHotkey } })}
+      />
     </SettingsGroup>
   )
 }
@@ -349,6 +342,44 @@ function WorkingHoursGroup() {
   )
 }
 
+/**
+ * Tips and tours: turn the tips off or on, take the walkthrough again, and
+ * let tips closed with "Got it" or "Don't show again" show once more. The
+ * walkthrough can be taken with tips off; only the ones that offer themselves stop.
+ */
+function TipsGroup() {
+  const tips = useOptionalTips()
+  const { markSaved } = useSettings()
+  const { toast } = useToast()
+  if (!tips) return null
+  return (
+    <SettingsGroup title={t('settings:general.tips.title')}>
+      <Switch
+        label={t('settings:general.tips.show')}
+        hint={t('settings:general.tips.hint')}
+        checked={tips.enabled}
+        onChange={(event) => void tips.setEnabled(event.target.checked).then(markSaved)}
+      />
+      <div className="nexus-settings-inline-actions">
+        <Button onClick={tips.startTour}>{t('settings:general.tips.takeTour')}</Button>
+        <Button
+          variant="ghost"
+          onClick={() =>
+            void tips.resetDismissed().then(() =>
+              toast({
+                title: t('settings:general.tips.resetDone'),
+                body: t('settings:general.tips.resetDoneBody')
+              })
+            )
+          }
+        >
+          {t('settings:general.tips.reset')}
+        </Button>
+      </div>
+    </SettingsGroup>
+  )
+}
+
 /** Settings › General: appearance (P2.1), where the app opens, and Windows (P8.2). */
 export function GeneralSection() {
   const { config, saveConfig, markSaved } = useSettings()
@@ -361,23 +392,8 @@ export function GeneralSection() {
     if (await setAppearance(change)) markSaved()
   }
 
-  // How much to show: Show my progress is Standard; once it is on it always shows.
-  const progressShown = useShown('settings-group:progress', config.ui.showProgress === true)
   return (
     <>
-      {/* How much to show: the same choice as the sidebar's switch. */}
-      <SettingsGroup
-        title={t('navigation:interfaceLevel.legend')}
-        description={t('settings:general.interfaceLevelHint')}
-      >
-        <div className="nexus-settings-row">
-          <InterfaceLevelChoices
-            name="settings"
-            legend={t('settings:general.interfaceLevelLegend')}
-          />
-        </div>
-      </SettingsGroup>
-
       <SettingsGroup title={t('settings:general.appearance')}>
         <ChoiceGroup
           name="theme"
@@ -424,16 +440,16 @@ export function GeneralSection() {
 
       <WorkingHoursGroup />
 
-      {progressShown && (
-        <SettingsGroup title={t('settings:general.progress.title')}>
-          <Switch
-            label={t('settings:general.progress.show')}
-            hint={t('settings:general.progress.hint')}
-            checked={config.ui.showProgress === true}
-            onChange={(event) => void saveConfig({ ui: { showProgress: event.target.checked } })}
-          />
-        </SettingsGroup>
-      )}
+      <SettingsGroup title={t('settings:general.progress.title')}>
+        <Switch
+          label={t('settings:general.progress.show')}
+          hint={t('settings:general.progress.hint')}
+          checked={config.ui.showProgress === true}
+          onChange={(event) => void saveConfig({ ui: { showProgress: event.target.checked } })}
+        />
+      </SettingsGroup>
+
+      <TipsGroup />
 
       <CalendarsGroup />
 

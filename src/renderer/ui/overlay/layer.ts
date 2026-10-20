@@ -9,7 +9,7 @@ import {
   type RefObject
 } from 'react'
 import { useDismissable, type DismissableBackdropProps } from '../../hooks/useDismissable'
-import { computePosition, type Placement } from './position'
+import { computePosition, type Placement, type Viewport } from './position'
 import './overlay.css'
 
 /*
@@ -264,6 +264,20 @@ export function useAnchoredLayer({
 }
 
 /**
+ * The window as overlays may use it: below the app's own title bar when it
+ * draws one (`--title-bar-height`, set by useReserveTitleBar), the same line
+ * every backdrop starts at.
+ */
+export function overlayViewport(): Viewport {
+  const bar = parseFloat(document.documentElement.style.getPropertyValue('--title-bar-height'))
+  return {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    top: Number.isFinite(bar) ? bar : 0
+  }
+}
+
+/**
  * How a layer waits for its first position: unseen and unclickable, but not
  * `visibility: hidden`, which would make it unfocusable. A menu focuses its
  * first item in an effect that runs before the positioned render reaches the
@@ -309,7 +323,7 @@ export function useAnchoredPosition(
           height: floating.offsetHeight
         },
         pointX !== undefined ? 'bottom-start' : placement,
-        { width: window.innerWidth, height: window.innerHeight }
+        overlayViewport()
       )
       setStyle({
         top: position.top,

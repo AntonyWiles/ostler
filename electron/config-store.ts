@@ -77,11 +77,7 @@ import {
 import { normalizeZoomLevel } from '@shared/zoom'
 import { normalizeWorkingHours } from '@shared/planning/time-blocks'
 import { normalizeFocusSettings } from '@shared/focus'
-import {
-  NEW_INSTALL_LEVEL,
-  isInterfaceLevel,
-  normalizeInterfaceLevel
-} from '@shared/interface-level'
+import { normalizeTipsSettings } from '@shared/tips'
 import { containsPath, normalizeAndResolve, pathsEqual, sanitizePath } from './paths'
 import { projectAgentsPlanFirst } from '@shared/plan-first'
 import { projectReviewBeforeMe } from '@shared/reviewer-runs'
@@ -720,14 +716,22 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     }
   },
   {
-    // How much to show (interface levels): a new install starts on
-    // Essentials; an existing one keeps everything it had (Everything).
+    // How much to show (interface levels) was removed: every view and
+    // control shows for everyone, so the saved level goes.
     version: 40,
     name: 'interface-level',
-    up: (config, { newInstall }) => {
+    up: (config) => {
+      if (isRecord(config.ui)) delete config.ui.interfaceLevel
+    }
+  },
+  {
+    // Tips and the walkthrough: on for everyone, none dismissed yet. They
+    // start in the sample project, so an existing install sees them only there.
+    version: 41,
+    name: 'tips',
+    up: (config) => {
       const ui: Record<string, unknown> = isRecord(config.ui) ? config.ui : {}
-      if (!isInterfaceLevel(ui.interfaceLevel))
-        ui.interfaceLevel = newInstall ? NEW_INSTALL_LEVEL : 'everything'
+      ui.tips = normalizeTipsSettings(ui.tips)
       config.ui = ui
     }
   }
@@ -1050,7 +1054,7 @@ export class ConfigStore {
       workingHours: normalizeWorkingHours(nextConfig.ui.workingHours),
       projectStageNames: normalizeProjectStageNames(nextConfig.ui.projectStageNames),
       showProgress: nextConfig.ui.showProgress === true,
-      interfaceLevel: normalizeInterfaceLevel(nextConfig.ui.interfaceLevel)
+      tips: normalizeTipsSettings(nextConfig.ui.tips)
     }
     this.save(nextConfig)
     this.config = nextConfig

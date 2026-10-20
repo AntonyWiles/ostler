@@ -27,7 +27,6 @@ import {
 } from '../../../components/line-tasks/MakeLineTasksDialog'
 import { useWritingHelp, WritingHelpLayout } from '../../../components/WritingHelp'
 import { t } from '@shared/i18n'
-import { useLevelRule } from '../../../navigation/interface-level'
 
 export type WrittenKind = 'brief' | 'guide' | 'note'
 /** A starting text other than the kind's own: a note started as meeting notes. */
@@ -84,8 +83,6 @@ export function LibraryEditor({
   const [sourceCount, setSourceCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // How much to show: live lists and tasks from lines are Standard; Ctrl+Shift+K still works.
-  const levelRule = useLevelRule()
   const [insertingList, setInsertingList] = useState(false)
   const [lineTasks, setLineTasks] = useState<MakeLineTasksRequest | null>(null)
   const confirm = useConfirm()
@@ -300,17 +297,10 @@ export function LibraryEditor({
           onChange={(event) => setTitle(event.target.value)}
         />
         {mode === 'write' && writingHelp.button}
-        {levelRule('library:live-list') && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={ListChecks}
-            onClick={() => setInsertingList(true)}
-          >
-            {t('library:liveList.insert.button')}
-          </Button>
-        )}
-        {mode === 'write' && levelRule('library:line-tasks') && (
+        <Button variant="ghost" size="sm" icon={ListChecks} onClick={() => setInsertingList(true)}>
+          {t('library:liveList.insert.button')}
+        </Button>
+        {mode === 'write' && (
           <Button
             variant="ghost"
             size="sm"
@@ -344,7 +334,7 @@ export function LibraryEditor({
             <ContextMenu
               label={t('library:lineTasks.makeTask')}
               items={() =>
-                item && levelRule('library:line-tasks')
+                item
                   ? [
                       {
                         label: t('library:lineTasks.one'),
@@ -371,8 +361,8 @@ export function LibraryEditor({
                 onChange={(event) => setBody(event.target.value)}
                 {...bodyLinks.inputProps}
                 onContextMenu={(event) => {
-                  // Nothing to offer before the note is saved, or below Standard: no menu at all.
-                  if (!item || !levelRule('library:line-tasks')) event.preventDefault()
+                  // Nothing to offer before the note is saved: no menu at all.
+                  if (!item) event.preventDefault()
                 }}
                 onKeyDown={(event) => {
                   bodyLinks.inputProps.onKeyDown?.(event)

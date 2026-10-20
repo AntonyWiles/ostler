@@ -3,6 +3,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { TITLE_BAR_HEIGHT } from '@shared/nexus-api'
 import { TitleBar } from '@renderer/shell/TitleBar'
+import { overlayViewport } from '@renderer/ui/overlay/layer'
 
 const NOWHERE = { project: null, label: null }
 
@@ -14,5 +15,13 @@ describe('TitleBar', () => {
     )
     unmount()
     expect(document.documentElement.style.getPropertyValue('--title-bar-height')).toBe('')
+  })
+
+  it('keeps pop-ups (menus, tooltips, tips) below the strip too', () => {
+    expect(overlayViewport().top).toBe(0)
+    const { unmount } = render(<TitleBar where={NOWHERE} />)
+    expect(overlayViewport().top).toBe(TITLE_BAR_HEIGHT)
+    unmount()
+    expect(overlayViewport().top).toBe(0)
   })
 })

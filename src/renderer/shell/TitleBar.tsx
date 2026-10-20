@@ -32,15 +32,12 @@ export function useCustomTitleBar(): boolean {
 }
 
 /**
- * The window's top strip with Windows' own buttons drawn over its right end
- * (P8.2, `titleBarOverlay`): the app icon, a menu button that pops up the
- * application menu, and where the person is. The strip drags the window;
- * the button does not.
+ * Marks the window's top strip as chrome while a title bar is shown: every
+ * overlay (backdrops, menus, tooltips, tips) starts below `--title-bar-height`,
+ * because Windows draws its own buttons over the strip's right end and nothing
+ * the page paints can go over them or dim them.
  */
-export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boolean }) {
-  const menuButton = useRef<HTMLButtonElement>(null)
-  // Overlays that cover the window (the task drawer) start below this strip, so
-  // their header actions are not drawn under Windows' own buttons.
+export function useReserveTitleBar(): void {
   useEffect(() => {
     const root = document.documentElement
     root.style.setProperty('--title-bar-height', `${TITLE_BAR_HEIGHT}px`)
@@ -48,6 +45,17 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
       root.style.removeProperty('--title-bar-height')
     }
   }, [])
+}
+
+/**
+ * The window's top strip with Windows' own buttons drawn over its right end
+ * (P8.2, `titleBarOverlay`): the app icon, a menu button that pops up the
+ * application menu, and where the person is. The strip drags the window;
+ * the button does not.
+ */
+export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boolean }) {
+  const menuButton = useRef<HTMLButtonElement>(null)
+  useReserveTitleBar()
   const openMenu = () => {
     const box = menuButton.current?.getBoundingClientRect()
     if (!box) return

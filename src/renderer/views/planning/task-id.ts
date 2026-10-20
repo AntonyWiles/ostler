@@ -5,7 +5,6 @@ import { useProjectTaskPrefix } from '../../context/NexusContext'
 import type { MenuItem } from '../../ui'
 import { useToast } from '../../ui'
 import { GitBranch, Hash } from '../../ui/icons'
-import { useShown } from '../../navigation/interface-level'
 
 /**
  * A task's ID, SHOP-12 (N9.8a), from its project's prefix as it is now and
@@ -23,15 +22,13 @@ export function taskAccessibleName(title: string, id: string | null): string {
 
 /**
  * Copy ID and Copy branch name (N9.8a), for the card's and the drawer's
- * menus: one list, so both offer the same. None for a task with no ID. Copy
- * branch name waits for Everything (how much to show).
+ * menus: one list, so both offer the same. None for a task with no ID.
  */
 export function useTaskIdMenuItems(
   item: Pick<PlanningWorkItem, 'projectId' | 'number' | 'title'>
 ): () => MenuItem[] {
   const prefix = useProjectTaskPrefix(item.projectId)
   const { toast } = useToast()
-  const branchShown = useShown('task-menu:copy-branch-name')
   return () => {
     const id = taskKey(prefix, item.number)
     if (!id || !prefix || typeof item.number !== 'number') return []
@@ -51,16 +48,12 @@ export function useTaskIdMenuItems(
         hint: id,
         onSelect: () => void copy(id)
       },
-      ...(branchShown
-        ? [
-            {
-              label: t('tasks:taskId.copyBranchName'),
-              icon: GitBranch,
-              hint: branch,
-              onSelect: () => void copy(branch)
-            }
-          ]
-        : [])
+      {
+        label: t('tasks:taskId.copyBranchName'),
+        icon: GitBranch,
+        hint: branch,
+        onSelect: () => void copy(branch)
+      }
     ]
   }
 }

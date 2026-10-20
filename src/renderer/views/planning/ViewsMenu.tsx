@@ -4,7 +4,6 @@ import { Button, Dialog, InlineAlert, Menu, TextField, type MenuEntry } from '..
 import { Check, Layers, Pencil, Plus, RefreshCw, Trash2 } from '../../ui/icons'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
 import { t } from '@shared/i18n'
-import { useShown } from '../../navigation/interface-level'
 
 /**
  * The Views menu every task view's toolbar starts with (P5.7): the default
@@ -18,9 +17,6 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
   const [error, setError] = useState<string | null>(null)
   const active = view.activeView
   const pins = usePins()
-  // How much to show: saved views are Standard; with one saved, the menu shows at every level.
-  const shown = useShown('toolbar:saved-views', view.views.length > 0 || active !== null)
-
   const run = async (action: () => Promise<void>) => {
     setError(null)
     try {
@@ -105,7 +101,6 @@ export function ViewsMenu({ view }: { view: TaskView<object> }) {
       : [])
   ]
 
-  if (!shown) return null
   const label = active ? active.name : t('tasks:viewsMenu.defaultView')
   return (
     <>

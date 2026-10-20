@@ -8,7 +8,6 @@ import {
 } from '@shared/nexus-api'
 import { compareIsoDates, formatIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
-import { useShown } from '../../../navigation/interface-level'
 import { usePeople } from '../../../context/PeopleContext'
 import { useDaysOff } from '../../../context/DaysOffContext'
 import { Badge, Button, DateField, Dialog, Select, TextField, useToast } from '../../../ui'
@@ -56,7 +55,6 @@ export function DaysOffGroup() {
   const { markSaved, setError } = useSettings()
   const people = usePeople()
   const { daysOff, refresh } = useDaysOff()
-  const levelShown = useShown('settings-group:days-off', daysOff.length > 0)
   const { toastUndo } = useToast()
   const [editing, setEditing] = useState<string | null>(null)
   const [file, setFile] = useState<DaysOffFile | null>(null)
@@ -174,8 +172,6 @@ export function DaysOffGroup() {
       </li>
     )
 
-  // How much to show: days off are Standard, and shown once there is one.
-  if (!levelShown) return null
   return (
     <SettingsGroup
       title={t('settings:daysOff.title')}

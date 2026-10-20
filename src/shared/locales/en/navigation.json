@@ -307,7 +307,8 @@
       "findReplace": "rename, search, substitute, change text",
       "snip": "screenshot, snip, capture, picture, screen",
       "statusUpdate": "status, update, health, on track, at risk, off track, report",
-      "playbook": "playbook, agent, run, queue, template, repeat"
+      "playbook": "playbook, agent, run, queue, template, repeat",
+      "tour": "walkthrough, tips, tutorial, learn, onboarding, guide"
     },
     "newTaskFromTemplate": "New task from template…",
     "findTaskTemplate": "Find a task template",
@@ -322,7 +323,8 @@
     "projectsInArea": "Projects · {{area}}",
     "snipToTask": "Snip to task",
     "postUpdate": "Post a status update",
-    "runPlaybook": "Run playbook…"
+    "runPlaybook": "Run playbook…",
+    "takeTheTour": "Take the tour"
   },
   "statusBar": {
     "aiBusy": "AI busy",
@@ -346,7 +348,9 @@
     "reportProblem": "Report a problem…",
     "opensIssuePageBrowser": "Opens the issue page in your browser and copies diagnostics for you to paste if you want to",
     "copyDiagnostics": "Copy diagnostics",
-    "about": "About"
+    "about": "About",
+    "takeTheTour": "Take the tour",
+    "takeTheTourHint": "A few short steps around the demo project"
   },
   "projectHeader": {
     "branch": "Branch",
@@ -428,36 +432,5 @@
     "showMainWindow": "Show the main window",
     "home": "Home",
     "projectView": "{{projectName}} - {{view}}"
-  },
-  "interfaceLevel": {
-    "legend": "How much to show",
-    "showing": "Showing: {{level}}",
-    "showingPrefix": "Showing:",
-    "aboutLevels": "About how much to show",
-    "nothingIsDeleted": "This only shows or hides controls. Nothing you've made is deleted or turned off, and you can change it at any time.",
-    "levels": {
-      "essentials": {
-        "name": "Essentials",
-        "description": "The everyday controls: tasks, the board, the list, the calendar and the library."
-      },
-      "standard": {
-        "name": "Standard",
-        "description": "Adds timelines, milestones, decisions, start dates, subtasks, templates and time tracking."
-      },
-      "everything": {
-        "name": "Everything",
-        "description": "Every view, tool and setting, including the technical ones."
-      }
-    },
-    "paletteGroup": "How much to show",
-    "paletteShow": "Show {{level}}",
-    "keywords": "level, simple, basic, advanced, more, less, hide, show, everything, essentials, standard",
-    "moreAt": "More in {{level}}…",
-    "emptyFieldsHidden": "Empty fields are hidden at {{level}}.",
-    "unusedSettingsHidden": "Settings this project doesn’t use yet are hidden at {{level}}.",
-    "showLevel": "Show {{level}}",
-    "inLevel": "In {{level}}",
-    "hiddenView": "{{name}} is part of {{level}}",
-    "hiddenViewBody": "It opened because you asked for it, and nothing in it has changed. Show {{level}} to keep it in view."
   }
 }

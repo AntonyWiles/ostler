@@ -11,7 +11,6 @@ import {
 import { Button, IconButton } from '../../ui'
 import { CalendarClock, X } from '../../ui/icons'
 import './time-blocks.css'
-import { useShown } from '../../navigation/interface-level'
 
 /** How far ahead the drawer lists a task's blocks. */
 const COMING_DAYS = 120
@@ -36,8 +35,7 @@ export function TaskTimeBlocks({
     enabled: live
   })
   const actions = useTimeBlockActions(reload)
-  const shown = useShown('task:time-blocks', blocks.length > 0)
-  if (!live || !shown) return null
+  if (!live) return null
   return (
     <div className="task-drawer__field-wide time-block-task">
       <div className="time-block-task__head">

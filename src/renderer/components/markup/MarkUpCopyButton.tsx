@@ -5,7 +5,6 @@ import { Button, IconButton, useToast } from '../../ui'
 import { Highlighter } from '../../ui/icons'
 import { MarkupEditor } from './MarkupEditor'
 import { t } from '@shared/i18n'
-import { useShown } from '../../navigation/interface-level'
 
 /**
  * Mark up a copy (N4.2b): on a picture attached to a task, or a picture in
@@ -28,9 +27,7 @@ export function MarkUpCopyButton({
 }) {
   const [open, setOpen] = useState(false)
   const { toast } = useToast()
-  // How much to show: Mark up is Standard.
-  const shown = useShown('library:mark-up')
-  if (!shown || !isMarkableImage(item)) return null
+  if (!isMarkableImage(item)) return null
   const label = t('library:markup.markUpCopyOf', { title: item.title })
   return (
     <>

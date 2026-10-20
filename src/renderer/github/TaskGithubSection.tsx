@@ -14,7 +14,6 @@ import {
 } from './github-link-display'
 import './github.css'
 import { t } from '@shared/i18n'
-import { useShown } from '../navigation/interface-level'
 
 /**
  * The drawer's GitHub section (R4.4, D40): the task's issues and pull
@@ -97,9 +96,6 @@ export function TaskGithubSection({ item }: { item: PlanningWorkItem }) {
   }
 
   const collapsible = links.length === 0 && !repository
-  // A project linked to a repository uses GitHub: its tasks show the section at every level.
-  const shown = useShown('task:github', links.length > 0 || Boolean(repository))
-  if (!shown) return null
   return (
     <TaskDrawerSection
       title={t('tasks:github.title')}

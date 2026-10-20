@@ -53,6 +53,20 @@ describe('computePosition', () => {
     expect(computePosition(anchor, tall, 'bottom-start', VIEWPORT).side).toBe('bottom')
   })
 
+  it('keeps clear of the window buttons over a custom title bar', () => {
+    // "New task" just under the 36px title bar: a tooltip above it would sit
+    // under minimise, maximise and close, so it goes below instead.
+    const underBar = { width: 1000, height: 800, top: 36 }
+    const anchor = { top: 44, left: 700, width: 100, height: 32 }
+    const tip = { width: 160, height: 28 }
+    const position = computePosition(anchor, tip, 'top', underBar)
+    expect(position.side).toBe('bottom')
+    expect(position.top).toBe(44 + 32 + OVERLAY_GAP)
+    // A box with no room either side is clamped below the bar, never under it.
+    const tall = { width: 200, height: 790 }
+    expect(computePosition(anchor, tall, 'top', underBar).top).toBe(36 + VIEWPORT_MARGIN)
+  })
+
   it('clamps inside the viewport margins', () => {
     const right = computePosition(
       { top: 100, left: 950, width: 40, height: 20 },

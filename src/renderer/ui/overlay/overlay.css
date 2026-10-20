@@ -1,8 +1,10 @@
 /* Shared by every overlay in src/renderer/ui/. Values come from tokens.css. */
 
+/* Starts below the app's own title bar when it draws one (useReserveTitleBar):
+   Windows' buttons sit over that strip and cannot be covered or dimmed. */
 .ui-backdrop {
   position: fixed;
-  inset: 0;
+  inset: var(--title-bar-height, 0px) 0 0;
   display: flex;
   background: var(--color-overlay);
   animation: ui-fade-in var(--motion-fast) var(--ease-standard);

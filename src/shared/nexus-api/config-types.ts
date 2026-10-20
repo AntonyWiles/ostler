@@ -8,7 +8,7 @@ import type { LanguageSetting } from './locale-types'
 import type { DueReminderMode } from './home-types'
 import type { ProjectArea } from '../project-areas'
 import type { ProjectStageNames } from '../project-stages'
-import type { InterfaceLevel } from '../interface-level'
+import { DEFAULT_TIPS_SETTINGS, type TipsSettings } from '../tips'
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './desktop-types'
 import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings } from './update-types'
 import { DEFAULT_FOCUS_SETTINGS, type FocusSettings } from './focus-types'
@@ -126,11 +126,10 @@ export interface NexusConfig {
      */
     showProgress: boolean
     /**
-     * How much to show (interface levels): which views and controls are
-     * offered. Display only: it never hides or changes data. Config migration
-     * 37 writes 'everything' into existing configs, 'essentials' into a new one.
+     * Tips and the walkthrough (`src/shared/tips.ts`): on or off, and the ones
+     * dismissed for good. Config migration 41 writes them on, none dismissed.
      */
-    interfaceLevel: InterfaceLevel
+    tips: TipsSettings
   }
   notifications: {
     enabled: boolean
@@ -381,9 +380,8 @@ export const DEFAULT_CONFIG: NexusConfig = {
     projectStageNames: { planning: '', active: '', 'on-hold': '', done: '' },
     // Config migration 36 writes this into every config (N3.6).
     showProgress: false,
-    // Config migration 37 writes this into every config: 'essentials' on a new
-    // install, 'everything' on an existing one.
-    interfaceLevel: 'everything'
+    // Config migration 41 writes this into every config.
+    tips: DEFAULT_TIPS_SETTINGS
   },
   notifications: {
     enabled: true,

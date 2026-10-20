@@ -5,7 +5,6 @@ import { formatMoney } from '@shared/money'
 import { formatHours } from '@shared/time/duration'
 import { thisMonth, type Billing, type TimeReport } from '@shared/time/billing'
 import { t } from '@shared/i18n'
-import { useLevelRule } from '../../navigation/interface-level'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { Button, DateField, EmptyState, InlineAlert, Toolbar, useConfirm, useToast } from '../../ui'
 import { CircleCheck, FileDown, Hourglass, Printer, Undo2 } from '../../ui/icons'
@@ -25,7 +24,6 @@ import '../../billing/billing.css'
  */
 export function TimeReportView({ project }: ProjectViewProps) {
   const { toast, toastUndo } = useToast()
-  const levelRule = useLevelRule()
   const confirm = useConfirm()
   const [range, setRange] = useState(() => thisMonth())
   const [report, setReport] = useState<TimeReport | null>(null)
@@ -68,14 +66,6 @@ export function TimeReportView({ project }: ProjectViewProps) {
   const unbilledBillable = report
     ? report.unbilled.tasks.some((task) => task.entries.some((entry) => entry.billable))
     : false
-  // How much to show: billing is Everything, unless this project bills already.
-  const billingShown = levelRule(
-    'task:billing',
-    report !== null &&
-      (report.billings.length > 0 ||
-        report.hourlyRate !== null ||
-        report.totals.billableSeconds > 0)
-  )
   const currency = report?.currency ?? ''
   const from = formatIsoDate(range.from)
   const to = formatIsoDate(range.to)
@@ -192,20 +182,18 @@ export function TimeReportView({ project }: ProjectViewProps) {
         <Button icon={FileDown} disabled={!valid || busy} onClick={() => void print('pdf')}>
           {t('views:timeReport.savePdf')}
         </Button>
-        {billingShown && (
-          <Button
-            variant="primary"
-            icon={CircleCheck}
-            disabled={!valid || !unbilledBillable}
-            onClick={() => void markBilled()}
-          >
-            {t('views:timeReport.markBilled')}
-          </Button>
-        )}
+        <Button
+          variant="primary"
+          icon={CircleCheck}
+          disabled={!valid || !unbilledBillable}
+          onClick={() => void markBilled()}
+        >
+          {t('views:timeReport.markBilled')}
+        </Button>
       </Toolbar>
       {!valid && <InlineAlert tone="warning">{t('views:timeReport.rangeInvalid')}</InlineAlert>}
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
-      {report && billingShown && (
+      {report && (
         <p className="time-report__muted">
           {report.hourlyRate === null
             ? t('views:timeReport.noRate')
@@ -230,7 +218,7 @@ export function TimeReportView({ project }: ProjectViewProps) {
           <TimeReportTables report={report} expanded={expanded} onToggle={toggle} />
         </>
       )}
-      {report && billingShown && (
+      {report && (
         <section className="time-report__part" aria-label={t('views:timeReport.billings')}>
           <h2 className="time-report__heading">{t('views:timeReport.billings')}</h2>
           {report.billings.length === 0 ? (

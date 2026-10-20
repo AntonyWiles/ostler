@@ -14,8 +14,6 @@ import {
   useViewContext
 } from '../../navigation/features'
 import {
-  isProjectViewShown,
-  levelOfEntry,
   openableProjectViews,
   projectViews,
   projectViewToOpen,
@@ -24,8 +22,6 @@ import {
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
-import { useLevelRule } from '../../navigation/interface-level'
-import { HiddenAtLevelNotice, useMoreAtNextLevel } from '../../components/InterfaceLevelSwitch'
 import { projectViewKeys, shortcut, useShortcuts } from '../../navigation/shortcuts'
 import { recordGettingStarted } from '../../help/record-getting-started'
 import { useProjectActions } from '../../components/ProjectActions'
@@ -70,7 +66,6 @@ import { takePendingEventTask } from '../../hooks/event-task'
 import { usePins } from '../../pins/PinsProvider'
 import { useOpenInNewWindow, usePopOutRoute } from '../../shell/pop-out'
 import { t } from '@shared/i18n'
-import { useBaselines } from '../planning/baselines/useBaselines'
 
 /**
  * A project's workspace at `/projects/:projectId/:view` (and
@@ -199,8 +194,8 @@ function Workspace({
   const taskId = here?.kind === 'task' ? here.taskId : null
   // Without a view in the path (a bare project link, a task link): the view
   // used last for this project, or Overview the first time.
-  // A view in the path opens even when the level hides it (a link, search or
-  // a pin asked for it); the view used last opens only if the level offers it.
+  // A view in the path opens even when it is not offered (a link, search or
+  // a pin asked for it); the view used last opens only if it is offered.
   const view: ProjectViewId = projectViewToOpen(routeView, readLastView(projectId), ctx)
   // "Try another view" on Home's getting-started checklist (P8.1).
   useEffect(() => {
@@ -304,8 +299,7 @@ function Workspace({
 
   const tabs = projectViews(ctx, 'tab')
   const moreViews = projectViews(ctx, 'more')
-  // Views the level hides, or To triage with nothing in it: still opened by
-  // a link, search or the menu bar.
+  // To triage with nothing in it: still opened by a link, search or the menu bar.
   const openable = openableProjectViews(ctx)
 
   // Remember the view, and put a usable view in the path: a bare project
@@ -488,12 +482,6 @@ function Workspace({
   // Open in new window (N5.8a); a pop-out shows this one view, without the tabs.
   const popOut = usePopOutRoute() !== null
   const openInNewWindow = useOpenInNewWindow()
-  // How much to show: the rarer tools wait for Standard or Everything.
-  const shown = useLevelRule()
-  const moreAtNextLevel = useMoreAtNextLevel()
-  // A project with a baseline keeps Baselines in its menu at every level; read only below Everything.
-  const { baselines } = useBaselines(shown('more:baselines') ? '' : project.id)
-  const hasBaselines = baselines.length > 0
   const onShow = openable.find((entry) => entry.id === view) ?? tabs[0]
   const viewPinItems = pins.available
     ? pins
@@ -508,14 +496,10 @@ function Workspace({
   // Import and export, then print: labelled groups, so a long menu reads in parts.
   const transferItems: MenuItem[] = [
     ...actions.items(project, ['import', 'exportProject']),
-    ...(shown('more:export-tasks') ? actions.items(project, ['exportTasks']) : []),
-    ...(shown('more:edit-in-excel')
-      ? [{ label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel }]
-      : []),
-    ...(view === 'calendar' && shown('more:export-calendar')
-      ? actions.items(project, ['exportCalendar'])
-      : []),
-    ...(view === 'timeline' && shown('more:timeline-slides')
+    ...actions.items(project, ['exportTasks']),
+    { label: t('data:editInExcel.menuItem'), icon: FileSpreadsheet, onSelect: editInExcel },
+    ...(view === 'calendar' ? actions.items(project, ['exportCalendar']) : []),
+    ...(view === 'timeline'
       ? [
           {
             label: t('views:timelineSlides.menuItem'),
@@ -524,8 +508,8 @@ function Workspace({
           }
         ]
       : []),
-    ...(shown('more:share-report') ? actions.items(project, ['shareReport']) : []),
-    ...(view === 'list' && shown('more:export-view-csv')
+    ...actions.items(project, ['shareReport']),
+    ...(view === 'list'
       ? [
           {
             label: t('navigation:projectWorkspace.exportViewCsv'),
@@ -564,7 +548,7 @@ function Workspace({
         ]
       : []),
     { type: 'separator' as const },
-    ...(popOut || !shown('more:open-in-new-window')
+    ...(popOut
       ? []
       : [
           {
@@ -573,17 +557,13 @@ function Workspace({
             onSelect: () => void openInNewWindow(projectPath(projectId, view))
           }
         ]),
-    ...(shown('more:plan-tasks')
-      ? [
-          {
-            label: t('navigation:projectWorkspace.planTasks'),
-            icon: Plus,
-            onSelect: () => ws.setPlanGridOpen(true)
-          }
-        ]
-      : []),
+    {
+      label: t('navigation:projectWorkspace.planTasks'),
+      icon: Plus,
+      onSelect: () => ws.setPlanGridOpen(true)
+    },
     // Run playbook (N9.6b): only while agents are on; the dialog says why it can't run.
-    ...(features.agents && shown('more:run-playbook')
+    ...(features.agents
       ? [
           {
             label: t('agents:playbooks.run'),
@@ -593,34 +573,24 @@ function Workspace({
           }
         ]
       : []),
-    ...(shown('more:find-replace')
-      ? [
-          {
-            label: t('navigation:projectWorkspace.findReplace'),
-            icon: Replace,
-            shortcut: shortcut('find-replace').keys,
-            onSelect: () => ws.setFindReplaceOpen(true)
-          }
-        ]
-      : []),
-    // Baselines: at Everything, or whenever the project has one.
-    ...(shown('more:baselines', hasBaselines)
-      ? [
-          {
-            label: t('views:baselines.save'),
-            icon: Camera,
-            onSelect: () => setBaselineDialog('save')
-          },
-          {
-            label: t('views:baselines.list'),
-            icon: History,
-            onSelect: () => setBaselineDialog('list')
-          }
-        ]
-      : []),
-    ...(shown('more:post-update') ? actions.items(project, ['postUpdate']) : []),
+    {
+      label: t('navigation:projectWorkspace.findReplace'),
+      icon: Replace,
+      shortcut: shortcut('find-replace').keys,
+      onSelect: () => ws.setFindReplaceOpen(true)
+    },
+    {
+      label: t('views:baselines.save'),
+      icon: Camera,
+      onSelect: () => setBaselineDialog('save')
+    },
+    {
+      label: t('views:baselines.list'),
+      icon: History,
+      onSelect: () => setBaselineDialog('list')
+    },
+    ...actions.items(project, ['postUpdate']),
     // Pins (N5.2a): the view on show, to the sidebar or this project's Overview.
-    // At Essentials only an existing pin's Unpin is offered (the level rule is in PinsProvider).
     ...(viewPinItems.length > 0
       ? [
           {
@@ -632,7 +602,7 @@ function Workspace({
       : []),
     { type: 'separator' as const },
     ...actions.items(project, ['settings']),
-    ...(shown('more:save-template') ? actions.items(project, ['template']) : []),
+    ...actions.items(project, ['template']),
     { type: 'separator' as const },
     {
       type: 'group' as const,
@@ -649,9 +619,7 @@ function Workspace({
         ]
       : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['remove']),
-    // "More in Standard…": what the level leaves out is one choice away.
-    ...(moreAtNextLevel ? [{ type: 'separator' as const }, moreAtNextLevel] : [])
+    ...actions.items(project, ['remove'])
   ]
 
   const current = openable.find((entry) => entry.id === view) ?? tabs[0]
@@ -692,9 +660,6 @@ function Workspace({
       )}
 
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
-      {features.loaded && !isProjectViewShown(current.id, ctx) && (
-        <HiddenAtLevelNotice name={current.label} level={levelOfEntry(current)} />
-      )}
       {excel.panel}
 
       <div

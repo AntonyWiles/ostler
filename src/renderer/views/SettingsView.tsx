@@ -2,18 +2,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
   DEFAULT_SETTINGS_SECTION,
-  hiddenSettingsSections,
   isSettingsSectionId,
-  isSettingsSectionShown,
-  levelOfEntry,
   settingsSections,
-  SETTINGS_SECTIONS,
   type SettingsSectionId
 } from '../navigation/registry'
 import { settingsPath } from '../navigation/paths'
 import { useFeatures, viewContext } from '../navigation/features'
-import { useInterfaceLevel } from '../navigation/interface-level'
-import { HiddenAtLevelNotice } from '../components/InterfaceLevelSwitch'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
 import { Icon, InlineAlert, Spinner } from '../ui'
 import { CircleCheck } from '../ui/icons'
@@ -53,20 +47,12 @@ export function SettingsView() {
   const { section } = useParams<{ section?: string }>()
   const navigate = useNavigate()
   const features = useFeatures()
-  const levels = useInterfaceLevel()
-  const ctx = viewContext(features, null, levels)
-  const shown = settingsSections(ctx)
-  // A section the level hides still opens when asked for by path or search.
-  const openable = [...shown, ...hiddenSettingsSections(ctx)]
+  const sections = settingsSections(viewContext(features, null))
   const resolved = isSettingsSectionId(section) ? section : null
   const active: SettingsSectionId =
-    resolved && openable.some((entry) => entry.id === resolved)
+    resolved && sections.some((entry) => entry.id === resolved)
       ? resolved
       : DEFAULT_SETTINGS_SECTION
-  // The navigation lists what the level offers, and the open section if it is hidden.
-  const sections = SETTINGS_SECTIONS.filter(
-    (entry) => shown.some((candidate) => candidate.id === entry.id) || entry.id === active
-  )
 
   // "See where your backups are" on Home's getting-started checklist (P8.1).
   useEffect(() => {
@@ -189,9 +175,6 @@ export function SettingsView() {
           >
             {error}
           </InlineAlert>
-        )}
-        {activeEntry && !isSettingsSectionShown(active, ctx) && (
-          <HiddenAtLevelNotice name={activeEntry.label} level={levelOfEntry(activeEntry)} />
         )}
         <SettingsProvider value={api}>
           <div className="nexus-settings-body">{SECTION_CONTENT[active]()}</div>

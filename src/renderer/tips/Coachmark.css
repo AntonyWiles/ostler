@@ -1,0 +1,391 @@
+/* Tips and the walkthrough: a small note beside what it explains. Values from tokens.css. */
+
+.nexus-coachmark {
+  --tip-arrow: 50%;
+  --tip-arrow-size: 12px;
+  position: fixed;
+  z-index: calc(var(--z-dialog) + 10);
+  width: min(320px, calc(100vw - var(--space-600)));
+  padding: var(--space-300) var(--space-400) var(--space-400);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-top: calc(var(--focus-ring-width) + var(--border-width)) solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-body);
+  line-height: 1.45;
+  animation: nexus-coachmark-in var(--motion-normal) var(--ease-standard);
+}
+
+.nexus-coachmark:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The arrow: a rotated square sharing the card's border, on the side facing the target. */
+.nexus-coachmark__arrow {
+  position: absolute;
+  width: var(--tip-arrow-size);
+  height: var(--tip-arrow-size);
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border-strong);
+  transform: rotate(45deg);
+}
+
+.nexus-coachmark--bottom .nexus-coachmark__arrow {
+  top: calc(var(--tip-arrow-size) / -2 - 2px);
+  left: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
+  border-right: none;
+  border-bottom: none;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.nexus-coachmark--top .nexus-coachmark__arrow {
+  bottom: calc(var(--tip-arrow-size) / -2);
+  left: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
+  border-left: none;
+  border-top: none;
+}
+
+.nexus-coachmark--right .nexus-coachmark__arrow {
+  left: calc(var(--tip-arrow-size) / -2);
+  top: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
+  border-right: none;
+  border-top: none;
+}
+
+.nexus-coachmark--left .nexus-coachmark__arrow {
+  right: calc(var(--tip-arrow-size) / -2);
+  top: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
+  border-left: none;
+  border-bottom: none;
+}
+
+.nexus-coachmark__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-200);
+  margin-right: calc(var(--space-200) * -1);
+}
+
+.nexus-coachmark__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-150);
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.nexus-coachmark__eyebrow-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.nexus-coachmark__count {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.nexus-coachmark__count::before {
+  content: '·';
+  margin-right: var(--space-150);
+}
+
+.nexus-coachmark__title {
+  margin: var(--space-100) 0 var(--space-150);
+  font-size: calc(var(--text-body) + 1px);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+}
+
+.nexus-coachmark__body {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.nexus-coachmark__stepper,
+.nexus-coachmark__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-200);
+  margin-top: var(--space-400);
+}
+
+/* A long tour: the dots on their own row, Back and Next under them. */
+.nexus-coachmark__stepper--long {
+  flex-wrap: wrap;
+}
+
+.nexus-coachmark__stepper--long .nexus-coachmark__dots {
+  flex-basis: 100%;
+}
+
+.nexus-coachmark__actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.nexus-coachmark__nav {
+  display: flex;
+  gap: var(--space-150);
+  margin-left: auto;
+}
+
+.nexus-coachmark__dots {
+  display: flex;
+  align-items: center;
+  gap: var(--space-050);
+}
+
+/* A dot is a small mark inside a larger hit area, so it stays easy to click. */
+.nexus-coachmark__dot {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.nexus-coachmark__dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  transition:
+    width var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard);
+}
+
+.nexus-coachmark__dot:hover::before {
+  background: var(--color-text-muted);
+}
+
+.nexus-coachmark__dot.is-current::before {
+  width: 14px;
+  background: var(--color-accent);
+}
+
+.nexus-coachmark__dot:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+}
+
+.nexus-coachmark__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100) var(--space-300);
+  margin-top: var(--space-300);
+  padding-top: var(--space-300);
+  border-top: var(--border-width) solid var(--color-border);
+  font-size: var(--text-caption);
+}
+
+/* A quiet text button in the footer: "Don't show again", "Turn off tips". */
+.nexus-coachmark__link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.nexus-coachmark__link:hover {
+  color: var(--color-text);
+}
+
+.nexus-coachmark__link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  border-radius: var(--radius-control);
+}
+
+/* The ring around what the tip explains: it glows softly a few times, then holds. It never takes a click. */
+.nexus-coachmark-ring {
+  position: fixed;
+  z-index: calc(var(--z-dialog) + 9);
+  border: var(--focus-ring-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 4px var(--color-accent-subtle);
+  pointer-events: none;
+  animation:
+    nexus-coachmark-in var(--motion-normal) var(--ease-standard),
+    nexus-tip-breathe 2400ms var(--ease-standard) var(--motion-normal) 3;
+}
+
+/* What to click: the same ring, with a soft ripple spreading from it now and then. */
+.nexus-tip-highlight {
+  position: fixed;
+  z-index: calc(var(--z-dialog) + 9);
+  border: var(--focus-ring-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 4px var(--color-accent-subtle);
+  pointer-events: none;
+  animation: nexus-coachmark-in var(--motion-normal) var(--ease-standard);
+}
+
+.nexus-tip-highlight::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--focus-ring-width) * -1);
+  border: var(--focus-ring-width) solid var(--color-accent);
+  border-radius: inherit;
+  opacity: 0;
+  animation: nexus-tip-ripple 2400ms var(--ease-standard) 400ms 4;
+}
+
+/* Where a drag can go: a dashed outline on a light wash, holding still. */
+.nexus-tip-highlight.is-drop {
+  border-style: dashed;
+  background: var(--color-accent-subtle);
+  box-shadow: none;
+}
+
+.nexus-tip-highlight.is-drop::after {
+  content: none;
+}
+
+/* A faint copy of what to drag, gliding to where it can go and fading, a few times over. */
+.nexus-tip-ghost {
+  position: fixed;
+  z-index: calc(var(--z-dialog) + 9);
+  border: var(--border-width) dashed var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-subtle);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  opacity: 0;
+  animation: nexus-tip-glide 2600ms var(--ease-standard) 500ms 4;
+}
+
+/* A word or two on the control itself: "Click to open", "Drag to a day". */
+.nexus-tip-label {
+  position: fixed;
+  z-index: calc(var(--z-dialog) + 11);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  padding: var(--space-050) var(--space-200);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  line-height: 1.5;
+  white-space: nowrap;
+  animation: nexus-tip-label-in var(--motion-slow) var(--ease-standard);
+}
+
+@keyframes nexus-coachmark-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nexus-tip-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px var(--color-accent-subtle);
+  }
+  50% {
+    box-shadow: 0 0 0 9px var(--color-accent-subtle);
+  }
+}
+
+@keyframes nexus-tip-ripple {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes nexus-tip-glide {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.96);
+  }
+  15% {
+    opacity: 0.75;
+    transform: translate(0, 0) scale(1);
+  }
+  70% {
+    opacity: 0.75;
+    transform: translate(var(--ghost-x), var(--ghost-y)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ghost-x), var(--ghost-y)) scale(0.96);
+  }
+}
+
+@keyframes nexus-tip-label-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 3px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* With reduced motion, rings and labels simply appear, and a drag shows only where it can go. */
+@media (prefers-reduced-motion: reduce) {
+  .nexus-coachmark-ring,
+  .nexus-tip-highlight,
+  .nexus-tip-highlight::after,
+  .nexus-tip-label {
+    animation: none;
+  }
+  .nexus-tip-ghost {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .nexus-coachmark,
+  .nexus-coachmark__arrow {
+    border-color: CanvasText;
+  }
+  .nexus-coachmark-ring,
+  .nexus-tip-highlight,
+  .nexus-tip-highlight::after,
+  .nexus-tip-ghost {
+    border-color: Highlight;
+  }
+  .nexus-coachmark__dot::before {
+    background: CanvasText;
+  }
+  .nexus-coachmark__dot.is-current::before {
+    background: Highlight;
+  }
+  .nexus-tip-label {
+    border: var(--border-width) solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

@@ -17,8 +17,6 @@ import { OverviewShortcuts } from '@renderer/pins/OverviewShortcuts'
 import { CommandPalette } from '@renderer/components/CommandPalette'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import { ConfirmProvider, Menu, ToastProvider } from '@renderer/ui'
-import { StaticInterfaceLevelProvider } from '@renderer/navigation/interface-level'
-import type { InterfaceLevel } from '@shared/interface-level'
 import { renderPlanningWorkspace } from '../fixtures/planning-workspace'
 import { installNexusApi } from '../fixtures/nexus-api'
 
@@ -110,25 +108,23 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname + useLocation().search}</span>
 }
 
-function renderWithPins(ui: ReactElement, path = '/home', level: InterfaceLevel = 'everything') {
+function renderWithPins(ui: ReactElement, path = '/home') {
   return render(
     <ToastProvider>
       <ConfirmProvider>
-        <StaticInterfaceLevelProvider level={level}>
-          <MemoryRouter initialEntries={[path]}>
-            <Routes>
-              <Route
-                path="*"
-                element={
-                  <PinsProvider>
-                    {ui}
-                    <Where />
-                  </PinsProvider>
-                }
-              />
-            </Routes>
-          </MemoryRouter>
-        </StaticInterfaceLevelProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              path="*"
+              element={
+                <PinsProvider>
+                  {ui}
+                  <Where />
+                </PinsProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
       </ConfirmProvider>
     </ToastProvider>
   )
@@ -451,45 +447,5 @@ describe('pins in the command palette (N5.2a)', () => {
         projectId: P1
       })
     )
-  })
-})
-
-describe('pins at each interface level', () => {
-  beforeEach(() => window.localStorage.clear())
-
-  function MenuOf({ target }: { target: PinTarget }) {
-    const pins = usePins()
-    return <Menu label="Item actions" items={() => pins.menuItems(target)} />
-  }
-  const target: PinTarget = { kind: 'task', targetId: 't1', projectId: P1, title: 'Thing' }
-
-  it('offers no pinning at Essentials', async () => {
-    const api = pinsApi()
-    installNexusApi(api as Partial<NexusAPI>)
-    renderWithPins(<MenuOf target={target} />, '/home', 'essentials')
-    await waitFor(() => expect(api.listPins).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'Item actions' }))
-    expect(screen.queryByRole('menuitem', { name: 'Pin to sidebar' })).toBeNull()
-    expect(screen.queryByRole('menuitem', { name: 'Pin to Overview' })).toBeNull()
-  })
-
-  it('keeps Unpin for something already pinned, at Essentials', async () => {
-    const api = pinsApi([pinView({ targetId: 't1' })])
-    installNexusApi(api as Partial<NexusAPI>)
-    renderWithPins(<MenuOf target={target} />, '/home', 'essentials')
-    await waitFor(() => expect(api.listPins).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'Item actions' }))
-    expect(await screen.findByRole('menuitem', { name: 'Unpin from sidebar' })).toBeVisible()
-    expect(screen.queryByRole('menuitem', { name: 'Pin to Overview' })).toBeNull()
-  })
-
-  it('offers pinning at Standard', async () => {
-    const api = pinsApi()
-    installNexusApi(api as Partial<NexusAPI>)
-    renderWithPins(<MenuOf target={target} />, '/home', 'standard')
-    await waitFor(() => expect(api.listPins).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'Item actions' }))
-    expect(screen.getByRole('menuitem', { name: 'Pin to sidebar' })).toBeVisible()
-    expect(screen.getByRole('menuitem', { name: 'Pin to Overview' })).toBeVisible()
   })
 })

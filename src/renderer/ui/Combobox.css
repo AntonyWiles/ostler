@@ -16,7 +16,7 @@
 }
 
 .ui-combobox__popup {
-  max-height: min(calc(var(--space-1000) * 8), calc(100vh - var(--space-400)));
+  max-height: min(calc(var(--space-1000) * 8), calc(100vh - var(--title-bar-height, 0px) - var(--space-400)));
   overflow-y: auto;
   padding: var(--space-100);
 }

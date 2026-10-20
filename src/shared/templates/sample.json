@@ -304,7 +304,7 @@
     {
       "ref": "s6",
       "title": "Set up Nexus AI (optional)",
-      "description": "Nexus works fully without AI. If you would like help writing tasks and summaries, choose Standard with the button at the bottom of the sidebar, then open Settings › AI and choose a provider. Remove this task if you don't want it.",
+      "description": "Nexus works fully without AI. If you would like help writing tasks and summaries, open Settings › AI and choose a provider. Remove this task if you don't want it.",
       "status": "backlog",
       "priority": "low",
       "labels": ["Standard"]
@@ -460,7 +460,7 @@
       "kind": "note",
       "title": "Read me",
       "summary": "What this demo is and how to read it",
-      "body": "This demo project plans a weekend away for four friends: you, Sam, Priya and Jordan. Sam, Priya and Jordan are made-up people, marked (demo) in People.\n\nRead the To do column from top to bottom. Each task says what it shows:\n\n- **Essentials** tasks use what everyone sees from the start: tasks, the Board, the List, the Calendar and the Library.\n- **Standard** tasks add milestones, the Timeline, decisions, goals, subtasks and tasks that wait on each other. To see these views, choose Standard with the button at the bottom of the sidebar.\n- **Everything** tasks add costs, the shopping list and scores. Choose Everything to see them.\n\nSome tasks are not on the Board on purpose: Check the weather forecast stays hidden until near the trip, and Next year: a whole week away is in Someday.\n\nChange anything you like. When you are done, remove the project from its More menu. The user guide, in Help, covers the rest."
+      "body": "This demo project plans a weekend away for four friends: you, Sam, Priya and Jordan. Sam, Priya and Jordan are made-up people, marked (demo) in People.\n\nRead the To do column from top to bottom. Each task says what it shows:\n\n- **Essentials** tasks use the everyday tools: tasks, the Board, the List, the Calendar and the Library.\n- **Standard** tasks add milestones, the Timeline, decisions, goals, subtasks and tasks that wait on each other.\n- **Everything** tasks add costs, the shopping list and scores.\n\nSome tasks are not on the Board on purpose: Check the weather forecast stays hidden until near the trip, and Next year: a whole week away is in Someday.\n\nChange anything you like. When you are done, remove the project from its More menu. The user guide, in Help, covers the rest."
     },
     {
       "kind": "brief",

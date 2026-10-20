@@ -18,6 +18,15 @@ export interface Size {
   height: number
 }
 
+/**
+ * The part of the window an overlay may use. `top` is where it starts: below
+ * Windows' own minimise, maximise and close buttons when Nexus draws its own
+ * title bar, since those always paint over the page.
+ */
+export interface Viewport extends Size {
+  top?: number
+}
+
 export interface Position {
   top: number
   left: number
@@ -42,8 +51,9 @@ export function computePosition(
   anchor: Rect,
   floating: Size,
   placement: Placement,
-  viewport: Size
+  viewport: Viewport
 ): Position {
+  const minTop = (viewport.top ?? 0) + VIEWPORT_MARGIN
   const maxLeft = viewport.width - floating.width - VIEWPORT_MARGIN
   const maxTop = viewport.height - floating.height - VIEWPORT_MARGIN
 
@@ -51,7 +61,7 @@ export function computePosition(
     let left = anchor.left + anchor.width + OVERLAY_GAP
     if (left > maxLeft) left = anchor.left - floating.width - OVERLAY_GAP
     return {
-      top: clamp(anchor.top, VIEWPORT_MARGIN, maxTop),
+      top: clamp(anchor.top, minTop, maxTop),
       left: clamp(left, VIEWPORT_MARGIN, maxLeft),
       side: 'right'
     }
@@ -61,7 +71,7 @@ export function computePosition(
   const below = anchor.top + anchor.height + OVERLAY_GAP
   const above = anchor.top - floating.height - OVERLAY_GAP
   const roomBelow = viewport.height - below - VIEWPORT_MARGIN
-  const roomAbove = anchor.top - OVERLAY_GAP - VIEWPORT_MARGIN
+  const roomAbove = anchor.top - OVERLAY_GAP - minTop
 
   let side: 'top' | 'bottom' = preferred
   if (side === 'bottom' && floating.height > roomBelow && roomAbove > roomBelow) side = 'top'
@@ -75,7 +85,7 @@ export function computePosition(
         : anchor.left + (anchor.width - floating.width) / 2
 
   return {
-    top: clamp(side === 'bottom' ? below : above, VIEWPORT_MARGIN, maxTop),
+    top: clamp(side === 'bottom' ? below : above, minTop, maxTop),
     left: clamp(left, VIEWPORT_MARGIN, maxLeft),
     side
   }

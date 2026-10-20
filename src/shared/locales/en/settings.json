@@ -58,8 +58,15 @@
     "snipKey": "Snip to task key",
     "snipKeyHint": "Select the box and press the keys you want, such as Ctrl+Alt+S.",
     "notTheQuickAddKey": "Quick add already uses this key. Choose a different one.",
-    "interfaceLevelHint": "Choose how many views and controls to see. Start small and show more when you need it.",
-    "interfaceLevelLegend": "Show"
+    "tips": {
+      "title": "Tips and tours",
+      "show": "Show tips",
+      "hint": "Small notes that point out what a part of the window does, once each, starting in the demo project. They never block anything, and each one can be closed.",
+      "takeTour": "Take the tour",
+      "reset": "Show dismissed tips again",
+      "resetDone": "Tips reset",
+      "resetDoneBody": "Tips you closed for good, and the tour's invitation, will show again."
+    }
   },
   "backupsSection": {
     "backups": "Backups",

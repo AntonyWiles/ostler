@@ -59,7 +59,6 @@ import { useMoneySummary } from '../../costs/useMoney'
 import { useMilestoneBaseline } from './baselines/useMilestoneBaseline'
 import { formatMoney } from '@shared/money'
 import { t } from '@shared/i18n'
-import { useLevelRule } from '../../navigation/interface-level'
 
 const GOAL_STATUS_OPTIONS: { value: PlanningGoalStatus; label: string }[] = [
   {
@@ -202,8 +201,6 @@ const STATUS_RANK: Record<PlanningMilestoneStatus, number> = {
 export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const features = useFeatures()
   const confirm = useConfirm()
-  // How much to show: rounds and a goal's measure wait for their level.
-  const levelRule = useLevelRule()
   const { toast, toastUndo } = useToast()
   // Each milestone's costs (N6.3a), from the one money summary.
   const { summary: money } = useMoneySummary(ws.projectId)
@@ -388,10 +385,8 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
       return undefined
     const on = milestone.repeat?.on === true
     // Offered with no tasks yet too: a round copies the tasks it has when the next one starts.
-    // Rounds are Everything; a milestone that already repeats keeps them at every level.
-    const offered = levelRule('milestone:rounds', Boolean(milestone.repeat))
     return {
-      ...(offered ? { repeat: () => setRepeating(milestone) } : {}),
+      repeat: () => setRepeating(milestone),
       ...(on
         ? {
             startNow: () => void startNextRound(milestone),
@@ -640,18 +635,16 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
                 />
               </div>
             </header>
-            {levelRule('goal:measure', Boolean(goal.measure)) && (
-              <GoalMeasureSection
-                goal={goal}
-                checkIns={goalCheckIns.checkIns[goal.id] ?? []}
-                today={today}
-                onChanged={goalCheckIns.reload}
-                onGoalChanged={async () => {
-                  await ws.loadPlanning()
-                  await goalCheckIns.reload()
-                }}
-              />
-            )}
+            <GoalMeasureSection
+              goal={goal}
+              checkIns={goalCheckIns.checkIns[goal.id] ?? []}
+              today={today}
+              onChanged={goalCheckIns.reload}
+              onGoalChanged={async () => {
+                await ws.loadPlanning()
+                await goalCheckIns.reload()
+              }}
+            />
             {milestones.length > 0 ? (
               milestoneCards(milestones)
             ) : (

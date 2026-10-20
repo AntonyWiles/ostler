@@ -6,6 +6,7 @@ import { useNexus } from '../context/NexusContext'
 import { projectPath } from '../navigation/paths'
 import { useToast } from '../ui'
 import { t } from '@shared/i18n'
+import { isSampleProject } from './sample-project'
 
 /**
  * "Open the sample project" (P5.8): opens the sample project if there is one,
@@ -17,9 +18,7 @@ export function useOpenSampleProject(): () => Promise<void> {
   const navigate = useNavigate()
   const { toast } = useToast()
   return useCallback(async () => {
-    const existing = projects.find(
-      (project) => project.enabled && project.name === BRAND.sampleProjectName
-    )
+    const existing = projects.find(isSampleProject)
     if (existing) {
       navigate(projectPath(existing.id))
       return

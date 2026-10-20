@@ -10,7 +10,6 @@ import { t } from '@shared/i18n'
 import { Button, Combobox, IconButton, InlineAlert, Select, StatusBadge, useToast } from '../../ui'
 import { Link2, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
-import { useShown } from '../../navigation/interface-level'
 
 /** What the section needs from the workspace; the tests pass a fake. */
 export interface TaskLinksWorkspace {
@@ -84,12 +83,10 @@ export function TaskLinksSection({
   const linkedIds = new Set(
     links.filter((link) => link.kind === kind).map((link) => link.otherWorkItemId)
   )
-  const shown = useShown('task:links', links.length > 0 || adding)
   const sorted = [...links].sort(
     (a, b) => LINK_ROLE_ORDER.indexOf(a.role) - LINK_ROLE_ORDER.indexOf(b.role)
   )
 
-  if (!shown) return null
   return (
     <TaskDrawerSection
       title={t('tasks:taskLinks.title')}

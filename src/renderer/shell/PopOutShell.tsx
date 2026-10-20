@@ -16,6 +16,7 @@ import { describePopOutRoute, PopOutRouteProvider } from './pop-out'
 import { MAIN_CONTENT_ID, useRouteFocus } from './route-focus'
 import { SkipLink } from './SkipLink'
 import { useFlushOnQuitChannel } from './flush-on-quit'
+import { useReserveTitleBar } from './TitleBar'
 import './TitleBar.css'
 import './AppShell.css'
 import './PopOutShell.css'
@@ -93,6 +94,7 @@ function PopOutTitleBar({ route, title }: { route: string; title: string }) {
     target?.kind === 'project'
       ? (projects.find((candidate) => candidate.id === target.projectId) ?? null)
       : null
+  useReserveTitleBar()
   const [reopen, setReopen] = useState(false)
   useEffect(() => {
     let cancelled = false

@@ -30,7 +30,6 @@ import { useNow, useTimer } from '../../time/TimerProvider'
 import './TimesheetView.css'
 import '../../billing/billing.css'
 import { t } from '@shared/i18n'
-import { useShown } from '../../navigation/interface-level'
 import { projectSelectOptions } from '../../components/areas/project-options'
 
 const EVERYONE = ''
@@ -57,11 +56,6 @@ export function TimesheetView() {
   const [person, setPerson] = useState(EVERYONE)
   const [billable, setBillable] = useState<BillableFilter>('all')
   const [entries, setEntries] = useState<TimeEntry[] | null>(null)
-  // How much to show: billing is Everything, unless some of this time is billable.
-  const billingShown = useShown(
-    'task:billing',
-    billable !== 'all' || (entries ?? []).some((entry) => entry.billable)
-  )
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<TimeEntry | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -165,19 +159,17 @@ export function TimesheetView() {
               { value: NOBODY, label: t('views:timesheet.nobody') }
             ]}
           />
-          {billingShown && (
-            <Select
-              label={t('views:timesheet.billableFilter')}
-              size="sm"
-              value={billable}
-              onChange={(event) => setBillable(event.target.value as BillableFilter)}
-              options={[
-                { value: 'all', label: t('views:timesheet.allTime') },
-                { value: 'billable', label: t('views:timesheet.billableOnly') },
-                { value: 'not', label: t('views:timesheet.notBillable') }
-              ]}
-            />
-          )}
+          <Select
+            label={t('views:timesheet.billableFilter')}
+            size="sm"
+            value={billable}
+            onChange={(event) => setBillable(event.target.value as BillableFilter)}
+            options={[
+              { value: 'all', label: t('views:timesheet.allTime') },
+              { value: 'billable', label: t('views:timesheet.billableOnly') },
+              { value: 'not', label: t('views:timesheet.notBillable') }
+            ]}
+          />
         </div>
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
         {entries !== null && entries.length === 0 && !error && (
