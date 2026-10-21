@@ -568,25 +568,6 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
               </InlineAlert>
             )}
 
-            {selection.ids.length > 0 && (
-              <div className="ostler-library-selection" role="status">
-                <strong>
-                  {t('library:libraryPanel.selected', { idCount: selection.ids.length })}
-                </strong>
-                <span className="ostler-library-selection-names" title={selectedNames.join(', ')}>
-                  {selectedNames.join(', ')}
-                </span>
-                <Button variant="ghost" size="sm" onClick={selection.clear}>
-                  {t('library:libraryPanel.clear')}
-                </Button>
-                {features.ai && (
-                  <Button variant="ai" size="sm" icon={Sparkles} onClick={() => setPlanOpen(true)}>
-                    {t('library:libraryPanel.planWorkThese')}
-                  </Button>
-                )}
-              </div>
-            )}
-
             <div className="ostler-library-scroll">
               {primary && (
                 <div className="ostler-library-banner-wrap">
@@ -634,6 +615,26 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                 />
               )}
             </div>
+
+            {/* Below the list, so ticking an item never moves the rows. */}
+            {selection.ids.length > 0 && (
+              <div className="ostler-library-selection" role="status">
+                <strong>
+                  {t('library:libraryPanel.selected', { idCount: selection.ids.length })}
+                </strong>
+                <span className="ostler-library-selection-names" title={selectedNames.join(', ')}>
+                  {selectedNames.join(', ')}
+                </span>
+                <Button variant="ghost" size="sm" onClick={selection.clear}>
+                  {t('library:libraryPanel.clear')}
+                </Button>
+                {features.ai && (
+                  <Button variant="ai" size="sm" icon={Sparkles} onClick={() => setPlanOpen(true)}>
+                    {t('library:libraryPanel.planWorkThese')}
+                  </Button>
+                )}
+              </div>
+            )}
           </section>
 
           {activeItem ? (

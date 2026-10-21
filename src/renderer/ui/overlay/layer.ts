@@ -331,19 +331,38 @@ export function useAnchoredPosition(
         pointX !== undefined ? 'bottom-start' : placement,
         overlayViewport()
       )
-      setStyle({
+      const next = {
         top: position.top,
         left: position.left,
         minWidth,
         zIndex: layerAbove(anchor)
-      })
+      }
+      setStyle((current) =>
+        current.top === next.top &&
+        current.left === next.left &&
+        current.minWidth === next.minWidth &&
+        current.zIndex === next.zIndex
+          ? current
+          : next
+      )
     }
     update()
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
+    // A layer whose content grows or shrinks, or whose anchor moves when the
+    // page reflows under it, follows at once instead of staying where it
+    // first opened until it is closed and reopened. Checked once a frame;
+    // the style only changes when the position does.
+    let frame = 0
+    const follow = () => {
+      update()
+      frame = requestAnimationFrame(follow)
+    }
+    frame = requestAnimationFrame(follow)
     return () => {
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
+      cancelAnimationFrame(frame)
     }
   }, [open, placement, matchWidth, pointX, pointY, anchorRef, floatingRef])
 

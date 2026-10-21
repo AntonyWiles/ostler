@@ -35,6 +35,7 @@
   margin: 0;
   padding: 0 var(--space-200);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 

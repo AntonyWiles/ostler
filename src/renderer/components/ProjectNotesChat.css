@@ -23,6 +23,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 
@@ -99,6 +100,7 @@
   gap: var(--space-300);
   max-height: calc(var(--space-1200) * 8);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .notes-chat__message {

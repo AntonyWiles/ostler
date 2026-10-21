@@ -38,6 +38,7 @@
   padding: 0;
   list-style: none;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -94,6 +95,7 @@
 .contacts-view__detail {
   min-width: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .contacts-view__heading {
@@ -267,6 +269,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 

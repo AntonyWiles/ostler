@@ -75,6 +75,7 @@
   width: 15rem;
   padding: var(--space-200);
   overflow: auto;
+  scrollbar-gutter: stable;
   border-right: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
@@ -199,6 +200,7 @@
   margin: 0;
   padding: var(--space-200) var(--space-300);
   overflow: auto;
+  scrollbar-gutter: stable;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);

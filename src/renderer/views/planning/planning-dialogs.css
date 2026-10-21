@@ -49,6 +49,7 @@
   margin: 0;
   padding: var(--space-200);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   list-style: none;

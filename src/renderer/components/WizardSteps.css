@@ -18,9 +18,10 @@
   font-size: var(--text-body-sm);
 }
 
+/* Colour and the filled number mark the current step, not a heavier
+   weight, which would widen its label and push the later steps along. */
 .wizard-steps__step.is-current {
   color: var(--color-text);
-  font-weight: var(--weight-semibold);
 }
 
 .wizard-steps__step.is-done {

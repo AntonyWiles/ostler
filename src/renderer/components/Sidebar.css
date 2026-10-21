@@ -8,6 +8,7 @@
   flex: 0 0 auto;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border-right: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
@@ -15,6 +16,8 @@
 }
 
 .ostler-sidebar.collapsed {
+  /* The icon rail stays centred; it has no room to keep for a scrollbar. */
+  scrollbar-gutter: auto;
   width: calc(var(--space-1200) + var(--space-200));
 }
 

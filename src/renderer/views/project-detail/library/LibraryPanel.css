@@ -23,6 +23,7 @@
   gap: var(--space-300);
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ostler-library-rail-group {
@@ -142,6 +143,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding-right: var(--space-100);
 }
 
@@ -342,6 +344,7 @@
   gap: var(--space-300);
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: var(--space-400);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
@@ -527,6 +530,7 @@
 .ostler-library-editor-preview {
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: var(--space-300);
   border: var(--border-width) solid var(--color-border);
   background: var(--color-surface-sunken);
@@ -539,6 +543,7 @@
   gap: var(--space-150);
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ostler-library-revision {

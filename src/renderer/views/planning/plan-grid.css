@@ -29,6 +29,7 @@
 
 .plan-grid__scroll {
   overflow: auto;
+  scrollbar-gutter: stable;
   max-height: 60vh;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);

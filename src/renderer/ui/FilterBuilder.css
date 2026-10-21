@@ -78,6 +78,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border: 0;
 }
 
@@ -99,6 +100,7 @@
 .ui-filter-builder__custom .ui-filter-builder__field-list {
   max-height: calc(var(--space-1000) * 3);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ui-filter-builder__heading {

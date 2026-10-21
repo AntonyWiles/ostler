@@ -27,10 +27,11 @@
   border-radius: var(--radius-full);
 }
 
+/* No heavier weight: it would widen the pill and push the later steps along. */
 .ostler-weekly-review-steps li[aria-current='step'] {
   border-color: var(--color-accent);
   color: var(--color-text);
-  font-weight: var(--weight-semibold);
+  background: var(--color-accent-subtle);
 }
 
 .ostler-weekly-review-steps li[data-skipped] {

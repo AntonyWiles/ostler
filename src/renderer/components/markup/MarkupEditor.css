@@ -161,6 +161,7 @@
   width: calc(var(--space-1000) * 6);
   flex-shrink: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .markup-editor__count {

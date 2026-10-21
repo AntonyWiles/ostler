@@ -71,7 +71,12 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-100) var(--space-600) var(--space-400);
+  /* Room for the scrollbar is kept whether it shows or not, so content that
+     grows past the fold does not push everything sideways; the right padding
+     gives that room back. */
+  scrollbar-gutter: stable;
+  padding: var(--space-100) calc(var(--space-600) - var(--scrollbar-size)) var(--space-400)
+    var(--space-600);
   color: var(--color-text-secondary);
 }
 

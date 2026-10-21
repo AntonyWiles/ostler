@@ -16,6 +16,7 @@
   padding: var(--space-400) var(--space-200);
   border-right: var(--border-width) solid var(--color-border);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ostler-help-nav-title {
@@ -80,6 +81,7 @@
   min-width: 0;
   padding: var(--space-400) var(--space-600) var(--space-800);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ostler-help-title {

@@ -21,6 +21,7 @@
   min-height: calc(var(--hour-row) * 6);
   max-height: calc(var(--hour-row) * 10);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .week-hours__grid {

@@ -58,6 +58,7 @@
   max-height: calc(var(--space-1200) * 6);
   padding: var(--space-200);
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .timeline-overview__meeting {

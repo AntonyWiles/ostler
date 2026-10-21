@@ -55,6 +55,7 @@
   margin: 0;
   padding-left: var(--space-500);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ostler-days-off__preview-name {

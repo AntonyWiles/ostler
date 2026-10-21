@@ -19,6 +19,7 @@
   gap: var(--space-400);
   max-height: calc(var(--space-1200) * 8);
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .plan-my-day__section {

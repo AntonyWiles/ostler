@@ -22,6 +22,10 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  /* Every scrolling pane keeps room for its scrollbar (scrollbar-gutter), so
+     a view that grows past the fold, or a section that opens, never shifts
+     the content beside it sideways. */
+  scrollbar-gutter: stable;
   background: var(--color-bg);
 }
 

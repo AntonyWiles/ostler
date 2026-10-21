@@ -13,6 +13,7 @@
   align-items: flex-start;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: var(--space-800) var(--space-400);
   background: var(--color-bg);
   color: var(--color-text);

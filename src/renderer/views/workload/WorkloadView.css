@@ -28,6 +28,7 @@
 .workload__scroll {
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);

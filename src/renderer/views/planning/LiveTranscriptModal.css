@@ -59,6 +59,7 @@
   max-height: 55vh;
   padding: var(--space-300);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg);

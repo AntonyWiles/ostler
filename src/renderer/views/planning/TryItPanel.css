@@ -5,6 +5,7 @@
   margin: 0;
   padding: var(--space-200) var(--space-300);
   overflow: auto;
+  scrollbar-gutter: stable;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);

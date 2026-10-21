@@ -20,6 +20,7 @@
   padding: var(--space-400) var(--space-200);
   border-right: var(--border-width) solid var(--color-border);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ostler-settings-nav-title {
@@ -71,6 +72,7 @@
   gap: var(--space-400);
   padding: var(--space-400) var(--space-600);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ostler-settings-header {

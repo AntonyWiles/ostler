@@ -22,6 +22,7 @@
 .reschedule__scroll {
   max-height: calc(var(--space-1200) * 6);
   overflow: auto;
+  scrollbar-gutter: stable;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
