@@ -1,5 +1,5 @@
 import { nativeImage } from 'electron'
-import { LIBRARY_VISION_MAX_EDGE } from '@shared/nexus-api'
+import { LIBRARY_VISION_MAX_EDGE } from '@shared/ostler-api'
 import { isAcceptedPhoto, type TasksFromTextPhoto } from '@shared/tasks-from-text'
 import { t } from '@shared/i18n'
 import { resizeToEdge } from './library-service'

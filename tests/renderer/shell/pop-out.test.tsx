@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { describePopOutRoute, useOpenInNewWindow } from '@renderer/shell/pop-out'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 /**
  * Open in new window (N5.8a): the eight-window limit asks to close the
@@ -13,9 +13,9 @@ import { installNexusApi } from '../fixtures/nexus-api'
 
 const projects = [{ id: 'p1', name: 'Shop' } as RendererProject]
 
-vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/context/NexusContext')>()),
-  useNexus: () => ({ projects, areas: [], refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/context/OstlerContext')>()),
+  useOstler: () => ({ projects, areas: [], refreshProjects: async () => {} })
 }))
 
 function Opener({ route }: { route: string }) {
@@ -44,7 +44,7 @@ describe('Open in new window (N5.8a)', () => {
       ok: true as const,
       value: { opened: true as const }
     }))
-    installNexusApi({ openInNewWindow })
+    installOstlerApi({ openInNewWindow })
     renderOpener('/home')
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     await waitFor(() => expect(openInNewWindow).toHaveBeenCalledWith('/home'))
@@ -60,7 +60,7 @@ describe('Open in new window (N5.8a)', () => {
             value: { opened: false as const, full: true as const, oldest: '/projects/p1/board' }
           }
     )
-    installNexusApi({ openInNewWindow })
+    installOstlerApi({ openInNewWindow })
     renderOpener('/home')
 
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))

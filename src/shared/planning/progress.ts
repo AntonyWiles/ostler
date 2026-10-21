@@ -7,8 +7,8 @@ import type {
   YearInReview,
   YearMonth,
   YearProject
-} from '../nexus-api/progress-types'
-import { PROGRESS_WEEKS, YEAR_TOP_PROJECTS } from '../nexus-api/progress-types'
+} from '../ostler-api/progress-types'
+import { PROGRESS_WEEKS, YEAR_TOP_PROJECTS } from '../ostler-api/progress-types'
 import { compareIsoDates, isoDaysBetween, isoWeekday, shiftIsoDate, toIsoDate } from '../dates'
 
 /**

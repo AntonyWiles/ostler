@@ -2,8 +2,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem, RendererProject } from '@shared/nexus-api'
-import { NexusProvider } from '@renderer/context/NexusContext'
+import type { OstlerAPI, PlanningWorkItem, RendererProject } from '@shared/ostler-api'
+import { OstlerProvider } from '@renderer/context/OstlerContext'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import { WorkItemDrawer } from '@renderer/views/planning/WorkItemDrawer'
 import { ListView } from '@renderer/views/planning/list/ListView'
@@ -18,7 +18,7 @@ import {
   renderPlanningWorkspace,
   withWorkspace
 } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { withElementSize } from '../../fixtures/layout'
 import type { ReactElement } from 'react'
 
@@ -32,7 +32,7 @@ const item = (overrides: Partial<PlanningWorkItem> = {}) =>
 function projectApi(
   copyText = vi.fn(async (_text: string) => ({ ok: true as const, value: undefined }))
 ) {
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     getProjects: async () => ({ ok: true, value: [project] }),
     getAreas: async () => ({ ok: true, value: [] }),
     copyText
@@ -42,13 +42,13 @@ function projectApi(
 
 const shell = (ui: ReactElement) => (
   <MemoryRouter>
-    <NexusProvider>
+    <OstlerProvider>
       <ToastProvider>
         <ConfirmProvider>
           <StaticFeaturesProvider value={{ agents: false, ai: false }}>{ui}</StaticFeaturesProvider>
         </ConfirmProvider>
       </ToastProvider>
-    </NexusProvider>
+    </OstlerProvider>
   </MemoryRouter>
 )
 
@@ -125,7 +125,7 @@ describe('task IDs in the List', () => {
       item({ id: 'c', title: 'Third', number: 9 }),
       item({ id: 'a', title: 'First', number: 2 })
     ]
-    installNexusApi({
+    installOstlerApi({
       ...emptyPlanningReads(),
       ...projectApi().api,
       getPlanningWorkItems: async () => ({ ok: true, value: items })

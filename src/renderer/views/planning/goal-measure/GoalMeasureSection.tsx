@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { GoalCheckIn, GoalCheckInInput, GoalMeasure, PlanningGoal } from '@shared/nexus-api'
+import type { GoalCheckIn, GoalCheckInInput, GoalMeasure, PlanningGoal } from '@shared/ostler-api'
 import {
   formatMeasureValue,
   goalProgress,
@@ -53,7 +53,7 @@ export function GoalMeasureSection({
   const measure = goal.measure ?? null
 
   const saveMeasure = async (next: GoalMeasure | null): Promise<boolean> => {
-    const result = await window.nexusAPI.updatePlanningGoal(goal.id, { measure: next })
+    const result = await window.ostlerAPI.updatePlanningGoal(goal.id, { measure: next })
     if (!result.ok) {
       setError(result.error || t('tasks:goalMeasure.couldntSaveMeasure'))
       return false
@@ -74,12 +74,12 @@ export function GoalMeasureSection({
   }
 
   const restore = async (checkIn: GoalCheckIn) => {
-    await window.nexusAPI.restoreGoalCheckIn(goal.id, checkIn)
+    await window.ostlerAPI.restoreGoalCheckIn(goal.id, checkIn)
     await onChanged()
   }
 
   const checkIn = async (input: GoalCheckInInput): Promise<boolean> => {
-    const result = await window.nexusAPI.recordGoalCheckIn(goal.id, input)
+    const result = await window.ostlerAPI.recordGoalCheckIn(goal.id, input)
     if (!result.ok) {
       setError(result.error || t('tasks:goalMeasure.couldntCheckIn'))
       return false
@@ -90,7 +90,7 @@ export function GoalMeasureSection({
     const undo = replaced
       ? () => restore(replaced)
       : async () => {
-          await window.nexusAPI.deleteGoalCheckIn(goal.id, input.date)
+          await window.ostlerAPI.deleteGoalCheckIn(goal.id, input.date)
           await onChanged()
         }
     toastUndo(
@@ -105,7 +105,7 @@ export function GoalMeasureSection({
   }
 
   const remove = async (entry: GoalCheckIn) => {
-    const result = await window.nexusAPI.deleteGoalCheckIn(goal.id, entry.date)
+    const result = await window.ostlerAPI.deleteGoalCheckIn(goal.id, entry.date)
     if (!result.ok) {
       setError(result.error || t('tasks:goalMeasure.couldntRemoveCheckIn'))
       return

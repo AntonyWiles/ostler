@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import type { Locator } from 'playwright'
-import type { NexusAPI } from '../../../src/shared/nexus-api'
+import type { OstlerAPI } from '../../../src/shared/ostler-api'
 import { queueOpenFile, setWindowSize } from '../lib/app'
 import type { Target } from '../lib/session'
 import { PROJECT_NAME, TASKS } from '../dummy-app/plan'
@@ -9,7 +9,7 @@ import type { Phase, PhaseContext } from './phases'
 import { attempt, openProject, openSettings, openTab, openTask, verify } from './steps'
 
 /**
- * The parts of Nexus the Pomodoro Desk story does not need but a person
+ * The parts of Ostler the Pomodoro Desk story does not need but a person
  * uses anyway: every screen and every menu on it, the everyday work on a
  * task (time, subtasks, renaming, deleting and undoing, the recycle bin, the
  * archive, bulk changes), My work, the Timesheet, Workload, the Library's
@@ -36,7 +36,7 @@ async function items(
   return context.session.api(
     `list ${scope} tasks`,
     async ({ id, scope }: { id: string; scope: string }) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const result = await api.getPlanningWorkItems(
         id,
         scope === 'live' ? undefined : (scope as 'archived' | 'deleted')
@@ -216,7 +216,7 @@ const everyday: Phase = {
       const entries = await session.api(
         'read the time entries',
         async ({ projectId, id }: { projectId: string; id: string }) => {
-          const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
           const result = await api.getTaskTimeEntries(projectId, id)
           return result.ok ? result.value.length : -1
         },
@@ -504,7 +504,7 @@ const appearance: Phase = {
 
     for (const size of [
       { width: 1024, height: 640 },
-      // The smallest window Nexus allows (electron/app/window.ts).
+      // The smallest window Ostler allows (electron/app/window.ts).
       { width: 900, height: 600 }
     ]) {
       await setWindowSize(session.app, page, size)

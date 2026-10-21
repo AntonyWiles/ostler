@@ -10,8 +10,8 @@ import type {
   WeeklyReviewStepCounts,
   WeeklyReviewStepId,
   WeeklyReviewTask
-} from '@shared/nexus-api'
-import { WEEKLY_REVIEW_STEPS } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { WEEKLY_REVIEW_STEPS } from '@shared/ostler-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
 import { matchesFilter, type TaskFilter } from '@shared/task-filter'
 import {

@@ -247,7 +247,7 @@ describe('ai-provider.ts', () => {
     await provider.testConnection('mimo-v2.5')
 
     const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>
-    expect(headers['x-opencode-session']).toMatch(/^nexus-/)
+    expect(headers['x-opencode-session']).toMatch(/^ostler-/)
   })
 
   it('does not send an OpenCode session header to unrelated providers', async () => {

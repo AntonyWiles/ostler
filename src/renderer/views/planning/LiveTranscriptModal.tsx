@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FC } from 'react'
-import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
+import type { HarnessSession, SessionTranscriptEntry } from '@shared/ostler-api'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import {
   Badge,
@@ -70,7 +70,7 @@ export const LiveTranscriptModal: FC<LiveTranscriptModalProps> = ({
     fetchInFlight.current = true
     const requestedSessionId = session.id
     try {
-      const res = await window.nexusAPI.getHarnessSessionTranscript(projectId, session.id)
+      const res = await window.ostlerAPI.getHarnessSessionTranscript(projectId, session.id)
       if (requestedSessionId !== shownSessionId.current) return
       if (res.ok) {
         setEntries(res.value)

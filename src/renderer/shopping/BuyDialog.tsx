@@ -37,7 +37,7 @@ export function BuyDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.buyShoppingItem(projectId, item.id, {
+    const result = await window.ostlerAPI.buyShoppingItem(projectId, item.id, {
       pricePaid: minor,
       date
     })

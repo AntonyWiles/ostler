@@ -2,7 +2,7 @@
  * Tips and the walkthrough: the small notes that point at part of the window
  * and explain it. Display only. `enabled` turns every one of them off;
  * `dismissed` holds the ones the person closed with "Don't show again" or
- * finished, by id. "Not now" is never saved: it lasts until Nexus restarts.
+ * finished, by id. "Not now" is never saved: it lasts until Ostler restarts.
  */
 export interface TipsSettings {
   enabled: boolean

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import type { GitGraphCommit } from '@shared/nexus-api'
+import type { GitGraphCommit } from '@shared/ostler-api'
 import { Badge, InlineAlert, Skeleton } from '../../ui'
 import './BranchGraphView.css'
 import { t } from '@shared/i18n'
@@ -101,7 +101,7 @@ export function BranchGraphView({ projectId }: BranchGraphViewProps) {
     let cancelled = false
     setLoading(true)
     setError(null)
-    window.nexusAPI.getGitBranchGraph(projectId, 60).then((result) => {
+    window.ostlerAPI.getGitBranchGraph(projectId, 60).then((result) => {
       if (cancelled) return
       if (result.ok) {
         setCommits(result.value.commits)

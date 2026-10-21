@@ -1,5 +1,5 @@
 import { t } from '@shared/i18n' /**
- * The providers a built-in agent can use instead of Nexus AI's, and a
+ * The providers a built-in agent can use instead of Ostler AI's, and a
  * sensible model for each: one list for Settings › Agents, the guided agent
  * setup and a project's own override.
  */

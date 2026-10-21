@@ -8,7 +8,7 @@ import type {
   PlanningFieldDefinition,
   PlanningWorkItem,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { aiFieldSourceHash } from '../../src/shared/planning/ai-fields'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
@@ -38,7 +38,7 @@ describe('automation-http-server.ts AI fields (N8.4)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-ai-fields-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-ai-fields-'))
     projects = [watched('home', 'token-home')]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
@@ -127,7 +127,7 @@ describe('automation-http-server.ts AI fields (N8.4)', () => {
     const read = listed.value.find((entry) => entry.id === item.id)!
     expect(read.fieldValues?.[summary.id]).toBe('Paint job')
     expect(read.fieldFills?.[summary.id]).toEqual({
-      filledBy: 'nexus-ai',
+      filledBy: 'ostler-ai',
       sourceHash: aiFieldSourceHash(item)
     })
     const patched = await call<PlanningWorkItem>('PATCH', `/work-items/${item.id}`, {

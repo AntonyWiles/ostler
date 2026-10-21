@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WINDOW_BACKGROUND, normalizeAccentColor } from '../../src/shared/nexus-api'
+import { WINDOW_BACKGROUND, normalizeAccentColor } from '../../src/shared/ostler-api'
 import { accentTokens, contrastRatio } from '../../src/renderer/ui/theme/accent'
 
 describe('accentTokens', () => {
@@ -24,7 +24,7 @@ describe('accentTokens', () => {
     expect(contrastRatio('#FFFFFF', tokens!.accent)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('falls back to the Nexus accent when the colour cannot be made readable', () => {
+  it('falls back to the Ostler accent when the colour cannot be made readable', () => {
     expect(accentTokens('#FFFF99', 'light')).toBeNull()
     expect(accentTokens('#FFFF99', 'dark')).toBeNull()
   })

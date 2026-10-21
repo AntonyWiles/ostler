@@ -11,7 +11,7 @@ import {
   type ContactTask
 } from '@shared/contacts'
 import { t } from '@shared/i18n'
-import { useProjectList } from '../../context/NexusContext'
+import { useProjectList } from '../../context/OstlerContext'
 import { ProjectMark } from '../../components/ProjectMark'
 import { taskPath } from '../../navigation/paths'
 import {
@@ -158,7 +158,7 @@ function NewContact({
   const { toast } = useToast()
   const save = async (draft: ContactDraft) => {
     setSaving(true)
-    const result = await window.nexusAPI.createContact(inputOf(draft))
+    const result = await window.ostlerAPI.createContact(inputOf(draft))
     setSaving(false)
     if (!result.ok) {
       setError(result.error)
@@ -199,11 +199,11 @@ function ContactDetail({
   useEffect(() => {
     let cancelled = false
     const load = () =>
-      void window.nexusAPI.contactTasks(contact.id).then((result) => {
+      void window.ostlerAPI.contactTasks(contact.id).then((result) => {
         if (!cancelled) setTasks(result.ok ? result.value : [])
       })
     load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'planning' || update.field === 'contacts') load()
     })
     return () => {
@@ -220,7 +220,7 @@ function ContactDetail({
   const save = async (draft: ContactDraft) => {
     setSaving(true)
     const before = contact
-    const result = await window.nexusAPI.updateContact(contact.id, inputOf(draft))
+    const result = await window.ostlerAPI.updateContact(contact.id, inputOf(draft))
     setSaving(false)
     if (!result.ok) {
       setError(result.error)
@@ -230,7 +230,7 @@ function ContactDetail({
     setEditing(false)
     onChanged()
     toastUndo(t('views:contacts.saved', { name: result.value.name }), () =>
-      window.nexusAPI.updateContact(before.id, before).then(() => onChanged())
+      window.ostlerAPI.updateContact(before.id, before).then(() => onChanged())
     )
   }
 
@@ -244,7 +244,7 @@ function ContactDetail({
       tone: 'danger'
     })
     if (!ok) return
-    const result = await window.nexusAPI.deleteContact(contact.id)
+    const result = await window.ostlerAPI.deleteContact(contact.id)
     if (!result.ok) {
       toast({ title: t('views:contacts.couldNotDelete'), body: result.error, tone: 'danger' })
       return
@@ -252,7 +252,7 @@ function ContactDetail({
     onDeleted()
     onChanged()
     toastUndo(t('views:contacts.deleted', { name: contact.name }), () =>
-      window.nexusAPI.restoreContact(result.value).then(() => onChanged())
+      window.ostlerAPI.restoreContact(result.value).then(() => onChanged())
     )
   }
 

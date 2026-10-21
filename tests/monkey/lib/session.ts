@@ -110,12 +110,12 @@ export class Session {
   }
 
   get page(): Page {
-    if (!this.running) throw new Error('Nexus is not running')
+    if (!this.running) throw new Error('Ostler is not running')
     return this.running.page
   }
 
   get app(): ElectronApplication {
-    if (!this.running) throw new Error('Nexus is not running')
+    if (!this.running) throw new Error('Ostler is not running')
     return this.running.app
   }
 
@@ -129,7 +129,7 @@ export class Session {
     this.ports = prepared.ports
     this.recorder.journal(
       prepared.trueNewInstall
-        ? '- A truly new install: no config.json until Nexus writes its own.'
+        ? '- A truly new install: no config.json until Ostler writes its own.'
         : `- Config prepared: harness port ${prepared.ports.harness}, automation port ${prepared.ports.automation}.`
     )
     this.mainLog = new MainLogTail(path.join(this.options.dataDir, 'logs', 'main.log'))
@@ -145,7 +145,7 @@ export class Session {
     await this.recorder.screenshot(this.page, 'launched', { force: true })
   }
 
-  /** Closes Nexus and starts it again on the same data folder, as a person would. */
+  /** Closes Ostler and starts it again on the same data folder, as a person would. */
   async restart(reason: string): Promise<void> {
     const started = Date.now()
     await closeApp(this.running)
@@ -200,7 +200,7 @@ export class Session {
    * Reads the app's state through its own API from the window, as the e2e
    * suite does: to check what the screen claims, never to do what a person
    * would do through the screen. `read` runs in the window, so it can use
-   * nothing from this file; it gets the API from `globalThis.nexusAPI`.
+   * nothing from this file; it gets the API from `globalThis.ostlerAPI`.
    */
   async api<T, A>(label: string, read: (arg: A) => Promise<T>, arg: A): Promise<T> {
     const started = Date.now()
@@ -250,7 +250,7 @@ export class Session {
       .catch(() => ({ keys: [] as string[], clicks: [] as string[] }))
     this.recorder.keys([...drained.clicks, ...drained.keys].sort())
     for (const call of await drainNativeCalls(this.app)) {
-      this.recorder.journal(`- Nexus asked Windows: \`${call.kind}\` ${call.detail.slice(0, 300)}`)
+      this.recorder.journal(`- Ostler asked Windows: \`${call.kind}\` ${call.detail.slice(0, 300)}`)
       if (
         call.kind === 'message-box' ||
         call.kind === 'message-box-sync' ||
@@ -259,7 +259,7 @@ export class Session {
         this.recorder.finding({
           kind: 'improve',
           severity: 'S4',
-          title: 'Nexus showed a native Windows message box',
+          title: 'Ostler showed a native Windows message box',
           details: `${call.kind}: ${call.detail}`,
           where: await this.screen(),
           key: `native|${normalise(call.detail)}`
@@ -547,7 +547,7 @@ export class Hand {
    */
   private async waitForLoading(): Promise<number> {
     const started = Date.now()
-    const loading = this.page.locator('.nexus-workspace-loading:visible, .ui-skeleton:visible')
+    const loading = this.page.locator('.ostler-workspace-loading:visible, .ui-skeleton:visible')
     while (Date.now() - started < LOADING_LIMIT_MS) {
       if ((await loading.count().catch(() => 0)) === 0) break
       await this.page.waitForTimeout(100).catch(() => {})

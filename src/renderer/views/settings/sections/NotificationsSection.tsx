@@ -1,11 +1,11 @@
-import type { DueReminderMode, FocusSettings } from '@shared/nexus-api'
+import type { DueReminderMode, FocusSettings } from '@shared/ostler-api'
 import {
   DEFAULT_FOCUS_SETTINGS,
   FOCUS_BREAK_MAX_MINUTES,
   FOCUS_BREAK_MIN_MINUTES,
   FOCUS_MAX_MINUTES,
   FOCUS_MIN_MINUTES
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { normalizeFocusSettings } from '@shared/focus'
 import { isClockTime, KEEP_REMINDING_MINUTES } from '@shared/reminder-settings'
 import { formatIsoDate, shiftIsoDate } from '@shared/dates'

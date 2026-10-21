@@ -16,7 +16,7 @@ import {
   LIBRARY_MAX_TASK_ATTACHMENTS,
   LIBRARY_TEXT_READER_VERSION,
   LIBRARY_VISION_MAX_EDGE
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type {
   LibraryContextUse,
   CreateLibraryItemInput,
@@ -36,7 +36,7 @@ import type {
   UpdateLibraryItemInput,
   WorkItemAttachment,
   WorkItemSource
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { LibraryRepository } from './database/library-repository'
 import {
   canonicalRoot,
@@ -61,7 +61,7 @@ const ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12
 const KINDS: LibraryItemKind[] = ['brief', 'guide', 'note', 'document', 'image', 'link']
 const CREATABLE_KINDS: CreateLibraryItemInput['kind'][] = ['brief', 'guide', 'note', 'link']
 const ACCESS_LEVELS: LibraryAiAccess[] = ['always', 'when-selected', 'human-only']
-const ATTACHED_BY: LibraryAttachedBy[] = ['human', 'nexus-ai', 'automation']
+const ATTACHED_BY: LibraryAttachedBy[] = ['human', 'ostler-ai', 'automation']
 
 type RasterType = 'png' | 'jpeg' | 'gif' | 'webp'
 
@@ -158,7 +158,7 @@ ${item.body}`
 /**
  * The Project Library: items, their files, their links to work items, and
  * the one gate (`aiVisibleItem`) and one builder (`buildLibraryAiContext`)
- * that decide what Nexus's own AI sees.
+ * that decide what Ostler's own AI sees.
  *
  * Files live under `<dataDir>/library/<projectId>/<itemId>/`, never in the
  * watched project. Coding agents do not read the Library; the only route to
@@ -435,7 +435,7 @@ export class LibraryService {
   }
 
   /**
-   * The bytes behind a `nexus-library://<projectId>/<itemId>/(file|thumb)` URL.
+   * The bytes behind an `ostler-library://<projectId>/<itemId>/(file|thumb)` URL.
    * Ids only: the path is always resolved here. A missing thumbnail (SVG, or an
    * image Electron could not decode) falls back to the original. Null when there
    * is nothing to show.
@@ -979,8 +979,8 @@ export class LibraryService {
   }
 
   /**
-   * Attaches the ids an approved Nexus AI draft proposed for each work item,
-   * as `nexus-ai`. Ids go through the same gate and cap as any attach; one
+   * Attaches the ids an approved Ostler AI draft proposed for each work item,
+   * as `ostler-ai`. Ids go through the same gate and cap as any attach; one
    * that has since become human-only, archived or over the cap is skipped
    * rather than failing the approval.
    */
@@ -992,7 +992,7 @@ export class LibraryService {
       if (!Array.isArray(itemIds)) continue
       for (const itemId of itemIds.slice(0, LIBRARY_MAX_TASK_ATTACHMENTS)) {
         try {
-          this.attachToWorkItem(projectId, workItemId, itemId, 'nexus-ai')
+          this.attachToWorkItem(projectId, workItemId, itemId, 'ostler-ai')
         } catch (error) {
           console.warn(`Skipped library attachment ${itemId}:`, error)
         }
@@ -1075,7 +1075,7 @@ export class LibraryService {
   // ─── The AI gate and context builder ──────────────────────────────────────
 
   /**
-   * The one AI visibility gate: the item when Nexus AI may read it, null for
+   * The one AI visibility gate: the item when Ostler AI may read it, null for
    * human-only, archived, unknown or foreign items. Every AI-facing read and
    * every attachment goes through here.
    */
@@ -1093,7 +1093,7 @@ export class LibraryService {
   }
 
   /**
-   * The one builder of what Nexus AI reads from the Library. Main process
+   * The one builder of what Ostler AI reads from the Library. Main process
    * only: the result carries image data and never crosses IPC (use
    * `buildLibraryAiContextSummary` for the renderer).
    */
@@ -1355,7 +1355,7 @@ function cleanTags(tags: unknown): string[] {
   return clean
 }
 
-/** http and https only; Nexus stores links and opens them in the browser, never fetches them. */
+/** http and https only; Ostler stores links and opens them in the browser, never fetches them. */
 export function cleanUrl(value: unknown): string {
   if (typeof value !== 'string' || !value.trim())
     throw new Error(t('errors:libraryService.linkNeedsUrl'))

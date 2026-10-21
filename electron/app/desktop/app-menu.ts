@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { SHORTCUTS, menuAccelerator, type ShortcutId } from '@shared/shortcuts'
-import type { AppCommand, MenuContext, ThemeSetting } from '@shared/nexus-api'
+import type { AppCommand, MenuContext, ThemeSetting } from '@shared/ostler-api'
 import type { ZoomStep } from '@shared/zoom'
 import { t } from '@shared/i18n'
 

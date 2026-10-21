@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as os from 'os'
 import { EventDatabase } from '../../electron/services/event-database'
-import type { WatchEvent } from '../../src/shared/nexus-api'
+import type { WatchEvent } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 describe('event-database.ts', () => {
@@ -12,7 +12,7 @@ describe('event-database.ts', () => {
   let db: EventDatabase
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-db-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-test-db-'))
     dbPath = await createMigratedDatabase(tempDir)
     db = new EventDatabase(dbPath)
   })
@@ -125,7 +125,7 @@ describe('event-database.ts', () => {
     expect(events[0].body).toBe('Tracks the motivation and intended follow-up.')
 
     // Re-observing the same commit updates its record instead of making a
-    // second history entry every time Nexus restarts monitoring.
+    // second history entry every time Ostler restarts monitoring.
     db.insertGitEvent('proj-git', {
       hash: 'abc1234567890',
       abbreviatedHash: 'abc1234',

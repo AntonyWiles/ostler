@@ -1,5 +1,5 @@
 {
-  "format": "nexus-project-package",
+  "format": "ostler-project-package",
   "version": 1,
   "template": {
     "description": "Bring a product to market: readiness, messaging, launch day and follow-up.",

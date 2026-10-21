@@ -4,11 +4,11 @@ import type {
   UpdateSettings,
   UpdateState,
   UpdatesOffReason
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /**
- * The parts of electron-updater's `autoUpdater` Nexus uses. Tests pass a fake;
+ * The parts of electron-updater's `autoUpdater` Ostler uses. Tests pass a fake;
  * main passes the real one, loaded only when updates can run, so development
  * and portable builds never load electron-updater at all.
  */
@@ -232,7 +232,7 @@ export class UpdateService {
     const settings = this.deps.settings()
     updater.autoDownload = settings.downloadAutomatically
     updater.allowPrerelease = settings.receiveBeta
-    // A restart happens only when the person chooses it, so quitting Nexus
+    // A restart happens only when the person chooses it, so quitting Ostler
     // does not install either; the download waits for "Restart to update".
     updater.autoInstallOnAppQuit = false
     updater.on('update-available', (info: ReleaseInfo) => {
@@ -269,7 +269,7 @@ export class UpdateService {
   private install(): void {
     this.stop()
     this.deps.beforeInstall()
-    // Silent, because the person already said yes; run Nexus again afterwards.
+    // Silent, because the person already said yes; run Ostler again afterwards.
     this.updater?.quitAndInstall(true, true)
   }
 

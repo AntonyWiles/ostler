@@ -7,9 +7,9 @@ import type {
   GitGraphCommit,
   GitGraphRef,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
-import { isNexusTaskBranch } from './harness/task-copies'
+import { isOstlerTaskBranch } from './harness/task-copies'
 
 interface ProjectState {
   git: SimpleGit
@@ -44,7 +44,7 @@ export function parseGitGraphRefs(refField: string): GitGraphRef[] {
       } else if (token === 'HEAD') {
         isHead = true
       }
-      return { name, isHead, isSessionBranch: isNexusTaskBranch(name) }
+      return { name, isHead, isSessionBranch: isOstlerTaskBranch(name) }
     })
 }
 

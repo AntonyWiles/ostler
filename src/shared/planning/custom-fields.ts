@@ -3,8 +3,8 @@ import type {
   PlanningFieldType,
   PlanningFieldValue,
   PlanningFieldValues
-} from '../nexus-api'
-import { MAX_FIELD_OPTION_LENGTH, MAX_FIELD_TEXT_LENGTH } from '../nexus-api'
+} from '../ostler-api'
+import { MAX_FIELD_OPTION_LENGTH, MAX_FIELD_TEXT_LENGTH } from '../ostler-api'
 import { isIsoDate } from '../dates'
 import { Refusal } from '../refusal'
 import { t } from '../i18n'

@@ -120,7 +120,7 @@ export function TasksFromTextDialog({
     }
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.findTasksFromText(projectId, {
+    const result = await window.ostlerAPI.findTasksFromText(projectId, {
       text,
       photo,
       today: todayIsoDate(),
@@ -157,7 +157,7 @@ export function TasksFromTextDialog({
     if (!draft || busy || ticked.length === 0) return
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.addTasksFromText(projectId, {
+    const result = await window.ostlerAPI.addTasksFromText(projectId, {
       draftId: draft.draftId,
       keepPhoto: keepPhoto ? photo : null,
       tasks: ticked.map((review) => ({
@@ -179,7 +179,7 @@ export function TasksFromTextDialog({
     const created = result.value
     toastUndo(t('tasks:tasksFromText.added', { count: created.length }), async () => {
       for (const task of created) {
-        const removed = await window.nexusAPI.deletePlanningWorkItem(task.id)
+        const removed = await window.ostlerAPI.deletePlanningWorkItem(task.id)
         if (!removed.ok) {
           toast({ title: removed.error, tone: 'danger' })
           return
@@ -377,7 +377,7 @@ export function TasksFromTextDialog({
 }
 
 /**
- * "From text or a photo…": shown only while Nexus AI is set up. Beside the
+ * "From text or a photo…": shown only while Ostler AI is set up. Beside the
  * title in New task and quick add, never in place of their own parsing.
  */
 export function TasksFromTextButton({

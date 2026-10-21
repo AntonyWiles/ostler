@@ -106,7 +106,7 @@
   text-overflow: ellipsis;
 }
 
-.code-workspace__entry .nexus-icon {
+.code-workspace__entry .ostler-icon {
   flex-shrink: 0;
   color: var(--color-text-muted);
 }

@@ -173,7 +173,7 @@ describe('describeWorkspaceSetup', () => {
 
   it('says what ran', () => {
     expect(describeWorkspaceSetup({ status: 'succeeded', command: 'npm ci' })).toContain(
-      'Nexus ran `npm ci` in this workspace before you started'
+      'Ostler ran `npm ci` in this workspace before you started'
     )
   })
 
@@ -188,7 +188,7 @@ describe('describeWorkspaceSetup', () => {
   it('says a running setup is still going, and a failed one why', () => {
     expect(describeWorkspaceSetup({ status: 'running' })).toMatch(/still preparing/)
     expect(describeWorkspaceSetup({ status: 'failed', failure: 'Setup failed: x' })).toBe(
-      'Nexus could not prepare this workspace: Setup failed: x.'
+      'Ostler could not prepare this workspace: Setup failed: x.'
     )
     expect(describeWorkspaceSetup({ status: 'cancelled' })).toMatch(/stopped preparing/)
   })

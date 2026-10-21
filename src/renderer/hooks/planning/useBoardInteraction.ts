@@ -3,7 +3,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemPlacement,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   dropIndex,
   dropPlacement,
@@ -78,7 +78,7 @@ export function useBoardInteraction(
   const setColumnWipLimit = useCallback(
     async (status: PlanningWorkItemStatus, limit: number | null) => {
       if (!projectId) return
-      const result = await window.nexusAPI.setPlanningWipLimit(projectId, status, limit)
+      const result = await window.ostlerAPI.setPlanningWipLimit(projectId, status, limit)
       if (result.ok) setWipLimits(result.value)
       else setError(result.error)
     },

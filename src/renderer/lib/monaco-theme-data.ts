@@ -4,11 +4,11 @@
  * and defines the themes.
  */
 
-export type NexusMonacoTheme = 'nexus-light' | 'nexus-dark'
+export type OstlerMonacoTheme = 'ostler-light' | 'ostler-dark'
 
-export const MONACO_THEME_NAME: Record<'light' | 'dark', NexusMonacoTheme> = {
-  light: 'nexus-light',
-  dark: 'nexus-dark'
+export const MONACO_THEME_NAME: Record<'light' | 'dark', OstlerMonacoTheme> = {
+  light: 'ostler-light',
+  dark: 'ostler-dark'
 }
 
 /** Which Monaco colour each token paints. */

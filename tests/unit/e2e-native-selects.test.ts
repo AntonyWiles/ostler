@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * A native `<select>` opens a Windows pop-up when clicked, and an off-screen
- * Nexus must show nothing. The e2e specs choose an option with Playwright's
+ * Ostler must show nothing. The e2e specs choose an option with Playwright's
  * `selectOption`, which never opens it; this refuses a click on a select.
  *
  * A locator is a select when it is a `select` element by CSS, or when any spec

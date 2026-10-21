@@ -1,4 +1,4 @@
-import type { PlanningWorkItemStatus } from './nexus-api/planning-types'
+import type { PlanningWorkItemStatus } from './ostler-api/planning-types'
 import {
   parseTaskFilter,
   type FilterableTask,
@@ -10,12 +10,12 @@ import { t } from './i18n'
 
 /**
  * Live lists in notes (N4.4c, N34): a fenced code block whose info string is
- * `nexus-tasks`, naming a saved view or a filter. The file stays plain text;
- * Nexus shows the matching tasks. The block is untrusted text (imports,
+ * `ostler-tasks`, naming a saved view or a filter. The file stays plain text;
+ * Ostler shows the matching tasks. The block is untrusted text (imports,
  * agents), so this is the one strict reader of it, and its contents reach
  * nothing but `parseTaskFilter` and a saved view's id lookup.
  *
- * ```nexus-tasks
+ * ```ostler-tasks
  * # Tasks where status is In progress
  * filter: {"conditions":[{"field":"status","op":"is","value":["active"]}]}
  * title: Open design work
@@ -23,7 +23,7 @@ import { t } from './i18n'
  * ```
  */
 
-export const LIVE_LIST_INFO = 'nexus-tasks'
+export const LIVE_LIST_INFO = 'ostler-tasks'
 export const LIVE_LIST_DEFAULT_LIMIT = 20
 export const LIVE_LIST_MAX_LIMIT = 100
 export const LIVE_LIST_TITLE_MAX = 200
@@ -120,7 +120,7 @@ export function parseLiveListBlock(text: string): LiveListParse {
   return { ok: true, spec: { source, title, limit } }
 }
 
-/** A block's text, as Nexus writes it: the words line first, then the keys. */
+/** A block's text, as Ostler writes it: the words line first, then the keys. */
 export function formatLiveListBlock(spec: LiveListSpec, words: string | null): string {
   const lines: string[] = []
   if (words) lines.push(`# ${oneLine(words)}`)
@@ -154,7 +154,7 @@ export interface LiveListBlockAt {
 const OPEN_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[^\n`]*$/
 
 /**
- * The `nexus-tasks` blocks in a Markdown text, in order, as CommonMark reads
+ * The `ostler-tasks` blocks in a Markdown text, in order, as CommonMark reads
  * fences: an opening fence of three or more backticks or tildes, closed by a
  * fence of the same character at least as long (or the end of the text).
  */
@@ -244,7 +244,7 @@ export interface LiveListTask {
   targetDate: string | null
 }
 
-/** A block as Nexus shows it, or why it cannot. */
+/** A block as Ostler shows it, or why it cannot. */
 export type LiveListResult =
   | {
       ok: true

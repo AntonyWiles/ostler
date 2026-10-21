@@ -27,7 +27,7 @@ let people: PeopleService
 let service: ProjectPackageService
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -51,7 +51,7 @@ const at = (day: number, hour: number, minute = 0, month = 9) =>
   new Date(2026, month, day, hour, minute).getTime()
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-billing-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-billing-'))
   databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -406,7 +406,7 @@ describe('billable time in the project file (N6.4)', () => {
 
   it('refuses a time entry naming a billing the file does not have', () => {
     const result = validateProjectPackage({
-      format: 'nexus-project-package',
+      format: 'ostler-project-package',
       version: 1,
       project: { name: 'Bad' },
       people: [],

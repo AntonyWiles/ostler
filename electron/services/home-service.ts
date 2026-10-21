@@ -15,10 +15,10 @@ import type {
   PlanningPriority,
   TimelineOverviewProject,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate, shiftIsoDate } from '@shared/dates'
 import { isProjectInPlay } from '@shared/project-stages'
-import { UPCOMING_DAYS } from '@shared/nexus-api'
+import { UPCOMING_DAYS } from '@shared/ostler-api'
 import { matchesFilter, type TaskFilter } from '@shared/task-filter'
 import { isNewToday } from '@shared/planning/show-from'
 import { MY_DAY_HIGH_PRIORITY_LIMIT } from '@shared/planning/my-day'

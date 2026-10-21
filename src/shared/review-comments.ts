@@ -8,7 +8,7 @@ import type {
   HarnessReviewComment,
   HarnessSentReviewComment,
   HarnessTaskRejection
-} from './nexus-api'
+} from './ostler-api'
 import { findDiffFile, type DiffFile, type DiffLine, type ParsedDiff } from './diff/unified-diff'
 import { Refusal } from './refusal'
 import { COMMENT_ANSWERS_GUIDANCE } from './comment-answers'
@@ -25,7 +25,7 @@ export const REJECTIONS_KEEPING_COMMENTS = 3
 /** The reason Send back records when the person wrote none but left line comments. Text for agents. */
 export const SEE_LINE_COMMENTS = 'See the line comments'
 
-/** What an anchor needs; the id is optional where Nexus makes one. */
+/** What an anchor needs; the id is optional where Ostler makes one. */
 export type ReviewCommentInput = Omit<HarnessReviewComment, 'id'> & { id?: string }
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/

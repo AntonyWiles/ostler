@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'child_process'
 import { createWriteStream, mkdirSync, readdirSync, readFileSync } from 'fs'
 import * as path from 'path'
 import simpleGit from 'simple-git'
-import type { WatchedProject, WorkspaceSetupRecord } from '@shared/nexus-api'
+import type { WatchedProject, WorkspaceSetupRecord } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import {
   resolveWorkspaceSetup,
@@ -39,7 +39,7 @@ const KILL_GRACE_MS = 10_000
 const TAIL_LINES = 40
 
 /** Secrets the embedded runner generates for its own opencode process. Setup must never see them. */
-const RUNNER_SECRET_ENV = ['OPENCODE_SERVER_PASSWORD', 'NEXUS_BRIDGE_SECRET'] as const
+const RUNNER_SECRET_ENV = ['OPENCODE_SERVER_PASSWORD', 'OSTLER_BRIDGE_SECRET'] as const
 
 /** A setup resolved to run: what to execute, and where the command came from. */
 export interface SetupRun {
@@ -164,7 +164,7 @@ function summarize(paths: string[]): string {
  * Fails setup that touched anything a human reviewed. Tracked changes are
  * refused outright: setup must not edit the project. Untracked files are
  * refused unless the project's own .gitignore covers them, because the rescue
- * commit runs `git add -A` and would otherwise commit all of it. Nexus does
+ * commit runs `git add -A` and would otherwise commit all of it. Ostler does
  * not add ignore rules itself: the project owns what it ignores.
  */
 async function checkWorktree(worktreePath: string): Promise<string | null> {
@@ -186,11 +186,11 @@ function programName(command: string): string | null {
 }
 
 /**
- * The environment a command Nexus runs in a copy gets: workspace setup, and
+ * The environment a command Ostler runs in a copy gets: workspace setup, and
  * Try it (N9.4). The shared non-secret base plus CI=1 so installers never
  * prompt. The embedded runner's own secrets are never passed: postinstall
  * scripts run here. Other variables (a registry token, say) are inherited as
- * Nexus always did.
+ * Ostler always did.
  */
 export function workspaceCommandEnvironment(worktreePath: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
@@ -255,7 +255,7 @@ export async function runWorkspaceSetup(
   }
 
   try {
-    await prepareSlotEnvironment(worktreePath, (message) => write(`[nexus] ${message}\n`))
+    await prepareSlotEnvironment(worktreePath, (message) => write(`[ostler] ${message}\n`))
   } catch (error) {
     return finish({
       status: 'failed',

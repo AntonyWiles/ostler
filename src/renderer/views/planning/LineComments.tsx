@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { HarnessReviewComment } from '@shared/nexus-api'
+import type { HarnessReviewComment } from '@shared/ostler-api'
 import { MAX_REVIEW_COMMENT_LENGTH, MAX_REVIEW_COMMENTS } from '@shared/review-comments'
 import { Button, InlineAlert, TextArea, useToast } from '../../ui'
 import { Pencil, Trash2 } from '../../ui/icons'
@@ -54,7 +54,7 @@ export function useReviewDrafts(
 
   const keep = async (next: HarnessReviewComment[]) => {
     setDrafts(next)
-    const result = await window.nexusAPI.saveHarnessReviewDrafts(projectId, sessionId, next)
+    const result = await window.ostlerAPI.saveHarnessReviewDrafts(projectId, sessionId, next)
     setError(result.ok ? null : t('agents:lineComments.saveFailed', { message: result.error }))
   }
 

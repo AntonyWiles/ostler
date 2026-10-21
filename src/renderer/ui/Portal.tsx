@@ -9,7 +9,7 @@ export interface PortalProps {
 
 /**
  * Renders children into `document.body`. Every overlay goes through this:
- * `.nexus-content` isolates its stacking context, so anything rendered inside
+ * `.ostler-content` isolates its stacking context, so anything rendered inside
  * it cannot rise above the status bar whatever its z-index.
  */
 export function Portal({ children, container }: PortalProps) {

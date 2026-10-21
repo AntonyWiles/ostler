@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlanningWorkItem, PlanningWorkItemPlacement } from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemPlacement } from '@shared/ostler-api'
 import { BoardView } from '@renderer/views/planning/BoardView'
 import { usePlanningWorkspace, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { AnnouncerProvider, ConfirmProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
 import { makeWorkItem } from '../../fixtures/planning-records'
 
@@ -52,7 +52,7 @@ async function renderBoard() {
     ok: true as const,
     value: { ...ITEMS.find((item) => item.id === id)!, status: placement.status ?? 'ready' }
   }))
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     getPlanningWorkItems: async () => ({ ok: true, value: ITEMS }),
     movePlanningWorkItem: move
@@ -70,7 +70,7 @@ async function renderBoard() {
 }
 
 const column = (status: string) =>
-  document.querySelector(`.nexus-planning-column--${status}`) as HTMLElement
+  document.querySelector(`.ostler-planning-column--${status}`) as HTMLElement
 const card = (id: string) => document.querySelector(`[data-work-item-id="${id}"]`) as HTMLElement
 const dataTransfer = (id: string) => ({
   getData: () => id,

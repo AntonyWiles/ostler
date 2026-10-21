@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RendererConfig } from '@shared/nexus-api'
+import type { RendererConfig } from '@shared/ostler-api'
 import { AiSetupDialog } from '@renderer/views/settings/AiSetupDialog'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 let config: RendererConfig
 let saveConfig: ReturnType<typeof vi.fn>
@@ -49,7 +49,7 @@ describe('AiSetupDialog', () => {
         ]
       }
     }))
-    installNexusApi({ findLocalAI, testAIConnection })
+    installOstlerApi({ findLocalAI, testAIConnection })
     renderDialog()
 
     fireEvent.click(screen.getByRole('radio', { name: 'Ollama' }))
@@ -79,7 +79,7 @@ describe('AiSetupDialog', () => {
 
   it('says how to start a local provider that is not running', async () => {
     const openAIProviderPage = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    installNexusApi({
+    installOstlerApi({
       openAIProviderPage,
       findLocalAI: async () => ({
         ok: true,
@@ -109,7 +109,7 @@ describe('AiSetupDialog', () => {
         { id: 'gpt-4.1-mini', label: 'gpt-4.1-mini' }
       ]
     }))
-    installNexusApi({
+    installOstlerApi({
       listAIModels,
       testAIConnection: async () => ({
         ok: true,
@@ -147,7 +147,7 @@ describe('AiSetupDialog', () => {
   })
 
   it('shows a failed test as advice, with the raw error behind Details', async () => {
-    installNexusApi({
+    installOstlerApi({
       listAIModels: async () => ({
         ok: true,
         value: [{ id: 'gpt-4.1-mini', label: 'gpt-4.1-mini' }]

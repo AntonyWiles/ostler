@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatDuration, formatRelativeTime } from '@shared/format'
-import type { HarnessSession, HarnessTask } from '@shared/nexus-api'
+import type { HarnessSession, HarnessTask } from '@shared/ostler-api'
 import { sessionOwnsTask } from '../../../hooks/usePlanningWorkspace'
 import { Badge, Button, useConfirm } from '../../../ui'
 import { Eye } from '../../../ui/icons'

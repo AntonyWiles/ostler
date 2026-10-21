@@ -106,7 +106,7 @@ describe('config-store areas', () => {
   let store: ConfigStore
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-areas-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-areas-'))
     store = new ConfigStore(path.join(tempDir, 'config.json'))
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })
     store.registerProject({ name: 'Taxes', folder: null, id: 'taxes' })

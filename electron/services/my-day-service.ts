@@ -6,7 +6,7 @@ import type {
   MyDayTask,
   PlanningActor,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import { hiddenReason } from '@shared/planning/show-from'

@@ -5,7 +5,7 @@ import {
   type ActorKind,
   type PlanningActor,
   type PlanningDescriptionVersion
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { continuesSitting } from '@shared/planning/sitting'
 
 interface VersionRow {

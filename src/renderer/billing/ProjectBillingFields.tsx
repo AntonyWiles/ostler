@@ -22,7 +22,7 @@ export function ProjectBillingFields({ projectId }: { projectId: string }) {
   }, [])
 
   useEffect(() => {
-    void window.nexusAPI.getBillingSettings(projectId).then((result) => {
+    void window.ostlerAPI.getBillingSettings(projectId).then((result) => {
       if (result.ok) show(result.value)
     })
   }, [projectId, show])
@@ -30,7 +30,7 @@ export function ProjectBillingFields({ projectId }: { projectId: string }) {
   if (!settings) return null
 
   const save = async (input: { hourlyRate?: number | null; newTimeBillable?: boolean }) => {
-    const result = await window.nexusAPI.setBillingSettings(projectId, input)
+    const result = await window.ostlerAPI.setBillingSettings(projectId, input)
     if (!result.ok) {
       toast({ title: t('projects:billing.couldNotSave'), body: result.error, tone: 'danger' })
       return

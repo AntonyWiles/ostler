@@ -1,17 +1,17 @@
 import type {
   NavigateRequest,
-  NexusConfig,
+  OstlerConfig,
   NotificationType,
   PlanningReminder,
   PlanningWorkItem,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { nextNudge, type PlanningReminders } from './planning-reminders'
 import { reminderText } from './inbox-sources'
 import { t } from '@shared/i18n'
 
 type QuietHours = Pick<
-  NexusConfig['notifications'],
+  OstlerConfig['notifications'],
   'quietHoursEnabled' | 'quietHoursStart' | 'quietHoursEnd'
 >
 
@@ -76,15 +76,15 @@ export interface ReminderServiceDependencies {
 }
 
 /**
- * Fires reminders while Nexus runs (P5.6). One timer is set for the next
+ * Fires reminders while Ostler runs (P5.6). One timer is set for the next
  * pending reminder and planned again whenever reminders change; an hourly
  * check backs it up and notices a time zone change. Reminders that came due
- * while Nexus was closed are delivered at start as one summary notification.
+ * while Ostler was closed are delivered at start as one summary notification.
  *
  * Delivering a reminder marks it delivered, which makes it an Inbox item;
  * the desktop notification is shown only if the settings allow it (the gate
  * is `NotificationService.shouldNotify`: on, this source on, not quiet hours,
- * the project enabled). Reminders fire only while Nexus is running; with
+ * the project enabled). Reminders fire only while Ostler is running; with
  * background mode (P8.2) that includes while its window is closed.
  *
  * A reminder that keeps reminding (N1.7) comes back every interval after it
@@ -281,7 +281,7 @@ export class ReminderService {
       if (justDelivered.has(reminder.id)) continue
       const next = nextNudge(reminder, quiet)
       if (next.at > now) continue
-      // Past its midnight (Nexus was closed or asleep): it ends, unnudged.
+      // Past its midnight (Ostler was closed or asleep): it ends, unnudged.
       if (next.ends || now >= next.midnight) {
         this.deps.reminders.stop(reminder.id, next.midnight)
         ended = true
@@ -293,7 +293,7 @@ export class ReminderService {
     return ended
   }
 
-  /** At start: reminders missed while Nexus was closed, as one summary notification. */
+  /** At start: reminders missed while Ostler was closed, as one summary notification. */
   deliverMissed(): number {
     const due = this.deps.reminders.dueBy(this.now(), this.enabledIds())
     if (due.length === 0) return 0

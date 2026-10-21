@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import type { TriageSuggestion } from '@shared/triage-suggestions'
 import { t } from '@shared/i18n'
 import { taskPriorityLabel } from '@shared/task-labels'
@@ -41,7 +41,7 @@ export function useTriageSuggestions(projectId: string) {
 
   const suggest = async (item: PlanningWorkItem) => {
     set(item.id, { busy: true, value: null, error: null })
-    const result = await window.nexusAPI.suggestTriage(projectId, item.id)
+    const result = await window.ostlerAPI.suggestTriage(projectId, item.id)
     if (result.ok) set(item.id, { busy: false, value: result.value, error: null })
     else set(item.id, { busy: false, value: null, error: result.error })
   }
@@ -78,7 +78,7 @@ export function useTriageSuggestions(projectId: string) {
   return { states, run, suggest, suggestAll, stop, dismiss }
 }
 
-/** The Suggest button: hidden by its caller while Nexus AI is off. */
+/** The Suggest button: hidden by its caller while Ostler AI is off. */
 export function SuggestButton({
   item,
   state,

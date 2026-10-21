@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { CreateTimeBlockInput, TimeBlock, UpdateTimeBlockInput } from '@shared/nexus-api'
+import type { CreateTimeBlockInput, TimeBlock, UpdateTimeBlockInput } from '@shared/ostler-api'
 import { clockTime } from '@shared/planning/time-blocks'
 import { isBlockPassed, wallMoment } from '@shared/planning/free-time'
 import { t } from '@shared/i18n'
@@ -29,7 +29,7 @@ export function useTimeBlocks(
       return
     }
     let live = true
-    void window.nexusAPI.getTimeBlocks({ from, to, projectId, workItemId }).then((result) => {
+    void window.ostlerAPI.getTimeBlocks({ from, to, projectId, workItemId }).then((result) => {
       if (live) setBlocks(result.ok ? result.value : NONE)
     })
     return () => {
@@ -39,7 +39,7 @@ export function useTimeBlocks(
 
   useEffect(() => {
     if (!enabled) return
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home' || update.field === 'planning') reload()
     })
   }, [enabled, reload])
@@ -94,7 +94,7 @@ export function useTimeBlockActions(onChanged?: () => void) {
 
   /** `note` is a day off's note (N3.2), shown in the toast; it never blocks. */
   const create = async (input: CreateTimeBlockInput, note?: string): Promise<TimeBlock | null> => {
-    const result = await window.nexusAPI.createTimeBlock(input)
+    const result = await window.ostlerAPI.createTimeBlock(input)
     if (!result.ok) {
       fail(t('views:timeBlocks.couldntBlock'), result.error)
       return null
@@ -104,7 +104,7 @@ export function useTimeBlockActions(onChanged?: () => void) {
     toastUndo(
       t('views:timeBlocks.blocked', { title: block.title, range: blockTimeRange(block) }),
       async () => {
-        await window.nexusAPI.removeTimeBlock(block.id)
+        await window.ostlerAPI.removeTimeBlock(block.id)
         onChanged?.()
       },
       note
@@ -116,7 +116,7 @@ export function useTimeBlockActions(onChanged?: () => void) {
     block: TimeBlock,
     updates: UpdateTimeBlockInput
   ): Promise<TimeBlock | null> => {
-    const result = await window.nexusAPI.updateTimeBlock(block.id, updates)
+    const result = await window.ostlerAPI.updateTimeBlock(block.id, updates)
     if (!result.ok) {
       fail(t('views:timeBlocks.couldntMove'), result.error)
       return null
@@ -126,14 +126,14 @@ export function useTimeBlockActions(onChanged?: () => void) {
   }
 
   const remove = async (block: TimeBlock): Promise<boolean> => {
-    const result = await window.nexusAPI.removeTimeBlock(block.id)
+    const result = await window.ostlerAPI.removeTimeBlock(block.id)
     if (!result.ok) {
       fail(t('views:timeBlocks.couldntRemove'), result.error)
       return false
     }
     onChanged?.()
     toastUndo(t('views:timeBlocks.removed', { title: block.title }), async () => {
-      await window.nexusAPI.restoreTimeBlock(result.value)
+      await window.ostlerAPI.restoreTimeBlock(result.value)
       onChanged?.()
     })
     return true

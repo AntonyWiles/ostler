@@ -5,10 +5,10 @@ import type {
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   PlanningFieldDeletion
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ProjectFieldsManager } from '@renderer/components/ProjectFieldsManager'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 function field(overrides: Partial<PlanningFieldDefinition>): PlanningFieldDefinition {
   return {
@@ -52,7 +52,7 @@ function setup(initial: PlanningFieldDefinition[]) {
     fields = [initial[0], ...fields]
     return { ok: true as const, value: initial[0] }
   })
-  installNexusApi({
+  installOstlerApi({
     getPlanningFields: async () => ({ ok: true, value: fields }),
     createPlanningField,
     deletePlanningField,

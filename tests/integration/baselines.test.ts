@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import type {
   Baseline,
   BaselineComparison,
@@ -41,7 +41,7 @@ describe('baselines over the automation API (N7.4)', () => {
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-baselines-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-baselines-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

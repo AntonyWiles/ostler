@@ -8,7 +8,7 @@ import {
   type ReactNode
 } from 'react'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 
 /** Columns with more cards than this render only the cards near the screen (P9.1). */
 export const VIRTUALIZE_ABOVE = 100

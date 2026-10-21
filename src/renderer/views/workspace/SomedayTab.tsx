@@ -11,7 +11,7 @@ import '../planning/TaskToolbar.css'
 type IdeasMode = 'list' | 'grid'
 
 /** Where the Someday view remembers List or Grid, per project (a per-viewer convenience). */
-const IDEAS_MODE_KEY = 'nexus.viewSettings.ideasMode'
+const IDEAS_MODE_KEY = 'ostler.viewSettings.ideasMode'
 
 function storedMode(projectId: string): IdeasMode {
   try {

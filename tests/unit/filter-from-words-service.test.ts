@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import type { FilterVocabulary } from '../../src/shared/filter-from-words'
 
 const chat = vi.fn()
@@ -15,7 +15,7 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
 
 import { AIPlanningService } from '../../electron/services/ai-planning-service'
 
-function configured(ai = true): NexusConfig {
+function configured(ai = true): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [
     {
@@ -47,7 +47,7 @@ function answer(value: string): AsyncGenerator<string> {
 }
 
 function createService(ai = true): AIPlanningService {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-filter-from-words-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-filter-from-words-'))
   directories.push(directory)
   return new AIPlanningService(directory, () => configured(ai))
 }
@@ -113,7 +113,7 @@ describe('AIPlanningService.filterFromWords', () => {
     )
   })
 
-  it('sends nothing while Nexus AI is not set up', async () => {
+  it('sends nothing while Ostler AI is not set up', async () => {
     await expect(
       createService(false).filterFromWords('project-one', input, vocabulary)
     ).rejects.toThrow()

@@ -11,7 +11,7 @@ import type {
   ProjectReport,
   TaskTemplate,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -42,7 +42,7 @@ describe('automation-http-server.ts task type fields and the report by type (N2.
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-type-fields-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-type-fields-'))
     projects = [watched('home', 'token-home'), watched('other', 'token-other')]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))

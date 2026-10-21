@@ -1,12 +1,12 @@
 /* Since you were last here (N1.6). Tokens only. */
 
-.nexus-briefing {
+.ostler-briefing {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
 }
 
-.nexus-briefing__head {
+.ostler-briefing__head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -14,36 +14,36 @@
   gap: var(--space-300);
 }
 
-.nexus-briefing__head h2 {
+.ostler-briefing__head h2 {
   margin: 0;
   font-size: var(--text-heading-sm);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-heading-sm);
 }
 
-.nexus-briefing__span,
-.nexus-briefing__quiet {
+.ostler-briefing__span,
+.ostler-briefing__quiet {
   margin: var(--space-050) 0 0;
   color: var(--color-text-secondary);
 }
 
-.nexus-briefing__actions {
+.ostler-briefing__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-200);
 }
 
-.nexus-briefing__ai p {
+.ostler-briefing__ai p {
   margin: var(--space-100) 0 0;
 }
 
-.nexus-briefing__projects {
+.ostler-briefing__projects {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--space-400) var(--space-500);
 }
 
-.nexus-briefing__project h3 {
+.ostler-briefing__project h3 {
   display: flex;
   align-items: center;
   gap: var(--space-200);
@@ -52,7 +52,7 @@
   font-weight: var(--weight-semibold);
 }
 
-.nexus-briefing__dot {
+.ostler-briefing__dot {
   flex: none;
   width: var(--space-200);
   height: var(--space-200);
@@ -61,12 +61,12 @@
 
 /* The dot is the project's own colour, as on Home's board, in high contrast too. */
 @media (forced-colors: active) {
-  .nexus-briefing__dot {
+  .ostler-briefing__dot {
     forced-color-adjust: none;
   }
 }
 
-.nexus-briefing__project ul {
+.ostler-briefing__project ul {
   display: flex;
   flex-direction: column;
   gap: var(--space-200);
@@ -75,13 +75,13 @@
   list-style: none;
 }
 
-.nexus-briefing__line {
+.ostler-briefing__line {
   display: flex;
   flex-direction: column;
   gap: var(--space-050);
 }
 
-.nexus-briefing__tasks {
+.ostler-briefing__tasks {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-050) var(--space-300);
@@ -89,6 +89,6 @@
   font-size: var(--text-body-sm);
 }
 
-.nexus-briefing__more {
+.ostler-briefing__more {
   color: var(--color-text-muted);
 }

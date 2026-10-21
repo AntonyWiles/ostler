@@ -27,7 +27,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 /**
  * The button. One `primary` per screen; `secondary` and `ghost` for the rest;
- * `danger` for destructive actions; `ai` for actions that call Nexus AI.
+ * `danger` for destructive actions; `ai` for actions that call Ostler AI.
  */
 export function Button({
   variant = 'secondary',

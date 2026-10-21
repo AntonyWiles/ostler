@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
-import type { ItemLinkInfo, ItemLinkRef } from '@shared/nexus-api'
+import type { ItemLinkInfo, ItemLinkRef } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
+import { LEGACY_NAMES } from '@shared/legacy-names'
 import { extractItemLinks, itemLinkTarget } from '@shared/item-links'
 import { findLiveListBlocks, LIVE_LIST_INFO } from '@shared/live-list'
 import { ItemLinkChip } from './ItemLinkChip'
@@ -20,7 +21,7 @@ interface HastNode {
   children?: HastNode[]
 }
 
-/** The text of a `pre` that holds a `nexus-tasks` block, or null for any other. */
+/** The text of a `pre` that holds an `ostler-tasks` block, or null for any other. */
 function liveListText(node: HastNode | undefined): string | null {
   const code = node?.children?.find((child) => child.type === 'element')
   if (!code || code.tagName !== 'code') return null
@@ -31,7 +32,7 @@ function liveListText(node: HastNode | undefined): string | null {
 
 /**
  * The sanitiser's schema (N4.4a): the default, which strips scripts, event
- * handlers and every scheme but the web's, plus Nexus's own scheme for
+ * handlers and every scheme but the web's, plus Ostler's own scheme for
  * `href`. The URL transform below lets that scheme through only in the
  * item-link shapes, so the two together allow exactly those links.
  */
@@ -39,15 +40,16 @@ const SCHEMA = {
   ...defaultSchema,
   protocols: {
     ...defaultSchema.protocols,
-    href: [...(defaultSchema.protocols?.href ?? []), BRAND.urlScheme]
+    href: [...(defaultSchema.protocols?.href ?? []), BRAND.urlScheme, LEGACY_NAMES.urlScheme]
   }
 }
 
-const OWN_SCHEME = `${BRAND.urlScheme}:`
+/** Ours, and the scheme texts written before the rename use (legacy-names.ts). */
+const OWN_SCHEMES = [`${BRAND.urlScheme}:`, `${LEGACY_NAMES.urlScheme}:`]
 
 /** react-markdown's own transform, except that an item link survives it; any other link of ours does not. */
 export function markdownUrlTransform(url: string): string {
-  if (url.slice(0, OWN_SCHEME.length).toLowerCase() === OWN_SCHEME) {
+  if (OWN_SCHEMES.some((own) => url.slice(0, own.length).toLowerCase() === own)) {
     return itemLinkTarget(url, BRAND.urlScheme) ? url : ''
   }
   return defaultUrlTransform(url)
@@ -65,7 +67,7 @@ function useItemLinkInfo(refs: ItemLinkRef[], refreshKey: unknown): Map<string, 
   useEffect(() => {
     if (refs.length === 0) return
     let live = true
-    void window.nexusAPI.resolveItemLinks(refs).then((result) => {
+    void window.ostlerAPI.resolveItemLinks(refs).then((result) => {
       if (!live || !result.ok) return
       setInfo(new Map(result.value.map((entry) => [refKey(entry), entry])))
     })
@@ -85,7 +87,7 @@ export interface MarkdownProps {
   /** A class for a wrapping `div`; without one the Markdown has no wrapper. */
   className?: string
   /**
-   * The project the text belongs to: its `nexus-tasks` blocks (N4.4c) show
+   * The project the text belongs to: its `ostler-tasks` blocks (N4.4c) show
    * as live lists of that project's tasks. Without one they show as a note.
    */
   projectId?: string | null
@@ -97,11 +99,11 @@ export interface MarkdownProps {
 }
 
 /**
- * The one way Nexus shows Markdown (N4.4a): sanitised, so scripts,
- * `javascript:` and other unknown schemes stay inert, with links to Nexus's
+ * The one way Ostler shows Markdown (N4.4a): sanitised, so scripts,
+ * `javascript:` and other unknown schemes stay inert, with links to Ostler's
  * own items drawn as chips that show the item's current title (and a task's
- * status), whatever words the Markdown holds. A chip opens its item in Nexus;
- * an item that is gone reads "Deleted item". A `nexus-tasks` block is drawn
+ * status), whatever words the Markdown holds. A chip opens its item in Ostler;
+ * an item that is gone reads "Deleted item". An `ostler-tasks` block is drawn
  * as a live list (N4.4c), one query for all of a text's blocks.
  */
 export function Markdown({

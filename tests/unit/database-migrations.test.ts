@@ -7,7 +7,7 @@ import {
   DatabaseTooNewError,
   LATEST_SCHEMA_VERSION,
   MIGRATIONS,
-  migrateNexusDatabase,
+  migrateOstlerDatabase,
   type Migration
 } from '../../electron/services/database/migrations'
 
@@ -181,14 +181,14 @@ function writePreRunnerDatabase(dbPath: string): void {
   db.close()
 }
 
-describe('migrateNexusDatabase', () => {
+describe('migrateOstlerDatabase', () => {
   let tempDir: string
   let dbPath: string
   let backupDir: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-migrations-'))
-    dbPath = path.join(tempDir, 'nexus.db')
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-migrations-'))
+    dbPath = path.join(tempDir, 'ostler.db')
     backupDir = path.join(tempDir, 'backups')
   })
 
@@ -197,7 +197,7 @@ describe('migrateNexusDatabase', () => {
   })
 
   const migrate = (migrations?: readonly Migration[]) =>
-    migrateNexusDatabase(dbPath, { backupDir, appVersion: '9.9.9' }, migrations)
+    migrateOstlerDatabase(dbPath, { backupDir, appVersion: '9.9.9' }, migrations)
 
   it('brings a brand-new file to the latest version with the expected tables, without a backup', async () => {
     const result = await migrate()
@@ -294,7 +294,7 @@ describe('migrateNexusDatabase', () => {
     writePreRunnerDatabase(dbPath)
     await migrate()
     const freshPath = path.join(tempDir, 'fresh.db')
-    await migrateNexusDatabase(freshPath, { backupDir, appVersion: 'test' })
+    await migrateOstlerDatabase(freshPath, { backupDir, appVersion: 'test' })
 
     // Columns added by ALTER TABLE sit in a different place in the stored SQL,
     // so compare the shape rather than the text.

@@ -5,7 +5,7 @@ import {
   MAX_WEEKLY_CAPACITY_HOURS,
   type Person,
   type UpdatePersonInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { formatIsoDate, shiftIsoDate } from '@shared/dates'
 import { formatList, formatNumber } from '@shared/format'
 import { PROJECT_COLORS } from '@shared/project-colors'
@@ -50,13 +50,13 @@ export function PeopleSection() {
   const add = async () => {
     const name = newName.trim()
     if (!name) return
-    if (await changed(await window.nexusAPI.createPerson({ name }))) setNewName('')
+    if (await changed(await window.ostlerAPI.createPerson({ name }))) setNewName('')
   }
 
   const archive = async (person: Person) => {
-    if (!(await changed(await window.nexusAPI.archivePerson(person.id)))) return
+    if (!(await changed(await window.ostlerAPI.archivePerson(person.id)))) return
     toastUndo(t('settings:peopleSection.archived2', { personName: person.name }), async () => {
-      await changed(await window.nexusAPI.unarchivePerson(person.id))
+      await changed(await window.ostlerAPI.unarchivePerson(person.id))
     })
   }
 
@@ -67,43 +67,43 @@ export function PeopleSection() {
         description={
           <>
             {t('settings:peopleSection.peopleAssignTasksThey')}{' '}
-            <Link className="nexus-settings-people-link" to={workloadPath()}>
+            <Link className="ostler-settings-people-link" to={workloadPath()}>
               {t('settings:peopleSection.seeWorkload')}
             </Link>
           </>
         }
       >
-        <ul className="nexus-settings-people" aria-label={t('settings:peopleSection.people')}>
+        <ul className="ostler-settings-people" aria-label={t('settings:peopleSection.people')}>
           {listed.map((person) =>
             editing === person.id ? (
-              <li key={person.id} className="nexus-settings-person is-editing">
+              <li key={person.id} className="ostler-settings-person is-editing">
                 <PersonEditor
                   person={person}
                   onCancel={() => setEditing(null)}
                   onSave={async (updates) => {
-                    if (await changed(await window.nexusAPI.updatePerson(person.id, updates)))
+                    if (await changed(await window.ostlerAPI.updatePerson(person.id, updates)))
                       setEditing(null)
                   }}
                 />
               </li>
             ) : (
-              <li key={person.id} className="nexus-settings-person">
+              <li key={person.id} className="ostler-settings-person">
                 <PersonAvatar person={person} size="md" />
-                <span className="nexus-settings-person-name">
+                <span className="ostler-settings-person-name">
                   {person.name}
                   {person.isMe && <Badge tone="info">{t('settings:peopleSection.you')}</Badge>}
                   {person.archivedAt !== null && (
                     <Badge>{t('settings:peopleSection.archived')}</Badge>
                   )}
-                  <span className="nexus-settings-person-capacity">{capacityText(person)}</span>
+                  <span className="ostler-settings-person-capacity">{capacityText(person)}</span>
                 </span>
-                <div className="nexus-settings-person-actions">
+                <div className="ostler-settings-person-actions">
                   {!person.isMe && person.archivedAt === null && (
                     <Button
                       size="sm"
                       variant="ghost"
                       aria-label={t('settings:peopleSection.me2', { personName: person.name })}
-                      onClick={() => void window.nexusAPI.setMe(person.id).then(changed)}
+                      onClick={() => void window.ostlerAPI.setMe(person.id).then(changed)}
                     >
                       {t('settings:peopleSection.me')}
                     </Button>
@@ -131,7 +131,7 @@ export function PeopleSection() {
                     <Button
                       size="sm"
                       aria-label={t('settings:peopleSection.restore2', { personName: person.name })}
-                      onClick={() => void window.nexusAPI.unarchivePerson(person.id).then(changed)}
+                      onClick={() => void window.ostlerAPI.unarchivePerson(person.id).then(changed)}
                     >
                       {t('settings:peopleSection.restore')}
                     </Button>
@@ -149,7 +149,7 @@ export function PeopleSection() {
           />
         )}
         <form
-          className="nexus-settings-person-add"
+          className="ostler-settings-person-add"
           onSubmit={(event) => {
             event.preventDefault()
             void add()
@@ -192,7 +192,7 @@ function PersonEditor({
     )
   return (
     <form
-      className="nexus-settings-person-editor"
+      className="ostler-settings-person-editor"
       onSubmit={(event) => {
         event.preventDefault()
         if (name.trim() && days.length > 0)
@@ -205,7 +205,7 @@ function PersonEditor({
           })
       }}
     >
-      <div className="nexus-settings-person-fields">
+      <div className="ostler-settings-person-fields">
         <TextField
           label={t('settings:peopleSection.name')}
           value={name}
@@ -227,7 +227,7 @@ function PersonEditor({
         onChange={setColor}
         name={`person-colour-${person.id}`}
       />
-      <div className="nexus-settings-person-capacity-fields">
+      <div className="ostler-settings-person-capacity-fields">
         <NumberField
           label={t('settings:peopleSection.weeklyCapacity')}
           hint={t('settings:peopleSection.weeklyCapacityHint')}
@@ -238,7 +238,7 @@ function PersonEditor({
           value={capacity}
           onChange={setCapacity}
         />
-        <fieldset className="nexus-settings-person-days">
+        <fieldset className="ostler-settings-person-days">
           <legend>{t('settings:peopleSection.workingDays')}</legend>
           {ISO_WEEKDAYS.map((day) => (
             <Checkbox
@@ -250,13 +250,13 @@ function PersonEditor({
             />
           ))}
           {days.length === 0 && (
-            <p className="nexus-settings-person-days-error" role="alert">
+            <p className="ostler-settings-person-days-error" role="alert">
               {t('settings:peopleSection.chooseWorkingDay')}
             </p>
           )}
         </fieldset>
       </div>
-      <div className="nexus-settings-person-actions">
+      <div className="ostler-settings-person-actions">
         <Button size="sm" variant="secondary" onClick={onCancel}>
           {t('settings:peopleSection.cancel')}
         </Button>

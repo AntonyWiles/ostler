@@ -1,7 +1,7 @@
 import type { GithubFetch } from '../../electron/services/github/github-client'
 
 /**
- * Recorded GitHub REST API answers (R4.4), trimmed to the fields Nexus reads
+ * Recorded GitHub REST API answers (R4.4), trimmed to the fields Ostler reads
  * plus a few it ignores, so tests never reach the network.
  */
 

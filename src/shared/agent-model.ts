@@ -1,9 +1,9 @@
 import type {
   AIEffortSetting,
   AIProvider,
-  NexusConfig,
+  OstlerConfig,
   ProjectAutoDispatchConfig
-} from './nexus-api'
+} from './ostler-api'
 import { getModelOptions } from './model-options'
 
 /** A model and effort chosen for one run of a task (D42). '' is "the default". */
@@ -23,8 +23,8 @@ export interface AgentModelResolution {
 }
 
 export type AgentModelConfig = {
-  ai: Pick<NexusConfig['ai'], 'provider' | 'model' | 'effort' | 'baseUrl'>
-  harness: Pick<NexusConfig['harness'], 'agentProvider' | 'agentModel' | 'agentEffort'>
+  ai: Pick<OstlerConfig['ai'], 'provider' | 'model' | 'effort' | 'baseUrl'>
+  harness: Pick<OstlerConfig['harness'], 'agentProvider' | 'agentModel' | 'agentEffort'>
 }
 
 type ProjectAgentDefault = Pick<
@@ -35,7 +35,7 @@ type ProjectAgentDefault = Pick<
 /**
  * The one answer to "which model does the built-in agent run this task with"
  * (D42): the run's own choice, else the project's default (Project settings ›
- * Agents), else Settings › Agents, whose "Same as Nexus AI" uses Nexus AI's.
+ * Agents), else Settings › Agents, whose "Same as Ostler AI" uses Ostler AI's.
  * The run chooses a model within the provider in effect; it never changes the
  * provider. The dispatcher, the runner and every screen that names a run's
  * model go through this.
@@ -65,8 +65,8 @@ export function resolveAgentModel(
 
 /**
  * The connection a run's effort is checked on, as Settings › Agents checks
- * its own: the provider with Nexus AI's key, and Nexus AI's address only for
- * a custom provider or Nexus AI's own provider.
+ * its own: the provider with Ostler AI's key, and Ostler AI's address only for
+ * a custom provider or Ostler AI's own provider.
  */
 export function agentEffortConnection(
   config: AgentModelConfig,

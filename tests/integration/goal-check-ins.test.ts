@@ -9,7 +9,7 @@ import type {
   GoalCheckInResult,
   PlanningGoal,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -49,7 +49,7 @@ describe('goal measures and check-ins over the automation API (N5.6a)', () => {
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-goal-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-goal-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

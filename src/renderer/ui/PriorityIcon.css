@@ -7,18 +7,18 @@
   white-space: nowrap;
 }
 
-.ui-priority--low .nexus-icon {
+.ui-priority--low .ostler-icon {
   color: var(--priority-low);
 }
 
-.ui-priority--medium .nexus-icon {
+.ui-priority--medium .ostler-icon {
   color: var(--priority-medium);
 }
 
-.ui-priority--high .nexus-icon {
+.ui-priority--high .ostler-icon {
   color: var(--priority-high);
 }
 
-.ui-priority--critical .nexus-icon {
+.ui-priority--critical .ostler-icon {
   color: var(--priority-critical);
 }

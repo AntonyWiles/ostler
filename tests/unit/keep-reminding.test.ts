@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { PlanningService } from '../../electron/services/planning-service'
 import { reminderMissed } from '../../electron/services/planning-reminders'
 import { ReminderService } from '../../electron/services/reminder-service'
@@ -24,7 +24,7 @@ function at(hour: number, minute = 0, day = 7): number {
 describe('reminders that keep reminding (N1.7)', () => {
   let tempDir: string
   let planning: PlanningService
-  let settings: NexusConfig['notifications']
+  let settings: OstlerConfig['notifications']
   let projects: WatchedProject[]
   let notify: ReturnType<typeof vi.fn>
   let delivered: ReturnType<typeof vi.fn>
@@ -49,7 +49,7 @@ describe('reminders that keep reminding (N1.7)', () => {
   beforeEach(async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(at(8)))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-keep-reminding-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-keep-reminding-'))
     const databasePath = await createMigratedDatabase(tempDir)
     settings = { ...DEFAULT_CONFIG.notifications }
     projects = [project('p1')]
@@ -231,14 +231,14 @@ describe('reminders that keep reminding (N1.7)', () => {
     reminders.stop()
   })
 
-  it('delivers one missed while Nexus was closed once at start, then nudges', () => {
+  it('delivers one missed while Ostler was closed once at start, then nudges', () => {
     const item = task()
     planning.addReminder(item.id, at(9), { keepReminding: true, intervalMinutes: 15 })
     vi.setSystemTime(new Date(at(10)))
     const reminders = service()
     reminders.start()
     expect(notify).toHaveBeenCalledTimes(1)
-    expect(notify.mock.calls[0][1]).toMatch(/while Nexus was closed/)
+    expect(notify.mock.calls[0][1]).toMatch(/while Ostler was closed/)
     vi.advanceTimersByTime(14 * MINUTE)
     expect(notify).toHaveBeenCalledTimes(1)
     vi.advanceTimersByTime(MINUTE)
@@ -246,7 +246,7 @@ describe('reminders that keep reminding (N1.7)', () => {
     reminders.stop()
   })
 
-  it('ends one left nudging past midnight while Nexus was closed, as missed', () => {
+  it('ends one left nudging past midnight while Ostler was closed, as missed', () => {
     const item = task()
     const reminder = planning.addReminder(item.id, at(9), {
       keepReminding: true,

@@ -2,7 +2,7 @@ import { execFileSync } from 'child_process'
 import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
-import type { NexusAPI } from '../../../src/shared/nexus-api'
+import type { OstlerAPI } from '../../../src/shared/ostler-api'
 import { AI_PRESETS } from '../../../src/shared/ai-presets'
 import { queueOpenFile, readConfig, exportsDir } from '../lib/app'
 import type { FakeAi } from '../lib/fake-ai'
@@ -60,7 +60,7 @@ const welcome: Phase = {
   run: async (context) => {
     const { session, state } = context
     const { ui, hand } = session
-    await hand.expect(ui.heading('Welcome to Nexus'), 20_000)
+    await hand.expect(ui.heading('Welcome to Ostler'), 20_000)
     await hand.fill(ui.textbox('What should we call you?'), 'Robin Monkey')
     await attempt(context, 'Choose the Light theme in the welcome', async () => {
       await hand.click(ui.radio(/^Light/))
@@ -85,7 +85,7 @@ const welcome: Phase = {
       context,
       !!sample,
       'The welcome creates the sample project',
-      'No project named "Welcome to Nexus" after the welcome.'
+      'No project named "Welcome to Ostler" after the welcome.'
     )
     state.sampleProjectId = sample?.id
   }
@@ -144,7 +144,7 @@ const tour: Phase = {
 
 const aiSetup: Phase = {
   name: 'ai-setup',
-  title: 'Setting up Nexus AI',
+  title: 'Setting up Ostler AI',
   skip: ({ session }) =>
     session.options.ai === 'off'
       ? 'AI is off for this run'
@@ -158,8 +158,8 @@ const aiSetup: Phase = {
     const { ui, hand, options } = session
     await openSettings(session, 'AI')
     await hand.click(ui.button(/^(Set up AI|Change)/, false))
-    const dialog = ui.dialog(/^Set up Nexus AI/)
-    await hand.expect(dialog.heading(/^Set up Nexus AI/, false), 8000)
+    const dialog = ui.dialog(/^Set up Ostler AI/)
+    await hand.expect(dialog.heading(/^Set up Ostler AI/, false), 8000)
     if (options.ai === 'fake' && fakeAi) {
       await hand.click(dialog.radio(/Other OpenAI-compatible server/, false))
       await hand.click(dialog.button('Next'))
@@ -193,11 +193,11 @@ const aiSetup: Phase = {
       'The Test step did not say "It works" within a minute.'
     )
     await hand.click(dialog.button('Done'))
-    await hand.expectGone(dialog.heading(/^Set up Nexus AI/, false), 10_000)
+    await hand.expectGone(dialog.heading(/^Set up Ostler AI/, false), 10_000)
     const configured = await session.api(
       'read AI config',
       async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const result = await api.getConfig()
         return result.ok
           ? { model: result.value.ai.model, hasKey: result.value.ai.hasApiKey }
@@ -270,7 +270,7 @@ const createProject: Phase = {
     await attempt(context, 'Pick a project colour', () => hand.click(wizard.radio('Amber')))
     await hand.fill(
       wizard.label('Description'),
-      'A tiny Windows focus timer. A test vehicle for Nexus: good enough to run is the bar.'
+      'A tiny Windows focus timer. A test vehicle for Ostler: good enough to run is the bar.'
     )
     await hand.fill(wizard.label('Tags'), 'windows, dotnet, dummy')
     await hand.click(wizard.button('Next'))
@@ -296,7 +296,7 @@ const createProject: Phase = {
       )
     }
     await hand.click(wizard.button('Next'))
-    await hand.expect(wizard.text('Nexus will create this folder and add the project:'), 8000)
+    await hand.expect(wizard.text('Ostler will create this folder and add the project:'), 8000)
     await hand.click(wizard.button('Create project'))
     const done = ui.dialog(PROJECT_NAME)
     await hand.expect(done.button('Open project'), 15_000)
@@ -467,7 +467,7 @@ const plan: Phase = {
 
 const aiPlan: Phase = {
   name: 'ai-plan',
-  title: 'Planning with Nexus AI: break down, suggest, chat, summarise, draft a decision',
+  title: 'Planning with Ostler AI: break down, suggest, chat, summarise, draft a decision',
   needs: ['create-project'],
   skip: ({ session }) => (session.options.ai === 'off' ? 'AI is off for this run' : null),
   run: async (context) => {
@@ -777,7 +777,7 @@ const projectSettings: Phase = {
       const saved = await session.api(
         'read the project conventions',
         async (name: string) => {
-          const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
           const result = await api.getProjects()
           if (!result.ok) return null
           const project = result.value.find((entry) => entry.name === name) as unknown as {
@@ -789,7 +789,7 @@ const projectSettings: Phase = {
       )
       verify(
         context,
-        !!saved && saved.includes('Nexus friction'),
+        !!saved && saved.includes('Ostler friction'),
         'The conventions are saved',
         `Saved conventions: ${String(saved).slice(0, 120)}`
       )
@@ -835,7 +835,7 @@ async function openReview(session: Session, title: string): Promise<Ui> {
   return review
 }
 
-/** Nexus's agent state as the run's data folder holds it (`<data>/harness/<sha256(project)>/state.json`). */
+/** Ostler's agent state as the run's data folder holds it (`<data>/harness/<sha256(project)>/state.json`). */
 interface StoredAgentState {
   sessions: {
     id: string
@@ -857,7 +857,7 @@ interface StoredAgentState {
 /**
  * The window never shows a session's token (the copied prompt carries it,
  * and drive mode's clipboard redacts it), so the simulated agent reads its
- * session where Nexus keeps it, as the journey reads other app state.
+ * session where Ostler keeps it, as the journey reads other app state.
  */
 function storedAgentState(options: MonkeyOptions, projectId: string): StoredAgentState {
   const key = createHash('sha256').update(projectId).digest('hex')
@@ -874,7 +874,7 @@ function storedTask(options: MonkeyOptions, projectId: string, title: string) {
   return storedAgentState(options, projectId).tasks.find((task) => task.title === title)
 }
 
-/** The running session Nexus started for the task `title`, as its prompt describes it. */
+/** The running session Ostler started for the task `title`, as its prompt describes it. */
 function startedSession(
   options: MonkeyOptions,
   projectId: string,
@@ -911,7 +911,7 @@ async function pollFor<T>(
 /**
  * Starts the queued task `title` through the window, as a person handing it
  * to an external agent: "Start this task" when it is first in the queue, or
- * the row's "Copy prompt and token". Nexus claims the task and starts the
+ * the row's "Copy prompt and token". Ostler claims the task and starts the
  * session in the task's copy; this returns that session.
  */
 async function startTask(
@@ -948,10 +948,10 @@ async function startTask(
     await hand.click(row.button(`More actions for ${title}`))
     await hand.click(ui.menuitem('Copy prompt and token'), { slowOk: true })
   }
-  const started = await pollFor(session, `Nexus starts a session for "${title}"`, 2, () =>
+  const started = await pollFor(session, `Ostler starts a session for "${title}"`, 2, () =>
     startedSession(options, projectId, title)
   )
-  if (!started) throw new Error(`Nexus started no session for "${title}"`)
+  if (!started) throw new Error(`Ostler started no session for "${title}"`)
   if (used === 'start') {
     verify(
       context,
@@ -1002,7 +1002,7 @@ async function simulatedRun(
     verify(
       context,
       answer !== null,
-      'An answer typed in Nexus reaches the agent',
+      'An answer typed in Ostler reaches the agent',
       `Asked: ${plan.question}`
     )
   }
@@ -1020,20 +1020,20 @@ async function simulatedRun(
     agent.bringUpToDate(plan.files)
     await agent.complete(
       plan.files?.map((file) => file.path) ?? [],
-      `Brought "${title}" up to date with the project folder (simulated). Nexus friction: none`
+      `Brought "${title}" up to date with the project folder (simulated). Ostler friction: none`
     )
     return
   }
   const files = plan.files ?? simulatedFiles({ title })
-  const changed = agent.commitFiles(files, `${title}\n\nSimulated by the Nexus monkey.`)
-  await agent.complete(changed, `Did "${title}" (simulated). Nexus friction: none`)
+  const changed = agent.commitFiles(files, `${title}\n\nSimulated by the Ostler monkey.`)
+  await agent.complete(changed, `Did "${title}" (simulated). Ostler friction: none`)
 }
 
 /** Answers the open agent question through the window. */
 async function answerQuestion(context: PhaseContext, question: string): Promise<boolean> {
   const { session } = context
   const { ui, hand } = session
-  return attempt(context, 'Answer an agent question in Nexus', async () => {
+  return attempt(context, 'Answer an agent question in Ostler', async () => {
     await openTab(session, 'Agents')
     await hand.expect(ui.text(question.slice(0, 40)), 15_000)
     await hand.fill(
@@ -1620,7 +1620,7 @@ const importBack: Phase = {
     await hand.click(wizard.radio('Import into a new project'))
     await hand.click(wizard.button('Next'))
     const importer = ui.dialog('Import')
-    // An export is one file (<name>.nexus-project, D29); a person picks it as one.
+    // An export is one file (<name>.ostler-project, D29); a person picks it as one.
     await hand.click(importer.button('Choose a file…'))
     await hand.wait('the file is read', 1000)
     for (let step = 0; step < 4; step += 1) {
@@ -1701,7 +1701,7 @@ const cleanup: Phase = {
     if (!(await projects(session)).some((project) => project.name === SAMPLE_PROJECT)) return
     await hand.click(ui.region('Projects').link(SAMPLE_PROJECT), { button: 'right' })
     await hand.click(ui.menuitem(/^Remove/, false))
-    const wizard = ui.dialog(/^Remove Welcome to Nexus/)
+    const wizard = ui.dialog(/^Remove Welcome to Ostler/)
     for (let step = 0; step < 5; step += 1) {
       if (await hand.sees(wizard.label('Type the project name to confirm'), 1000)) break
       await hand.click(wizard.button('Next'))

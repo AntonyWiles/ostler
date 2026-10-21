@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import type { FocusState } from '@shared/nexus-api'
+import type { FocusState } from '@shared/ostler-api'
 import { countdownEnd, minutesLeft, msLeft } from '@shared/focus'
 import { formatTimerClock } from '@shared/time/duration'
 import { taskPath } from '../navigation/paths'

@@ -38,7 +38,7 @@ export function ShortcutOverlay({ open, onClose }: { open: boolean; onClose: () 
       title={t('help:shortcutOverlay.title')}
       description={t('help:shortcutOverlay.description')}
       size="lg"
-      className="nexus-shortcut-overlay"
+      className="ostler-shortcut-overlay"
     >
       <SearchField
         label={t('help:shortcutOverlay.search')}
@@ -48,16 +48,16 @@ export function ShortcutOverlay({ open, onClose }: { open: boolean; onClose: () 
         data-autofocus
       />
       {groups.length === 0 ? (
-        <p className="nexus-shortcut-overlay__empty" role="status">
+        <p className="ostler-shortcut-overlay__empty" role="status">
           {t('help:shortcutOverlay.noMatch', { query: query.trim() })}
         </p>
       ) : (
         groups.map((group) => (
-          <section key={group.id} className="nexus-shortcut-overlay__group">
+          <section key={group.id} className="ostler-shortcut-overlay__group">
             <h3>{shortcutGroupLabel(group.id)}</h3>
             <dl>
               {group.shortcuts.map((entry) => (
-                <div key={entry.id} className="nexus-shortcut-overlay__row">
+                <div key={entry.id} className="ostler-shortcut-overlay__row">
                   <dt>{shortcutLabel(entry.id)}</dt>
                   <dd>
                     <ShortcutKeys keys={entry.keys} />
@@ -77,10 +77,10 @@ export function ShortcutKeys({ keys }: { keys: string }) {
   // The joining words are written in English in the table; shown translated.
   const parts = keys.split(/ (then|or) /)
   return (
-    <span className="nexus-shortcut-keys">
+    <span className="ostler-shortcut-keys">
       {parts.map((part, index) =>
         index % 2 === 1 ? (
-          <span key={index} className="nexus-shortcut-keys__word">
+          <span key={index} className="ostler-shortcut-keys__word">
             {t(`common:keys.${part}`)}
           </span>
         ) : (

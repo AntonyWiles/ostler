@@ -19,7 +19,7 @@ export interface MyWorkSettings {
   hideDone: boolean
 }
 
-export const MY_WORK_SETTINGS_KEY = 'nexus.myWork'
+export const MY_WORK_SETTINGS_KEY = 'ostler.myWork'
 
 export function defaultMyWorkSettings(): MyWorkSettings {
   return {

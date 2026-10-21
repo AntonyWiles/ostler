@@ -1,10 +1,10 @@
-import type { CalendarLinkFailure } from '@shared/nexus-api'
+import type { CalendarLinkFailure } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 
 /**
  * Fetching a subscribed calendar link (N3.3b, decision N27 A): the one place
- * Nexus fetches a calendar address, and nothing else. `https` only (a
+ * Ostler fetches a calendar address, and nothing else. `https` only (a
  * `webcal://` address is read as `https://`); at most three redirects, each
  * `https`; no cookies, no credentials, and no headers but a plain
  * `User-Agent` and the conditional `If-None-Match` and `If-Modified-Since`;
@@ -50,7 +50,7 @@ export interface CalendarLinkFetchOptions {
 }
 
 /**
- * The address a person pasted, as Nexus fetches it: trimmed, `webcal://`
+ * The address a person pasted, as Ostler fetches it: trimmed, `webcal://`
  * (or `webcals://`) read as `https://`, and refused unless it is `https`
  * with no user name or password. The fragment is dropped (it is never sent).
  */

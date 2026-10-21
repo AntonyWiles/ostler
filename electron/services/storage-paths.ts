@@ -2,11 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 /**
- * Path safety for every Nexus-owned storage namespace under the data
+ * Path safety for every Ostler-owned storage namespace under the data
  * directory (AI drafts, the Library). Callers pass identifiers and fixed
  * segment names, never paths, and every resolved path is checked against the
  * canonical root, so stored or model-adjacent input cannot select a
- * destination outside Nexus user data.
+ * destination outside Ostler user data.
  *
  * `label` only names the namespace in error messages.
  */
@@ -33,7 +33,7 @@ export function resolveWithinRoot(
   }
   const resolved = path.resolve(parent, child)
   if (!isWithinCanonicalRoot(root, resolved)) {
-    throw new Error(`${label} path escapes Nexus user data`)
+    throw new Error(`${label} path escapes Ostler user data`)
   }
   return resolved
 }
@@ -49,7 +49,7 @@ export function ensureDirectory(root: string, segments: string[], label = 'AI st
       throw new Error(`${label} directory must not be a symbolic link`)
     }
     if (!isWithinCanonicalRoot(root, fs.realpathSync.native(current))) {
-      throw new Error(`${label} path escapes Nexus user data`)
+      throw new Error(`${label} path escapes Ostler user data`)
     }
   }
   return current

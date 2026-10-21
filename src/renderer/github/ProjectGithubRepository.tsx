@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { Button, TextField } from '../ui'
 import { t } from '@shared/i18n'
@@ -7,7 +7,7 @@ import { useSavedDraft } from '../hooks/useSavedDraft'
 
 /**
  * Project settings › GitHub (R4.4): the project's repository, optional. When
- * the linked folder's origin remote is on GitHub, Nexus suggests it (read
+ * the linked folder's origin remote is on GitHub, Ostler suggests it (read
  * from the folder's Git settings, read only) and the person confirms.
  */
 export function ProjectGithubRepository({
@@ -27,7 +27,7 @@ export function ProjectGithubRepository({
   useEffect(() => {
     if (!folder) return setSuggestion(null)
     let current = true
-    void window.nexusAPI.suggestGithubRepository(project.id).then((result) => {
+    void window.ostlerAPI.suggestGithubRepository(project.id).then((result) => {
       if (current) setSuggestion(result.ok ? result.value : null)
     })
     return () => {
@@ -37,7 +37,7 @@ export function ProjectGithubRepository({
 
   const save = async (value: string) => {
     if (value.trim() === saved) return setDraft(saved)
-    const result = await window.nexusAPI.updateProject(project.id, { githubRepository: value })
+    const result = await window.ostlerAPI.updateProject(project.id, { githubRepository: value })
     if (!result.ok) return setError(result.error)
     setDraft(result.value.githubRepository ?? '')
     onSaved(result.value)
@@ -59,8 +59,8 @@ export function ProjectGithubRepository({
         }}
       />
       {offer && (
-        <div className="nexus-project-settings-folder">
-          <span className="nexus-project-settings-muted">
+        <div className="ostler-project-settings-folder">
+          <span className="ostler-project-settings-muted">
             {t('projects:projectSettingsDialog.githubSuggested', { repository: offer })}
           </span>
           <Button size="sm" onClick={() => void save(offer)}>

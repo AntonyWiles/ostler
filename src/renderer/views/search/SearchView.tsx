@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { SearchEntityType, SearchResult } from '@shared/nexus-api'
-import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
-import { useNexus } from '../../context/NexusContext'
+import type { SearchEntityType, SearchResult } from '@shared/ostler-api'
+import { SEARCH_ENTITY_TYPES } from '@shared/ostler-api'
+import { useOstler } from '../../context/OstlerContext'
 import {
   Button,
   EmptyState,
@@ -13,7 +13,7 @@ import {
   Skeleton
 } from '../../ui'
 import { Icon, Search, Sparkles } from '../../ui/icons'
-import { useAskNexus } from '../../components/ask-nexus/AskNexusProvider'
+import { useAskOstler } from '../../components/ask-ostler/AskOstlerProvider'
 import {
   SEARCH_TYPES,
   Snippet,
@@ -41,8 +41,8 @@ const SEARCH_DELAY_MS = 150
  */
 export function SearchView() {
   const navigate = useNavigate()
-  const { projects, areas } = useNexus()
-  const askNexus = useAskNexus()
+  const { projects, areas } = useOstler()
+  const askOstler = useAskOstler()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const typeParam = params.get('type')
@@ -73,7 +73,7 @@ export function SearchView() {
     let cancelled = false
     const timer = setTimeout(() => {
       markPerf(PERF_MARKS.searchStarted, { key: query })
-      void window.nexusAPI
+      void window.ostlerAPI
         .search(query, {
           projectId: projectId ?? undefined,
           types: type ? [type] : undefined,
@@ -129,7 +129,7 @@ export function SearchView() {
   }, [activeIndex])
 
   return (
-    <div className="nexus-search">
+    <div className="ostler-search">
       <PageHeader
         title={t('views:searchView.search')}
         subtitle={
@@ -140,13 +140,13 @@ export function SearchView() {
             : t('views:searchView.tasksCommentsDecisionsMilestones')
         }
       />
-      <div className="nexus-search__content">
-        <div className="nexus-search__controls">
+      <div className="ostler-search__content">
+        <div className="ostler-search__controls">
           <SearchField
             ref={inputRef}
             label={t('views:searchView.search2')}
             placeholder={t('views:searchView.searchEverything')}
-            className="nexus-search__field"
+            className="ostler-search__field"
             value={query}
             role="combobox"
             aria-expanded={list.length > 0}
@@ -156,9 +156,9 @@ export function SearchView() {
             onClear={() => setParam('q', null)}
             onKeyDown={onKeyDown}
           />
-          {askNexus.available && (
-            <Button variant="ai" size="sm" icon={Sparkles} onClick={() => askNexus.open(query)}>
-              {t('ai:askNexus.searchButton')}
+          {askOstler.available && (
+            <Button variant="ai" size="sm" icon={Sparkles} onClick={() => askOstler.open(query)}>
+              {t('ai:askOstler.searchButton')}
             </Button>
           )}
           <Select
@@ -205,7 +205,7 @@ export function SearchView() {
         ) : (
           <ul
             id={listId}
-            className="nexus-search__results"
+            className="ostler-search__results"
             role="listbox"
             aria-label={t('views:searchView.results')}
           >
@@ -228,33 +228,33 @@ export function SearchView() {
                     place,
                     project?.name
                   ])}
-                  className={`nexus-search__result${index === activeIndex ? ' is-active' : ''}`}
+                  className={`ostler-search__result${index === activeIndex ? ' is-active' : ''}`}
                   onMouseMove={() => setActiveIndex(index)}
                   onClick={() => open(result)}
                 >
-                  <Icon icon={kind.icon} className="nexus-search__icon" />
-                  <span className="nexus-search__text">
-                    <span className="nexus-search__title">
+                  <Icon icon={kind.icon} className="ostler-search__icon" />
+                  <span className="ostler-search__text">
+                    <span className="ostler-search__title">
                       {result.type === 'comment'
                         ? t('views:searchView.comment', { resultTitle: result.title })
                         : result.title}
                     </span>
                     {result.snippet.length > 0 && (
-                      <span className="nexus-search__snippet">
+                      <span className="ostler-search__snippet">
                         <Snippet parts={result.snippet} />
                       </span>
                     )}
                   </span>
-                  <span className="nexus-search__meta">
+                  <span className="ostler-search__meta">
                     {place && <span>{place}</span>}
                     {result.key && (
-                      <span className="nexus-search__key">{taskIdLabel(result.key)}</span>
+                      <span className="ostler-search__key">{taskIdLabel(result.key)}</span>
                     )}
                     {result.inTriage && <span>{t('tasks:triage.badge')}</span>}
                     <span>{kind.label}</span>
                     {project && (
-                      <span className="nexus-search__project">
-                        <ProjectMark project={project} className="nexus-search__dot" />
+                      <span className="ostler-search__project">
+                        <ProjectMark project={project} className="ostler-search__dot" />
                         {project.name}
                       </span>
                     )}

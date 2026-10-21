@@ -76,8 +76,8 @@ describe('package.json build', () => {
 
   it('adds the uninstaller’s data checkbox and the optional desktop shortcut', () => {
     const nsh = readFileSync(join(root, build.nsis.include), 'utf8')
-    expect(nsh).toContain('Also remove my Nexus data')
-    expect(nsh).toContain(`!define NEXUS_DATA_FOLDER "${BRAND.dataFolderName}"`)
+    expect(nsh).toContain('Also remove my Ostler data')
+    expect(nsh).toContain(`!define OSTLER_DATA_FOLDER "${BRAND.dataFolderName}"`)
     expect(nsh).toContain('Create a desktop shortcut')
     // Updates never remove the data.
     expect(nsh).toMatch(/customUnInstall[\s\S]*\$\{IfNot\} \$\{isUpdated\}/)

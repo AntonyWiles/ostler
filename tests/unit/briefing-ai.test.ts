@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type Briefing } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type Briefing } from '../../src/shared/ostler-api'
 
 const sent: { role: string; content: unknown }[][] = []
 const requireAi = vi.fn(() => ({

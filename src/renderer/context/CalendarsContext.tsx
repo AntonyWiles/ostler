@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { OutsideCalendar } from '@shared/nexus-api'
+import type { OutsideCalendar } from '@shared/ostler-api'
 
 /**
  * Outside calendars (N3.3a), read once for the whole app: Settings, the
@@ -34,7 +34,7 @@ export function CalendarsProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0)
 
   const refresh = useCallback(async () => {
-    const result = await window.nexusAPI.getOutsideCalendars()
+    const result = await window.ostlerAPI.getOutsideCalendars()
     if (result.ok) setCalendars(result.value)
     setLoaded(true)
     setVersion((value) => value + 1)
@@ -42,7 +42,7 @@ export function CalendarsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'calendars') void refresh()
     })
   }, [refresh])

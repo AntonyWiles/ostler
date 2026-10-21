@@ -26,7 +26,7 @@ export function paletteColorFor(key: string): string {
   return PROJECT_COLORS[hash % PROJECT_COLORS.length]
 }
 
-/** Whether `value` is a colour Nexus stores: `#rrggbb`. */
+/** Whether `value` is a colour Ostler stores: `#rrggbb`. */
 export function isHexColor(value: unknown): value is string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)
 }

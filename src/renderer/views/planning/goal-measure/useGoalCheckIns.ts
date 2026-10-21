@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { GoalCheckIn, GoalGlance } from '@shared/nexus-api'
+import type { GoalCheckIn, GoalGlance } from '@shared/ostler-api'
 
 /**
  * Every check-in of a project's goals (N5.6a), by goal id, in one call.
@@ -13,14 +13,14 @@ export function useGoalCheckIns(projectId: string | null): {
   const [checkIns, setCheckIns] = useState<Record<string, GoalCheckIn[]>>({})
   const reload = useCallback(async () => {
     if (!projectId) return
-    const result = await window.nexusAPI.listGoalCheckIns(projectId)
+    const result = await window.ostlerAPI.listGoalCheckIns(projectId)
     if (result.ok) setCheckIns(result.value)
   }, [projectId])
 
   useEffect(() => {
     setCheckIns({})
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
   }, [reload])
@@ -34,11 +34,11 @@ export function useGoalGlances(): Record<string, GoalGlance[]> {
   useEffect(() => {
     let active = true
     const load = async () => {
-      const result = await window.nexusAPI.goalGlances()
+      const result = await window.ostlerAPI.goalGlances()
       if (active && result.ok) setGlances(result.value)
     }
     void load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void load()
     })
     return () => {

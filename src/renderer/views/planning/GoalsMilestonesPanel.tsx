@@ -9,7 +9,7 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   TaskSplitJob
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import {
   Button,
@@ -47,7 +47,7 @@ import { milestoneProgress } from './milestone-progress'
 import { IterationsSection } from '../../iterations/IterationsSection'
 import { IterationDialog } from '../../iterations/IterationDialog'
 import { FinishIterationDialog } from '../../iterations/FinishIterationDialog'
-import { useProjectEstimateUnit } from '../../context/NexusContext'
+import { useProjectEstimateUnit } from '../../context/OstlerContext'
 import { GoalMeasureSection } from './goal-measure/GoalMeasureSection'
 import { useGoalCheckIns } from './goal-measure/useGoalCheckIns'
 import { CountsTowardsDialog, CountsTowardsLine } from './goal-measure/CountsTowards'
@@ -100,12 +100,12 @@ function useActiveSplitJobs(goals: PlanningGoal[]): Map<string, TaskSplitJob> {
         return next
       })
     void Promise.all(
-      goals.map((goal) => window.nexusAPI.getAITaskSplitJob(goal.projectId, goal.id))
+      goals.map((goal) => window.ostlerAPI.getAITaskSplitJob(goal.projectId, goal.id))
     ).then((results) => {
       if (!active) return
       for (const result of results) if (result.ok && result.value) put(result.value)
     })
-    const unsubscribe = window.nexusAPI.onTaskSplitProgress((job) => {
+    const unsubscribe = window.ostlerAPI.onTaskSplitProgress((job) => {
       if (active) put(job)
     })
     return () => {
@@ -144,7 +144,7 @@ function useMilestoneAdvisories(ws: PlanningWorkspace) {
     void (async () => {
       const loaded: Record<string, AIMilestoneAdvisory | null> = {}
       for (const milestone of ws.milestones) {
-        const result = await window.nexusAPI.getAIMilestoneAdvisory(ws.projectId, milestone.id)
+        const result = await window.ostlerAPI.getAIMilestoneAdvisory(ws.projectId, milestone.id)
         loaded[milestone.id] = result.ok ? result.value : null
       }
       if (!cancelled) setAdvisories(loaded)
@@ -160,7 +160,7 @@ function useMilestoneAdvisories(ws: PlanningWorkspace) {
     setReviewingId(milestone.id)
     setReviewError(null)
     try {
-      const result = await window.nexusAPI.reviewAIMilestone(
+      const result = await window.ostlerAPI.reviewAIMilestone(
         ws.projectId,
         milestone.id,
         selectedItemIds
@@ -248,7 +248,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
     title: string | null
   ): Promise<boolean> => {
     const before = countsTowards.countsTowards[goal.id] ?? null
-    const result = await window.nexusAPI.setGoalCountsTowards(goal.id, personalGoalId)
+    const result = await window.ostlerAPI.setGoalCountsTowards(goal.id, personalGoalId)
     if (!result.ok) {
       toast({ title: t('tasks:countsTowards.couldntSave'), body: result.error, tone: 'danger' })
       return false
@@ -262,7 +262,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
           : null
     if (words)
       toastUndo(words, async () => {
-        await window.nexusAPI.setGoalCountsTowards(goal.id, result.value.previous)
+        await window.ostlerAPI.setGoalCountsTowards(goal.id, result.value.previous)
         await countsTowards.reload()
       })
     return true
@@ -350,7 +350,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
 
   // Rounds (N5.7a): a new round brings a milestone and tasks, so the plan reloads.
   const startNextRound = async (milestone: PlanningMilestone) => {
-    const result = await window.nexusAPI.startNextMilestoneRound(milestone.id)
+    const result = await window.ostlerAPI.startNextMilestoneRound(milestone.id)
     if (!result.ok) {
       toast({ title: t('tasks:rounds.couldntStart'), body: result.error, tone: 'danger' })
       return
@@ -362,7 +362,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   // Stopping is reversible: it happens at once, and Undo turns the schedule back on.
   const stopRepeating = async (milestone: PlanningMilestone) => {
     const repeat = milestone.repeat
-    const result = await window.nexusAPI.setMilestoneRepeat(milestone.id, null)
+    const result = await window.ostlerAPI.setMilestoneRepeat(milestone.id, null)
     if (!result.ok) {
       toast({ title: t('tasks:rounds.couldntStop'), body: result.error, tone: 'danger' })
       return
@@ -370,7 +370,7 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
     await ws.loadPlanning()
     if (repeat)
       toastUndo(t('tasks:rounds.stopped', { name: milestone.name }), async () => {
-        await window.nexusAPI.setMilestoneRepeat(milestone.id, {
+        await window.ostlerAPI.setMilestoneRepeat(milestone.id, {
           rule: repeat.rule,
           lengthDays: repeat.lengthDays,
           nextStart: repeat.nextStart

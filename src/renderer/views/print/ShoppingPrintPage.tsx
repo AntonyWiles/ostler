@@ -29,9 +29,9 @@ export function ShoppingPrintPage({ route }: { route: PrintRoute }) {
 
   useEffect(() => {
     void Promise.all([
-      window.nexusAPI.listShopping(route.projectId),
-      window.nexusAPI.getMoneySummary(route.projectId),
-      window.nexusAPI.getConfig()
+      window.ostlerAPI.listShopping(route.projectId),
+      window.ostlerAPI.getMoneySummary(route.projectId),
+      window.ostlerAPI.getConfig()
     ]).then(([list, summary, config]) => {
       if (!list.ok || !summary.ok) {
         setError(!list.ok ? list.error : summary.ok ? '' : summary.error)

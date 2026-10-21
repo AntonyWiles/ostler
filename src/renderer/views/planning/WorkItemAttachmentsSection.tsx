@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
-import { LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
+import type { LibraryItem, PlanningWorkItem } from '@shared/ostler-api'
+import { LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/ostler-api'
 import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
 import { KIND_LABEL } from '../project-detail/library/libraryUi'
 import { ATTACHED_BY_LABEL, useWorkItemAttachments } from './useWorkItemAttachments'
@@ -14,7 +14,7 @@ import { t } from '@shared/i18n'
  * "For the agent": library items attached for this work item's agent. The
  * task text lists them, and every coding session can read them, read-only:
  * an embedded one as copies, an external one over the harness API. Only
- * items Nexus AI may read can be attached; nothing else in the Library
+ * items Ostler AI may read can be attached; nothing else in the Library
  * reaches an agent.
  */
 export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWorkItem }) {
@@ -31,7 +31,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
       setPickerOpen(false)
       return
     }
-    const result = await window.nexusAPI.listLibraryItems(projectId, {})
+    const result = await window.ostlerAPI.listLibraryItems(projectId, {})
     if (result.ok) setLibrary(result.value)
     setPickerOpen(true)
   }

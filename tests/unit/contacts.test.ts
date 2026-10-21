@@ -16,7 +16,7 @@ import { deleteProjectRows } from '../../electron/services/project-removal-servi
 import { filterVocabulary } from '../../electron/ipc/filter-from-words-handlers'
 import { LATEST_SCHEMA_VERSION } from '../../electron/services/database/migrations'
 import { openContactAddress, openExternalUrl } from '../../electron/app/security'
-import { buildFilterFromWordsUserPrompt } from '../../src/shared/nexus-ai-prompts'
+import { buildFilterFromWordsUserPrompt } from '../../src/shared/ostler-ai-prompts'
 import {
   contactMatches,
   isContactAddress,
@@ -40,7 +40,7 @@ let people: PeopleService
 let service: ProjectPackageService
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -60,7 +60,7 @@ const WEDDING = packageOf({
 })
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-contacts-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-contacts-'))
   databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -313,7 +313,7 @@ describe('search finds contacts (N6.5)', () => {
       workItemId: null,
       title: 'Rosa Bloom'
     })
-    // A project's search, the automation API's and Ask Nexus's, never finds contacts.
+    // A project's search, the automation API's and Ask Ostler's, never finds contacts.
     expect(planning.search.search('Rosa', { projectId: project.id })).toEqual([])
     planning.contacts.update(rosa.id, { name: 'Rosa Petal' })
     expect(planning.search.search('Petal').map((result) => result.id)).toEqual([rosa.id])
@@ -423,7 +423,7 @@ describe('contacts are not People (N6.5)', () => {
   })
 })
 
-describe('Nexus AI may read contacts: Describe it filters by contact', () => {
+describe('Ostler AI may read contacts: Describe it filters by contact', () => {
   it('offers the contacts by name, as it offers people, and maps a named one to its id', async () => {
     const { project, flowers } = await wedding()
     const rosa = florist()

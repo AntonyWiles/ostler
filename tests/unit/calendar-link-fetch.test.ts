@@ -61,7 +61,7 @@ describe('fetchCalendarLink (N3.3b)', () => {
     const result = await fetchCalendarLink(
       LINK,
       { etag: '"v1"', lastModified: 'Fri, 16 Oct 2026 08:00:00 GMT' },
-      { fetch, userAgent: 'Nexus Test' }
+      { fetch, userAgent: 'Ostler Test' }
     )
     expect(result).toEqual({
       notModified: false,
@@ -72,7 +72,7 @@ describe('fetchCalendarLink (N3.3b)', () => {
     const [url, init] = fetch.mock.calls[0]
     expect(url).toBe(LINK)
     expect(init.headers).toEqual({
-      'User-Agent': 'Nexus Test',
+      'User-Agent': 'Ostler Test',
       'If-None-Match': '"v1"',
       'If-Modified-Since': 'Fri, 16 Oct 2026 08:00:00 GMT'
     })
@@ -81,14 +81,14 @@ describe('fetchCalendarLink (N3.3b)', () => {
 
   it('sends no conditional headers the first time', async () => {
     const fetch = vi.fn<CalendarFetch>(async () => response(200, ICS))
-    await fetchCalendarLink(LINK, {}, { fetch, userAgent: 'Nexus Test' })
-    expect(fetch.mock.calls[0][1].headers).toEqual({ 'User-Agent': 'Nexus Test' })
+    await fetchCalendarLink(LINK, {}, { fetch, userAgent: 'Ostler Test' })
+    expect(fetch.mock.calls[0][1].headers).toEqual({ 'User-Agent': 'Ostler Test' })
   })
 
   it('reports a 304 as not modified', async () => {
     const fetch = vi.fn<CalendarFetch>(async () => response(304))
     expect(
-      await fetchCalendarLink(LINK, { etag: '"v1"' }, { fetch, userAgent: 'Nexus Test' })
+      await fetchCalendarLink(LINK, { etag: '"v1"' }, { fetch, userAgent: 'Ostler Test' })
     ).toEqual({ notModified: true })
   })
 
@@ -98,11 +98,11 @@ describe('fetchCalendarLink (N3.3b)', () => {
       vi.fn(async () => (hops++ < limit ? response(302, '', { Location: to }) : response(200, ICS)))
     hops = 0
     expect(
-      await fetchCalendarLink(LINK, {}, { fetch: redirecting(3), userAgent: 'Nexus Test' })
+      await fetchCalendarLink(LINK, {}, { fetch: redirecting(3), userAgent: 'Ostler Test' })
     ).toMatchObject({ notModified: false, text: ICS })
     hops = 0
     expect(
-      await reason(fetchCalendarLink(LINK, {}, { fetch: redirecting(4), userAgent: 'Nexus Test' }))
+      await reason(fetchCalendarLink(LINK, {}, { fetch: redirecting(4), userAgent: 'Ostler Test' }))
     ).toBe('redirects')
     hops = 0
     expect(
@@ -112,7 +112,7 @@ describe('fetchCalendarLink (N3.3b)', () => {
           {},
           {
             fetch: redirecting(1, 'http://example.com/plain.ics'),
-            userAgent: 'Nexus Test'
+            userAgent: 'Ostler Test'
           }
         )
       )
@@ -123,7 +123,7 @@ describe('fetchCalendarLink (N3.3b)', () => {
     const fetch = vi.fn<CalendarFetch>(async () => response(200, ICS))
     expect(
       await reason(
-        fetchCalendarLink('http://example.com/a.ics', {}, { fetch, userAgent: 'Nexus Test' })
+        fetchCalendarLink('http://example.com/a.ics', {}, { fetch, userAgent: 'Ostler Test' })
       )
     ).toBe('notHttps')
     expect(fetch).not.toHaveBeenCalled()
@@ -144,7 +144,7 @@ describe('fetchCalendarLink (N3.3b)', () => {
         init.signal?.addEventListener('abort', () => reject(new Error(`aborted ${LINK}`)))
       )
     expect(
-      await reason(fetchCalendarLink(LINK, {}, { fetch, userAgent: 'Nexus Test', timeoutMs: 20 }))
+      await reason(fetchCalendarLink(LINK, {}, { fetch, userAgent: 'Ostler Test', timeoutMs: 20 }))
     ).toBe('timeout')
   })
 
@@ -154,13 +154,13 @@ describe('fetchCalendarLink (N3.3b)', () => {
     )
     expect(
       await reason(
-        fetchCalendarLink(LINK, {}, { fetch: declared, userAgent: 'Nexus Test', maxBytes: 1000 })
+        fetchCalendarLink(LINK, {}, { fetch: declared, userAgent: 'Ostler Test', maxBytes: 1000 })
       )
     ).toBe('tooBig')
     const streamed = vi.fn<CalendarFetch>(async () => response(200, 'x'.repeat(2000)))
     expect(
       await reason(
-        fetchCalendarLink(LINK, {}, { fetch: streamed, userAgent: 'Nexus Test', maxBytes: 1000 })
+        fetchCalendarLink(LINK, {}, { fetch: streamed, userAgent: 'Ostler Test', maxBytes: 1000 })
       )
     ).toBe('tooBig')
   })
@@ -174,7 +174,7 @@ describe('fetchCalendarLink (N3.3b)', () => {
       [500, 'server']
     ] as const) {
       const fetch = vi.fn<CalendarFetch>(async () => response(status))
-      expect(await reason(fetchCalendarLink(LINK, {}, { fetch, userAgent: 'Nexus Test' }))).toBe(
+      expect(await reason(fetchCalendarLink(LINK, {}, { fetch, userAgent: 'Ostler Test' }))).toBe(
         expected
       )
     }
@@ -182,7 +182,7 @@ describe('fetchCalendarLink (N3.3b)', () => {
       throw new TypeError(`fetch failed: getaddrinfo ENOTFOUND ${LINK}`)
     })
     expect(
-      await reason(fetchCalendarLink(LINK, {}, { fetch: offline, userAgent: 'Nexus Test' }))
+      await reason(fetchCalendarLink(LINK, {}, { fetch: offline, userAgent: 'Ostler Test' }))
     ).toBe('unreachable')
   })
 })

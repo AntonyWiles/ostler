@@ -2,17 +2,17 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject, SearchOptions, SearchResult } from '@shared/nexus-api'
+import type { RendererProject, SearchOptions, SearchResult } from '@shared/ostler-api'
 import { SearchView } from '@renderer/views/search/SearchView'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const projects = [
   { id: 'alpha', name: 'Alpha launch', color: '#3b82f6', enabled: true },
   { id: 'beta', name: 'Beta', color: '#ec4899', enabled: true }
 ] as RendererProject[]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects })
 }))
 
 const RESULTS: SearchResult[] = [
@@ -74,7 +74,7 @@ function renderSearch(entry: string) {
     ok: true as const,
     value: RESULTS
   }))
-  installNexusApi({ search })
+  installOstlerApi({ search })
   render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>

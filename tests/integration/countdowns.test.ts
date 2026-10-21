@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { PinView, WatchedProject } from '../../src/shared/nexus-api'
+import type { PinView, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -38,7 +38,7 @@ describe('countdowns over the automation API (N5.2b)', () => {
   const human = { kind: 'human' as const }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-countdowns-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-countdowns-http-'))
     const dbPath = await createMigratedDatabase(root)
     planning = new PlanningService(dbPath, () => [project.id])
     planning.pins.setCountdownContext(() => ({ today: TODAY, daysOff: [] }))

@@ -2,7 +2,7 @@ import type {
   PlanningFieldValuesInput,
   PlanningPriority,
   PlanningWorkItemBatchRow
-} from './nexus-api'
+} from './ostler-api'
 import { parseQuickAdd, type QuickAddContext } from './quick-add'
 
 /**

@@ -3,7 +3,7 @@ import { TaskTypeField } from '../../task-types/TaskTypeField'
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
@@ -40,7 +40,7 @@ import { SaveTaskTemplateDialog } from '../../task-templates/SaveTaskTemplateDia
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { useFeatures } from '../../navigation/features'
-import { useProjectList } from '../../context/NexusContext'
+import { useProjectList } from '../../context/OstlerContext'
 import { projectFolder } from '@shared/project-folder'
 import { useWritingHelp, WritingHelpLayout } from '../../components/WritingHelp'
 import { WorkItemSourcesSection } from './WorkItemSourcesSection'
@@ -130,7 +130,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
   } | null>(null)
   const asking = useRef(false)
 
-  // Quitting Nexus saves typing still waiting for its pause (R1.5).
+  // Quitting Ostler saves typing still waiting for its pause (R1.5).
   useFlushOnQuit(async () => {
     ws.flushEdits()
     await ws.waitForSaves()
@@ -907,7 +907,7 @@ function ImprovementDraft({ ws, item }: { ws: PlanningWorkspace; item: PlanningW
         <Button size="sm" variant="ghost" onClick={() => ws.setAiWorkItemDraft(null)}>
           {t('tasks:workItemDrawer.dismiss')}
         </Button>
-        {/* Applying saves the draft's fields and its ticked attachments (recorded as Nexus AI's) at once. */}
+        {/* Applying saves the draft's fields and its ticked attachments (recorded as Ostler AI's) at once. */}
         <Button
           size="sm"
           variant="primary"

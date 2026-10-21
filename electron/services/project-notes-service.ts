@@ -1,8 +1,8 @@
-import type { WatchedProject } from '@shared/nexus-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { AIStorageService } from './ai-storage-service'
 
 /**
- * Stores human-approved AI status notes in Nexus user data.  This service
+ * Stores human-approved AI status notes in Ostler user data.  This service
  * deliberately never receives a watched-project path, so it cannot write into
  * a project's working tree.
  */

@@ -1,4 +1,4 @@
-import { PlanningPriority } from '@shared/nexus-api'
+import { PlanningPriority } from '@shared/ostler-api'
 import { AGENT_RUN_STATES, agentRunStateLabel, type AgentRunState } from '@shared/agent-run-state'
 import { t } from '@shared/i18n'
 

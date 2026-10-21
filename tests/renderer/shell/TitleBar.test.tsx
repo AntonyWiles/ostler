@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { TITLE_BAR_HEIGHT } from '@shared/nexus-api'
+import { TITLE_BAR_HEIGHT } from '@shared/ostler-api'
 import { TitleBar } from '@renderer/shell/TitleBar'
 import { overlayViewport } from '@renderer/ui/overlay/layer'
 

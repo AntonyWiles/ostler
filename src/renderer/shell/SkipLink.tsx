@@ -8,7 +8,7 @@ import { t } from '@shared/i18n'
 export function SkipLink() {
   return (
     <a
-      className="nexus-skip-link"
+      className="ostler-skip-link"
       href={`#${MAIN_CONTENT_ID}`}
       onClick={(event) => {
         // The router keeps its own location; the page's hash is left alone.

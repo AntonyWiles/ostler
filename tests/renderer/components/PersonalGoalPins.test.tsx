@@ -3,21 +3,21 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CreatePinInput, NexusAPI, PinView, RendererProject } from '@shared/nexus-api'
+import type { CreatePinInput, OstlerAPI, PinView, RendererProject } from '@shared/ostler-api'
 import { PinsProvider, usePins } from '@renderer/pins/PinsProvider'
 import { PinnedSection } from '@renderer/pins/PinnedSection'
 import { HomeCountdowns } from '@renderer/views/home/HomeCountdowns'
 import { ConfirmProvider, Menu, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 /** A fixed today: no test reads the real date. */
 const TODAY = '2026-10-12'
 
 const projects: RendererProject[] = []
 
-vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/context/NexusContext')>()),
-  useNexus: () => ({ projects, areas: [], refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/context/OstlerContext')>()),
+  useOstler: () => ({ projects, areas: [], refreshProjects: async () => {} })
 }))
 
 function goalPin(overrides: Partial<PinView> = {}): PinView {
@@ -93,11 +93,11 @@ describe('pins and countdowns of goals of one’s own (N5.6b)', () => {
       pins = [goalPin({ targetId: input.targetId })]
       return { ok: true as const, value: pins[0] }
     })
-    installNexusApi({
+    installOstlerApi({
       listPins: async () => ({ ok: true, value: pins }),
       listCountdowns: async () => ({ ok: true, value: [] }),
       createPin
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderWithPins(
       <>
         <GoalMenu />
@@ -124,11 +124,11 @@ describe('pins and countdowns of goals of one’s own (N5.6b)', () => {
 
   it('shows a pinned goal’s countdown on Home in N5.2b’s words', async () => {
     const pin = goalPin({ countdown: true })
-    installNexusApi({
+    installOstlerApi({
       listPins: async () => ({ ok: true, value: [pin] }),
       listCountdowns: async () => ({ ok: true, value: [pin] }),
       listDaysOff: async () => ({ ok: true, value: [] })
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderWithPins(<HomeCountdowns today={TODAY} />)
     const region = await screen.findByRole('region', { name: 'Countdowns' })
     expect(within(region).getByText('40 days to Save £5,000 (29 working days)')).toBeTruthy()

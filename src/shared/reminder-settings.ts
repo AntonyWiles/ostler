@@ -1,6 +1,6 @@
-import { DEFAULT_CONFIG, DUE_REMINDER_MODES, type NexusConfig } from './nexus-api'
+import { DEFAULT_CONFIG, DUE_REMINDER_MODES, type OstlerConfig } from './ostler-api'
 import { normalizeFocusSettings } from './focus'
-import type { DueReminderMode } from './nexus-api'
+import type { DueReminderMode } from './ostler-api'
 import { isoWeekday, parseIsoDate, shiftIsoDate, toIsoDate } from './dates'
 import { t } from './i18n'
 
@@ -11,7 +11,7 @@ import { t } from './i18n'
  * when the reminder is planned, and planned again when the zone changes.
  */
 
-type NotificationSettings = NexusConfig['notifications']
+type NotificationSettings = OstlerConfig['notifications']
 
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/
 

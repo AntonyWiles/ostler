@@ -20,7 +20,7 @@ export function GithubTokenGroup() {
     event.preventDefault()
     if (!token.trim()) return
     setBusy(true)
-    const result = await window.nexusAPI.setGithubToken(token)
+    const result = await window.ostlerAPI.setGithubToken(token)
     setBusy(false)
     if (!result.ok) return setError(result.error)
     setToken('')
@@ -37,7 +37,7 @@ export function GithubTokenGroup() {
       tone: 'danger'
     })
     if (!ok) return
-    const result = await window.nexusAPI.clearGithubToken()
+    const result = await window.ostlerAPI.clearGithubToken()
     if (!result.ok) return setError(result.error)
     setConfig(result.value)
     markSaved()
@@ -48,16 +48,16 @@ export function GithubTokenGroup() {
       title={t('settings:githubToken.title')}
       description={t('settings:githubToken.description')}
     >
-      <p className="nexus-settings-hint">{t('settings:githubToken.whatIsSent')}</p>
+      <p className="ostler-settings-hint">{t('settings:githubToken.whatIsSent')}</p>
       {hasToken ? (
-        <div className="nexus-settings-inline-actions">
-          <span className="nexus-settings-text">{t('settings:githubToken.saved')}</span>
+        <div className="ostler-settings-inline-actions">
+          <span className="ostler-settings-text">{t('settings:githubToken.saved')}</span>
           <Button size="sm" variant="danger" onClick={() => void remove()}>
             {t('settings:githubToken.remove')}
           </Button>
         </div>
       ) : (
-        <form className="nexus-settings-inline-actions" onSubmit={(event) => void save(event)}>
+        <form className="ostler-settings-inline-actions" onSubmit={(event) => void save(event)}>
           <TextField
             label={t('settings:githubToken.token')}
             hint={t('settings:githubToken.tokenHint')}

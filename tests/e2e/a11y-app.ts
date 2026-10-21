@@ -8,16 +8,16 @@ import { createRequire } from 'module'
 import {
   DEFAULT_CONFIG,
   SAMPLE_TEMPLATE_ID,
-  type NexusAPI,
-  type NexusConfig,
+  type OstlerAPI,
+  type OstlerConfig,
   type DensitySetting,
   type ThemeSetting,
   type WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 
 /**
- * Launching Nexus for the accessibility suite (P9.2): a throwaway data folder,
+ * Launching Ostler for the accessibility suite (P9.2): a throwaway data folder,
  * both servers off their default ports, the welcome either finished or still
  * to come, and the sample project as the thing to look at.
  */
@@ -60,9 +60,9 @@ export async function launchForAudit(options: {
   projects?: WatchedProject[]
   viewport?: { width: number; height: number }
   /** Settings beside the theme and density, such as Show my progress. */
-  ui?: Partial<NexusConfig['ui']>
+  ui?: Partial<OstlerConfig['ui']>
 }): Promise<A11yApp> {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-a11y-'))
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-a11y-'))
   const harnessPort = await freePort()
   const automationPort = await freePort()
   fs.writeFileSync(
@@ -93,7 +93,7 @@ export async function launchForAudit(options: {
   return startApp(dataDir, options.viewport)
 }
 
-/** Starts Nexus on `dataDir`: a launch, or a restart after `app.close()`. */
+/** Starts Ostler on `dataDir`: a launch, or a restart after `app.close()`. */
 export async function startApp(
   dataDir: string,
   viewport: { width: number; height: number } = { width: 1280, height: 800 }
@@ -103,7 +103,7 @@ export async function startApp(
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: electronArgs(root),
-    env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
+    env: { ...env, NODE_ENV: 'production', OSTLER_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
   })
   const page = await app.firstWindow()
   await page.setViewportSize(viewport)
@@ -121,7 +121,7 @@ export async function createSampleProject(
   page: Page
 ): Promise<{ projectId: string; taskId: string }> {
   return page.evaluate(async (templateId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createProject({
       name: 'Sample project',
       color: '',

@@ -20,7 +20,7 @@ export interface Size {
 
 /**
  * The part of the window an overlay may use. `top` is where it starts: below
- * Windows' own minimise, maximise and close buttons when Nexus draws its own
+ * Windows' own minimise, maximise and close buttons when Ostler draws its own
  * title bar, since those always paint over the page.
  */
 export interface Viewport extends Size {

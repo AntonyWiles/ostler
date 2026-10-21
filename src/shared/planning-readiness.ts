@@ -4,7 +4,7 @@ import type {
   PlanningReadinessReport,
   PlanningWorkItem,
   PlanningWorkItemMetrics
-} from './nexus-api'
+} from './ostler-api'
 import { t } from './i18n'
 
 export interface ReadinessEvidence {

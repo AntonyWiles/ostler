@@ -7,10 +7,10 @@ import { HarnessService } from '../../electron/services/harness-service'
 import { buildHelp } from '../../electron/services/harness-http-server'
 import { buildTaskPrompt } from '../../electron/services/opencode-runner-service'
 import {
-  generateNexusAgentInstructionsMd,
-  generateNexusCompleteTaskToolTs
-} from '../../electron/services/opencode/nexus-plugin-template'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+  generateOstlerAgentInstructionsMd,
+  generateOstlerCompleteTaskToolTs
+} from '../../electron/services/opencode/ostler-plugin-template'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { parseReportExtras } from '../../src/shared/agent-report-extras'
 import { REVIEWER_RUNS_AVAILABLE } from '../../src/shared/reviewer-runs'
 import { createMigratedDatabase } from '../helpers/database'
@@ -33,7 +33,7 @@ describe('reviewer runs, while reviews are unavailable', { timeout: 30_000 }, ()
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reviewer-off-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-off-'))
     const projectDir = path.join(tempDir, 'project')
     await initProjectRepository(projectDir)
     database = new EventDatabase(await createMigratedDatabase(tempDir))
@@ -81,9 +81,9 @@ describe('reviewer runs, while reviews are unavailable', { timeout: 30_000 }, ()
   })
 
   it('the instructions, the prompt, the tools and the help do not mention reviews', () => {
-    const instructions = generateNexusAgentInstructionsMd('C:/slot', 'main', 'abc')
+    const instructions = generateOstlerAgentInstructionsMd('C:/slot', 'main', 'abc')
     expect(instructions).not.toMatch(/review run|findings/i)
-    expect(generateNexusCompleteTaskToolTs(1, 'secret', 's', 'p')).not.toContain('findings')
+    expect(generateOstlerCompleteTaskToolTs(1, 'secret', 's', 'p')).not.toContain('findings')
 
     // Even a task carrying reviewOf (from a later version's state) is not told to review.
     const prompt = buildTaskPrompt(

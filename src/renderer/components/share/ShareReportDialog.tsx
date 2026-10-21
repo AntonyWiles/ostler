@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import type { ResolvedShareReportOptions } from '@shared/export/share-report'
 import { Button, Checkbox, Dialog, Radio, RadioGroup, useToast } from '../../ui'
 import { readShareReportOptions, writeShareReportOptions } from './share-options-memory'
@@ -28,7 +28,7 @@ export function ShareReportDialog({
   const save = async () => {
     writeShareReportOptions(options)
     setBusy(true)
-    const result = await window.nexusAPI.exportShareReport(project.id, options)
+    const result = await window.ostlerAPI.exportShareReport(project.id, options)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -82,7 +82,7 @@ export function ShareReportDialog({
         </>
       }
     >
-      <div className="nexus-export-project">
+      <div className="ostler-export-project">
         <p>{t('data:shareReportDialog.whatIsIncluded')}</p>
         <RadioGroup legend={t('data:shareReportDialog.groupBy')} orientation="horizontal">
           {groupBy('status', t('data:shareReportDialog.groupByStatus'))}

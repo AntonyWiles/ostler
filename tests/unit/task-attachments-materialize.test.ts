@@ -29,7 +29,7 @@ function noteReader(body: string): TaskAttachmentReader {
 describe('materializeTaskAttachments', () => {
   let home: string
   beforeEach(() => {
-    home = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-attachments-'))
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-attachments-'))
   })
   afterEach(() => {
     fs.rmSync(home, { recursive: true, force: true })

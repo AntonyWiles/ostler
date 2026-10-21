@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { Person } from '@shared/nexus-api'
+import type { Person } from '@shared/ostler-api'
 import { initialsFromName } from '@shared/people'
 
 interface PersonRow {

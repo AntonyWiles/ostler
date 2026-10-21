@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentRequirements, RendererConfig } from '@shared/nexus-api'
+import type { AgentRequirements, RendererConfig } from '@shared/ostler-api'
 import { AgentSetupDialog } from '@renderer/views/settings/AgentSetupDialog'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 let config: RendererConfig
 let saveConfig: ReturnType<typeof vi.fn>
@@ -18,7 +18,7 @@ const ALL_GOOD: AgentRequirements = {
 }
 
 function renderDialog(requirements: AgentRequirements) {
-  installNexusApi({
+  installOstlerApi({
     checkAgentRequirements: vi.fn(async () => ({ ok: true as const, value: requirements }))
   })
   return render(
@@ -65,7 +65,7 @@ describe('AgentSetupDialog', () => {
     expect(screen.getByText(/fix this later/)).toBeInTheDocument()
   })
 
-  it("links to Nexus AI's setup when AI is not set up", async () => {
+  it("links to Ostler AI's setup when AI is not set up", async () => {
     renderDialog({ ...ALL_GOOD, aiConfigured: false })
     const list = await checks()
     fireEvent.click(list.getByRole('button', { name: 'Set up AI…' }))

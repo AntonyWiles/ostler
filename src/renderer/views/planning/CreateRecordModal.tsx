@@ -1,6 +1,6 @@
 import { IterationField } from '../../iterations/IterationField'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
-import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/nexus-api'
+import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { type CreateMode, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { YearInReviewPrintRequest } from '@shared/nexus-api'
+import type { YearInReviewPrintRequest } from '@shared/ostler-api'
 import { localeWeekStart } from '../ui/calendar-layout'
 import { useToast } from '../ui'
 import { t } from '@shared/i18n'
@@ -15,7 +15,7 @@ export function usePrintYearInReview(): (
   const { toast } = useToast()
   return useCallback(
     async (year, output) => {
-      const result = await window.nexusAPI.printYearInReview({
+      const result = await window.ostlerAPI.printYearInReview({
         year,
         weekStart: localeWeekStart(),
         output

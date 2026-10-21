@@ -13,7 +13,7 @@ import {
   FIRST_FETCH_DELAY_MS
 } from '../../electron/services/calendar-link-schedule'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { OutsideCalendar, WatchedProject } from '../../src/shared/nexus-api'
+import type { OutsideCalendar, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -97,7 +97,7 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
     shownFetched = 0
     status = 200
     body = ICS('Quagga planning')
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-calendar-links-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-calendar-links-'))
     // A local stand-in for the calendar's server: nothing here reaches the internet.
     feed = http.createServer((req, res) => {
       seen.push(req.headers)
@@ -121,13 +121,13 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
         throw new Error('no files here')
       },
       timeZone: () => 'Europe/London',
-      sealLink: (link) => `nexus-secure:v1:${Buffer.from(link).toString('base64')}`,
+      sealLink: (link) => `ostler-secure:v1:${Buffer.from(link).toString('base64')}`,
       openLink: (secret) =>
-        Buffer.from(secret.slice('nexus-secure:v1:'.length), 'base64').toString(),
+        Buffer.from(secret.slice('ostler-secure:v1:'.length), 'base64').toString(),
       // The real fetch module; only the transport is pointed at the local server.
       fetchLink: (link, conditions) =>
         fetchCalendarLink(link, conditions, {
-          userAgent: 'Nexus test',
+          userAgent: 'Ostler test',
           fetch: (url, init) =>
             fetch(url.replace(/^https:\/\/calendar\.test/, `http://127.0.0.1:${feedPort}`), init)
         }),
@@ -194,7 +194,7 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
       linkShown: 'calendar.test/…/work.ics',
       failure: null
     })
-    expect(seen[0]['user-agent']).toBe('Nexus test')
+    expect(seen[0]['user-agent']).toBe('Ostler test')
     expect(seen[0].cookie).toBeUndefined()
     expect(seen[0].authorization).toBeUndefined()
 

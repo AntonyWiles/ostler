@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import type { TimeEntry } from '@shared/nexus-api'
+import type { TimeEntry } from '@shared/ostler-api'
 import { formatTimerClock } from '@shared/time/duration'
 import { taskPath, timesheetPath } from '../navigation/paths'
 import { Icon, Square, Timer, CalendarDays } from '../ui/icons'

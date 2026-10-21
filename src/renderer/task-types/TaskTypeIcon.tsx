@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import type { PlanningTaskType } from '@shared/nexus-api'
+import type { PlanningTaskType } from '@shared/ostler-api'
 import { Icon } from '../ui/icons'
 import { taskTypeGlyph } from './task-type-icons'
 import { t } from '@shared/i18n'

@@ -10,7 +10,7 @@ import { ProjectPackageService } from '../../electron/services/project-package-s
 import { ImportService } from '../../electron/services/import-service'
 import { buildTasksCsv } from '../../electron/services/export-service'
 import { csvCellText, tasksToCsv } from '../../src/shared/export/task-csv'
-import type { CsvUpdatePreview, CsvUpdateResult, WatchedProject } from '../../src/shared/nexus-api'
+import type { CsvUpdatePreview, CsvUpdateResult, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 vi.mock('electron', () => ({
@@ -31,7 +31,7 @@ const human = () => planning.humanActor()
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-excel-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-excel-'))
   const databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))

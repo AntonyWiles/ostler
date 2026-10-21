@@ -1,4 +1,4 @@
-import type { PlanningMilestone, PlanningWorkItem, Person } from '../nexus-api'
+import type { PlanningMilestone, PlanningWorkItem, Person } from '../ostler-api'
 import { compareIsoDates } from '../dates'
 import { taskTimelineBar, timelineBarSpan, type TaskTimelineBar } from './timeline'
 import { t } from '../i18n'

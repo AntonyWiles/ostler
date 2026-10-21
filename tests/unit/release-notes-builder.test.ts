@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { PlanningIteration, PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
-import type { PlanningTaskType } from '@shared/nexus-api/task-type-types'
+import type { PlanningIteration, PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
+import type { PlanningTaskType } from '@shared/ostler-api/task-type-types'
 import {
   buildReleaseNotes,
   escapeMarkdown,

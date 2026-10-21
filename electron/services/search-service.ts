@@ -5,8 +5,8 @@ import type {
   SearchOptions,
   SearchResult,
   SearchSnippetPart
-} from '@shared/nexus-api'
-import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { SEARCH_ENTITY_TYPES } from '@shared/ostler-api'
 import { LibraryRepository } from './database/library-repository'
 import { ItemLinkIndex } from './item-link-index'
 import { ftsMatchExpression, searchTerms } from './database/search-terms'

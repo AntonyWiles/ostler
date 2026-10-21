@@ -2,10 +2,10 @@ import { appendFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
 
 /**
- * Developer-only trace of every outgoing Nexus-internal AI call and its
+ * Developer-only trace of every outgoing Ostler-internal AI call and its
  * response, in full -- the complete prompt/messages sent and the complete
  * text that came back, not a summary. Exists purely to answer "what did
- * Nexus actually send/receive" while debugging provider issues (e.g. the
+ * Ostler actually send/receive" while debugging provider issues (e.g. the
  * embedded-harness 500s this was built to chase down). Never read by the
  * app itself and never surfaced in the GUI -- writes to logs/ai-calls.log
  * at the repo root, which is gitignored, and only in dev (NODE_ENV
@@ -53,8 +53,8 @@ function imagePlaceholder(mimeType: string, base64: string): string {
 
 /**
  * Replaces image data with "[image: <mime>, <bytes> bytes]" so the log never
- * holds image content. Covers every shape Nexus sends: data URLs (OpenAI chat
- * and Responses), Anthropic base64 sources, Google inlineData, and Nexus's
+ * holds image content. Covers every shape Ostler sends: data URLs (OpenAI chat
+ * and Responses), Anthropic base64 sources, Google inlineData, and Ostler's
  * own `{ type: 'image', mimeType, base64 }` parts.
  */
 export function redactImageData(value: unknown): unknown {

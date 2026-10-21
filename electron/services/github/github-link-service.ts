@@ -3,7 +3,7 @@ import type {
   GithubLinkAdded,
   GithubLinksRefresh,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { parseGithubReference } from '@shared/github/github-reference'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'

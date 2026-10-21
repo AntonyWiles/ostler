@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import { paletteColorFor } from '@shared/project-colors'
-import { DEFAULT_WORKING_DAYS } from '@shared/nexus-api'
+import { DEFAULT_WORKING_DAYS } from '@shared/ostler-api'
 import { PeopleRepository } from './database/people-repository'
 
 /**

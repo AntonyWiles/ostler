@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { PlanningTaskType, PlanningTaskTypeDeletion } from '@shared/nexus-api'
+import type { PlanningTaskType, PlanningTaskTypeDeletion } from '@shared/ostler-api'
 import { ProjectTaskTypesManager } from '@renderer/task-types/ProjectTaskTypesManager'
 import { TaskTypeIcon } from '@renderer/task-types/TaskTypeIcon'
 import { TaskTypeField } from '@renderer/task-types/TaskTypeField'
 import { QuickAddForm } from '@renderer/components/quick-add/QuickAddForm'
 import { ToastProvider } from '@renderer/ui'
 import { MemoryRouter } from 'react-router-dom'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({
     projects: [{ id: 'p1', name: 'Website', enabled: true, path: null }],
     loading: false,
     refreshProjects: async () => {}
@@ -60,7 +60,7 @@ function setup(initial: PlanningTaskType[]) {
     }))
     return { ok: true as const, value: types }
   })
-  installNexusApi({
+  installOstlerApi({
     getPlanningTaskTypes: async () => ({ ok: true, value: types }),
     createPlanningTaskType,
     deletePlanningTaskType,
@@ -152,7 +152,7 @@ describe('Quick add with task types (N2.7a)', () => {
       ok: true as const,
       value: { id: 'w1', projectId: 'p1', title: input.title } as never
     }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
       getTaskTemplates: async () => ({ ok: true, value: [] }),
       getPlanningTaskTypes: async () => ({ ok: true, value: [taskType({})] }),

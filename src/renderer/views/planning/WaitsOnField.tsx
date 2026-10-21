@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItemStatus } from '@shared/ostler-api'
 import { Combobox, IconButton, StatusBadge, type ComboboxOption } from '../../ui'
 import { X } from '../../ui/icons'
 import { t } from '@shared/i18n'

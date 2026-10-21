@@ -4,7 +4,7 @@ import {
   type McpConnection,
   type ProjectTokenKind,
   type WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   buildAutomationConnectionText,
   buildAutomationTaskPrompt,

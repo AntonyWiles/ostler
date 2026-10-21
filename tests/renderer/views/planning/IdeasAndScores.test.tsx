@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem } from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { ListView } from '@renderer/views/planning/list/ListView'
 import { IdeaGrid, type IdeaGridWorkspace } from '@renderer/views/planning/ideas/IdeaGrid'
@@ -12,7 +12,7 @@ import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { AnnouncerProvider, ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { withElementSize } from '../../fixtures/layout'
 
 const IDEAS = () => [
@@ -188,11 +188,11 @@ describe('the Someday list’s scores (N1.1b)', () => {
       ok: true as const,
       value: { ...IDEAS().find((item) => item.id === id)!, ...patch } as PlanningWorkItem
     }))
-    installNexusApi({
+    installOstlerApi({
       ...emptyPlanningReads(),
       getPlanningWorkItems: async () => ({ ok: true, value: IDEAS() }),
       updatePlanningWorkItem
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     render(
       <ToastProvider>
         <ConfirmProvider>
@@ -246,7 +246,7 @@ describe('Turned down (N1.1b)', () => {
 
   function renderTurnedDown(ws: Partial<TurnedDownWorkspace> = {}) {
     const getPlanningWorkItems = vi.fn(async () => ({ ok: true as const, value: archived }))
-    installNexusApi({ getPlanningWorkItems } as Partial<NexusAPI>)
+    installOstlerApi({ getPlanningWorkItems } as Partial<OstlerAPI>)
     const full: TurnedDownWorkspace = {
       projectId: 'p1',
       workItems: [],

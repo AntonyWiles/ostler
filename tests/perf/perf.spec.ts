@@ -17,8 +17,8 @@ import { BUDGETS, type PerfReport, type Measure, judge } from './budgets'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
-const SOURCE = process.env.NEXUS_PERF_DATA ?? 'C:\\temp\\nexus-roadmap\\p9-1-scale'
-const IDLE_MINUTES = Number(process.env.NEXUS_PERF_IDLE_MINUTES ?? 10)
+const SOURCE = process.env.OSTLER_PERF_DATA ?? 'C:\\temp\\ostler-roadmap\\p9-1-scale'
+const IDLE_MINUTES = Number(process.env.OSTLER_PERF_IDLE_MINUTES ?? 10)
 const REPORT_PATH = path.join(root, 'test-results', 'perf.json')
 const COLD_STARTS = 3
 
@@ -32,10 +32,10 @@ function record(id: keyof typeof BUDGETS, value: number, detail?: Record<string,
 
 /** A fresh copy of the seeded data folder, so runs do not change it or each other. */
 function copyData(): string {
-  if (!fs.existsSync(path.join(SOURCE, 'nexus.db'))) {
+  if (!fs.existsSync(path.join(SOURCE, 'ostler.db'))) {
     throw new Error(`No scale dataset at ${SOURCE}. Run npm run seed:scale -- p9-1-scale first.`)
   }
-  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-perf-'))
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-perf-'))
   fs.cpSync(SOURCE, target, { recursive: true })
   copies.push(target)
   return target
@@ -51,7 +51,7 @@ async function launch(
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: [root],
-    env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ...environment }
+    env: { ...env, NODE_ENV: 'production', OSTLER_USER_DATA: dataDir, ...environment }
   })
   const window = await app.firstWindow()
   await window.setViewportSize({ width: 1280, height: 800 })
@@ -260,12 +260,12 @@ test.describe('one session on the scale dataset', () => {
     // The scale dataset assigns work to its people, not to Me: My work is
     // opened on whoever has the most, grouped by due date (its default).
     const busiest = await window.evaluate(async () => {
-      const people = await window.nexusAPI.getPeople()
+      const people = await window.ostlerAPI.getPeople()
       if (!people.ok) throw new Error(people.error)
       const today = new Date().toISOString().slice(0, 10)
       let best = { id: '', count: -1 }
       for (const person of people.value) {
-        const tasks = await window.nexusAPI.getAssignedTasks({
+        const tasks = await window.ostlerAPI.getAssignedTasks({
           personId: person.id,
           hideDone: true,
           today
@@ -273,7 +273,7 @@ test.describe('one session on the scale dataset', () => {
         if (tasks.ok && tasks.value.length > best.count)
           best = { id: person.id, count: tasks.value.length }
       }
-      localStorage.setItem('nexus.myWork', JSON.stringify({ personId: best.id, groupBy: 'due' }))
+      localStorage.setItem('ostler.myWork', JSON.stringify({ personId: best.id, groupBy: 'due' }))
       return best
     })
     const runs: number[] = []
@@ -281,7 +281,7 @@ test.describe('one session on the scale dataset', () => {
       await window.evaluate(() =>
         document.querySelector<HTMLElement>('nav a[href="/home"], a[href="/home"]')?.click()
       )
-      await expect(window.locator('.nexus-home')).toBeVisible()
+      await expect(window.locator('.ostler-home')).toBeVisible()
       runs.push(await timeClickToMark(window, 'a[href="/my-work"]', PERF_MARKS.myWorkRendered))
     }
     record('myWorkOpen', Math.max(...runs), { tasks: busiest.count, runs })
@@ -312,7 +312,7 @@ test.describe('one session on the scale dataset', () => {
       await window.evaluate(() =>
         document.querySelector<HTMLElement>('nav a[href="/home"], a[href="/home"]')?.click()
       )
-      await expect(window.locator('.nexus-home')).toBeVisible()
+      await expect(window.locator('.ostler-home')).toBeVisible()
       runs.push(
         await timeClickToMark(window, 'a[href="/timeline"]', PERF_MARKS.timelineOverviewRendered)
       )
@@ -506,7 +506,7 @@ test.describe('one session on the scale dataset', () => {
 
 test('idle, agents off: CPU, memory and IPC', async () => {
   test.setTimeout((IDLE_MINUTES + 3) * 60_000)
-  const { app, window } = await launch(copyData(), { NEXUS_COUNT_IPC: '1' })
+  const { app, window } = await launch(copyData(), { OSTLER_COUNT_IPC: '1' })
   await window.waitForFunction(
     (mark) => performance.getEntriesByName(mark).length > 0,
     PERF_MARKS.homeRendered,
@@ -521,7 +521,7 @@ test('idle, agents off: CPU, memory and IPC', async () => {
 
   const ipcTotal = () =>
     app.evaluate(() => {
-      const totals = (globalThis as { __nexusIpcCalls?: Map<string, number> }).__nexusIpcCalls
+      const totals = (globalThis as { __ostlerIpcCalls?: Map<string, number> }).__ostlerIpcCalls
       return totals ? Object.fromEntries(totals) : null
     })
   const sample = () =>
@@ -571,14 +571,14 @@ test('idle, agents off: CPU, memory and IPC', async () => {
   record('idleCpu', cpu.reduce((sum, value) => sum + value, 0) / cpu.length, {
     minutes,
     samples: cpu.map((value) => Math.round(value * 100) / 100),
-    basis: 'percent of one core, summed over every Nexus process'
+    basis: 'percent of one core, summed over every Ostler process'
   })
   // Judged on private memory, what Task Manager's Memory column shows: a
   // working set counts the shared Chromium and Electron pages again in every
   // process. Both are recorded (docs/performance.md, "Memory").
   record('idleMemory', Math.round(privateMb), {
     minutes,
-    basis: 'private memory (privateBytes), summed over every Nexus process',
+    basis: 'private memory (privateBytes), summed over every Ostler process',
     privateByProcess,
     workingSetMb: Math.round(memoryMb),
     workingSetByProcess: byProcess

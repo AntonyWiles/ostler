@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatFileSize } from '@shared/format'
-import type { AgentStorageUsage, DatabaseStats, LibraryTextProgress } from '@shared/nexus-api'
+import type { AgentStorageUsage, DatabaseStats, LibraryTextProgress } from '@shared/ostler-api'
 import { Button, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
@@ -17,7 +17,7 @@ export function DataSection() {
   const [stats, setStats] = useState<DatabaseStats | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getDatabaseStats()
+    const result = await window.ostlerAPI.getDatabaseStats()
     if (result.ok) setStats(result.value)
   }, [])
 
@@ -33,7 +33,7 @@ export function DataSection() {
       tone: 'danger'
     })
     if (!ok) return
-    const result = await window.nexusAPI.pruneDatabase(30)
+    const result = await window.ostlerAPI.pruneDatabase(30)
     if (result.ok) {
       toast({
         title: t('settings:dataSection.deletedOldActivityRecords', {
@@ -62,7 +62,7 @@ export function DataSection() {
           </Button>
         }
       >
-        <dl className="nexus-settings-stats">
+        <dl className="ostler-settings-stats">
           <Stat
             label={t('settings:dataSection.databaseSize')}
             value={stats ? formatFileSize(stats.sizeBytes) : '…'}
@@ -102,7 +102,7 @@ export function LibraryReadingLine() {
   useEffect(() => {
     let live = true
     const check = async () => {
-      const result = await window.nexusAPI.getLibraryTextProgress()
+      const result = await window.ostlerAPI.getLibraryTextProgress()
       if (live && result.ok) setProgress(result.value)
     }
     void check()
@@ -115,7 +115,7 @@ export function LibraryReadingLine() {
 
   if (!progress) return null
   return (
-    <p className="nexus-settings-hint" role="status">
+    <p className="ostler-settings-hint" role="status">
       {t('settings:dataSection.readingFilesForSearch', {
         done: progress.done,
         total: progress.total
@@ -137,7 +137,7 @@ function AgentStorageGroup() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getAgentStorage()
+    const result = await window.ostlerAPI.getAgentStorage()
     if (result.ok) setUsage(result.value)
   }, [])
 
@@ -155,7 +155,7 @@ function AgentStorageGroup() {
     if (!ok) return
     setBusy(true)
     try {
-      const result = await window.nexusAPI.removeLegacyAgentFiles()
+      const result = await window.ostlerAPI.removeLegacyAgentFiles()
       if (result.ok) {
         setUsage(result.value)
         toast({ title: t('settings:dataSection.oldAgentFilesRemoved'), tone: 'success' })
@@ -176,7 +176,7 @@ function AgentStorageGroup() {
       title={t('settings:dataSection.agentCopiesAndHistory')}
       description={t('settings:dataSection.agentCopiesAndHistoryDescription')}
     >
-      <dl className="nexus-settings-stats">
+      <dl className="ostler-settings-stats">
         <Stat
           label={t('settings:dataSection.agentCopies')}
           value={
@@ -202,8 +202,8 @@ function AgentStorageGroup() {
         onCommit={(retentionDays) => void saveConfig({ history: { retentionDays } })}
       />
       {usage && usage.legacyBytes > 0 && (
-        <div className="nexus-settings-inline-actions">
-          <span className="nexus-settings-text">
+        <div className="ostler-settings-inline-actions">
+          <span className="ostler-settings-text">
             {t('settings:dataSection.oldAgentFiles', { size: formatFileSize(usage.legacyBytes) })}
           </span>
           <Button size="sm" variant="danger" disabled={busy} onClick={() => void removeLegacy()}>
@@ -217,7 +217,7 @@ function AgentStorageGroup() {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="nexus-settings-stat">
+    <div className="ostler-settings-stat">
       <dt>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>

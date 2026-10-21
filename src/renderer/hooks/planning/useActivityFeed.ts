@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ActivityEntry, ActivityFilter, ProjectStateUpdate } from '@shared/nexus-api'
-import { MAX_ACTIVITY_LIMIT } from '@shared/nexus-api'
+import type { ActivityEntry, ActivityFilter, ProjectStateUpdate } from '@shared/ostler-api'
+import { MAX_ACTIVITY_LIMIT } from '@shared/ostler-api'
 
 /** Agent runs push harness state every poll; the feed re-reads at most this often for them. */
 export const ACTIVITY_HARNESS_REFRESH_MS = 5_000
@@ -44,8 +44,8 @@ export function useActivityFeed({
   const read = useCallback(
     (limit: number, before?: string) =>
       workItemId
-        ? window.nexusAPI.getPlanningActivity(projectId, workItemId, { limit, before, filter })
-        : window.nexusAPI.getPlanningProjectActivity(projectId, { limit, before }),
+        ? window.ostlerAPI.getPlanningActivity(projectId, workItemId, { limit, before, filter })
+        : window.ostlerAPI.getPlanningProjectActivity(projectId, { limit, before }),
     [projectId, workItemId, filter]
   )
 
@@ -103,7 +103,7 @@ export function useActivityFeed({
         void reloadRef.current()
       }, delay)
     }
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update: ProjectStateUpdate) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update: ProjectStateUpdate) => {
       if (update.projectId !== projectId) return
       if (update.field === 'planning' || update.field === 'taskReview') schedule(100)
       else if (update.field === 'harness') {

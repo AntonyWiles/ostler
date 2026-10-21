@@ -1,4 +1,4 @@
-import type { PlanningWorkItemStatus } from './nexus-api/planning-types'
+import type { PlanningWorkItemStatus } from './ostler-api/planning-types'
 import { t } from './i18n'
 
 /**
@@ -111,7 +111,7 @@ export const CONTACT_LIMITS = {
   notes: 5000,
   /** Contacts a task can name, in all roles together. */
   perTask: 20,
-  /** Contacts Nexus keeps in all. */
+  /** Contacts Ostler keeps in all. */
   total: 20000
 } as const
 

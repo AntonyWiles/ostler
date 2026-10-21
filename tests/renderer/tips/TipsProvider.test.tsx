@@ -3,19 +3,19 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '@shared/brand'
-import type { RendererConfig, RendererProject } from '@shared/nexus-api'
+import type { RendererConfig, RendererProject } from '@shared/ostler-api'
 import type { TipsSettings } from '@shared/tips'
 import { TipsProvider, TIP_COOLDOWN_MS, TIP_DELAY_MS } from '@renderer/tips/TipsProvider'
 import { SAMPLE_TOUR } from '@renderer/tips/catalog'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 const project = (id: string, name: string) =>
   ({ id, name, enabled: true, path: null }) as unknown as RendererProject
 
 const projects = [project('sample', BRAND.sampleProjectName), project('mine', 'My project')]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, refreshProjects: async () => {} })
 }))
 
 /** Everything the tour and the tips point at, on one page. */
@@ -30,7 +30,7 @@ function Page() {
           New task
         </button>
       </header>
-      <div className="nexus-workspace-tabs">
+      <div className="ostler-workspace-tabs">
         <div role="tablist" aria-label="Views" />
       </div>
       <div className="board">
@@ -59,7 +59,7 @@ async function setUp(path: string, tips: TipsSettings = { enabled: true, dismiss
       ui: { ...RENDERER_DEFAULT_CONFIG.ui, tips: update.ui?.tips ?? tips }
     } as RendererConfig
   }))
-  installNexusApi({
+  installOstlerApi({
     getConfig: async () => ({
       ok: true,
       value: { ...RENDERER_DEFAULT_CONFIG, ui: { ...RENDERER_DEFAULT_CONFIG.ui, tips } }
@@ -218,9 +218,9 @@ describe('tips and the tour', () => {
     // The card is highlighted, the next column outlined, and a faint copy glides between them.
     await wait(300)
     expect(screen.getByText('Drag to the next column')).toBeTruthy()
-    expect(document.querySelector('.nexus-tip-highlight:not(.is-drop)')).not.toBeNull()
-    expect(document.querySelector('.nexus-tip-highlight.is-drop')).not.toBeNull()
-    expect(document.querySelector('.nexus-tip-ghost')).not.toBeNull()
+    expect(document.querySelector('.ostler-tip-highlight:not(.is-drop)')).not.toBeNull()
+    expect(document.querySelector('.ostler-tip-highlight.is-drop')).not.toBeNull()
+    expect(document.querySelector('.ostler-tip-ghost')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
     expect(updateConfig).toHaveBeenCalledWith({
       ui: { tips: { enabled: true, dismissed: ['tour:sample', 'tip:board-drag'] } }

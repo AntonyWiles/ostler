@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 import { csvField, tasksToCsv, TASK_CSV_COLUMNS } from '../../src/shared/export/task-csv'
 import { analyzeCsv, decodeCsv } from '../../src/shared/import/csv-import'
 

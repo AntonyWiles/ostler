@@ -23,7 +23,7 @@ import {
 } from '../../src/shared/task-filter'
 import { allTaskCsvColumns, tasksToCsv } from '../../src/shared/export/task-csv'
 import { analyzeCsv, decodeCsv } from '../../src/shared/import/csv-import'
-import type { PlanningWorkItem, WatchedProject } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem, WatchedProject } from '../../src/shared/ostler-api'
 
 const TODAY = '2026-10-07'
 const human = { kind: 'human' as const }
@@ -168,7 +168,7 @@ describe('show-from dates and Someday on tasks (N1.1a)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-show-from-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-show-from-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
   })
 

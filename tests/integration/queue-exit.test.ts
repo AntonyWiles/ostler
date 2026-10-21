@@ -9,7 +9,7 @@ import type {
   HarnessProjectState,
   PlanningWorkItem,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -43,7 +43,7 @@ describe('a queued task leaving the queue on the automation API', () => {
   const onHarnessStateChange = vi.fn()
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-queue-exit-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-queue-exit-'))
     projects = [watched('home-project', 'token-one')]
     planning = new PlanningService(await createMigratedDatabase(root), () =>
       projects.map((project) => project.id)

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { DayOff, Person } from '@shared/nexus-api'
+import type { DayOff, Person } from '@shared/ostler-api'
 import { CalendarGrid } from '@renderer/ui'
 import { StaticDaysOffProvider } from '@renderer/context/DaysOffContext'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'

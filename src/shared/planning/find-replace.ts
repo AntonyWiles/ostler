@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '../nexus-api'
+import type { PlanningWorkItem } from '../ostler-api'
 
 /**
  * Find and replace (N2.5, decision N20): every match of a plain text in a

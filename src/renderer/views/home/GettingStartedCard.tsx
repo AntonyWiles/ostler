@@ -26,13 +26,13 @@ import { Trans } from '../../i18n/Trans'
  * hides when every step is done or when it is dismissed.
  */
 export function GettingStartedCard() {
-  const feed = useHomeFeed(() => window.nexusAPI.getGettingStarted())
+  const feed = useHomeFeed(() => window.ostlerAPI.getGettingStarted())
   const { toast } = useToast()
 
   // Steps also tick from settings and activity, which main reports as `config`.
   useEffect(
     () =>
-      window.nexusAPI.onProjectStateChange((update) => {
+      window.ostlerAPI.onProjectStateChange((update) => {
         if (update.field === 'config') void feed.reload()
       }),
     [feed.reload]
@@ -44,7 +44,7 @@ export function GettingStartedCard() {
   const done = required.filter((step) => step.done).length
 
   const dismiss = async () => {
-    const result = await window.nexusAPI.dismissGettingStarted()
+    const result = await window.ostlerAPI.dismissGettingStarted()
     if (result.ok) feed.setValue(result.value)
     else
       toast({
@@ -57,12 +57,12 @@ export function GettingStartedCard() {
   return (
     <Card
       as="section"
-      className="nexus-getting-started"
-      aria-labelledby="nexus-getting-started-title"
+      className="ostler-getting-started"
+      aria-labelledby="ostler-getting-started-title"
     >
-      <header className="nexus-getting-started__header">
+      <header className="ostler-getting-started__header">
         <div>
-          <h2 id="nexus-getting-started-title">{t('views:gettingStartedCard.gettingStarted')}</h2>
+          <h2 id="ostler-getting-started-title">{t('views:gettingStartedCard.gettingStarted')}</h2>
           <p>{t('views:gettingStartedCard.eachStepTicksItself')}</p>
         </div>
         <IconButton
@@ -80,14 +80,14 @@ export function GettingStartedCard() {
         showLabel
         tone="success"
       />
-      <ol className="nexus-getting-started__steps">
+      <ol className="ostler-getting-started__steps">
         {list.steps.map((step) => (
           <li key={step.id} className={step.done ? 'is-done' : undefined}>
-            <Icon icon={step.done ? Check : Circle} className="nexus-getting-started__mark" />
-            <span className="nexus-getting-started__label">
+            <Icon icon={step.done ? Check : Circle} className="ostler-getting-started__mark" />
+            <span className="ostler-getting-started__label">
               <StepLabel step={step} />
               {step.optional && (
-                <span className="nexus-getting-started__optional">
+                <span className="ostler-getting-started__optional">
                   {' '}
                   {t('views:gettingStartedCard.optional')}
                 </span>
@@ -131,13 +131,13 @@ function StepAction({ id }: { id: GettingStartedStepId }) {
       )
     case 'dueDate':
       return (
-        <span className="nexus-getting-started__how">
+        <span className="ostler-getting-started__how">
           {t('views:gettingStartedCard.openTaskSetDue')}
         </span>
       )
     case 'tryView':
       return (
-        <span className="nexus-getting-started__how">
+        <span className="ostler-getting-started__how">
           {t('views:gettingStartedCard.useTabsTopProject')}
         </span>
       )

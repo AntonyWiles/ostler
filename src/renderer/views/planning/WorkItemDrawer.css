@@ -253,7 +253,7 @@
   position: relative;
 }
 
-.task-drawer__picker-anchor .nexus-library-attach-picker {
+.task-drawer__picker-anchor .ostler-library-attach-picker {
   top: calc(100% + var(--space-150));
   right: 0;
   bottom: auto;

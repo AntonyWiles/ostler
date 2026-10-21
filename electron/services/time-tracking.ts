@@ -9,8 +9,8 @@ import type {
   TimerState,
   TimeTotals,
   UpdateTimeEntryInput
-} from '@shared/nexus-api'
-import { MAX_TIME_ENTRY_SECONDS, MAX_TIME_NOTE_LENGTH } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { MAX_TIME_ENTRY_SECONDS, MAX_TIME_NOTE_LENGTH } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import { formatDate } from '@shared/format'
@@ -40,7 +40,7 @@ interface TaskRow {
 }
 
 export interface TimeTrackingDependencies {
-  /** Refuses a project Nexus does not know. */
+  /** Refuses a project Ostler does not know. */
   requireProject(projectId: string): void
   /** Me's person id, the default person on an entry. */
   meId(): string | null
@@ -56,16 +56,16 @@ const SELECT = `SELECT e.*, w.title AS title FROM planning_time_entries e
  * Time tracking (R2.3, D33): entries on tasks and the one timer. The planning
  * service owns this, so the app, the automation API and every other surface
  * go through the same validation and the same rule: one timer runs at a time
- * across Nexus, and starting another stops the first.
+ * across Ostler, and starting another stops the first.
  *
  * A running timer is the entry with no duration. Its elapsed time is always
  * `now - startedAt`; nothing counts in memory, so it survives a restart.
- * `heartbeat_at` records the last time Nexus was seen running with it
- * (`heartbeat`, every minute and on quit), which is "the time Nexus closed"
+ * `heartbeat_at` records the last time Ostler was seen running with it
+ * (`heartbeat`, every minute and on quit), which is "the time Ostler closed"
  * when the next start finds it still running.
  */
 export class TimeTracking {
-  /** Set at start when a timer was running as Nexus closed, until the person chooses (D33). */
+  /** Set at start when a timer was running as Ostler closed, until the person chooses (D33). */
   private interrupted: TimerState['interrupted']
 
   constructor(
@@ -352,7 +352,7 @@ export class TimeTracking {
 
   /**
    * The person's answer to a timer found running at start (D33): keep it
-   * running, or stop it at the time Nexus closed.
+   * running, or stop it at the time Ostler closed.
    */
   resolveInterrupted(choice: 'keep' | 'stop'): TimerState {
     const interrupted = this.timerState().interrupted
@@ -368,7 +368,7 @@ export class TimeTracking {
     return state
   }
 
-  /** Records that Nexus is running with the timer now (every minute, and on quit). */
+  /** Records that Ostler is running with the timer now (every minute, and on quit). */
   heartbeat(now = Date.now()): void {
     // While the person has not answered, the last moment before the close stays as it was.
     if (this.interrupted) return

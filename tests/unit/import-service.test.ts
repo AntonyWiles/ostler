@@ -14,7 +14,7 @@ import { ImportService } from '../../electron/services/import-service'
 import { buildTasksCsv } from '../../electron/services/export-service'
 import { importSource } from '../../electron/services/inbox-sources'
 import { projectScopedTables } from '../../electron/services/project-removal-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 // Images decode in Electron only; here they are kept as files, without a thumbnail.
@@ -58,7 +58,7 @@ function rowCounts(): Record<string, number> {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-import-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-import-'))
   databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -294,7 +294,7 @@ describe('CSV import', () => {
     expect(store.getProjects()).toHaveLength(projectsBefore)
   })
 
-  it('refuses a file over 50 MB and a JSON file that is neither Trello nor Nexus', () => {
+  it('refuses a file over 50 MB and a JSON file that is neither Trello nor Ostler', () => {
     const big = writeFile('big.csv', '')
     fs.truncateSync(big, 50 * 1024 * 1024 + 1)
     expect(() => imports.readFile(big)).toThrow(/larger than 50 MB/)
@@ -470,7 +470,7 @@ describe('undoing an import', () => {
 describe('project export and import', () => {
   async function richProject(): Promise<string> {
     const { project: created } = await packages.createProjectFromPackage({
-      format: 'nexus-project-package',
+      format: 'ostler-project-package',
       version: 1,
       exportedAt: null,
       app: null,
@@ -563,10 +563,10 @@ describe('project export and import', () => {
     )
   }
 
-  it('exports one .nexus-project file and imports it back as an equal project, Library files included', async () => {
+  it('exports one .ostler-project file and imports it back as an equal project, Library files included', async () => {
     const projectId = await richProject()
     await library.importPaths(projectId, [writeFile('Logo.png', PNG), writeFile('Brief.pdf', PDF)])
-    const target = path.join(tempDir, 'out.nexus-project')
+    const target = path.join(tempDir, 'out.ostler-project')
     const exported = packages.exportProjectFile(projectId, target)
     expect(exported).toMatchObject({ taskCount: 1, fileCount: 3 })
     expect(fs.lstatSync(target).isFile()).toBe(true)
@@ -582,7 +582,7 @@ describe('project export and import', () => {
     expect(json.comments).toMatchObject([{ taskRef: 't1', body: 'Booked for Saturday' }])
 
     const file = imports.readFile(target)
-    expect(file).toMatchObject({ kind: 'package', fileName: 'out.nexus-project' })
+    expect(file).toMatchObject({ kind: 'package', fileName: 'out.ostler-project' })
     expect(file.packageSummary).toMatchObject({ name: 'Party', taskCount: 1, fileCount: 3 })
     const result = await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
     expect(result.warnings).toEqual([])
@@ -602,7 +602,7 @@ describe('project export and import', () => {
   })
 
   it('imports an export folder made by the current version, the same as its file', async () => {
-    const fixture = path.join(fixtures, 'Party.nexus-project')
+    const fixture = path.join(fixtures, 'Party.ostler-project')
     const file = imports.readFolder(fixture)
     expect(file.packageSummary).toMatchObject({ name: 'Party', taskCount: 1, fileCount: 1 })
     const result = await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
@@ -619,8 +619,8 @@ describe('project export and import', () => {
   })
 
   it('refuses a folder whose files are missing, before writing anything', async () => {
-    const folder = path.join(tempDir, 'Party.nexus-project')
-    fs.cpSync(path.join(fixtures, 'Party.nexus-project'), folder, { recursive: true })
+    const folder = path.join(tempDir, 'Party.ostler-project')
+    fs.cpSync(path.join(fixtures, 'Party.ostler-project'), folder, { recursive: true })
     fs.rmSync(path.join(folder, 'library', 'Guest list.txt'))
     const before = rowCounts()
     expect(() => imports.readFolder(folder)).toThrow(/is not in the folder/)
@@ -629,7 +629,7 @@ describe('project export and import', () => {
 
   it('lets go of an unpacked project file when the dialog closes', async () => {
     const projectId = await richProject()
-    const target = path.join(tempDir, 'Party.nexus-project')
+    const target = path.join(tempDir, 'Party.ostler-project')
     packages.exportProjectFile(projectId, target)
     const file = imports.readFile(target)
     expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toHaveLength(1)
@@ -642,7 +642,7 @@ describe('project export and import', () => {
 
     it('exports an encrypted file, removes the plain zip and imports it only with the password', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Locked.nexus-project')
+      const target = path.join(tempDir, 'Locked.ostler-project')
       packages.exportProjectFile(projectId, target, { password: 'correct horse' })
       // Not a zip any more, and no plain copy left under the data folder.
       expect(() => unzipSync(new Uint8Array(fs.readFileSync(target)))).toThrow()
@@ -652,7 +652,7 @@ describe('project export and import', () => {
       expect(file).toMatchObject({
         kind: 'package',
         locked: true,
-        fileName: 'Locked.nexus-project'
+        fileName: 'Locked.ostler-project'
       })
       expect(file.packageSummary).toBeUndefined()
       // Nothing is read, unpacked or imported until the password is given.
@@ -671,7 +671,7 @@ describe('project export and import', () => {
       // The file is still held: the right password opens it.
       const opened = imports.unlockFile(file.fileId, 'correct horse')
       expect(opened.locked).toBeUndefined()
-      expect(opened).toMatchObject({ fileName: 'Locked.nexus-project' })
+      expect(opened).toMatchObject({ fileName: 'Locked.ostler-project' })
       expect(opened.packageSummary).toMatchObject({ name: 'Party', taskCount: 1 })
       // Only the unpacked folder is left; the decrypted zip is gone.
       expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toHaveLength(1)
@@ -684,7 +684,7 @@ describe('project export and import', () => {
 
     it('refuses a short password and writes nothing', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Short.nexus-project')
+      const target = path.join(tempDir, 'Short.ostler-project')
       expect(() => packages.exportProjectFile(projectId, target, { password: 'short' })).toThrow(
         /at least 8 characters/
       )
@@ -693,7 +693,7 @@ describe('project export and import', () => {
 
     it('refuses a damaged file and removes the decrypted copy', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Damaged.nexus-project')
+      const target = path.join(tempDir, 'Damaged.ostler-project')
       packages.exportProjectFile(projectId, target, { password: 'correct horse' })
       const raw = fs.readFileSync(target)
       raw[raw.length - 100] ^= 0xff
@@ -707,19 +707,19 @@ describe('project export and import', () => {
 
     it('reads a protected file sent as a stream, with and without its password', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Sent.nexus-project')
+      const target = path.join(tempDir, 'Sent.ostler-project')
       packages.exportProjectFile(projectId, target, { password: 'correct horse' })
       const stream = () => fs.createReadStream(target)
       await expect(
-        imports.readProjectFileStream(stream(), 'Sent.nexus-project', 10 ** 9)
+        imports.readProjectFileStream(stream(), 'Sent.ostler-project', 10 ** 9)
       ).rejects.toThrow(/protected with a password/)
       await expect(
-        imports.readProjectFileStream(stream(), 'Sent.nexus-project', 10 ** 9, 'nope nope nope')
+        imports.readProjectFileStream(stream(), 'Sent.ostler-project', 10 ** 9, 'nope nope nope')
       ).rejects.toThrow(/does not open the file/)
       expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
       const file = await imports.readProjectFileStream(
         stream(),
-        'Sent.nexus-project',
+        'Sent.ostler-project',
         10 ** 9,
         'correct horse'
       )
@@ -730,7 +730,7 @@ describe('project export and import', () => {
 
     it('leaves an ordinary project file as it was', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Plain.nexus-project')
+      const target = path.join(tempDir, 'Plain.ostler-project')
       packages.exportProjectFile(projectId, target)
       expect(Object.keys(unzipSync(new Uint8Array(fs.readFileSync(target))))).toContain(
         'project.json'
@@ -768,7 +768,7 @@ describe('project export and import', () => {
     const bad = writeFile(
       'bad.json',
       JSON.stringify({
-        format: 'nexus-project-package',
+        format: 'ostler-project-package',
         version: 1,
         project: { name: 'X' },
         tasks: [{ ref: 't1', title: 'A', milestoneRef: 'm9' }]

@@ -91,7 +91,7 @@ describe('check-i18n (P11.1)', () => {
     })
 
     function tree(files: Record<string, string>): string {
-      dir = mkdtempSync(join(tmpdir(), 'nexus-i18n-'))
+      dir = mkdtempSync(join(tmpdir(), 'ostler-i18n-'))
       for (const [name, content] of Object.entries(files)) {
         const path = join(dir, name)
         mkdirSync(join(path, '..'), { recursive: true })
@@ -133,14 +133,14 @@ describe('check-i18n (P11.1)', () => {
     it('fails on a string that types out the product name', () => {
       const root = tree({
         'src/shared/brand.ts':
-          "export const BRAND = { name: 'Nexus', fullName: 'Nexus Dashboard', aiName: 'Nexus AI' }\n",
+          "export const BRAND = { name: 'Ostler', fullName: 'Ostler', aiName: 'Ostler AI' }\n",
         'src/shared/locales/en/common.json': JSON.stringify({
-          a: { open: 'Open Nexus', fine: 'Open {{brand}}' }
+          a: { open: 'Open Ostler', fine: 'Open {{brand}}' }
         }),
         'src/renderer/A.tsx': "t('common:a.open'); t('common:a.fine')\n"
       })
       expect(run(root).errors).toEqual([
-        'en: common:a.open names "Nexus"; use {{brand}}, {{brandFull}} or {{aiName}}'
+        'en: common:a.open names "Ostler"; use {{brand}}, {{brandFull}} or {{aiName}}'
       ])
     })
 

@@ -134,12 +134,12 @@ function buildLowIntegrityLaunchScript(
   const environmentAssignments = Object.entries(environment)
     .map(([key, value]) => `$env:${key} = '${value.replace(/'/gu, "''")}'`)
     .join('\n')
-  // This is deliberately a short-lived bootstrapper. It duplicates Nexus's
+  // This is deliberately a short-lived bootstrapper. It duplicates Ostler's
   // token, changes only its Mandatory Integrity Level, and uses that primary
   // token for the child. The child is therefore free to read normal user
   // resources but MIC prevents writes outside its Low-labelled slot.
   return `$ErrorActionPreference = 'Stop'
-Add-Type -Namespace NexusSandbox -Name Native -MemberDefinition @'
+Add-Type -Namespace OstlerSandbox -Name Native -MemberDefinition @'
 [DllImport("advapi32.dll", SetLastError = true)]
 public static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
 [DllImport("kernel32.dll")]
@@ -173,8 +173,8 @@ $SE_GROUP_INTEGRITY = 0x20
 [IntPtr]$nullIn = [IntPtr]::Zero
 [IntPtr]$nullOut = [IntPtr]::Zero
 try {
-  if (-not [NexusSandbox.Native]::OpenProcessToken([NexusSandbox.Native]::GetCurrentProcess(), $TOKEN_ALL_ACCESS, [ref]$token)) { throw "OpenProcessToken failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
-  if (-not [NexusSandbox.Native]::DuplicateTokenEx($token, $TOKEN_ALL_ACCESS, [IntPtr]::Zero, [NexusSandbox.Native+SECURITY_IMPERSONATION_LEVEL]::Impersonation, [NexusSandbox.Native+TOKEN_TYPE]::TokenPrimary, [ref]$lowToken)) { throw "DuplicateTokenEx failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+  if (-not [OstlerSandbox.Native]::OpenProcessToken([OstlerSandbox.Native]::GetCurrentProcess(), $TOKEN_ALL_ACCESS, [ref]$token)) { throw "OpenProcessToken failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+  if (-not [OstlerSandbox.Native]::DuplicateTokenEx($token, $TOKEN_ALL_ACCESS, [IntPtr]::Zero, [OstlerSandbox.Native+SECURITY_IMPERSONATION_LEVEL]::Impersonation, [OstlerSandbox.Native+TOKEN_TYPE]::TokenPrimary, [ref]$lowToken)) { throw "DuplicateTokenEx failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
   $sid = [Security.Principal.SecurityIdentifier]::new('S-1-16-4096')
   $bytes = [byte[]]::new($sid.BinaryLength)
   $sid.GetBinaryForm($bytes, 0)
@@ -184,36 +184,36 @@ try {
   [Runtime.InteropServices.Marshal]::Copy($bytes, 0, $sidPtr, $bytes.Length)
   [Runtime.InteropServices.Marshal]::WriteIntPtr($label, 0, $sidPtr)
   [Runtime.InteropServices.Marshal]::WriteInt32($label, [IntPtr]::Size, $SE_GROUP_INTEGRITY)
-  if (-not [NexusSandbox.Native]::SetTokenInformation($lowToken, $TokenIntegrityLevel, $label, $headerSize + $bytes.Length)) { throw "SetTokenInformation(TokenIntegrityLevel) failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
-  $security = [NexusSandbox.Native+SECURITY_ATTRIBUTES]::new()
+  if (-not [OstlerSandbox.Native]::SetTokenInformation($lowToken, $TokenIntegrityLevel, $label, $headerSize + $bytes.Length)) { throw "SetTokenInformation(TokenIntegrityLevel) failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+  $security = [OstlerSandbox.Native+SECURITY_ATTRIBUTES]::new()
   $security.nLength = [Runtime.InteropServices.Marshal]::SizeOf($security)
   $security.bInheritHandle = $true
   [uint32]$genericRead = 2147483648
   [uint32]$genericWrite = 1073741824
-  $nullIn = [NexusSandbox.Native]::CreateFile('NUL', $genericRead, 1, [ref]$security, 3, 0x80, [IntPtr]::Zero)
-  $nullOut = [NexusSandbox.Native]::CreateFile('${(outputPath ?? 'NUL').replace(/'/gu, "''")}', $genericWrite, 1, [ref]$security, ${outputPath ? '2' : '3'}, 0x80, [IntPtr]::Zero)
+  $nullIn = [OstlerSandbox.Native]::CreateFile('NUL', $genericRead, 1, [ref]$security, 3, 0x80, [IntPtr]::Zero)
+  $nullOut = [OstlerSandbox.Native]::CreateFile('${(outputPath ?? 'NUL').replace(/'/gu, "''")}', $genericWrite, 1, [ref]$security, ${outputPath ? '2' : '3'}, 0x80, [IntPtr]::Zero)
   if ($nullIn -eq [IntPtr](-1) -or $nullOut -eq [IntPtr](-1)) { throw "CreateFile(NUL) failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
-  $si = [NexusSandbox.Native+STARTUPINFO]::new()
+  $si = [OstlerSandbox.Native+STARTUPINFO]::new()
   $si.cb = [Runtime.InteropServices.Marshal]::SizeOf($si)
   $si.dwFlags = 0x100
   $si.hStdInput = $nullIn
   $si.hStdOutput = $nullOut
   $si.hStdError = $nullOut
-  $pi = [NexusSandbox.Native+PROCESS_INFORMATION]::new()
+  $pi = [OstlerSandbox.Native+PROCESS_INFORMATION]::new()
   $line = [Text.StringBuilder]::new('${commandLine.replace(/'/gu, "''")}')
-  if (-not [NexusSandbox.Native]::CreateProcessAsUser($lowToken, '${command.replace(/'/gu, "''")}', $line, [IntPtr]::Zero, [IntPtr]::Zero, $true, 0x08000000, [IntPtr]::Zero, '${cwd.replace(/'/gu, "''")}', [ref]$si, [ref]$pi)) { throw "CreateProcessAsUser failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
-  try { [Console]::Out.WriteLine($pi.dwProcessId) } finally { [NexusSandbox.Native]::CloseHandle($pi.hProcess) | Out-Null; [NexusSandbox.Native]::CloseHandle($pi.hThread) | Out-Null }
+  if (-not [OstlerSandbox.Native]::CreateProcessAsUser($lowToken, '${command.replace(/'/gu, "''")}', $line, [IntPtr]::Zero, [IntPtr]::Zero, $true, 0x08000000, [IntPtr]::Zero, '${cwd.replace(/'/gu, "''")}', [ref]$si, [ref]$pi)) { throw "CreateProcessAsUser failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+  try { [Console]::Out.WriteLine($pi.dwProcessId) } finally { [OstlerSandbox.Native]::CloseHandle($pi.hProcess) | Out-Null; [OstlerSandbox.Native]::CloseHandle($pi.hThread) | Out-Null }
 } finally {
   if ($label -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($label) }
-  if ($lowToken -ne [IntPtr]::Zero) { [NexusSandbox.Native]::CloseHandle($lowToken) | Out-Null }
-  if ($nullOut -ne [IntPtr]::Zero -and $nullOut -ne [IntPtr](-1)) { [NexusSandbox.Native]::CloseHandle($nullOut) | Out-Null }
-  if ($nullIn -ne [IntPtr]::Zero -and $nullIn -ne [IntPtr](-1)) { [NexusSandbox.Native]::CloseHandle($nullIn) | Out-Null }
-  if ($token -ne [IntPtr]::Zero) { [NexusSandbox.Native]::CloseHandle($token) | Out-Null }
+  if ($lowToken -ne [IntPtr]::Zero) { [OstlerSandbox.Native]::CloseHandle($lowToken) | Out-Null }
+  if ($nullOut -ne [IntPtr]::Zero -and $nullOut -ne [IntPtr](-1)) { [OstlerSandbox.Native]::CloseHandle($nullOut) | Out-Null }
+  if ($nullIn -ne [IntPtr]::Zero -and $nullIn -ne [IntPtr](-1)) { [OstlerSandbox.Native]::CloseHandle($nullIn) | Out-Null }
+  if ($token -ne [IntPtr]::Zero) { [OstlerSandbox.Native]::CloseHandle($token) | Out-Null }
 }`
 }
 
 /**
- * Starts a headless child process using a duplicate of Nexus's token lowered
+ * Starts a headless child process using a duplicate of Ostler's token lowered
  * to Low integrity. `cwd` must be the session's already Low-labelled slot.
  * This is the common launch primitive for an interactive session terminal and
  * for headless embedded runners.

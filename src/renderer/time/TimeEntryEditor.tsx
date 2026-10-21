@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { TimeEntry } from '@shared/nexus-api'
-import { MAX_TIME_NOTE_LENGTH } from '@shared/nexus-api'
+import type { TimeEntry } from '@shared/ostler-api'
+import { MAX_TIME_NOTE_LENGTH } from '@shared/ostler-api'
 import { isIsoDate, toIsoDate, todayIsoDate } from '@shared/dates'
 import { isClockTime, localInstant } from '@shared/reminder-settings'
 import { durationInputText, parseDuration } from '@shared/time/duration'
@@ -53,7 +53,7 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
   useEffect(() => {
     if (entry) return
     let current = true
-    void window.nexusAPI.getBillingSettings(task.projectId).then((result) => {
+    void window.ostlerAPI.getBillingSettings(task.projectId).then((result) => {
       if (current && result.ok) setBillable(result.value.newTimeBillable)
     })
     return () => {
@@ -74,14 +74,14 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
     setBusy(true)
     const startedAt = localInstant(date, time)
     const result = entry
-      ? await window.nexusAPI.updateTimeEntry(task.projectId, entry.id, {
+      ? await window.ostlerAPI.updateTimeEntry(task.projectId, entry.id, {
           startedAt,
           ...(seconds === null ? {} : { durationSeconds: seconds }),
           note,
           personId,
           billable
         })
-      : await window.nexusAPI.createTimeEntry(task.projectId, {
+      : await window.ostlerAPI.createTimeEntry(task.projectId, {
           workItemId: task.id,
           startedAt,
           durationSeconds: seconds!,

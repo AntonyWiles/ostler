@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { PopOutInfo, PopOutOpenResult } from '@shared/pop-out'
 import { handleIpc } from './handle-ipc'
 
@@ -25,7 +25,7 @@ export function normalizeMainWindowPath(path: unknown): string {
     path.includes('\\') ||
     [...path].some((char) => char.charCodeAt(0) < 32)
   ) {
-    throw new Error('Open a path inside Nexus')
+    throw new Error('Open a path inside Ostler')
   }
   return path
 }

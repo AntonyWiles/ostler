@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { GithubLink, NexusAPI, PlanningWorkItem } from '@shared/nexus-api'
+import type { GithubLink, OstlerAPI, PlanningWorkItem } from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { TaskGithubSection } from '@renderer/github/TaskGithubSection'
 import { CardGithubLinks } from '@renderer/github/CardGithubLinks'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 function link(partial: Partial<GithubLink> = {}): GithubLink {
   return {
@@ -47,8 +47,8 @@ describe("the drawer's GitHub section (R4.4)", () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('asks GitHub nothing for a task without links', async () => {
-    const refreshGithubLinks = vi.fn<NexusAPI['refreshGithubLinks']>()
-    installNexusApi({ refreshGithubLinks })
+    const refreshGithubLinks = vi.fn<OstlerAPI['refreshGithubLinks']>()
+    installOstlerApi({ refreshGithubLinks })
     renderSection(task())
     // No repository and no links: the section starts closed.
     fireEvent.click(screen.getByRole('button', { name: 'GitHub' }))
@@ -57,14 +57,14 @@ describe("the drawer's GitHub section (R4.4)", () => {
   })
 
   it('fetches the links when the task opens and on Refresh, and shows their state', async () => {
-    const refreshGithubLinks = vi.fn<NexusAPI['refreshGithubLinks']>(async () => ({
+    const refreshGithubLinks = vi.fn<OstlerAPI['refreshGithubLinks']>(async () => ({
       ok: true,
       value: {
         links: [link({ state: 'closed', title: 'Footer links fixed' })],
         problems: {}
       }
     }))
-    installNexusApi({ refreshGithubLinks })
+    installOstlerApi({ refreshGithubLinks })
     renderSection(task([link()]))
     expect(await screen.findByText('Footer links fixed')).toBeTruthy()
     expect(refreshGithubLinks).toHaveBeenCalledTimes(1)
@@ -77,7 +77,7 @@ describe("the drawer's GitHub section (R4.4)", () => {
   })
 
   it("shows why a link couldn't be fetched, keeping what it had", async () => {
-    installNexusApi({
+    installOstlerApi({
       refreshGithubLinks: async () => ({
         ok: true,
         value: { links: [link()], problems: { l1: "GitHub's limit is reached." } }
@@ -90,19 +90,19 @@ describe("the drawer's GitHub section (R4.4)", () => {
 
   it('links an issue the person typed, and removes it with Undo', async () => {
     const added = link({ id: 'l2', number: 30, title: '', state: null, fetchedAt: null })
-    const addGithubLink = vi.fn<NexusAPI['addGithubLink']>(async () => ({
+    const addGithubLink = vi.fn<OstlerAPI['addGithubLink']>(async () => ({
       ok: true,
       value: { link: added, problem: 'GitHub can’t find this.' }
     }))
-    const removeGithubLink = vi.fn<NexusAPI['removeGithubLink']>(async () => ({
+    const removeGithubLink = vi.fn<OstlerAPI['removeGithubLink']>(async () => ({
       ok: true,
       value: added
     }))
-    const restoreGithubLink = vi.fn<NexusAPI['restoreGithubLink']>(async () => ({
+    const restoreGithubLink = vi.fn<OstlerAPI['restoreGithubLink']>(async () => ({
       ok: true,
       value: added
     }))
-    installNexusApi({ addGithubLink, removeGithubLink, restoreGithubLink })
+    installOstlerApi({ addGithubLink, removeGithubLink, restoreGithubLink })
     renderSection(task())
     fireEvent.click(screen.getByRole('button', { name: 'GitHub' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Link an issue or pull request' }))

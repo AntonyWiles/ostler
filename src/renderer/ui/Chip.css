@@ -41,7 +41,7 @@
   color: var(--color-text-muted);
 }
 
-.ui-chip__remove .nexus-icon {
+.ui-chip__remove .ostler-icon {
   width: var(--space-300);
   height: var(--space-300);
 }

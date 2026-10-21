@@ -15,9 +15,9 @@ import { scheduledQueueSource } from '../../electron/services/inbox-sources'
 import {
   LATEST_SCHEMA_VERSION,
   MIGRATIONS,
-  migrateNexusDatabase
+  migrateOstlerDatabase
 } from '../../electron/services/database/migrations'
-import type { HarnessTask, WatchedProject } from '../../src/shared/nexus-api'
+import type { HarnessTask, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 /** Scheduled agent tasks (N9.7, N65): a repeating task that goes to agents when it comes round. */
@@ -25,14 +25,14 @@ import { createMigratedDatabase } from '../helpers/database'
 describe('migration 56', () => {
   let tempDir: string
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-scheduled-migration-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-scheduled-migration-'))
   })
   afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
   it('leaves every existing repeat off and every task not yet acted on', async () => {
-    const dbPath = path.join(tempDir, 'nexus.db')
+    const dbPath = path.join(tempDir, 'ostler.db')
     const options = { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' }
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       dbPath,
       options,
       MIGRATIONS.filter((migration) => migration.version < 56)
@@ -45,7 +45,7 @@ describe('migration 56', () => {
         VALUES ('w1', 'p1', '{"every":"week","interval":1}');
     `)
     before.close()
-    const result = await migrateNexusDatabase(dbPath, options)
+    const result = await migrateOstlerDatabase(dbPath, options)
     expect(result.to).toBe(LATEST_SCHEMA_VERSION)
     const db = new Database(dbPath)
     expect(db.prepare('SELECT go_to_agents FROM planning_recurrences').get()).toEqual({
@@ -127,7 +127,7 @@ describe('scheduled agent tasks', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     // Wednesday 7 October 2026.
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-scheduled-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-scheduled-'))
     databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => ['p1'])
     tasks = []
@@ -203,7 +203,7 @@ describe('scheduled agent tasks', () => {
 
   it('uses the due date when there is no start date, and catches up a missed day once', () => {
     const item = repeating({ targetDate: '2026-10-05' })
-    // Nexus was closed through the 5th and 6th: one queuing, not one per day.
+    // Ostler was closed through the 5th and 6th: one queuing, not one per day.
     expect(run('2026-10-07').map((result) => result.outcome)).toEqual(['queued'])
     expect(run('2026-10-07')).toEqual([])
     expect(tasks).toHaveLength(1)

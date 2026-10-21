@@ -1,6 +1,6 @@
 /*
  * `npm run dev:scratch -- <name> [--fresh]`: runs exactly what `npm run dev`
- * runs, against the scratch data folder C:\temp\nexus-roadmap\<name>, so an
+ * runs, against the scratch data folder C:\temp\ostler-roadmap\<name>, so an
  * agent never touches the owner's real data. A new scratch folder gets a
  * minimal config.json that moves the harness and automation ports off the
  * owner's defaults. `--fresh` deletes the folder first, and only ever inside
@@ -33,10 +33,10 @@ function main() {
     process.stdout.write(`dev:scratch: wrote ${configPath}\n`)
   }
 
-  process.stdout.write(`dev:scratch: NEXUS_USER_DATA=${dataDirectory}\n`)
+  process.stdout.write(`dev:scratch: OSTLER_USER_DATA=${dataDirectory}\n`)
   const result = spawnSync(process.execPath, [path.join(__dirname, 'dev.cjs')], {
     stdio: 'inherit',
-    env: { ...process.env, NEXUS_USER_DATA: dataDirectory }
+    env: { ...process.env, OSTLER_USER_DATA: dataDirectory }
   })
   if (result.error) process.stderr.write(`${result.error.stack || result.error}\n`)
   return result.status ?? 1

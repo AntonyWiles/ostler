@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { HarnessTask, PlanningPriority } from '@shared/nexus-api'
+import type { HarnessTask, PlanningPriority } from '@shared/ostler-api'
 import { sessionOwnsTask, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath } from '../../navigation/paths'
@@ -77,7 +77,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
   }
 
   const persistQueueOrder = async (orderedTaskIds: string[]) =>
-    runHarnessAction(() => window.nexusAPI.reorderHarnessTasks(projectId, orderedTaskIds))
+    runHarnessAction(() => window.ostlerAPI.reorderHarnessTasks(projectId, orderedTaskIds))
 
   const nudgeTask = async (taskId: string, direction: -1 | 1) => {
     const index = runnableTasks.findIndex((task) => task.id === taskId)
@@ -93,13 +93,13 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
 
   const toggleAutoContinue = async (task: HarnessTask) => {
     await runHarnessAction(() =>
-      window.nexusAPI.setHarnessTaskAutoContinue(projectId, task.id, !task.autoContinue)
+      window.ostlerAPI.setHarnessTaskAutoContinue(projectId, task.id, !task.autoContinue)
     )
   }
 
   const changePriority = async (task: HarnessTask, priority: PlanningPriority) => {
     await runHarnessAction(() =>
-      window.nexusAPI.setHarnessTaskPriority(projectId, task.id, priority)
+      window.ostlerAPI.setHarnessTaskPriority(projectId, task.id, priority)
     )
   }
 
@@ -112,17 +112,17 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
       tone: 'danger'
     })
     if (!ok) return
-    await runHarnessAction(() => window.nexusAPI.cancelHarnessTask(projectId, task.id))
+    await runHarnessAction(() => window.ostlerAPI.cancelHarnessTask(projectId, task.id))
   }
 
   const startEmbeddedSession = async (taskId: string) => {
-    await runHarnessAction(() => window.nexusAPI.startHarnessEmbeddedSession(projectId, taskId))
+    await runHarnessAction(() => window.ostlerAPI.startHarnessEmbeddedSession(projectId, taskId))
   }
 
   /** Builds the session's prompt in main, copies it, and shows the masked preview. */
   const copySessionPrompt = async (sessionId: string): Promise<boolean> => {
     setError(null)
-    const result = await window.nexusAPI.copyHarnessSessionPrompt(projectId, sessionId)
+    const result = await window.ostlerAPI.copyHarnessSessionPrompt(projectId, sessionId)
     if (!result.ok) {
       setError(result.error)
       return false
@@ -146,7 +146,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
     setBusy(true)
     setError(null)
     try {
-      const configResult = await window.nexusAPI.getConfig()
+      const configResult = await window.ostlerAPI.getConfig()
       if (!configResult.ok) {
         setError(t('agents:agentsTab.couldntReadAgentApi', { error: configResult.error }))
         return
@@ -161,7 +161,7 @@ export function AgentsTab({ project, ws }: ProjectViewProps) {
         return
       }
       setPreparingSession(true)
-      const result = await window.nexusAPI.startHarnessTaskSession(projectId, task.id)
+      const result = await window.ostlerAPI.startHarnessTaskSession(projectId, task.id)
       setPreparingSession(false)
       if (!result.ok) {
         setError(result.error)
@@ -441,7 +441,7 @@ function LegacyMigrationAlert({
       title={t('agents:agentsTab.legacyNeedsAttention')}
       action={{
         label: t('agents:agentsTab.tryAgain'),
-        onClick: () => void runHarnessAction(() => window.nexusAPI.retryLegacyMigration(projectId))
+        onClick: () => void runHarnessAction(() => window.ostlerAPI.retryLegacyMigration(projectId))
       }}
     >
       {t('agents:agentsTab.legacyNeedsAttentionBody', { problem })}

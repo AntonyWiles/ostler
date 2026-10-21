@@ -25,7 +25,7 @@ export function useMoveMilestoneDate(
       if (days === 0) return false
       const previous = milestone.targetDate
       const next = shiftIsoDate(previous, days)
-      const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
+      const result = await window.ostlerAPI.updatePlanningMilestone(milestone.id, {
         targetDate: next
       })
       if (!result.ok) {
@@ -43,7 +43,7 @@ export function useMoveMilestoneDate(
           day: formatIsoDate(next, { weekday: 'short', day: 'numeric', month: 'short' })
         }),
         async () => {
-          const back = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
+          const back = await window.ostlerAPI.updatePlanningMilestone(milestone.id, {
             targetDate: previous
           })
           if (!back.ok)

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InitialAppearance, RendererConfigUpdate } from '@shared/nexus-api'
+import type { InitialAppearance, RendererConfigUpdate } from '@shared/ostler-api'
 import { ThemeProvider, useAppearance } from '@renderer/ui/theme/ThemeProvider'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 type Listener = (event: MediaQueryListEvent) => void
 
@@ -29,12 +29,12 @@ function installApi(ui: Partial<InitialAppearance>, updates: RendererConfigUpdat
   const appearance: InitialAppearance = {
     theme: 'system',
     density: 'comfortable',
-    accent: 'nexus',
+    accent: 'ostler',
     windowsAccent: null,
     systemDark: false,
     ...ui
   }
-  installNexusApi({
+  installOstlerApi({
     initialAppearance: appearance,
     getConfig: async () => ({
       ok: true,

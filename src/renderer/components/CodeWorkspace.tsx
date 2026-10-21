@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Editor, { type OnMount } from '@monaco-editor/react'
 import '../lib/monaco-setup'
 import { useMonacoTheme } from '../ui/theme/ThemeProvider'
-import { defineNexusMonacoThemes } from '../lib/monaco-themes'
+import { defineOstlerMonacoThemes } from '../lib/monaco-themes'
 import { Button, EmptyState, IconButton, InlineAlert, Select, TextField } from '../ui'
 import {
   ArrowLeft,
@@ -16,7 +16,7 @@ import {
   RefreshCw,
   SquareTerminal
 } from '../ui/icons'
-import type { CodeDirEntry } from '@shared/nexus-api'
+import type { CodeDirEntry } from '@shared/ostler-api'
 import { useStickToBottom } from '../hooks/useStickToBottom'
 import './CodeWorkspace.css'
 import { t } from '@shared/i18n'
@@ -31,7 +31,7 @@ interface CodeWorkspaceProps {
   roots: CodeWorkspaceRoot[]
   selectedRoot: CodeWorkspaceRoot | undefined
   onSelectRoot: (root: CodeWorkspaceRoot) => void
-  /** A file to open, scrolled to a line (Ask Nexus's file sources, N8.3a). */
+  /** A file to open, scrolled to a line (Ask Ostler's file sources, N8.3a). */
   openAt?: { path: string; line: number | null }
 }
 
@@ -127,7 +127,7 @@ export function CodeWorkspace({
     if (!rootPath) return
     let active = true
     setBrowseError(null)
-    window.nexusAPI.listCodeDirectory(projectId, rootPath, currentPath).then((result) => {
+    window.ostlerAPI.listCodeDirectory(projectId, rootPath, currentPath).then((result) => {
       if (!active) return
       if (result.ok) setEntries(result.value)
       else setBrowseError(result.error)
@@ -163,7 +163,7 @@ export function CodeWorkspace({
 
   useEffect(
     () =>
-      window.nexusAPI.onCodeCommandOutput((event) => {
+      window.ostlerAPI.onCodeCommandOutput((event) => {
         if (event.runId !== runIdRef.current) return
         if (event.stream === 'exit') {
           setCommandOutput(
@@ -181,7 +181,7 @@ export function CodeWorkspace({
   const openFile = async (relativePath: string) => {
     if (!rootPath) return
     setFileError(null)
-    const result = await window.nexusAPI.readCodeFile(projectId, rootPath, relativePath)
+    const result = await window.ostlerAPI.readCodeFile(projectId, rootPath, relativePath)
     if (!result.ok) {
       setFileError(result.error)
       return
@@ -214,7 +214,7 @@ export function CodeWorkspace({
     setSaving(true)
     setFileError(null)
     try {
-      const result = await window.nexusAPI.writeCodeFile(
+      const result = await window.ostlerAPI.writeCodeFile(
         projectId,
         rootPath,
         selectedFile,
@@ -237,7 +237,7 @@ export function CodeWorkspace({
     setRunning(true)
     followOutput()
     setCommandOutput((prev) => (prev ? prev + `\n$ ${command}\n` : `$ ${command}\n`))
-    const result = await window.nexusAPI.runCodeCommand(projectId, rootPath, runId, command)
+    const result = await window.ostlerAPI.runCodeCommand(projectId, rootPath, runId, command)
     if (!result.ok) {
       setCommandOutput((prev) => prev + `${result.error}\n`)
       setRunning(false)
@@ -247,7 +247,7 @@ export function CodeWorkspace({
 
   const cancelCommand = async () => {
     if (!runIdRef.current) return
-    await window.nexusAPI.cancelCodeCommand(runIdRef.current)
+    await window.ostlerAPI.cancelCodeCommand(runIdRef.current)
   }
 
   const dirty = fileContent !== originalContent
@@ -397,7 +397,7 @@ export function CodeWorkspace({
                       language={languageForPath(selectedFile)}
                       value={fileContent}
                       onChange={(value) => setFileContent(value ?? '')}
-                      beforeMount={defineNexusMonacoThemes}
+                      beforeMount={defineOstlerMonacoThemes}
                       onMount={(editor) => {
                         editorRef.current = editor
                         setEditorReady(true)

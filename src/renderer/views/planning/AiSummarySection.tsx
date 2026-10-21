@@ -1,4 +1,4 @@
-import type { AIProjectBrief } from '@shared/nexus-api'
+import type { AIProjectBrief } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { AiWarnings } from '../../components/AiByline'
@@ -18,7 +18,7 @@ export function summaryIsStale(generatedAt: string, now: number = Date.now()): b
 type BriefAction = AIProjectBrief['nextActions'][number]
 
 /**
- * The Overview's AI summary: Nexus AI's read of the plan and agent activity,
+ * The Overview's AI summary: Ostler AI's read of the plan and agent activity,
  * labelled with its age. A summary is a snapshot that reads as a live
  * statement of fact; one left for a day claimed the project had no goals or
  * work items while the board showed thirty, so past a day it says loudly

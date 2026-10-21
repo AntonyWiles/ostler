@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildProjectReport, type ReportInput } from '../../electron/services/report-builder'
-import type { PlanningStatusTransition, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningStatusTransition, PlanningWorkItem } from '@shared/ostler-api'
 
 // "Today" is Thursday 8 October 2026, noon, local time.
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).getTime()

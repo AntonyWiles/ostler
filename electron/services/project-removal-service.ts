@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { isOwnTaskBranch } from '@shared/legacy-names'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import simpleGit from 'simple-git'
@@ -7,7 +8,7 @@ import type {
   ProjectRemovalInventory,
   ProjectRemovalPurge,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
@@ -120,7 +121,7 @@ export class ProjectRemovalService {
     private readonly harnessService: HarnessService,
     /**
      * Whether an embedded agent process is alive for this session right now.
-     * Session status alone cannot answer that: a session open when Nexus quit
+     * Session status alone cannot answer that: a session open when Ostler quit
      * stays "active" in state forever, and counting it as running blocks
      * removal over an agent that stopped existing days ago.
      */
@@ -133,7 +134,7 @@ export class ProjectRemovalService {
    */
   private archiveRoot(project: WatchedProject): string | null {
     const folder = projectFolder(project)
-    return folder === null ? null : path.join(folder, '.nexus-archive')
+    return folder === null ? null : path.join(folder, '.ostler-archive')
   }
 
   /** Every AI storage directory this project can have; one list, shared with AIStorageService. */
@@ -156,7 +157,7 @@ export class ProjectRemovalService {
     return projectScopedTables(db)
   }
 
-  /** Read-only: what Nexus is holding for this project, and what removal would touch. */
+  /** Read-only: what Ostler is holding for this project, and what removal would touch. */
   async buildInventory(project: WatchedProject): Promise<ProjectRemovalInventory> {
     const db = this.openDatabase()
     let rowCounts: { table: string; rows: number }[]
@@ -194,7 +195,7 @@ export class ProjectRemovalService {
     try {
       if (folder && fs.existsSync(path.join(folder, '.git'))) {
         const branches = await simpleGit(folder).branch()
-        sessionBranches = branches.all.filter((branch) => branch.startsWith('nexus/'))
+        sessionBranches = branches.all.filter((branch) => isOwnTaskBranch(branch))
       }
     } catch {
       // A folder Git cannot read has no agent versions to list; that is an
@@ -223,10 +224,10 @@ export class ProjectRemovalService {
   }
 
   /**
-   * Writes the project's Nexus-held records into its own folder as JSON, plus
+   * Writes the project's Ostler-held records into its own folder as JSON, plus
    * a README saying what each file is. Inside the project rather than beside
    * it: the whole point is that the data ends up somewhere the person will
-   * still be able to find once Nexus has forgotten the project exists. A
+   * still be able to find once Ostler has forgotten the project exists. A
    * project with no folder writes to `chosenRoot`, which main asks for.
    */
   async writeArchive(
@@ -271,14 +272,14 @@ export class ProjectRemovalService {
     }
 
     const readme = [
-      `# Nexus archive - ${project.name}`,
+      `# Ostler archive - ${project.name}`,
       '',
-      `Written ${new Date().toISOString()} from Nexus's database, before the project`,
-      'was removed from Nexus.',
+      `Written ${new Date().toISOString()} from Ostler's database, before the project`,
+      'was removed from Ostler.',
       '',
       "Each JSON file is one database table, containing only this project's rows,",
-      'exactly as Nexus stored them. Nothing here is needed by your code; it is',
-      'the planning and history Nexus accumulated, kept so that removing the',
+      'exactly as Ostler stored them. Nothing here is needed by your code; it is',
+      'the planning and history Ostler accumulated, kept so that removing the',
       'project does not throw it away.',
       '',
       '## Files',
@@ -299,7 +300,7 @@ export class ProjectRemovalService {
       'removing the project. Check with:',
       '',
       '```',
-      'git branch --list "nexus/*"',
+      'git branch --list "ostler/*" "nexus/*"',
       '```'
     ].join('\n')
     fs.writeFileSync(path.join(archivePath, 'README.md'), readme, 'utf8')
@@ -313,9 +314,9 @@ export class ProjectRemovalService {
   }
 
   /**
-   * Deletes everything Nexus holds for the project: database rows, AI storage,
+   * Deletes everything Ostler holds for the project: database rows, AI storage,
    * the harness directory and the agent copies. Agent work stays on its
-   * `nexus/*` versions in the project's own repository.
+   * `ostler/*` versions in the project's own repository.
    *
    * Irreversible, and deliberately the only method here that destroys
    * anything. The caller is responsible for having offered the archive and
@@ -345,15 +346,15 @@ export class ProjectRemovalService {
       this.libraryDirectory(project)
     ]) {
       if (!fs.existsSync(directory)) continue
-      // Never delete outside Nexus's own data directory, whatever a stored
-      // path claims: these are the only two roots Nexus ever writes to.
+      // Never delete outside Ostler's own data directory, whatever a stored
+      // path claims: these are the only two roots Ostler ever writes to.
       const resolved = path.resolve(directory)
       if (!resolved.startsWith(path.resolve(this.dataDir) + path.sep)) continue
       try {
         removeDirectoryForcefully(resolved)
         removedPaths.push(resolved)
       } catch (error) {
-        // A directory Nexus cannot delete is a leftover folder, not a reason
+        // A directory Ostler cannot delete is a leftover folder, not a reason
         // to strand the project half-removed with its rows already gone.
         // Report it so the person can delete it, and finish the removal.
         failedPaths.push({

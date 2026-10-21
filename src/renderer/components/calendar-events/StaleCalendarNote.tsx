@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { OutsideCalendar } from '@shared/nexus-api'
+import type { OutsideCalendar } from '@shared/ostler-api'
 import { formatRelativeTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { useCalendars } from '../../context/CalendarsContext'
@@ -35,7 +35,7 @@ export function StaleCalendarNote({ now }: { now?: number }) {
   const first = stale[0]
   const refreshAll = async () => {
     setBusy(true)
-    for (const calendar of stale) await window.nexusAPI.refreshCalendarLink(calendar.id)
+    for (const calendar of stale) await window.ostlerAPI.refreshCalendarLink(calendar.id)
     setBusy(false)
     await refresh()
   }

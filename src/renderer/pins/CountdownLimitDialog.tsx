@@ -1,4 +1,4 @@
-import type { PinView } from '@shared/nexus-api'
+import type { PinView } from '@shared/ostler-api'
 import { COUNTDOWN_MAX } from '@shared/planning/countdown'
 import { Button, Dialog } from '../ui'
 import { pinTitle } from './pin-display'

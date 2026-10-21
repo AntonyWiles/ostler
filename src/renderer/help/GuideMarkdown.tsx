@@ -99,7 +99,7 @@ function GuideLink({ href, children }: { href?: string; children: ReactNode }) {
       href={target.url}
       onClick={(event) => {
         event.preventDefault()
-        void window.nexusAPI.openExternalLink(target.url)
+        void window.ostlerAPI.openExternalLink(target.url)
       }}
     >
       {children}

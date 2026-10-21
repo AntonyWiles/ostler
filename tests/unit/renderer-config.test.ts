@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_CONFIG, type HarnessSession, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type HarnessSession, type OstlerConfig } from '../../src/shared/ostler-api'
 import {
   fromRendererConfigUpdate,
   fromRendererProjectUpdate,
@@ -10,7 +10,7 @@ import {
 const AI_KEY = 'sk-live-ABCDEFGHIJKL9876'
 const AUTOMATION_TOKEN = 'automation-token-secret-value'
 
-function configWithSecrets(): NexusConfig {
+function configWithSecrets(): OstlerConfig {
   const project = (id: string, automationToken?: string) => ({
     id,
     name: id,

@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreatePersonalGoalInput,
   DeletedPersonalGoal,
@@ -6,14 +6,14 @@ import type {
   PersonalGoalCheckIn,
   UpdatePersonalGoalInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningService } from '../services/planning-service'
 import { handleIpc } from './handle-ipc'
 
 /**
  * Goals of one's own (N5.6b): the Goals view and a project goal's Counts
  * towards… write as Me through the one service the automation API uses.
- * A project goal's id is checked there; its project must be one Nexus knows
+ * A project goal's id is checked there; its project must be one Ostler knows
  * and has on to change its link.
  */
 export function registerPersonalGoalHandlers({

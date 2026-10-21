@@ -1,9 +1,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
 import type { TimelineViewSettings } from '../planning/timeline/timeline-settings'
-import type { PrintRequest } from '@shared/nexus-api'
+import type { PrintRequest } from '@shared/ostler-api'
 import { isPrintableView } from '@shared/print-route'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { ProjectColumnsScope } from '../../context/ColumnsContext'
 import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
@@ -75,13 +75,13 @@ import { t } from '@shared/i18n'
  */
 export function ProjectWorkspace() {
   const { projectId = '' } = useParams<{ projectId: string }>()
-  const { projects, loading, refreshProjects } = useNexus()
+  const { projects, loading, refreshProjects } = useOstler()
   const project = projects.find((candidate) => candidate.id === projectId) ?? null
 
   if (!project) {
     if (loading) {
       return (
-        <div className="nexus-workspace-loading">
+        <div className="ostler-workspace-loading">
           <Spinner label={t('navigation:projectWorkspace.loadingProject')} />
         </div>
       )
@@ -179,7 +179,7 @@ function Workspace({
   project,
   onRenamed
 }: {
-  project: NonNullable<ReturnType<typeof useNexus>['projects'][number]>
+  project: NonNullable<ReturnType<typeof useOstler>['projects'][number]>
   onRenamed: () => void
 }) {
   const projectId = project.id
@@ -224,7 +224,7 @@ function Workspace({
 
   const print = async (output: PrintRequest['output']) => {
     if (!isPrintableView(view)) return
-    const result = await window.nexusAPI.printProjectView(projectId, {
+    const result = await window.ostlerAPI.printProjectView(projectId, {
       view,
       config: view === 'overview' || view === 'shopping' ? undefined : viewOutput.current?.config,
       output
@@ -257,7 +257,7 @@ function Workspace({
     )
 
   const exportView = async () => {
-    const result = await window.nexusAPI.exportTasksCsv(projectId, {
+    const result = await window.ostlerAPI.exportTasksCsv(projectId, {
       taskIds: viewOutput.current?.taskIds,
       columns: viewOutput.current?.columns,
       fileName: t('navigation:projectWorkspace.list', { projectName: project.name })
@@ -365,7 +365,7 @@ function Workspace({
     const fromEvent = takePendingEventTask()
     if (fromEvent) ws.applyTaskTemplate('', fromEvent)
     if (requestedTemplate && projectId) {
-      void window.nexusAPI.getTaskTemplates(projectId).then((result) => {
+      void window.ostlerAPI.getTaskTemplates(projectId).then((result) => {
         const template = result.ok
           ? result.value.find((entry) => entry.id === requestedTemplate)
           : undefined
@@ -629,7 +629,7 @@ function Workspace({
   const drawerWanted = useLatch(ws.selectedWorkItem !== null)
 
   return (
-    <div className="nexus-workspace">
+    <div className="ostler-workspace">
       <ProjectHeader
         project={project}
         onNewTask={() => ws.openWorkItemCreate()}
@@ -639,7 +639,7 @@ function Workspace({
       {!popOut && (
         <Tabs
           label={t('navigation:projectWorkspace.projectViews')}
-          className="nexus-workspace-tabs"
+          className="ostler-workspace-tabs"
           value={tabs.some((entry) => entry.id === current.id) ? current.id : ('' as ProjectViewId)}
           onChange={setView}
           items={tabs.map((entry, index) => ({
@@ -663,20 +663,20 @@ function Workspace({
       {excel.panel}
 
       <div
-        className={`nexus-workspace-view nexus-workspace-view--${current.id}`}
+        className={`ostler-workspace-view ostler-workspace-view--${current.id}`}
         role="region"
         aria-label={current.label}
       >
         {/* Keyed by view: a crashed view recovers when the user switches. */}
         <ErrorBoundary key={current.id} scope="view">
           {!features.loaded ? (
-            <div className="nexus-workspace-loading">
+            <div className="ostler-workspace-loading">
               <Spinner label={t('navigation:projectWorkspace.loading')} />
             </div>
           ) : (
             <Suspense
               fallback={
-                <div className="nexus-workspace-loading">
+                <div className="ostler-workspace-loading">
                   <Spinner
                     label={t('navigation:projectWorkspace.loading2', {
                       currentLabel: current.label

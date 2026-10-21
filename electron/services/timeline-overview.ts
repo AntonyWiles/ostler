@@ -3,7 +3,7 @@ import type {
   PlanningMilestoneStatus,
   TimelineOverviewProject,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 interface OverviewRow {
   kind: 'milestone' | 'span'

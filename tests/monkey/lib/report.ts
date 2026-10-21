@@ -14,7 +14,7 @@ import { REPO_ROOT } from './app'
 
 const SEVERITY_ORDER = ['S1', 'S2', 'S3', 'S4'] as const
 
-function nexusVersion(): { commit: string; dirty: boolean; built: string } {
+function ostlerVersion(): { commit: string; dirty: boolean; built: string } {
   const git = (...args: string[]) => {
     try {
       return execFileSync('git', ['-C', REPO_ROOT, ...args], {
@@ -114,7 +114,7 @@ export function writeReport(
   const dir = options.runDir
   const findings = sortFindings(recorder.allFindings())
   const coverage = recorder.coverage()
-  const version = nexusVersion()
+  const version = ostlerVersion()
   const actions = countLines(path.join(dir, 'actions.jsonl'))
   const shots = fs.existsSync(path.join(dir, 'shots'))
     ? fs.readdirSync(path.join(dir, 'shots')).length
@@ -149,7 +149,7 @@ export function writeReport(
   md.push(`# Monkey run ${options.runId}`)
   md.push('')
   md.push(
-    `Nexus \`${version.commit}\`${version.dirty ? ' (with uncommitted changes)' : ''}, built ${version.built}. ` +
+    `Ostler \`${version.commit}\`${version.dirty ? ' (with uncommitted changes)' : ''}, built ${version.built}. ` +
       `Mode **${options.mode}**, AI **${options.ai}**, agents **${options.agents}**, seed ${options.seed}, speed ${options.speed}. ` +
       `${actions} actions, ${shots} screenshots, about ${minutes} min.`
   )
@@ -230,7 +230,7 @@ export function writeReport(
   md.push('')
   md.push(
     `${unopened.length} tabs, links and menu items were on screen but never pressed, and no screen of that name was seen. ` +
-      'Each is a part of Nexus this run did not test.'
+      'Each is a part of Ostler this run did not test.'
   )
   md.push('')
   if (unopened.length) md.push(unopened.map((entry) => entry.control).join(' · '))
@@ -355,7 +355,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); bor
 <body>
 <main>
 <h1>Monkey run ${escapeHtml(options.runId)}</h1>
-<p class="sub">Nexus ${escapeHtml(stats.version.commit)}${stats.version.dirty ? ' (uncommitted changes)' : ''} · mode ${options.mode} · AI ${options.ai} · agents ${options.agents} · seed ${options.seed}</p>
+<p class="sub">Ostler ${escapeHtml(stats.version.commit)}${stats.version.dirty ? ' (uncommitted changes)' : ''} · mode ${options.mode} · AI ${options.ai} · agents ${options.agents} · seed ${options.seed}</p>
 <div class="stats">
 <div class="stat"><b>${findings.length}</b>findings</div>
 <div class="stat"><b>${findings.filter((f) => f.severity === 'S1' || f.severity === 'S2').length}</b>S1 + S2</div>

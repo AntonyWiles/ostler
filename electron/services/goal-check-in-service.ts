@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { GoalCheckInResult, PlanningActor, PlanningGoal } from '@shared/nexus-api'
+import type { GoalCheckInResult, PlanningActor, PlanningGoal } from '@shared/ostler-api'
 import {
   parseGoalCheckInInput,
   sortCheckIns,
@@ -31,7 +31,7 @@ interface CheckInRow {
 export class GoalCheckInService {
   constructor(
     private readonly db: Database.Database,
-    /** The goal, refused when it is unknown or its project is not one Nexus has on. */
+    /** The goal, refused when it is unknown or its project is not one Ostler has on. */
     private readonly requireGoal: (goalId: string) => PlanningGoal,
     private readonly changed: (projectId: string) => void = () => {},
     private readonly now: () => number = Date.now

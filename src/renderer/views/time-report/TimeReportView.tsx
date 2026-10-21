@@ -34,7 +34,7 @@ export function TimeReportView({ project }: ProjectViewProps) {
 
   const load = useCallback(async () => {
     if (!valid) return
-    const result = await window.nexusAPI.getTimeReport(project.id, range.from, range.to)
+    const result = await window.ostlerAPI.getTimeReport(project.id, range.from, range.to)
     if (result.ok) {
       setReport(result.value)
       setError(null)
@@ -43,10 +43,10 @@ export function TimeReportView({ project }: ProjectViewProps) {
 
   useEffect(() => {
     void load()
-    const offTime = window.nexusAPI.onTimeChange((change) => {
+    const offTime = window.ostlerAPI.onTimeChange((change) => {
       if (change.projectId === project.id) void load()
     })
-    const offPlanning = window.nexusAPI.onProjectStateChange((update) => {
+    const offPlanning = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void load()
     })
     return () => {
@@ -71,7 +71,7 @@ export function TimeReportView({ project }: ProjectViewProps) {
   const to = formatIsoDate(range.to)
 
   const exportCsv = async () => {
-    const result = await window.nexusAPI.exportTimeReportCsv(project.id, range.from, range.to)
+    const result = await window.ostlerAPI.exportTimeReportCsv(project.id, range.from, range.to)
     if (!result.ok)
       return toast({
         title: t('views:timeReport.couldNotExport'),
@@ -84,7 +84,7 @@ export function TimeReportView({ project }: ProjectViewProps) {
 
   const print = async (output: 'printer' | 'pdf') => {
     setBusy(true)
-    const result = await window.nexusAPI.printTimeReport({
+    const result = await window.ostlerAPI.printTimeReport({
       projectId: project.id,
       from: range.from,
       to: range.to,
@@ -122,7 +122,7 @@ export function TimeReportView({ project }: ProjectViewProps) {
       confirmLabel: t('views:timeReport.markBilled')
     })
     if (!ok) return
-    const result = await window.nexusAPI.markBilled(project.id, range)
+    const result = await window.ostlerAPI.markBilled(project.id, range)
     if (!result.ok)
       return toast({
         title: t('views:timeReport.couldNotMark'),
@@ -134,7 +134,7 @@ export function TimeReportView({ project }: ProjectViewProps) {
   }
 
   const unmark = async (billing: Billing) => {
-    const result = await window.nexusAPI.unmarkBilling(project.id, billing.id)
+    const result = await window.ostlerAPI.unmarkBilling(project.id, billing.id)
     if (!result.ok)
       return toast({
         title: t('views:timeReport.couldNotUnmark'),
@@ -143,7 +143,7 @@ export function TimeReportView({ project }: ProjectViewProps) {
       })
     void load()
     toastUndo(t('views:timeReport.unmarked'), () =>
-      window.nexusAPI.restoreBilling(project.id, result.value).then(() => load())
+      window.ostlerAPI.restoreBilling(project.id, result.value).then(() => load())
     )
   }
 

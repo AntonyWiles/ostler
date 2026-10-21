@@ -16,7 +16,7 @@ describe('P5.1 task essentials', () => {
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-essentials-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-essentials-'))
     databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => projectIds)
     people = new PeopleService(databasePath)

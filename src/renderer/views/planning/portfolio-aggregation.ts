@@ -4,7 +4,7 @@ import type {
   PlanningMilestone,
   PlanningReadinessReport,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { milestoneHealth, milestoneOverdue } from '@shared/planning/health'

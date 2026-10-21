@@ -20,7 +20,7 @@ import {
   type PlanningRuleTrigger,
   type PlanningWorkItem,
   type PlanningWorkItemStatus
-} from '../nexus-api'
+} from '../ostler-api'
 import { Refusal } from '../refusal'
 import { t } from '../i18n'
 

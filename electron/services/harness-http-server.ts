@@ -24,7 +24,7 @@ import type {
   PlanningPriority,
   WatchedProject,
   WorkspaceSetupRecord
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { HarnessTaskAction, HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { logRouteFailure, readJsonRecord, respondJson, routeFailureBody } from './loopback-http'
@@ -87,7 +87,7 @@ class RawResponse {
 
 /**
  * One entry of a task's attachment index over HTTP: the fields of
- * NEXUS_TASK_ATTACHMENTS.md, with URLs where the embedded index has paths.
+ * OSTLER_TASK_ATTACHMENTS.md, with URLs where the embedded index has paths.
  */
 interface HarnessAttachmentIndexEntry {
   libraryItemId: string
@@ -105,10 +105,10 @@ interface HarnessAttachmentIndexEntry {
 
 /**
  * Agent-facing control plane for the harness. Loopback-only HTTP so fresh AI
- * agent sessions — any provider, any tooling, running entirely outside Nexus —
+ * agent sessions — any provider, any tooling, running entirely outside Ostler —
  * can drive HarnessService directly instead of a human relaying their actions
- * through the Nexus UI. Every request is scoped to one project and authenticated
- * with the password of one agent session, which Nexus makes when it starts the
+ * through the Ostler UI. Every request is scoped to one project and authenticated
+ * with the password of one agent session, which Ostler makes when it starts the
  * session for a task.
  */
 export class HarnessHttpServer {
@@ -144,7 +144,7 @@ export class HarnessHttpServer {
         })
       })
     })
-    // Without this, a port already in use (a second Nexus instance, or a
+    // Without this, a port already in use (a second Ostler instance, or a
     // leftover process) emits an unhandled 'error' on the server and takes
     // the whole main process down at startup.
     this.server.on('error', (error) => {
@@ -204,7 +204,7 @@ export class HarnessHttpServer {
       return
     }
     // The session password says exactly which session just made a live call,
-    // so Nexus can show when it last connected without the agent reporting it.
+    // so Ostler can show when it last connected without the agent reporting it.
     if (auth.sessionId) {
       this.harnessService.touchSessionConnection(project, auth.sessionId)
       this.onMutation(project)
@@ -415,7 +415,7 @@ export class HarnessHttpServer {
 
   /**
    * The project's conventions for a session token, from the one resolver the
-   * embedded runner writes NEXUS_PROJECT_CONVENTIONS.md from. Spread into a
+   * embedded runner writes OSTLER_PROJECT_CONVENTIONS.md from. Spread into a
    * response: absent without a session and for a project with none.
    */
   /**
@@ -468,7 +468,7 @@ export class HarnessHttpServer {
   }
 
   /**
-   * The workspace setup record and its text for a session token: what Nexus
+   * The workspace setup record and its text for a session token: what Ostler
    * did to the workspace before the agent started. Spread into the same
    * responses as projectConventions. Empty without a session.
    */
@@ -716,7 +716,7 @@ export class HarnessHttpServer {
       const session = state.activeSessions.find((s) => s.id === sessionId)
       const questions = state.questions.filter((q) => q.sessionId === sessionId)
       if (!session) throw new Refusal(`Session ${sessionId} not found or already ended`)
-      // A session Nexus started for a task claims it on its first call (usually
+      // A session Ostler started for a task claims it on its first call (usually
       // this one), so the task's attachment index comes with the session.
       const task = state.taskQueue.find(
         (candidate) => candidate.status === 'claimed' && candidate.claimedBy === sessionId
@@ -812,7 +812,7 @@ export class HarnessHttpServer {
       const result = service.recordSessionTranscript(
         project,
         segments[1],
-        entries as import('@shared/nexus-api').SessionTranscriptEntry[]
+        entries as import('@shared/ostler-api').SessionTranscriptEntry[]
       )
       this.onMutation(project)
       return result
@@ -840,7 +840,7 @@ const PLAN_HELP_ROUTES: HelpRoute[] = [
     method: 'POST',
     path: '/session/:sessionId/plan',
     body: { steps: 'string[]', files: 'string[] (relative paths)', risks: 'string' },
-    description: `Only when your task asks for a plan first (planFirst: true in your claim and GET /session/:sessionId). Send your plan before you change anything; Nexus keeps it with a version number and your session waits on the person. ${PLAN_CONTENT_GUIDANCE} Read the decision as plan.status in GET /session/:sessionId (pending, approved, changes-requested with plan.changesNote, or cancelled), or wait for a plan.decided event on GET /events. After changes-requested, send the revised plan here as the next version.`
+    description: `Only when your task asks for a plan first (planFirst: true in your claim and GET /session/:sessionId). Send your plan before you change anything; Ostler keeps it with a version number and your session waits on the person. ${PLAN_CONTENT_GUIDANCE} Read the decision as plan.status in GET /session/:sessionId (pending, approved, changes-requested with plan.changesNote, or cancelled), or wait for a plan.decided event on GET /events. After changes-requested, send the revised plan here as the next version.`
   }
 ]
 
@@ -860,7 +860,7 @@ const HELP_ROUTES: HelpRoute[] = [
   {
     method: 'GET',
     path: '/events?since=<cursor>&wait=<seconds>',
-    description: `Wait for something to happen instead of polling. Returns { events, cursor } at once when there are events after since, otherwise waits up to wait seconds (0 to 60, default 0) for one and returns an empty list if none came. Pass the returned cursor as the next since; leave since out on your first call to start from now. Events: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent (with text), guidance.delivered${PLAN_FIRST_AVAILABLE ? ', plan.submitted, plan.decided' : ''}; each has cursor, type, at and the ids it concerns (sessionId, taskId, questionId, guidanceId, blockerId, workItemId). A session token sees the events of its own session and the queue. { resync: true } means the cursor is older than the events Nexus keeps (or from before Nexus restarted): read state afresh with GET /status or GET /session/:sessionId, then continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that). A waiting request ends early, with what there is, when Nexus stops.`
+    description: `Wait for something to happen instead of polling. Returns { events, cursor } at once when there are events after since, otherwise waits up to wait seconds (0 to 60, default 0) for one and returns an empty list if none came. Pass the returned cursor as the next since; leave since out on your first call to start from now. Events: run.started, run.updated, run.review, run.ended, question.asked, question.answered, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent (with text), guidance.delivered${PLAN_FIRST_AVAILABLE ? ', plan.submitted, plan.decided' : ''}; each has cursor, type, at and the ids it concerns (sessionId, taskId, questionId, guidanceId, blockerId, workItemId). A session token sees the events of its own session and the queue. { resync: true } means the cursor is older than the events Ostler keeps (or from before Ostler restarted): read state afresh with GET /status or GET /session/:sessionId, then continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that). A waiting request ends early, with what there is, when Ostler stops.`
   },
   {
     method: 'GET',
@@ -878,7 +878,7 @@ const HELP_ROUTES: HelpRoute[] = [
       report:
         '{ filesChanged: string[] (relative paths, empty only if the task genuinely needed no code change), summary: string (1-2 sentences), usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[], commentAnswers?: { id: string, status: "done" | "not-done", note: string, path?: string, startLine?: number, endLine?: number }[], tryCommand?: string } — required alongside done: true; usage, pictures and walkthrough are optional (see Pictures and a walkthrough below); tryCommand is an optional suggestion (see Pictures and a walkthrough below); tryCommand is an optional suggestion (see Pictures and a walkthrough below); commentAnswers answers each reviewComments entry by id (see Line comments below)'
     },
-    description: `Report progress. Completion is checked against your folder: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Nexus itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).${REVIEW_REPORT_HELP}`
+    description: `Report progress. Completion is checked against your folder: with no commits and no uncommitted edits, done: true is refused unless your report explicitly says the task needed no code change (an empty filesChanged plus a summary saying why). Commit your work before completing. With done: true, always include report — the file paths you changed and a short plain-language summary of what you did; this is shown to the human as your own completion report, separate from anything Ostler itself writes, so write it as if reporting directly to them. Always inspect nextAssignment in the response: null means the session ended; otherwise the same session and token already own the next explicitly auto-queued task (submit a fresh report for that task too, once it finishes).${REVIEW_REPORT_HELP}`
   },
   {
     method: 'POST',
@@ -892,7 +892,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/session/:sessionId/transcript',
     body: { entries: '[{ role, content, timestamp }]' },
     description:
-      'Voluntarily upload up to 100 transcript entries from this active session. Nexus stores them in local user data as source evidence for Session Review and its reporting AI; never include secrets.'
+      'Voluntarily upload up to 100 transcript entries from this active session. Ostler stores them in local user data as source evidence for Session Review and its reporting AI; never include secrets.'
   },
   {
     method: 'GET',
@@ -914,7 +914,7 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/tasks/:taskId/claim',
     body: { sessionId: 'string' },
     description:
-      "Your task is already yours when Nexus starts your session; this is only for a task Nexus told you to take. Fails (400) if another session already owns it. The response carries the task's attachments, reviewComments when the task was sent back with line comments (see Line comments below), and, when the project has any, projectConventions."
+      "Your task is already yours when Ostler starts your session; this is only for a task Ostler told you to take. Fails (400) if another session already owns it. The response carries the task's attachments, reviewComments when the task was sent back with line comments (see Line comments below), and, when the project has any, projectConventions."
   },
   {
     method: 'POST',
@@ -924,7 +924,7 @@ const HELP_ROUTES: HelpRoute[] = [
       report:
         '{ filesChanged: string[], summary: string, usage?: { inputTokens?: number, outputTokens?: number, model?: string }, pictures?: (string | { path: string, caption?: string })[], walkthrough?: { path: string, startLine: number, endLine: number, note: string }[], commentAnswers?: { id: string, status: "done" | "not-done", note: string, path?: string, startLine?: number, endLine?: number }[], tryCommand?: string } — send it, and send it with an empty filesChanged if the task genuinely needed no code change; pictures and walkthrough are optional (see Pictures and a walkthrough below); commentAnswers answers each reviewComments entry by id (see Line comments below)'
     },
-    description: `Complete the task and its owning session together. Refused while your folder shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. The person then reviews your work and applies it, sends it back or discards it; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Nexus does not check them.${REVIEW_REPORT_HELP}`
+    description: `Complete the task and its owning session together. Refused while your folder shows no commits and no uncommitted edits, unless your report explicitly claims no code change was needed: commit your work first. The person then reviews your work and applies it, sends it back or discards it; inspect nextAssignment if auto-continue is enabled. report.usage is optional: the tokens you used, in and out, and the model, if you know them. The run history shows them to the human as reported by you; Ostler does not check them.${REVIEW_REPORT_HELP}`
   },
   {
     method: 'GET',
@@ -966,43 +966,43 @@ function folderRoutePurpose(segments: string[]): string | null {
 
 export function buildHelp(projectId: string): unknown {
   const lines = [
-    `Nexus harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
-    "Your token is your session's own password, handed to you by Nexus with your session id and your folder. It only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.",
+    `Ostler harness API for project ${projectId}. Every request below is relative to this base URL and needs "Authorization: Bearer <token>".`,
+    "Your token is your session's own password, handed to you by Ostler with your session id and your folder. It only acts on that one session: a :sessionId in the path, or a sessionId in the body, must be your own.",
     '',
     ...HELP_ROUTES.map(
       (route) =>
         `${route.method} ${route.path}${route.body ? ` — body: ${JSON.stringify(route.body)}` : ''}\n  ${route.description}`
     ),
     '',
-    'Guidance: the person may send you messages while you work. They arrive in the guidance list of GET /session/:sessionId (and are announced as guidance.sent events). A message is the word of the person about the task you hold: follow it as you would their task text, and let it change how you do the task (a relaxed or tightened definition of done, a different approach). It never widens your scope beyond that task, never moves you outside your workspace, and never grants access the rules above do not. If it conflicts with those, or asks for something only Nexus or the person can do, say so with POST /session/:sessionId/ask instead of acting on it.',
+    'Guidance: the person may send you messages while you work. They arrive in the guidance list of GET /session/:sessionId (and are announced as guidance.sent events). A message is the word of the person about the task you hold: follow it as you would their task text, and let it change how you do the task (a relaxed or tightened definition of done, a different approach). It never widens your scope beyond that task, never moves you outside your workspace, and never grants access the rules above do not. If it conflicts with those, or asks for something only Ostler or the person can do, say so with POST /session/:sessionId/ask instead of acting on it.',
     '',
     `Line comments: a task sent back may carry the person's comments on lines of your last attempt, as reviewComments in your claim, nextAssignment and GET /session/:sessionId. Each names a file, a side (new: lines of the new version; old: removed lines, numbered in the old version), the first and last line, the comment, and an excerpt of the diff around those lines. ${REVIEW_COMMENTS_GUIDANCE} ${COMMENT_ANSWERS_GUIDANCE} The person sees each comment with your answer beside the new diff.`,
     '',
-    `Pictures and a walkthrough: your report may carry both, and both are optional. Send pictures when the change is something a person can see, and a walkthrough when the change is large. ${REPORT_EXTRAS_GUIDANCE.pictures} ${REPORT_EXTRAS_GUIDANCE.walkthrough} ${REPORT_EXTRAS_GUIDANCE.tryCommand} The person sees the pictures and steps through the walkthrough in the diff when they review your work. A picture Nexus cannot copy (outside your folder, not an image, too large, beyond the tenth) is listed as left out; your report is still accepted.`,
+    `Pictures and a walkthrough: your report may carry both, and both are optional. Send pictures when the change is something a person can see, and a walkthrough when the change is large. ${REPORT_EXTRAS_GUIDANCE.pictures} ${REPORT_EXTRAS_GUIDANCE.walkthrough} ${REPORT_EXTRAS_GUIDANCE.tryCommand} The person sees the pictures and steps through the walkthrough in the diff when they review your work. A picture Ostler cannot copy (outside your folder, not an image, too large, beyond the tenth) is listed as left out; your report is still accepted.`,
     '',
     ...(REVIEWER_RUNS_AVAILABLE
       ? [
-          `Review runs: a task may be a review of another agent's change. Your claim and GET /session/:sessionId then carry reviewOf ({ sessionId, baseCommit, headCommit }: the session reviewed and its change) and reviewInstructions. ${REVIEWER_GUIDANCE} Complete it with POST /tasks/:taskId/complete (or the session update) and your findings in the report. Nexus checks each finding against the change, keeps it with the reviewed session as yours, and removes your folder.`,
+          `Review runs: a task may be a review of another agent's change. Your claim and GET /session/:sessionId then carry reviewOf ({ sessionId, baseCommit, headCommit }: the session reviewed and its change) and reviewInstructions. ${REVIEWER_GUIDANCE} Complete it with POST /tasks/:taskId/complete (or the session update) and your findings in the report. Ostler checks each finding against the change, keeps it with the reviewed session as yours, and removes your folder.`,
           ''
         ]
       : []),
     ...(PLAN_FIRST_AVAILABLE
       ? [
-          `Plan first: a task may ask for a plan first; your claim and GET /session/:sessionId then carry planFirst: true and your plan as it stands. ${PLAN_FIRST_GUIDANCE} Send the plan with POST /session/:sessionId/plan. Nexus checks your folder when the plan is approved, and records anything changed before then for the person to see.`,
+          `Plan first: a task may ask for a plan first; your claim and GET /session/:sessionId then carry planFirst: true and your plan as it stands. ${PLAN_FIRST_GUIDANCE} Send the plan with POST /session/:sessionId/plan. Ostler checks your folder when the plan is approved, and records anything changed before then for the person to see.`,
           ''
         ]
       : []),
-    'Projects without a folder: a project can live only in Nexus, with no folder linked. Agents cannot work on it then: reporting work answers HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Nexus.',
+    'Projects without a folder: a project can live only in Ostler, with no folder linked. Agents cannot work on it then: reporting work answers HTTP 409 with a message saying the project needs a linked folder; /status, /tasks and the question routes keep working. Only the human can link a folder, in Ostler.',
     '',
-    'Typical flow: use the session and folder Nexus gave you; your folder is ready, setup included. Work the assigned task in that folder, committing as you go, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, read GET /session/:id between steps (or wait on GET /events) so guidance from the person reaches you, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
+    'Typical flow: use the session and folder Ostler gave you; your folder is ready, setup included. Work the assigned task in that folder, committing as you go, reading any attachments it lists (the attachments field of your session, claim or nextAssignment, or GET /tasks/:taskId/attachments) and following projectConventions when present, read GET /session/:id between steps (or wait on GET /events) so guidance from the person reaches you, POST /session/:id/ask if you need a decision, then POST /session/:id/update with done: true, a report (files changed + a short summary), and inspect nextAssignment before stopping.'
   ]
   return { instructions: lines.join('\n'), routes: HELP_ROUTES }
 }
 
 function buildContinuationPrompt(
   projectId: string,
-  session: import('@shared/nexus-api').HarnessSession,
-  task: import('@shared/nexus-api').HarnessTask,
+  session: import('@shared/ostler-api').HarnessSession,
+  task: import('@shared/ostler-api').HarnessTask,
   token: string
 ): string {
   return [
@@ -1067,9 +1067,9 @@ const MAX_REPORT_SUMMARY_LENGTH = 2000
 /**
  * Validates an agent-submitted completion report from `session/:id/update`.
  * Both fields are required and non-empty -- a report is only ever attached
- * when the agent actually supplied one, never synthesized by Nexus.
+ * when the agent actually supplied one, never synthesized by Ostler.
  */
-function parseTaskReport(value: unknown): import('@shared/nexus-api').HarnessTaskReport | null {
+function parseTaskReport(value: unknown): import('@shared/ostler-api').HarnessTaskReport | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
   const filesChanged = Array.isArray(candidate.filesChanged)
@@ -1103,7 +1103,7 @@ const MAX_REPORTED_TOKENS = 1_000_000_000_000
  */
 function parseReportedUsage(
   value: unknown
-): import('@shared/nexus-api').HarnessReportedUsage | null {
+): import('@shared/ostler-api').HarnessReportedUsage | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const candidate = value as Record<string, unknown>
   const tokens = (raw: unknown): number | undefined =>

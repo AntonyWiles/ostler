@@ -6,7 +6,7 @@ import type {
   TimeEntryQuery,
   TimelineSlidesExportOptions,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { buildCalendarFile } from '@shared/export/calendar-ics'
 import {
   buildTimelinePptx,

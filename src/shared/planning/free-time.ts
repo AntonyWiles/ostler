@@ -1,5 +1,5 @@
-import type { CalendarOccurrence } from '../nexus-api/calendar-types'
-import type { TimeBlock } from '../nexus-api/time-block-types'
+import type { CalendarOccurrence } from '../ostler-api/calendar-types'
+import type { TimeBlock } from '../ostler-api/time-block-types'
 import { compareIsoDates, shiftIsoDate } from '../dates'
 import { BLOCK_STEP_MINUTES, MINUTES_PER_DAY, defaultBlockLength } from './time-blocks'
 import { dayOffOn, isWorkingDay, type DayOffSpan } from './working-days'

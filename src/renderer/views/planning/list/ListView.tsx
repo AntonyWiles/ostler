@@ -3,7 +3,7 @@ import type {
   CreatePlanningWorkItemInput,
   PlanningWorkItem,
   PlanningWorkItemPlacement
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { stepPlacement } from '@shared/planning/board'
 import {
   fieldIdOf,
@@ -22,7 +22,7 @@ import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { useHiddenTasks } from '../../../hooks/useHiddenTasks'
 import type { TaskFilter } from '@shared/task-filter'
 import { usePeople } from '../../../context/PeopleContext'
-import { useProjectEstimateUnit, useProjectTaskPrefix } from '../../../context/NexusContext'
+import { useProjectEstimateUnit, useProjectTaskPrefix } from '../../../context/OstlerContext'
 import {
   Button,
   Checkbox,
@@ -71,7 +71,7 @@ import {
   type ListColumnKey,
   type ListViewSettings
 } from './list-settings'
-import type { PlanningFieldDefinition } from '@shared/nexus-api'
+import type { PlanningFieldDefinition } from '@shared/ostler-api'
 import '../TaskToolbar.css'
 import './ListView.css'
 import { t } from '@shared/i18n'

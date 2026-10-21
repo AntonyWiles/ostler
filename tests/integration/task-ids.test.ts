@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import { ConfigStore } from '../../electron/config-store'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -18,7 +18,7 @@ describe('automation-http-server.ts task IDs (N9.8a)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-task-ids-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-task-ids-'))
     store = new ConfigStore(path.join(root, 'config.json'))
     store.registerProject({ name: 'Shop', folder: null, id: 'shop' })
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })

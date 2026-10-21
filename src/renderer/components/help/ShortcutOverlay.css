@@ -1,19 +1,19 @@
-.nexus-shortcut-overlay__group {
+.ostler-shortcut-overlay__group {
   margin-top: var(--space-400);
 }
 
-.nexus-shortcut-overlay__group h3 {
+.ostler-shortcut-overlay__group h3 {
   margin: 0 0 var(--space-200);
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
   color: var(--color-text-secondary);
 }
 
-.nexus-shortcut-overlay__group dl {
+.ostler-shortcut-overlay__group dl {
   margin: 0;
 }
 
-.nexus-shortcut-overlay__row {
+.ostler-shortcut-overlay__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -22,27 +22,27 @@
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.nexus-shortcut-overlay__row dt {
+.ostler-shortcut-overlay__row dt {
   color: var(--color-text);
 }
 
-.nexus-shortcut-overlay__row dd {
+.ostler-shortcut-overlay__row dd {
   margin: 0;
   flex-shrink: 0;
 }
 
-.nexus-shortcut-overlay__empty {
+.ostler-shortcut-overlay__empty {
   margin-top: var(--space-400);
   color: var(--color-text-secondary);
 }
 
-.nexus-shortcut-keys {
+.ostler-shortcut-keys {
   display: inline-flex;
   align-items: center;
   gap: var(--space-100);
 }
 
-.nexus-shortcut-keys__word {
+.ostler-shortcut-keys__word {
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
 }

@@ -1,4 +1,4 @@
-import type { TaskTemplate } from '@shared/nexus-api'
+import type { TaskTemplate } from '@shared/ostler-api'
 import { Select } from '../ui'
 import { t } from '@shared/i18n'
 

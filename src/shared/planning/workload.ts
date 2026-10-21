@@ -1,5 +1,5 @@
-import type { EstimateUnit, PlanningWorkItemStatus, TimeEntry } from '../nexus-api'
-import { DEFAULT_WORKING_DAYS } from '../nexus-api'
+import type { EstimateUnit, PlanningWorkItemStatus, TimeEntry } from '../ostler-api'
+import { DEFAULT_WORKING_DAYS } from '../ostler-api'
 import { compareIsoDates, isoWeekday, shiftIsoDate } from '../dates'
 import { entryDay, entrySeconds } from '../time/timesheet'
 import {

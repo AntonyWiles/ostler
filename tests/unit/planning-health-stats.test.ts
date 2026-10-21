@@ -7,7 +7,7 @@ import {
 } from '../../src/shared/planning/health'
 import { formatDays, overviewStats, throughputWeekStart } from '../../src/shared/planning/stats'
 import { aggregateMetrics } from '../../electron/services/planning-metrics'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 
 const item = (overrides: Partial<PlanningWorkItem>): PlanningWorkItem => ({
   id: 'w1',

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import { ProgressService, trackedTime } from '../../electron/services/progress-service'
-import type { ProgressWeek, WatchedProject, YearInReview } from '../../src/shared/nexus-api'
+import type { ProgressWeek, WatchedProject, YearInReview } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -42,7 +42,7 @@ describe('progress routes (N3.6)', () => {
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-progress-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-progress-http-'))
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
     service = new ProgressService({
       db: planning.database,

@@ -1,12 +1,12 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import type {
-  NexusConfig,
+  OstlerConfig,
   PlanningReminder,
   PlanningReminderOptions,
   PlanningWorkItem,
   ReminderKind
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   dueReminderInstants,
   isKeepRemindingMinutes,
@@ -29,8 +29,11 @@ interface ReminderRow {
   stopped_at: number | null
 }
 
-export type ReminderSettings = Pick<NexusConfig['notifications'], 'dueReminders' | 'reminderTime'> &
-  Partial<Pick<NexusConfig['notifications'], 'keepRemindingMinutes'>>
+export type ReminderSettings = Pick<
+  OstlerConfig['notifications'],
+  'dueReminders' | 'reminderTime'
+> &
+  Partial<Pick<OstlerConfig['notifications'], 'keepRemindingMinutes'>>
 
 /** The longest a custom reminder may be set ahead: ten years. */
 const MAX_AHEAD_MS = 10 * 366 * 24 * 60 * 60 * 1000

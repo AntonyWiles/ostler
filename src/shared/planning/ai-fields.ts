@@ -4,15 +4,15 @@ import type {
   PlanningFieldType,
   PlanningFieldValue,
   PlanningWorkItem
-} from '../nexus-api'
-import { MAX_AI_FIELD_ANSWER_LENGTH, MAX_AI_INSTRUCTION_LENGTH } from '../nexus-api'
+} from '../ostler-api'
+import { MAX_AI_FIELD_ANSWER_LENGTH, MAX_AI_INSTRUCTION_LENGTH } from '../ostler-api'
 import { Refusal } from '../refusal'
 import { t } from '../i18n'
 
 /**
  * AI fields (N8.4, N58 choice A): the one rule for which fields can have an
  * instruction, what one request about a task sends, how an answer becomes a
- * value, and when a value Nexus AI filled may be out of date. Nexus AI fills
+ * value, and when a value Ostler AI filled may be out of date. Ostler AI fills
  * only when the person asks; it suggests, and the person's Fill with AI saves.
  */
 
@@ -63,12 +63,12 @@ export function aiFieldSourceHash(item: TaskText): string {
   return hash.toString(16).padStart(8, '0')
 }
 
-/** Whether a value is Nexus AI's. */
+/** Whether a value is Ostler AI's. */
 export function isAiFilled(fill: PlanningFieldFill | undefined): boolean {
-  return fill?.filledBy === 'nexus-ai'
+  return fill?.filledBy === 'ostler-ai'
 }
 
-/** Whether Nexus AI's value was filled from text the task no longer has. */
+/** Whether Ostler AI's value was filled from text the task no longer has. */
 export function isAiFillOutOfDate(fill: PlanningFieldFill | undefined, item: TaskText): boolean {
   return isAiFilled(fill) && fill!.sourceHash !== aiFieldSourceHash(item)
 }

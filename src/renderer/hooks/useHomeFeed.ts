@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Result } from '@shared/nexus-api'
+import type { Result } from '@shared/ostler-api'
 
 /**
  * Reads something Home or the Inbox shows, and reads it again whenever main
@@ -22,7 +22,7 @@ export function useHomeFeed<T>(load: () => Promise<Result<T>>, deps: unknown[] =
 
   useEffect(() => {
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
   }, [reload, ...deps])

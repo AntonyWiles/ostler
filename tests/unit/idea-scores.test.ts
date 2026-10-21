@@ -4,7 +4,7 @@ import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 import {
   compareBestFirst,
@@ -24,7 +24,7 @@ import {
 import { allTaskCsvColumns, tasksToCsv } from '../../src/shared/export/task-csv'
 import { analyzeCsv, decodeCsv } from '../../src/shared/import/csv-import'
 import { planBatchRows, type PlanRow } from '../../src/shared/plan-grid'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 
 const human = { kind: 'human' as const }
 
@@ -33,8 +33,8 @@ describe('the idea-scores migration (N1.1b)', () => {
   let dbPath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-idea-scores-migration-'))
-    dbPath = path.join(tempDir, 'nexus.db')
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-idea-scores-migration-'))
+    dbPath = path.join(tempDir, 'ostler.db')
   })
 
   afterEach(() => {
@@ -42,7 +42,7 @@ describe('the idea-scores migration (N1.1b)', () => {
   })
 
   const migrate = (upTo?: number) =>
-    migrateNexusDatabase(
+    migrateOstlerDatabase(
       dbPath,
       { backupDir: path.join(tempDir, 'backups'), appVersion: '9.9.9' },
       upTo === undefined ? undefined : MIGRATIONS.filter((migration) => migration.version <= upTo)
@@ -114,7 +114,7 @@ describe('scores on tasks (N1.1b)', () => {
   let planning: PlanningService
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-idea-scores-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-idea-scores-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
   })
 

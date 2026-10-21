@@ -8,8 +8,8 @@ import type {
   Result,
   RoundComparison,
   WatchedProject
-} from '../../src/shared/nexus-api'
-import { IPC_CHANNELS } from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
+import { IPC_CHANNELS } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -55,7 +55,7 @@ describe('GET /milestones/:milestoneId/rounds (N5.7b)', () => {
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-round-compare-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-round-compare-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])

@@ -15,7 +15,7 @@ import type {
   ProjectAutoDispatchConfig,
   SessionPlanView,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -40,7 +40,7 @@ describe('plans over the automation API', { timeout: 30_000 }, () => {
   let settings: ProjectAutoDispatchConfig
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-approve-plan-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-approve-plan-http-'))
     const projectPath = path.join(root, 'project')
     await initProjectRepository(projectPath)
     settings = {

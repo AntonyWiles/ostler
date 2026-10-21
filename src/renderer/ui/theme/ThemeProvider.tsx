@@ -1,4 +1,4 @@
-import { MONACO_THEME_NAME, type NexusMonacoTheme } from '../../lib/monaco-theme-data'
+import { MONACO_THEME_NAME, type OstlerMonacoTheme } from '../../lib/monaco-theme-data'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import {
   normalizeAppearance,
@@ -7,7 +7,7 @@ import {
   type DensitySetting,
   type ResolvedTheme,
   type ThemeSetting
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { accentTokens } from './accent'
 import { applyAppearance, systemPrefersDark } from './apply-appearance'
 
@@ -40,7 +40,7 @@ function settingsOf(value: unknown): AppearanceSettings {
  * and Windows' accent colour, and keeps the `<html>` attributes in step.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const initial = window.nexusAPI?.initialAppearance ?? null
+  const initial = window.ostlerAPI?.initialAppearance ?? null
   const [settings, setSettings] = useState<AppearanceSettings>(() => settingsOf(initial))
   const [systemDark, setSystemDark] = useState(systemPrefersDark)
   const [windowsAccent, setWindowsAccent] = useState<string | null>(
@@ -51,7 +51,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // where the window was opened without one).
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI
+    void window.ostlerAPI
       ?.getConfig()
       .then((result) => {
         if (!cancelled && result.ok) setSettings(settingsOf(result.value.ui))
@@ -71,7 +71,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => query.removeEventListener('change', onChange)
   }, [])
 
-  useEffect(() => window.nexusAPI?.onWindowsAccentChanged?.(setWindowsAccent), [])
+  useEffect(() => window.ostlerAPI?.onWindowsAccentChanged?.(setWindowsAccent), [])
 
   const resolvedTheme = resolveTheme(settings.theme, systemDark)
   const accent = useMemo(
@@ -88,7 +88,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const previous = settings
       setSettings({ ...previous, ...update })
       try {
-        const result = await window.nexusAPI.updateConfig({ ui: update })
+        const result = await window.ostlerAPI.updateConfig({ ui: update })
         if (result.ok) return true
       } catch {
         // Falls through to the revert below.
@@ -119,7 +119,7 @@ export function useAppearance(): Appearance {
   return {
     theme: resolvedTheme,
     density: root.dataset.density === 'compact' ? 'compact' : 'comfortable',
-    accent: 'nexus',
+    accent: 'ostler',
     resolvedTheme,
     windowsAccent: null,
     setAppearance: async () => false
@@ -130,6 +130,6 @@ export function useAppearance(): Appearance {
  * The Monaco theme for the current appearance: generated from the tokens
  * (lib/monaco-themes.ts), defined in each editor's `beforeMount`.
  */
-export function useMonacoTheme(): NexusMonacoTheme {
+export function useMonacoTheme(): OstlerMonacoTheme {
   return MONACO_THEME_NAME[useAppearance().resolvedTheme === 'dark' ? 'dark' : 'light']
 }

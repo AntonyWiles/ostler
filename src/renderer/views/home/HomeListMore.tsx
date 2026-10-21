@@ -33,7 +33,7 @@ export function HomeListMore({
 }) {
   if (total <= HOME_LIST_LIMIT) return null
   return (
-    <Button size="sm" variant="ghost" className="nexus-home-more" onClick={onToggle}>
+    <Button size="sm" variant="ghost" className="ostler-home-more" onClick={onToggle}>
       {expanded
         ? t('views:homeView.showFewer')
         : t('views:homeView.showMore', { count: total - HOME_LIST_LIMIT })}

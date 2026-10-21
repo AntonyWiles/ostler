@@ -1,4 +1,4 @@
-import { useNexus } from '../../../context/NexusContext'
+import { useOstler } from '../../../context/OstlerContext'
 import { useAreaActions } from '../../../components/areas/useAreaActions'
 import { Button, IconButton } from '../../../ui'
 import { ArrowDown, ArrowUp } from '../../../ui/icons'
@@ -10,7 +10,7 @@ import { t } from '@shared/i18n'
  * (with undo), the same actions as the sidebar's menus.
  */
 export function AreasGroup({ projects }: { projects: readonly { areaId?: string | null }[] }) {
-  const { areas = [] } = useNexus()
+  const { areas = [] } = useOstler()
   const actions = useAreaActions(areas)
   return (
     <SettingsGroup
@@ -19,20 +19,20 @@ export function AreasGroup({ projects }: { projects: readonly { areaId?: string 
       actions={<Button onClick={actions.newArea}>{t('projects:areas.newArea')}</Button>}
     >
       {areas.length === 0 ? (
-        <p className="nexus-settings-project-folder">{t('projects:areas.none')}</p>
+        <p className="ostler-settings-project-folder">{t('projects:areas.none')}</p>
       ) : (
-        <ul className="nexus-settings-project-list" aria-label={t('projects:areas.areas')}>
+        <ul className="ostler-settings-project-list" aria-label={t('projects:areas.areas')}>
           {areas.map((area, index) => (
-            <li key={area.id} className="nexus-settings-project">
-              <div className="nexus-settings-project-text">
-                <span className="nexus-settings-project-name">{area.name}</span>
-                <span className="nexus-settings-project-folder">
+            <li key={area.id} className="ostler-settings-project">
+              <div className="ostler-settings-project-text">
+                <span className="ostler-settings-project-name">{area.name}</span>
+                <span className="ostler-settings-project-folder">
                   {t('projects:areas.projectCount', {
                     count: projects.filter((project) => project.areaId === area.id).length
                   })}
                 </span>
               </div>
-              <div className="nexus-settings-project-actions">
+              <div className="ostler-settings-project-actions">
                 <IconButton
                   size="sm"
                   icon={ArrowUp}

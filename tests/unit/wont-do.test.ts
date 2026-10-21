@@ -7,7 +7,7 @@ import { closeAsWontDo, wontDoOptions } from '../../electron/services/planning-d
 import { buildProjectReport } from '../../electron/services/report-builder'
 import { createMigratedDatabase } from '../helpers/database'
 import { matchesFilter, parseTaskFilter, type FilterableTask } from '../../src/shared/task-filter'
-import type { HarnessProjectState, PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
+import type { HarnessProjectState, PlanningWorkItem, WatchedProject } from '@shared/ostler-api'
 
 const human = { kind: 'human' as const }
 const project = { id: 'p1', name: 'One' } as WatchedProject
@@ -36,7 +36,7 @@ describe('Won’t do (N1.2)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-wont-do-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-wont-do-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
   })
 

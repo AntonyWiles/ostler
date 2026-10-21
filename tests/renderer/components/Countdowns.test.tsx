@@ -5,18 +5,18 @@ import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CreatePinInput,
-  NexusAPI,
+  OstlerAPI,
   Person,
   PinView,
   RendererProject,
   SetPinCountdownInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { PinsProvider } from '@renderer/pins/PinsProvider'
 import { PinnedSection } from '@renderer/pins/PinnedSection'
 import { HomeCountdowns } from '@renderer/views/home/HomeCountdowns'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const P1 = 'p1'
 /** A fixed today, a Monday: no test reads the real date. */
@@ -40,9 +40,9 @@ const projects: RendererProject[] = [
   } as RendererProject
 ]
 
-vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/context/NexusContext')>()),
-  useNexus: () => ({ projects, areas: [], refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/context/OstlerContext')>()),
+  useOstler: () => ({ projects, areas: [], refreshProjects: async () => {} })
 }))
 
 function pinView(overrides: Partial<PinView>): PinView {
@@ -129,7 +129,7 @@ describe('Show as countdown (N5.2b)', () => {
 
   it('turns a pinned milestone into a countdown from its pin menu, and back', async () => {
     const api = countdownApi([pinView({})])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<PinnedSection projects={projects} collapsed={false} />)
     const region = await screen.findByRole('region', { name: 'Pinned' })
     fireEvent.contextMenu(within(region).getByRole('button', { name: 'Launch, Shop' }))
@@ -148,7 +148,7 @@ describe('Show as countdown (N5.2b)', () => {
 
   it('offers no countdown for an undated pin', async () => {
     const api = countdownApi([pinView({ date: null })])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<PinnedSection projects={projects} collapsed={false} />)
     const region = await screen.findByRole('region', { name: 'Pinned' })
     fireEvent.contextMenu(within(region).getByRole('button', { name: 'Launch, Shop' }))
@@ -163,7 +163,7 @@ describe('Show as countdown (N5.2b)', () => {
       pinView({ id: 'c', targetId: 'mc', title: 'Wedding', countdown: true }),
       pinView({ id: 'd', targetId: 'md', title: 'Launch' })
     ])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<PinnedSection projects={projects} collapsed={false} />)
     const region = await screen.findByRole('region', { name: 'Pinned' })
     await waitFor(() => expect(api.listCountdowns).toHaveBeenCalled())
@@ -193,7 +193,7 @@ describe("Home's countdown cards (N5.2b)", () => {
         countdown: true
       })
     ])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<HomeCountdowns today={TODAY} />)
     const region = await screen.findByRole('region', { name: 'Countdowns' })
     const cards = within(region).getAllByRole('listitem')
@@ -214,7 +214,7 @@ describe("Home's countdown cards (N5.2b)", () => {
 
   it("counts Me's own working days, as the tray and the automation API do", async () => {
     const api = countdownApi([pinView({ countdown: true })])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     const me: Person = {
       id: 'me',
       name: 'Ana',
@@ -239,7 +239,7 @@ describe("Home's countdown cards (N5.2b)", () => {
 
   it('says done and offers to turn off the countdown of a done item', async () => {
     const api = countdownApi([pinView({ countdown: true, done: true })])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<HomeCountdowns today={TODAY} />)
     const region = await screen.findByRole('region', { name: 'Countdowns' })
     expect(within(region).getByText('Launch: done')).toBeTruthy()
@@ -254,7 +254,7 @@ describe("Home's countdown cards (N5.2b)", () => {
 
   it('shows nothing without countdowns', async () => {
     const api = countdownApi([pinView({})])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<HomeCountdowns today={TODAY} />)
     await waitFor(() => expect(api.listCountdowns).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: 'Countdowns' })).toBeNull()

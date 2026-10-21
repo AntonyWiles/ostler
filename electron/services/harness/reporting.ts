@@ -8,7 +8,7 @@ import type {
   HarnessReportAlert,
   HarnessTask,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { HarnessContext } from './context'
 import { openReviewTask } from './reviews'
 import { reviewWait } from '@shared/reviewer-runs'

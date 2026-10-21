@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { needsTryWarning, outputSegments, type TryRun } from '@shared/try-it'
 import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, useConfirm } from '../../ui'
@@ -32,7 +32,7 @@ export function useTryItProject(projectId: string): {
   const [version, setVersion] = useState(0)
   useEffect(() => {
     let live = true
-    void window.nexusAPI.getProjects().then((result) => {
+    void window.ostlerAPI.getProjects().then((result) => {
       if (live && result.ok) setProject(result.value.find((item) => item.id === projectId))
     })
     return () => {
@@ -72,10 +72,10 @@ export function TryItPanel({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.getTryRun(projectId, sessionId).then((result) => {
+    void window.ostlerAPI.getTryRun(projectId, sessionId).then((result) => {
       if (live && result.ok) setRun((current) => current ?? result.value)
     })
-    const unsubscribe = window.nexusAPI.onTryRunChanged((next) => {
+    const unsubscribe = window.ostlerAPI.onTryRunChanged((next) => {
       if (next.projectId === projectId && next.sessionId === sessionId) setRun(next)
     })
     return () => {
@@ -122,7 +122,7 @@ export function TryItPanel({
       acknowledged = true
       setWarned(true)
     }
-    await act(() => window.nexusAPI.startTryRun(projectId, sessionId, acknowledged))
+    await act(() => window.ostlerAPI.startTryRun(projectId, sessionId, acknowledged))
   }
 
   const noCommand = !tryCommand
@@ -140,7 +140,7 @@ export function TryItPanel({
             size="sm"
             icon={Square}
             disabled={busy}
-            onClick={() => void act(() => window.nexusAPI.stopTryRun(projectId, sessionId))}
+            onClick={() => void act(() => window.ostlerAPI.stopTryRun(projectId, sessionId))}
           >
             {t('agents:tryIt.stop')}
           </Button>
@@ -196,7 +196,7 @@ export function TryItPanel({
                     href={segment.url}
                     onClick={(event) => {
                       event.preventDefault()
-                      void window.nexusAPI.openTryAddress(segment.url!)
+                      void window.ostlerAPI.openTryAddress(segment.url!)
                     }}
                   >
                     {segment.text}
@@ -225,7 +225,9 @@ export function TryItPanel({
               variant="secondary"
               size="sm"
               disabled={busy}
-              onClick={() => void act(() => window.nexusAPI.undoTryLeftFiles(projectId, sessionId))}
+              onClick={() =>
+                void act(() => window.ostlerAPI.undoTryLeftFiles(projectId, sessionId))
+              }
             >
               {t('agents:tryIt.undoChanges')}
             </Button>
@@ -233,7 +235,9 @@ export function TryItPanel({
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => void act(() => window.nexusAPI.keepTryLeftFiles(projectId, sessionId))}
+              onClick={() =>
+                void act(() => window.ostlerAPI.keepTryLeftFiles(projectId, sessionId))
+              }
             >
               {t('agents:tryIt.keepChanges')}
             </Button>

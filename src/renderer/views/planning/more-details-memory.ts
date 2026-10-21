@@ -4,7 +4,7 @@
  * convenience, not data: when storage is unavailable the section starts
  * closed.
  */
-const KEY = 'nexus.taskMoreDetailsOpen'
+const KEY = 'ostler.taskMoreDetailsOpen'
 
 export function readMoreDetailsOpen(): boolean {
   try {

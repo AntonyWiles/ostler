@@ -1,6 +1,6 @@
 /**
  * When subscribed calendar links are fetched (N3.3b, decision N27 A): once a
- * minute after Nexus starts (never during the cold start), then every hour
+ * minute after Ostler starts (never during the cold start), then every hour
  * while it runs. Adding a link and Refresh fetch on their own; nothing else
  * does. A hidden link is paused: no pass fetches it, and showing it again
  * fetches it at once (`OutsideCalendarService.update`), then hourly as before.

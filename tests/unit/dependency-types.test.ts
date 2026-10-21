@@ -3,7 +3,7 @@ import type {
   PlanningDependencyLink,
   PlanningDependencyType,
   PlanningWorkItem
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { unmetDependencyIds } from '../../src/shared/planning/dependencies'
 import { dependencyLinksOf } from '../../src/shared/planning/dependency-links'
 import { criticalPath, type CriticalPathTaskInput } from '../../src/shared/planning/critical-path'

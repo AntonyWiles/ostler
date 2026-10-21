@@ -34,7 +34,7 @@ export function useUpdateToast(): void {
           }
         : {
             label: t('navigation:useUpdateToast.restartNow'),
-            onClick: () => window.nexusAPI.restartToUpdate('now')
+            onClick: () => window.ostlerAPI.restartToUpdate('now')
           }
     })
   }, [state, toast, navigate])

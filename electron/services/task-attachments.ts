@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'fs'
 import * as path from 'path'
-import type { HarnessAttachmentGiven, LibraryItem, WorkItemAttachment } from '@shared/nexus-api'
+import type { HarnessAttachmentGiven, LibraryItem, WorkItemAttachment } from '@shared/ostler-api'
 
 /**
  * What a coding agent may be handed from the Library: its own task's
@@ -126,7 +126,7 @@ export function resolveTaskAttachments(
 }
 
 /**
- * One index entry's fields, in order, shared by NEXUS_TASK_ATTACHMENTS.md and
+ * One index entry's fields, in order, shared by OSTLER_TASK_ATTACHMENTS.md and
  * the harness index. Each caller adds where to read it: paths for an embedded
  * agent, URLs for an external one.
  */

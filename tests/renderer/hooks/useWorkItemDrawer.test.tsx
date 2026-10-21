@@ -3,8 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { TYPING_PAUSE_MS } from '@renderer/hooks/planning/drawer-saves'
-import type { PlanningWorkItem, Result, UpdatePlanningWorkItemInput } from '@shared/nexus-api'
-import { installNexusApi } from '../fixtures/nexus-api'
+import type { PlanningWorkItem, Result, UpdatePlanningWorkItemInput } from '@shared/ostler-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 type SaveAnswer = (
@@ -28,7 +28,7 @@ async function workspaceWith(saveAnswer?: SaveAnswer) {
   const updatePlanningWorkItem = vi.fn((id: string, patch: UpdatePlanningWorkItemInput) =>
     answer(id, patch, item)
   )
-  installNexusApi({
+  installOstlerApi({
     getPlanningGoals: async () => ({ ok: true, value: [] }),
     getPlanningMilestones: async () => ({ ok: true, value: [] }),
     getPlanningWorkItems: async () => ({ ok: true, value: [item] }),
@@ -195,7 +195,7 @@ describe('task drawer checklist renames (N2.2)', () => {
       ok: true as const,
       value: { ...item, id, acceptanceCriteria: [to] }
     }))
-    window.nexusAPI.renamePlanningChecklistItem = renamePlanningChecklistItem
+    window.ostlerAPI.renamePlanningChecklistItem = renamePlanningChecklistItem
     act(() => hook.result.current.setEditCriteria(['One more'], true))
     await waitFor(() => expect(renamePlanningChecklistItem).toHaveBeenCalledTimes(1), {
       timeout: TYPING_PAUSE_MS + 1000
@@ -223,7 +223,7 @@ describe('task drawer checklist renames (N2.2)', () => {
         ? { ok: false as const, error: 'The database is busy' }
         : { ok: true as const, value: { ...item, id, acceptanceCriteria: [to] } }
     )
-    window.nexusAPI.renamePlanningChecklistItem = renamePlanningChecklistItem
+    window.ostlerAPI.renamePlanningChecklistItem = renamePlanningChecklistItem
     act(() => hook.result.current.setEditCriteria(['One more'], true))
     await waitFor(() => expect(hook.result.current.saveFailures).toHaveLength(1), {
       timeout: TYPING_PAUSE_MS + 1000

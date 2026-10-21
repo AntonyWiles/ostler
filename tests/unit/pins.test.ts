@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { LibraryService } from '../../electron/services/library-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
-import { PIN_SIDEBAR_MAX } from '../../src/shared/nexus-api'
+import { PIN_SIDEBAR_MAX } from '../../src/shared/ostler-api'
 
 const P1 = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const P2 = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
@@ -22,7 +22,7 @@ describe('pins (N5.2a)', () => {
   let projects: string[]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-pins-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-pins-'))
     dbPath = await createMigratedDatabase(tempDir)
     projects = [P1, P2]
     planning = new PlanningService(dbPath, () => projects)
@@ -182,14 +182,14 @@ describe('the pins migration (N5.2a)', () => {
   let dbPath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-pins-migration-'))
-    dbPath = path.join(tempDir, 'nexus.db')
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-pins-migration-'))
+    dbPath = path.join(tempDir, 'ostler.db')
   })
 
   afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
   const migrate = (migrations = MIGRATIONS) =>
-    migrateNexusDatabase(
+    migrateOstlerDatabase(
       dbPath,
       { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' },
       migrations

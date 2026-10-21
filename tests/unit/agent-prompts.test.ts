@@ -74,7 +74,7 @@ describe('agent prompts', () => {
   describe('MCP client settings (D39)', () => {
     const project = { id: 'p1', name: 'House move: Spring' }
     const launch = {
-      command: 'C:\\Program Files\\Nexus\\Nexus.exe',
+      command: 'C:\\Program Files\\Ostler\\Ostler.exe',
       args: ['--mcp-stdio', '--project', 'p1']
     }
 
@@ -82,7 +82,7 @@ describe('agent prompts', () => {
       expect(buildMcpUrl(8935, 'p1')).toBe('http://127.0.0.1:8935/automation/p1/mcp')
       expect(JSON.parse(buildMcpHttpClientConfig(8935, project, 'secret-token'))).toEqual({
         mcpServers: {
-          'nexus-house-move-spring': {
+          'ostler-house-move-spring': {
             type: 'http',
             url: 'http://127.0.0.1:8935/automation/p1/mcp',
             headers: { Authorization: 'Bearer secret-token' }
@@ -95,24 +95,24 @@ describe('agent prompts', () => {
     it('gives the stdio form the command and no token', () => {
       const text = buildMcpStdioClientConfig(project, launch)
       expect(JSON.parse(text)).toEqual({
-        mcpServers: { 'nexus-house-move-spring': launch }
+        mcpServers: { 'ostler-house-move-spring': launch }
       })
       expect(text).not.toMatch(/token|Bearer/i)
       expect(
         JSON.parse(
-          buildMcpStdioClientConfig(project, { ...launch, env: { NEXUS_USER_DATA: 'D:\\n' } })
-        ).mcpServers['nexus-house-move-spring'].env
-      ).toEqual({ NEXUS_USER_DATA: 'D:\\n' })
+          buildMcpStdioClientConfig(project, { ...launch, env: { OSTLER_USER_DATA: 'D:\\n' } })
+        ).mcpServers['ostler-house-move-spring'].env
+      ).toEqual({ OSTLER_USER_DATA: 'D:\\n' })
     })
 
     it('names a server by its project, or its id when the name has no letters', () => {
-      expect(mcpServerName('Café plans', 'p1')).toBe('nexus-cafe-plans')
-      expect(mcpServerName('!!!', 'p1')).toBe('nexus-p1')
+      expect(mcpServerName('Café plans', 'p1')).toBe('ostler-cafe-plans')
+      expect(mcpServerName('!!!', 'p1')).toBe('ostler-p1')
     })
 
     it('quotes the parts of the command that need it', () => {
       expect(formatMcpStdioCommand(launch)).toBe(
-        '"C:\\Program Files\\Nexus\\Nexus.exe" --mcp-stdio --project p1'
+        '"C:\\Program Files\\Ostler\\Ostler.exe" --mcp-stdio --project p1'
       )
     })
   })

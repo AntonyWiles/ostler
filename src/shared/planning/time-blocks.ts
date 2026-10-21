@@ -1,4 +1,4 @@
-import type { EstimateUnit, WorkingHours } from '../nexus-api'
+import type { EstimateUnit, WorkingHours } from '../ostler-api'
 import { wallToUtc } from '../calendar/ics-time'
 import { parseIsoDate } from '../dates'
 

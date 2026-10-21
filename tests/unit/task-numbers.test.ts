@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ConfigStore, CONFIG_MIGRATIONS } from '../../electron/config-store'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteWorkItemForever } from '../../electron/services/planning-deletion'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 
 /**
@@ -22,7 +22,7 @@ let projectId: string
 const prefixOf = (id: string) => store.getProjects().find((p) => p.id === id)?.taskPrefix ?? null
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-task-numbers-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-numbers-'))
   const databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   projectId = store.registerProject({ name: 'Online shop', folder: null }).id
@@ -158,7 +158,7 @@ describe('config migration 33', () => {
 describe('database migration 42', () => {
   async function databaseAt41(): Promise<string> {
     const file = path.join(tempDir, 'old.db')
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       file,
       { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' },
       MIGRATIONS.filter((migration) => migration.version <= 41)
@@ -181,7 +181,7 @@ describe('database migration 42', () => {
     insert(before, 'middle', 'p1', 200)
     insert(before, 'other', 'p2', 50)
     before.close()
-    await migrateNexusDatabase(file, {
+    await migrateOstlerDatabase(file, {
       backupDir: path.join(tempDir, 'backups'),
       appVersion: 'test'
     })
@@ -214,7 +214,7 @@ describe('database migration 42', () => {
     })()
     before.close()
     const started = performance.now()
-    await migrateNexusDatabase(file, {
+    await migrateOstlerDatabase(file, {
       backupDir: path.join(tempDir, 'backups'),
       appVersion: 'test'
     })

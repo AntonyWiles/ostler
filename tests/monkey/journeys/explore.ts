@@ -13,7 +13,7 @@ import { StepError, type Session, type Target } from '../lib/session'
  */
 
 const AVOID =
-  /\b(quit|exit nexus|restore|restart (now|nexus|to update)|remove (this )?project|delete (this )?project|delete everything|delete all|uninstall|stop all ai|emergency|start an isolated agent workspace|open (a )?terminal|report a problem|check for updates|download)\b/i
+  /\b(quit|exit ostler|restore|restart (now|ostler|to update)|remove (this )?project|delete (this )?project|delete everything|delete all|uninstall|stop all ai|emergency|start an isolated agent workspace|open (a )?terminal|report a problem|check for updates|download)\b/i
 
 /** Typing a person might do, and some a person would not. */
 const WORDS = [

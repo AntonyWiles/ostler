@@ -1,12 +1,12 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { GoalCheckIn, GoalCheckInInput, WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { GoalCheckIn, GoalCheckInInput, WatchedProject } from '@shared/ostler-api'
 import type { PlanningService } from '../services/planning-service'
 import { handleIpc } from './handle-ipc'
 
 /**
  * Goals' check-ins (N5.6a): the desktop app records, removes and puts back
  * as Me through the one service the automation API uses. Each goal id is
- * checked there; its project must be one Nexus knows and has on.
+ * checked there; its project must be one Ostler knows and has on.
  */
 export function registerGoalCheckInHandlers({
   planningService,

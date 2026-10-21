@@ -4,8 +4,8 @@ import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/re
 import { describe, expect, it, vi } from 'vitest'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { ToastProvider } from '@renderer/ui'
-import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/nexus-api'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/ostler-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
 import { makeHarnessState, makeTask, makeWorkItem } from '../../fixtures/planning-records'
 
@@ -34,7 +34,7 @@ async function queuedWorkspace(taskStatus: 'pending' | 'claimed' = 'pending') {
     ok: true as const,
     value: { workItem: item, task: makeTask('h2') }
   }))
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     getPlanningWorkItems: async () => ({ ok: true, value: [item] }),
     getHarnessState: async () => ({

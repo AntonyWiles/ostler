@@ -3,10 +3,10 @@ import type { ReactNode } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import type { SavedView } from '@shared/nexus-api'
+import type { SavedView } from '@shared/ostler-api'
 import { useTaskView } from '@renderer/hooks/useTaskFilters'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { fakeSavedViews } from '../fixtures/saved-views'
 
 const named: SavedView = {
@@ -27,7 +27,7 @@ const named: SavedView = {
 
 function renderTaskView() {
   const saved = fakeSavedViews([named])
-  installNexusApi(saved.api)
+  installOstlerApi(saved.api)
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter>
       <ToastProvider>{children}</ToastProvider>

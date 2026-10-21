@@ -4,7 +4,7 @@ import type {
   HarnessReviewComment,
   HarnessReviewFinding,
   HarnessSession
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { countFindings, FINDING_SEVERITIES } from '@shared/reviewer-runs'
 import { Badge, Button, InlineAlert, Select, type BadgeTone } from '../../ui'
 import { whereText } from './LineComments'
@@ -18,7 +18,7 @@ import './LineComments.css'
  * Always labelled as the reviewer's, with the severity in words. A finding
  * reaches the agent only when the person makes it their own (Send back as
  * mine): a line finding becomes a line comment, a general finding a paragraph
- * of the Send back reason, both editable before sending. Nexus never sends
+ * of the Send back reason, both editable before sending. Ostler never sends
  * findings on.
  */
 
@@ -306,7 +306,7 @@ export function useDismissedFindings(projectId: string, session: HarnessSession)
   const toggle = async (findingId: string, on: boolean) => {
     const before = dismissed
     setDismissed(on ? [...before, findingId] : before.filter((id) => id !== findingId))
-    const result = await window.nexusAPI.dismissHarnessReviewFinding(
+    const result = await window.ostlerAPI.dismissHarnessReviewFinding(
       projectId,
       session.id,
       findingId,

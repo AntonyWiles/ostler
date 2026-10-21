@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import * as path from 'path'
-import type { BackupCopyStatus, BackupEntry } from '@shared/nexus-api'
+import type { BackupCopyStatus, BackupEntry } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
 import { backupsPastRetention, isBackupId, listBackupsIn, readManifest } from './backup-listing'
@@ -13,18 +13,18 @@ import { backupsPastRetention, isBackupId, listBackupsIn, readManifest } from '.
  * A copy is assembled under a hidden name and renamed when complete, as
  * `writeBackup` does, so a half-copied backup never looks whole. Each copy
  * holds a marker file, and retention and listing here only ever see folders
- * with it: Nexus never deletes anything in the second place it did not put
+ * with it: Ostler never deletes anything in the second place it did not put
  * there.
  */
 
-/** Marks a folder in the second place as a copy Nexus made. */
-export const COPY_MARKER_FILE = 'copied-by-nexus.json'
+/** Marks a folder in the second place as a copy Ostler made. */
+export const COPY_MARKER_FILE = 'copied-by-ostler.json'
 
 export function secondPlaceDirectory(folder: string): string {
   return path.join(folder, `${BRAND.name} backups`)
 }
 
-function isNexusCopy(folder: string): boolean {
+function isOstlerCopy(folder: string): boolean {
   return fs.existsSync(path.join(folder, COPY_MARKER_FILE))
 }
 
@@ -59,7 +59,7 @@ export function secondPlaceProblem(folder: string, dataDir: string): string | nu
   // write-protected drive or a read-only share keeps the attribute clear but
   // refuses writes, so a small file is written and removed too.
   if ((stat.mode & 0o200) === 0) return t('errors:backupSecondPlace.readOnly')
-  const probe = path.join(resolved, `.nexus-write-test-${process.pid}-${Date.now()}`)
+  const probe = path.join(resolved, `.ostler-write-test-${process.pid}-${Date.now()}`)
   try {
     fs.writeFileSync(probe, '')
   } catch {
@@ -116,7 +116,7 @@ export async function copyBackupToSecondPlace(
 ): Promise<void> {
   if (!isBackupId(id)) throw new Error('Invalid backup id')
   // A drive that is unplugged or a share that is offline: `folder` is gone.
-  // Never recreate the chosen folder itself, only Nexus's folder inside it.
+  // Never recreate the chosen folder itself, only Ostler's folder inside it.
   if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
     throw new Error(t('errors:backupSecondPlace.unreachable', { folder }))
   }
@@ -124,7 +124,7 @@ export async function copyBackupToSecondPlace(
   fs.mkdirSync(root, { recursive: true })
   const target = path.join(root, id)
   if (fs.existsSync(target)) {
-    if (isNexusCopy(target)) return
+    if (isOstlerCopy(target)) return
     throw new Error(t('errors:backupSecondPlace.nameTaken', { id }))
   }
   const staging = path.join(root, `.${id}.tmp`)
@@ -143,14 +143,14 @@ export async function copyBackupToSecondPlace(
   }
 }
 
-/** The copies Nexus made in the second place, newest first. */
+/** The copies Ostler made in the second place, newest first. */
 export function listSecondPlace(folder: string): BackupEntry[] {
-  return listBackupsIn(secondPlaceDirectory(folder), isNexusCopy)
+  return listBackupsIn(secondPlaceDirectory(folder), isOstlerCopy)
 }
 
 /**
  * The main folder's retention in the second place: the same `keep`, the same
- * reasons kept forever, and only among the copies Nexus made. Hidden staging
+ * reasons kept forever, and only among the copies Ostler made. Hidden staging
  * folders a quit or an unplugged drive left behind are removed too.
  */
 export function applySecondPlaceRetention(folder: string, keepScheduled: number): string[] {
@@ -182,7 +182,7 @@ export async function bringBackFromSecondPlace(
 ): Promise<void> {
   if (!isBackupId(id)) throw new Error('Invalid backup id')
   const source = path.join(secondPlaceDirectory(folder), id)
-  if (!fs.existsSync(source) || !isNexusCopy(source) || !readManifest(source)) {
+  if (!fs.existsSync(source) || !isOstlerCopy(source) || !readManifest(source)) {
     throw new Error(t('errors:backupService.backupNotFound'))
   }
   const target = path.join(mainBackups, id)

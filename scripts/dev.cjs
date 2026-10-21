@@ -2,8 +2,8 @@
  * Development launcher that mirrors output to a persistent log without
  * changing the normal interactive `npm run dev` experience.
  *
- * `npm run dev -- --fresh` (or `npm run dev:fresh`) starts Nexus as a new
- * install sees it, every time: the data folder C:\temp\nexus-roadmap\fresh-install
+ * `npm run dev -- --fresh` (or `npm run dev:fresh`) starts Ostler as a new
+ * install sees it, every time: the data folder C:\temp\ostler-roadmap\fresh-install
  * is emptied first and no config.json is written, so the welcome, the
  * new-install config migrations and empty browser storage all run as on a
  * person's first start. Your own data folder is never touched.
@@ -17,7 +17,7 @@ const { scratchDataDir, assertDeletable } = require('./scratch-paths.cjs')
 const projectRoot = path.resolve(__dirname, '..')
 const defaultUserDataDirectory = path.join(
   process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'),
-  'nexus-dashboard'
+  'ostler'
 )
 const fresh = process.argv.slice(2).includes('--fresh')
 const freshDirectory = scratchDataDir('fresh-install')
@@ -27,13 +27,13 @@ if (fresh) {
   } catch (error) {
     process.stderr.write(
       `Could not empty ${freshDirectory} (${error.code || error.message}).\n` +
-        'Close the Nexus window from the last fresh run, then run it again.\n'
+        'Close the Ostler window from the last fresh run, then run it again.\n'
     )
     process.exit(1)
   }
-  process.env.NEXUS_USER_DATA = freshDirectory
+  process.env.OSTLER_USER_DATA = freshDirectory
 }
-const dataDirectory = process.env.NEXUS_USER_DATA || defaultUserDataDirectory
+const dataDirectory = process.env.OSTLER_USER_DATA || defaultUserDataDirectory
 const logDirectory = path.join(dataDirectory, 'logs')
 const logPath = path.join(logDirectory, 'dev.log')
 const nativeBindingPath = path.join(
@@ -63,7 +63,7 @@ function header(message) {
 function run(command, args) {
   const childEnvironment = { ...process.env }
   // Codex and some terminal hosts set this while invoking Electron-backed
-  // tooling. Nexus itself must launch Electron in desktop mode, not as Node.
+  // tooling. Ostler itself must launch Electron in desktop mode, not as Node.
   delete childEnvironment.ELECTRON_RUN_AS_NODE
   const child = spawn(command, args, {
     cwd: projectRoot,
@@ -100,7 +100,7 @@ async function waitForExit(child) {
 }
 
 /**
- * True while another Nexus started from this checkout (your usual
+ * True while another Ostler started from this checkout (your usual
  * `npm run dev`) has the native binding loaded. It is then already built for
  * Electron, and Windows refuses to replace it, so the rebuild is skipped.
  */
@@ -122,7 +122,7 @@ async function main() {
   let rebuildResult = { code: 0, signal: null }
   if (nativeBindingInUse()) {
     write(
-      'Native binding in use by a running Nexus: already built, rebuild skipped\n',
+      'Native binding in use by a running Ostler: already built, rebuild skipped\n',
       process.stdout
     )
   } else {

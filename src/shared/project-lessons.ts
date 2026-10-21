@@ -1,4 +1,4 @@
-import { MAX_PROJECT_CONVENTIONS_LENGTH, type ProjectLesson } from './nexus-api/project-types'
+import { MAX_PROJECT_CONVENTIONS_LENGTH, type ProjectLesson } from './ostler-api/project-types'
 import { Refusal } from './refusal'
 
 /**

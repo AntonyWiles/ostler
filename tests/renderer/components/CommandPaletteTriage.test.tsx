@@ -2,10 +2,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { CommandPalette } from '@renderer/components/CommandPalette'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 function project(id: string, name: string, triageCaptures: boolean): RendererProject {
   return {
@@ -31,15 +31,15 @@ const projects = [
   project('gamma', 'Gamma', false)
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects })
 }))
 
 describe('the command palette and To triage', () => {
   Element.prototype.scrollIntoView = vi.fn()
 
   it('lists To triage only for projects where it can hold something', async () => {
-    installNexusApi({
+    installOstlerApi({
       search: async () => ({ ok: true, value: [] }),
       listSavedViews: async () => ({ ok: true, value: [] })
     })

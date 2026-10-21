@@ -246,7 +246,7 @@ export function Icon({ icon, size = 'md', label, className, ...rest }: IconProps
     ...rest,
     strokeWidth: 1.75,
     absoluteStrokeWidth: false,
-    className: ['nexus-icon', size === 'lg' ? 'nexus-icon--lg' : '', className ?? '']
+    className: ['ostler-icon', size === 'lg' ? 'ostler-icon--lg' : '', className ?? '']
       .filter(Boolean)
       .join(' '),
     focusable: 'false',

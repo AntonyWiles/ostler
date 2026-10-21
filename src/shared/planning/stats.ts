@@ -1,4 +1,4 @@
-import type { PlanningAggregateMetrics, PlanningWorkItem } from '../nexus-api'
+import type { PlanningAggregateMetrics, PlanningWorkItem } from '../ostler-api'
 
 const DAY = 86_400_000
 

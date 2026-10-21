@@ -2,11 +2,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { SavedView } from '@shared/nexus-api'
+import type { SavedView } from '@shared/ostler-api'
 import type { LiveListResult } from '@shared/live-list'
 import { Markdown } from '@renderer/ui'
 import { LiveListInsertDialog } from '@renderer/views/project-detail/library/LiveListInsertDialog'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const P = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const FILTER = {
@@ -65,18 +65,18 @@ describe('live lists in Markdown (N4.4c)', () => {
           : shown(2, 6)
       )
     }))
-    installNexusApi({ queryLiveLists: query })
+    installOstlerApi({ queryLiveLists: query })
     renderNote(
       [
         'Where things stand:',
         '',
-        '```nexus-tasks',
+        '```ostler-tasks',
         '# Tasks where status is In progress',
         `filter: ${JSON.stringify(FILTER)}`,
         'limit: 2',
         '```',
         '',
-        '```nexus-tasks',
+        '```ostler-tasks',
         'filter: {broken',
         '```'
       ].join('\n')
@@ -100,7 +100,7 @@ describe('live lists in Markdown (N4.4c)', () => {
   })
 
   it('shows a deleted view quietly, with the block text', async () => {
-    installNexusApi({
+    installOstlerApi({
       queryLiveLists: async () => ({
         ok: true,
         value: [
@@ -112,7 +112,7 @@ describe('live lists in Markdown (N4.4c)', () => {
         ]
       })
     })
-    renderNote('```nexus-tasks\nview: gone-view\n```')
+    renderNote('```ostler-tasks\nview: gone-view\n```')
     expect(await screen.findByText('The saved view this live list shows was deleted.')).toBeTruthy()
     expect(screen.getByText('view: gone-view')).toBeTruthy()
   })
@@ -140,7 +140,7 @@ describe('Insert a live list (N4.4c)', () => {
         words: 'Tasks in the saved view “Design in progress”'
       }))
     }))
-    installNexusApi({
+    installOstlerApi({
       listSavedViews: async () => ({ ok: true, value: views }),
       getPlanningMilestones: async () => ({ ok: true, value: [] }),
       getPlanningGoals: async () => ({ ok: true, value: [] }),
@@ -170,7 +170,7 @@ describe('Insert a live list (N4.4c)', () => {
     const block = onInsert.mock.calls[0][0] as string
     expect(block).toBe(
       [
-        '```nexus-tasks',
+        '```ostler-tasks',
         '# Tasks in the saved view “Design in progress”',
         'view: view-1',
         'title: Design now',
@@ -195,6 +195,6 @@ describe('Insert a live list (N4.4c)', () => {
     const block = onInsert.mock.calls[0][0] as string
     expect(block).toContain('filter: {"match":"all","conditions":[]}')
     expect(block).toContain('limit: 5')
-    expect(block.startsWith('```nexus-tasks\n# ')).toBe(true)
+    expect(block.startsWith('```ostler-tasks\n# ')).toBe(true)
   })
 })

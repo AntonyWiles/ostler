@@ -42,7 +42,7 @@ describe('friendly AI errors', () => {
       baseUrl: 'https://api.anthropic.com/v1'
     })
     expect(message).toBe(
-      "This model doesn't accept a setting Nexus sent with the request. Choose another model in Settings › AI."
+      "This model doesn't accept a setting Ostler sent with the request. Choose another model in Settings › AI."
     )
     expect(details).toBe(raw)
   })

@@ -3,7 +3,7 @@ import type {
   HarnessSentReviewComment,
   HarnessTaskRejection,
   HarnessTaskReport
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   answerTarget,
   commentAnswerAlerts,

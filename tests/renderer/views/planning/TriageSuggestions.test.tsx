@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem } from '@shared/ostler-api'
 import type { TriageSuggestion } from '@shared/triage-suggestions'
 import { TriageView } from '@renderer/views/planning/triage/TriageView'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
@@ -9,7 +9,7 @@ import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const ITEMS = () => [
   makeWorkItem('a', { title: 'Header broken on mobile', inTriage: true, capturedBy: 'quick-add' }),
@@ -28,13 +28,13 @@ const SUGGESTION = (workItemId = 'a'): TriageSuggestion => ({
 })
 
 function renderTriage(
-  api: Partial<NexusAPI> = {},
+  api: Partial<OstlerAPI> = {},
   {
     ai = true,
     openWorkItem
   }: { ai?: boolean; openWorkItem?: (item: PlanningWorkItem) => void } = {}
 ) {
-  installNexusApi({
+  installOstlerApi({
     getTriage: async () => ({ ok: true, value: { items: ITEMS(), pictures: {} } }),
     ...api
   })
@@ -66,7 +66,7 @@ describe('Triage suggestions (N4.3b)', () => {
   beforeEach(() => __resetDismissableStackForTests())
   afterEach(() => vi.restoreAllMocks())
 
-  it('hides Suggest and Suggest for all while Nexus AI is not set up', async () => {
+  it('hides Suggest and Suggest for all while Ostler AI is not set up', async () => {
     renderTriage({}, { ai: false })
     await screen.findByText('Header broken on mobile')
     expect(screen.queryByRole('button', { name: /^Suggest/ })).toBeNull()

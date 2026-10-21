@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MAX_RULES_PER_PROJECT, type PlanningRule } from '@shared/nexus-api'
+import { MAX_RULES_PER_PROJECT, type PlanningRule } from '@shared/ostler-api'
 import { usePeople } from '../context/PeopleContext'
 import { Button, IconButton, Switch, useToast } from '../ui'
 import { Pencil, Plus, Trash2 } from '../ui/icons'
@@ -32,7 +32,7 @@ export function ProjectRulesManager({
   const [editing, setEditing] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningRules(projectId)
+    const result = await window.ostlerAPI.getPlanningRules(projectId)
     if (result.ok) setRules(result.value)
     else onError(result.error)
   }, [projectId, onError])
@@ -40,10 +40,10 @@ export function ProjectRulesManager({
   useEffect(() => {
     void load()
     void Promise.all([
-      window.nexusAPI.getPlanningMilestones(projectId),
-      window.nexusAPI.getPlanningLabels(projectId),
-      window.nexusAPI.getPlanningFields(projectId),
-      window.nexusAPI.getPlanningColumnSettings()
+      window.ostlerAPI.getPlanningMilestones(projectId),
+      window.ostlerAPI.getPlanningLabels(projectId),
+      window.ostlerAPI.getPlanningFields(projectId),
+      window.ostlerAPI.getPlanningColumnSettings()
     ]).then(([milestones, labels, fields, columns]) =>
       setRecords({
         milestones: milestones.ok
@@ -69,32 +69,32 @@ export function ProjectRulesManager({
   }
 
   const create = async (draft: RuleDraft) => {
-    const result = await window.nexusAPI.createPlanningRule(projectId, draft)
+    const result = await window.ostlerAPI.createPlanningRule(projectId, draft)
     if (!result.ok) return onError(result.error)
     await saved()
   }
 
   const update = async (rule: PlanningRule, draft: RuleDraft) => {
-    const result = await window.nexusAPI.updatePlanningRule(rule.id, draft)
+    const result = await window.ostlerAPI.updatePlanningRule(rule.id, draft)
     if (!result.ok) return onError(result.error)
     await saved()
   }
 
   const toggle = async (rule: PlanningRule, enabled: boolean) => {
-    const result = await window.nexusAPI.updatePlanningRule(rule.id, { enabled })
+    const result = await window.ostlerAPI.updatePlanningRule(rule.id, { enabled })
     if (!result.ok) return onError(result.error)
     setRules((list) => list?.map((entry) => (entry.id === rule.id ? result.value : entry)) ?? null)
     onSaved()
   }
 
   const remove = async (rule: PlanningRule) => {
-    const result = await window.nexusAPI.deletePlanningRule(rule.id)
+    const result = await window.ostlerAPI.deletePlanningRule(rule.id)
     if (!result.ok) return onError(result.error)
     await load()
     onSaved()
     const deletion = result.value
     toastUndo(t('projects:rules.deleted', { name: rule.name }), async () => {
-      const restored = await window.nexusAPI.restorePlanningRule(deletion)
+      const restored = await window.ostlerAPI.restorePlanningRule(deletion)
       if (!restored.ok) return onError(restored.error)
       await load()
       onSaved()
@@ -107,7 +107,7 @@ export function ProjectRulesManager({
   return (
     <div className="project-rules">
       {rules.length === 0 ? (
-        <p className="nexus-project-settings-muted">{t('projects:rules.noRulesYet')}</p>
+        <p className="ostler-project-settings-muted">{t('projects:rules.noRulesYet')}</p>
       ) : (
         <ul className="project-labels" aria-label={t('projects:rules.title')}>
           {rules.map((rule) =>
@@ -179,7 +179,7 @@ export function ProjectRulesManager({
             {t('projects:rules.newRule')}
           </Button>
           {atLimit && (
-            <p className="nexus-project-settings-muted">
+            <p className="ostler-project-settings-muted">
               {t('projects:rules.atLimit', { max: MAX_RULES_PER_PROJECT })}
             </p>
           )}

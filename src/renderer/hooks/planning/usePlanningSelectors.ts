@@ -4,7 +4,7 @@ import { unmetDependencyIds } from '@shared/planning/dependencies'
 import { todayLists } from '@shared/planning/board'
 import { currentIteration } from '@shared/planning/iterations'
 import { todayIsoDate } from '@shared/dates'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import type { PlanningRecords } from './usePlanningRecords'
 
 /**

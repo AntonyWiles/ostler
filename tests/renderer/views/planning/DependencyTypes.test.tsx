@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { PlanningDependencyLink, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningDependencyLink, PlanningWorkItem } from '@shared/ostler-api'
 import { TaskDependencies } from '@renderer/views/planning/TaskDependencies'
 import {
   dependencyConflictWords,

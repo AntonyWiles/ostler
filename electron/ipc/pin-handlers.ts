@@ -1,18 +1,18 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreatePinInput,
   ListPinsQuery,
   MovePinInput,
   Pin,
   SetPinCountdownInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningService } from '../services/planning-service'
 import { handleIpc } from './handle-ipc'
 
 /**
  * Pins (N5.2a): the sidebar's Pinned section and each Overview's shortcuts.
  * The pin service checks every id it is given: the place, the kind, that the
- * target exists in a project Nexus knows, and the sidebar's limit.
+ * target exists in a project Ostler knows, and the sidebar's limit.
  */
 export function registerPinHandlers({
   planningService

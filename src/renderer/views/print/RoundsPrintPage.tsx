@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RoundComparison } from '@shared/nexus-api'
+import type { RoundComparison } from '@shared/ostler-api'
 import type { RoundsPrintRoute } from '@shared/print-route'
 import { formatDateTime } from '@shared/format'
 import { RoundsTable } from '../planning/rounds/RoundsTable'
@@ -21,7 +21,7 @@ export function RoundsPrintPage({ route }: { route: RoundsPrintRoute }) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    void window.nexusAPI.getRoundComparison(route.projectId, route.milestoneId).then((result) => {
+    void window.ostlerAPI.getRoundComparison(route.projectId, route.milestoneId).then((result) => {
       if (result.ok) setComparison(result.value)
       else {
         setError(result.error)

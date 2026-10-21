@@ -3,7 +3,7 @@ import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { syncAgentWorkItemStatus } from '../services/agent-status-sync'
 import { updateWorkItemThroughQueue } from '../services/queue-exit'
 import { buildHarnessSessionPrompt } from '@shared/agent-prompts'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { Refusal } from '@shared/refusal'
@@ -57,7 +57,7 @@ import type {
   TaskTemplateOverrides,
   UpdateTaskTemplateInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { EventDatabase } from '../services/event-database'
@@ -107,7 +107,7 @@ export interface PlanningHandlerDependencies {
     workItemIds: string[],
     sources: AIDraftSource[] | undefined
   ): void
-  /** Attaches the library items an approved draft proposed for each task's agent, as `nexus-ai`. */
+  /** Attaches the library items an approved draft proposed for each task's agent, as `ostler-ai`. */
   recordWorkItemAttachments(
     projectId: string,
     entries: { workItemId: string; itemIds: string[] | undefined }[]
@@ -1321,7 +1321,7 @@ export function registerPlanningHandlers({
             ).length
           },
           // An existing folder's history is the project before any planning
-          // exists in Nexus: without it a newly added project reads as empty.
+          // exists in Ostler: without it a newly added project reads as empty.
           projectNotes: project.notes || '',
           recentCommits: database.getGitEvents(projectId, 40).map((commit) => ({
             hash: commit.abbreviatedHash,

@@ -3,13 +3,13 @@ import type {
   BriefingByActor,
   BriefingList,
   BriefingWriteUp,
-  NexusConfig
-} from '@shared/nexus-api'
+  OstlerConfig
+} from '@shared/ostler-api'
 import { currentLanguage, t } from '@shared/i18n'
 import { requireAi } from './ai-access'
 
 /**
- * Write it up (N1.6, decision N14): Nexus AI turns a briefing into one short
+ * Write it up (N1.6, decision N14): Ostler AI turns a briefing into one short
  * paragraph. It is sent titles and counts only: never a description, a
  * comment's text, an agent's question, or a person's or rule's name (who did
  * something is sent as the kind of actor). The card's facts stay below it.
@@ -62,9 +62,9 @@ export function briefingAiUserPrompt(briefing: Briefing, language: string): stri
   ].join('\n')
 }
 
-/** Asks Nexus AI through the one gate, `requireAi`; refuses when AI is not set up. */
+/** Asks Ostler AI through the one gate, `requireAi`; refuses when AI is not set up. */
 export async function writeBriefingUp(
-  config: NexusConfig,
+  config: OstlerConfig,
   briefing: Briefing,
   now: () => number = Date.now
 ): Promise<BriefingWriteUp> {

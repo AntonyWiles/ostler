@@ -2,7 +2,7 @@ import type { ChildProcess } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import simpleGit from 'simple-git'
-import type { HarnessSession, WatchedProject, WorkspaceSetupRecord } from '@shared/nexus-api'
+import type { HarnessSession, WatchedProject, WorkspaceSetupRecord } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import {
@@ -22,7 +22,7 @@ import { defaultSpawnShell, workspaceCommandEnvironment } from './workspace-setu
  *
  * There is no sandbox: the command runs as an ordinary process with the
  * person's rights, through the same shell and environment as workspace setup
- * (never Nexus's keys or tokens), the way running it by hand would. Only the
+ * (never Ostler's keys or tokens), the way running it by hand would. Only the
  * person starts it, from Review changes; the command is theirs, saved in
  * Project settings. Nothing an agent writes is run, and nothing is applied.
  *
@@ -32,7 +32,7 @@ import { defaultSpawnShell, workspaceCommandEnvironment } from './workspace-setu
  * person can undo exactly those.
  */
 
-/** How long a stopped run gets to report its exit before Nexus stops waiting. */
+/** How long a stopped run gets to report its exit before Ostler stops waiting. */
 const STOP_GRACE_MS = 10_000
 /** Output reaches the window at most this often. */
 const NOTIFY_EVERY_MS = 150

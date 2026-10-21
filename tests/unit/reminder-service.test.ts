@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { PlanningService } from '../../electron/services/planning-service'
 import { ReminderService, reminderTaskReader } from '../../electron/services/reminder-service'
 import { inQuietHours } from '../../src/shared/reminder-settings'
@@ -18,7 +18,7 @@ describe('reminders (P5.6)', () => {
   let tempDir: string
   let databasePath: string
   let planning: PlanningService
-  let settings: NexusConfig['notifications']
+  let settings: OstlerConfig['notifications']
   let projects: WatchedProject[]
   let notify: ReturnType<typeof vi.fn>
   let delivered: ReturnType<typeof vi.fn>
@@ -40,7 +40,7 @@ describe('reminders (P5.6)', () => {
     vi.useFakeTimers()
     // Wednesday 7 October 2026, 08:00 local time.
     vi.setSystemTime(new Date(2026, 9, 7, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reminders-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reminders-'))
     databasePath = await createMigratedDatabase(tempDir)
     settings = { ...DEFAULT_CONFIG.notifications }
     projects = [project('p1'), project('p2')]
@@ -146,18 +146,18 @@ describe('reminders (P5.6)', () => {
     expect(planning.listReminders(other.id)).toEqual([])
   })
 
-  it('summarises reminders missed while Nexus was closed in one notification', () => {
+  it('summarises reminders missed while Ostler was closed in one notification', () => {
     planning.createWorkItem('p1', { title: 'One', targetDate: '2026-10-07' }, human)
     planning.createWorkItem('p1', { title: 'Two', targetDate: '2026-10-07' }, human)
     planning.createWorkItem('p2', { title: 'Three', targetDate: '2026-10-07' }, human)
-    // Nexus was closed through the morning.
+    // Ostler was closed through the morning.
     vi.setSystemTime(new Date(2026, 9, 7, 13, 0))
     const reminders = service()
     reminders.start()
     expect(notify).toHaveBeenCalledTimes(1)
     expect(notify).toHaveBeenCalledWith(
       'reminder',
-      '3 reminders while Nexus was closed',
+      '3 reminders while Ostler was closed',
       'Open the Inbox to see them.',
       null,
       { kind: 'inbox' }

@@ -28,9 +28,9 @@ describe('check-brand', () => {
   })
 
   it('fails when the uninstaller would remove a different data folder from BRAND.dataFolderName', () => {
-    const problems = checkBrand(packageJson, brandSource, '!define NEXUS_DATA_FOLDER "elsewhere"')
+    const problems = checkBrand(packageJson, brandSource, '!define OSTLER_DATA_FOLDER "elsewhere"')
     expect(problems).toHaveLength(1)
-    expect(problems[0]).toContain('NEXUS_DATA_FOLDER')
+    expect(problems[0]).toContain('OSTLER_DATA_FOLDER')
   })
 
   it('fails when build.productName differs from BRAND.fullName', () => {

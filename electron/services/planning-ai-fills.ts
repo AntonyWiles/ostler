@@ -8,7 +8,7 @@ import type {
   PlanningFieldValue,
   PlanningTaskType,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isAiField, MAX_AI_FILL_BATCH } from '@shared/planning/ai-fields'
 import { taskTypeOf, typeShowsField } from '@shared/task-type-fields'
 import { Refusal } from '@shared/refusal'
@@ -34,11 +34,11 @@ export interface PlanningAiFillsDeps {
 const SOURCE_HASH = /^[0-9a-f]{8}$/
 
 /**
- * Saving Nexus AI's values for an AI field (N8.4). Nexus AI itself never
+ * Saving Ostler AI's values for an AI field (N8.4). Ostler AI itself never
  * calls this: it only suggests (`AIPlanningService.suggestAiFieldValue`),
  * and this runs when the person clicks Fill with AI, for one task or a
  * batch. One call is one transaction and one undo (`restore`), and each task
- * filled gets one "Nexus AI filled Room" in its activity. A value the person
+ * filled gets one "Ostler AI filled Room" in its activity. A value the person
  * entered is kept unless they confirmed replacing it.
  */
 export class PlanningAiFills {
@@ -61,7 +61,7 @@ export class PlanningAiFills {
       throw new Refusal(t('errors:aiFields.tooMany', { max: MAX_AI_FILL_BATCH }))
     const replace = options?.replacePersonValues === true
     const types = this.deps.listTaskTypes(projectId)
-    const actor: PlanningActor = { kind: 'nexus-ai' }
+    const actor: PlanningActor = { kind: 'ostler-ai' }
     const result: AiFieldFillResult = {
       filled: [],
       skipped: [],
@@ -86,7 +86,7 @@ export class PlanningAiFills {
           throw new Refusal(t('errors:aiFields.unusable'))
         const current = item.fieldValues?.[field.id]
         const currentFill = item.fieldFills?.[field.id]
-        const personValue = current !== undefined && currentFill?.filledBy !== 'nexus-ai'
+        const personValue = current !== undefined && currentFill?.filledBy !== 'ostler-ai'
         if (personValue && !replace) {
           result.skipped.push({ workItemId, reason: 'personValue' })
           continue
@@ -100,7 +100,7 @@ export class PlanningAiFills {
           sourceHash: currentFill?.sourceHash ?? null
         })
         this.deps.fields.write(projectId, workItemId, values, {
-          filledBy: 'nexus-ai',
+          filledBy: 'ostler-ai',
           sourceHash: fill.sourceHash
         })
         this.deps.recordChange(
@@ -131,11 +131,11 @@ export class PlanningAiFills {
         const values = this.deps.fields.validate(projectId, {
           [field.id]: (entry.value ?? null) as PlanningFieldValue | null
         })
-        const nexusAi = entry.filledBy === 'nexus-ai'
+        const ostlerAi = entry.filledBy === 'ostler-ai'
         this.deps.fields.write(projectId, item.id, values, {
-          filledBy: nexusAi ? 'nexus-ai' : 'person',
+          filledBy: ostlerAi ? 'ostler-ai' : 'person',
           sourceHash:
-            nexusAi && typeof entry.sourceHash === 'string' && SOURCE_HASH.test(entry.sourceHash)
+            ostlerAi && typeof entry.sourceHash === 'string' && SOURCE_HASH.test(entry.sourceHash)
               ? entry.sourceHash
               : null
         })

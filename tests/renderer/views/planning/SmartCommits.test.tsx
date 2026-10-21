@@ -2,16 +2,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { InboxList, NexusAPI, PlanningWorkItem, TaskCommit } from '@shared/nexus-api'
+import type { InboxList, OstlerAPI, PlanningWorkItem, TaskCommit } from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { TaskCommitsSection } from '@renderer/views/planning/TaskCommitsSection'
 import { InboxView } from '@renderer/views/inbox/InboxView'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 /** Smart commits (N9.8b): the drawer's Commits section and the Inbox's offer. */
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [], loading: false })
 }))
 
 const task = { id: 't1', projectId: 'p1', title: 'Fix the login' } as unknown as PlanningWorkItem
@@ -37,12 +37,12 @@ const commits: TaskCommit[] = [
 
 describe("the drawer's Commits section", () => {
   it('lists the commits newest first, marks Fixes in words and copies a hash', async () => {
-    const copyText = vi.fn<NexusAPI['copyText']>(async () => ({ ok: true, value: undefined }))
-    const getWorkItemCommits = vi.fn<NexusAPI['getWorkItemCommits']>(async () => ({
+    const copyText = vi.fn<OstlerAPI['copyText']>(async () => ({ ok: true, value: undefined }))
+    const getWorkItemCommits = vi.fn<OstlerAPI['getWorkItemCommits']>(async () => ({
       ok: true,
       value: commits
     }))
-    installNexusApi({ getWorkItemCommits, copyText })
+    installOstlerApi({ getWorkItemCommits, copyText })
     render(
       <ToastProvider>
         <TaskCommitsSection item={task} />
@@ -66,11 +66,11 @@ describe("the drawer's Commits section", () => {
   })
 
   it('shows nothing for a task no commit names', async () => {
-    const getWorkItemCommits = vi.fn<NexusAPI['getWorkItemCommits']>(async () => ({
+    const getWorkItemCommits = vi.fn<OstlerAPI['getWorkItemCommits']>(async () => ({
       ok: true,
       value: []
     }))
-    installNexusApi({ getWorkItemCommits })
+    installOstlerApi({ getWorkItemCommits })
     const { container } = render(
       <ToastProvider>
         <TaskCommitsSection item={task} />
@@ -114,7 +114,7 @@ describe("the Inbox's Mark as done offer", () => {
       ok: true as const,
       value: { id: 't1', title: 'Fix the login', status: updates.status } as never
     }))
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({ ok: true, value: offer() }),
       updatePlanningWorkItem
     })
@@ -139,7 +139,7 @@ describe("the Inbox's Mark as done offer", () => {
       value: { items: [], unreadCount: 0 }
     }))
     const updatePlanningWorkItem = vi.fn()
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({ ok: true, value: offer() }),
       archiveInboxItems,
       updatePlanningWorkItem

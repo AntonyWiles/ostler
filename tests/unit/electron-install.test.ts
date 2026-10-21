@@ -15,7 +15,7 @@ afterEach(() => {
 
 /** A stand-in `electron` package whose installer writes a binary and counts its runs. */
 function fakeElectronPackage(installer: string): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-fake-electron-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-fake-electron-'))
   temps.push(dir)
   fs.writeFileSync(path.join(dir, 'install.js'), installer)
   return dir
@@ -44,8 +44,8 @@ describe('Electron in the test suites', () => {
 
   it('starts every test on screen, whatever the run was started with', async () => {
     // tests/setup-components.ts clears the switch before any module reads it.
-    expect(process.env['NEXUS_OFF_SCREEN']).toBeUndefined()
-    expect(process.env['NEXUS_ON_SCREEN']).toBeUndefined()
+    expect(process.env['OSTLER_OFF_SCREEN']).toBeUndefined()
+    expect(process.env['OSTLER_ON_SCREEN']).toBeUndefined()
     const { offScreen } = await import('../../electron/app/off-screen')
     expect(offScreen).toBe(false)
   })

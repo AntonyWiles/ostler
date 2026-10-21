@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ProjectExportOptions, RendererProject } from '@shared/nexus-api'
+import type { ProjectExportOptions, RendererProject } from '@shared/ostler-api'
 import { ExportProjectDialog } from '@renderer/components/ExportProjectDialog'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const project = { id: 'web', name: 'Website' } as RendererProject
 
 function setup() {
   const exports: ProjectExportOptions[] = []
-  installNexusApi({
+  installOstlerApi({
     exportProject: async (_projectId, options) => {
       exports.push(options)
-      return { ok: true, value: 'C:\\Users\\me\\Documents\\Website.nexus-project' }
+      return { ok: true, value: 'C:\\Users\\me\\Documents\\Website.ostler-project' }
     }
   })
   const onClose = vi.fn()

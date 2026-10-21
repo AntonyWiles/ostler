@@ -1,5 +1,5 @@
-import type { SavedViewConfig, SavedViewType } from './nexus-api/search-types'
-import { SAVED_VIEW_TYPES } from './nexus-api/search-types'
+import type { SavedViewConfig, SavedViewType } from './ostler-api/search-types'
+import { SAVED_VIEW_TYPES } from './ostler-api/search-types'
 import { EMPTY_TASK_FILTER, parseTaskFilter } from './task-filter'
 import { t } from './i18n'
 

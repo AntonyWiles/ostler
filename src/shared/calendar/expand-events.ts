@@ -1,5 +1,5 @@
 import { shiftIsoDate } from '../dates'
-import type { CalendarEventRecord, CalendarOccurrence } from '../nexus-api/calendar-types'
+import type { CalendarEventRecord, CalendarOccurrence } from '../ostler-api/calendar-types'
 import { DAY_MS, expandRule, parseRRule, wallDate, wallFromKey, wallKey } from './ics-rrule'
 import { utcToWall, wallToUtc, type IcsTimeZone, type ZoneContext } from './ics-time'
 

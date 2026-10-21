@@ -6,7 +6,7 @@ import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { HarnessHttpServer } from '../../electron/services/harness-http-server'
-import type { HarnessReviewOf, HarnessSession, WatchedProject } from '../../src/shared/nexus-api'
+import type { HarnessReviewOf, HarnessSession, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -27,7 +27,7 @@ describe('reviewer runs over the harness API', { timeout: 30_000 }, () => {
   let server: HarnessHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reviewer-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-http-'))
     const projectPath = path.join(root, 'project')
     fs.mkdirSync(projectPath, { recursive: true })
     fs.writeFileSync(path.join(projectPath, 'app.ts'), 'one\ntwo\nthree\n')

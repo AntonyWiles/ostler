@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 import { projectWorkItemStatus } from '../../src/shared/work-item-status'
 import { dependencyCandidates, unmetDependencyIds } from '../../src/shared/planning/dependencies'
 import {

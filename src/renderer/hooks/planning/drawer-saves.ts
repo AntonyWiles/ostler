@@ -6,7 +6,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'
 
@@ -343,8 +343,8 @@ export function useDrawerSaves(options: DrawerSavesOptions) {
   ) => {
     try {
       const result = rename
-        ? await window.nexusAPI.renamePlanningChecklistItem(itemId, rename.from, rename.to)
-        : await window.nexusAPI.updatePlanningWorkItem(itemId, {
+        ? await window.ostlerAPI.renamePlanningChecklistItem(itemId, rename.from, rename.to)
+        : await window.ostlerAPI.updatePlanningWorkItem(itemId, {
             ...patchFor(field, value),
             ...(undoRuleRun ? { undoRuleRun } : {})
           })

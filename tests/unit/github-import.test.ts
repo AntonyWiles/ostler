@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { GithubClient } from '../../electron/services/github/github-client'
 import { ImportService } from '../../electron/services/import-service'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { GithubImportPreview, ImportResult, WatchedProject } from '../../src/shared/nexus-api'
+import type { GithubImportPreview, ImportResult, WatchedProject } from '../../src/shared/ostler-api'
 import { analyzeGithubIssues, type GithubImportIssue } from '../../src/shared/import/github-import'
 import { createMigratedDatabase } from '../helpers/database'
 import { RECORDED, recordedGithub } from '../helpers/github'
@@ -82,7 +82,7 @@ describe('ImportService from GitHub issues (R4.4)', () => {
   let issues: unknown[]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-github-import-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-github-import-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
     issues = [RECORDED.openIssue, { ...RECORDED.closedIssue, state: 'open' }, RECORDED.mergedPull]
     const recorded = recordedGithub({

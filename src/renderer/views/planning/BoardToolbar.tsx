@@ -24,7 +24,7 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
     <>
       <Toolbar
         label={t('tasks:boardToolbar.boardFilters')}
-        className="task-toolbar nexus-planning-board-toolbar"
+        className="task-toolbar ostler-planning-board-toolbar"
         end={
           <>
             <span className="task-toolbar__count" aria-live="polite">

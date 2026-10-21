@@ -1,4 +1,4 @@
-import { IPC_CHANNELS, type RestartToUpdateMode } from '@shared/nexus-api'
+import { IPC_CHANNELS, type RestartToUpdateMode } from '@shared/ostler-api'
 import type { UpdateService } from '../services/update-service'
 import { handleIpc } from './handle-ipc'
 

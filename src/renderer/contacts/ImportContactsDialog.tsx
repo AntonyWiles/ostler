@@ -36,7 +36,7 @@ export function ImportContactsDialog({
 
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI.readVCardFile().then((result) => {
+    void window.ostlerAPI.readVCardFile().then((result) => {
       if (cancelled) return
       if (!result.ok) setError(result.error)
       else if (result.value === null) onClose()
@@ -69,7 +69,7 @@ export function ImportContactsDialog({
   const chosen = preview?.cards.filter((entry) => entry.include) ?? []
   const save = async () => {
     setSaving(true)
-    const result = await window.nexusAPI.importContacts(
+    const result = await window.ostlerAPI.importContacts(
       chosen.map((entry) => ({
         card: entry.card,
         updateId: entry.update && entry.match ? entry.match.id : null

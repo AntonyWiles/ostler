@@ -11,7 +11,7 @@ import type {
   PlanningGoal,
   SetCountsTowardsResult,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -51,7 +51,7 @@ describe('goals of one’s own over the automation API (N5.6b)', () => {
   let port: number
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-personal-goals-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-personal-goals-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

@@ -2,10 +2,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GoalCheckIn, GoalMeasure, PlanningGoal } from '@shared/nexus-api'
+import type { GoalCheckIn, GoalMeasure, PlanningGoal } from '@shared/ostler-api'
 import { GoalMeasureSection } from '@renderer/views/planning/goal-measure/GoalMeasureSection'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const TODAY = '2026-01-16'
 
@@ -51,7 +51,7 @@ describe('a goal measure in the panel (N5.6a)', () => {
 
   it('adds a measure through the small form', async () => {
     const updatePlanningGoal = vi.fn(async () => ({ ok: true as const, value: goal(MEASURE) }))
-    installNexusApi({ updatePlanningGoal })
+    installOstlerApi({ updatePlanningGoal })
     const onGoalChanged = vi.fn()
     wrap(
       <GoalMeasureSection
@@ -82,7 +82,7 @@ describe('a goal measure in the panel (N5.6a)', () => {
 
   it('refuses a target on the wrong side of the start, in words', async () => {
     const updatePlanningGoal = vi.fn()
-    installNexusApi({ updatePlanningGoal })
+    installOstlerApi({ updatePlanningGoal })
     wrap(
       <GoalMeasureSection
         goal={goal(null)}
@@ -104,7 +104,7 @@ describe('a goal measure in the panel (N5.6a)', () => {
   })
 
   it('shows the latest value, the pace and the chart summary', () => {
-    installNexusApi()
+    installOstlerApi()
     wrap(
       <GoalMeasureSection
         goal={goal(MEASURE)}
@@ -124,7 +124,7 @@ describe('a goal measure in the panel (N5.6a)', () => {
   })
 
   it('says the target is reached without closing the goal', () => {
-    installNexusApi()
+    installOstlerApi()
     wrap(
       <GoalMeasureSection
         goal={goal(MEASURE)}
@@ -147,7 +147,7 @@ describe('a goal measure in the panel (N5.6a)', () => {
       ok: true as const,
       value: checkIn(TODAY, 142)
     }))
-    installNexusApi({ recordGoalCheckIn, deleteGoalCheckIn })
+    installOstlerApi({ recordGoalCheckIn, deleteGoalCheckIn })
     const onChanged = vi.fn()
     wrap(
       <GoalMeasureSection
@@ -179,7 +179,7 @@ describe('a goal measure in the panel (N5.6a)', () => {
       value: { checkIn: checkIn('2026-01-05', 45), replaced: earlier }
     }))
     const restoreGoalCheckIn = vi.fn(async () => ({ ok: true as const, value: earlier }))
-    installNexusApi({ recordGoalCheckIn, restoreGoalCheckIn })
+    installOstlerApi({ recordGoalCheckIn, restoreGoalCheckIn })
     wrap(
       <GoalMeasureSection
         goal={goal(MEASURE)}
@@ -210,7 +210,7 @@ describe('a goal measure in the panel (N5.6a)', () => {
     const entry = checkIn('2026-01-05', 40)
     const deleteGoalCheckIn = vi.fn(async () => ({ ok: true as const, value: entry }))
     const restoreGoalCheckIn = vi.fn(async () => ({ ok: true as const, value: entry }))
-    installNexusApi({ deleteGoalCheckIn, restoreGoalCheckIn })
+    installOstlerApi({ deleteGoalCheckIn, restoreGoalCheckIn })
     const onChanged = vi.fn()
     wrap(
       <GoalMeasureSection

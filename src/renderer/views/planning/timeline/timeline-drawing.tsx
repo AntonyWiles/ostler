@@ -3,7 +3,7 @@ import type {
   PlanningDependencyLink,
   PlanningWorkItem,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { dependencyConflictWords } from '../dependency-link-words'
 import { formatIsoDate, parseIsoDate } from '@shared/dates'
 import {

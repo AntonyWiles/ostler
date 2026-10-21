@@ -29,7 +29,7 @@
   align-items: start;
 }
 
-/* An icon in place of an avatar: agent, Nexus AI, automation, Nexus. */
+/* An icon in place of an avatar: agent, Ostler AI, automation, Ostler. */
 .activity-actor {
   display: inline-flex;
   align-items: center;

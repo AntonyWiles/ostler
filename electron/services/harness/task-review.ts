@@ -9,7 +9,7 @@ import type {
   HarnessTaskRejection,
   HarnessWorkspace,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { requireProjectFolder } from '@shared/project-folder'
 import { Refusal } from '@shared/refusal'
@@ -48,7 +48,7 @@ import {
  * Review, Apply, Discard, Send back, Stop and Bring back (simplify pass §3).
  * The person decides; nothing here runs on its own. Every path that removes a
  * copy first puts its work somewhere safe: into the folder's history (Apply),
- * or under `refs/nexus/discarded/` (Discard, Stop, back to planning).
+ * or under `refs/ostler/discarded/` (Discard, Stop, back to planning).
  */
 
 /** The message an agent gets when the project changed under it and its work clashes. */
@@ -56,7 +56,7 @@ export const BRING_UP_TO_DATE_NOTE =
   'Your project changed while you worked; bring your work up to date with it.'
 
 function slugOf(workspace: HarnessWorkspace): string {
-  return workspace.branchName.replace(/^nexus\//, '')
+  return workspace.branchName.replace(/^ostler\//, '')
 }
 
 function requireReviewable(ctx: HarnessContext, project: WatchedProject, sessionId: string) {
@@ -287,7 +287,7 @@ async function identity(git: SimpleGit): Promise<string[]> {
   } catch {
     // Unset.
   }
-  return ['-c', 'user.name=Nexus', '-c', 'user.email=nexus@localhost']
+  return ['-c', 'user.name=Ostler', '-c', 'user.email=ostler@localhost']
 }
 
 /** The clash case of Apply: the task goes back to its agent, in the same copy, with the note. */
@@ -310,7 +310,7 @@ async function sendBackForUpdate(
 }
 
 /**
- * Keeps a copy's work under `refs/nexus/discarded/<task-slug>` and deletes the
+ * Keeps a copy's work under `refs/ostler/discarded/<task-slug>` and deletes the
  * copy. Returns the reference, or null when the copy held no work.
  */
 async function keepAndRemoveCopy(

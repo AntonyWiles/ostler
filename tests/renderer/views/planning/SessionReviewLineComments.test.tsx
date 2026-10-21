@@ -6,11 +6,11 @@ import type {
   HarnessSession,
   HarnessSessionDiff,
   HarnessTask
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { SessionReviewModal } from '@renderer/views/planning/SessionReviewModal'
 import { RejectWorkForm } from '@renderer/views/planning/RejectWorkForm'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 /** Comments on lines of an agent's change in Review changes (N9.2a). */
 
@@ -27,7 +27,7 @@ const PATCH = [
 ].join('\n')
 
 const DIFF = {
-  branchName: 'nexus/s1',
+  branchName: 'ostler/s1',
   baseBranch: 'main',
   filesChanged: 1,
   insertions: 2,
@@ -57,7 +57,7 @@ function session(drafts?: HarnessReviewComment[]): HarnessSession {
     status: 'done',
     blocked: false,
     workspace: {
-      branchName: 'nexus/s1',
+      branchName: 'ostler/s1',
       worktreePath: 'C:/data/worktrees/p1/s1',
       baseBranch: 'main',
       baseCommit: 'abc'
@@ -96,7 +96,7 @@ function renderModal(
     ok: true as const,
     value: { session: session(), outcome: 'applied' as const, entries: 1 }
   }))
-  installNexusApi({
+  installOstlerApi({
     getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }),
     saveHarnessReviewDrafts,
     applyHarnessTaskWork,
@@ -406,7 +406,7 @@ describe('answers to the last review in Review changes (N9.2b)', () => {
 
 describe('Send back with line comments', () => {
   it('says how many comments go, and allows an empty reason with them', () => {
-    installNexusApi({})
+    installOstlerApi({})
     const onReject = vi.fn()
     render(
       <ToastProvider>
@@ -421,7 +421,7 @@ describe('Send back with line comments', () => {
   })
 
   it('still needs a reason without comments', () => {
-    installNexusApi({})
+    installOstlerApi({})
     render(
       <ToastProvider>
         <RejectWorkForm projectId="p1" busy={false} onReject={vi.fn()} />

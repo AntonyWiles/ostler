@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { hiddenReason } from '@shared/planning/show-from'
 import { todayIsoDate } from '@shared/dates'
 
@@ -11,7 +11,7 @@ import { todayIsoDate } from '@shared/dates'
  * what it showed.
  */
 
-export const SHOW_HIDDEN_KEY = 'nexus.viewSettings.showHidden'
+export const SHOW_HIDDEN_KEY = 'ostler.viewSettings.showHidden'
 
 export type HiddenTasksView = 'board' | 'list'
 

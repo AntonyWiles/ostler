@@ -23,7 +23,7 @@ let people: PeopleService
 let service: ProjectPackageService
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -54,7 +54,7 @@ async function repeatingProject() {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2027, 3, 20, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-round-schedule-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-round-schedule-'))
   const databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -210,7 +210,7 @@ describe('rounds in the project file and templates (N5.7a)', () => {
 
   it('refuses a round naming a milestone or task the file does not have', () => {
     const base = {
-      format: 'nexus-project-package',
+      format: 'ostler-project-package',
       version: 1,
       project: { name: 'Books' },
       people: [],

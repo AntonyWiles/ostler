@@ -28,14 +28,14 @@ export function useLiveLists(
   const key = bodies.join('\u0000')
   useEffect(() => {
     if (!projectId || bodies.length === 0) return
-    return window.nexusAPI.onProjectStateChange?.((update) => {
+    return window.ostlerAPI.onProjectStateChange?.((update) => {
       if (update.projectId === projectId && update.field === 'planning') setTick((n) => n + 1)
     })
   }, [projectId, bodies.length > 0])
   useEffect(() => {
     if (!projectId || bodies.length === 0) return
     let live = true
-    void window.nexusAPI.queryLiveLists(projectId, [...bodies]).then((result) => {
+    void window.ostlerAPI.queryLiveLists(projectId, [...bodies]).then((result) => {
       if (!live) return
       const map = new Map<string, LiveListResult>()
       bodies.forEach((body, index) => {
@@ -63,7 +63,7 @@ export interface LiveListProps {
 }
 
 /**
- * A `nexus-tasks` block drawn as a live list (N4.4c): its title, a count by
+ * An `ostler-tasks` block drawn as a live list (N4.4c): its title, a count by
  * status, the first tasks with status, assignee and due date, then "and 12
  * more", which opens the List with the same filter. A block that cannot be
  * shown is a quiet note with its own text, never an error.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { todayIsoDate } from '@shared/dates'
-import type { LibraryItem } from '@shared/nexus-api'
+import type { LibraryItem } from '@shared/ostler-api'
 import type { NoteActionsDraft } from '@shared/note-actions'
 import {
   Badge,
@@ -88,7 +88,7 @@ export function NoteActionsDialog({
 
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI
+    void window.ostlerAPI
       .findNoteActions(projectId, {
         itemId: item.id,
         today: todayIsoDate(),
@@ -137,7 +137,7 @@ export function NoteActionsDialog({
     if (!draft || busy || ticked === 0 || missingText) return
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.addNoteActions(projectId, {
+    const result = await window.ostlerAPI.addNoteActions(projectId, {
       draftId: draft.draftId,
       itemId: draft.itemId,
       tasks: tickedTasks.map((row) => ({
@@ -164,14 +164,14 @@ export function NoteActionsDialog({
     const { taskIds, decisionIds } = result.value
     toastUndo(addedText(taskIds.length, decisionIds.length), async () => {
       for (const id of decisionIds) {
-        const removed = await window.nexusAPI.deletePlanningDecision(id)
+        const removed = await window.ostlerAPI.deletePlanningDecision(id)
         if (!removed.ok) {
           toast({ title: removed.error, tone: 'danger' })
           return
         }
       }
       for (const id of taskIds) {
-        const removed = await window.nexusAPI.deletePlanningWorkItem(id)
+        const removed = await window.ostlerAPI.deletePlanningWorkItem(id)
         if (!removed.ok) {
           toast({ title: removed.error, tone: 'danger' })
           return
@@ -345,7 +345,7 @@ export function NoteActionsDialog({
 
 /**
  * "Find actions and decisions" on a Library note, brief or guide: shown only
- * while Nexus AI is set up. A Human only note says why it has no button.
+ * while Ostler AI is set up. A Human only note says why it has no button.
  */
 export function NoteActionsButton({
   projectId,
@@ -359,14 +359,14 @@ export function NoteActionsButton({
   if (!ai || item.archivedAt) return null
   if (item.kind !== 'note' && item.kind !== 'brief' && item.kind !== 'guide') return null
   if (item.aiAccess === 'human-only') {
-    return <p className="nexus-library-muted">{t('tasks:noteActions.humanOnly')}</p>
+    return <p className="ostler-library-muted">{t('tasks:noteActions.humanOnly')}</p>
   }
   return (
     <div className="note-actions__open">
       <Button variant="ai" size="sm" icon={Sparkles} onClick={() => setOpen(true)}>
         {t('tasks:noteActions.open')}
       </Button>
-      <span className="nexus-library-muted">{t('tasks:noteActions.sent')}</span>
+      <span className="ostler-library-muted">{t('tasks:noteActions.sent')}</span>
       {open && (
         <NoteActionsDialog projectId={projectId} item={item} onClose={() => setOpen(false)} />
       )}

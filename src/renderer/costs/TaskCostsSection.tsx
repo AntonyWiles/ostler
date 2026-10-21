@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
 import { formatIsoDate } from '@shared/dates'
 import { formatMoney, summarizeCosts, type Cost } from '@shared/money'
 import { t } from '@shared/i18n'
@@ -31,14 +31,14 @@ export function TaskCostsSection({
   const closed = Boolean(item.archivedAt) || Boolean(item.deletedAt)
 
   const remove = async (cost: Cost) => {
-    const result = await window.nexusAPI.deleteCost(item.projectId, cost.id)
+    const result = await window.ostlerAPI.deleteCost(item.projectId, cost.id)
     if (!result.ok) {
       toast({ title: t('projects:costs.couldNotDelete'), body: result.error, tone: 'danger' })
       return
     }
     void reload()
     toastUndo(t('projects:costs.deleted'), () =>
-      window.nexusAPI.restoreCost(item.projectId, result.value).then(() => reload())
+      window.ostlerAPI.restoreCost(item.projectId, result.value).then(() => reload())
     )
   }
 

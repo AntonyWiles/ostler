@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type SyntheticEvent
 } from 'react'
-import type { LinkTargetKind, SearchResult } from '@shared/nexus-api'
+import type { LinkTargetKind, SearchResult } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { itemLinkUrl } from '@shared/item-links'
 import { t } from '@shared/i18n'
@@ -124,7 +124,7 @@ export function useItemLinkPicker({
     }
     let live = true
     const timer = window.setTimeout(() => {
-      void window.nexusAPI
+      void window.ostlerAPI
         .search(query, { projectId, types: [...KINDS], limit: LIMIT })
         .then((result) => {
           if (!live || !result.ok) return

@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { LibraryItem, SearchResult } from '../../src/shared/nexus-api'
+import type { LibraryItem, SearchResult } from '../../src/shared/ostler-api'
 import { PlanningService } from '../../electron/services/planning-service'
 import { LibraryRepository } from '../../electron/services/database/library-repository'
 import { SearchService, likeSnippet } from '../../electron/services/search-service'
@@ -21,7 +21,7 @@ describe('SearchService', () => {
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-search-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-search-'))
     databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => projectIds)
   })

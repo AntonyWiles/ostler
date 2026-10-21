@@ -5,7 +5,7 @@ import type {
   PlanningPriority,
   PlanningWorkItem,
   PlanningWorkItemStatus
-} from '../nexus-api'
+} from '../ostler-api'
 import { addDays, compareIsoDates, daysFromToday, toIsoDate } from '../dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
 import { isStatusHidden } from '../board-columns'

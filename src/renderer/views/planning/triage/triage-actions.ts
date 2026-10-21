@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /**
@@ -12,13 +12,13 @@ export async function markTriagedDuplicate(
   originalId: string,
   toastUndo: (title: string, undo: () => Promise<unknown>) => unknown
 ): Promise<string | null> {
-  const result = await window.nexusAPI.markPlanningWorkItemDuplicate(item.id, originalId)
+  const result = await window.ostlerAPI.markPlanningWorkItemDuplicate(item.id, originalId)
   if (!result.ok) return result.error
   const link = result.value.link
   toastUndo(t('tasks:triage.markedDuplicate', { title: item.title }), async () => {
-    await window.nexusAPI.unarchivePlanningWorkItem(item.id)
-    await window.nexusAPI.removePlanningWorkItemLink(item.id, link.id)
-    await window.nexusAPI.updatePlanningWorkItem(item.id, { inTriage: true })
+    await window.ostlerAPI.unarchivePlanningWorkItem(item.id)
+    await window.ostlerAPI.removePlanningWorkItemLink(item.id, link.id)
+    await window.ostlerAPI.updatePlanningWorkItem(item.id, { inTriage: true })
   })
   return null
 }

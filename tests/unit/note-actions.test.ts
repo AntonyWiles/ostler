@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 const chat = vi.fn()
@@ -24,7 +24,7 @@ const { markAlreadyTasks, readNoteDecisions, NOTE_ACTIONS_MAX_CHARS } =
 const PROJECT = 'project-one'
 const DRAFT = '30000000-0000-4000-8000-000000000001'
 
-function configured(withAi = true): NexusConfig {
+function configured(withAi = true): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [
     {
@@ -61,7 +61,7 @@ let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-note-actions-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-note-actions-'))
   const dbPath = await createMigratedDatabase(tempDir)
   library = new LibraryService(dbPath, tempDir)
   planning = new PlanningService(dbPath, () => [PROJECT])
@@ -190,7 +190,7 @@ describe('AIPlanningService.findNoteActions', () => {
     expect(chat).not.toHaveBeenCalled()
   })
 
-  it('refuses when Nexus AI is not set up', async () => {
+  it('refuses when Ostler AI is not set up', async () => {
     const note = library.createItem(PROJECT, { kind: 'note', title: 'Sync', body: 'Do it' })
     await expect(service(false).findNoteActions(PROJECT, note.id, input, [])).rejects.toThrow()
     expect(chat).not.toHaveBeenCalled()

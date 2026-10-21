@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 /**
- * Live everywhere (N5.8a): a change event reaches every Nexus window, and a
+ * Live everywhere (N5.8a): a change event reaches every Ostler window, and a
  * reply meant for one window (an AI stream, a dialog's parent) reaches only
  * the window whose IPC call it answers, across the handler's awaits.
  */
@@ -28,8 +28,8 @@ import {
   askingWindow,
   broadcastToWindows,
   createOtherWindowsNotifier,
-  openNexusWindows,
-  registerNexusWindow,
+  openOstlerWindows,
+  registerOstlerWindow,
   sendToWindow
 } from '../../electron/services/send-to-window'
 import { handleIpc } from '../../electron/ipc/handle-ipc'
@@ -55,18 +55,18 @@ function fakeWindow(name: string) {
   return win
 }
 
-describe('every Nexus window (N5.8a)', () => {
+describe('every Ostler window (N5.8a)', () => {
   it('broadcasts a change to the main window and every pop-out, and stops at a closed one', () => {
     const main = fakeWindow('main')
     const board = fakeWindow('board')
     const home = fakeWindow('home')
-    for (const win of [main, board, home]) registerNexusWindow(win as never)
-    broadcastToWindows('nexus:on-project-state-change', { projectId: 'p1' })
+    for (const win of [main, board, home]) registerOstlerWindow(win as never)
+    broadcastToWindows('ostler:on-project-state-change', { projectId: 'p1' })
     for (const win of [main, board, home]) expect(win.sent).toHaveLength(1)
 
     home.close()
-    expect(openNexusWindows()).not.toContain(home)
-    broadcastToWindows('nexus:on-project-state-change', { projectId: 'p1' })
+    expect(openOstlerWindows()).not.toContain(home)
+    broadcastToWindows('ostler:on-project-state-change', { projectId: 'p1' })
     expect(main.sent).toHaveLength(2)
     expect(board.sent).toHaveLength(2)
     expect(home.sent).toHaveLength(1)
@@ -77,15 +77,15 @@ describe('every Nexus window (N5.8a)', () => {
   it('answers only the window that asked, across awaits', async () => {
     const main = fakeWindow('main')
     const popOut = fakeWindow('pop-out')
-    registerNexusWindow(main as never)
-    registerNexusWindow(popOut as never)
+    registerOstlerWindow(main as never)
+    registerOstlerWindow(popOut as never)
     const seen: unknown[] = []
     handleIpc('test:ask', async () => {
       await new Promise((resolve) => setTimeout(resolve, 5))
       const replyTo = askingWindow()
       seen.push(replyTo)
       // As the AI stream does: to the asker, not to every window.
-      sendToWindow(replyTo, 'nexus:on-ai-stream-chunk', 'chunk')
+      sendToWindow(replyTo, 'ostler:on-ai-stream-chunk', 'chunk')
       return 'ok'
     })
     const handler = fake.handlers.get('test:ask')!
@@ -99,8 +99,8 @@ describe('every Nexus window (N5.8a)', () => {
       { ok: true, value: 'ok' }
     ])
     expect(seen).toEqual([popOut, main])
-    expect(popOut.sent).toEqual([{ channel: 'nexus:on-ai-stream-chunk', payload: 'chunk' }])
-    expect(main.sent).toEqual([{ channel: 'nexus:on-ai-stream-chunk', payload: 'chunk' }])
+    expect(popOut.sent).toEqual([{ channel: 'ostler:on-ai-stream-chunk', payload: 'chunk' }])
+    expect(main.sent).toEqual([{ channel: 'ostler:on-ai-stream-chunk', payload: 'chunk' }])
     // Outside an IPC call, nobody asked: callers fall back to the main window.
     expect(askingWindow()).toBeNull()
     main.close()
@@ -110,11 +110,11 @@ describe('every Nexus window (N5.8a)', () => {
   it('tells the other windows, once, about tasks one window changed', async () => {
     const main = fakeWindow('main')
     const popOut = fakeWindow('pop-out')
-    registerNexusWindow(main as never)
-    registerNexusWindow(popOut as never)
+    registerOstlerWindow(main as never)
+    registerOstlerWindow(popOut as never)
     const told: string[] = []
     const notify = createOtherWindowsNotifier((projectId, except) => {
-      broadcastToWindows('nexus:on-project-state-change', { projectId }, except)
+      broadcastToWindows('ostler:on-project-state-change', { projectId }, except)
       told.push(projectId)
     })
     handleIpc('test:write', () => {

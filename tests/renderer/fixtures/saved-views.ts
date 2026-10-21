@@ -1,4 +1,4 @@
-import type { NexusAPI, SavedView, SavedViewConfig, SavedViewType } from '@shared/nexus-api'
+import type { OstlerAPI, SavedView, SavedViewConfig, SavedViewType } from '@shared/ostler-api'
 
 /**
  * An in-memory saved views store with the same calls the app makes (P5.7),
@@ -25,7 +25,7 @@ export function fakeSavedViews(initial: SavedView[] = []) {
     createdAt: now(),
     updatedAt: now()
   })
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     listSavedViews: async (projectId) => ({
       ok: true,
       value: views.filter((view) =>

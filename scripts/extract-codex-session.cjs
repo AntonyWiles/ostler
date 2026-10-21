@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /*
- * Convert a generic agent-session JSONL file into a small, reviewable Nexus export.
+ * Convert a generic agent-session JSONL file into a small, reviewable Ostler export.
  *
  * The input is treated as data. No string from the rollout is evaluated or
  * executed, and the source file is never modified.
@@ -20,7 +20,7 @@ const {
   projectFolderName
 } = require('./agent-session-parser-core.cjs')
 
-const FORMAT = 'nexus.agent-session'
+const FORMAT = 'ostler.agent-session'
 const SCHEMA_VERSION = 1
 const MESSAGE_ROLES = new Set(['user', 'assistant'])
 const REASONING_ROLES = new Set(['reasoning', 'assistant_reasoning'])
@@ -68,7 +68,7 @@ class SessionExtractionError extends Error {
   constructor(code, inputPath, problems) {
     const guidance =
       code === 'PROJECT_MATCH_FAILED'
-        ? 'Update the Nexus project manifest or register the project before importing.'
+        ? 'Update the Ostler project manifest or register the project before importing.'
         : 'The agent-session JSONL format may have changed. Update scripts/extract-agent-session.cjs before importing new files.'
     super(
       [
@@ -170,7 +170,7 @@ function extractPathCandidates(text) {
   const windowsPaths = text.match(/[A-Za-z]:[\\/][^\s"'`<>|]+/g) || []
   for (const candidate of windowsPaths) addIfPresent(candidates, candidate)
 
-  // Relative paths such as src/shared/nexus-api.ts and docs\\progress.md.
+  // Relative paths such as src/shared/ostler-api.ts and docs\\progress.md.
   const relativePaths =
     text.match(
       /(?:^|[^A-Za-z0-9_])((?:\.\.?[\\/])?(?:[A-Za-z0-9_.@-]+[\\/])+[A-Za-z0-9_.@-]+(?:\.[A-Za-z0-9_-]+)?)/g
@@ -233,7 +233,7 @@ function validateProjectManifest(value, manifestPath) {
   const projects = Array.isArray(value) ? value : isObject(value) ? value.projects : null
   if (!Array.isArray(projects) || !projects.length)
     throw new Error(
-      `Nexus project manifest ${path.basename(manifestPath)} must contain a non-empty projects array.`
+      `Ostler project manifest ${path.basename(manifestPath)} must contain a non-empty projects array.`
     )
 
   for (const [index, project] of projects.entries()) {
@@ -244,7 +244,7 @@ function validateProjectManifest(value, manifestPath) {
       (!firstString(project.name) && !projectFolderName(project))
     ) {
       throw new Error(
-        `Invalid Nexus project at index ${index} in manifest ${path.basename(manifestPath)}. Each project needs id and path.`
+        `Invalid Ostler project at index ${index} in manifest ${path.basename(manifestPath)}. Each project needs id and path.`
       )
     }
   }
@@ -258,7 +258,7 @@ function loadProjectManifest(manifestPath) {
     parsed = JSON.parse(fs.readFileSync(resolved, 'utf8'))
   } catch (error) {
     throw new Error(
-      `Could not read Nexus project manifest ${path.basename(resolved)}: ${
+      `Could not read Ostler project manifest ${path.basename(resolved)}: ${
         error instanceof Error ? error.message : String(error)
       }`
     )
@@ -420,7 +420,7 @@ function validateExtractedSession(result, inputPath, options = {}) {
     problems.push('Could not determine the project folder name from session metadata.')
   if (options.requireProjectMatch && result.session.project.match.status !== 'matched') {
     problems.push(
-      `Nexus project match is ${result.session.project.match.status}; exactly one registered project is required.`
+      `Ostler project match is ${result.session.project.match.status}; exactly one registered project is required.`
     )
   }
   if (problems.length)
@@ -442,7 +442,7 @@ function removeUndefined(value) {
 }
 
 function outputPathFor(inputPath, outputDirectory) {
-  const basename = path.basename(inputPath, path.extname(inputPath)) + '.nexus.json'
+  const basename = path.basename(inputPath, path.extname(inputPath)) + '.ostler.json'
   return path.resolve(outputDirectory || path.dirname(inputPath), basename)
 }
 
@@ -481,7 +481,7 @@ function extractCodexSessionFile(inputPath, outputPath, options = {}) {
 
 function printHelp() {
   process.stdout.write(
-    `Usage:\n  node scripts/extract-agent-session.cjs <input.jsonl> [options]\n\nOptions:\n  --output <file>       Write one export to this exact path.\n  --output-dir <dir>    Write one .nexus.json file per input in this directory.\n  --projects <file>     Match each session to a Nexus config/projects JSON file.\n  --no-reasoning        Omit readable reasoning summaries.\n  --compact             Write compact JSON.\n  --help                Show this help.\n\nThe input JSONL is read-only. The command scans JSONL records generically,\nignores tool/metadata records, and fails loudly if parsing fails, user/assistant\ntext is missing, project identity is missing, or a supplied Nexus project\nmanifest does not produce exactly one match.\n`
+    `Usage:\n  node scripts/extract-agent-session.cjs <input.jsonl> [options]\n\nOptions:\n  --output <file>       Write one export to this exact path.\n  --output-dir <dir>    Write one .ostler.json file per input in this directory.\n  --projects <file>     Match each session to an Ostler config/projects JSON file.\n  --no-reasoning        Omit readable reasoning summaries.\n  --compact             Write compact JSON.\n  --help                Show this help.\n\nThe input JSONL is read-only. The command scans JSONL records generically,\nignores tool/metadata records, and fails loudly if parsing fails, user/assistant\ntext is missing, project identity is missing, or a supplied Ostler project\nmanifest does not produce exactly one match.\n`
   )
 }
 

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 
 const chat = vi.fn()
 vi.mock('../../electron/services/ai-provider', async (importActual) => ({
@@ -23,11 +23,11 @@ import {
   isAiFillOutOfDate,
   readAiFieldAnswer
 } from '../../src/shared/planning/ai-fields'
-import { buildAiFieldFillUserPrompt } from '../../src/shared/nexus-ai-prompts'
+import { buildAiFieldFillUserPrompt } from '../../src/shared/ostler-ai-prompts'
 import { validateProjectPackage } from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
 
-/** AI fields (N8.4, N58 choice A): Nexus AI suggests, and the person's Fill with AI saves. */
+/** AI fields (N8.4, N58 choice A): Ostler AI suggests, and the person's Fill with AI saves. */
 
 function answer(value: unknown): AsyncGenerator<string> {
   return (async function* () {
@@ -35,7 +35,7 @@ function answer(value: unknown): AsyncGenerator<string> {
   })()
 }
 
-function configured(apiKey = 'key-in-memory'): NexusConfig {
+function configured(apiKey = 'key-in-memory'): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.ai.provider = 'openai'
   config.ai.apiKey = apiKey
@@ -67,7 +67,7 @@ describe('AI fields', () => {
 
   beforeEach(async () => {
     chat.mockReset()
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-fields-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-fields-'))
     databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => ['p1', 'p2', ...moreProjects()])
   })
@@ -164,7 +164,7 @@ describe('AI fields', () => {
       { workItemId: item.id, value: suggestion.value, sourceHash: suggestion.sourceHash }
     ])
     expect(planning.getWorkItem(item.id).fieldFills?.[room.id]).toEqual({
-      filledBy: 'nexus-ai',
+      filledBy: 'ostler-ai',
       sourceHash: suggestion.sourceHash
     })
   })
@@ -180,7 +180,7 @@ describe('AI fields', () => {
     expect(await suggest(item.id, room.id)).toMatchObject({ value: null, note: 'notAnOption' })
   })
 
-  it('refuses to suggest while Nexus AI is not set up, and reads nothing', async () => {
+  it('refuses to suggest while Ostler AI is not set up, and reads nothing', async () => {
     const build = vi.fn()
     await expect(
       new AIPlanningService(tempDir, () => configured('')).suggestAiFieldValue('p1', build)
@@ -209,13 +209,13 @@ describe('AI fields', () => {
     expect(replaced.filled).toEqual([mine.id, empty.id])
     expect(planning.getWorkItem(mine.id).fieldValues?.[summary.id]).toBe('AI words')
     const activity = planning.listActivity('p1', mine.id).entries
-    expect(activity.map((entry) => entry.summary)).toContain('Nexus AI filled Summary')
+    expect(activity.map((entry) => entry.summary)).toContain('Ostler AI filled Summary')
 
     // One undo for the whole batch: every value and who filled it as before.
     planning.restoreAiFieldFills('p1', replaced.before)
     expect(planning.getWorkItem(mine.id).fieldValues?.[summary.id]).toBe('My words')
     expect(planning.getWorkItem(mine.id).fieldFills?.[summary.id]?.filledBy).toBe('person')
-    expect(planning.getWorkItem(empty.id).fieldFills?.[summary.id]?.filledBy).toBe('nexus-ai')
+    expect(planning.getWorkItem(empty.id).fieldFills?.[summary.id]?.filledBy).toBe('ostler-ai')
     planning.restoreAiFieldFills('p1', kept.before)
     expect(planning.getWorkItem(empty.id).fieldValues).toEqual({})
   })
@@ -304,7 +304,7 @@ describe('AI fields', () => {
     try {
       const source = packages.createProjectFromPackage
       const pkg = validateProjectPackage({
-        format: 'nexus-project-package',
+        format: 'ostler-project-package',
         version: 1,
         project: { name: 'House', color: '#ec4899', estimateUnit: 'points' },
         fields: [
@@ -327,7 +327,7 @@ describe('AI fields', () => {
       expect(notes.aiInstruction).toBeNull()
       const item = planning.listWorkItems(project.id)[0]
       expect(item.fieldFills).toEqual({
-        [summary.id]: { filledBy: 'nexus-ai', sourceHash: 'abcdef12' },
+        [summary.id]: { filledBy: 'ostler-ai', sourceHash: 'abcdef12' },
         [notes.id]: { filledBy: 'person', sourceHash: null }
       })
       const exported = packages.exportProjectAsPackage(project.id, {
@@ -341,7 +341,7 @@ describe('AI fields', () => {
       // An instruction on a type that cannot have one is refused.
       expect(
         validateProjectPackage({
-          format: 'nexus-project-package',
+          format: 'ostler-project-package',
           version: 1,
           project: { name: 'Bad', color: '#ec4899', estimateUnit: 'points' },
           fields: [{ ref: 'f1', name: 'Count', type: 'number', aiInstruction: 'Guess' }],

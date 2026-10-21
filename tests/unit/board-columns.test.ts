@@ -6,7 +6,7 @@ import {
   visibleStatuses
 } from '../../src/shared/board-columns'
 import { TASK_STATUSES, TASK_STATUS_LABELS, taskStatusLabel } from '../../src/shared/task-labels'
-import type { PlanningColumnSettings } from '../../src/shared/nexus-api'
+import type { PlanningColumnSettings } from '../../src/shared/ostler-api'
 
 /** A project's column words and hidden columns (R2.4, D34). */
 describe('taskStatusLabel for a project', () => {

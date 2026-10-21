@@ -4,12 +4,12 @@
  *
  * An agent stopping its own preview server ran
  *   Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*vite*' } | ... Stop-Process
- * which matched Nexus's own electron-vite and killed Nexus mid-session. The
- * agent never needs to do this: Nexus stops everything still running from its
+ * which matched Ostler's own electron-vite and killed Ostler mid-session. The
+ * agent never needs to do this: Ostler stops everything still running from its
  * workspace when the session ends. Killing one PID it started stays allowed.
  *
  * Self-contained on purpose: its source is embedded in the opencode plugin
- * (see nexus-plugin-template.ts), so it may not reference anything outside it.
+ * (see ostler-plugin-template.ts), so it may not reference anything outside it.
  */
 export function killsProcessesByPattern(command: string): boolean {
   const text = String(command || '').toLowerCase()

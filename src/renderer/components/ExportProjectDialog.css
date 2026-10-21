@@ -1,14 +1,14 @@
-.nexus-export-project {
+.ostler-export-project {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
 }
 
-.nexus-export-project p {
+.ostler-export-project p {
   margin: 0;
 }
 
-.nexus-export-project__note {
+.ostler-export-project__note {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
 }

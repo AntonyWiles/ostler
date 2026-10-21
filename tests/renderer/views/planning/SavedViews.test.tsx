@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { PlanningWorkItem, SavedView } from '@shared/nexus-api'
+import type { PlanningWorkItem, SavedView } from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { BoardView } from '@renderer/views/planning/BoardView'
 import { ListView } from '@renderer/views/planning/list/ListView'
@@ -12,7 +12,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 import { withElementSize } from '../../fixtures/layout'
 
@@ -29,7 +29,7 @@ function Live({ view }: { view: 'board' | 'list' }) {
 
 function renderView(view: 'board' | 'list', initial: SavedView[] = [], entry = '/') {
   const saved = fakeSavedViews(initial)
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...saved.api,
     getPlanningWorkItems: async () => ({ ok: true, value: ITEMS })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { HarnessSession, HarnessTask, PlanningWorkItem } from '@shared/nexus-api'
+import type { HarnessSession, HarnessTask, PlanningWorkItem } from '@shared/ostler-api'
 import { diffLineClass, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Checkbox } from '../../ui'
 import { runCanRunAgain, sessionRunState } from '@shared/agent-run-state'
@@ -303,7 +303,7 @@ function DrawerReviewActions({
             setSendingBack(null)
             const sent = session.reviewDrafts
             void runHarnessAction(async () => {
-              const result = await window.nexusAPI.sendBackHarnessTaskWork(
+              const result = await window.ostlerAPI.sendBackHarnessTaskWork(
                 ws.projectId,
                 session.id,
                 reason,

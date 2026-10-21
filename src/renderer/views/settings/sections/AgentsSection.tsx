@@ -5,10 +5,10 @@ import type {
   HarnessReport,
   RendererConfig,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { presetForSettings } from '@shared/ai-presets'
 import { projectFolder } from '@shared/project-folder'
-import { useNexus } from '../../../context/NexusContext'
+import { useOstler } from '../../../context/OstlerContext'
 import { useSavedDraft } from '../../../hooks/useSavedDraft'
 import { Badge, Button, type BadgeTone, InlineAlert, Select, Switch, TextField } from '../../../ui'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
@@ -51,7 +51,7 @@ export function AgentsSection() {
   const { config, saveConfig } = useSettings()
   const on = config.harness.enabled
   // Turning agents on walks through the guided setup first (P7.2); "Set up
-  // AI…" in it swaps to Nexus AI's own setup and back.
+  // AI…" in it swaps to Ostler AI's own setup and back.
   const [setup, setSetup] = useState<'agents' | 'ai' | null>(null)
 
   return (
@@ -64,13 +64,13 @@ export function AgentsSection() {
             if (event.target.checked) setSetup('agents')
             else void saveConfig({ harness: { enabled: false } })
           }}
-          aria-describedby="nexus-agents-explainer"
+          aria-describedby="ostler-agents-explainer"
         />
-        <p id="nexus-agents-explainer" className="nexus-settings-text">
+        <p id="ostler-agents-explainer" className="ostler-settings-text">
           {t('agents:agentsSection.agentsAiCodingAssistants')}
         </p>
         {!on && (
-          <p className="nexus-settings-hint">{t('agents:agentsSection.whileOffHidesEvery')}</p>
+          <p className="ostler-settings-hint">{t('agents:agentsSection.whileOffHidesEvery')}</p>
         )}
       </SettingsGroup>
       {on && <AgentDetails />}
@@ -87,7 +87,7 @@ export function AgentsSection() {
   )
 }
 
-/** Nexus AI's setup, opened from the agent setup's checks. */
+/** Ostler AI's setup, opened from the agent setup's checks. */
 function AiSetupStep({ onDone }: { onDone: () => void }) {
   const { config, saveConfig, setConfig } = useSettings()
   return (
@@ -102,7 +102,7 @@ function AiSetupStep({ onDone }: { onDone: () => void }) {
 
 /**
  * The connection the built-in agent's own model runs on: its provider with
- * Nexus AI's key, and Nexus AI's address only for a custom provider, as
+ * Ostler AI's key, and Ostler AI's address only for a custom provider, as
  * `resolveOpenCodeTarget` does when it starts a session.
  */
 function agentEffortDraft(config: RendererConfig): AIConnectionDraft {
@@ -156,7 +156,7 @@ function BuiltInAgentGroup() {
         }
       />
       {ownModel && (
-        <div className="nexus-settings-inline-actions">
+        <div className="ostler-settings-inline-actions">
           <Select
             label={t('agents:agentsSection.provider')}
             options={AGENT_PROVIDER_OPTIONS}
@@ -301,7 +301,7 @@ function AgentDetails() {
 
 /** Each project's agent health, one project at a time. */
 function ProjectAgentSettings() {
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
   const project = projects.find((candidate) => candidate.id === projectId) ?? projects[0]
 
@@ -334,7 +334,7 @@ function ProjectAgentHealth({ project }: { project: RendererProject }) {
     if (!hasFolder) return
     setBusy(true)
     try {
-      const result = await window.nexusAPI.getHarnessReport(id)
+      const result = await window.ostlerAPI.getHarnessReport(id)
       if (result.ok) setReport(result.value)
       else setError(result.error)
     } finally {
@@ -347,7 +347,7 @@ function ProjectAgentHealth({ project }: { project: RendererProject }) {
   }, [load])
 
   return (
-    <div className="nexus-settings-subsections">
+    <div className="ostler-settings-subsections">
       {error && (
         <InlineAlert tone="danger" onDismiss={() => setError(null)}>
           {error}
@@ -355,11 +355,11 @@ function ProjectAgentHealth({ project }: { project: RendererProject }) {
       )}
 
       {!hasFolder && (
-        <p className="nexus-settings-hint">{t('agents:agentsSection.agentsWorkProjectsFolder')}</p>
+        <p className="ostler-settings-hint">{t('agents:agentsSection.agentsWorkProjectsFolder')}</p>
       )}
 
       {hasFolder && (
-        <section className="nexus-settings-subsection" aria-labelledby={`health-${id}`}>
+        <section className="ostler-settings-subsection" aria-labelledby={`health-${id}`}>
           <h4 id={`health-${id}`}>
             {t('agents:agentsSection.health')}{' '}
             {report && (
@@ -370,8 +370,8 @@ function ProjectAgentHealth({ project }: { project: RendererProject }) {
           </h4>
           {report ? (
             <>
-              <p className="nexus-settings-text">{report.summary}</p>
-              <p className="nexus-settings-hint">
+              <p className="ostler-settings-text">{report.summary}</p>
+              <p className="ostler-settings-hint">
                 {t('agents:agentsSection.workingWaitingReviewQueued', {
                   reviewSessions: report.metrics.reviewSessions,
                   when: formatRelativeTime(new Date(report.generatedAt).getTime()),
@@ -380,7 +380,7 @@ function ProjectAgentHealth({ project }: { project: RendererProject }) {
                 })}
               </p>
               {report.alerts.length > 0 && (
-                <ul className="nexus-settings-list">
+                <ul className="ostler-settings-list">
                   {report.alerts.map((alert) => (
                     <li key={alert.code}>
                       <strong>{alert.title}</strong> {alert.detail}
@@ -388,14 +388,14 @@ function ProjectAgentHealth({ project }: { project: RendererProject }) {
                   ))}
                 </ul>
               )}
-              <div className="nexus-settings-inline-actions">
+              <div className="ostler-settings-inline-actions">
                 <Button size="sm" disabled={busy} onClick={() => void load()}>
                   {t('agents:agentsSection.refresh')}
                 </Button>
               </div>
             </>
           ) : (
-            <p className="nexus-settings-hint">
+            <p className="ostler-settings-hint">
               {t('agents:agentsSection.firstReportAppearsWithin')}
             </p>
           )}

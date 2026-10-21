@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { parsePopOutRoute } from '@shared/pop-out'
 import { useConfirm, useToast } from '../ui'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { findProjectView } from '../navigation/registry'
 import { t } from '@shared/i18n'
 
@@ -38,10 +38,10 @@ export function describePopOutRoute(
 export function useOpenInNewWindow(): (route: string) => Promise<void> {
   const confirm = useConfirm()
   const { toast } = useToast()
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   return useCallback(
     async (route: string) => {
-      let result = await window.nexusAPI.openInNewWindow(route)
+      let result = await window.ostlerAPI.openInNewWindow(route)
       if (result.ok && !result.value.opened) {
         const closeOldest = await confirm({
           title: t('navigation:popOut.fullTitle'),
@@ -51,7 +51,7 @@ export function useOpenInNewWindow(): (route: string) => Promise<void> {
           confirmLabel: t('navigation:popOut.closeOldest')
         })
         if (!closeOldest) return
-        result = await window.nexusAPI.openInNewWindow(route, true)
+        result = await window.ostlerAPI.openInNewWindow(route, true)
       }
       if (!result.ok)
         toast({ title: t('navigation:popOut.couldNotOpen'), body: result.error, tone: 'danger' })

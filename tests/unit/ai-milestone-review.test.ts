@@ -7,9 +7,9 @@ describe('clipForModel', () => {
     expect(clipForModel('short', 100)).toBe('short')
   })
 
-  it('cuts at a word and says Nexus shortened it', () => {
+  it('cuts at a word and says Ostler shortened it', () => {
     const clipped = clipForModel('the production build checks every route', 25)
-    expect(clipped.startsWith('the production build … [Nexus shortened')).toBe(true)
+    expect(clipped.startsWith('the production build … [Ostler shortened')).toBe(true)
     expect(clipped).toContain('not incomplete')
   })
 

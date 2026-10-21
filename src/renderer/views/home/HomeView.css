@@ -1,6 +1,6 @@
 /* Home. Tokens only. */
 
-.nexus-home {
+.ostler-home {
   display: flex;
   flex-direction: column;
   gap: var(--space-500);
@@ -9,26 +9,26 @@
   background: var(--color-bg);
 }
 
-.nexus-home-header {
+.ostler-home-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-300);
 }
 
-.nexus-home-header h1 {
+.ostler-home-header h1 {
   margin: 0;
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-title);
 }
 
-.nexus-home-header p {
+.ostler-home-header p {
   margin: var(--space-100) 0 0;
   color: var(--color-text-secondary);
 }
 
-.nexus-home-header-actions {
+.ostler-home-header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -36,53 +36,53 @@
   gap: var(--space-200);
 }
 
-.nexus-home-last-review {
+.ostler-home-last-review {
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
 }
 
-.nexus-home-quiet {
+.ostler-home-quiet {
   margin: 0;
   color: var(--color-text-secondary);
 }
 
 /* "Show 12 more" under a long Today, Upcoming or Needs you. */
-.nexus-home-more {
+.ostler-home-more {
   align-self: flex-start;
   margin-top: var(--space-100);
 }
 
 @media (width < 1000px) {
-  .nexus-home {
+  .ostler-home {
     padding: var(--space-400);
   }
 }
 
-.nexus-home-columns {
+.ostler-home-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-500);
   align-items: start;
 }
 
-.nexus-home-day {
+.ostler-home-day {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
 }
 
-.nexus-home-day + .nexus-home-day {
+.ostler-home-day + .ostler-home-day {
   margin-top: var(--space-300);
 }
 
-.nexus-home-day h3 {
+.ostler-home-day h3 {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
 }
 
-.nexus-home-tasks {
+.ostler-home-tasks {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
@@ -91,7 +91,7 @@
   list-style: none;
 }
 
-.nexus-home-task {
+.ostler-home-task {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -103,39 +103,39 @@
   background: var(--color-surface);
 }
 
-.nexus-home-task:hover {
+.ostler-home-task:hover {
   background: var(--color-surface-hover);
 }
 
-.nexus-home-task__status {
+.ostler-home-task__status {
   color: var(--status-color, currentColor);
 }
 
-.nexus-home-task__status.ui-status-badge--backlog {
+.ostler-home-task__status.ui-status-badge--backlog {
   color: var(--status-backlog);
 }
 
-.nexus-home-task__status.ui-status-badge--ready {
+.ostler-home-task__status.ui-status-badge--ready {
   color: var(--status-ready);
 }
 
-.nexus-home-task__status.ui-status-badge--active {
+.ostler-home-task__status.ui-status-badge--active {
   color: var(--status-active);
 }
 
-.nexus-home-task__status.ui-status-badge--blocked {
+.ostler-home-task__status.ui-status-badge--blocked {
   color: var(--status-blocked);
 }
 
-.nexus-home-task__status.ui-status-badge--review {
+.ostler-home-task__status.ui-status-badge--review {
   color: var(--status-review);
 }
 
-.nexus-home-task__status.ui-status-badge--done {
+.ostler-home-task__status.ui-status-badge--done {
   color: var(--status-done);
 }
 
-.nexus-home-task__title {
+.ostler-home-task__title {
   overflow: hidden;
   color: var(--color-text);
   text-decoration: none;
@@ -143,17 +143,17 @@
   white-space: nowrap;
 }
 
-.nexus-home-task__title:hover {
+.ostler-home-task__title:hover {
   text-decoration: underline;
 }
 
-.nexus-home-task__title:focus-visible {
+.ostler-home-task__title:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
   border-radius: var(--radius-control);
 }
 
-.nexus-home-task__meta {
+.ostler-home-task__meta {
   display: inline-flex;
   align-items: center;
   gap: var(--space-300);
@@ -162,69 +162,69 @@
   white-space: nowrap;
 }
 
-.nexus-home-task__project {
+.ostler-home-task__project {
   display: inline-flex;
   align-items: center;
   gap: var(--space-100);
 }
 
-.nexus-home-task__dot {
+.ostler-home-task__dot {
   width: var(--space-200);
   height: var(--space-200);
   border-radius: var(--radius-full);
 }
 
-.nexus-home-task__meta .is-overdue {
+.ostler-home-task__meta .is-overdue {
   color: var(--color-danger);
 }
 
-.nexus-home-task__nobody {
+.ostler-home-task__nobody {
   color: var(--color-text-muted);
 }
 
 @media (width < 1200px) {
-  .nexus-home-columns {
+  .ostler-home-columns {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (width < 1000px) {
-  .nexus-home-task {
+  .ostler-home-task {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .nexus-home-task__meta {
+  .ostler-home-task__meta {
     grid-column: 2;
   }
 }
 
 /* Getting started (P8.1). */
-.nexus-getting-started {
+.ostler-getting-started {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
 }
 
-.nexus-getting-started__header {
+.ostler-getting-started__header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-300);
 }
 
-.nexus-getting-started__header h2 {
+.ostler-getting-started__header h2 {
   margin: 0;
   font-size: var(--text-heading-sm);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-heading-sm);
 }
 
-.nexus-getting-started__header p {
+.ostler-getting-started__header p {
   margin: var(--space-050) 0 0;
   color: var(--color-text-secondary);
 }
 
-.nexus-getting-started__steps {
+.ostler-getting-started__steps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-200) var(--space-500);
@@ -233,7 +233,7 @@
   list-style: none;
 }
 
-.nexus-getting-started__steps li {
+.ostler-getting-started__steps li {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -241,64 +241,64 @@
   min-height: var(--control-height);
 }
 
-.nexus-getting-started__mark {
+.ostler-getting-started__mark {
   color: var(--color-text-muted);
 }
 
-.nexus-getting-started__steps li.is-done .nexus-getting-started__mark {
+.ostler-getting-started__steps li.is-done .ostler-getting-started__mark {
   color: var(--color-success);
 }
 
-.nexus-getting-started__steps li.is-done .nexus-getting-started__label {
+.ostler-getting-started__steps li.is-done .ostler-getting-started__label {
   color: var(--color-text-secondary);
   text-decoration: line-through;
 }
 
-.nexus-getting-started__label {
+.ostler-getting-started__label {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.nexus-getting-started__optional,
-.nexus-getting-started__how {
+.ostler-getting-started__optional,
+.ostler-getting-started__how {
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
 }
 
 @media (width < 1000px) {
-  .nexus-getting-started__steps {
+  .ostler-getting-started__steps {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /* My day (N1.4): a grip, the done tick, the title and its details. Done reads as words too. */
-.nexus-my-day__task {
+.ostler-my-day__task {
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   cursor: grab;
 }
 
-.nexus-my-day__grip {
+.ostler-my-day__grip {
   color: var(--color-text-muted);
 }
 
-.nexus-my-day__task.is-done .nexus-home-task__title {
+.ostler-my-day__task.is-done .ostler-home-task__title {
   color: var(--color-text-secondary);
   text-decoration: line-through;
 }
 
-.nexus-my-day__task.is-dragging {
+.ostler-my-day__task.is-dragging {
   opacity: 0.5;
 }
 
-.nexus-my-day__task.is-drop-before {
+.ostler-my-day__task.is-drop-before {
   box-shadow: inset 0 var(--space-050) 0 var(--color-accent);
 }
 
-.nexus-my-day__task.is-drop-after {
+.ostler-my-day__task.is-drop-after {
   box-shadow: inset 0 calc(var(--space-050) * -1) 0 var(--color-accent);
 }
 
-.nexus-my-day-left {
+.ostler-my-day-left {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -306,11 +306,11 @@
 }
 
 @media (width < 1000px) {
-  .nexus-my-day__task {
+  .ostler-my-day__task {
     grid-template-columns: auto auto minmax(0, 1fr);
   }
 
-  .nexus-my-day__task .nexus-home-task__meta {
+  .ostler-my-day__task .ostler-home-task__meta {
     grid-column: 3;
   }
 }

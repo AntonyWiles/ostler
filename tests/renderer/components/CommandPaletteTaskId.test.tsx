@@ -2,9 +2,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject, SearchResult } from '@shared/nexus-api'
+import type { RendererProject, SearchResult } from '@shared/ostler-api'
 import { CommandPalette } from '@renderer/components/CommandPalette'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 /** Finding a task by its ID (N9.8a) in the command palette: first, and opened on Enter. */
 
@@ -20,8 +20,8 @@ const projects = [
   } as RendererProject
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects })
 }))
 
 function Where() {
@@ -45,7 +45,7 @@ describe('CommandPalette and task IDs', () => {
   for (const typed of ['SHOP-12', 'shop-12', 'shop 12']) {
     it(`shows the task first for "${typed}" and opens it on Enter`, async () => {
       const search = vi.fn(async () => ({ ok: true as const, value: [TASK] }))
-      installNexusApi({ search, listSavedViews: async () => ({ ok: true, value: [] }) })
+      installOstlerApi({ search, listSavedViews: async () => ({ ok: true, value: [] }) })
       const onOpenChange = vi.fn()
       render(
         <MemoryRouter initialEntries={['/home']}>

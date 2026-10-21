@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) => key,
   decryptApiKey: (value: string) => value,
   sealSecret: (token: string) => token,
@@ -19,7 +19,7 @@ import { HarnessHttpServer } from '../../electron/services/harness-http-server'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import { resolveProjectConventions } from '../../electron/services/project-conventions'
-import type { ProjectLesson, WatchedProject } from '../../src/shared/nexus-api'
+import type { ProjectLesson, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -42,7 +42,7 @@ describe('lessons over the automation API and to connected agents (N9.6a)', () =
     store.getProjects().map((project) => ({ ...project, automationToken: TOKEN }))
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-lessons-routes-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-lessons-routes-'))
     const folder = path.join(root, 'project')
     await initProjectRepository(folder)
     store = new ConfigStore(path.join(root, 'config.json'))

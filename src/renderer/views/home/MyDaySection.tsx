@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { MyDayTask } from '@shared/nexus-api'
+import type { MyDayTask } from '@shared/ostler-api'
 import { formatIsoDateShort } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { taskPath } from '../../navigation/paths'
@@ -72,7 +72,7 @@ export function MyDaySection({
     order,
     (task, placement, next) => {
       setOrder(next)
-      void window.nexusAPI.moveInMyDay(task.id, { date: today, ...placement }).then((result) => {
+      void window.ostlerAPI.moveInMyDay(task.id, { date: today, ...placement }).then((result) => {
         if (!result.ok) failed(result.error)
         onChanged()
       })
@@ -87,7 +87,7 @@ export function MyDaySection({
         entry.id === task.id ? { ...entry, status: done ? 'done' : 'ready' } : entry
       )
     )
-    const result = await window.nexusAPI.updatePlanningWorkItem(task.id, {
+    const result = await window.ostlerAPI.updatePlanningWorkItem(task.id, {
       status: done ? 'done' : 'ready'
     })
     if (!result.ok) {
@@ -102,11 +102,11 @@ export function MyDaySection({
     const index = order.findIndex((candidate) => candidate.id === task.id)
     const previous = order[index - 1]
     const next = order[index + 1]
-    const result = await window.nexusAPI.removeFromMyDay(task.id, today)
+    const result = await window.ostlerAPI.removeFromMyDay(task.id, today)
     if (!result.ok) return failed(result.error)
     onChanged()
     toastUndo(t('views:myDay.removed', { title: task.title }), async () => {
-      await window.nexusAPI.addToMyDay(task.id, {
+      await window.ostlerAPI.addToMyDay(task.id, {
         date: today,
         ...(previous ? { afterId: previous.id } : next ? { beforeId: next.id } : {})
       })
@@ -117,7 +117,10 @@ export function MyDaySection({
   // Today's time blocks (N3.4a), every project's, in time order, above the list.
   const blockList =
     blocks.length > 0 ? (
-      <ul className="time-block-list nexus-my-day__blocks" aria-label={t('views:timeBlocks.today')}>
+      <ul
+        className="time-block-list ostler-my-day__blocks"
+        aria-label={t('views:timeBlocks.today')}
+      >
         {blocks.map((block) => {
           const state = blockPassedState(block)
           return (
@@ -142,7 +145,7 @@ export function MyDaySection({
       <>
         {moves}
         {blockList}
-        <p className="nexus-home-quiet">{t('views:myDay.empty')}</p>
+        <p className="ostler-home-quiet">{t('views:myDay.empty')}</p>
       </>
     )
 
@@ -150,7 +153,7 @@ export function MyDaySection({
     <>
       {moves}
       {blockList}
-      <ul className="nexus-home-tasks nexus-my-day" aria-label={t('views:myDay.tasks')}>
+      <ul className="ostler-home-tasks ostler-my-day" aria-label={t('views:myDay.tasks')}>
         {order.map((task) => {
           const row = rowProps(task)
           const done = task.status === 'done'
@@ -162,11 +165,16 @@ export function MyDaySection({
             <li
               key={task.id}
               {...row}
-              className={['nexus-home-task', 'nexus-my-day__task', done && 'is-done', row.className]
+              className={[
+                'ostler-home-task',
+                'ostler-my-day__task',
+                done && 'is-done',
+                row.className
+              ]
                 .filter(Boolean)
                 .join(' ')}
             >
-              <GripVertical className="nexus-my-day__grip" aria-hidden="true" />
+              <GripVertical className="ostler-my-day__grip" aria-hidden="true" />
               <Checkbox
                 label={null}
                 aria-label={t(done ? 'views:myDay.markNotDone' : 'views:myDay.markDone', {
@@ -177,7 +185,7 @@ export function MyDaySection({
                 onChange={(event) => void setDone(task, event.target.checked)}
               />
               <Link
-                className="nexus-home-task__title"
+                className="ostler-home-task__title"
                 to={taskPath(task.projectId, task.id)}
                 data-my-day-id={task.id}
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
@@ -186,10 +194,10 @@ export function MyDaySection({
               >
                 {task.title}
               </Link>
-              <span className="nexus-home-task__meta">
-                <span className="nexus-home-task__project">
+              <span className="ostler-home-task__meta">
+                <span className="ostler-home-task__project">
                   <span
-                    className="nexus-home-task__dot"
+                    className="ostler-home-task__dot"
                     style={{ background: task.projectColor }}
                     aria-hidden="true"
                   />

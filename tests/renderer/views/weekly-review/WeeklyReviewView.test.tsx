@@ -2,15 +2,15 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WeeklyReview, WeeklyReviewTask } from '@shared/nexus-api'
+import type { WeeklyReview, WeeklyReviewTask } from '@shared/ostler-api'
 import { WeeklyReviewView } from '@renderer/views/weekly-review/WeeklyReviewView'
 import { REVIEW_PROGRESS_KEY } from '@renderer/views/weekly-review/review-progress'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({
     projects: [{ id: 'p1', name: 'Website', color: '#3b82f6', enabled: true }],
     loading: false
   })
@@ -60,7 +60,7 @@ function setup() {
       value: { id: 'r1', finishedAt: Date.now(), steps: steps as never }
     }))
   }
-  installNexusApi(api)
+  installOstlerApi(api)
   const view = () =>
     render(
       <MemoryRouter>

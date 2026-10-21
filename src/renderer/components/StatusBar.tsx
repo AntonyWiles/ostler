@@ -8,7 +8,7 @@ import './StatusBar.css'
 import { t } from '@shared/i18n'
 
 /**
- * The app's footer: the running timer (R2.3), then background activity. Agents running, Nexus AI busy, and Stop all AI while
+ * The app's footer: the running timer (R2.3), then background activity. Agents running, Ostler AI busy, and Stop all AI while
  * AI or agents are on. The watcher, database size and AI setup live in
  * Settings.
  */
@@ -23,13 +23,13 @@ export function StatusBar() {
   const [stopNotice, setStopNotice] = useState<string | null>(null)
 
   useEffect(() => {
-    void window.nexusAPI.getAIHaltState().then((result) => {
+    void window.ostlerAPI.getAIHaltState().then((result) => {
       if (!result.ok) return
       setHalted(result.value.halted)
       setActiveRequests(result.value.activeRequests ?? 0)
     })
     // Main pushes 'ai' whenever a model request starts or finishes.
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field !== 'ai') return
       const data = update.data as { activeRequests?: number; halted?: boolean } | null
       setActiveRequests(data?.activeRequests ?? 0)
@@ -47,7 +47,7 @@ export function StatusBar() {
   const emergencyStop = async () => {
     setStopping(true)
     try {
-      const result = await window.nexusAPI.emergencyStopAI()
+      const result = await window.ostlerAPI.emergencyStopAI()
       if (result.ok) {
         setHalted(true)
         const sessions = result.value.stoppedSessions ?? 0
@@ -61,7 +61,7 @@ export function StatusBar() {
   }
 
   const resumeAi = async () => {
-    const result = await window.nexusAPI.resumeAI()
+    const result = await window.ostlerAPI.resumeAI()
     if (result.ok) {
       setHalted(result.value.halted)
       setStopNotice(null)
@@ -73,7 +73,7 @@ export function StatusBar() {
   const showStop = features.ai || features.agents
 
   return (
-    <footer className="nexus-statusbar tabular-nums">
+    <footer className="ostler-statusbar tabular-nums">
       <div className="statusbar-left">
         <StatusBarFocus />
         <StatusBarTimer />

@@ -1,5 +1,5 @@
-import { IPC_CHANNELS, MAX_COMMENT_LENGTH } from '@shared/nexus-api'
-import type { PlanningComment, WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS, MAX_COMMENT_LENGTH } from '@shared/ostler-api'
+import type { PlanningComment, WatchedProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
 import type { CommentSummary, ImprovedWriting, ImproveWritingRequest } from '@shared/writing-help'
@@ -30,7 +30,7 @@ function commentAuthorName(comment: PlanningComment, peopleService: PeopleServic
         }
       }
       return 'Someone'
-    case 'nexus-ai':
+    case 'ostler-ai':
       return BRAND.aiName
     case 'automation':
       return 'Automation API'
@@ -60,7 +60,7 @@ export function summaryComments(
 }
 
 /**
- * Adds a summary the person chose to keep as a comment by Nexus AI. Undo is
+ * Adds a summary the person chose to keep as a comment by Ostler AI. Undo is
  * the ordinary comment delete. Shared by the handler and its tests.
  */
 export function addSummaryComment(
@@ -72,14 +72,14 @@ export function addSummaryComment(
     throw new Error(t('errors:writingHelp.summaryEmpty'))
   }
   return planningService.addComment(workItemId, summary.trim().slice(0, MAX_COMMENT_LENGTH), {
-    kind: 'nexus-ai'
+    kind: 'ostler-ai'
   })
 }
 
 /**
  * Writing help and summaries (N8.2). Improving and summarising send text
- * through Nexus AI and create nothing; adding a summary writes one comment.
- * Not in the automation API: Nexus AI features are not there, and an external
+ * through Ostler AI and create nothing; adding a summary writes one comment.
+ * Not in the automation API: Ostler AI features are not there, and an external
  * agent writes with its own model.
  */
 export function registerWritingHelpHandlers({

@@ -12,7 +12,7 @@ import {
   type ProjectHistoryFilter,
   type ProjectAutoDispatchConfig,
   type WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import type { HarnessService } from '../services/harness-service'
 import type { OpenCodeRunnerService } from '../services/opencode-runner-service'

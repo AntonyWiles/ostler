@@ -1,12 +1,12 @@
 import * as fs from 'fs'
 import * as path from 'path'
-import type { NexusAPI } from '../../../src/shared/nexus-api'
+import type { OstlerAPI } from '../../../src/shared/ostler-api'
 import { StepError, type Session } from '../lib/session'
 import type { PhaseContext } from './phases'
 
 /** The steps every journey is made of: what a person does, and how the monkey checks it. */
 
-export const SAMPLE_PROJECT = 'Welcome to Nexus'
+export const SAMPLE_PROJECT = 'Welcome to Ostler'
 
 export function day(offset: number): string {
   const date = new Date()
@@ -49,7 +49,7 @@ export async function attempt(
       severity,
       title: `${label}: ${message}`.slice(0, 200),
       details:
-        'A step a person would take did not work. Either Nexus is wrong here, or the screen changed ' +
+        'A step a person would take did not work. Either Ostler is wrong here, or the screen changed ' +
         'and the journey needs updating (tests/monkey/journeys/dummy-app.ts). The screenshot shows which.\n\n' +
         (error instanceof Error ? (error.stack ?? message) : message),
       where: await session.screen(),
@@ -67,7 +67,7 @@ export async function attempt(
   }
 }
 
-/** Records a finding when what Nexus shows or stores is not what it should be. */
+/** Records a finding when what Ostler shows or stores is not what it should be. */
 export function verify(
   context: PhaseContext,
   ok: boolean,
@@ -111,7 +111,7 @@ export async function projects(
   return session.api(
     'list projects',
     async () => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const result = await api.getProjects()
       if (!result.ok) throw new Error(result.error)
       return result.value.map((project) => ({
@@ -139,7 +139,7 @@ export async function workItems(session: Session, projectId: string): Promise<It
   return session.api(
     'list tasks',
     async (id: string) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const result = await api.getPlanningWorkItems(id)
       if (!result.ok) throw new Error(result.error)
       return result.value.map((item) => ({
@@ -168,7 +168,7 @@ export async function harness(session: Session, projectId: string): Promise<Harn
   return session.api(
     'read agent state',
     async (id: string) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const result = await api.getHarnessState(id)
       if (!result.ok) throw new Error(result.error)
       const state = result.value

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 
 vi.mock('electron', () => ({ Notification: class {}, BrowserWindow: class {} }))
 
@@ -28,7 +28,7 @@ describe('My work: the assigned tasks query (R3.1)', () => {
   let bobId: string
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-my-work-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-my-work-'))
     const databasePath = await createMigratedDatabase(tempDir)
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Old', false)]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))

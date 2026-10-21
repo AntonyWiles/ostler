@@ -1,5 +1,5 @@
-import type { PlanningFieldValue } from '../nexus-api/field-types'
-import type { PlanningRuleAction, PlanningRuleCondition } from '../nexus-api/rule-types'
+import type { PlanningFieldValue } from '../ostler-api/field-types'
+import type { PlanningRuleAction, PlanningRuleCondition } from '../ostler-api/rule-types'
 
 /**
  * How a rule's references are swapped (R6.2): ids for a project file's refs

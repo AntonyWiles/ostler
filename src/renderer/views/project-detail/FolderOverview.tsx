@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { GitCommit, GitProjectState } from '@shared/nexus-api'
+import type { GitCommit, GitProjectState } from '@shared/ostler-api'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
 import { Button, Card, EmptyState, Section } from '../../ui'
@@ -33,7 +33,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
     setDiffContent(null)
     setDiffError(null)
     setDiffLoading(true)
-    const result = await window.nexusAPI.getGitFileDiff(id, commitHash, filePath)
+    const result = await window.ostlerAPI.getGitFileDiff(id, commitHash, filePath)
     if (result.ok) {
       setDiffContent(result.value)
     } else {

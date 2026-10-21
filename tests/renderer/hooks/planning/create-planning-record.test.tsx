@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { NexusAPI } from '@shared/nexus-api'
+import type { OstlerAPI } from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
 import { makeWorkItem } from '../../fixtures/planning-records'
 
 const submit = { preventDefault: () => {} } as unknown as React.FormEvent
 
 /** The live workspace hook over a fake API, after its first load. */
-async function renderWorkspace(api: Partial<NexusAPI>) {
-  installNexusApi({ ...emptyPlanningReads(), ...api })
+async function renderWorkspace(api: Partial<OstlerAPI>) {
+  installOstlerApi({ ...emptyPlanningReads(), ...api })
   const hook = renderHook(() => usePlanningWorkspace('p1', () => {}))
   await waitFor(() => {
     if (hook.result.current.loading) throw new Error('still loading')

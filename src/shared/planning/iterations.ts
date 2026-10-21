@@ -1,4 +1,4 @@
-import type { PlanningIteration, PlanningStatusTransition, PlanningWorkItem } from '../nexus-api'
+import type { PlanningIteration, PlanningStatusTransition, PlanningWorkItem } from '../ostler-api'
 import { isoDaysBetween, parseIsoDate, shiftIsoDate } from '../dates'
 
 /**

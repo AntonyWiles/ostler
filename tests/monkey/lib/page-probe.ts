@@ -1,5 +1,5 @@
 /**
- * Runs inside Nexus's window (the page's own world) on every load. It is the
+ * Runs inside Ostler's window (the page's own world) on every load. It is the
  * monkey's eyes and its key logger:
  *
  * - every key the page receives, with the control that had focus, whoever
@@ -123,17 +123,17 @@ function pageProbe(): void {
     return top ? clean(nameOf(top) || top.getAttribute('aria-label') || 'dialog', 60) : ''
   }
 
-  // Nexus routes in memory, so the address never changes. Where a person is
+  // Ostler routes in memory, so the address never changes. Where a person is
   // comes from the title bar ("Pomodoro Desk › Board"), or failing that the
   // page heading and the selected tab.
   w.__monkeyScreen = () => {
-    const place = clean(document.querySelector('.nexus-titlebar-place')?.textContent, 80)
+    const place = clean(document.querySelector('.ostler-titlebar-place')?.textContent, 80)
     const heading = clean(document.querySelector('main h1')?.textContent, 60)
     const tab = clean(
       document.querySelector('main [role=tab][aria-selected=true]')?.textContent,
       40
     )
-    const where = place || [heading, tab].filter(Boolean).join(' › ') || 'Nexus'
+    const where = place || [heading, tab].filter(Boolean).join(' › ') || 'Ostler'
     const dialog = topDialog()
     return dialog ? `${where} › ${dialog}` : where
   }

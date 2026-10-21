@@ -1,4 +1,4 @@
-import type { PlanningIteration } from '@shared/nexus-api'
+import type { PlanningIteration } from '@shared/ostler-api'
 import { openIterations } from '@shared/planning/iterations'
 import { Select, type SelectOption } from '../ui'
 import { iterationStatusLabel } from './iteration-words'

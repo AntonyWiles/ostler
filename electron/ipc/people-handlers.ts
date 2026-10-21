@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { CreatePersonInput, Person, UpdatePersonInput } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { CreatePersonInput, Person, UpdatePersonInput } from '@shared/ostler-api'
 import type { PeopleService } from '../services/people-service'
 import { handleIpc } from './handle-ipc'
 

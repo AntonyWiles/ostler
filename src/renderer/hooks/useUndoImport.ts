@@ -16,7 +16,7 @@ export function useUndoImport(): (batchId: string, onChange?: () => void) => Pro
   const { toast, toastUndo } = useToast()
   return useCallback(
     async (batchId, onChange) => {
-      const check = await window.nexusAPI.checkUndoImport(batchId)
+      const check = await window.ostlerAPI.checkUndoImport(batchId)
       if (!check.ok) {
         toast({
           title: t('data:useUndoImport.couldntUndoImport'),
@@ -39,7 +39,7 @@ export function useUndoImport(): (batchId: string, onChange?: () => void) => Pro
           tone: 'danger'
         })
       }
-      const result = await window.nexusAPI.undoImport(batchId, includeChanged)
+      const result = await window.ostlerAPI.undoImport(batchId, includeChanged)
       if (!result.ok) {
         toast({
           title: t('data:useUndoImport.couldntUndoImport'),
@@ -53,7 +53,7 @@ export function useUndoImport(): (batchId: string, onChange?: () => void) => Pro
       toastUndo(
         t('data:useUndoImport.movedImportedTasksRecycle', { count: movedIds.length }),
         async () => {
-          const restored = await window.nexusAPI.restoreImport(batchId, movedIds)
+          const restored = await window.ostlerAPI.restoreImport(batchId, movedIds)
           if (!restored.ok)
             toast({
               title: t('data:useUndoImport.couldntBringThemBack'),

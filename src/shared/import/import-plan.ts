@@ -6,7 +6,7 @@ import type {
   PlanningFieldDefinition,
   PlanningPriority,
   PlanningWorkItemStatus
-} from '../nexus-api'
+} from '../ostler-api'
 import { PROJECT_COLORS } from '../project-colors'
 import { statusFromColumnWord } from '../board-columns'
 
@@ -15,7 +15,7 @@ import { statusFromColumnWord } from '../board-columns'
  * (`ImportService`) consumes: plain task drafts, already checked against the
  * limits `PlanningService` enforces, so a dry run and the real import agree.
  * Imported text is data. It is never evaluated and never read as
- * instructions to Nexus AI.
+ * instructions to Ostler AI.
  */
 
 /** A file the person picks may be at most this big. */

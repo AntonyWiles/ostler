@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AIPlanTaskNode, AITaskSplitDraft, TaskSplitJob } from '@shared/nexus-api'
+import type { AIPlanTaskNode, AITaskSplitDraft, TaskSplitJob } from '@shared/ostler-api'
 import type { AIPlanningService } from './ai-planning-service'
 import { t } from '@shared/i18n'
 

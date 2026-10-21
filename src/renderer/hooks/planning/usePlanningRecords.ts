@@ -15,7 +15,7 @@ import type {
   PlanningWipLimits,
   PlanningWorkItem,
   ProjectStateUpdate
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import type { TaskContactMarks } from '@shared/contacts'
 
@@ -23,7 +23,7 @@ import type { TaskContactMarks } from '@shared/contacts'
 export const REFRESH_COALESCE_MS = 100
 /**
  * A slow safety net only, and only while agents are on (P9.1). Every change
- * Nexus makes pushes an update, which reloads what it touched; agents write
+ * Ostler makes pushes an update, which reloads what it touched; agents write
  * planning records through the harness too, and this catches any of those a
  * push slipped past. With agents off nothing else writes, so nothing polls.
  */
@@ -157,30 +157,30 @@ export function usePlanningRecords(
           taskTypeResult,
           taskContactResult
         ] = await Promise.all([
-          window.nexusAPI.getPlanningGoals(projectId),
-          window.nexusAPI.getPlanningMilestones(projectId),
-          window.nexusAPI.getPlanningWorkItems(projectId),
-          window.nexusAPI.getPlanningDecisions(projectId),
-          window.nexusAPI.getPlanningWipLimits(projectId),
-          harness ? window.nexusAPI.getHarnessState(projectId) : null,
-          window.nexusAPI.listOpenBlockers(projectId),
-          typeof window.nexusAPI.getPlanningLabels === 'function'
-            ? window.nexusAPI.getPlanningLabels(projectId)
+          window.ostlerAPI.getPlanningGoals(projectId),
+          window.ostlerAPI.getPlanningMilestones(projectId),
+          window.ostlerAPI.getPlanningWorkItems(projectId),
+          window.ostlerAPI.getPlanningDecisions(projectId),
+          window.ostlerAPI.getPlanningWipLimits(projectId),
+          harness ? window.ostlerAPI.getHarnessState(projectId) : null,
+          window.ostlerAPI.listOpenBlockers(projectId),
+          typeof window.ostlerAPI.getPlanningLabels === 'function'
+            ? window.ostlerAPI.getPlanningLabels(projectId)
             : null,
-          typeof window.nexusAPI.getPlanningCommentCounts === 'function'
-            ? window.nexusAPI.getPlanningCommentCounts(projectId)
+          typeof window.ostlerAPI.getPlanningCommentCounts === 'function'
+            ? window.ostlerAPI.getPlanningCommentCounts(projectId)
             : null,
-          typeof window.nexusAPI.getPlanningFields === 'function'
-            ? window.nexusAPI.getPlanningFields(projectId)
+          typeof window.ostlerAPI.getPlanningFields === 'function'
+            ? window.ostlerAPI.getPlanningFields(projectId)
             : null,
-          typeof window.nexusAPI.getPlanningIterations === 'function'
-            ? window.nexusAPI.getPlanningIterations(projectId)
+          typeof window.ostlerAPI.getPlanningIterations === 'function'
+            ? window.ostlerAPI.getPlanningIterations(projectId)
             : null,
-          typeof window.nexusAPI.getPlanningTaskTypes === 'function'
-            ? window.nexusAPI.getPlanningTaskTypes(projectId)
+          typeof window.ostlerAPI.getPlanningTaskTypes === 'function'
+            ? window.ostlerAPI.getPlanningTaskTypes(projectId)
             : null,
-          typeof window.nexusAPI.projectTaskContacts === 'function'
-            ? window.nexusAPI.projectTaskContacts(projectId)
+          typeof window.ostlerAPI.projectTaskContacts === 'function'
+            ? window.ostlerAPI.projectTaskContacts(projectId)
             : null
         ])
         assertResult(goalResult)
@@ -192,15 +192,15 @@ export function usePlanningRecords(
         setMilestones(milestoneResult.value)
         setWorkItems(workItemResult.value)
         // One call for the whole project, not one per work item.
-        const changesResult = await window.nexusAPI.getPlanningLatestStatusChanges(projectId)
+        const changesResult = await window.ostlerAPI.getPlanningLatestStatusChanges(projectId)
         if (!isCurrent()) return
         setLastStatusChangeAt(
           changesResult.ok
             ? new Map(Object.entries(changesResult.value).map(([id, at]) => [id, Number(at)]))
             : new Map()
         )
-        if (typeof window.nexusAPI.getPlanningProjectMetrics === 'function') {
-          const metricsResult = await window.nexusAPI.getPlanningProjectMetrics(projectId)
+        if (typeof window.ostlerAPI.getPlanningProjectMetrics === 'function') {
+          const metricsResult = await window.ostlerAPI.getPlanningProjectMetrics(projectId)
           if (!isCurrent()) return
           setProjectMetrics(metricsResult.ok ? metricsResult.value : null)
         }
@@ -267,10 +267,10 @@ export function usePlanningRecords(
     if (!projectId) return
     let active = true
     const loadLibraryMarkers = () => {
-      void window.nexusAPI.listWorkItemsWithChangedSources(projectId).then((result) => {
+      void window.ostlerAPI.listWorkItemsWithChangedSources(projectId).then((result) => {
         if (active && result.ok) setChangedSourceWorkItemIds(new Set(result.value))
       })
-      void window.nexusAPI.countWorkItemAttachments(projectId).then((result) => {
+      void window.ostlerAPI.countWorkItemAttachments(projectId).then((result) => {
         if (active && result.ok) setAttachmentCounts(result.value)
       })
     }
@@ -290,7 +290,7 @@ export function usePlanningRecords(
     }
     const reloadRecords = () => void loadRecordsRef.current({ harness: false })
 
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update: ProjectStateUpdate) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update: ProjectStateUpdate) => {
       if (update.projectId !== projectId) return
       switch (update.field) {
         case 'harness': {
@@ -326,16 +326,16 @@ export function usePlanningRecords(
   const [timeTotals, setTimeTotals] = useState<Record<string, number>>({})
   useEffect(() => {
     setTimeTotals({})
-    if (!projectId || typeof window.nexusAPI.getTimeTotals !== 'function') return
+    if (!projectId || typeof window.ostlerAPI.getTimeTotals !== 'function') return
     let cancelled = false
     const load = () =>
-      void window.nexusAPI.getTimeTotals(projectId).then((result) => {
+      void window.ostlerAPI.getTimeTotals(projectId).then((result) => {
         if (!cancelled && result.ok) setTimeTotals(result.value)
       })
     load()
     const unsubscribe =
-      typeof window.nexusAPI.onTimeChange === 'function'
-        ? window.nexusAPI.onTimeChange((change) => {
+      typeof window.ostlerAPI.onTimeChange === 'function'
+        ? window.ostlerAPI.onTimeChange((change) => {
             if (change.projectId === projectId) load()
           })
         : () => {}

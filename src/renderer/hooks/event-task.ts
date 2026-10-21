@@ -1,4 +1,4 @@
-import type { CalendarOccurrence, CreatePlanningWorkItemInput } from '@shared/nexus-api'
+import type { CalendarOccurrence, CreatePlanningWorkItemInput } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /**

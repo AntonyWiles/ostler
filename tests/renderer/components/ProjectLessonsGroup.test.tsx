@@ -2,10 +2,10 @@
 import { useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ProjectLesson, RendererProject } from '@shared/nexus-api'
+import type { ProjectLesson, RendererProject } from '@shared/ostler-api'
 import { ProjectLessonsGroup } from '@renderer/components/ProjectLessonsGroup'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const lessons: ProjectLesson[] = [
   {
@@ -51,7 +51,7 @@ function setup() {
     current = { ...current, ...updates }
     return { ok: true as const, value: current }
   })
-  installNexusApi({ updateProject })
+  installOstlerApi({ updateProject })
   render(
     <ToastProvider>
       <Harness />
@@ -112,7 +112,7 @@ describe('Project settings › Lessons (N9.6a)', () => {
   })
 
   it('says when there are none', () => {
-    installNexusApi({})
+    installOstlerApi({})
     render(
       <ToastProvider>
         <ProjectLessonsGroup

@@ -2,13 +2,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { NewProjectWizard } from '@renderer/components/NewProjectWizard'
-import type { NewProjectRequest, ProjectTemplateSummary, RendererProject } from '@shared/nexus-api'
-import { installNexusApi } from '../fixtures/nexus-api'
+import type { NewProjectRequest, ProjectTemplateSummary, RendererProject } from '@shared/ostler-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
-// The projects already in Nexus, for the name's duplicate warning.
-const nexus = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }))
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: nexus.projects, loading: false, refreshProjects: async () => {} })
+// The projects already in Ostler, for the name's duplicate warning.
+const ostler = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }))
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: ostler.projects, loading: false, refreshProjects: async () => {} })
 }))
 
 function project(path: string | null): RendererProject {
@@ -61,7 +61,7 @@ const TEMPLATES: ProjectTemplateSummary[] = [
   {
     id: 'sample',
     source: 'built-in',
-    name: 'Welcome to Nexus',
+    name: 'Welcome to Ostler',
     description: 'A short tour',
     icon: 'sparkles',
     milestoneCount: 2,
@@ -80,7 +80,7 @@ async function startBlank() {
 
 function setup() {
   const requests: NewProjectRequest[] = []
-  installNexusApi({
+  installOstlerApi({
     getNewProjectDefaults: async () => ({
       ok: true,
       value: {
@@ -133,11 +133,11 @@ describe('NewProjectWizard', () => {
     await startBlank()
   })
 
-  it('then asks where the project lives, with "Just in Nexus" chosen', async () => {
+  it('then asks where the project lives, with "Just in Ostler" chosen', async () => {
     setup()
     await startBlank()
     expect(screen.getByRole('group', { name: 'Where does this project live?' })).toBeTruthy()
-    expect(screen.getByRole('radio', { name: 'Just in Nexus' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('radio', { name: 'Just in Ostler' })).toHaveProperty('checked', true)
     expect(screen.getByText(/For most projects/)).toBeTruthy()
   })
 
@@ -205,7 +205,7 @@ describe('NewProjectWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     // Blank and the sample project are choices of their own, not templates here.
     expect(screen.queryByRole('radio', { name: 'Blank project' })).toBeNull()
-    expect(screen.queryByRole('radio', { name: 'Welcome to Nexus' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Welcome to Ostler' })).toBeNull()
     expect(screen.getByRole('radio', { name: 'Event planning' })).toHaveProperty('checked', true)
     expect(screen.getByText('3 milestones, 12 tasks')).toBeTruthy()
     expect(screen.getByText('Shortlist venues')).toBeTruthy()
@@ -229,31 +229,31 @@ describe('NewProjectWizard', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Sample project' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByLabelText('Project name')).toHaveProperty('value', 'Welcome to Nexus')
+    expect(screen.getByLabelText('Project name')).toHaveProperty('value', 'Welcome to Ostler')
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
 
     await waitFor(() => expect(requests).toHaveLength(1))
-    expect(requests[0]).toMatchObject({ name: 'Welcome to Nexus', templateId: 'sample' })
+    expect(requests[0]).toMatchObject({ name: 'Welcome to Ostler', templateId: 'sample' })
   })
 
   it('proposes a free name when the sample project is already there, and warns on a typed duplicate', async () => {
-    nexus.projects = [{ id: 'old', name: 'Welcome to Nexus' }]
+    ostler.projects = [{ id: 'old', name: 'Welcome to Ostler' }]
     try {
       const { requests } = setup()
       fireEvent.click(screen.getByRole('radio', { name: 'Sample project' }))
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
       const field = screen.getByLabelText('Project name')
-      expect(field).toHaveProperty('value', 'Welcome to Nexus (2)')
-      expect(field).toHaveAccessibleDescription(/already called “Welcome to Nexus”/)
-      fireEvent.change(field, { target: { value: ' welcome to nexus ' } })
+      expect(field).toHaveProperty('value', 'Welcome to Ostler (2)')
+      expect(field).toHaveAccessibleDescription(/already called “Welcome to Ostler”/)
+      fireEvent.change(field, { target: { value: ' welcome to ostler ' } })
       expect(field).toHaveAccessibleDescription(/Another project already has this name/)
       // A warning, not a block.
       fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
       await waitFor(() => expect(requests).toHaveLength(1))
-      expect(requests[0]).toMatchObject({ name: 'welcome to nexus' })
+      expect(requests[0]).toMatchObject({ name: 'welcome to ostler' })
     } finally {
-      nexus.projects = []
+      ostler.projects = []
     }
   })
 })

@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
 
 /**
- * One numbered schema change to `nexus.db`. `up` runs inside a transaction the
+ * One numbered schema change to `ostler.db`. `up` runs inside a transaction the
  * runner opens, which also records `version` in `PRAGMA user_version`, so a
  * migration that throws leaves the file exactly as it found it.
  *

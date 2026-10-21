@@ -9,10 +9,10 @@ import { statusUpdateReminderSource } from '../../electron/services/status-updat
 import {
   LATEST_SCHEMA_VERSION,
   MIGRATIONS,
-  migrateNexusDatabase
+  migrateOstlerDatabase
 } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import {
   lastReminderDay,
   MAX_STATUS_UPDATE_NOTE,
@@ -37,7 +37,7 @@ describe('status updates (N5.5)', () => {
   let now: number
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-status-updates-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-status-updates-'))
     dbPath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(dbPath, () => [P1, P2])
     now = MONDAY
@@ -105,7 +105,7 @@ describe('status updates (N5.5)', () => {
       'Project not found'
     )
     expect(() =>
-      updates().post(P1, { health: 'on-track', note: '' }, { kind: 'nexus-ai' })
+      updates().post(P1, { health: 'on-track', note: '' }, { kind: 'ostler-ai' })
     ).toThrow(/person or the automation API/)
   })
 
@@ -185,7 +185,7 @@ describe('status updates (N5.5)', () => {
     it('adds status_updates to a version 34 database and keeps its tasks', async () => {
       const file = path.join(tempDir, 'old.db')
       const options = { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' }
-      await migrateNexusDatabase(
+      await migrateOstlerDatabase(
         file,
         options,
         MIGRATIONS.filter((migration) => migration.version <= 34)
@@ -197,7 +197,7 @@ describe('status updates (N5.5)', () => {
         )
         .run()
       before.close()
-      const result = await migrateNexusDatabase(file, options, MIGRATIONS)
+      const result = await migrateOstlerDatabase(file, options, MIGRATIONS)
       expect(result.from).toBe(34)
       expect(result.to).toBe(LATEST_SCHEMA_VERSION)
       const db = new Database(file)

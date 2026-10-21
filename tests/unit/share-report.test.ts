@@ -4,7 +4,7 @@ import type {
   PlanningMilestone,
   PlanningWorkItem,
   ReportKeyNumbers
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import {
   buildShareReport,
   normalizeShareReportOptions,
@@ -94,7 +94,7 @@ const hostileDescription = [
   '',
   '[a link](https://example.com/page) and [javascript](javascript:alert(3))',
   '',
-  '![a picture](nexus-library://item/abc.png) ![remote](http://example.com/x.png)',
+  '![a picture](ostler-library://item/abc.png) ![remote](http://example.com/x.png)',
   '',
   '**Strong words**'
 ].join('\n')
@@ -131,7 +131,7 @@ describe('shareable report', () => {
     for (const html of [build(), everything(), build({ groupBy: 'milestone' })]) {
       expect(html.toLowerCase()).not.toContain('<script')
       expect(html).not.toMatch(/https?:/i)
-      expect(html).not.toContain('nexus-library:')
+      expect(html).not.toContain('ostler-library:')
       expect(html).not.toContain('javascript:')
       expect(html).not.toMatch(/\son[a-z]+=/i)
       expect(html).not.toMatch(/<(iframe|link|img|object|embed)\b/i)

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import type { RendererConfig, Result } from '../../src/shared/nexus-api'
+import type { RendererConfig, Result } from '../../src/shared/ostler-api'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 
@@ -25,7 +25,7 @@ vi.mock('electron', () => ({
 const { ConfigStore } = await import('../../electron/config-store')
 const { registerProjectHandlers } = await import('../../electron/ipc/project-handlers')
 const { registerGithubHandlers } = await import('../../electron/ipc/github-handlers')
-const { IPC_CHANNELS } = await import('../../src/shared/nexus-api')
+const { IPC_CHANNELS } = await import('../../src/shared/ostler-api')
 
 describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
   let tempDir: string
@@ -40,7 +40,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
 
   beforeEach(() => {
     handlers.clear()
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-config-ipc-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-config-ipc-'))
     store = new ConfigStore(path.join(tempDir, 'config.json'))
     const unused = {} as never
     harnessServer = { start: vi.fn(), stop: vi.fn() }

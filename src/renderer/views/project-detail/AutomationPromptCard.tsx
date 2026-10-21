@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { RendererProject } from '@shared/nexus-api'
+import { RendererProject } from '@shared/ostler-api'
 import { isHarnessPort } from '@shared/harness-url'
 import { Button, Card, InlineAlert, Section, TextArea } from '../../ui'
 import { Copy } from '../../ui/icons'
@@ -14,7 +14,7 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    void window.nexusAPI.getConfig().then((res) => {
+    void window.ostlerAPI.getConfig().then((res) => {
       if (res.ok) setAutomationPort(res.value.automationApi.port)
     })
   }, [])
@@ -65,7 +65,7 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
                   }
                   setError(null)
                   // Main builds the prompt (it holds the token) and copies it.
-                  const r = await window.nexusAPI.copyAutomationTaskPrompt(project.id, task)
+                  const r = await window.ostlerAPI.copyAutomationTaskPrompt(project.id, task)
                   if (!r.ok) {
                     setError(r.error)
                     return
@@ -91,7 +91,7 @@ export function AutomationPromptCard({ project }: { project: RendererProject }) 
                     variant="secondary"
                     icon={Copy}
                     onClick={async () => {
-                      const r = await window.nexusAPI.copyAutomationTaskPrompt(project.id, task)
+                      const r = await window.ostlerAPI.copyAutomationTaskPrompt(project.id, task)
                       if (!r.ok) setError(r.error)
                       else markCopied()
                     }}

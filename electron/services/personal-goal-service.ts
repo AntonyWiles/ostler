@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { PlanningActor, PlanningGoal } from '@shared/nexus-api'
+import type { PlanningActor, PlanningGoal } from '@shared/ostler-api'
 import {
   linkMismatch,
   goalProgress,
@@ -71,9 +71,9 @@ interface ProjectGoalRow extends MeasureColumns {
 }
 
 export interface PersonalGoalDeps {
-  /** Every project Nexus knows: a link counts only while its project is one. */
+  /** Every project Ostler knows: a link counts only while its project is one. */
   getProjectIds(): string[]
-  /** A project goal, refused when it is unknown or its project is not one Nexus knows. */
+  /** A project goal, refused when it is unknown or its project is not one Ostler knows. */
   requireProjectGoal(goalId: string): PlanningGoal
   /** Something Home, pins or countdowns read changed. */
   changed(): void
@@ -409,7 +409,7 @@ export class PersonalGoalService {
     return result
   }
 
-  /** Every project goal with a measure, across the projects Nexus knows: Add a project goal. */
+  /** Every project goal with a measure, across the projects Ostler knows: Add a project goal. */
   linkableProjectGoals(): LinkableProjectGoal[] {
     const known = this.deps.getProjectIds()
     if (known.length === 0) return []

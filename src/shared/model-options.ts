@@ -1,4 +1,4 @@
-import type { AIProvider } from './nexus-api'
+import type { AIProvider } from './ostler-api'
 import { t } from './i18n'
 
 /**

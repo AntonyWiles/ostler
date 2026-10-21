@@ -12,7 +12,7 @@ import { runExplore } from './journeys/explore'
 import { runJourney } from './journeys/dummy-app'
 
 /**
- * The monkey: Nexus used end to end through its window, the way a person
+ * The monkey: Ostler used end to end through its window, the way a person
  * would, with every action, key and screen recorded. Not a test with
  * assertions: a run that produces a report of what was found. Start it with
  * `npm run monkey` (scripts/monkey.cjs), which documents the options.
@@ -59,7 +59,7 @@ test('monkey', async () => {
         : undefined
   const environment: Record<string, string> =
     preconfigured && options.ai === 'live' && options.aiKey
-      ? { NEXUS_AI_API_KEY: options.aiKey }
+      ? { OSTLER_AI_API_KEY: options.aiKey }
       : {}
   recorder.secret(options.aiKey)
 

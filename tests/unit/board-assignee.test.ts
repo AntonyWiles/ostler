@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { matchesBoardFilter } from '../../src/shared/planning/board'
 import { compareIsoDates, isIsoDate } from '../../src/shared/dates'
 import { cardDateRangeTitle } from '../../src/renderer/views/planning/card-due'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 
 const item = (assigneeId: string | null) =>
   ({

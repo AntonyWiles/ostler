@@ -5,7 +5,7 @@ import {
   type DaysOffFile,
   type DaysOffImportPreview,
   type Person
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { compareIsoDates, formatIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { usePeople } from '../../../context/PeopleContext'
@@ -97,28 +97,28 @@ export function DaysOffGroup() {
   }, [daysOff, people.byId])
 
   const remove = async (day: DayOff) => {
-    const removed = await changed(await window.nexusAPI.removeDayOff(day.id))
+    const removed = await changed(await window.ostlerAPI.removeDayOff(day.id))
     if (!removed) return
     toastUndo(t('settings:daysOff.removed', { name: day.name }), async () => {
-      await changed(await window.nexusAPI.restoreDaysOff([removed]))
+      await changed(await window.ostlerAPI.restoreDaysOff([removed]))
     })
   }
 
   const removeFile = async (load: { fileName: string; personId: string | null; label: string }) => {
     const removed = await changed(
-      await window.nexusAPI.removeDaysOffFile(load.fileName, load.personId)
+      await window.ostlerAPI.removeDaysOffFile(load.fileName, load.personId)
     )
     if (!removed) return
     toastUndo(
       t('settings:daysOff.removedFile', { count: removed.length, fileName: load.label }),
       async () => {
-        await changed(await window.nexusAPI.restoreDaysOff(removed))
+        await changed(await window.ostlerAPI.restoreDaysOff(removed))
       }
     )
   }
 
   const chooseFile = async () => {
-    const chosen = await window.nexusAPI.chooseDaysOffFile()
+    const chosen = await window.ostlerAPI.chooseDaysOffFile()
     if (!chosen.ok) {
       setError(chosen.error)
       return
@@ -129,25 +129,25 @@ export function DaysOffGroup() {
 
   const renderDay = (day: DayOff) =>
     editing === day.id ? (
-      <li key={day.id} className="nexus-settings-person is-editing">
+      <li key={day.id} className="ostler-settings-person is-editing">
         <DayOffForm
           people={people.active}
           initial={day}
           submitLabel={t('settings:daysOff.save')}
           onCancel={() => setEditing(null)}
           onSubmit={async (input) => {
-            if (await changed(await window.nexusAPI.updateDayOff(day.id, input))) setEditing(null)
+            if (await changed(await window.ostlerAPI.updateDayOff(day.id, input))) setEditing(null)
           }}
         />
       </li>
     ) : (
-      <li key={day.id} className="nexus-settings-person">
-        <span className="nexus-settings-person-name">
+      <li key={day.id} className="ostler-settings-person">
+        <span className="ostler-settings-person-name">
           {day.name}
-          <span className="nexus-settings-person-capacity">{dayOffDates(day)}</span>
+          <span className="ostler-settings-person-capacity">{dayOffDates(day)}</span>
           {day.sourceFile && <Badge>{day.sourceFile}</Badge>}
         </span>
-        <div className="nexus-settings-person-actions">
+        <div className="ostler-settings-person-actions">
           <Button
             size="sm"
             aria-label={t('settings:daysOff.editLabel', {
@@ -182,43 +182,43 @@ export function DaysOffGroup() {
         </Button>
       }
     >
-      <section className="nexus-days-off__list" aria-labelledby="days-off-everyone">
-        <h4 id="days-off-everyone" className="nexus-days-off__heading">
+      <section className="ostler-days-off__list" aria-labelledby="days-off-everyone">
+        <h4 id="days-off-everyone" className="ostler-days-off__heading">
           {t('settings:daysOff.everyone')}
         </h4>
         {everyone.length > 0 ? (
-          <ul className="nexus-settings-people" aria-labelledby="days-off-everyone">
+          <ul className="ostler-settings-people" aria-labelledby="days-off-everyone">
             {everyone.map(renderDay)}
           </ul>
         ) : (
-          <p className="nexus-days-off__empty">{t('settings:daysOff.noneForEveryone')}</p>
+          <p className="ostler-days-off__empty">{t('settings:daysOff.noneForEveryone')}</p>
         )}
       </section>
       {leave.map(({ person, personId, days }) => {
         const headingId = `days-off-person-${personId}`
         return (
-          <section key={personId} className="nexus-days-off__list" aria-labelledby={headingId}>
-            <h4 id={headingId} className="nexus-days-off__heading">
+          <section key={personId} className="ostler-days-off__list" aria-labelledby={headingId}>
+            <h4 id={headingId} className="ostler-days-off__heading">
               {t('settings:daysOff.leaveFor', { person: person?.name ?? '' })}
               {person?.archivedAt != null && <Badge>{t('settings:peopleSection.archived')}</Badge>}
             </h4>
-            <ul className="nexus-settings-people" aria-labelledby={headingId}>
+            <ul className="ostler-settings-people" aria-labelledby={headingId}>
               {days.map(renderDay)}
             </ul>
           </section>
         )
       })}
       {files.length > 0 && (
-        <section className="nexus-days-off__list" aria-labelledby="days-off-files">
-          <h4 id="days-off-files" className="nexus-days-off__heading">
+        <section className="ostler-days-off__list" aria-labelledby="days-off-files">
+          <h4 id="days-off-files" className="ostler-days-off__heading">
             {t('settings:daysOff.files')}
           </h4>
-          <ul className="nexus-settings-people" aria-labelledby="days-off-files">
+          <ul className="ostler-settings-people" aria-labelledby="days-off-files">
             {files.map((load) => (
-              <li key={`${load.fileName} ${load.personId ?? ''}`} className="nexus-settings-person">
-                <span className="nexus-settings-person-name">
+              <li key={`${load.fileName} ${load.personId ?? ''}`} className="ostler-settings-person">
+                <span className="ostler-settings-person-name">
                   {load.label}
-                  <span className="nexus-settings-person-capacity">
+                  <span className="ostler-settings-person-capacity">
                     {t('settings:daysOff.fileDays', { count: load.count })}
                   </span>
                 </span>
@@ -240,7 +240,7 @@ export function DaysOffGroup() {
         submitLabel={t('settings:daysOff.add')}
         resetOnSubmit
         onSubmit={async (input) =>
-          Boolean(await changed(await window.nexusAPI.createDayOff(input)))
+          Boolean(await changed(await window.ostlerAPI.createDayOff(input)))
         }
       />
       {file && (
@@ -257,9 +257,9 @@ export function DaysOffGroup() {
               t('settings:daysOff.imported', { count: added, fileName: label }),
               async () => {
                 // Undo takes away this load only; a load of the same file for someone else stays.
-                await changed(await window.nexusAPI.removeDaysOffFile(fileName, personId))
+                await changed(await window.ostlerAPI.removeDaysOffFile(fileName, personId))
                 if (replaced.length > 0)
-                  await changed(await window.nexusAPI.restoreDaysOff(replaced))
+                  await changed(await window.ostlerAPI.restoreDaysOff(replaced))
               }
             )
           }}
@@ -317,7 +317,7 @@ function DayOffForm({
 
   return (
     <form
-      className="nexus-days-off__form"
+      className="ostler-days-off__form"
       aria-label={legend ?? submitLabel}
       onSubmit={(event) => {
         event.preventDefault()
@@ -336,8 +336,8 @@ function DayOffForm({
         })
       }}
     >
-      {legend && <h4 className="nexus-days-off__heading">{legend}</h4>}
-      <div className="nexus-days-off__fields">
+      {legend && <h4 className="ostler-days-off__heading">{legend}</h4>}
+      <div className="ostler-days-off__fields">
         <Select
           label={t('settings:daysOff.who')}
           options={options}
@@ -367,7 +367,7 @@ function DayOffForm({
           error={backwards ? t('settings:daysOff.lastBeforeFirst') : undefined}
         />
       </div>
-      <div className="nexus-settings-person-actions">
+      <div className="ostler-settings-person-actions">
         {onCancel && (
           <Button size="sm" variant="secondary" onClick={onCancel}>
             {t('settings:daysOff.cancel')}
@@ -406,7 +406,7 @@ function ImportDialog({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI
+    void window.ostlerAPI
       .previewDaysOffImport({ ...file, personId: personId === EVERYONE ? null : personId })
       .then((result) => {
         if (!live) return
@@ -426,7 +426,7 @@ function ImportDialog({
 
   const run = async () => {
     setBusy(true)
-    const result = await window.nexusAPI.importDaysOff(input)
+    const result = await window.ostlerAPI.importDaysOff(input)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -462,7 +462,7 @@ function ImportDialog({
         </>
       }
     >
-      <div className="nexus-days-off__preview">
+      <div className="ostler-days-off__preview">
         <Select
           label={t('settings:daysOff.importFor')}
           options={personOptions(people)}
@@ -470,7 +470,7 @@ function ImportDialog({
           onChange={(event) => setPersonId(event.target.value)}
         />
         {error && (
-          <p className="nexus-days-off__error" role="alert">
+          <p className="ostler-days-off__error" role="alert">
             {error}
           </p>
         )}
@@ -484,11 +484,14 @@ function ImportDialog({
                 ` ${t('settings:daysOff.previewReplaces', { count: preview.replacedCount })}`}
             </p>
             {preview.days.length > 0 && (
-              <ul className="nexus-days-off__preview-list" aria-label={t('settings:daysOff.toAdd')}>
+              <ul
+                className="ostler-days-off__preview-list"
+                aria-label={t('settings:daysOff.toAdd')}
+              >
                 {preview.days.slice(0, PREVIEW_ROWS).map((day, index) => (
                   <li key={`${day.firstDate}:${index}`}>
-                    <span className="nexus-days-off__preview-name">{day.name}</span>{' '}
-                    <span className="nexus-settings-person-capacity">{dayOffDates(day)}</span>
+                    <span className="ostler-days-off__preview-name">{day.name}</span>{' '}
+                    <span className="ostler-settings-person-capacity">{dayOffDates(day)}</span>
                   </li>
                 ))}
                 {preview.days.length > PREVIEW_ROWS && (
@@ -504,13 +507,13 @@ function ImportDialog({
               <>
                 <p>{t('settings:daysOff.skippedCount', { count: preview.skipped.length })}</p>
                 <ul
-                  className="nexus-days-off__preview-list"
+                  className="ostler-days-off__preview-list"
                   aria-label={t('settings:daysOff.skipped')}
                 >
                   {preview.skipped.slice(0, PREVIEW_ROWS).map((skipped, index) => (
                     <li key={index}>
-                      <span className="nexus-days-off__preview-name">{skipped.name}</span>{' '}
-                      <span className="nexus-settings-person-capacity">
+                      <span className="ostler-days-off__preview-name">{skipped.name}</span>{' '}
+                      <span className="ostler-settings-person-capacity">
                         {skippedReason[skipped.reason]}
                       </span>
                     </li>

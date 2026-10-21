@@ -120,7 +120,7 @@ export async function runPhases(
         severity: 'S2',
         title: `${phase.title}: could not finish — ${message}`.slice(0, 200),
         details:
-          `The journey could not complete this phase the way a person would. Either Nexus is wrong here, ` +
+          `The journey could not complete this phase the way a person would. Either Ostler is wrong here, ` +
           `or the screen changed and the journey needs updating (tests/monkey/journeys/). Check the screenshot.\n\n` +
           (error instanceof Error ? (error.stack ?? message) : message),
         where: await session.screen().catch(() => 'unknown'),

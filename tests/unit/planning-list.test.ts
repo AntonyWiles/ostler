@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 import {
   dueBucket,
   dueBucketStart,

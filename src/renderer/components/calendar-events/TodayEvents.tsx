@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import type { CalendarOccurrence } from '@shared/nexus-api'
+import type { CalendarOccurrence } from '@shared/ostler-api'
 import { occurrenceLine } from '@shared/calendar/expand-events'
 import { t } from '@shared/i18n'
 import { useCalendars } from '../../context/CalendarsContext'

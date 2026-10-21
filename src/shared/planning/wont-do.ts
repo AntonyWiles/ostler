@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '../nexus-api'
+import type { PlanningWorkItem } from '../ostler-api'
 
 /**
  * Won't do (N1.2, N8): the pure parts both the app and the main process use.

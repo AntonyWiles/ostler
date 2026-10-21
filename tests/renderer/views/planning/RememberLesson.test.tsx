@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { HarnessReviewComment, RendererProject } from '@shared/nexus-api'
+import type { HarnessReviewComment, RendererProject } from '@shared/ostler-api'
 import {
   LessonOfferHost,
   offerLesson,
   offerLessonAfterSendBack
 } from '@renderer/views/planning/RememberLesson'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'p1',
@@ -39,7 +39,7 @@ function setup() {
     ok: true as const,
     value: { ...project, ...updates }
   }))
-  installNexusApi({ getProjects: async () => ({ ok: true, value: [project] }), updateProject })
+  installOstlerApi({ getProjects: async () => ({ ok: true, value: [project] }), updateProject })
   const view = render(
     <ToastProvider>
       <LessonOfferHost />

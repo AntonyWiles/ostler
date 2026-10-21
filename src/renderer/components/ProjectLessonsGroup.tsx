@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ProjectLesson, RendererProject } from '@shared/nexus-api'
+import type { ProjectLesson, RendererProject } from '@shared/ostler-api'
 import {
   editLesson,
   MAX_LESSON_LENGTH,
@@ -39,7 +39,7 @@ export function ProjectLessonsGroup({
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
 
   const save = async (updates: Pick<RendererProject, 'agentLessons' | 'agentConventions'>) => {
-    const result = await window.nexusAPI.updateProject(project.id, updates)
+    const result = await window.ostlerAPI.updateProject(project.id, updates)
     if (!result.ok) {
       setError(result.error)
       return false

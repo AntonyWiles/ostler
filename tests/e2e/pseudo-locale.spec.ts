@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { NexusAPI } from '../../src/shared/nexus-api'
+import type { OstlerAPI } from '../../src/shared/ostler-api'
 import { BRAND } from '../../src/shared/brand'
 import { closeAudit, launchForAudit, openPath, registeredIds, type A11yApp } from './a11y-app'
 
@@ -99,7 +99,7 @@ test('en-XA marks every string on Home, the Board, the task drawer and Settings'
   const page = target.page
 
   const { projectId, taskId } = await page.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createProject({
       name: '[Pseudo project]',
       color: '',
@@ -157,7 +157,7 @@ test('en-XA marks every string on every registered view and settings section', a
   target = await launchForAudit({ theme: 'light', agents: true })
   const page = target.page
   const projectId = await page.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createProject({
       name: '[Pseudo project]',
       color: '',
@@ -204,7 +204,7 @@ test('en-XA marks every string in the welcome and the main dialogs', async () =>
   const page = target.page
   // The setting is saved before the welcome is shown again.
   await page.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const saved = await api.updateConfig({ ui: { language: 'en-XA' } })
     if (!saved.ok) throw new Error(saved.error)
   })
@@ -221,7 +221,7 @@ test('en-XA marks every string in the welcome and the main dialogs', async () =>
 
   // Past the welcome: the dialogs anyone opens.
   await page.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     // What's new is the changelog, written in English only: seen already.
     const version = await api.getAppVersion()
     if (!version.ok) throw new Error(version.error)

@@ -3,13 +3,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RendererProject, StatusUpdate } from '@shared/nexus-api'
+import type { RendererProject, StatusUpdate } from '@shared/ostler-api'
 import { StatusUpdateSection } from '@renderer/components/status-updates/StatusUpdateSection'
 import { StatusUpdateDialog } from '@renderer/components/status-updates/StatusUpdateDialog'
 import { StatusUpdateChip } from '@renderer/components/status-updates/StatusUpdateChip'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 9, 12, 10, 0).getTime()
@@ -63,7 +63,7 @@ describe('the posting dialog (N5.5)', () => {
       ok: true as const,
       value: update({ health: input.health as StatusUpdate['health'] })
     }))
-    installNexusApi({ postStatusUpdate })
+    installOstlerApi({ postStatusUpdate })
     const onSaved = vi.fn()
     wrap(
       <StatusUpdateDialog
@@ -81,7 +81,7 @@ describe('the posting dialog (N5.5)', () => {
       'Off track'
     ])
     expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled()
-    // No Draft from activity while Nexus AI is off.
+    // No Draft from activity while Ostler AI is off.
     expect(screen.queryByRole('button', { name: 'Draft from activity' })).toBeNull()
 
     fireEvent.click(options[0])
@@ -105,7 +105,7 @@ describe('the posting dialog (N5.5)', () => {
       value: { health: 'at-risk' as const, note: 'Only 2 changes.', changes: 2, since: NOW - DAY }
     }))
     const postStatusUpdate = vi.fn()
-    installNexusApi({ draftStatusUpdate, postStatusUpdate })
+    installOstlerApi({ draftStatusUpdate, postStatusUpdate })
     wrap(
       <StatusUpdateDialog
         projectId="p1"
@@ -123,7 +123,7 @@ describe('the posting dialog (N5.5)', () => {
   })
 
   it('refuses a note over 2,000 characters', () => {
-    installNexusApi({})
+    installOstlerApi({})
     wrap(
       <StatusUpdateDialog
         projectId="p1"
@@ -141,7 +141,7 @@ describe('the posting dialog (N5.5)', () => {
 
 describe("the Overview's status (N5.5)", () => {
   it('shows the latest update with who and when, and History of the rest', async () => {
-    installNexusApi({
+    installOstlerApi({
       listStatusUpdates: async () => ({
         ok: true,
         value: [
@@ -177,7 +177,7 @@ describe("the Overview's status (N5.5)", () => {
       live = [update({})]
       return { ok: true as const, value: live[0] }
     })
-    installNexusApi({
+    installOstlerApi({
       listStatusUpdates: async () => ({ ok: true, value: live }),
       deleteStatusUpdate,
       restoreStatusUpdate
@@ -192,7 +192,7 @@ describe("the Overview's status (N5.5)", () => {
   })
 
   it('opens the posting dialog from ?postUpdate=1', async () => {
-    installNexusApi({ listStatusUpdates: async () => ({ ok: true, value: [] }) })
+    installOstlerApi({ listStatusUpdates: async () => ({ ok: true, value: [] }) })
     wrap(<StatusUpdateSection project={project} />, false, '/projects/p1/overview?postUpdate=1')
     expect(
       await screen.findByRole('dialog', { name: 'Post a status update · Website' })

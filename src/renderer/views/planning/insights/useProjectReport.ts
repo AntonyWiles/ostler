@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ProjectReport, ReportRange } from '@shared/nexus-api'
+import type { ProjectReport, ReportRange } from '@shared/ostler-api'
 
 export interface ProjectReportState {
   report: ProjectReport | null
@@ -26,7 +26,7 @@ export function useProjectReport(
   useEffect(() => {
     let active = true
     setState((current) => ({ ...current, loading: true }))
-    void window.nexusAPI
+    void window.ostlerAPI
       .getProjectReport(projectId, range)
       .then((result) => {
         if (!active) return

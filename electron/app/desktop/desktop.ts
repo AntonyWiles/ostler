@@ -19,9 +19,9 @@ import {
   type AppCommand,
   type MenuContext,
   type NavigateRequest,
-  type NexusConfig,
+  type OstlerConfig,
   sameHotkey
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { normalizeZoomLevel, stepZoomLevel, type ZoomStep } from '@shared/zoom'
 import { appLog } from '../logging'
@@ -29,7 +29,7 @@ import { resolvedTheme } from '../appearance'
 import { USER_DATA_ARGUMENT } from '../data-dir'
 import { focusWindow } from '../window'
 import { offScreen, showDesktopNotification } from '../off-screen'
-import { openNexusWindows } from '../../services/send-to-window'
+import { openOstlerWindows } from '../../services/send-to-window'
 import { SnipController } from './snip'
 import { captureDisplays, hideForSnip, openSnipOverlays, snipImageFromPng } from './snip-electron'
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
@@ -37,7 +37,7 @@ import { appIconPath, badgeImage } from './icons'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
 import { buildTrayMenu, PAUSE_REMINDERS_MS, trayTooltip, type TrayAction } from './tray-menu'
 import { CountdownWatch, type CountdownEntry } from './countdowns'
-import type { FocusState } from '@shared/nexus-api'
+import type { FocusState } from '@shared/ostler-api'
 import { formatTime } from '@shared/format'
 import { t } from '@shared/i18n'
 
@@ -49,12 +49,12 @@ import { t } from '@shared/i18n'
  *
  * Shell registrations that outlive the process (the link scheme, the jump
  * list and the sign-in entry) are made only by a packaged build, or by a
- * development run that sets NEXUS_SHELL_INTEGRATION=1 to test them, so
- * development and scratch runs never take them over from an installed Nexus.
+ * development run that sets OSTLER_SHELL_INTEGRATION=1 to test them, so
+ * development and scratch runs never take them over from an installed Ostler.
  */
 
 export interface DesktopDependencies {
-  getConfig(): NexusConfig
+  getConfig(): OstlerConfig
   unreadInboxCount(): number
   stopAllAi(): Promise<unknown>
   pauseReminders(until: number | null): void
@@ -76,7 +76,7 @@ export interface DesktopDependencies {
     fileName: string,
     png: Uint8Array
   ): Promise<unknown>
-  /** The data folder, for development runs that register the shell (`--nexus-user-data`). */
+  /** The data folder, for development runs that register the shell (`--ostler-user-data`). */
   dataDir: string
   isDev: boolean
 }
@@ -133,11 +133,11 @@ export class DesktopIntegration {
 
   /** Whether this process may make registrations that outlive it. */
   get shellIntegration(): boolean {
-    return app.isPackaged || process.env['NEXUS_SHELL_INTEGRATION'] === '1'
+    return app.isPackaged || process.env['OSTLER_SHELL_INTEGRATION'] === '1'
   }
 
   /**
-   * Arguments a shell entry starts Nexus with before its own: in development,
+   * Arguments a shell entry starts Ostler with before its own: in development,
    * the app folder and this data folder, so a link never opens the default one.
    */
   private launchArgs(): string[] {
@@ -255,7 +255,7 @@ export class DesktopIntegration {
   /** Sends a menu, tray or key command to the renderer, showing the window first. */
   send(command: AppCommand): void {
     // A key pressed in a pop-out acts there (N5.8a); the tray's commands go to the main window.
-    const focused = openNexusWindows().find((candidate) => candidate.isFocused())
+    const focused = openOstlerWindows().find((candidate) => candidate.isFocused())
     const win = focused ?? this.window
     if (!win || win.isDestroyed()) return
     if (!win.isVisible() || win.isMinimized()) focusWindow(win)
@@ -296,7 +296,7 @@ export class DesktopIntegration {
     if (link) this.openLink(link)
   }
 
-  /** Opens a deep link, if it is one Nexus accepts; anything else is logged and ignored. */
+  /** Opens a deep link, if it is one Ostler accepts; anything else is logged and ignored. */
   openLink(raw: string): void {
     const viewIds = this.context.viewIds
     const parsed = parseDeepLink(raw, BRAND.urlScheme, (view) =>
@@ -494,7 +494,7 @@ export class DesktopIntegration {
     if (registered) globalShortcut.unregister(registered)
     this.registeredHotkeys[id] = null
     if (!accelerator) return
-    // A system-wide key is the person's: off screen it stays with their own Nexus.
+    // A system-wide key is the person's: off screen it stays with their own Ostler.
     if (offScreen) {
       appLog.info(
         `Off screen: did not register the ${id === 'quickAdd' ? 'Quick add' : 'Snip to task'} key ${accelerator}`
@@ -529,7 +529,7 @@ export class DesktopIntegration {
     this.navigate({ kind: 'quick-add' })
   }
 
-  /** The Snip to task key or the tray: a failure is logged and Nexus's window comes back. */
+  /** The Snip to task key or the tray: a failure is logged and Ostler's window comes back. */
   startSnip(): void {
     this.snip.start().catch((error: unknown) => {
       appLog.warn(`Could not start a snip: ${String(error)}`)

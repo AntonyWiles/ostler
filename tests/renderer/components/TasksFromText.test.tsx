@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Person, PlanningWorkItem } from '@shared/nexus-api'
+import type { Person, PlanningWorkItem } from '@shared/ostler-api'
 import type { TasksFromTextDraft } from '@shared/tasks-from-text'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { QuickAddForm } from '@renderer/components/quick-add/QuickAddForm'
@@ -11,13 +11,13 @@ import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 const project = { id: 'p1', name: 'Website', enabled: true, path: null }
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
 }))
 
 const grace: Person = {
@@ -83,7 +83,7 @@ function install() {
   const created = [makeWorkItem('t1', { title: 'Book the venue' })] as PlanningWorkItem[]
   const addTasksFromText = vi.fn(async () => ({ ok: true as const, value: created }))
   const deletePlanningWorkItem = vi.fn(async () => ({ ok: true as const, value: undefined }))
-  installNexusApi({
+  installOstlerApi({
     findTasksFromText,
     addTasksFromText,
     deletePlanningWorkItem,
@@ -111,7 +111,7 @@ function photoFile(name = 'board.png', type = 'image/png'): File {
 }
 
 describe('Tasks from text or a photo', () => {
-  it('is hidden while Nexus AI is not set up', () => {
+  it('is hidden while Ostler AI is not set up', () => {
     install()
     renderQuickAdd(false)
     expect(screen.queryByRole('button', { name: /From text or a photo/ })).toBeNull()

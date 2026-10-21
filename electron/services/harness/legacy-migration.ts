@@ -7,7 +7,7 @@ import type {
   HarnessTaskCopy,
   HarnessWorkspace,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { todayIsoDate } from '@shared/dates'
 import { backupTimestamp } from '../database/backup-timestamp'
@@ -15,7 +15,7 @@ import { countKeptReferences, currentVersion, ensureRepository } from '../projec
 import {
   commitCopyLeftovers,
   copyPathFor,
-  excludeNexusScratchPaths,
+  excludeOstlerScratchPaths,
   folderSize,
   taskSlug
 } from './task-copies'
@@ -29,10 +29,10 @@ import { generateSessionToken, type StoredHarnessState, type StoredSession } fro
  *
  * 1. the harness state files are backed up;
  * 2. live agent work is fetched into the person's own repository as
- *    `nexus/<task-slug>` (a reference only, no files change) and gets a new
+ *    `ostler/<task-slug>` (a reference only, no files change) and gets a new
  *    copy, so review and Apply work the new way;
  * 3. merged agent work the folder never received is fetched as
- *    `nexus/<date>-earlier-agent-work` and put up for review;
+ *    `ostler/<date>-earlier-agent-work` and put up for review;
  * 4. only then are the old folders moved to `<dataDir>/legacy/<project-id>/<date>/`,
  *    for the person to remove from Settings › Data when they are happy.
  *
@@ -215,7 +215,7 @@ export class LegacyAgentMigration {
       if (session.status !== 'done') {
         session.status = 'done'
         session.endedAs = 'stopped'
-        session.statusNote = 'Stopped: Nexus moved to the new agent setup.'
+        session.statusNote = 'Stopped: Ostler moved to the new agent setup.'
       }
     }
     for (const task of state.tasks) {
@@ -268,7 +268,7 @@ export class LegacyAgentMigration {
         state.tasks.find((candidate) => candidate.id === session.taskId) ??
         state.tasks.find((candidate) => candidate.claimedBy === session.id)
       const slug = taskSlug({ id: task?.id ?? session.id, title: task?.title ?? session.title })
-      const branchName = `nexus/${slug}`
+      const branchName = `ostler/${slug}`
       // A reference only: no files in the folder change.
       await git.raw([
         'fetch',
@@ -285,7 +285,7 @@ export class LegacyAgentMigration {
       await git.raw(['worktree', 'prune'])
       fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
       await git.raw(['worktree', 'add', worktreePath, branchName])
-      await excludeNexusScratchPaths(worktreePath)
+      await excludeOstlerScratchPaths(worktreePath)
       const rescued: HarnessWorkspace = {
         branchName,
         worktreePath,
@@ -299,7 +299,7 @@ export class LegacyAgentMigration {
         session.status = 'done'
         session.endedAs = 'stopped'
         session.statusNote =
-          'Stopped: Nexus moved to the new agent setup. Its work went back to the queue with its task.'
+          'Stopped: Ostler moved to the new agent setup. Its work went back to the queue with its task.'
         session.workspace = { ...rescued, closed: true }
         if (task && task.status === 'claimed' && task.claimedBy === session.id) {
           task.status = 'pending'
@@ -327,7 +327,7 @@ export class LegacyAgentMigration {
 
   /**
    * Step 3: merged agent work the folder never received. Fetched as
-   * `nexus/<date>-earlier-agent-work` and put up for review like any finished
+   * `ostler/<date>-earlier-agent-work` and put up for review like any finished
    * task: "Agent work from before the update".
    */
   private async rescueUnexportedWork(
@@ -337,7 +337,7 @@ export class LegacyAgentMigration {
   ): Promise<void> {
     const git = simpleGit(folder)
     const date = todayIsoDate()
-    const branchName = `nexus/${date}-earlier-agent-work`
+    const branchName = `ostler/${date}-earlier-agent-work`
     try {
       await git.raw(['fetch', '--no-tags', control, `+nexus/control:refs/heads/${branchName}`])
     } catch {
@@ -350,7 +350,7 @@ export class LegacyAgentMigration {
     }
     const { version } = await currentVersion(folder)
     const base = (await git.raw(['merge-base', 'HEAD', branchName])).trim()
-    const slug = branchName.replace(/^nexus\//, '')
+    const slug = branchName.replace(/^ostler\//, '')
     const worktreePath = copyPathFor(
       { dataDir: this.dataDir } as Parameters<typeof copyPathFor>[0],
       project.id,
@@ -360,7 +360,7 @@ export class LegacyAgentMigration {
     await git.raw(['worktree', 'prune'])
     fs.mkdirSync(path.dirname(worktreePath), { recursive: true })
     await git.raw(['worktree', 'add', worktreePath, branchName])
-    await excludeNexusScratchPaths(worktreePath)
+    await excludeOstlerScratchPaths(worktreePath)
 
     const state = this.readRawState(project.id) ?? {
       version: 1,
@@ -378,7 +378,7 @@ export class LegacyAgentMigration {
     state.tasks.push({
       id: taskId,
       title,
-      details: 'Agent work Nexus merged before the update but never added to the project folder.',
+      details: 'Agent work Ostler merged before the update but never added to the project folder.',
       status: 'complete',
       claimedBy: sessionId,
       priority: 'medium',

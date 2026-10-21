@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { CalendarOccurrence, WatchedProject } from '../../src/shared/nexus-api'
+import type { CalendarOccurrence, WatchedProject } from '../../src/shared/ostler-api'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { TimeBlockService } = await import('../../electron/services/time-block-service')
@@ -44,7 +44,7 @@ describe('BlockMoveService (N3.4b)', () => {
   const projects = [project('p1'), project('p2')]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-block-moves-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-block-moves-'))
     const databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     clock = new Date(2026, 9, 19, 10, 5)

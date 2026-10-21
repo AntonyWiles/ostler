@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AIConnectionDraft, AIEffortSetting, AIModelEffortSupport } from '@shared/nexus-api'
+import type { AIConnectionDraft, AIEffortSetting, AIModelEffortSupport } from '@shared/ostler-api'
 import { EffortField } from '@renderer/views/settings/EffortField'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 let onChange: ReturnType<typeof vi.fn>
 
@@ -17,7 +17,7 @@ function renderField(
       ? { ok: false as const, error: support }
       : { ok: true as const, value: support }
   )
-  installNexusApi({ getAIModelEffortSupport })
+  installOstlerApi({ getAIModelEffortSupport })
   render(
     <EffortField
       model={model}

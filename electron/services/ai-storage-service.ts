@@ -10,7 +10,7 @@ import type {
   AIWorkItemImprovement,
   TaskReview,
   TaskStatusReviewDraft
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   canonicalRoot,
   ensureDirectory,
@@ -44,7 +44,7 @@ export type AIStorageDirectory = (typeof AI_STORAGE_DIRECTORIES)[number]
  *
  * This deliberately owns a namespace that is separate from `harness/`.
  * Callers provide identifiers and content, never paths, so model output
- * cannot select a destination outside of Nexus user data.
+ * cannot select a destination outside of Ostler user data.
  */
 export class AIStorageService {
   private readonly root: string
@@ -130,7 +130,7 @@ export class AIStorageService {
 
   writeMilestoneAdvisory(advisory: AIMilestoneAdvisory): string {
     this.validateProjectId(advisory.projectId)
-    // Milestone ids are Nexus-generated and share the draft id shape, so the
+    // Milestone ids are Ostler-generated and share the draft id shape, so the
     // same validator keeps model-adjacent input from selecting a path.
     this.validateDraftId(advisory.milestoneId)
     const advisoryDir = this.ensureDirectory('ai', 'milestone-advisories', advisory.projectId)

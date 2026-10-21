@@ -1,23 +1,23 @@
 import type { JumpListCategory, JumpListItem } from 'electron'
 import { deepLinkFor } from '@shared/deep-link'
-import type { NavigateRequest } from '@shared/nexus-api'
+import type { NavigateRequest } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /**
  * The taskbar jump list (P8.2): New task and Inbox as tasks, and the recent
- * projects. Every entry starts Nexus with a deep link, so a running Nexus
+ * projects. Every entry starts Ostler with a deep link, so a running Ostler
  * receives it through `second-instance` and one that is not running opens on
  * it. Pure, so the list is testable.
  *
  * While a timer runs (R2.3), Stop timer is the first task. It is not a link
- * (a link only ever navigates): it starts Nexus with `STOP_TIMER_ARGUMENT`,
- * which the running Nexus receives the same way.
+ * (a link only ever navigates): it starts Ostler with `STOP_TIMER_ARGUMENT`,
+ * which the running Ostler receives the same way.
  *
  * Countdowns (N5.2b) come in their own category, before the recent projects:
  * "12 days to Launch", each opening its task or milestone through its link.
  */
 
-/** The argument the jump list's Stop timer starts Nexus with. */
+/** The argument the jump list's Stop timer starts Ostler with. */
 export const STOP_TIMER_ARGUMENT = '--stop-timer'
 
 export interface JumpListOptions {

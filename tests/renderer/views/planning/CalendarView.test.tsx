@@ -2,11 +2,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
-  NexusAPI,
+  OstlerAPI,
   PlanningMilestone,
   PlanningWorkItem,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { CalendarView } from '@renderer/views/planning/calendar/CalendarView'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
@@ -15,7 +15,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 
 const ORIGINAL_TZ = process.env.TZ
@@ -38,7 +38,7 @@ const milestone: PlanningMilestone = {
   updatedAt: 1
 }
 
-function renderView(items: PlanningWorkItem[], api: Partial<NexusAPI> = {}) {
+function renderView(items: PlanningWorkItem[], api: Partial<OstlerAPI> = {}) {
   let current = items
   const updatePlanningWorkItem = vi.fn(async (id: string, patch: UpdatePlanningWorkItemInput) => {
     const item = current.find((candidate) => candidate.id === id)!
@@ -47,7 +47,7 @@ function renderView(items: PlanningWorkItem[], api: Partial<NexusAPI> = {}) {
     return { ok: true as const, value: updated }
   })
   const saved = fakeSavedViews()
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...saved.api,
     getPlanningWorkItems: async () => ({ ok: true, value: current }),

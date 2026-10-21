@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { PlanningPriority } from '@shared/nexus-api'
+import type { PlanningPriority } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
@@ -21,7 +21,7 @@ const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   }
 }))
 
-/** Review Nexus AI's breakdown of a goal; only the ticked suggestions become backlog tasks. */
+/** Review Ostler AI's breakdown of a goal; only the ticked suggestions become backlog tasks. */
 export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
   // Per suggestion index, the proposed attachments the human left ticked.
   const [attachments, setAttachments] = useState<Record<number, string[]>>({})
@@ -63,7 +63,7 @@ export function AiBreakdownDialog({ ws }: { ws: PlanningWorkspace }) {
         {aiDraft.summary && <p>{aiDraft.summary}</p>}
         <AiWarnings warnings={aiDraft.warnings} assumptions={aiDraft.assumptions} />
         {aiDraft.suggestions.length === 0 ? (
-          <p className="dialog-muted">{t('ai:aiBreakdownDialog.nexusAiDidNot')}</p>
+          <p className="dialog-muted">{t('ai:aiBreakdownDialog.ostlerAiDidNot')}</p>
         ) : (
           <AiTaskReviewList included={count} total={aiDraft.suggestions.length}>
             {aiDraft.suggestions.map((suggestion, index) => {

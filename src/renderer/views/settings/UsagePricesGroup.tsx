@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AgentModelPrice } from '@shared/nexus-api'
+import type { AgentModelPrice } from '@shared/ostler-api'
 import { normalizeModelPrices } from '@shared/agent-run-history'
 import { t } from '@shared/i18n'
 import { Button, NumberField, TextField } from '../../ui'
@@ -9,7 +9,7 @@ import { useSavedDraft } from '../../hooks/useSavedDraft'
 /**
  * Settings › Agents › Usage (R5.3, D43): an optional price per million input
  * and output tokens for each model, entered by the person. The run history
- * shows a cost only for runs whose model has a price; Nexus never guesses one.
+ * shows a cost only for runs whose model has a price; Ostler never guesses one.
  */
 export function UsagePricesGroup() {
   const { config, saveConfig } = useSettings()
@@ -43,10 +43,10 @@ export function UsagePricesGroup() {
       description={t('agents:usagePrices.description')}
     >
       {rows.length === 0 && (
-        <p className="nexus-settings-hint">{t('agents:usagePrices.noPrices')}</p>
+        <p className="ostler-settings-hint">{t('agents:usagePrices.noPrices')}</p>
       )}
       {rows.map((row, index) => (
-        <div key={row.model} className="nexus-settings-inline-actions">
+        <div key={row.model} className="ostler-settings-inline-actions">
           <strong>{row.model}</strong>
           <PriceField
             label={t('agents:usagePrices.inputPrice', { model: row.model })}
@@ -68,7 +68,7 @@ export function UsagePricesGroup() {
           </Button>
         </div>
       ))}
-      <div className="nexus-settings-inline-actions">
+      <div className="ostler-settings-inline-actions">
         <TextField
           label={t('agents:usagePrices.model')}
           hint={t('agents:usagePrices.modelHint')}

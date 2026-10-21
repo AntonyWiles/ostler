@@ -1,16 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type {
-  NexusConfig,
+  OstlerConfig,
   PlanningPriority,
   PlanningWorkItem,
   TaskReview,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   buildTaskReviewUserPrompt,
   buildTaskReviewResolutionUserPrompt,
-  NEXUS_AI_REPORTING_SYSTEM_PROMPT
-} from '@shared/nexus-api'
+  OSTLER_AI_REPORTING_SYSTEM_PROMPT
+} from '@shared/ostler-api'
 import { requireAi, type AiConnection } from './ai-access'
 import { MODEL_ANSWER_UNUSABLE, unusableAnswer } from './ai-errors'
 import { AIStorageService } from './ai-storage-service'
@@ -40,7 +40,7 @@ export class TaskReviewService {
     private readonly database: EventDatabase,
     private readonly planningService: PlanningService,
     private readonly harnessService: HarnessService,
-    private readonly getConfig: () => NexusConfig,
+    private readonly getConfig: () => OstlerConfig,
     private readonly onUpdated: (projectId: string) => void
   ) {
     this.storage = new AIStorageService(dataDir)
@@ -65,8 +65,8 @@ export class TaskReviewService {
       throw new Error(t('errors:taskReviewService.taskReviewAlreadyRunning'))
     this.running.add(key)
     try {
-      // The gate, before any evidence is read: refused while Nexus AI is not set
-      // up, or for a project Nexus does not have. There is no per-project switch.
+      // The gate, before any evidence is read: refused while Ostler AI is not set
+      // up, or for a project Ostler does not have. There is no per-project switch.
       const ai = requireAi(this.getConfig(), project.id)
       const backward = this.buildBackwardEvidence(project, workItem)
       const forward = this.buildForwardEvidence(project, workItem)
@@ -159,8 +159,8 @@ export class TaskReviewService {
     reviewId: string,
     includeComment: boolean
   ): Promise<{ review: TaskReview; createdWorkItem: PlanningWorkItem }> {
-    // The gate first, before anything is read: refused while Nexus AI is not set
-    // up, or for a project Nexus does not have. There is no per-project switch.
+    // The gate first, before anything is read: refused while Ostler AI is not set
+    // up, or for a project Ostler does not have. There is no per-project switch.
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
     const review = this.requireReview(projectId, workItemId, reviewId)
@@ -182,7 +182,7 @@ export class TaskReviewService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_REPORTING_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_REPORTING_SYSTEM_PROMPT },
         { role: 'user', content: prompt }
       ],
       {
@@ -439,7 +439,7 @@ export class TaskReviewService {
       let response = ''
       for await (const chunk of provider.chat(
         [
-          { role: 'system', content: NEXUS_AI_REPORTING_SYSTEM_PROMPT },
+          { role: 'system', content: OSTLER_AI_REPORTING_SYSTEM_PROMPT },
           { role: 'user', content: prompt }
         ],
         {
@@ -570,7 +570,7 @@ export class TaskReviewService {
       projectId,
       generatedAt,
       evidenceFingerprint,
-      diagnosis: t('errors:taskReviewService.nexusCouldNotGenerate'),
+      diagnosis: t('errors:taskReviewService.ostlerCouldNotGenerate'),
       proposal: null,
       downstreamEffects: [],
       status: 'open',

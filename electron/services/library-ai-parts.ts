@@ -1,10 +1,10 @@
-import { LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/nexus-api'
-import type { AIDraftSource, LibraryAiContext } from '@shared/nexus-api'
+import { LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/ostler-api'
+import type { AIDraftSource, LibraryAiContext } from '@shared/ostler-api'
 import type { AIContentPart } from './ai-provider'
 import type { LibraryService } from './library-service'
 
 /**
- * What Nexus AI may use of the Library: the one gate and the one builder.
+ * What Ostler AI may use of the Library: the one gate and the one builder.
  * Every AI path takes this, never the repository, so there is no second
  * selector.
  */
@@ -128,7 +128,7 @@ export function draftAttachmentIds(
 /**
  * The attachments a human approved for one drafted task: the ids they left
  * ticked, limited to what the draft itself proposed so an approval can only
- * remove Nexus AI's attachments, never add new ones under its name. An
+ * remove Ostler AI's attachments, never add new ones under its name. An
  * approval that says nothing keeps the draft's proposal.
  */
 export function approvedAttachmentIds(proposed: string[] | undefined, approved: unknown): string[] {

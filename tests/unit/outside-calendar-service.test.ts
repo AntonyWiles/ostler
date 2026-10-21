@@ -45,7 +45,7 @@ describe('OutsideCalendarService (N3.3a)', () => {
     })
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-outside-calendars-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-outside-calendars-'))
     databasePath = await createMigratedDatabase(root)
     files = { 'C:\\cal\\work.ics': STANDUP, 'C:\\cal\\team.ics': REVIEW }
     service = make()
@@ -161,7 +161,7 @@ describe('events are kept apart (N3.3a)', () => {
     ])
   })
 
-  // Nexus AI may read events (owner's decision); these places are not AI.
+  // Ostler AI may read events (owner's decision); these places are not AI.
   it('search, exports (CSV, calendar file, web page) and the project file never reach events', () => {
     const kept = [
       'electron/services/search-service.ts',

@@ -17,13 +17,13 @@ import type {
   PlanningFieldType,
   PlanningPriority,
   PlanningWorkItemStatus
-} from '../nexus-api'
+} from '../ostler-api'
 import {
   MAX_FIELD_NAME_LENGTH,
   MAX_FIELD_OPTIONS,
   MAX_PROJECT_FIELDS,
   PLANNING_FIELD_TYPES
-} from '../nexus-api'
+} from '../ostler-api'
 import { fieldOptionName, hasOptions, parseFieldValueText } from '../planning/custom-fields'
 import { isIsoDate } from '../dates'
 import {

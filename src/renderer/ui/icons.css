@@ -1,4 +1,4 @@
-.nexus-icon {
+.ostler-icon {
   width: var(--icon-size);
   height: var(--icon-size);
   flex-shrink: 0;
@@ -6,7 +6,7 @@
   stroke-width: var(--icon-stroke);
 }
 
-.nexus-icon--lg {
+.ostler-icon--lg {
   width: var(--icon-size-lg);
   height: var(--icon-size-lg);
 }

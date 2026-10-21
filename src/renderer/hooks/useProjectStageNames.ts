@@ -18,13 +18,13 @@ export function useProjectStageNames(): {
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const result = await window.nexusAPI.getConfig()
+      const result = await window.ostlerAPI.getConfig()
       if (!cancelled && result.ok) {
         setNames(normalizeProjectStageNames(result.value.ui?.projectStageNames))
       }
     }
     void load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'config') void load()
     })
     return () => {
@@ -33,7 +33,7 @@ export function useProjectStageNames(): {
     }
   }, [])
   const save = useCallback(async (next: ProjectStageNames) => {
-    const result = await window.nexusAPI.updateConfig({ ui: { projectStageNames: next } })
+    const result = await window.ostlerAPI.updateConfig({ ui: { projectStageNames: next } })
     if (!result.ok) return result.error
     setNames(normalizeProjectStageNames(result.value.ui.projectStageNames))
     return null

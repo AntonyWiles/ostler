@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { t } from '@shared/i18n'
 import { Button, Dialog, EmptyState, InlineAlert, Select, TextField, useToast } from '../ui'
@@ -54,7 +54,7 @@ export function RunPlaybookDialog({
     if (!chosen || blocker) return
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.runPlaybook(project.id, chosen.id, {
+    const result = await window.ostlerAPI.runPlaybook(project.id, chosen.id, {
       ...(title.trim() && title.trim() !== chosen.body.title ? { title: title.trim() } : {})
     })
     setBusy(false)

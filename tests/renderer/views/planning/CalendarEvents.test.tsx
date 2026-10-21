@@ -7,20 +7,20 @@ import type {
   CalendarOccurrence,
   OutsideCalendar,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { CalendarView } from '@renderer/views/planning/calendar/CalendarView'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { CalendarsProvider } from '@renderer/context/CalendarsContext'
-import { NexusProvider } from '@renderer/context/NexusContext'
+import { OstlerProvider } from '@renderer/context/OstlerContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { takePendingEventTask, taskFromEvent } from '@renderer/hooks/event-task'
 import { TodayEvents, todaySummary } from '@renderer/components/calendar-events/TodayEvents'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 
 const work: OutsideCalendar = {
@@ -90,7 +90,7 @@ function setup(events = EVENTS) {
     ok: true as const,
     value: events.filter((event) => event.endDate >= query.from && event.startDate <= query.to)
   }))
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...saved.api,
     getPlanningWorkItems: async () => ({
@@ -103,7 +103,7 @@ function setup(events = EVENTS) {
   })
   render(
     <MemoryRouter initialEntries={['/projects/p1/calendar']}>
-      <NexusProvider>
+      <OstlerProvider>
         <ToastProvider>
           <ConfirmProvider>
             <StaticFeaturesProvider value={{ agents: false, ai: false }}>
@@ -118,7 +118,7 @@ function setup(events = EVENTS) {
             </StaticFeaturesProvider>
           </ConfirmProvider>
         </ToastProvider>
-      </NexusProvider>
+      </OstlerProvider>
     </MemoryRouter>
   )
   return { saved, getCalendarEvents }
@@ -226,7 +226,7 @@ describe('Home’s strip of today’s events (N3.3a)', () => {
   })
 
   it('lists today’s events in a quiet strip, and nothing before a calendar is added', async () => {
-    installNexusApi({
+    installOstlerApi({
       getOutsideCalendars: async () => ({ ok: true, value: [work] }),
       getCalendarEvents: async () => ({ ok: true, value: [EVENTS[0]] })
     })
@@ -243,7 +243,7 @@ describe('Home’s strip of today’s events (N3.3a)', () => {
   })
 
   it('shows nothing without calendars', async () => {
-    installNexusApi({ getOutsideCalendars: async () => ({ ok: true, value: [] }) })
+    installOstlerApi({ getOutsideCalendars: async () => ({ ok: true, value: [] }) })
     const { container } = render(
       <MemoryRouter>
         <CalendarsProvider>

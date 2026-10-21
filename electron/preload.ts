@@ -1,27 +1,27 @@
 import { contextBridge, ipcRenderer } from 'electron'
-// Values from the modules that hold them, never the '@shared/nexus-api' barrel:
+// Values from the modules that hold them, never the '@shared/ostler-api' barrel:
 // the barrel also brings in modules that need i18next, which a sandboxed
 // preload cannot load (P11.1).
-import { IPC_CHANNELS } from '@shared/nexus-api/ipc-types'
-import { parseAppearanceArgument } from '@shared/nexus-api/appearance-types'
-import { parseLocaleArgument } from '@shared/nexus-api/locale-types'
+import { IPC_CHANNELS } from '@shared/ostler-api/ipc-types'
+import { parseAppearanceArgument } from '@shared/ostler-api/appearance-types'
+import { parseLocaleArgument } from '@shared/ostler-api/locale-types'
 import { OFF_SCREEN_ARGUMENT } from '@shared/off-screen-clipboard'
-import { keepClipboardKeysInNexus } from './preload-clipboard'
+import { keepClipboardKeysInOstler } from './preload-clipboard'
 import type {
-  NexusAPI,
+  OstlerAPI,
   WatchEvent,
   AIStreamChunk,
   ProjectStateUpdate,
-  NexusNotification,
+  OstlerNotification,
   CodeCommandOutputEvent,
   TaskSplitJob,
-  AskNexusProgress,
+  AskOstlerProgress,
   NavigateRequest,
   AppCommand,
   UpdateState,
   LocaleInfo,
   FocusChange
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { TryRun } from '@shared/try-it'
 
 function subscribe<T>(channel: string, callback: (data: T) => void): () => void {
@@ -30,7 +30,7 @@ function subscribe<T>(channel: string, callback: (data: T) => void): () => void 
   return () => ipcRenderer.removeListener(channel, handler)
 }
 
-const api: NexusAPI = {
+const api: OstlerAPI = {
   // --- Projects ---
   getProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECTS),
   getNewProjectDefaults: () => ipcRenderer.invoke(IPC_CHANNELS.GET_NEW_PROJECT_DEFAULTS),
@@ -653,9 +653,9 @@ const api: NexusAPI = {
   updatePlanningColumnSettings: (projectId, change) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_COLUMN_SETTINGS, projectId, change),
   search: (query, options) => ipcRenderer.invoke(IPC_CHANNELS.SEARCH, query, options),
-  askNexus: (askId, question, options) =>
-    ipcRenderer.invoke(IPC_CHANNELS.ASK_NEXUS, askId, question, options),
-  cancelAskNexus: (askId) => ipcRenderer.invoke(IPC_CHANNELS.CANCEL_ASK_NEXUS, askId),
+  askOstler: (askId, question, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ASK_OSTLER, askId, question, options),
+  cancelAskOstler: (askId) => ipcRenderer.invoke(IPC_CHANNELS.CANCEL_ASK_OSTLER, askId),
   listSavedViews: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SAVED_VIEWS, projectId),
   createSavedView: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_SAVED_VIEW, projectId, input),
@@ -1083,13 +1083,13 @@ const api: NexusAPI = {
   onProjectStateChange: (callback) =>
     subscribe<ProjectStateUpdate>(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, callback),
   onNotification: (callback) =>
-    subscribe<NexusNotification>(IPC_CHANNELS.ON_NOTIFICATION, callback),
+    subscribe<OstlerNotification>(IPC_CHANNELS.ON_NOTIFICATION, callback),
   onCodeCommandOutput: (callback) =>
     subscribe<CodeCommandOutputEvent>(IPC_CHANNELS.ON_CODE_COMMAND_OUTPUT, callback),
   onTaskSplitProgress: (callback) =>
     subscribe<TaskSplitJob>(IPC_CHANNELS.ON_TASK_SPLIT_PROGRESS, callback),
-  onAskNexusProgress: (callback) =>
-    subscribe<AskNexusProgress>(IPC_CHANNELS.ON_ASK_NEXUS_PROGRESS, callback),
+  onAskOstlerProgress: (callback) =>
+    subscribe<AskOstlerProgress>(IPC_CHANNELS.ON_ASK_OSTLER_PROGRESS, callback),
   onTryRunChanged: (callback) => subscribe<TryRun>(IPC_CHANNELS.ON_TRY_RUN_CHANGED, callback),
   onWindowsAccentChanged: (callback) =>
     subscribe<string | null>(IPC_CHANNELS.ON_WINDOWS_ACCENT_CHANGED, callback),
@@ -1116,9 +1116,9 @@ const api: NexusAPI = {
   })()
 }
 
-contextBridge.exposeInMainWorld('nexusAPI', api)
+contextBridge.exposeInMainWorld('ostlerAPI', api)
 
-// Off screen (main says so), copy and paste use Nexus's own clipboard, never the Windows one.
+// Off screen (main says so), copy and paste use Ostler's own clipboard, never the Windows one.
 if (process.argv.includes(OFF_SCREEN_ARGUMENT)) {
-  keepClipboardKeysInNexus((channel, ...args) => ipcRenderer.invoke(channel, ...args))
+  keepClipboardKeysInOstler((channel, ...args) => ipcRenderer.invoke(channel, ...args))
 }

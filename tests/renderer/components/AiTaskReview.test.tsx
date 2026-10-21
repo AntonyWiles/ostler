@@ -6,8 +6,8 @@ import { AINextTasksModal } from '@renderer/views/planning/AINextTasksModal'
 import { AiBreakdownDialog } from '@renderer/views/planning/AiBreakdownDialog'
 import type { NextTaskReviewItem } from '@renderer/views/project-detail/types'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { AINextTasksDraft, AIPlanningDraft, AIPlanningSuggestion } from '@shared/nexus-api'
-import { installNexusApi } from '../fixtures/nexus-api'
+import type { AINextTasksDraft, AIPlanningDraft, AIPlanningSuggestion } from '@shared/ostler-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const suggestion = (n: number): AIPlanningSuggestion => ({
   title: `Draft ${n}`,
@@ -132,7 +132,7 @@ const dialogs = [
 
 describe.each(dialogs)('the shared AI task review in $name', ({ renderIt }) => {
   beforeEach(() => {
-    installNexusApi()
+    installOstlerApi()
   })
 
   it('ticks every suggestion by default and says how many will be added', () => {

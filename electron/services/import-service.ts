@@ -26,8 +26,8 @@ import type {
   UpdateLibraryItemInput,
   UpdatePlanningWorkItemInput,
   WatchedProject
-} from '@shared/nexus-api'
-import { LIBRARY_MAX_FILE_BYTES, type PlanningFieldValuesInput } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { LIBRARY_MAX_FILE_BYTES, type PlanningFieldValuesInput } from '@shared/ostler-api'
 import { parseFieldValueText } from '@shared/planning/custom-fields'
 import { analyzeCsv, decodeCsv } from '@shared/import/csv-import'
 import {
@@ -51,7 +51,7 @@ import { formatGithubRepository, parseGithubRepository } from '@shared/github/gi
 import { Refusal } from '@shared/refusal'
 import type { GithubIssue, GithubIssueListQuery } from './github/github-client'
 import {
-  PROJECT_PACKAGE_FORMAT,
+  isProjectPackageFormat,
   validateProjectPackage,
   type ProjectPackage
 } from '@shared/project-package'
@@ -111,7 +111,7 @@ const MAX_HELD_FILES = 8
 
 /**
  * Import (P6.1): CSV with column and value mapping, Trello board exports and
- * Nexus project packages, each checked in full (a dry run) before anything
+ * Ostler project packages, each checked in full (a dry run) before anything
  * is written, then written in one transaction through `PlanningService`'s
  * single write points, so search, activity, reminders and repeats all
  * happen. Each import is an `import_batches` row its tasks point at, so it
@@ -138,7 +138,7 @@ export class ImportService {
   // ─── Reading files ────────────────────────────────────────────────────────
 
   /**
-   * Reads a file the person picked: a project file (`.nexus-project`), CSV,
+   * Reads a file the person picked: a project file (`.ostler-project`), CSV,
    * a Trello board or a bare project package.
    */
   readFile(filePath: string): ImportFileInfo {
@@ -150,7 +150,7 @@ export class ImportService {
         kind: 'package',
         locked: { filePath, temporary: false }
       })
-    if (/\.nexus-project$/i.test(filePath) || looksLikeArchive(filePath))
+    if (/\.(ostler|nexus)-project$/i.test(filePath) || looksLikeArchive(filePath))
       return this.readProjectFile(filePath)
     if (stat.size > MAX_IMPORT_FILE_BYTES)
       throw new Error(t('errors:importService.fileLargerThan50'))
@@ -235,7 +235,7 @@ export class ImportService {
   ): Promise<ImportFileInfo> {
     if (!this.deps.unpackDir) throw new Error('Project files cannot be read here')
     fs.mkdirSync(this.deps.unpackDir, { recursive: true })
-    const archive = path.join(this.deps.unpackDir, `${uuidv4()}.nexus-project`)
+    const archive = path.join(this.deps.unpackDir, `${uuidv4()}.ostler-project`)
     try {
       const fd = fs.openSync(archive, 'wx')
       try {
@@ -261,7 +261,7 @@ export class ImportService {
     }
   }
 
-  /** Reads a project export folder (`<project>.nexus-project/`, from an earlier version). */
+  /** Reads a project export folder (`<project>.ostler-project/`, from an earlier version). */
   readFolder(
     folderPath: string,
     unpacked?: { fileName: string; temporary: boolean }
@@ -274,7 +274,7 @@ export class ImportService {
     if (!packageStat.isFile() || packageStat.size > MAX_IMPORT_FILE_BYTES)
       throw new Error(t('errors:importService.projectJsonNotFile'))
     const json = parseJson(new Uint8Array(fs.readFileSync(packagePath)))
-    if (!isPackage(json)) throw new Error(t('errors:importService.projectJsonNotNexus'))
+    if (!isPackage(json)) throw new Error(t('errors:importService.projectJsonNotOstler'))
     const pkg = requirePackage(json)
     this.libraryFiles(pkg, folderPath, true)
     return this.hold({
@@ -1166,7 +1166,7 @@ function isPackage(json: unknown): boolean {
   return (
     !!json &&
     typeof json === 'object' &&
-    (json as Record<string, unknown>).format === PROJECT_PACKAGE_FORMAT
+    isProjectPackageFormat((json as Record<string, unknown>).format)
   )
 }
 

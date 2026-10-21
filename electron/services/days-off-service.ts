@@ -9,7 +9,7 @@ import {
   type DaysOffImportResult,
   type DaysOffQuery,
   type UpdateDayOffInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { compareIsoDates, isIsoDate, isoDaysBetween, todayIsoDate } from '@shared/dates'
 import { readIcs } from '@shared/import/ics-read'
 import { t } from '@shared/i18n'

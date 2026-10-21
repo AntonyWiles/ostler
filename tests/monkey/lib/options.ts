@@ -9,11 +9,11 @@ import * as path from 'path'
  */
 
 export type MonkeyMode = 'journey' | 'explore' | 'drive' | 'report'
-/** Nexus AI: none, a local stand-in with canned answers, or the real provider. */
+/** Ostler AI: none, a local stand-in with canned answers, or the real provider. */
 export type AiMode = 'off' | 'fake' | 'live'
 /**
  * Coding agents: none; the monkey itself plays an external agent over the
- * harness HTTP API; Nexus's built-in agents do the work; or a real external
+ * harness HTTP API; Ostler's built-in agents do the work; or a real external
  * agent (started by a person or an overseer) does.
  */
 export type AgentMode = 'off' | 'simulated' | 'embedded' | 'external'
@@ -26,7 +26,7 @@ export interface MonkeyOptions {
   runId: string
   /** The run folder: logs, screenshots, the report, and (unless reused) the data folder. */
   runDir: string
-  /** NEXUS_USER_DATA for the app under test. Never the owner's real data folder. */
+  /** OSTLER_USER_DATA for the app under test. Never the owner's real data folder. */
   dataDir: string
   /** Where the dummy project's folder is created. */
   projectsDir: string
@@ -60,9 +60,11 @@ export interface MonkeyOptions {
   onScreen: boolean
 }
 
-/** The scratch root every Nexus experiment uses (scripts/scratch-paths.cjs). */
+/** The scratch root every Ostler experiment uses (scripts/scratch-paths.cjs). */
 export const SCRATCH_ROOT =
-  process.platform === 'win32' ? 'C:\\temp\\nexus-roadmap' : path.join(os.tmpdir(), 'nexus-roadmap')
+  process.platform === 'win32'
+    ? 'C:\\temp\\ostler-roadmap'
+    : path.join(os.tmpdir(), 'ostler-roadmap')
 
 const MODES: readonly MonkeyMode[] = ['journey', 'explore', 'drive', 'report']
 const AI_MODES: readonly AiMode[] = ['off', 'fake', 'live']

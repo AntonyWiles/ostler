@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlanningFieldDefinition } from '@shared/nexus-api'
+import type { PlanningFieldDefinition } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { TaskCustomFieldsSection } from '@renderer/views/planning/TaskCustomFieldsSection'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'

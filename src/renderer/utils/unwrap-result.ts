@@ -1,4 +1,4 @@
-import type { Result } from '@shared/nexus-api'
+import type { Result } from '@shared/ostler-api'
 
 /** Returns a successful IPC value or turns the structured failure into an Error. */
 export function unwrapResult<T>(result: Result<T>): T {

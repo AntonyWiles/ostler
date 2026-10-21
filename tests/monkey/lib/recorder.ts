@@ -36,7 +36,7 @@ export const FINDING_KINDS = [
 export type FindingKind = (typeof FINDING_KINDS)[number]
 
 /**
- * S1 loses work or capacity; S2 makes Nexus say something untrue; S3 wastes
+ * S1 loses work or capacity; S2 makes Ostler say something untrue; S3 wastes
  * time; S4 is friction and polish (docs/e2e-run/notes.md).
  */
 export type Severity = 'S1' | 'S2' | 'S3' | 'S4'

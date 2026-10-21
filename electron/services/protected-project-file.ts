@@ -5,11 +5,11 @@ import { MIN_FILE_PASSWORD_LENGTH } from '@shared/file-password'
 
 /**
  * Password-protected project files (N45). A protected file keeps the
- * `.nexus-project` name and holds the ordinary project file (the zip),
+ * `.ostler-project` name and holds the ordinary project file (the zip),
  * encrypted whole:
  *
  *   offset  size  field
- *   0       8     magic, ASCII `NEXUSENC`
+ *   0       8     magic, ASCII `OSTLRENC` (`NEXUSENC` before the rename, still read)
  *   8       1     format version, 1
  *   9       4     scrypt N (uint32, big-endian; a power of two)
  *   13      4     scrypt r (uint32, big-endian)
@@ -32,7 +32,13 @@ import { MIN_FILE_PASSWORD_LENGTH } from '@shared/file-password'
  * The password is never stored, logged or put in an error.
  */
 
-export const PROTECTED_MAGIC = Buffer.from('NEXUSENC', 'ascii')
+export const PROTECTED_MAGIC = Buffer.from('OSTLRENC', 'ascii')
+/** Files protected before the rename start with this instead; read, never written. */
+const LEGACY_PROTECTED_MAGIC = Buffer.from('NEXUSENC', 'ascii')
+
+function isProtectedMagic(head: Buffer): boolean {
+  return head.equals(PROTECTED_MAGIC) || head.equals(LEGACY_PROTECTED_MAGIC)
+}
 export const PROTECTED_VERSION = 1
 export const PROTECTED_HEADER_BYTES = 49
 const TAG_BYTES = 16
@@ -65,7 +71,7 @@ export function looksProtected(filePath: string): boolean {
   const fd = fs.openSync(filePath, 'r')
   try {
     const head = Buffer.alloc(PROTECTED_MAGIC.length)
-    return fs.readSync(fd, head, 0, head.length, 0) === head.length && head.equals(PROTECTED_MAGIC)
+    return fs.readSync(fd, head, 0, head.length, 0) === head.length && isProtectedMagic(head)
   } finally {
     fs.closeSync(fd)
   }
@@ -122,7 +128,7 @@ export function readHeader(header: Buffer): {
 } {
   if (
     header.length !== PROTECTED_HEADER_BYTES ||
-    !header.subarray(0, 8).equals(PROTECTED_MAGIC) ||
+    !isProtectedMagic(header.subarray(0, PROTECTED_MAGIC.length)) ||
     header.readUInt8(8) !== PROTECTED_VERSION
   )
     throw wrongPassword()

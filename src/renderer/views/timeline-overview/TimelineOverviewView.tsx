@@ -13,7 +13,7 @@ import type {
   RendererProject,
   TimelineOverviewMilestone,
   TimelineOverviewProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { shiftIsoDate } from '@shared/dates'
 import { dependencyConflicts, scheduleTaskOn, type TimelineEdit } from '@shared/planning/timeline'
 import { everyonesDayOffOn } from '@shared/planning/working-days'
@@ -28,7 +28,7 @@ import {
 } from '@shared/planning/timeline-overview'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { t } from '@shared/i18n'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useDaysOff } from '../../context/DaysOffContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
@@ -145,7 +145,7 @@ function filterValue(filter: TimelineOverviewFilter): string {
  */
 export function TimelineOverviewView() {
   const navigate = useNavigate()
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const people = usePeople()
   const { daysOff } = useDaysOff()
   const { toast } = useToast()
@@ -171,7 +171,7 @@ export function TimelineOverviewView() {
     })
 
   const overview = useHomeFeed<TimelineOverviewProject[]>(
-    () => window.nexusAPI.getTimelineOverview(),
+    () => window.ostlerAPI.getTimelineOverview(),
     []
   )
   useRenderedMark(PERF_MARKS.timelineOverviewRendered, overview.value !== null, 'overview', {
@@ -523,7 +523,7 @@ export function TimelineOverviewView() {
   }
 
   const print = async (output: 'pdf' | 'printer') => {
-    const result = await window.nexusAPI.printTimelineOverview({
+    const result = await window.ostlerAPI.printTimelineOverview({
       projectIds: settings.filter.kind === 'all' ? null : shown.map((project) => project.id),
       output
     })

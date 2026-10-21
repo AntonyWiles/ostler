@@ -10,8 +10,8 @@ import type {
   SaveTaskTemplateFromWorkItemInput,
   TaskTemplate,
   UpdateTaskTemplateInput
-} from '@shared/nexus-api'
-import { DEFAULT_CONFIG } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { DEFAULT_CONFIG } from '@shared/ostler-api'
 import { SaveTaskTemplateDialog } from '@renderer/task-templates/SaveTaskTemplateDialog'
 import { TaskTemplatesGroup } from '@renderer/task-templates/TaskTemplatesGroup'
 import { RunPlaybookDialog } from '@renderer/task-templates/RunPlaybookDialog'
@@ -20,7 +20,7 @@ import { AgentsTab } from '@renderer/views/workspace/AgentsTab'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import type { ViewContext } from '@renderer/navigation/registry'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 import { renderPlanningWorkspace, withWorkspace } from '../fixtures/planning-workspace'
 
@@ -36,8 +36,8 @@ const withFolder = {
 const noFolder = { ...withFolder, path: null } as RendererProject
 let projects: RendererProject[] = [withFolder]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, areas: [], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, areas: [], loading: false, refreshProjects: async () => {} })
 }))
 
 const agent = {
@@ -117,7 +117,7 @@ describe('Save as playbook', () => {
 
   it('saves the task as a playbook with plan first and extra instructions', async () => {
     const saved: SaveTaskTemplateFromWorkItemInput[] = []
-    installNexusApi({
+    installOstlerApi({
       ...agentSettings,
       getTaskTemplates: async () => ({ ok: true, value: [] }),
       saveTaskTemplateFromWorkItem: async (_id, input) => {
@@ -146,7 +146,7 @@ describe('Save as playbook', () => {
 describe('the Playbooks group', () => {
   it('lists playbooks apart and edits a playbook’s agent part', async () => {
     const updates: UpdateTaskTemplateInput[] = []
-    installNexusApi({
+    installOstlerApi({
       ...agentSettings,
       getAllTaskTemplates: async () => ({
         ok: true,
@@ -177,7 +177,7 @@ describe('the Playbooks group', () => {
 
   it('makes an ordinary template a playbook', async () => {
     const updates: UpdateTaskTemplateInput[] = []
-    installNexusApi({
+    installOstlerApi({
       ...agentSettings,
       getAllTaskTemplates: async () => ({ ok: true, value: [template('t2', 'Invoices')] }),
       updateTaskTemplate: async (_id, input) => {
@@ -198,7 +198,7 @@ describe('the Playbooks group', () => {
 describe('Run playbook', () => {
   const ran: { projectId: string; templateId: string; input?: RunPlaybookInput }[] = []
   const install = () =>
-    installNexusApi({
+    installOstlerApi({
       getTaskTemplates: async () => ({ ok: true, value: [playbook, template('t2', 'Invoices')] }),
       runPlaybook: async (projectId, templateId, input) => {
         ran.push({ projectId, templateId, input })
@@ -254,7 +254,7 @@ describe('Run playbook', () => {
 
   const palette = (agents: boolean) => {
     Element.prototype.scrollIntoView = vi.fn()
-    installNexusApi({
+    installOstlerApi({
       search: async () => ({ ok: true, value: [] }),
       listSavedViews: async () => ({ ok: true, value: [] })
     })

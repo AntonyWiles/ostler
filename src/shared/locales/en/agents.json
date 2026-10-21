@@ -578,7 +578,7 @@
     "builtIn": "Built-in agent",
     "connected": "Connected agent",
     "reportedByAgent": "(reported by the agent)",
-    "measuredByNexus": "Measured by {{brand}}",
+    "measuredByOstler": "Measured by {{brand}}",
     "commits_one": "{{count}} commit",
     "commits_other": "{{count}} commits",
     "files_one": "{{count}} file",

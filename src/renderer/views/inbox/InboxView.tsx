@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { InboxEntry, InboxItemKind, InboxList, Result } from '@shared/nexus-api'
-import { useNexus } from '../../context/NexusContext'
+import type { InboxEntry, InboxItemKind, InboxList, Result } from '@shared/ostler-api'
+import { useOstler } from '../../context/OstlerContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useUndoImport } from '../../hooks/useUndoImport'
 import {
@@ -169,9 +169,9 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
  */
 export function InboxView() {
   const navigate = useNavigate()
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const { toast, toastUndo } = useToast()
-  const feed = useHomeFeed(() => window.nexusAPI.getInbox())
+  const feed = useHomeFeed(() => window.ostlerAPI.getInbox())
   const undoImport = useUndoImport()
   const [show, setShow] = useState<'all' | 'unread'>('all')
   // A plan waiting for approval opens in its dialog, here (N9.3b).
@@ -189,7 +189,7 @@ export function InboxView() {
   const open = (item: InboxEntry) => {
     if (item.readAt === null)
       void change(
-        window.nexusAPI.setInboxRead([item.key], true),
+        window.ostlerAPI.setInboxRead([item.key], true),
         t('views:inboxView.couldntMarkRead')
       )
     if (item.kind === 'plan' && item.projectId && item.sessionId)
@@ -215,13 +215,13 @@ export function InboxView() {
 
   const archive = async (item: InboxEntry, done = t('views:inboxView.archived')) => {
     const ok = await change(
-      window.nexusAPI.archiveInboxItems([item.key]),
+      window.ostlerAPI.archiveInboxItems([item.key]),
       t('views:inboxView.couldntArchive')
     )
     if (ok)
       toastUndo(done, () =>
         change(
-          window.nexusAPI.unarchiveInboxItems([item.key]),
+          window.ostlerAPI.unarchiveInboxItems([item.key]),
           t('views:inboxView.couldntBringBack')
         )
       )
@@ -229,7 +229,7 @@ export function InboxView() {
 
   const snooze = async (item: InboxEntry, until: 'hour' | 'tomorrow') => {
     const ok = await change(
-      window.nexusAPI.snoozeInboxReminder(item.key, until),
+      window.ostlerAPI.snoozeInboxReminder(item.key, until),
       t('views:inboxView.couldntSnoozeReminder')
     )
     if (ok)
@@ -247,7 +247,7 @@ export function InboxView() {
   /** A reminder that keeps reminding (N1.7): its task done, or it stops. */
   const finishTask = async (item: InboxEntry) => {
     if (!item.taskId) return
-    const result = await window.nexusAPI.updatePlanningWorkItem(item.taskId, { status: 'done' })
+    const result = await window.ostlerAPI.updatePlanningWorkItem(item.taskId, { status: 'done' })
     if (!result.ok)
       toast({ title: t('views:inboxView.couldntMarkDone'), body: result.error, tone: 'danger' })
     void feed.reload()
@@ -260,14 +260,14 @@ export function InboxView() {
   const markCommitTaskDone = async (item: InboxEntry) => {
     if (!item.taskId) return
     const taskId = item.taskId
-    const result = await window.nexusAPI.updatePlanningWorkItem(taskId, { status: 'done' })
+    const result = await window.ostlerAPI.updatePlanningWorkItem(taskId, { status: 'done' })
     if (!result.ok) {
       toast({ title: t('views:inboxView.couldntMarkDone'), body: result.error, tone: 'danger' })
       return
     }
     const before = item.fromStatus
     toastUndo(t('views:inboxView.markedDone', { title: result.value.title }), async () => {
-      if (before) await window.nexusAPI.updatePlanningWorkItem(taskId, { status: before })
+      if (before) await window.ostlerAPI.updatePlanningWorkItem(taskId, { status: before })
       void feed.reload()
     })
     void feed.reload()
@@ -280,7 +280,7 @@ export function InboxView() {
    */
   const queueNow = async (item: InboxEntry) => {
     if (!item.taskId) return
-    const result = await window.nexusAPI.queueScheduledTaskNow(item.taskId)
+    const result = await window.ostlerAPI.queueScheduledTaskNow(item.taskId)
     if (result.ok) {
       feed.setValue(result.value)
       // The note now says it was queued, in the words the Inbox uses.
@@ -294,7 +294,7 @@ export function InboxView() {
 
   const stopReminding = async (item: InboxEntry) => {
     if (!item.taskId) return
-    const result = await window.nexusAPI.stopPlanningReminder(
+    const result = await window.ostlerAPI.stopPlanningReminder(
       item.taskId,
       item.key.slice('reminder:'.length)
     )
@@ -312,7 +312,7 @@ export function InboxView() {
   const projectOf = (id: string | null) => projects.find((project) => project.id === id)
 
   return (
-    <div className="nexus-inbox">
+    <div className="ostler-inbox">
       <PageHeader
         title={t('views:inboxView.inbox')}
         subtitle={
@@ -341,7 +341,7 @@ export function InboxView() {
               disabled={!list || list.unreadCount === 0}
               onClick={() =>
                 void change(
-                  window.nexusAPI.markAllInboxRead(),
+                  window.ostlerAPI.markAllInboxRead(),
                   t('views:inboxView.couldntMarkEverythingRead')
                 )
               }
@@ -351,7 +351,7 @@ export function InboxView() {
           </>
         }
       />
-      <div className="nexus-inbox__content">
+      <div className="ostler-inbox__content">
         {feed.error && (
           <InlineAlert tone="danger">
             {t('views:inboxView.couldntLoadInbox', { error: feed.error })}
@@ -370,16 +370,16 @@ export function InboxView() {
             description={t('views:inboxView.remindersFireBlockersReported')}
           />
         ) : (
-          <ul className="nexus-inbox__list" aria-label={t('views:inboxView.inboxItems')}>
+          <ul className="ostler-inbox__list" aria-label={t('views:inboxView.inboxItems')}>
             {items.map((item) => {
               const kind = KINDS[item.kind]
               const project = projectOf(item.projectId)
               const unread = item.readAt === null
               return (
-                <li key={item.key} className={`nexus-inbox__item${unread ? ' is-unread' : ''}`}>
+                <li key={item.key} className={`ostler-inbox__item${unread ? ' is-unread' : ''}`}>
                   <button
                     type="button"
-                    className="nexus-inbox__open"
+                    className="ostler-inbox__open"
                     onClick={() => open(item)}
                     aria-label={joinSentences([
                       unread && t('views:inboxView.unreadSentence'),
@@ -387,17 +387,17 @@ export function InboxView() {
                       item.body
                     ])}
                   >
-                    <span className={`nexus-inbox__icon nexus-inbox__icon--${item.kind}`}>
+                    <span className={`ostler-inbox__icon ostler-inbox__icon--${item.kind}`}>
                       <Icon icon={kind.icon} />
                     </span>
-                    <span className="nexus-inbox__text">
-                      <span className="nexus-inbox__title">{item.title}</span>
-                      <span className="nexus-inbox__body">{item.body}</span>
+                    <span className="ostler-inbox__text">
+                      <span className="ostler-inbox__title">{item.title}</span>
+                      <span className="ostler-inbox__body">{item.body}</span>
                     </span>
-                    <span className="nexus-inbox__meta">
+                    <span className="ostler-inbox__meta">
                       {project && (
-                        <span className="nexus-inbox__project">
-                          <ProjectMark project={project} className="nexus-inbox__dot" />
+                        <span className="ostler-inbox__project">
+                          <ProjectMark project={project} className="ostler-inbox__dot" />
                           {project.name}
                         </span>
                       )}
@@ -409,7 +409,7 @@ export function InboxView() {
                       </time>
                     </span>
                   </button>
-                  <span className="nexus-inbox__actions">
+                  <span className="ostler-inbox__actions">
                     {item.kind === 'reminder' && (
                       <Menu
                         label={t('views:inboxView.snooze')}
@@ -499,7 +499,7 @@ export function InboxView() {
                       size="sm"
                       onClick={() =>
                         void change(
-                          window.nexusAPI.setInboxRead([item.key], unread),
+                          window.ostlerAPI.setInboxRead([item.key], unread),
                           t('views:inboxView.couldntChange')
                         )
                       }

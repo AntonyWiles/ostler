@@ -11,7 +11,7 @@ import { Button } from '../../ui'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { CustomFieldInput } from './CustomFieldInput'
 import { t } from '@shared/i18n'
-import type { PlanningFieldDefinition, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningFieldDefinition, PlanningWorkItem } from '@shared/ostler-api'
 import { isAiField, isAiFilled, isAiFillOutOfDate } from '@shared/planning/ai-fields'
 import { useFeatures } from '../../navigation/features'
 import { useAiFieldFill } from '../../hooks/planning/useAiFieldFill'
@@ -21,9 +21,9 @@ import { taskTypeGlyph } from '../../task-types/task-type-icons'
 import { AiValueMark } from './AiFieldMark'
 
 /**
- * Under an AI field (N8.4): the mark on Nexus AI's value, "May be out of
+ * Under an AI field (N8.4): the mark on Ostler AI's value, "May be out of
  * date" when the task's text has changed since, and Fill with AI (Fill again)
- * while Nexus AI is set up. Editing the value makes it the person's.
+ * while Ostler AI is set up. Editing the value makes it the person's.
  */
 function AiFieldActions({
   field,

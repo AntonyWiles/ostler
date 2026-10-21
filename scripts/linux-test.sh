@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs Nexus's checks and test suites on Linux, in the order that keeps
+# Runs Ostler's checks and test suites on Linux, in the order that keeps
 # better-sqlite3 built for the right runtime: the unit and integration tests
 # need it built for Node, the start-up test and e2e need it built for Electron.
 # Run scripts/linux-setup.sh once first.

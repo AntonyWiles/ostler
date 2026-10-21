@@ -6,7 +6,7 @@ import type {
   RoundComparisonCell,
   RoundComparisonRound,
   RoundComparisonRow
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { currentRoundStart, groupRounds } from '@shared/milestone-rounds'
 import { isoDaysBetween } from '@shared/dates'
 import { entrySeconds } from '@shared/time/timesheet'

@@ -6,14 +6,14 @@ import type {
   HarnessSessionDiff,
   HarnessTask,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { TryRun } from '@shared/try-it'
 import { SessionReviewModal } from '@renderer/views/planning/SessionReviewModal'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const DIFF = {
-  branchName: 'nexus/s1',
+  branchName: 'ostler/s1',
   baseBranch: 'main',
   filesChanged: 1,
   insertions: 1,
@@ -36,7 +36,7 @@ const SESSION = {
   status: 'done',
   blocked: false,
   workspace: {
-    branchName: 'nexus/s1',
+    branchName: 'ostler/s1',
     worktreePath: 'C:/data/worktrees/p1/s1',
     baseBranch: 'main',
     baseCommit: 'abc'
@@ -67,7 +67,7 @@ const TASK = {
 function renderModal(run: TryRun | null) {
   const stopTryRun = vi.fn(async () => ({ ok: true as const, value: null }))
   const onClose = vi.fn()
-  installNexusApi({
+  installOstlerApi({
     getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }),
     getProjects: async () => ({
       ok: true,

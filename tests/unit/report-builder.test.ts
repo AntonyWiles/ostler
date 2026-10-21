@@ -13,7 +13,7 @@ import type {
   PlanningStatusTransition,
   PlanningWorkItem,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 // A fixed timeline in local time: "today" is Thursday 8 October 2026, noon.
 const DAY = 86_400_000

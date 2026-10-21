@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { OutsideCalendar } from '@shared/nexus-api'
+import type { OutsideCalendar } from '@shared/ostler-api'
 import { CalendarsGroup } from '@renderer/views/settings/sections/CalendarsGroup'
 import { CalendarsProvider, StaticCalendarsProvider } from '@renderer/context/CalendarsContext'
 import { StaleCalendarNote } from '@renderer/components/calendar-events/StaleCalendarNote'
 import { SettingsProvider } from '@renderer/views/settings/settings-form'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 const NOW = Date.now()
 const HOUR = 3_600_000
@@ -52,7 +52,7 @@ function setup(initial: OutsideCalendar[] = []) {
     refreshCalendarLink: vi.fn(async (id: string) => ok(list.find((item) => item.id === id)!)),
     removeOutsideCalendar: vi.fn(async (id: string) => ok(list.find((item) => item.id === id)!))
   }
-  installNexusApi(api as never)
+  installOstlerApi(api as never)
   render(
     <ToastProvider>
       <SettingsProvider
@@ -169,7 +169,7 @@ describe('StaleCalendarNote (N3.3b)', () => {
     )
 
   it('says nothing while every link is current', () => {
-    installNexusApi({})
+    installOstlerApi({})
     const { container } = renderNote([
       linkCalendar({ id: 'work' }),
       linkCalendar({ id: 'file', kind: 'file', fetchedAt: null, createdAt: 0 })
@@ -179,7 +179,7 @@ describe('StaleCalendarNote (N3.3b)', () => {
 
   it('names a link that has not updated for a day, with Refresh', async () => {
     const refreshCalendarLink = vi.fn(async () => ({ ok: true as const, value: null as never }))
-    installNexusApi({ refreshCalendarLink } as never)
+    installOstlerApi({ refreshCalendarLink } as never)
     renderNote([
       linkCalendar({ id: 'work', name: 'Work calendar', fetchedAt: NOW - 30 * HOUR }),
       linkCalendar({ id: 'hidden', hidden: true, fetchedAt: NOW - 30 * HOUR })

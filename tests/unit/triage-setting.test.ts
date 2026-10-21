@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) => key,
   decryptApiKey: (value: string) => value,
   sealSecret: (token: string) => token,
@@ -19,7 +19,7 @@ describe('Triage new captures, config migration 34 (N4.3a)', () => {
   let configPath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-triage-setting-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-triage-setting-'))
     configPath = path.join(tempDir, 'config.json')
   })
 

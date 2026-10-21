@@ -1,7 +1,7 @@
 import { dialog, shell, type BrowserWindow } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import type { BackupService } from '../services/backup-service'
 import { secondPlaceProblem } from '../services/backup-second-place'

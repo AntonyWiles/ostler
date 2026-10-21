@@ -6,6 +6,7 @@ import { BRAND } from '@shared/brand'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { deepLinkFor } from '@shared/deep-link'
 import { resolveDataDir } from './app/data-dir'
+import { moveLegacyDataFolder, renameLegacyFiles } from './app/rename-migration'
 import {
   createPopOutWindow,
   createStickyTaskWindow,
@@ -20,8 +21,8 @@ import { PopOutWindows } from './app/pop-out-windows'
 import { registerPopOutHandlers } from './ipc/pop-out-handlers'
 import {
   broadcastToWindows,
-  openNexusWindows,
-  registerNexusWindow,
+  openOstlerWindows,
+  registerOstlerWindow,
   sendToWindow
 } from './services/send-to-window'
 import { holdBackSystemUiOffScreen } from './app/off-screen'
@@ -44,12 +45,12 @@ import {
   registerEditFlushHandler,
   registerSnipHandlers
 } from './ipc/desktop-handlers'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import { createEditFlusher } from './app/desktop/edit-flush'
 import {
   DatabaseTooNewError,
   MigrationBackupError,
-  migrateNexusDatabase
+  migrateOstlerDatabase
 } from './services/database/migrations'
 import { applyPendingRestore, backupsDirectory } from './services/backup-service'
 import { t } from '@shared/i18n'
@@ -63,11 +64,11 @@ holdBackSystemUiOffScreen()
 
 // ─── Globals ────────────────────────────────────────────────────────────────
 
-const isSmokeTest = process.env['NEXUS_SMOKE_TEST'] === '1'
+const isSmokeTest = process.env['OSTLER_SMOKE_TEST'] === '1'
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
 // `--mcp-stdio --project <id>` (D39): this process is only an MCP client's
-// bridge to the running Nexus. It takes no lock, creates nothing, registers
+// bridge to the running Ostler. It takes no lock, creates nothing, registers
 // nothing and starts nothing below; it reads the data folder's config.json.
 const mcpStdio = mcpStdioRequest(process.argv)
 
@@ -79,13 +80,29 @@ if (process.platform === 'win32') {
 
 // The data folder is resolved and pinned before anything else, because the
 // single-instance lock below is keyed to it: a scratch instance with its own
-// NEXUS_USER_DATA runs beside the owner's, and a second launch against the same
+// OSTLER_USER_DATA runs beside the owner's, and a second launch against the same
 // folder bounces off the first. Locking before setPath would key every
 // instance to the default folder.
+// Nexus Dashboard's data folder becomes Ostler's on the first start after the
+// rename, before the folder is pinned or locked (rename-migration.ts).
+if (!mcpStdio) {
+  const move = moveLegacyDataFolder(process.env, app.getPath('appData'), BRAND.dataFolderName)
+  if (move.kind === 'moved')
+    console.log(`[rename] Moved the data folder from ${move.from} to ${move.to}`)
+  if (move.kind === 'failed') {
+    dialog.showErrorBox(
+      t('desktop:main.couldNotMoveData'),
+      t('desktop:main.closeOldAppFirst', { from: move.from, message: move.error })
+    )
+    // Right away: nothing below may create the new folder, or the next start
+    // would find both and leave the data where it is.
+    process.exit(1)
+  }
+}
 const dataDir = resolveDataDir(process.env, app.getPath('appData'), process.argv, app.isPackaged)
 if (!mcpStdio) fs.mkdirSync(dataDir, { recursive: true })
 // Chromium writes its own state into userData, safeStorage's key among it:
-// the launcher keeps that out of the data folder the running Nexus owns.
+// the launcher keeps that out of the data folder the running Ostler owns.
 // It gets a copy of the data folder's key file, so it opens the encrypted token.
 const launcherUserData = join(app.getPath('temp'), `${BRAND.dataFolderName}-mcp`)
 if (mcpStdio) shareSecureStorageKey(dataDir, launcherUserData)
@@ -109,7 +126,7 @@ const quitController = createQuitController({
   backgroundMode: () => services?.configStore.get().desktop.backgroundMode ?? false,
   // Every window, pop-outs too (N5.8a), each within the same short wait.
   flushEdits: async () => {
-    await Promise.all(openNexusWindows().map((win) => editFlusher.flush(win)))
+    await Promise.all(openOstlerWindows().map((win) => editFlusher.flush(win)))
   },
   stopServices: async () => {
     desktop?.dispose()
@@ -133,9 +150,9 @@ if (!mcpStdio) registerLibraryScheme()
 
 /**
  * Gets the data folder ready before anything opens it, in this order: apply a
- * restore the user scheduled (nothing may hold `nexus.db` open while it is
- * replaced), then migrate `nexus.db`. Returns false, after telling the user,
- * when Nexus must not start: the database is from a newer build, or it could
+ * restore the user scheduled (nothing may hold `ostler.db` open while it is
+ * replaced), then migrate `ostler.db`. Returns false, after telling the user,
+ * when Ostler must not start: the database is from a newer build, or it could
  * not be backed up or migrated. A failed restore has already been rolled back,
  * so it is reported and start-up continues.
  */
@@ -150,7 +167,7 @@ async function prepareDataFolder(databasePath: string): Promise<boolean> {
   }
 
   try {
-    const result = await migrateNexusDatabase(databasePath, {
+    const result = await migrateOstlerDatabase(databasePath, {
       backupDir: backupsDirectory(dataDir),
       appVersion: app.getVersion()
     })
@@ -222,12 +239,12 @@ if (mcpStdio) {
 }
 
 /**
- * `npm run seed:scale` (P9.1): with `NEXUS_SEED_SCALE` set to the folder the
- * scratch Git projects go in, Nexus writes the scale dataset into its data
+ * `npm run seed:scale` (P9.1): with `OSTLER_SEED_SCALE` set to the folder the
+ * scratch Git projects go in, Ostler writes the scale dataset into its data
  * folder and quits without opening a window. Development only: a packaged
  * build refuses the flag.
  */
-const seedScaleParent = process.env['NEXUS_SEED_SCALE'] || null
+const seedScaleParent = process.env['OSTLER_SEED_SCALE'] || null
 
 async function runScaleSeed(started: AppServices, projectsParent: string): Promise<void> {
   let code = 0
@@ -243,14 +260,15 @@ async function runScaleSeed(started: AppServices, projectsParent: string): Promi
 
 async function startApp(): Promise<void> {
   if (seedScaleParent !== null && app.isPackaged) {
-    console.error('NEXUS_SEED_SCALE is for development builds only.')
+    console.error('OSTLER_SEED_SCALE is for development builds only.')
     app.exit(1)
     return
   }
   // The language first, so even start-up's dialogs are in it (P11.1).
   applyLanguageSetting(peekLanguageSetting(dataDir))
-  const databasePath = join(dataDir, 'nexus.db')
+  const databasePath = join(dataDir, 'ostler.db')
   // Before the config or any service opens a file in the data folder.
+  renameLegacyFiles(dataDir, 'ostler.db')
   if (!(await prepareDataFolder(databasePath))) {
     app.exit(1)
     return
@@ -302,7 +320,7 @@ async function startApp(): Promise<void> {
   registerSnipHandlers(integration.snip, started.getProject)
   registerEditFlushHandler(editFlusher)
   // Pop out a view (N5.8a): every pop-out is made like the main window
-  // (`createNexusWindow`), so off screen it stays off screen too.
+  // (`createOstlerWindow`), so off screen it stays off screen too.
   const popOutWindows = new PopOutWindows<BrowserWindow>({
     create: (route, place) => {
       const win = createPopOutWindow({
@@ -311,7 +329,7 @@ async function startApp(): Promise<void> {
         route,
         place
       })
-      registerNexusWindow(win)
+      registerOstlerWindow(win)
       integration.attachPopOut(win)
       return win
     },
@@ -338,7 +356,7 @@ async function startApp(): Promise<void> {
     }
   })
   // Sticky task on the desktop (N5.8b): made like every window
-  // (`createNexusWindow`), on top of others, never taking the focus.
+  // (`createOstlerWindow`), on top of others, never taking the focus.
   const stickyWindows = new StickyTaskWindows<BrowserWindow>({
     create: (ref, bounds) => {
       const win = createStickyTaskWindow({
@@ -346,7 +364,7 @@ async function startApp(): Promise<void> {
         ref,
         bounds
       })
-      registerNexusWindow(win)
+      registerOstlerWindow(win)
       return win
     },
     reveal: revealStickyWindow,
@@ -396,14 +414,14 @@ async function startApp(): Promise<void> {
   integration.start(process.argv)
   const startsHidden = integration.startsHidden(process.argv)
   openMainWindow(startsHidden)
-  // Reopen at start (N5.8a), unless Nexus started hidden in the tray.
+  // Reopen at start (N5.8a), unless Ostler started hidden in the tray.
   if (!startsHidden) popOutWindows.restore()
   // Pinned tasks come back too, as sticky notes stay on a monitor (N5.8b).
   if (!startsHidden) stickyWindows.restore()
   services.start()
 
   if (isSmokeTest) {
-    console.log('NEXUS_READY')
+    console.log('OSTLER_READY')
     setTimeout(() => app.quit(), 100)
   }
 

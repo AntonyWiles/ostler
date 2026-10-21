@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { projectFolder } from '@shared/project-folder'
-import { useNexus } from '../../../context/NexusContext'
+import { useOstler } from '../../../context/OstlerContext'
 import { useFeatures } from '../../../navigation/features'
 import { Badge, Button, Switch, TextArea } from '../../../ui'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
@@ -9,7 +9,7 @@ import { formatRelativeTime } from '@shared/format'
 import { Trans } from '../../../i18n/Trans'
 
 /**
- * Settings › Advanced: file activity (the watcher), Git polling, Nexus AI's
+ * Settings › Advanced: file activity (the watcher), Git polling, Ostler AI's
  * context size, version history and developer notes. Technical words are
  * allowed here; an API's port sits beside its own switch (Agents, Connections).
  */
@@ -54,7 +54,7 @@ export function AdvancedSection() {
 
       {features.ai && (
         <SettingsGroup
-          title={t('settings:advancedSection.nexusAi')}
+          title={t('settings:advancedSection.ostlerAi')}
           description={t('settings:advancedSection.contextSizeDescription')}
         >
           <CommittedNumberField
@@ -87,7 +87,7 @@ export function AdvancedSection() {
       )}
 
       <SettingsGroup title={t('settings:advancedSection.developer')}>
-        <p className="nexus-settings-text">
+        <p className="ostler-settings-text">
           <Trans
             i18nKey="settings:advancedSection.developerLogs"
             values={{ aiLog: 'logs/ai-calls.log', mainLog: 'logs/main.log' }}
@@ -101,15 +101,15 @@ export function AdvancedSection() {
 
 /** What each project's file watcher is doing, and its last error (moved from the status bar). */
 function FileActivityStatus() {
-  const { projects, watcherStatus } = useNexus()
+  const { projects, watcherStatus } = useOstler()
   const [busy, setBusy] = useState<string | null>(null)
   const watched = projects.filter((project) => project.enabled && projectFolder(project) !== null)
 
   const toggle = async (projectId: string, watching: boolean) => {
     setBusy(projectId)
     try {
-      if (watching) await window.nexusAPI.pauseWatcher(projectId)
-      else await window.nexusAPI.resumeWatcher(projectId)
+      if (watching) await window.ostlerAPI.pauseWatcher(projectId)
+      else await window.ostlerAPI.resumeWatcher(projectId)
     } finally {
       setBusy(null)
     }
@@ -121,18 +121,18 @@ function FileActivityStatus() {
       description={t('settings:advancedSection.noticesWhenFilesChange')}
     >
       {watched.length === 0 ? (
-        <p className="nexus-settings-hint">{t('settings:advancedSection.noProjectHasLinked')}</p>
+        <p className="ostler-settings-hint">{t('settings:advancedSection.noProjectHasLinked')}</p>
       ) : (
         <ul
-          className="nexus-settings-list"
+          className="ostler-settings-list"
           aria-label={t('settings:advancedSection.fileActivityProject')}
         >
           {watched.map((project) => {
             const status = watcherStatus?.projects.find((entry) => entry.projectId === project.id)
             const watching = status?.watching ?? false
             return (
-              <li key={project.id} className="nexus-settings-list-row">
-                <span className="nexus-settings-list-name">{project.name}</span>
+              <li key={project.id} className="ostler-settings-list-row">
+                <span className="ostler-settings-list-name">{project.name}</span>
                 <Badge tone={status?.error ? 'danger' : watching ? 'success' : 'neutral'}>
                   {status?.error
                     ? t('settings:advancedSection.error')
@@ -140,7 +140,7 @@ function FileActivityStatus() {
                       ? t('settings:advancedSection.watching')
                       : t('settings:advancedSection.paused')}
                 </Badge>
-                <span className="nexus-settings-hint">
+                <span className="ostler-settings-hint">
                   {status?.lastEvent
                     ? t('settings:advancedSection.lastChange', {
                         when: formatRelativeTime(status.lastEvent)
@@ -167,7 +167,7 @@ function FileActivityStatus() {
                     : t('settings:advancedSection.resume')}
                 </Button>
                 {status?.error && (
-                  <details className="nexus-settings-details nexus-settings-list-detail">
+                  <details className="ostler-settings-details ostler-settings-list-detail">
                     <summary>{t('settings:advancedSection.details')}</summary>
                     <code>{status.error}</code>
                   </details>

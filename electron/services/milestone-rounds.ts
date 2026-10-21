@@ -7,7 +7,7 @@ import type {
   PlanningChangeField,
   PlanningMilestone,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'
 import { todayIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
@@ -314,7 +314,7 @@ export class MilestoneRounds {
   }
 
   /**
-   * The check at start and every hour: makes each round that is due. Nexus
+   * The check at start and every hour: makes each round that is due. Ostler
    * closed through several start dates makes only the latest one. A round
    * that cannot be made waits for the next check.
    */

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, type ReactNode } from 'react'
 import { MemoryRouter, Navigate, Routes, Route } from 'react-router-dom'
-import { NexusProvider } from './context/NexusContext'
+import { OstlerProvider } from './context/OstlerContext'
 import { ColumnsProvider } from './context/ColumnsContext'
 import { DaysOffProvider } from './context/DaysOffContext'
 import { CalendarsProvider } from './context/CalendarsContext'
@@ -23,7 +23,7 @@ import { FirstRunGate } from './welcome/FirstRunGate'
 import { LanguageBoundary, LocaleProvider } from './i18n/LocaleProvider'
 import { lazyNamed } from './lib/lazy-named'
 import { Spinner } from './ui'
-import './styles/nexus-theme.css'
+import './styles/ostler-theme.css'
 import { t } from '@shared/i18n'
 
 // The component gallery (/dev/ui) exists in development builds only: the
@@ -57,7 +57,7 @@ function Page({ children }: { children: ReactNode }) {
   return (
     <Suspense
       fallback={
-        <div className="nexus-workspace-loading">
+        <div className="ostler-workspace-loading">
           <Spinner label={t('navigation:app.loading')} />
         </div>
       }
@@ -97,7 +97,7 @@ export function App({
               <ConfirmProvider>
                 <MoveDependentsProvider>
                   <LessonOfferHost />
-                  <NexusProvider>
+                  <OstlerProvider>
                     <FeaturesProvider>
                       <ColumnsProvider>
                         <PeopleProvider>
@@ -262,7 +262,7 @@ export function App({
                         </PeopleProvider>
                       </ColumnsProvider>
                     </FeaturesProvider>
-                  </NexusProvider>
+                  </OstlerProvider>
                 </MoveDependentsProvider>
               </ConfirmProvider>
             </ToastProvider>

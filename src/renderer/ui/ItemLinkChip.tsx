@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
-import type { ItemLinkInfo, ItemLinkRef, LinkTargetKind } from '@shared/nexus-api'
+import type { ItemLinkInfo, ItemLinkRef, LinkTargetKind } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { itemPath } from '../navigation/paths'
 import { StatusBadge } from './StatusBadge'

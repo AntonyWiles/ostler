@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { formatIsoDate } from '@shared/dates'
 import type { CriticalPath } from '@shared/planning/critical-path'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'

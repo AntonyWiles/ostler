@@ -11,7 +11,7 @@ import type {
   NewProjectResult,
   NewProjectScaffold,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import { projectFolder } from '@shared/project-folder'
 import { normalizeAndResolve, sanitizePath } from '../paths'
@@ -111,13 +111,13 @@ function normalizeTags(tags: unknown): string[] {
 }
 
 /**
- * Creates projects, the one way a project comes into Nexus (D4): with no
+ * Creates projects, the one way a project comes into Ostler (D4): with no
  * folder, with a folder that already exists (validated and checked for
  * nesting, never written to), or with a brand-new folder on the human's
  * explicit request.
  *
  * The new-folder path is a deliberate, narrow exception to "project Git is read-only": it only
- * ever runs `git init` (and one optional commit) inside a folder Nexus itself
+ * ever runs `git init` (and one optional commit) inside a folder Ostler itself
  * just created, or an empty one the human picked. It never touches an existing
  * repository, and it never runs automatically or on an agent's behalf.
  */

@@ -38,7 +38,7 @@ let library: InstanceType<typeof LibraryService>
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-markup-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-markup-'))
   const dbPath = await createMigratedDatabase(tempDir)
   library = new LibraryService(dbPath, tempDir)
   planning = new PlanningService(dbPath, () => [PROJECT])

@@ -6,7 +6,7 @@ import type {
   AIPlanningDraft,
   AIProjectBrief,
   PlanningGoal
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningCreateForm } from './usePlanningCreateForm'
@@ -19,7 +19,7 @@ const notesFor = (brief: AIProjectBrief) =>
   Object.fromEntries(brief.nextActions.map((action) => [action.id, action.reviewNotes]))
 
 /**
- * Nexus AI's drafts on the planning workspace, each waiting on a human: a
+ * Ostler AI's drafts on the planning workspace, each waiting on a human: a
  * goal's breakdown, the project brief and its recommendations, a decision
  * draft, and the agent-plan wizard's starting point. (The "next five tasks"
  * draft is `useAiNextTasks`, which PlanningView runs directly.) Depends on the
@@ -56,7 +56,7 @@ export function usePlanningAiDrafts(
 
   useEffect(() => {
     if (!projectId) return
-    void window.nexusAPI.getAIProjectBrief(projectId).then((result) => {
+    void window.ostlerAPI.getAIProjectBrief(projectId).then((result) => {
       if (!result.ok || !result.value) return
       setProjectBrief(result.value)
       setBriefActionNotes(notesFor(result.value))
@@ -64,7 +64,7 @@ export function usePlanningAiDrafts(
   }, [projectId])
 
   const refreshHarnessState = async () => {
-    const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+    const harnessResult = await window.ostlerAPI.getHarnessState(projectId)
     if (harnessResult.ok) setHarnessState(harnessResult.value)
   }
 
@@ -83,7 +83,7 @@ export function usePlanningAiDrafts(
     await runBusy(
       t('tasks:usePlanningAiDrafts.couldntBreakDownGoal'),
       async () => {
-        const result = await window.nexusAPI.breakDownPlanningGoal(
+        const result = await window.ostlerAPI.breakDownPlanningGoal(
           goal.projectId,
           goal.id,
           sourceIds.length > 0 ? sourceIds : undefined
@@ -108,7 +108,7 @@ export function usePlanningAiDrafts(
   const addAiSuggestions = async (attachments: Record<number, string[]> = {}) => {
     if (!aiDraft || selectedSuggestions.length === 0) return
     await runBusy(t('tasks:usePlanningAiDrafts.couldntAddAiSuggestions'), async () => {
-      const result = await window.nexusAPI.approveAIPlanningDraft(
+      const result = await window.ostlerAPI.approveAIPlanningDraft(
         aiDraft.projectId,
         aiDraft.goalId,
         selectedSuggestions.map((suggestionIndex) => {
@@ -149,7 +149,7 @@ export function usePlanningAiDrafts(
   const generateProjectBrief = async () => {
     if (!projectId) return
     await runBusy(t('tasks:usePlanningAiDrafts.couldntGenerateProjectBrief'), async () => {
-      const result = await window.nexusAPI.generateAIProjectBrief(projectId)
+      const result = await window.ostlerAPI.generateAIProjectBrief(projectId)
       assertResult(result)
       setProjectBrief(result.value)
       setBriefTab('overview')
@@ -160,7 +160,7 @@ export function usePlanningAiDrafts(
   const reviewBriefAction = async (action: BriefAction, reviewStatus: 'approved' | 'rejected') => {
     if (!projectId) return
     await runBusy(t('tasks:usePlanningAiDrafts.couldntSaveRecommendationReview'), async () => {
-      const result = await window.nexusAPI.reviewAIProjectBriefAction(
+      const result = await window.ostlerAPI.reviewAIProjectBriefAction(
         projectId,
         action.id,
         reviewStatus,
@@ -174,7 +174,7 @@ export function usePlanningAiDrafts(
   const regenerateBriefAction = async (action: BriefAction) => {
     if (!projectId) return
     await runBusy(t('tasks:usePlanningAiDrafts.couldntRegenerateRecommendationTry'), async () => {
-      const result = await window.nexusAPI.regenerateAIProjectBriefAction(
+      const result = await window.ostlerAPI.regenerateAIProjectBriefAction(
         projectId,
         action.id,
         briefActionNotes[action.id] ?? action.reviewNotes
@@ -205,7 +205,7 @@ export function usePlanningAiDrafts(
       return
     }
     await runBusy(t('tasks:usePlanningAiDrafts.couldntCreateQueueTask'), async () => {
-      const createResult = await window.nexusAPI.createPlanningWorkItem(projectId, {
+      const createResult = await window.ostlerAPI.createPlanningWorkItem(projectId, {
         title: action.title,
         description: action.rationale,
         status: 'ready',
@@ -214,12 +214,12 @@ export function usePlanningAiDrafts(
         acceptanceCriteria: action.evidence
       })
       assertResult(createResult)
-      const queueResult = await window.nexusAPI.queuePlanningWorkItem(
+      const queueResult = await window.ostlerAPI.queuePlanningWorkItem(
         projectId,
         createResult.value.id
       )
       assertResult(queueResult)
-      const briefResult = await window.nexusAPI.recordAIProjectBriefActionCreation(
+      const briefResult = await window.ostlerAPI.recordAIProjectBriefActionCreation(
         projectId,
         action.id,
         'work-item',
@@ -241,7 +241,7 @@ export function usePlanningAiDrafts(
   const undoBriefActionCreation = async (action: BriefAction) => {
     if (!projectId || !action.creation) return
     await runBusy(t('tasks:usePlanningAiDrafts.couldntUndoCreatedItem'), async () => {
-      const result = await window.nexusAPI.undoAIProjectBriefActionCreation(projectId, action.id)
+      const result = await window.ostlerAPI.undoAIProjectBriefActionCreation(projectId, action.id)
       assertResult(result)
       setProjectBrief(result.value)
       await loadPlanning()
@@ -252,7 +252,7 @@ export function usePlanningAiDrafts(
   const draftAIDecision = async (workItemId?: string) => {
     if (!projectId) return
     await runBusy(t('tasks:usePlanningAiDrafts.couldntDraftDecisionAi'), async () => {
-      const result = await window.nexusAPI.draftAIDecision(projectId, workItemId)
+      const result = await window.ostlerAPI.draftAIDecision(projectId, workItemId)
       assertResult(result)
       setAiDecisionDraft(result.value)
     })
@@ -261,7 +261,7 @@ export function usePlanningAiDrafts(
   const approveAIDecision = async (approval: AIDecisionApproval) => {
     if (!projectId || !aiDecisionDraft) return
     await runBusy(t('tasks:usePlanningAiDrafts.couldntApproveAiDecision'), async () => {
-      const result = await window.nexusAPI.approveAIDecision(
+      const result = await window.ostlerAPI.approveAIDecision(
         projectId,
         aiDecisionDraft.draftId,
         approval

@@ -13,7 +13,7 @@ import { createMigratedDatabase } from '../helpers/database'
 const TODAY = '2026-10-17'
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -37,7 +37,7 @@ describe('scores in the project file and templates (N1.1b)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 17, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-idea-package-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-idea-package-'))
     const databasePath = await createMigratedDatabase(tempDir)
     store = new ConfigStore(path.join(tempDir, 'config.json'))
     planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -92,7 +92,7 @@ describe('scores in the project file and templates (N1.1b)', () => {
   it('refuses a file whose score is not a whole number from 1 to 5', () => {
     for (const impact of [0, 6, 2.5, 'high']) {
       const result = validateProjectPackage({
-        format: 'nexus-project-package',
+        format: 'ostler-project-package',
         version: 1,
         ...IDEAS,
         tasks: [{ ref: 't1', title: 'Bad', impact }]

@@ -1,4 +1,4 @@
-import type { FileCategory } from '@shared/nexus-api'
+import type { FileCategory } from '@shared/ostler-api'
 
 /** Extension-to-category mapping */
 const EXTENSION_MAP: Record<string, FileCategory> = {

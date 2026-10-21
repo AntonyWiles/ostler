@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import * as fs from 'fs'
 import * as path from 'path'
-import type { BackupManifest } from '@shared/nexus-api'
+import type { BackupManifest } from '@shared/ostler-api'
 import type { Migration } from './types'
 import { backupTimestamp } from '../backup-timestamp'
 import { baseline } from './0001-baseline'
@@ -60,6 +60,7 @@ import { baselines } from './0053-baselines'
 import { aiFields } from './0054-ai-fields'
 import { playbooks } from './0055-playbooks'
 import { scheduledAgentTasks } from './0056-scheduled-agent-tasks'
+import { ostlerNames } from './0057-ostler-names'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -121,7 +122,8 @@ export const MIGRATIONS: readonly Migration[] = [
   baselines,
   aiFields,
   playbooks,
-  scheduledAgentTasks
+  scheduledAgentTasks,
+  ostlerNames
 ]
 
 /** The schema version this build writes. */
@@ -146,7 +148,7 @@ export class DatabaseTooNewError extends Error {
     readonly knownVersion: number
   ) {
     super(
-      `nexus.db is at schema version ${fileVersion}, newer than this build knows (${knownVersion}).`
+      `ostler.db is at schema version ${fileVersion}, newer than this build knows (${knownVersion}).`
     )
     this.name = 'DatabaseTooNewError'
   }
@@ -156,7 +158,7 @@ export class DatabaseTooNewError extends Error {
 export class MigrationBackupError extends Error {
   constructor(readonly cause: unknown) {
     super(
-      `Could not back up nexus.db before updating it: ${cause instanceof Error ? cause.message : String(cause)}`
+      `Could not back up ostler.db before updating it: ${cause instanceof Error ? cause.message : String(cause)}`
     )
     this.name = 'MigrationBackupError'
   }
@@ -167,7 +169,7 @@ export function readSchemaVersion(db: Database.Database): number {
 }
 
 /**
- * Brings `nexus.db` up to `LATEST_SCHEMA_VERSION`. Runs at start-up before any
+ * Brings `ostler.db` up to `LATEST_SCHEMA_VERSION`. Runs at start-up before any
  * service opens the file.
  *
  * - A file newer than this build is refused with `DatabaseTooNewError`, and
@@ -178,7 +180,7 @@ export function readSchemaVersion(db: Database.Database): number {
  * - Each migration runs in its own transaction, which also sets
  *   `user_version`, so a failure leaves the version and data as they were.
  */
-export async function migrateNexusDatabase(
+export async function migrateOstlerDatabase(
   dbPath: string,
   options: MigrateOptions,
   migrations: readonly Migration[] = MIGRATIONS
@@ -240,11 +242,11 @@ async function writePreMigrationBackup(
   const id = `pre-migration-v${from}-v${to}-${backupTimestamp(new Date(createdAt))}`
   const folder = path.join(options.backupDir, id)
   fs.mkdirSync(folder, { recursive: true })
-  const target = path.join(folder, 'nexus.db')
+  const target = path.join(folder, 'ostler.db')
   await db.backup(target)
   // The same manifest shape a full backup has, so Settings can list it.
   const manifest: BackupManifest = {
-    format: 'nexus-backup',
+    format: 'ostler-backup',
     formatVersion: 1,
     appVersion: options.appVersion,
     schemaVersion: from,

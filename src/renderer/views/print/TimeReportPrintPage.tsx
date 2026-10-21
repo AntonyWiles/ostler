@@ -25,9 +25,9 @@ export function TimeReportPrintPage({ route }: { route: TimeReportPrintRoute }) 
 
   useEffect(() => {
     void Promise.all([
-      window.nexusAPI.getTimeReport(route.projectId, route.from, route.to),
-      window.nexusAPI.getConfig(),
-      window.nexusAPI.getPeople({ includeArchived: true })
+      window.ostlerAPI.getTimeReport(route.projectId, route.from, route.to),
+      window.ostlerAPI.getConfig(),
+      window.ostlerAPI.getPeople({ includeArchived: true })
     ]).then(([result, config, people]) => {
       if (people.ok) setNames(new Map(people.value.map((person) => [person.id, person.name])))
       if (config.ok)

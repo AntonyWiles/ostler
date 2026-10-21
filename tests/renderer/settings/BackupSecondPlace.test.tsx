@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { BackupCopyStatus, BackupEntry } from '@shared/nexus-api'
+import type { BackupCopyStatus, BackupEntry } from '@shared/ostler-api'
 import { BackupSecondPlace, lastCopiedText } from '@renderer/views/settings/BackupSecondPlace'
 import { ConfirmProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const OFF: BackupCopyStatus = {
   folder: null,
@@ -16,7 +16,7 @@ const OFF: BackupCopyStatus = {
 
 const ON: BackupCopyStatus = {
   folder: 'E:\\',
-  target: 'E:\\Nexus backups',
+  target: 'E:\\Ostler backups',
   syncedBy: null,
   lastCopiedAt: null,
   copyFailedAt: null
@@ -34,7 +34,7 @@ function renderSection(onMessage = vi.fn()) {
 describe('BackupSecondPlace', () => {
   it('chooses a folder, then shows it is not copied yet', async () => {
     const chooseBackupCopyFolder = vi.fn(async () => ({ ok: true as const, value: ON }))
-    installNexusApi({
+    installOstlerApi({
       getBackupCopyStatus: async () => ({ ok: true, value: OFF }),
       chooseBackupCopyFolder
     })
@@ -43,7 +43,7 @@ describe('BackupSecondPlace', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Also copy backups to…' }))
 
     expect(
-      await screen.findByText('Not copied yet. The next backup is copied to E:\\Nexus backups.')
+      await screen.findByText('Not copied yet. The next backup is copied to E:\\Ostler backups.')
     ).toBeTruthy()
     expect(chooseBackupCopyFolder).toHaveBeenCalledWith()
     expect(screen.getByRole('button', { name: 'Choose another folder…' })).toBeTruthy()
@@ -51,7 +51,7 @@ describe('BackupSecondPlace', () => {
   })
 
   it('shows a refused folder as an error', async () => {
-    installNexusApi({
+    installOstlerApi({
       getBackupCopyStatus: async () => ({ ok: true, value: OFF }),
       chooseBackupCopyFolder: async () => ({
         ok: false,
@@ -71,7 +71,7 @@ describe('BackupSecondPlace', () => {
   it('shows when and where the last copy was made', async () => {
     const at = new Date()
     at.setHours(9, 12, 0, 0)
-    installNexusApi({
+    installOstlerApi({
       getBackupCopyStatus: async () => ({
         ok: true,
         value: { ...ON, lastCopiedAt: at.getTime() }
@@ -79,7 +79,7 @@ describe('BackupSecondPlace', () => {
     })
     renderSection()
     expect(
-      await screen.findByText(`Last copied: ${lastCopiedText(at.getTime())} to E:\\Nexus backups`)
+      await screen.findByText(`Last copied: ${lastCopiedText(at.getTime())} to E:\\Ostler backups`)
     ).toBeTruthy()
     expect(lastCopiedText(at.getTime())).toMatch(/^today at /)
   })
@@ -91,18 +91,18 @@ describe('BackupSecondPlace', () => {
   })
 
   it('warns when the last copy failed', async () => {
-    installNexusApi({
+    installOstlerApi({
       getBackupCopyStatus: async () => ({ ok: true, value: { ...ON, copyFailedAt: 5 } })
     })
     renderSection()
     expect(await screen.findByRole('alert')).toHaveProperty(
       'textContent',
-      expect.stringContaining('E:\\Nexus backups could not be reached')
+      expect.stringContaining('E:\\Ostler backups could not be reached')
     )
   })
 
   it('notes a folder a sync service stores', async () => {
-    installNexusApi({
+    installOstlerApi({
       getBackupCopyStatus: async () => ({
         ok: true,
         value: { ...ON, folder: 'C:\\Users\\sam\\OneDrive', syncedBy: 'OneDrive' }
@@ -118,7 +118,7 @@ describe('BackupSecondPlace', () => {
 
   it('stops copying', async () => {
     const stopBackupCopy = vi.fn(async () => ({ ok: true as const, value: OFF }))
-    installNexusApi({
+    installOstlerApi({
       getBackupCopyStatus: async () => ({ ok: true, value: ON }),
       stopBackupCopy
     })
@@ -143,7 +143,7 @@ describe('BackupSecondPlace', () => {
       restoreBlockedReason: null
     }
     const restoreFromSecondPlace = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    installNexusApi({
+    installOstlerApi({
       getBackupCopyStatus: async () => ({ ok: true, value: ON }),
       listSecondPlaceBackups: async () => ({ ok: true, value: [backup] }),
       restoreFromSecondPlace

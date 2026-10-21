@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ProjectArea } from '@shared/project-areas'
-import type { RendererProject, TimelineOverviewProject } from '@shared/nexus-api'
+import type { RendererProject, TimelineOverviewProject } from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { formatDateTime } from '@shared/format'
 import { groupProjectsByArea } from '@shared/project-areas'
@@ -38,7 +38,7 @@ export function TimelineOverviewPrintPage({ route }: { route: TimelineOverviewPr
   useEffect(() => {
     void (async () => {
       try {
-        const api = window.nexusAPI
+        const api = window.ostlerAPI
         const [projects, areas, overview] = await Promise.all([
           unwrap(api.getProjects()),
           api.getAreas().then((result) => (result.ok ? result.value : [])),

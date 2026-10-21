@@ -9,7 +9,7 @@ import type {
   WatchedProject,
   YearInReview,
   YearInReviewQuery
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate, parseIsoDate, shiftIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import {

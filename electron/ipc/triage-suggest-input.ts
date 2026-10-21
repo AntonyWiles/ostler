@@ -1,4 +1,4 @@
-import type { WatchedProject } from '@shared/nexus-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { TriageCandidate } from '@shared/triage-suggestions'
@@ -8,7 +8,7 @@ import { triageCandidates } from '../services/triage-candidates'
 /**
  * What a triage suggestion (N4.3b) is built from, read in main: the waiting
  * task's title and description, the project's label names and the candidates
- * Nexus's search found. Shared by the handler and its tests.
+ * Ostler's search found. Shared by the handler and its tests.
  */
 export function triageSuggestionInput(
   planningService: PlanningService,

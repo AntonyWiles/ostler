@@ -2,7 +2,7 @@ import {
   LIBRARY_SECTION_BREAK,
   type LibraryTextLocation,
   type LibraryTextSections
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 /**
  * Where in a Library file's text a match is (N4.5): its page, slide or sheet,

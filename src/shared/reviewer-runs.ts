@@ -11,7 +11,7 @@ import type {
   HarnessReviewWait,
   HarnessSession,
   HarnessTaskReport
-} from './nexus-api'
+} from './ostler-api'
 import type { ParsedDiff } from './diff/unified-diff'
 import { commentExcerpt, MAX_REVIEW_COMMENT_LENGTH } from './review-comments'
 
@@ -37,7 +37,7 @@ export const FINDING_SEVERITIES: readonly HarnessFindingSeverity[] = [
 /** What a review that ended without a report records. Text for people and agents. */
 export const REVIEWER_DID_NOT_REPORT = 'The reviewer did not report'
 
-/** A finding as a reviewer sent it, before Nexus checks it against the diff. */
+/** A finding as a reviewer sent it, before Ostler checks it against the diff. */
 export type FindingRequest = Omit<HarnessReviewFinding, 'id' | 'excerpt' | 'general'>
 
 /**
@@ -128,7 +128,7 @@ export const REVIEWER_GUIDANCE = `This is a review run: you review another agent
 
 /** Why a review run's file-editing tool was refused (embedded). Text for agents. */
 export const REVIEW_RUN_REFUSAL =
-  'this is a review run, and a review changes nothing. Read the change with git diff, then report your findings with nexus_complete_task.'
+  'this is a review run, and a review changes nothing. Read the change with git diff, then report your findings with ostler_complete_task.'
 
 /** The details a review task holds: the reviewed task, its report, and the reviewer's instructions. */
 export function buildReviewDetails(input: {

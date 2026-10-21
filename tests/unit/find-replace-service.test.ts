@@ -31,7 +31,7 @@ describe('FindReplaceService (N2.5)', () => {
   let planning: InstanceType<typeof PlanningService>
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-find-replace-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-find-replace-'))
     const databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => ['p1', 'p2'])
   })

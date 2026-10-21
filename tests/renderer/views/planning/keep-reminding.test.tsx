@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { PlanningReminder } from '@shared/nexus-api'
+import type { PlanningReminder } from '@shared/ostler-api'
 import { formatTime } from '@shared/format'
 import { TaskRepeatSection } from '@renderer/views/planning/TaskRepeatSection'
 import { ReminderNudgeBar } from '@renderer/views/planning/ReminderNudgeBar'
 import { ToastProvider } from '@renderer/ui'
 import { makeWorkItem } from '../../fixtures/planning-records'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 const remindAt = new Date(2026, 9, 7, 10, 0).getTime()
 
@@ -31,7 +31,7 @@ function reminder(overrides: Partial<PlanningReminder> = {}): PlanningReminder {
 describe('Keep reminding me (N1.7)', () => {
   it('adds a reminder that keeps reminding at the default interval from Settings', async () => {
     const addPlanningReminder = vi.fn(async () => ({ ok: true as const, value: reminder() }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningRecurrence: async () => ({ ok: true, value: null }),
       getPlanningReminders: async () => ({ ok: true, value: [] }),
       getConfig: async () => ({
@@ -67,7 +67,7 @@ describe('Keep reminding me (N1.7)', () => {
 
   it('adds a plain reminder when the switch is off', async () => {
     const addPlanningReminder = vi.fn(async () => ({ ok: true as const, value: reminder() }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningRecurrence: async () => ({ ok: true, value: null }),
       getPlanningReminders: async () => ({ ok: true, value: [] }),
       addPlanningReminder
@@ -85,7 +85,7 @@ describe('Keep reminding me (N1.7)', () => {
   })
 
   it('shows on the reminder’s row that it keeps reminding', async () => {
-    installNexusApi({
+    installOstlerApi({
       getPlanningRecurrence: async () => ({ ok: true, value: null }),
       getPlanningReminders: async () => ({
         ok: true,
@@ -118,7 +118,7 @@ describe('The drawer’s keep-reminding bar (N1.7)', () => {
       ok: true as const,
       value: [reminder({ stoppedAt: remindAt + 1 }), reminder({ id: 'r2', keepReminding: false })]
     }))
-    installNexusApi({ getPlanningReminders })
+    installOstlerApi({ getPlanningReminders })
     renderBar()
     await waitFor(() => expect(getPlanningReminders).toHaveBeenCalled())
     expect(screen.queryByText(/keeps reminding/)).toBeNull()
@@ -133,7 +133,7 @@ describe('The drawer’s keep-reminding bar (N1.7)', () => {
       ok: true as const,
       value: reminder({ stoppedAt: Date.now() })
     }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningReminders: async () => ({ ok: true, value: [reminder()] }),
       snoozeInboxReminder,
       stopPlanningReminder

@@ -31,7 +31,7 @@ export function checkReleaseNotesOptions(options: unknown): ReleaseNotesOptions 
  * Release notes (N9.9) from the database: the milestone or iteration, checked
  * against the project, and its live and archived tasks, through the one
  * builder the app's dialog uses. The automation API and Polish with AI both
- * come here, so the draft an agent reads and the draft Nexus AI is sent are
+ * come here, so the draft an agent reads and the draft Ostler AI is sent are
  * the same.
  */
 export function releaseNotesFor(

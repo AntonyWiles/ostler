@@ -2,9 +2,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject, SavedView, SearchResult } from '@shared/nexus-api'
+import type { RendererProject, SavedView, SearchResult } from '@shared/ostler-api'
 import { CommandPalette, Highlight } from '@renderer/components/CommandPalette'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const projects = [
   {
@@ -22,8 +22,8 @@ const projects = [
   } as RendererProject
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects })
 }))
 
 function Where() {
@@ -83,7 +83,7 @@ function renderPalette(onOpenChange = vi.fn()) {
     ok: true as const,
     value: query.startsWith('col') ? FOUND : []
   }))
-  installNexusApi({
+  installOstlerApi({
     search,
     listSavedViews: async () => ({ ok: true, value: VIEWS })
   })

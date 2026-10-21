@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
 import type { Baseline, BaselineWithEntries } from '@shared/planning/baselines'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { TimelineView } from '@renderer/views/planning/timeline/TimelineView'
@@ -16,7 +16,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads, renderPlanningWorkspace } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 import { withElementSize } from '../../fixtures/layout'
 
@@ -54,7 +54,7 @@ const summary = ({ entries: _entries, ...rest }: BaselineWithEntries): Baseline 
 function fakeBaselines(initial: BaselineWithEntries[]) {
   let list = [...initial]
   let next = 1
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     listBaselines: async () => ({ ok: true, value: list.map(summary) }),
     getBaseline: async (_projectId, id) => {
       const found = list.find((entry) => entry.id === id)
@@ -117,7 +117,7 @@ function Live() {
 
 function renderTimeline(store = fakeBaselines([AGREED])) {
   const saved = fakeSavedViews()
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...saved.api,
     ...store.api,
@@ -224,7 +224,7 @@ describe('Save a baseline and Baselines (N7.4)', () => {
 
   it('asks which to delete when ten are saved', async () => {
     const store = fakeBaselines(many)
-    installNexusApi(store.api)
+    installOstlerApi(store.api)
     render(
       <ToastProvider>
         <SaveBaselineDialog projectId="p1" onClose={() => {}} />
@@ -252,7 +252,7 @@ describe('Save a baseline and Baselines (N7.4)', () => {
       ok: false as const,
       error: 'The disk is full.'
     }))
-    installNexusApi(store.api)
+    installOstlerApi(store.api)
     const onClose = vi.fn()
     render(
       <ToastProvider>
@@ -273,7 +273,7 @@ describe('Save a baseline and Baselines (N7.4)', () => {
 
   it('lists baselines, renames one, and deletes one with undo', async () => {
     const store = fakeBaselines([AGREED, { ...AGREED, id: 'b2', name: 'First draft' }])
-    installNexusApi(store.api)
+    installOstlerApi(store.api)
     render(
       <ToastProvider>
         <BaselinesDialog projectId="p1" onClose={() => {}} />

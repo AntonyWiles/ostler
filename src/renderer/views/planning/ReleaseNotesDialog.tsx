@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { LibraryItem, PlanningWorkItem } from '@shared/nexus-api'
-import type { PlanningTaskType } from '@shared/nexus-api/task-type-types'
+import type { LibraryItem, PlanningWorkItem } from '@shared/ostler-api'
+import type { PlanningTaskType } from '@shared/ostler-api/task-type-types'
 import {
   buildReleaseNotes,
   DEFAULT_RELEASE_NOTES_OPTIONS,
@@ -65,7 +65,7 @@ export function ReleaseNotesDialog({
 
   useEffect(() => {
     let active = true
-    void window.nexusAPI.getPlanningWorkItems(projectId, 'archived').then((result) => {
+    void window.ostlerAPI.getPlanningWorkItems(projectId, 'archived').then((result) => {
       if (!active) return
       if (result.ok) setArchived(result.value)
       else {
@@ -102,7 +102,7 @@ export function ReleaseNotesDialog({
     setPolishing(true)
     try {
       const id = source.kind === 'milestone' ? source.milestone.id : source.iteration.id
-      const result = await window.nexusAPI.polishReleaseNotes(projectId, {
+      const result = await window.ostlerAPI.polishReleaseNotes(projectId, {
         source: { kind: source.kind, id },
         options
       })
@@ -129,7 +129,7 @@ export function ReleaseNotesDialog({
     setSaving(true)
     try {
       if (mode === 'ask') {
-        const found = await window.nexusAPI.listLibraryItems(projectId, { kind: 'note' })
+        const found = await window.ostlerAPI.listLibraryItems(projectId, { kind: 'note' })
         const same = found.ok
           ? found.value.find((item) => item.title.trim() === notes.title.trim())
           : undefined
@@ -140,7 +140,7 @@ export function ReleaseNotesDialog({
       }
       if (mode === 'replace' && existing) {
         const before = existing.body
-        const result = await window.nexusAPI.updateLibraryItem(projectId, existing.id, {
+        const result = await window.ostlerAPI.updateLibraryItem(projectId, existing.id, {
           body: text
         })
         if (!result.ok) {
@@ -148,12 +148,12 @@ export function ReleaseNotesDialog({
           return
         }
         toastUndo(t('tasks:releaseNotes.replaced', { title: result.value.title }), () =>
-          window.nexusAPI.updateLibraryItem(projectId, existing.id, { body: before })
+          window.ostlerAPI.updateLibraryItem(projectId, existing.id, { body: before })
         )
         open(result.value)
         return
       }
-      const result = await window.nexusAPI.createLibraryItem(projectId, {
+      const result = await window.ostlerAPI.createLibraryItem(projectId, {
         kind: 'note',
         title: notes.title,
         body: text,
@@ -165,7 +165,7 @@ export function ReleaseNotesDialog({
       }
       const item = result.value
       toastUndo(t('tasks:releaseNotes.created', { title: item.title }), () =>
-        window.nexusAPI.deleteLibraryItem(projectId, item.id)
+        window.ostlerAPI.deleteLibraryItem(projectId, item.id)
       )
       open(item)
     } finally {

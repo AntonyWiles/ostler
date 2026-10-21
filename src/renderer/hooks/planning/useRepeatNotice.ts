@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { useToast } from '../../ui'
 import { t } from '@shared/i18n'
 

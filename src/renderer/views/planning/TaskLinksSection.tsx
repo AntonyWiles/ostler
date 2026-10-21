@@ -4,7 +4,7 @@ import {
   type PlanningLinkKind,
   type PlanningTaskLink,
   type PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { LINK_ROLE_ORDER, linkKindLabel, linkRoleLabel } from '@shared/planning/links'
 import { t } from '@shared/i18n'
 import { Button, Combobox, IconButton, InlineAlert, Select, StatusBadge, useToast } from '../../ui'
@@ -40,7 +40,7 @@ export function TaskLinksSection({
   const [kind, setKind] = useState<PlanningLinkKind>('relates')
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningWorkItemLinks(item.id)
+    const result = await window.ostlerAPI.getPlanningWorkItemLinks(item.id)
     if (result.ok) setLinks(result.value)
     else setError(result.error || t('tasks:taskLinks.couldntLoad'))
   }, [item.id])
@@ -52,7 +52,7 @@ export function TaskLinksSection({
 
   const add = async (otherId: string) => {
     setError(null)
-    const result = await window.nexusAPI.addPlanningWorkItemLink(item.id, otherId, kind)
+    const result = await window.ostlerAPI.addPlanningWorkItemLink(item.id, otherId, kind)
     if (!result.ok) {
       setError(result.error || t('tasks:taskLinks.couldntAdd'))
       return
@@ -63,7 +63,7 @@ export function TaskLinksSection({
 
   const remove = async (link: PlanningTaskLink) => {
     setError(null)
-    const result = await window.nexusAPI.removePlanningWorkItemLink(item.id, link.id)
+    const result = await window.ostlerAPI.removePlanningWorkItemLink(item.id, link.id)
     if (!result.ok) {
       setError(result.error || t('tasks:taskLinks.couldntRemove'))
       return
@@ -73,8 +73,8 @@ export function TaskLinksSection({
     const fromThis = link.role !== 'duplicated-by' && link.role !== 'copied-to'
     toastUndo(t('tasks:taskLinks.removed', { title: link.otherTitle }), async () => {
       const back = fromThis
-        ? await window.nexusAPI.addPlanningWorkItemLink(item.id, link.otherWorkItemId, link.kind)
-        : await window.nexusAPI.addPlanningWorkItemLink(link.otherWorkItemId, item.id, link.kind)
+        ? await window.ostlerAPI.addPlanningWorkItemLink(item.id, link.otherWorkItemId, link.kind)
+        : await window.ostlerAPI.addPlanningWorkItemLink(link.otherWorkItemId, item.id, link.kind)
       if (!back.ok) setError(back.error || t('tasks:taskLinks.couldntRestore'))
       await load()
     })

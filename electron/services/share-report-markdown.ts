@@ -7,7 +7,7 @@ import rehypeSanitize from 'rehype-sanitize'
  * Markdown for the shareable report (R4.1, D37), rendered with the same
  * `react-markdown` and `rehype-sanitize` the app shows it with. The page makes
  * no requests and points nowhere, so a link keeps only its text and an image
- * only its alternative text: no `http:`, `https:` or `nexus-library:` URL
+ * only its alternative text: no `http:`, `https:` or `ostler-library:` URL
  * reaches the file.
  */
 export function renderShareMarkdown(markdown: string): string {

@@ -72,15 +72,15 @@ describe('parseLiveListBlock (N4.4c)', () => {
 })
 
 describe('findLiveListBlocks and rewriteLiveListWords (N4.4c)', () => {
-  it('finds only nexus-tasks fences, with tildes and longer fences too', () => {
+  it('finds only ostler-tasks fences, with tildes and longer fences too', () => {
     const text = [
       '```js',
       'view: no',
       '```',
-      '~~~~nexus-tasks',
+      '~~~~ostler-tasks',
       'view: one',
       '~~~~',
-      '```nexus-tasks',
+      '```ostler-tasks',
       'view: two',
       '```'
     ].join('\n')
@@ -90,12 +90,12 @@ describe('findLiveListBlocks and rewriteLiveListWords (N4.4c)', () => {
   it('replaces the # lines with the words now, and leaves a broken block alone', () => {
     const text = [
       'Before',
-      '```nexus-tasks',
+      '```ostler-tasks',
       '# old words',
       '# more old words',
       filterLine(ACTIVE),
       '```',
-      '```nexus-tasks',
+      '```ostler-tasks',
       '# keep me',
       'filter: {broken',
       '```',
@@ -105,11 +105,11 @@ describe('findLiveListBlocks and rewriteLiveListWords (N4.4c)', () => {
     expect(out).toBe(
       [
         'Before',
-        '```nexus-tasks',
+        '```ostler-tasks',
         '# Tasks where status is In progress',
         filterLine(ACTIVE),
         '```',
-        '```nexus-tasks',
+        '```ostler-tasks',
         '# keep me',
         'filter: {broken',
         '```',
@@ -126,7 +126,7 @@ describe('queryLiveLists (N4.4c)', () => {
   let planning: PlanningService
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-live-lists-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-live-lists-'))
     const dbPath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(dbPath, () => [P])
   })
@@ -200,10 +200,10 @@ describe('queryLiveLists (N4.4c)', () => {
   })
 
   it('writes the words line again when a note is saved', () => {
-    const library = new LibraryService(path.join(tempDir, 'nexus.db'), tempDir)
+    const library = new LibraryService(path.join(tempDir, 'ostler.db'), tempDir)
     try {
       library.setBodyRewriter((projectId, body) => rewriteLiveListBody(planning, projectId, body))
-      const body = `Status:\n\n\`\`\`nexus-tasks\n# stale\n${filterLine(ACTIVE)}\n\`\`\``
+      const body = `Status:\n\n\`\`\`ostler-tasks\n# stale\n${filterLine(ACTIVE)}\n\`\`\``
       const item = library.createItem(P, { kind: 'note', title: 'Status', body })
       expect(item.body).toContain('# Tasks where status is In progress\nfilter:')
       expect(item.body).not.toContain('# stale')

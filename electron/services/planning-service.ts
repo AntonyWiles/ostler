@@ -59,7 +59,7 @@ import type {
   UpdatePlanningFieldInput,
   PlanningDependencyLink,
   PlanningDependencyType
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   DEFAULT_CONFIG,
   MAX_DEPENDENCY_LAG_DAYS,
@@ -68,8 +68,8 @@ import {
   MAX_RESOLUTION_REASON_LENGTH,
   RECYCLE_BIN_RETENTION_DAYS,
   TRIAGE_CAPTURES
-} from '@shared/nexus-api'
-import type { TriageCapture } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import type { TriageCapture } from '@shared/ostler-api'
 import {
   dependencyLinksOf,
   isDependencyLag,
@@ -98,7 +98,7 @@ import type {
   PlanningAggregateMetrics,
   PlanningStatusTransition,
   PlanningWorkItemMetrics
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { PlanningWorkflowService } from './planning-workflow-service'
 import { PlanningActivity, type HarnessActivityResolver } from './planning-activity'
 import { PlanningReminders, type ReminderSettings } from './planning-reminders'
@@ -128,7 +128,7 @@ import { MilestoneRounds, roundFields, type RoundColumns } from './milestone-rou
 import { taskCopyInput } from './task-copy'
 import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
 import { BRAND } from '@shared/brand'
-import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
+import type { ItemLinkInfo, ItemLinkRef, LinkedFromEntry, LinkTargetKind } from '@shared/ostler-api'
 import { PlanningOrder, type OrderPlacement } from './planning-order'
 import { PlanningFields } from './planning-fields'
 import { PlanningAiFills } from './planning-ai-fills'
@@ -343,7 +343,7 @@ export class PlanningService {
   private readonly order: PlanningOrder
   /** Custom fields (R2.2): definitions and values. */
   private readonly fields: PlanningFields
-  /** Saving Nexus AI's values for AI fields (N8.4), on the person's Fill with AI. */
+  /** Saving Ostler AI's values for AI fields (N8.4), on the person's Fill with AI. */
   private readonly aiFills: PlanningAiFills
   readonly reminders: PlanningReminders
   /** Time tracking (R2.3): entries and the one timer, for every surface. */
@@ -789,14 +789,14 @@ export class PlanningService {
 
   listStatusTransitions(
     workItemId: string
-  ): import('@shared/nexus-api').PlanningStatusTransition[] {
+  ): import('@shared/ostler-api').PlanningStatusTransition[] {
     const item = this.requireWorkItem(workItemId)
     this.requireProject(item.projectId)
     return this.db
       .prepare(
         'SELECT work_item_id as workItemId, from_status as "from", to_status as "to", at FROM planning_status_history WHERE work_item_id = ? ORDER BY at, sequence'
       )
-      .all(workItemId) as import('@shared/nexus-api').PlanningStatusTransition[]
+      .all(workItemId) as import('@shared/ostler-api').PlanningStatusTransition[]
   }
 
   /**
@@ -1728,7 +1728,7 @@ export class PlanningService {
     const fieldValues = this.fields.validate(current.projectId, updates.fieldValues)
     if (fieldValues.size > 0) {
       const merged = { ...(current.fieldValues ?? {}) }
-      // A value written here is the person's (N8.4), even one Nexus AI filled.
+      // A value written here is the person's (N8.4), even one Ostler AI filled.
       const fills = { ...(current.fieldFills ?? {}) }
       for (const [fieldId, value] of fieldValues)
         if (value === null) {
@@ -2632,7 +2632,7 @@ export class PlanningService {
 
   /**
    * What links to an item (N4.4a): the texts in its project whose links point
-   * at it. The item must be in a known project; an id Nexus has never seen
+   * at it. The item must be in a known project; an id Ostler has never seen
    * (or one gone for good) has nothing linking to it worth showing.
    */
   listLinkedFrom(kind: unknown, id: unknown, inProject?: string): LinkedFromEntry[] {
@@ -2654,7 +2654,7 @@ export class PlanningService {
 
   /**
    * The current titles of the items links point at (N4.4a), in one call per
-   * rendered text. Links to items in projects Nexus does not know read as
+   * rendered text. Links to items in projects Ostler does not know read as
    * deleted; refs that are not well formed are dropped.
    */
   resolveItemLinks(refs: unknown): ItemLinkInfo[] {
@@ -2677,7 +2677,8 @@ export class PlanningService {
    */
   rewriteItemLinks(projectId: string, maps: ItemLinkIdMaps): void {
     const scheme = BRAND.urlScheme
-    const like = `%${scheme}://%`
+    // Any link, ours or one written before the rename: rewriteItemLinks tells them apart.
+    const like = '%://%'
     const rewrite = (text: string) => rewriteItemLinks(text, scheme, maps)
     this.db.transaction(() => {
       const tasks = this.db
@@ -3029,7 +3030,7 @@ export class PlanningService {
   }
 
   /**
-   * Saves Nexus AI's suggested values for an AI field (N8.4): only when the
+   * Saves Ostler AI's suggested values for an AI field (N8.4): only when the
    * person clicked Fill with AI. One transaction and one undo for the batch.
    */
   applyAiFieldFills(
@@ -3049,7 +3050,7 @@ export class PlanningService {
   }
 
   /**
-   * Marks values a project file or template brought as filled by Nexus AI
+   * Marks values a project file or template brought as filled by Ostler AI
    * (N8.4). Only values the task has are marked.
    */
   markFieldFills(workItemId: string, fills: PlanningFieldFills): void {

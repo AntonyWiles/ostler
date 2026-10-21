@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { updateWorkItemThroughQueue } from '../../electron/services/queue-exit'
 import { createMigratedDatabase } from '../helpers/database'
-import type { HarnessProjectState, PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
+import type { HarnessProjectState, PlanningWorkItem, WatchedProject } from '@shared/ostler-api'
 
 const human = { kind: 'human' as const }
 const project = { id: 'p1', name: 'One' } as WatchedProject
@@ -42,7 +42,7 @@ describe('leaving the agent queue: one rule for every surface', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-queue-exit-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-queue-exit-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
   })
 

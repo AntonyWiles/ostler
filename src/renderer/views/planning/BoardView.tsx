@@ -1,6 +1,6 @@
 import { iterationDates, iterationStatusLabel } from '../../iterations/iteration-words'
 import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { dropIndex } from '@shared/planning/board'
 import { fieldIdOf, groupByField, groupTasks, isGroupableField } from '@shared/planning/list'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -412,7 +412,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     return (
       <section
         key={status}
-        className={`board-column nexus-planning-column nexus-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}`}
+        className={`board-column ostler-planning-column ostler-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}`}
         aria-label={column}
         onDragOver={onDragOver}
         onDragLeave={(event) => {
@@ -535,7 +535,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 
       {ungrouped ? (
         <div
-          className="board__columns nexus-planning-board"
+          className="board__columns ostler-planning-board"
           style={columnCount}
           aria-label={t('tasks:boardView.planningBoard')}
           aria-busy={ws.loading}
@@ -544,7 +544,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         </div>
       ) : (
         <div
-          className="board__lanes nexus-planning-swimlanes"
+          className="board__lanes ostler-planning-swimlanes"
           aria-label={t('tasks:boardView.planningSwimlanes')}
           aria-busy={ws.loading}
         >
@@ -552,7 +552,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
             const collapsed = ws.collapsedLaneIds.includes(lane.id)
             return (
               <section
-                className={`board-lane nexus-planning-swimlane${collapsed ? ' is-collapsed' : ''}`}
+                className={`board-lane ostler-planning-swimlane${collapsed ? ' is-collapsed' : ''}`}
                 key={lane.id}
                 aria-label={t('tasks:boardView.swimlane', { laneTitle: lane.title })}
               >

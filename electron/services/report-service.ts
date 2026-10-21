@@ -5,7 +5,7 @@ import type {
   ReportRange,
   RoundComparison,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import type { PlanningService } from './planning-service'
 import { buildProjectReport, localIsoDate, parseReportRange } from './report-builder'

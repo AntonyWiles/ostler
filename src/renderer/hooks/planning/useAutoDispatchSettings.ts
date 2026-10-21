@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
-import type { ProjectAutoDispatchConfig } from '@shared/nexus-api'
+import type { ProjectAutoDispatchConfig } from '@shared/ostler-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import { t } from '@shared/i18n'
@@ -26,7 +26,7 @@ export function useAutoDispatchSettings(
       setAutoDispatchConfig(null)
       return
     }
-    void window.nexusAPI.getProjectAutoDispatchConfig(projectId).then((result) => {
+    void window.ostlerAPI.getProjectAutoDispatchConfig(projectId).then((result) => {
       if (result.ok) setAutoDispatchConfig(result.value)
     })
   }, [projectId])
@@ -42,11 +42,11 @@ export function useAutoDispatchSettings(
   ) => {
     if (!projectId) return
     await runBusy(fallback, async () => {
-      const result = await window.nexusAPI.updateProjectAutoDispatchConfig(projectId, updates)
+      const result = await window.ostlerAPI.updateProjectAutoDispatchConfig(projectId, updates)
       assertResult(result)
       setAutoDispatchConfig(result.value)
       if (!nudge) return
-      const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+      const harnessResult = await window.ostlerAPI.getHarnessState(projectId)
       if (harnessResult.ok) setHarnessState(harnessResult.value)
     })
   }

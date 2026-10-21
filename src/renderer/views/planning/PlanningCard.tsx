@@ -1,12 +1,12 @@
 import { memo, useEffect, useRef, type MouseEvent } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import type { AgentPill } from '@shared/planning/queue'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
 import { cardDateRangeTitle, cardDue } from './card-due'
 import { usePeople } from '../../context/PeopleContext'
-import { useProjectEstimateUnit } from '../../context/NexusContext'
+import { useProjectEstimateUnit } from '../../context/OstlerContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
 import { taskAccessibleName, useTaskId, useTaskIdMenuItems } from './task-id'
@@ -268,9 +268,9 @@ export function PlanningCard({
 
   const className = [
     'task-card',
-    'nexus-planning-card',
+    'ostler-planning-card',
     dragging && 'is-dragging',
-    focused && 'nexus-planning-card--focused is-cursor',
+    focused && 'ostler-planning-card--focused is-cursor',
     selected && 'is-selected',
     selecting && 'is-selecting',
     hidden && 'is-hidden-now'

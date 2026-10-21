@@ -3,14 +3,14 @@ import type { ReactElement } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LibraryItem, PlanningMilestone } from '@shared/nexus-api'
-import type { PlanningTaskType } from '@shared/nexus-api/task-type-types'
+import type { LibraryItem, PlanningMilestone } from '@shared/ostler-api'
+import type { PlanningTaskType } from '@shared/ostler-api/task-type-types'
 import type { PolishReleaseNotesRequest } from '@shared/release-notes'
 import { ReleaseNotesDialog } from '@renderer/views/planning/ReleaseNotesDialog'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 afterEach(() => __resetDismissableStackForTests())
@@ -112,7 +112,7 @@ const dialog = (ai = true) =>
 const preview = () => screen.getByLabelText('Preview') as HTMLTextAreaElement
 
 describe('Write release notes', () => {
-  let api: ReturnType<typeof installNexusApi>
+  let api: ReturnType<typeof installOstlerApi>
   const createLibraryItem = vi.fn()
   const updateLibraryItem = vi.fn()
   const listLibraryItems = vi.fn()
@@ -133,7 +133,7 @@ describe('Write release notes', () => {
       ok: true,
       value: note(updates)
     }))
-    api = installNexusApi({
+    api = installOstlerApi({
       getPlanningWorkItems: async () => ({ ok: true, value: archived }),
       listLibraryItems,
       createLibraryItem,
@@ -232,7 +232,7 @@ describe('Write release notes', () => {
     expect(createLibraryItem.mock.calls[0][1].body).toBe('# Friendly\n\nWe fixed the crash.')
   })
 
-  it('hides Polish with AI while Nexus AI is off', async () => {
+  it('hides Polish with AI while Ostler AI is off', async () => {
     dialog(false)
     await waitFor(() => expect(preview().value).toContain('2 tasks finished'))
     expect(screen.queryByRole('button', { name: 'Polish with AI' })).toBeNull()

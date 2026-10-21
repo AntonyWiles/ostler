@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { PlanningWorkItem, TaskReview } from '@shared/nexus-api'
+import { PlanningWorkItem, TaskReview } from '@shared/ostler-api'
 import { taskPriorityLabel } from '@shared/task-labels'
 import { AiByline } from '../../components/AiByline'
 import { Button, Checkbox, Dialog, InlineAlert, PriorityIcon, Skeleton, TextArea } from '../../ui'
@@ -42,7 +42,7 @@ export function TaskReviewPanel({
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    window.nexusAPI.getTaskReviews(task.id).then((result) => {
+    window.ostlerAPI.getTaskReviews(task.id).then((result) => {
       if (cancelled) return
       if (result.ok) {
         setHistory(result.value)
@@ -60,7 +60,7 @@ export function TaskReviewPanel({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.refreshTaskReview(task.projectId, task.id)
+      const result = await window.ostlerAPI.refreshTaskReview(task.projectId, task.id)
       if (!result.ok) setError(result.error)
       else {
         setHistory((current) => [...current, result.value])
@@ -77,7 +77,7 @@ export function TaskReviewPanel({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.annotateTaskReview(latest.id, task.id, comment)
+      const result = await window.ostlerAPI.annotateTaskReview(latest.id, task.id, comment)
       if (!result.ok) setError(result.error)
       else
         setHistory((current) =>
@@ -93,7 +93,7 @@ export function TaskReviewPanel({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.dismissTaskReview(latest.id, task.id)
+      const result = await window.ostlerAPI.dismissTaskReview(latest.id, task.id)
       if (!result.ok) setError(result.error)
       else
         setHistory((current) =>
@@ -109,7 +109,7 @@ export function TaskReviewPanel({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.acceptTaskReview(latest.id, task.id)
+      const result = await window.ostlerAPI.acceptTaskReview(latest.id, task.id)
       if (!result.ok) setError(result.error)
       else {
         setHistory((current) =>
@@ -130,7 +130,7 @@ export function TaskReviewPanel({
     setResolving(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.resolveTaskReview(
+      const result = await window.ostlerAPI.resolveTaskReview(
         latest.id,
         task.id,
         includeNotesInResolution
@@ -152,7 +152,7 @@ export function TaskReviewPanel({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.deletePlanningWorkItem(createdWorkItemId)
+      const result = await window.ostlerAPI.deletePlanningWorkItem(createdWorkItemId)
       if (!result.ok) setError(result.error)
       else setCreatedWorkItemId(null)
     } finally {

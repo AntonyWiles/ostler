@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { LibraryItem } from '@shared/nexus-api'
+import type { LibraryItem } from '@shared/ostler-api'
 import { KIND_LABEL } from '../views/project-detail/library/libraryUi'
 import { Checkbox } from '../ui'
 import './ProposedAttachments.css'
@@ -12,7 +12,7 @@ const itemsByProject = new Map<string, Promise<LibraryItem[]>>()
 function libraryItems(projectId: string): Promise<LibraryItem[]> {
   let pending = itemsByProject.get(projectId)
   if (!pending) {
-    pending = window.nexusAPI
+    pending = window.ostlerAPI
       .listLibraryItems(projectId, {})
       .then((result) => (result.ok ? result.value : []))
     itemsByProject.set(projectId, pending)
@@ -29,7 +29,7 @@ function useLibraryItems(projectId: string): LibraryItem[] {
         if (live) setItems(value)
       })
     load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.projectId !== projectId || update.field !== 'library') return
       itemsByProject.delete(projectId)
       load()
@@ -43,9 +43,9 @@ function useLibraryItems(projectId: string): LibraryItem[] {
 }
 
 /**
- * Nexus AI's proposed attachments for one drafted task, shown as pre-ticked
+ * Ostler AI's proposed attachments for one drafted task, shown as pre-ticked
  * "Attach for agent" toggles. Unticking drops one; the main process records
- * the ticked ones on approval as `nexus-ai`, and only ever ids the draft
+ * the ticked ones on approval as `ostler-ai`, and only ever ids the draft
  * itself proposed.
  */
 export function ProposedAttachments({

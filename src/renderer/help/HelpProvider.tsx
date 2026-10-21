@@ -38,14 +38,14 @@ export function HelpProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     void (async () => {
       const [versionResult, config] = await Promise.all([
-        window.nexusAPI.getAppVersion(),
-        window.nexusAPI.getConfig()
+        window.ostlerAPI.getAppVersion(),
+        window.ostlerAPI.getConfig()
       ])
       if (cancelled || !versionResult.ok) return
       setVersion(versionResult.value)
       if (!config.ok || !config.value.ui.firstRunCompleted) return
       if (config.value.ui.lastSeenVersion === versionResult.value) return
-      await window.nexusAPI.updateConfig({ ui: { lastSeenVersion: versionResult.value } })
+      await window.ostlerAPI.updateConfig({ ui: { lastSeenVersion: versionResult.value } })
       if (!cancelled && whatsNew(versionResult.value)) setWhatsNewOpen(true)
     })()
     return () => {
@@ -56,7 +56,7 @@ export function HelpProvider({ children }: { children: ReactNode }) {
   useShortcuts({ 'shortcut-help': () => setShortcutsOpen(true) })
 
   const copyDiagnostics = useCallback(async () => {
-    const result = await window.nexusAPI.copyDiagnostics()
+    const result = await window.ostlerAPI.copyDiagnostics()
     toast(
       result.ok
         ? {
@@ -72,7 +72,7 @@ export function HelpProvider({ children }: { children: ReactNode }) {
   }, [toast])
 
   const reportProblem = useCallback(async () => {
-    const result = await window.nexusAPI.reportProblem()
+    const result = await window.ostlerAPI.reportProblem()
     toast(
       result.ok
         ? {

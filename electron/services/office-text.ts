@@ -6,7 +6,7 @@ import {
   LIBRARY_MAX_ZIP_ENTRIES,
   LIBRARY_SECTION_BREAK,
   type LibraryTextSections
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { localName, readXml, type XmlHandler } from './xml-text-reader'
 
 /**

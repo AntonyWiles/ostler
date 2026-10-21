@@ -6,7 +6,7 @@ import type {
   PlanningWorkItem,
   SaveTaskTemplateFromWorkItemInput,
   TaskTemplate
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { SaveTaskTemplateDialog } from '@renderer/task-templates/SaveTaskTemplateDialog'
@@ -15,13 +15,13 @@ import { QuickAddForm } from '@renderer/components/quick-add/QuickAddForm'
 import { CreateRecordModal } from '@renderer/views/planning/CreateRecordModal'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 const project = { id: 'p1', name: 'Website', enabled: true, path: null }
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
 }))
 
 function template(id: string, name: string, extra: Partial<TaskTemplate> = {}): TaskTemplate {
@@ -70,7 +70,7 @@ describe('SaveTaskTemplateDialog', () => {
 
   it('saves with the title as its name, for every project, keeping dates', async () => {
     const saved: SaveTaskTemplateFromWorkItemInput[] = []
-    installNexusApi({
+    installOstlerApi({
       getTaskTemplates: async () => ({ ok: true, value: [] }),
       saveTaskTemplateFromWorkItem: async (_id, input) => {
         saved.push(input)
@@ -94,7 +94,7 @@ describe('SaveTaskTemplateDialog', () => {
 
   it('asks before replacing a template of the same name', async () => {
     const saved: SaveTaskTemplateFromWorkItemInput[] = []
-    installNexusApi({
+    installOstlerApi({
       getTaskTemplates: async () => ({ ok: true, value: [template('t1', 'invoice RUN')] }),
       saveTaskTemplateFromWorkItem: async (_id, input) => {
         saved.push(input)
@@ -102,7 +102,7 @@ describe('SaveTaskTemplateDialog', () => {
       }
     })
     wrap(<SaveTaskTemplateDialog item={item} onClose={() => {}} />)
-    await waitFor(() => expect(window.nexusAPI.getTaskTemplates).toBeDefined())
+    await waitFor(() => expect(window.ostlerAPI.getTaskTemplates).toBeDefined())
     await new Promise((resolve) => setTimeout(resolve, 0))
     fireEvent.click(screen.getByRole('button', { name: 'Save template' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Replace template' }))
@@ -115,7 +115,7 @@ describe('TaskTemplatesGroup', () => {
   it('lists every template with its scope, and deletes one at once with undo', async () => {
     let templates = [template('a', 'Bug report', { projectId: null }), template('b', 'Invoices')]
     const restored: string[] = []
-    installNexusApi({
+    installOstlerApi({
       getAllTaskTemplates: async () => ({ ok: true, value: templates }),
       deleteTaskTemplate: async (id) => {
         const gone = templates.find((entry) => entry.id === id)!
@@ -149,7 +149,7 @@ describe('Quick add with a task template', () => {
         dropped: { assignee: false, fieldCount: 0 }
       }
     }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
       getTaskTemplates: async () => ({ ok: true, value: [template('t1', 'Invoices')] }),
       useTaskTemplate: used
@@ -171,7 +171,7 @@ describe('Quick add with a task template', () => {
 
 describe('New task from a template', () => {
   it('fills the form from the template, dates counted from today', async () => {
-    installNexusApi({
+    installOstlerApi({
       getTaskTemplates: async () => ({ ok: true, value: [template('t1', 'Invoices')] })
     })
     const applyTaskTemplate = vi.fn()

@@ -1,8 +1,8 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BRAND } from '@shared/brand'
-import { SAMPLE_TEMPLATE_ID } from '@shared/nexus-api'
-import { useNexus } from '../context/NexusContext'
+import { SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
+import { useOstler } from '../context/OstlerContext'
 import { projectPath } from '../navigation/paths'
 import { useToast } from '../ui'
 import { t } from '@shared/i18n'
@@ -14,7 +14,7 @@ import { isSampleProject } from './sample-project'
  * it. It is a project like any other, so it is removed like one.
  */
 export function useOpenSampleProject(): () => Promise<void> {
-  const { projects, refreshProjects } = useNexus()
+  const { projects, refreshProjects } = useOstler()
   const navigate = useNavigate()
   const { toast } = useToast()
   return useCallback(async () => {
@@ -23,7 +23,7 @@ export function useOpenSampleProject(): () => Promise<void> {
       navigate(projectPath(existing.id))
       return
     }
-    const result = await window.nexusAPI.createProject({
+    const result = await window.ostlerAPI.createProject({
       name: BRAND.sampleProjectName,
       color: '',
       tags: [],

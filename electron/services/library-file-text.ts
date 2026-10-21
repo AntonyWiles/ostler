@@ -1,5 +1,5 @@
 import { PDFParse } from 'pdf-parse'
-import { LIBRARY_MAX_EXTRACTED_CHARS, LIBRARY_SECTION_BREAK } from '@shared/nexus-api'
+import { LIBRARY_MAX_EXTRACTED_CHARS, LIBRARY_SECTION_BREAK } from '@shared/ostler-api'
 import { officeKind, readOfficeText, type ExtractedText, type OfficeKind } from './office-text'
 
 /**
@@ -8,7 +8,7 @@ import { officeKind, readOfficeText, type ExtractedText, type OfficeKind } from 
  * `LIBRARY_SECTION_BREAK` (see `library-text-location.ts`).
  */
 
-/** How a document's text is read; null when it has none Nexus can read. */
+/** How a document's text is read; null when it has none Ostler can read. */
 export type TextSource = 'pdf' | 'utf8' | OfficeKind
 
 const UTF8_EXTENSIONS = new Set(['md', 'markdown', 'txt'])

@@ -1,4 +1,4 @@
-import type { TimeEntry } from '../nexus-api'
+import type { TimeEntry } from '../ostler-api'
 import { csvHours } from '../time/duration'
 import { entryDay, entrySeconds } from '../time/timesheet'
 import { csvRecord } from './task-csv'

@@ -4,7 +4,7 @@ import type {
   PlanningTaskType,
   TaskTemplate,
   UpdatePlanningTaskTypeInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { PROJECT_COLORS, paletteColorFor } from '@shared/project-colors'
 import { MAX_TASK_TYPES, MAX_TASK_TYPE_NAME_LENGTH } from '@shared/task-types'
 import { Button, Checkbox, IconButton, Select, TextField, useToast } from '../ui'
@@ -43,9 +43,9 @@ export function ProjectTaskTypesManager({
 
   const load = useCallback(async () => {
     const [result, fieldResult, templateResult] = await Promise.all([
-      window.nexusAPI.getPlanningTaskTypes(projectId),
-      window.nexusAPI.getPlanningFields(projectId),
-      window.nexusAPI.getTaskTemplates(projectId)
+      window.ostlerAPI.getPlanningTaskTypes(projectId),
+      window.ostlerAPI.getPlanningFields(projectId),
+      window.ostlerAPI.getTaskTemplates(projectId)
     ])
     if (fieldResult.ok) setFields(fieldResult.value)
     if (templateResult.ok) setTemplates(templateResult.value)
@@ -68,7 +68,7 @@ export function ProjectTaskTypesManager({
     if (!name) return
     setAdding(true)
     try {
-      const result = await window.nexusAPI.createPlanningTaskType(projectId, { name })
+      const result = await window.ostlerAPI.createPlanningTaskType(projectId, { name })
       if (!result.ok) return onError(result.error)
       setNewName('')
       await saved()
@@ -82,21 +82,21 @@ export function ProjectTaskTypesManager({
     const order = types.map((type) => type.id)
     const [moved] = order.splice(index, 1)
     order.splice(index + by, 0, moved)
-    const result = await window.nexusAPI.reorderPlanningTaskTypes(projectId, order)
+    const result = await window.ostlerAPI.reorderPlanningTaskTypes(projectId, order)
     if (!result.ok) return onError(result.error)
     setTypes(result.value)
     onSaved()
   }
 
   const remove = async (type: PlanningTaskType) => {
-    const result = await window.nexusAPI.deletePlanningTaskType(type.id)
+    const result = await window.ostlerAPI.deletePlanningTaskType(type.id)
     if (!result.ok) return onError(result.error)
     await saved()
     const deletion = result.value
     toastUndo(
       t('tasks:taskTypes.deleted', { count: deletion.taskIds.length, name: type.name }),
       async () => {
-        const restored = await window.nexusAPI.restorePlanningTaskType(deletion)
+        const restored = await window.ostlerAPI.restorePlanningTaskType(deletion)
         if (!restored.ok) return onError(restored.error)
         await saved()
       }
@@ -108,7 +108,7 @@ export function ProjectTaskTypesManager({
   return (
     <div className="project-task-types">
       {types.length === 0 ? (
-        <p className="nexus-project-settings-muted">{t('tasks:taskTypes.none')}</p>
+        <p className="ostler-project-settings-muted">{t('tasks:taskTypes.none')}</p>
       ) : (
         <ul className="project-labels" aria-label={t('tasks:taskTypes.title')}>
           {types.map((type, index) =>
@@ -120,7 +120,7 @@ export function ProjectTaskTypesManager({
                   templates={templates}
                   onCancel={() => setEditing(null)}
                   onSave={async (updates) => {
-                    const result = await window.nexusAPI.updatePlanningTaskType(type.id, updates)
+                    const result = await window.ostlerAPI.updatePlanningTaskType(type.id, updates)
                     if (!result.ok) return onError(result.error)
                     setEditing(null)
                     await saved()
@@ -191,7 +191,7 @@ export function ProjectTaskTypesManager({
           </Button>
         </form>
       ) : (
-        <p className="nexus-project-settings-muted">
+        <p className="ostler-project-settings-muted">
           {t('tasks:taskTypes.atMost', { max: MAX_TASK_TYPES })}
         </p>
       )}
@@ -294,10 +294,10 @@ function TaskTypeEditor({
       <fieldset className="project-task-types__fields">
         <legend>{t('tasks:taskTypes.fields')}</legend>
         {fields.length === 0 ? (
-          <p className="nexus-project-settings-muted">{t('tasks:taskTypes.noFieldsYet')}</p>
+          <p className="ostler-project-settings-muted">{t('tasks:taskTypes.noFieldsYet')}</p>
         ) : (
           <>
-            <p className="nexus-project-settings-muted">{t('tasks:taskTypes.fieldsHint')}</p>
+            <p className="ostler-project-settings-muted">{t('tasks:taskTypes.fieldsHint')}</p>
             <Checkbox
               label={t('tasks:taskTypes.allFields')}
               checked={fieldIds === null}

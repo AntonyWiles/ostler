@@ -8,7 +8,7 @@ import type {
   PersonalGoalLink,
   PersonalGoalStatus,
   PersonalGoalView
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   formatMeasureValue,
   measureAgainstTarget,
@@ -19,7 +19,7 @@ import {
 } from '@shared/goal-measures'
 import { formatIsoDateShort } from '@shared/dates'
 import { t } from '@shared/i18n'
-import { useProjectList } from '../../context/NexusContext'
+import { useProjectList } from '../../context/OstlerContext'
 import { ProjectMark } from '../../components/ProjectMark'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
 import {
@@ -111,9 +111,9 @@ export function GoalsView() {
 
   const update = async (
     goal: PersonalGoalView,
-    patch: Parameters<typeof window.nexusAPI.updatePersonalGoal>[1]
+    patch: Parameters<typeof window.ostlerAPI.updatePersonalGoal>[1]
   ): Promise<string | null> => {
-    const result = await window.nexusAPI.updatePersonalGoal(goal.id, patch)
+    const result = await window.ostlerAPI.updatePersonalGoal(goal.id, patch)
     if (!result.ok) return result.error || t('views:goals.couldntSave')
     await reload()
     return null
@@ -126,14 +126,14 @@ export function GoalsView() {
   }
 
   const remove = async (goal: PersonalGoalView) => {
-    const result = await window.nexusAPI.deletePersonalGoal(goal.id)
+    const result = await window.ostlerAPI.deletePersonalGoal(goal.id)
     if (!result.ok) {
       setError(result.error || t('views:goals.couldntDelete'))
       return
     }
     await reload()
     toastUndo(t('views:goals.deleted', { title: goal.title }), async () => {
-      await window.nexusAPI.restorePersonalGoal(result.value)
+      await window.ostlerAPI.restorePersonalGoal(result.value)
       await reload()
     })
   }
@@ -158,7 +158,7 @@ export function GoalsView() {
   }
 
   const checkIn = async (goal: PersonalGoalView, input: GoalCheckInInput): Promise<boolean> => {
-    const result = await window.nexusAPI.recordPersonalGoalCheckIn(goal.id, input)
+    const result = await window.ostlerAPI.recordPersonalGoalCheckIn(goal.id, input)
     if (!result.ok) {
       setError(result.error || t('tasks:goalMeasure.couldntCheckIn'))
       return false
@@ -173,8 +173,8 @@ export function GoalsView() {
             value: formatMeasureValue(input.value, goal.measure?.unit ?? '')
           }),
       async () => {
-        if (replaced) await window.nexusAPI.restorePersonalGoalCheckIn(goal.id, replaced)
-        else await window.nexusAPI.deletePersonalGoalCheckIn(goal.id, input.date)
+        if (replaced) await window.ostlerAPI.restorePersonalGoalCheckIn(goal.id, replaced)
+        else await window.ostlerAPI.deletePersonalGoalCheckIn(goal.id, input.date)
         await reload()
       }
     )
@@ -182,7 +182,7 @@ export function GoalsView() {
   }
 
   const removeCheckIn = async (goal: PersonalGoalView, entry: PersonalGoalCheckIn) => {
-    const result = await window.nexusAPI.deletePersonalGoalCheckIn(goal.id, entry.date)
+    const result = await window.ostlerAPI.deletePersonalGoalCheckIn(goal.id, entry.date)
     if (!result.ok) {
       setError(result.error || t('tasks:goalMeasure.couldntRemoveCheckIn'))
       return
@@ -191,7 +191,7 @@ export function GoalsView() {
     toastUndo(
       t('tasks:goalMeasure.removed', { date: formatIsoDateShort(entry.date) }),
       async () => {
-        await window.nexusAPI.restorePersonalGoalCheckIn(goal.id, result.value)
+        await window.ostlerAPI.restorePersonalGoalCheckIn(goal.id, result.value)
         await reload()
       }
     )
@@ -203,7 +203,7 @@ export function GoalsView() {
     personalGoalId: string | null,
     words: string
   ): Promise<boolean> => {
-    const result = await window.nexusAPI.setGoalCountsTowards(goalId, personalGoalId)
+    const result = await window.ostlerAPI.setGoalCountsTowards(goalId, personalGoalId)
     if (!result.ok) {
       toast({ title: t('views:goals.couldntLink'), body: result.error, tone: 'danger' })
       return false
@@ -211,14 +211,14 @@ export function GoalsView() {
     await reload()
     const { previous } = result.value
     toastUndo(words, async () => {
-      await window.nexusAPI.setGoalCountsTowards(goalId, previous)
+      await window.ostlerAPI.setGoalCountsTowards(goalId, previous)
       await reload()
     })
     return true
   }
 
   const addProjectGoal = async (goal: PersonalGoalView) => {
-    const result = await window.nexusAPI.listLinkableProjectGoals()
+    const result = await window.ostlerAPI.listLinkableProjectGoals()
     setDialog({ kind: 'link', goal, candidates: result.ok ? result.value : [] })
   }
 
@@ -312,7 +312,7 @@ export function GoalsView() {
           goal={null}
           onClose={() => setDialog(null)}
           onSave={async (title, outcome) => {
-            const result = await window.nexusAPI.createPersonalGoal({ title, outcome })
+            const result = await window.ostlerAPI.createPersonalGoal({ title, outcome })
             if (!result.ok) return result.error || t('views:goals.couldntSave')
             await reload()
             return null

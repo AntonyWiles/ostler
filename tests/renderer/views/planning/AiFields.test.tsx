@@ -7,7 +7,7 @@ import type {
   CreatePlanningFieldInput,
   PlanningFieldDefinition,
   Result
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { aiFieldSourceHash } from '@shared/planning/ai-fields'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { ProjectFieldsManager } from '@renderer/components/ProjectFieldsManager'
@@ -15,7 +15,7 @@ import { TaskCustomFieldsSection } from '@renderer/views/planning/TaskCustomFiel
 import { TaskBulkBar } from '@renderer/views/planning/TaskBulkBar'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
@@ -55,7 +55,7 @@ describe('defining an AI field', () => {
         value: { ...SUMMARY, name: input.name, aiInstruction: input.aiInstruction ?? null }
       })
     )
-    installNexusApi({
+    installOstlerApi({
       getPlanningFields: async () => ({ ok: true, value: [] }),
       createPlanningField
     })
@@ -64,7 +64,7 @@ describe('defining an AI field', () => {
     fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Summary' } })
     fireEvent.click(screen.getByLabelText(/Fill with AI/))
     expect(screen.getByText(/Each request sends the field’s name/)).toBeTruthy()
-    fireEvent.change(screen.getByLabelText(/Instruction for Nexus AI/), {
+    fireEvent.change(screen.getByLabelText(/Instruction for Ostler AI/), {
       target: { value: 'Summarise in one line' }
     })
     fireEvent.click(screen.getAllByRole('button', { name: 'Add field' }).at(-1)!)
@@ -79,7 +79,7 @@ describe('defining an AI field', () => {
   })
 
   it('notes that a Choice answer must be an option, and offers nothing while AI is off', async () => {
-    installNexusApi({ getPlanningFields: async () => ({ ok: true, value: [] }) })
+    installOstlerApi({ getPlanningFields: async () => ({ ok: true, value: [] }) })
     const { unmount } = render(
       shell(<ProjectFieldsManager projectId="p1" onError={() => {}} onSaved={() => {}} />)
     )
@@ -100,7 +100,7 @@ describe('defining an AI field', () => {
 })
 
 describe('Fill with AI in the drawer', () => {
-  it('asks Nexus AI, then saves its suggestion as one fill with undo', async () => {
+  it('asks Ostler AI, then saves its suggestion as one fill with undo', async () => {
     const item = makeWorkItem('w1', { title: 'Paint the hall', fieldValues: {}, fieldFills: {} })
     const suggestion: AiFieldSuggestion = {
       workItemId: 'w1',
@@ -114,7 +114,7 @@ describe('Fill with AI in the drawer', () => {
       ok: true as const,
       value: { filled: ['w1'], skipped: [], before: { fieldId: 'f1', values: [] } }
     }))
-    installNexusApi({ suggestAiFieldValue, applyAiFieldFills })
+    installOstlerApi({ suggestAiFieldValue, applyAiFieldFills })
     render(
       shell(
         <TaskCustomFieldsSection
@@ -140,15 +140,15 @@ describe('Fill with AI in the drawer', () => {
       )
     )
     expect(suggestAiFieldValue).toHaveBeenCalledWith('p1', 'w1', 'f1')
-    expect(await screen.findByText('Nexus AI filled Summary')).toBeTruthy()
+    expect(await screen.findByText('Ostler AI filled Summary')).toBeTruthy()
   })
 
-  it('marks Nexus AI’s value, and says it may be out of date with Fill again', () => {
+  it('marks Ostler AI’s value, and says it may be out of date with Fill again', () => {
     const fresh = makeWorkItem('w1', { title: 'Paint', fieldValues: { f1: 'Paint job' } })
     const filled = {
       ...fresh,
       fieldFills: {
-        f1: { filledBy: 'nexus-ai' as const, sourceHash: aiFieldSourceHash(fresh) }
+        f1: { filledBy: 'ostler-ai' as const, sourceHash: aiFieldSourceHash(fresh) }
       }
     }
     const { rerender } = render(
@@ -163,7 +163,7 @@ describe('Fill with AI in the drawer', () => {
         />
       )
     )
-    expect(screen.getByRole('img', { name: 'Filled by Nexus AI' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Filled by Ostler AI' })).toBeTruthy()
     expect(screen.queryByText('May be out of date')).toBeNull()
 
     const changed = { ...filled, title: 'Paint and plaster' }
@@ -179,7 +179,9 @@ describe('Fill with AI in the drawer', () => {
         />
       )
     )
-    expect(screen.getByRole('img', { name: 'Filled by Nexus AI. May be out of date' })).toBeTruthy()
+    expect(
+      screen.getByRole('img', { name: 'Filled by Ostler AI. May be out of date' })
+    ).toBeTruthy()
     expect(screen.getByText('May be out of date')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Fill again: Summary' })).toBeTruthy()
   })
@@ -210,7 +212,7 @@ describe('Fill with AI for selected tasks', () => {
       ok: true as const,
       value: { filled: ['w1'], skipped: [], before: { fieldId: 'f1', values: [] } }
     }))
-    installNexusApi({ suggestAiFieldValue, applyAiFieldFills })
+    installOstlerApi({ suggestAiFieldValue, applyAiFieldFills })
     render(
       shell(
         <TaskBulkBar
@@ -241,7 +243,7 @@ describe('Fill with AI for selected tasks', () => {
 
   it('asks before replacing values the person entered', async () => {
     const mine = makeWorkItem('w1', { title: 'Mine', fieldValues: { f1: 'My words' } })
-    installNexusApi({})
+    installOstlerApi({})
     render(
       shell(
         <TaskBulkBar

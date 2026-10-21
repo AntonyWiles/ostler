@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PlanningIteration } from '@shared/nexus-api'
+import type { PlanningIteration } from '@shared/ostler-api'
 import { MAX_ITERATION_GOAL_LENGTH, MAX_ITERATION_NAME_LENGTH } from '@shared/planning/iterations'
 import { Button, DateField, Dialog, InlineAlert, TextField } from '../ui'
 import { nextIterationDraft } from './iteration-words'

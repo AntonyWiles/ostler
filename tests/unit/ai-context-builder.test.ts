@@ -5,7 +5,7 @@ import type {
   GitProjectState,
   HarnessProjectState,
   EventStats
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 
 describe('ai-context-builder.ts', () => {
   it('builds structured context from project states and formats system prompt', () => {
@@ -14,8 +14,8 @@ describe('ai-context-builder.ts', () => {
     const projects: WatchedProject[] = [
       {
         id: 'proj-1',
-        name: 'Nexus Core',
-        path: '/repos/nexus',
+        name: 'Ostler Core',
+        path: '/repos/ostler',
         color: '#3b82f6',
         enabled: true,
         customIgnorePatterns: [],
@@ -121,7 +121,7 @@ describe('ai-context-builder.ts', () => {
       ])
     )
     expect(context.projects.length).toBe(1)
-    expect(context.projects[0].name).toBe('Nexus Core')
+    expect(context.projects[0].name).toBe('Ostler Core')
     expect(context.projects[0].healthStatus).toBe('healthy')
     expect(context.projects[0].activeAgentSessions).toBe(1)
     expect(context.projects[0].pendingTasks).toBe(1)
@@ -129,7 +129,7 @@ describe('ai-context-builder.ts', () => {
 
     const prompt = builder.buildSystemPrompt(context, 'You are an assistant.')
     expect(prompt).toContain('You are an assistant.')
-    expect(prompt).toContain('Nexus Core')
+    expect(prompt).toContain('Ostler Core')
     expect(prompt).toContain('branch: main')
     expect(prompt).toContain('1 active session(s)')
     expect(prompt).toContain('[123456] Initial commit')

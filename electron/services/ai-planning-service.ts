@@ -16,14 +16,14 @@ import type {
   AIProjectBriefAction,
   AITaskSplitDraft,
   AIWorkItemImprovement,
-  NexusConfig,
+  OstlerConfig,
   PlanningGoal,
   PlanningPriority,
   PlanningVerificationStatus,
   PlanningWorkItem,
   TaskStatusReviewDraft,
   TaskStatusReviewItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   buildDecisionDraftUserPrompt,
   buildGoalBreakdownUserPrompt,
@@ -38,26 +38,26 @@ import {
   buildTaskStatusReviewUserPrompt,
   buildTasksFromTextUserPrompt,
   buildWorkItemImprovementUserPrompt,
-  NEXUS_AI_COORDINATION_SYSTEM_PROMPT,
-  NEXUS_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT,
-  NEXUS_AI_PLANNING_SYSTEM_PROMPT,
-  NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
-  NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
-  NEXUS_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT,
-  NEXUS_AI_NOTE_ACTIONS_SYSTEM_PROMPT,
+  OSTLER_AI_COORDINATION_SYSTEM_PROMPT,
+  OSTLER_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT,
+  OSTLER_AI_PLANNING_SYSTEM_PROMPT,
+  OSTLER_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT,
+  OSTLER_AI_REVIEW_ONLY_SYSTEM_PROMPT,
+  OSTLER_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT,
+  OSTLER_AI_NOTE_ACTIONS_SYSTEM_PROMPT,
   buildNoteActionsUserPrompt,
-  NEXUS_AI_FILTER_FROM_WORDS_SYSTEM_PROMPT,
+  OSTLER_AI_FILTER_FROM_WORDS_SYSTEM_PROMPT,
   buildFilterFromWordsUserPrompt,
   buildImproveWritingUserPrompt,
   buildCommentSummaryUserPrompt,
-  NEXUS_AI_IMPROVE_WRITING_SYSTEM_PROMPT,
-  NEXUS_AI_COMMENT_SUMMARY_SYSTEM_PROMPT,
-  NEXUS_AI_RELEASE_NOTES_SYSTEM_PROMPT,
+  OSTLER_AI_IMPROVE_WRITING_SYSTEM_PROMPT,
+  OSTLER_AI_COMMENT_SUMMARY_SYSTEM_PROMPT,
+  OSTLER_AI_RELEASE_NOTES_SYSTEM_PROMPT,
   buildReleaseNotesUserPrompt,
   LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS,
   PROMPT_VERSIONS,
   visionEnabled
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { AiProfile } from '@shared/ai-profile'
 import {
   chatWithImageFallback,
@@ -91,9 +91,9 @@ import { requireAi } from './ai-access'
 import { FriendlyAiError, unusableAnswer } from './ai-errors'
 import {
   buildStatusUpdateUserPrompt,
-  NEXUS_AI_STATUS_UPDATE_SYSTEM_PROMPT,
+  OSTLER_AI_STATUS_UPDATE_SYSTEM_PROMPT,
   type StatusUpdatePromptInput
-} from '@shared/nexus-ai-prompts'
+} from '@shared/ostler-ai-prompts'
 import { parseStatusDraftAnswer, type StatusUpdateDraft } from '@shared/status-updates'
 import {
   buildProjectFileEvidence,
@@ -128,10 +128,10 @@ import {
 import {
   buildAiFieldFillUserPrompt,
   buildTriageSuggestionUserPrompt,
-  NEXUS_AI_FIELD_FILL_SYSTEM_PROMPT,
-  NEXUS_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT
-} from '@shared/nexus-ai-prompts'
-import type { AiFieldSuggestion, PlanningFieldDefinition } from '@shared/nexus-api'
+  OSTLER_AI_FIELD_FILL_SYSTEM_PROMPT,
+  OSTLER_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT
+} from '@shared/ostler-ai-prompts'
+import type { AiFieldSuggestion, PlanningFieldDefinition } from '@shared/ostler-api'
 import { aiFieldRequest, aiFieldSourceHash, readAiFieldAnswer } from '@shared/planning/ai-fields'
 
 /** A model's plain-text answer, without a code fence around it. */
@@ -263,7 +263,7 @@ export class AIPlanningService {
 
   constructor(
     dataDir: string,
-    private readonly getConfig: () => NexusConfig,
+    private readonly getConfig: () => OstlerConfig,
     private readonly getLibrary: () => LibraryAiReader | null = () => null,
     /** The project's folder; the caller resolves the id to a registered watched project. */
     private readonly getProjectFolder: (projectId: string) => ProjectFolderRef | null = () => null,
@@ -394,7 +394,7 @@ export class AIPlanningService {
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      OSTLER_AI_PLANNING_SYSTEM_PROMPT,
       buildLibraryGoalProposalUserPrompt({
         projectName,
         existingGoals: existingGoals
@@ -449,7 +449,7 @@ export class AIPlanningService {
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      OSTLER_AI_PLANNING_SYSTEM_PROMPT,
       prompt,
       {
         model: model,
@@ -499,7 +499,7 @@ export class AIPlanningService {
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      OSTLER_AI_PLANNING_SYSTEM_PROMPT,
       prompt,
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
       selectedItemIds
@@ -561,7 +561,7 @@ export class AIPlanningService {
     try {
       for await (const chunk of provider.chat(
         [
-          { role: 'system', content: NEXUS_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT },
+          { role: 'system', content: OSTLER_AI_TASKS_FROM_TEXT_SYSTEM_PROMPT },
           { role: 'user', content }
         ],
         {
@@ -606,7 +606,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_FILTER_FROM_WORDS_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_FILTER_FROM_WORDS_SYSTEM_PROMPT },
         {
           role: 'user',
           content: buildFilterFromWordsUserPrompt({ ...input, vocabulary: capped.vocabulary })
@@ -652,7 +652,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_NOTE_ACTIONS_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_NOTE_ACTIONS_SYSTEM_PROMPT },
         {
           role: 'user',
           content: buildNoteActionsUserPrompt({
@@ -717,7 +717,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_IMPROVE_WRITING_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_IMPROVE_WRITING_SYSTEM_PROMPT },
         {
           role: 'user',
           content: buildImproveWritingUserPrompt({ projectName, style: input.style, text })
@@ -765,7 +765,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_RELEASE_NOTES_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_RELEASE_NOTES_SYSTEM_PROMPT },
         { role: 'user', content: buildReleaseNotesUserPrompt(notes.markdown) }
       ],
       {
@@ -788,7 +788,7 @@ export class AIPlanningService {
 
   /**
    * Triage suggestions (N4.3b): a priority, labels and likely duplicates for a
-   * task in To triage. The candidates come from Nexus's search on this PC,
+   * task in To triage. The candidates come from Ostler's search on this PC,
    * found by `buildInput` after the gate; only the task's title and
    * description, the project's label names and the candidates' titles and
    * statuses are sent. Stores nothing: the answer is checked data the person
@@ -811,7 +811,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT },
         { role: 'user', content: buildTriageSuggestionUserPrompt(request) }
       ],
       {
@@ -837,7 +837,7 @@ export class AIPlanningService {
   }
 
   /**
-   * AI fields (N8.4): Nexus AI's answer for one task's AI field. Sends only
+   * AI fields (N8.4): Ostler AI's answer for one task's AI field. Sends only
    * the field's name, instruction and options and the task's title,
    * description and checklist (`aiFieldRequest`), read after the gate.
    * Writes nothing: this service has no way to save a value, and the
@@ -857,7 +857,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_FIELD_FILL_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_FIELD_FILL_SYSTEM_PROMPT },
         { role: 'user', content: buildAiFieldFillUserPrompt(request) }
       ],
       { model, maxTokens: Math.max(config.ai.maxTokens || 0, 512), temperature: 0.1, stream: true }
@@ -899,7 +899,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_STATUS_UPDATE_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_STATUS_UPDATE_SYSTEM_PROMPT },
         { role: 'user', content: buildStatusUpdateUserPrompt(input) }
       ],
       {
@@ -941,7 +941,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_COMMENT_SUMMARY_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_COMMENT_SUMMARY_SYSTEM_PROMPT },
         {
           role: 'user',
           content: buildCommentSummaryUserPrompt({
@@ -996,7 +996,7 @@ export class AIPlanningService {
     const { response, sources, warning, listed } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT,
+      OSTLER_AI_REVIEW_ONLY_SYSTEM_PROMPT,
       prompt,
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
       selectedItemIds
@@ -1062,13 +1062,13 @@ export class AIPlanningService {
   ): Promise<string> {
     const config = this.getConfig()
     const { provider, model } = requireAi(config, projectId)
-    if (!instruction.trim()) throw new Error(t('errors:aiPlanningService.tellNexusWhatShould'))
+    if (!instruction.trim()) throw new Error(t('errors:aiPlanningService.tellOstlerWhatShould'))
     let response = ''
     for await (const chunk of provider.chat(
       [
         {
           role: 'system',
-          content: NEXUS_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT
+          content: OSTLER_AI_KNOWLEDGE_REWRITE_SYSTEM_PROMPT
         },
         {
           role: 'user',
@@ -1097,7 +1097,7 @@ export class AIPlanningService {
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_COORDINATION_SYSTEM_PROMPT,
+      OSTLER_AI_COORDINATION_SYSTEM_PROMPT,
       prompt,
       { model, maxTokens: Math.max(config.ai.maxTokens || 0, 8192), temperature: 0.2 },
       selectedItemIds
@@ -1232,7 +1232,7 @@ export class AIPlanningService {
       [
         {
           role: 'system',
-          content: NEXUS_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT
+          content: OSTLER_AI_RECOMMENDATION_REVISION_SYSTEM_PROMPT
         },
         {
           role: 'user',
@@ -1314,7 +1314,7 @@ export class AIPlanningService {
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      OSTLER_AI_PLANNING_SYSTEM_PROMPT,
       prompt,
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
       selectedItemIds
@@ -1383,7 +1383,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_PLANNING_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_PLANNING_SYSTEM_PROMPT },
         { role: 'user', content: prompt }
       ],
       {
@@ -1439,7 +1439,7 @@ export class AIPlanningService {
     const { response, sources, warning } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      OSTLER_AI_PLANNING_SYSTEM_PROMPT,
       buildMasterPlanUserPrompt(evidence),
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.2 },
       selectedItemIds
@@ -1474,7 +1474,7 @@ export class AIPlanningService {
   /**
    * Step 2 of the guided Agent Plan & Split workflow, one approved phase at a time.
    *
-   * A whole-plan split is the largest structured output Nexus asks for, and it
+   * A whole-plan split is the largest structured output Ostler asks for, and it
    * reliably overran the model's output ceiling and came back as truncated JSON.
    * Splitting per phase keeps each response small; `alreadyPlanned` carries the
    * codes, titles and deliverables from earlier phases forward so a phase is not
@@ -1516,7 +1516,7 @@ export class AIPlanningService {
     const { response, sources, warning, contextIds } = await this.chatWithLibrary(
       provider,
       projectId,
-      NEXUS_AI_PLANNING_SYSTEM_PROMPT,
+      OSTLER_AI_PLANNING_SYSTEM_PROMPT,
       buildTaskSplitUserPrompt(evidence, nodeBudget),
       { model, maxTokens: Math.max(config.ai.maxTokens || 0, 8192), temperature: 0.2 },
       selectedItemIds
@@ -1607,7 +1607,7 @@ export class AIPlanningService {
     let response = ''
     for await (const chunk of provider.chat(
       [
-        { role: 'system', content: NEXUS_AI_REVIEW_ONLY_SYSTEM_PROMPT },
+        { role: 'system', content: OSTLER_AI_REVIEW_ONLY_SYSTEM_PROMPT },
         { role: 'user', content: buildTaskStatusReviewUserPrompt(evidence) }
       ],
       { model, maxTokens: config.ai.maxTokens || 4096, temperature: 0.1, stream: true }
@@ -1637,7 +1637,7 @@ export class AIPlanningService {
   private parse(
     projectId: string,
     goalId: string,
-    provider: NexusConfig['ai']['provider'],
+    provider: OstlerConfig['ai']['provider'],
     model: string,
     response: string
   ): AIPlanningDraft {
@@ -1698,7 +1698,7 @@ export class AIPlanningService {
   private parseMilestoneAdvisory(
     projectId: string,
     milestoneId: string,
-    provider: NexusConfig['ai']['provider'],
+    provider: OstlerConfig['ai']['provider'],
     model: string,
     response: string,
     evidenceFingerprint: string,
@@ -1770,7 +1770,7 @@ export class AIPlanningService {
   private parseNextTasks(
     draftId: string,
     projectId: string,
-    provider: NexusConfig['ai']['provider'],
+    provider: OstlerConfig['ai']['provider'],
     model: string,
     response: string,
     evidenceSummary: AINextTasksEvidenceSummary
@@ -1834,7 +1834,7 @@ export class AIPlanningService {
   private parseDecisionDraft(
     draftId: string,
     projectId: string,
-    provider: NexusConfig['ai']['provider'],
+    provider: OstlerConfig['ai']['provider'],
     model: string,
     response: string,
     shownWorkItemIds: Set<string>
@@ -1904,7 +1904,7 @@ export class AIPlanningService {
     draftId: string,
     projectId: string,
     goalId: string,
-    provider: NexusConfig['ai']['provider'],
+    provider: OstlerConfig['ai']['provider'],
     model: string,
     response: string
   ): AIMasterPlanDraft {
@@ -1960,7 +1960,7 @@ export class AIPlanningService {
     goalId: string,
     masterPlanDraftId: string,
     approvedPhases: { code: string; name: string; objective: string }[],
-    provider: NexusConfig['ai']['provider'],
+    provider: OstlerConfig['ai']['provider'],
     model: string,
     responses: string[]
   ): AITaskSplitDraft {
@@ -2057,7 +2057,7 @@ export class AIPlanningService {
   private parseTaskStatusReview(
     draftId: string,
     projectId: string,
-    provider: NexusConfig['ai']['provider'],
+    provider: OstlerConfig['ai']['provider'],
     model: string,
     response: string,
     expectedWorkItemIds: string[]

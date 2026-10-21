@@ -1,4 +1,4 @@
-import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/nexus-api'
+import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/ostler-api'
 import { useToast } from '../../ui'
 import { t } from '@shared/i18n'
 
@@ -24,7 +24,7 @@ export function useRequeueUndo(
   /** Queues each task again (after its change was put back). */
   const requeue = async (items: PlanningWorkItem[]) => {
     for (const item of items) {
-      const queued = await window.nexusAPI.queuePlanningWorkItem(projectId, item.id)
+      const queued = await window.ostlerAPI.queuePlanningWorkItem(projectId, item.id)
       if (!queued.ok) setError(queued.error)
     }
   }
@@ -32,7 +32,7 @@ export function useRequeueUndo(
   const undo = async (left: LeftQueue[]) => {
     const back: PlanningWorkItem[] = []
     for (const entry of left) {
-      const result = await window.nexusAPI.updatePlanningWorkItem(entry.item.id, entry.undo)
+      const result = await window.ostlerAPI.updatePlanningWorkItem(entry.item.id, entry.undo)
       if (result.ok) back.push(entry.item)
       else setError(result.error)
     }

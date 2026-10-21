@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { GoalCountsTowards, PersonalGoalView } from '@shared/nexus-api'
+import type { GoalCountsTowards, PersonalGoalView } from '@shared/ostler-api'
 
 /**
  * Goals of one's own (N5.6b), with their check-ins, links and progress, in
@@ -13,12 +13,12 @@ export function usePersonalGoals(): {
 } {
   const [goals, setGoals] = useState<PersonalGoalView[] | null>(null)
   const reload = useCallback(async () => {
-    const result = await window.nexusAPI.listPersonalGoals()
+    const result = await window.ostlerAPI.listPersonalGoals()
     if (result.ok) setGoals(result.value)
   }, [])
   useEffect(() => {
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
   }, [reload])
@@ -33,13 +33,13 @@ export function useCountsTowards(projectId: string | null): {
   const [countsTowards, setCountsTowards] = useState<Record<string, GoalCountsTowards>>({})
   const reload = useCallback(async () => {
     if (!projectId) return
-    const result = await window.nexusAPI.listGoalsCountsTowards(projectId)
+    const result = await window.ostlerAPI.listGoalsCountsTowards(projectId)
     if (result.ok) setCountsTowards(result.value)
   }, [projectId])
   useEffect(() => {
     setCountsTowards({})
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
   }, [reload])

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { LibraryItem } from '@shared/nexus-api'
+import type { LibraryItem } from '@shared/ostler-api'
 import { isMarkableImage } from '@shared/markup'
 import { Button, IconButton, useToast } from '../../ui'
 import { Highlighter } from '../../ui/icons'
@@ -49,12 +49,12 @@ export function MarkUpCopyButton({
         title={t('library:markup.copyTitle', { name: item.title })}
         saveLabel={t('library:markup.saveCopy')}
         load={async () => {
-          const picture = await window.nexusAPI.getLibraryImage(item.projectId, item.id)
+          const picture = await window.ostlerAPI.getLibraryImage(item.projectId, item.id)
           if (!picture.ok) throw new Error(picture.error)
           return picture.value
         }}
         onSave={async (png) => {
-          const saved = await window.nexusAPI.saveMarkedUpCopy(
+          const saved = await window.ostlerAPI.saveMarkedUpCopy(
             item.projectId,
             item.id,
             workItemId,

@@ -3,8 +3,8 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BlockersPanel } from '@renderer/views/planning/BlockersPanel'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { PlanningBlockerWithWorkItem, ProjectStateUpdate } from '@shared/nexus-api'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import type { PlanningBlockerWithWorkItem, ProjectStateUpdate } from '@shared/ostler-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const blocker: PlanningBlockerWithWorkItem = {
   id: 'b1',
@@ -33,7 +33,7 @@ describe('BlockersPanel', () => {
     let open: PlanningBlockerWithWorkItem[] = []
     const listeners: Array<(update: ProjectStateUpdate) => void> = []
     const listOpenBlockers = vi.fn(async () => ({ ok: true as const, value: open }))
-    installNexusApi({
+    installOstlerApi({
       listOpenBlockers,
       onProjectStateChange: (callback) => {
         listeners.push(callback)

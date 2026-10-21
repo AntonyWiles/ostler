@@ -6,8 +6,8 @@ import type {
   FocusSettings,
   FocusState,
   TimerStart
-} from '@shared/nexus-api'
-import { FOCUS_MAX_MINUTES, FOCUS_MIN_MINUTES } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { FOCUS_MAX_MINUTES, FOCUS_MIN_MINUTES } from '@shared/ostler-api'
 import { countdownEnd, isFocusMinutes, msLeft } from '@shared/focus'
 import { Refusal } from '@shared/refusal'
 import type { TimeTracking } from './time-tracking'
@@ -26,7 +26,7 @@ export interface FocusDependencies {
 
 /**
  * Focus (N3.5, N29): one countdown at a time on a task's timer, held in
- * memory only, so closing Nexus ends it and the timer follows R2.3's question
+ * memory only, so closing Ostler ends it and the timer follows R2.3's question
  * at the next start. Every surface (the window, the tray, the automation API)
  * goes through this service.
  *

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlanningWorkItemBatchRow, RendererProject } from '@shared/nexus-api'
+import type { PlanningWorkItemBatchRow, RendererProject } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { PlanGridDialog } from '@renderer/views/planning/PlanGridDialog'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'

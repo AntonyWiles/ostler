@@ -15,8 +15,8 @@ describe('Avatar', () => {
   })
 
   it('uses a given colour', () => {
-    render(<Avatar name="nexus" color="rgb(1, 2, 3)" />)
-    expect(screen.getByRole('img', { name: 'nexus' })).toHaveStyle({
+    render(<Avatar name="ostler" color="rgb(1, 2, 3)" />)
+    expect(screen.getByRole('img', { name: 'ostler' })).toHaveStyle({
       background: 'rgb(1, 2, 3)'
     })
   })
@@ -41,7 +41,7 @@ describe('Avatar', () => {
   it('takes up to two initials', () => {
     expect(initials('Ada Lovelace')).toBe('AL')
     expect(initials('Ada King Lovelace')).toBe('AL')
-    expect(initials('nexus')).toBe('N')
+    expect(initials('ostler')).toBe('O')
     expect(initials('   ')).toBe('?')
   })
 })

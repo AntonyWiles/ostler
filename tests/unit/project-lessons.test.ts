@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) => key,
   decryptApiKey: (value: string) => value,
   sealSecret: (token: string) => token,
@@ -28,12 +28,12 @@ import {
   parseProjectLessons,
   removeLesson
 } from '../../src/shared/project-lessons'
-import type { ProjectLesson } from '../../src/shared/nexus-api'
+import type { ProjectLesson } from '../../src/shared/ostler-api'
 
 let tempDir: string
 
 beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-lessons-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-lessons-'))
 })
 
 afterEach(() => {

@@ -2,9 +2,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { Sidebar } from '@renderer/components/Sidebar'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 function project(id: string, name: string, path: string | null = null): RendererProject {
   return {
@@ -25,8 +25,8 @@ function project(id: string, name: string, path: string | null = null): Renderer
 const refreshProjects = vi.fn(async () => {})
 let projects = [project('a', 'Alpha'), project('b', 'Beta'), project('c', 'Gamma')]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, refreshProjects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, refreshProjects })
 }))
 
 function renderSidebar() {
@@ -58,7 +58,7 @@ describe('Sidebar', () => {
       ok: true as const,
       value: ids.map((id) => projects.find((entry) => entry.id === id)!)
     }))
-    installNexusApi({ reorderProjects })
+    installOstlerApi({ reorderProjects })
     renderSidebar()
 
     const beta = screen.getByRole('link', { name: 'Beta' })
@@ -75,7 +75,7 @@ describe('Sidebar', () => {
 
   it('moves a project down with Alt+Down and ignores a move past the end', async () => {
     const reorderProjects = vi.fn(async () => ({ ok: true as const, value: projects }))
-    installNexusApi({ reorderProjects })
+    installOstlerApi({ reorderProjects })
     renderSidebar()
 
     const gamma = screen.getByRole('link', { name: 'Gamma' })
@@ -91,7 +91,7 @@ describe('Sidebar', () => {
 
   it('moves a project from its menu, without dragging (WCAG 2.5.7)', async () => {
     const reorderProjects = vi.fn(async () => ({ ok: true as const, value: projects }))
-    installNexusApi({ reorderProjects })
+    installOstlerApi({ reorderProjects })
     renderSidebar()
     fireEvent.contextMenu(screen.getByRole('link', { name: 'Gamma' }))
     expect(screen.getByRole('menuitem', { name: /Move down/ })).toHaveAttribute(
@@ -103,7 +103,7 @@ describe('Sidebar', () => {
   })
 
   it('puts the order back when saving fails', async () => {
-    installNexusApi({ reorderProjects: async () => ({ ok: false, error: 'disk full' }) })
+    installOstlerApi({ reorderProjects: async () => ({ ok: false, error: 'disk full' }) })
     renderSidebar()
     fireEvent.keyDown(screen.getByRole('link', { name: 'Beta' }), {
       key: 'ArrowUp',
@@ -113,7 +113,7 @@ describe('Sidebar', () => {
   })
 
   it('shows Home, Inbox and Settings, and no Agents entry while agents are off', () => {
-    installNexusApi()
+    installOstlerApi()
     renderSidebar()
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: /^Inbox/ })).toBeInTheDocument()
@@ -122,7 +122,7 @@ describe('Sidebar', () => {
   })
 
   it('shows the Inbox unread count', async () => {
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({ ok: true as const, value: { items: [], unreadCount: 3 } })
     })
     renderSidebar()

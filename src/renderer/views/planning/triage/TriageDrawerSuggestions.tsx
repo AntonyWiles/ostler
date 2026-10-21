@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { useToast } from '../../../ui'
 import { markTriagedDuplicate } from './triage-actions'
@@ -7,7 +7,7 @@ import { SuggestButton, TriageSuggestionLine, useTriageSuggestions } from './tri
 /**
  * Suggest in the drawer of a task in To triage (N4.3b). The drawer has no
  * Accept fields, so there is no Use: a likely duplicate offers Duplicate of
- * this and Open. Shown only while Nexus AI is on, by its caller.
+ * this and Open. Shown only while Ostler AI is on, by its caller.
  */
 export function TriageDrawerSuggestions({
   item,

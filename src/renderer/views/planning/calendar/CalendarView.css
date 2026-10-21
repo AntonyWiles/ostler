@@ -1,11 +1,11 @@
 /* The Calendar view: period navigation, the shared filter toolbar, then the
    grid filling the page, with the Unscheduled panel beside it. */
 
-.nexus-workspace:has(> .nexus-workspace-view--calendar) {
+.ostler-workspace:has(> .ostler-workspace-view--calendar) {
   height: 100%;
 }
 
-.nexus-workspace-view--calendar {
+.ostler-workspace-view--calendar {
   min-height: 0;
 }
 

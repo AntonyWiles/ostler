@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { LibraryAttachedBy, Result, WorkItemAttachment } from '@shared/nexus-api'
+import type { LibraryAttachedBy, Result, WorkItemAttachment } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 export const ATTACHED_BY_LABEL: Record<LibraryAttachedBy, string> = {
   human: 'you',
-  get 'nexus-ai'() {
-    return t('tasks:useWorkItemAttachments.nexusAi')
+  get 'ostler-ai'() {
+    return t('tasks:useWorkItemAttachments.ostlerAi')
   },
   automation: 'automation'
 }
@@ -20,7 +20,7 @@ export function useWorkItemAttachments(projectId: string, workItemId: string) {
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.listWorkItemAttachments(projectId, workItemId)
+    const result = await window.ostlerAPI.listWorkItemAttachments(projectId, workItemId)
     if (result.ok) setAttachments(result.value)
   }, [projectId, workItemId])
 
@@ -30,7 +30,7 @@ export function useWorkItemAttachments(projectId: string, workItemId: string) {
 
   useEffect(
     () =>
-      window.nexusAPI.onProjectStateChange((update) => {
+      window.ostlerAPI.onProjectStateChange((update) => {
         if (update.projectId === projectId && update.field === 'library') void load()
       }),
     [projectId, load]
@@ -44,9 +44,9 @@ export function useWorkItemAttachments(projectId: string, workItemId: string) {
   }
 
   const attach = (itemId: string, attachedBy: LibraryAttachedBy = 'human') =>
-    apply(window.nexusAPI.attachToWorkItem(projectId, workItemId, itemId, attachedBy))
+    apply(window.ostlerAPI.attachToWorkItem(projectId, workItemId, itemId, attachedBy))
   const detach = (itemId: string) =>
-    apply(window.nexusAPI.detachFromWorkItem(projectId, workItemId, itemId))
+    apply(window.ostlerAPI.detachFromWorkItem(projectId, workItemId, itemId))
   const isAttached = (itemId: string) =>
     attachments.some((attachment) => attachment.item.id === itemId)
 

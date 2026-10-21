@@ -3,7 +3,7 @@ import {
   encodeAppearanceArgument,
   encodeLocaleArgument,
   type InitialAppearance
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { join } from 'path'
 import { BRAND } from '@shared/brand'
 import { loadWindowState, trackWindowState } from '../window-state'
@@ -30,7 +30,7 @@ export interface WindowOptions {
 }
 
 /** Everything that differs between the main window and a pop-out (N5.8a). */
-export interface NexusWindowOptions extends WindowOptions {
+export interface OstlerWindowOptions extends WindowOptions {
   appearance: InitialAppearance
   /** Where it opens: saved bounds, or a size alone to be centred. */
   bounds: Partial<Rectangle> & { width: number; height: number }
@@ -46,13 +46,13 @@ export interface NexusWindowOptions extends WindowOptions {
 }
 
 /**
- * The one way Nexus opens a window that shows its page, the main window and
+ * The one way Ostler opens a window that shows its page, the main window and
  * every pop-out alike (N5.8a): sandboxed, isolated, no Node, the same preload
  * and page (so the same CSP), new windows and navigation refused. Off screen
  * (`offScreen`) it is placed left of every display, never focused, off the
  * taskbar and muted, and shown only with `showOffScreen`.
  */
-export function createNexusWindow(options: NexusWindowOptions): BrowserWindow {
+export function createOstlerWindow(options: OstlerWindowOptions): BrowserWindow {
   const { appearance, minSize } = options
   const win = new BrowserWindow({
     ...options.bounds,
@@ -137,7 +137,7 @@ export function createWindow(
 ): BrowserWindow {
   const minSize = { width: 900, height: 600 }
   const saved = loadWindowState(minSize)
-  const win = createNexusWindow({
+  const win = createOstlerWindow({
     ...options,
     appearance,
     bounds: saved.bounds,
@@ -150,7 +150,7 @@ export function createWindow(
 
 /**
  * Opens a pop-out (N5.8a) on `route`: the same window as the main one, through
- * `createNexusWindow`, on the pop-out hash, so it draws that one view. Off
+ * `createOstlerWindow`, on the pop-out hash, so it draws that one view. Off
  * screen it stays off screen, unfocused, off the taskbar and muted.
  */
 export function createPopOutWindow(options: {
@@ -159,7 +159,7 @@ export function createPopOutWindow(options: {
   route: string
   place: PopOutPlace
 }): BrowserWindow {
-  return createNexusWindow({
+  return createOstlerWindow({
     appearance: options.appearance,
     chrome: options.chrome,
     bounds: options.place.bounds,
@@ -170,7 +170,7 @@ export function createPopOutWindow(options: {
 }
 
 /**
- * Opens a sticky task (N5.8b) on `ref`: through `createNexusWindow`, on the
+ * Opens a sticky task (N5.8b) on `ref`: through `createOstlerWindow`, on the
  * sticky hash, small, frameless (its header drags it), off the taskbar, on top
  * of other windows and shown without the focus. Off screen it stays off
  * screen, unfocused, off the taskbar, muted and never on top.
@@ -180,7 +180,7 @@ export function createStickyTaskWindow(options: {
   ref: StickyTaskRef
   bounds: Partial<Rectangle> & { width: number; height: number }
 }): BrowserWindow {
-  return createNexusWindow({
+  return createOstlerWindow({
     appearance: options.appearance,
     chrome: {
       frame: false,
@@ -216,7 +216,7 @@ const MAX_RECOVERIES_PER_WINDOW = 3
 let recoveries: number[] = []
 
 /**
- * Reloads a window whose renderer died and tells the user once that Nexus
+ * Reloads a window whose renderer died and tells the user once that Ostler
  * recovered. A renderer that keeps dying is left alone after three reloads in
  * a minute, so a crash loop cannot spin forever.
  */

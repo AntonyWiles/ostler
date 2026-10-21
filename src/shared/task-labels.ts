@@ -3,7 +3,7 @@ import type {
   PlanningColumnSettings,
   PlanningPriority,
   PlanningWorkItemStatus
-} from './nexus-api'
+} from './ostler-api'
 import { formatNumber } from './format'
 import { t } from './i18n'
 

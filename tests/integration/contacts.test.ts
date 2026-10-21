@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { PlanningWorkItem, WatchedProject } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem, WatchedProject } from '../../src/shared/ostler-api'
 import type { Contact, DeletedContact, TaskContact } from '../../src/shared/contacts'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
@@ -40,7 +40,7 @@ describe('contacts over the automation API (N6.5)', () => {
   let changes: number
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-contacts-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-contacts-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

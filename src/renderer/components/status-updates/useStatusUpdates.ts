@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { StatusUpdate } from '@shared/nexus-api'
+import type { StatusUpdate } from '@shared/ostler-api'
 
 /**
  * A project's status updates (N5.5), newest first, in one call. Reloads when
@@ -15,7 +15,7 @@ export function useStatusUpdates(projectId: string): {
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    const result = await window.nexusAPI.listStatusUpdates(projectId)
+    const result = await window.ostlerAPI.listStatusUpdates(projectId)
     if (result.ok) {
       setUpdates(result.value)
       setError(null)
@@ -25,7 +25,7 @@ export function useStatusUpdates(projectId: string): {
   useEffect(() => {
     setUpdates(null)
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
   }, [reload])
@@ -39,11 +39,11 @@ export function useLatestStatusUpdates(): Record<string, StatusUpdate> {
   useEffect(() => {
     let active = true
     const load = async () => {
-      const result = await window.nexusAPI.latestStatusUpdates()
+      const result = await window.ostlerAPI.latestStatusUpdates()
       if (active && result.ok) setLatest(result.value)
     }
     void load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void load()
     })
     return () => {

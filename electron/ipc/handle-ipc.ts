@@ -1,5 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import type { Result, WatchedProject } from '@shared/nexus-api'
+import type { Result, WatchedProject } from '@shared/ostler-api'
 import { appLog } from '../app/logging'
 import { countIpcCall } from '../app/ipc-call-counter'
 import { isRefusal, refusalLogLine } from '@shared/refusal'
@@ -11,7 +11,7 @@ type IpcHandler<TArgs extends unknown[], TValue> = (
 ) => TValue | Promise<TValue>
 
 /**
- * Registers an IPC handler that always returns the Nexus Result contract.
+ * Registers an IPC handler that always returns the Ostler Result contract.
  * Domain handlers can throw normally; raw exceptions never cross the bridge.
  * The user sees the error's message alone (no "Error: " prefix). A refusal
  * (`@shared/refusal`) is an expected "no" and goes to main.log as one INFO

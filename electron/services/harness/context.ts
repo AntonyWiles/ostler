@@ -7,7 +7,7 @@ import type {
   HarnessReport,
   WatchedProject,
   WorkspaceSetupRecord
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { EventDatabase } from '../event-database'
 import type { AgentEventInput } from '../agent-events'
 import { harnessStateEvents } from './state-events'

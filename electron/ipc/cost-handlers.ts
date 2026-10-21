@@ -1,7 +1,7 @@
 import { dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import type { CostQuery } from '@shared/money'
 import { t } from '@shared/i18n'
 import { buildCostsCsv } from '../services/export-service'
@@ -12,7 +12,7 @@ import { handleIpc } from './handle-ipc'
 /**
  * Budgets and costs (N6.3a), the shopping list (N6.3b) and baselines (N7.4): the desktop app reads and writes through the one
  * service the automation API uses (`planningService.costs`), which checks
- * every id; the project must be one Nexus knows.
+ * every id; the project must be one Ostler knows.
  */
 export function registerCostHandlers({
   planningService,

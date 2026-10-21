@@ -7,7 +7,7 @@ import {
   type HarnessTask,
   type PlanningWorkItem,
   type WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import { isAiHalted, setAiHalted } from '../services/ai-halt'
 import { activeAiRequestCount } from '../services/ai-provider'

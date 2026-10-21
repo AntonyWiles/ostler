@@ -1,4 +1,4 @@
-import type { AssignedTask } from '../nexus-api'
+import type { AssignedTask } from '../ostler-api'
 import { compareIsoDates } from '../dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
 import { t } from '../i18n'

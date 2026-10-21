@@ -1,4 +1,4 @@
-import type { HarnessPlan, HarnessSession, HarnessTask, WatchedProject } from '@shared/nexus-api'
+import type { HarnessPlan, HarnessSession, HarnessTask, WatchedProject } from '@shared/ostler-api'
 import {
   MAX_PLAN_CHANGES_NOTE_LENGTH,
   MAX_PLAN_FILES,

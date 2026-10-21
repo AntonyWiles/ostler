@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import * as fs from 'fs'
 import * as path from 'path'
-import type { BackupEntry, BackupManifest, BackupReason, BackupSettings } from '@shared/nexus-api'
+import type { BackupEntry, BackupManifest, BackupReason, BackupSettings } from '@shared/ostler-api'
 import { AI_STORAGE_DIRECTORIES } from './ai-storage-service'
 import { LATEST_SCHEMA_VERSION, backupTimestamp, readSchemaVersion } from './database/migrations'
 import {
@@ -22,19 +22,19 @@ import {
   syncedService,
   type SecondPlaceCopy
 } from './backup-second-place'
-import type { BackupCopyStatus, InboxItem } from '@shared/nexus-api'
+import type { BackupCopyStatus, InboxItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /**
- * Backups of the Nexus data folder, and restoring one.
+ * Backups of the Ostler data folder, and restoring one.
  *
- * A backup is `<dataDir>/backups/<timestamp>-<reason>/` holding `nexus.db`
+ * A backup is `<dataDir>/backups/<timestamp>-<reason>/` holding `ostler.db`
  * (written with SQLite's online backup, so it is consistent while the app
  * runs), `config.json`, `library/`, the AI storage folders and a
  * `manifest.json`. `harness/` is never included: agent workspaces and the
  * control repository can be very large, and they are rebuilt from Git.
  *
- * Restoring while `nexus.db` is open would corrupt it, so `scheduleRestore`
+ * Restoring while `ostler.db` is open would corrupt it, so `scheduleRestore`
  * only records the request and relaunches; `applyPendingRestore` does the
  * work at the next start-up, before the config or the database is opened.
  */
@@ -46,7 +46,7 @@ export const RESTORE_PENDING_FILE = 'restore-pending.json'
 /** How often the running app checks whether a scheduled backup is due. */
 export const BACKUP_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
-const DATABASE_FILE = 'nexus.db'
+const DATABASE_FILE = 'ostler.db'
 const CONFIG_FILE = 'config.json'
 const LIBRARY_FOLDER = 'library'
 const AI_FOLDER = 'ai'
@@ -160,7 +160,7 @@ export async function writeBackup(
     }
 
     const manifest: BackupManifest = {
-      format: 'nexus-backup',
+      format: 'ostler-backup',
       formatVersion: 1,
       appVersion,
       schemaVersion,
@@ -277,7 +277,7 @@ export class RestoreFailedError extends Error {
 /**
  * Runs at start-up, before the config or the database is opened. If a restore
  * was scheduled, saves the current state as a `pre-restore` backup, removes
- * `nexus.db` with its WAL and SHM files, and copies the backup into place.
+ * `ostler.db` with its WAL and SHM files, and copies the backup into place.
  * Migrations then bring an older backup up to date. If anything fails, the
  * pre-restore backup is put back and a `RestoreFailedError` is thrown for the
  * caller to show. The pending request is removed either way, so a failing

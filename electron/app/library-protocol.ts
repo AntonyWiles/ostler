@@ -1,14 +1,14 @@
 import { protocol } from 'electron'
 import * as fs from 'fs'
-import type { WatchedProject } from '@shared/nexus-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import type { LibraryService } from '../services/library-service'
 
 // Library images reach the sandboxed renderer through this scheme. It must be
 // registered before the app is ready; the handler is installed in whenReady.
 // Not `standard`: standard schemes lowercase the host, which holds a project id.
-const LIBRARY_SCHEME = 'nexus-library'
+const LIBRARY_SCHEME = 'ostler-library'
 // The pictures in agents' reports (N9.1), served the same way and read-only.
-export const REPORT_PICTURE_SCHEME = 'nexus-report-picture'
+export const REPORT_PICTURE_SCHEME = 'ostler-report-picture'
 export function registerLibraryScheme(): void {
   // One call registers every privileged scheme: a second call would replace the first.
   protocol.registerSchemesAsPrivileged([
@@ -21,7 +21,7 @@ export function registerLibraryScheme(): void {
 }
 
 /**
- * `nexus-report-picture://<projectId>/<sessionId>/<name>`: one picture from a
+ * `ostler-report-picture://<projectId>/<sessionId>/<name>`: one picture from a
  * session's report. Ids and a stored name only; HarnessService checks the
  * session belongs to the project and the name is one it wrote.
  */
@@ -71,7 +71,7 @@ export function installLibraryProtocol(
 }
 
 /**
- * `nexus-library://<projectId>/<itemId>/(file|thumb)`. The URL carries ids
+ * `ostler-library://<projectId>/<itemId>/(file|thumb)`. The URL carries ids
  * only; the project must be registered, and LibraryService resolves the file.
  * Anything else is a 404.
  */

@@ -5,7 +5,7 @@ import { t } from '@shared/i18n'
 import './AiTaskReview.css'
 
 /**
- * The one way to review tasks Nexus AI drafted before they are added (R1.3):
+ * The one way to review tasks Ostler AI drafted before they are added (R1.3):
  * a tick box per suggestion, ticked by default, its title and details edited
  * in place, and a primary button that says how many will be added. Unticking
  * is how a suggestion is turned down. Nothing here adds anything: the dialog

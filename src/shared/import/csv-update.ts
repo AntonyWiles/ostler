@@ -17,7 +17,7 @@ import type {
   PlanningFieldValue,
   PlanningWorkItem,
   UpdatePlanningWorkItemInput
-} from '../nexus-api'
+} from '../ostler-api'
 import {
   allTaskCsvColumns,
   csvCellText,

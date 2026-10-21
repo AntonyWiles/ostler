@@ -1,4 +1,4 @@
-import type { ProjectAutoDispatchConfig, WatchedProject } from '@shared/nexus-api'
+import type { ProjectAutoDispatchConfig, WatchedProject } from '@shared/ostler-api'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import { archiveWorkItem } from './planning-deletion'

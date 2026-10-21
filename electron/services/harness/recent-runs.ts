@@ -1,4 +1,4 @@
-import type { AgentRunOutcome, HarnessSession, RecentAgentRun } from '@shared/nexus-api'
+import type { AgentRunOutcome, HarnessSession, RecentAgentRun } from '@shared/ostler-api'
 
 /** The outcome a finished session's status note records (see git-worktree.ts). */
 function outcomeOf(statusNote: string): AgentRunOutcome {

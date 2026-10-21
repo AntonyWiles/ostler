@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { OutsideCalendar } from '@shared/nexus-api'
+import type { OutsideCalendar } from '@shared/ostler-api'
 import { CalendarsGroup } from '@renderer/views/settings/sections/CalendarsGroup'
 import { CalendarsProvider } from '@renderer/context/CalendarsContext'
 import { SettingsProvider } from '@renderer/views/settings/settings-form'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 function calendar(overrides: Partial<OutsideCalendar> & { id: string }): OutsideCalendar {
   return {
@@ -61,7 +61,7 @@ function setup(initial: OutsideCalendar[] = []) {
       return ok(removed.get(id)!)
     })
   }
-  installNexusApi(api as never)
+  installOstlerApi(api as never)
   render(
     <ToastProvider>
       <SettingsProvider

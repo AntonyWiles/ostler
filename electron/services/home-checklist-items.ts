@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { HomeChecklistItem, WatchedProject } from '@shared/nexus-api'
+import type { HomeChecklistItem, WatchedProject } from '@shared/ostler-api'
 import { availableNowSql } from './home-task-row'
 
 interface ItemRow {

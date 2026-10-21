@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { projectFolder } from '@shared/project-folder'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { useFeatures } from '../navigation/features'
 import { useAnnounce } from '../ui'
 import { agentRunAnnouncements, type RunSnapshot, type RunSnapshots } from './agent-announcements'
@@ -21,7 +21,7 @@ const AgentActivityContext = createContext<AgentActivity>(NONE)
  * starting, stopping or getting blocked is said aloud (P9.2).
  */
 export function AgentActivityProvider({ children }: { children: ReactNode }) {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const { agents } = useFeatures()
   const [activity, setActivity] = useState<AgentActivity>(NONE)
   const announce = useAnnounce()
@@ -41,7 +41,7 @@ export function AgentActivityProvider({ children }: { children: ReactNode }) {
       const runs = new Map<string, RunSnapshot>()
       const counts = await Promise.all(
         withFolder.map(async (project) => {
-          const result = await window.nexusAPI.getHarnessState(project.id)
+          const result = await window.ostlerAPI.getHarnessState(project.id)
           const sessions = result.ok ? result.value.activeSessions : []
           for (const session of sessions) {
             runs.set(session.id, {
@@ -65,7 +65,7 @@ export function AgentActivityProvider({ children }: { children: ReactNode }) {
       })
     }
     void load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field !== 'harness') return
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => void load(), 500)

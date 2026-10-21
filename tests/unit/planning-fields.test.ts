@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
-import { MAX_FIELD_OPTIONS, MAX_PROJECT_FIELDS } from '../../src/shared/nexus-api'
+import { MAX_FIELD_OPTIONS, MAX_PROJECT_FIELDS } from '../../src/shared/ostler-api'
 import {
   compareFieldValues,
   fieldValueText,
@@ -21,7 +21,7 @@ describe('PlanningService custom fields', () => {
   const projectIds = ['p1', 'p2']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-fields-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-fields-'))
     service = new PlanningService(await createMigratedDatabase(tempDir), () => projectIds)
   })
 

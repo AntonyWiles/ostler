@@ -1,4 +1,6 @@
 import * as fs from 'fs'
+import { BRAND } from '@shared/brand'
+import { LEGACY_NAMES } from '@shared/legacy-names'
 import { normalizeAgentLimits, normalizeModelPrices } from '@shared/agent-run-history'
 import { parseTryCommand } from '@shared/try-it'
 import { normalizePopOutSettings } from '@shared/pop-out'
@@ -14,8 +16,8 @@ import * as path from 'path'
 import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
 import {
-  NexusConfig,
-  NexusConfigUpdate,
+  OstlerConfig,
+  OstlerConfigUpdate,
   WatchedProject,
   ProjectAutoDispatchConfig,
   DEFAULT_CONFIG,
@@ -40,7 +42,7 @@ import {
   type ThemeSetting,
   type DensitySetting,
   type AccentSetting
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   encryptApiKey,
   isEncryptedSecret,
@@ -166,7 +168,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       const stored = THEME_SETTINGS.includes(ui.theme as ThemeSetting) ? ui.theme : 'dark'
       ui.theme = newInstall ? 'system' : stored
       if (!DENSITY_SETTINGS.includes(ui.density as DensitySetting)) ui.density = 'comfortable'
-      if (!ACCENT_SETTINGS.includes(ui.accent as AccentSetting)) ui.accent = 'nexus'
+      if (!ACCENT_SETTINGS.includes(ui.accent as AccentSetting)) ui.accent = 'ostler'
       config.ui = ui
     }
   },
@@ -189,7 +191,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     }
   },
   {
-    // Settings › General › "When Nexus starts" (P3.3). Everyone opened on Home
+    // Settings › General › "When Ostler starts" (P3.3). Everyone opened on Home
     // before, so every config starts there.
     version: 5,
     name: 'start-page',
@@ -239,7 +241,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     }
   },
   {
-    // "Nexus AI can read this project" and its planning profile (P7.1): every
+    // "Ostler AI can read this project" and its planning profile (P7.1): every
     // project stays readable, as it was, and its profile follows the project.
     version: 8,
     name: 'project-ai',
@@ -257,7 +259,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
   {
     // Agent experience (P7.2): project conventions for coding agents (D25),
     // every project starting with none, and the built-in agent's settings.
-    // The agent keeps using Nexus AI's model, and a project that never chose
+    // The agent keeps using Ostler AI's model, and a project that never chose
     // its own auto-run still starts nothing by itself, as before.
     version: 9,
     name: 'agent-experience',
@@ -301,7 +303,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     }
   },
   {
-    // Windows integration (P8.2): every install starts with Nexus's own title
+    // Windows integration (P8.2): every install starts with Ostler's own title
     // bar, and with background mode, start at sign-in and the system-wide
     // Quick add key off, so closing the window still quits, as before.
     version: 11,
@@ -346,7 +348,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
   },
   {
     // The interface language (P11.1): everyone starts on "Match Windows",
-    // which is English until Nexus has the Windows language.
+    // which is English until Ostler has the Windows language.
     version: 14,
     name: 'language',
     up: (config) => {
@@ -438,7 +440,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
     }
   },
   {
-    // Nexus AI reads the project folder (simplify pass §4): every enabled
+    // Ostler AI reads the project folder (simplify pass §4): every enabled
     // project is readable, so the per-project switch goes, and the files it
     // reads fit in a 100,000-token context unless the person changes it.
     version: 20,
@@ -734,6 +736,33 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       ui.tips = normalizeTipsSettings(ui.tips)
       config.ui = ui
     }
+  },
+  {
+    // Nexus Dashboard was renamed Ostler: secrets sealed under the old prefix
+    // are relabelled (the encrypted part is the same), Nexus AI's actor token
+    // becomes Ostler AI's, and the sample project takes its new name.
+    version: 42,
+    name: 'ostler-names',
+    up: (config) => {
+      const rename = (value: unknown): unknown => {
+        if (typeof value === 'string') {
+          if (value.startsWith(LEGACY_NAMES.secretPrefix))
+            return `ostler-secure:v1:${value.slice(LEGACY_NAMES.secretPrefix.length)}`
+          return value === 'nexus-ai' ? 'ostler-ai' : value
+        }
+        if (Array.isArray(value)) return value.map(rename)
+        if (isRecord(value)) {
+          for (const key of Object.keys(value)) value[key] = rename(value[key])
+        }
+        return value
+      }
+      rename(config)
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project) && project.name === 'Welcome to Nexus')
+          project.name = BRAND.sampleProjectName
+      }
+    }
   }
 ]
 
@@ -752,7 +781,7 @@ function applyConfigMigrations(
 }
 
 /** The built-in agent's settings within their bounds (P7.2). */
-function normalizeAgentSettings(harness: NexusConfig['harness']): NexusConfig['harness'] {
+function normalizeAgentSettings(harness: OstlerConfig['harness']): OstlerConfig['harness'] {
   const concurrency = Math.floor(Number(harness.maxConcurrentAgents))
   return {
     ...harness,
@@ -766,18 +795,18 @@ function normalizeAgentSettings(harness: NexusConfig['harness']): NexusConfig['h
 }
 
 /** A new install's config: the defaults, after every migration. */
-function freshConfig(): NexusConfig {
+function freshConfig(): OstlerConfig {
   const raw: Record<string, unknown> = {}
   applyConfigMigrations(raw, 0, true)
-  return deepMerge<NexusConfig>(DEFAULT_CONFIG, raw)
+  return deepMerge<OstlerConfig>(DEFAULT_CONFIG, raw)
 }
 
 /**
- * A JSON-based configuration store for Nexus Dashboard.
+ * A JSON-based configuration store for Ostler.
  */
 export class ConfigStore {
   private configPath: string
-  private config: NexusConfig
+  private config: OstlerConfig
 
   /**
    * Initializes the ConfigStore.
@@ -790,18 +819,18 @@ export class ConfigStore {
 
   /**
    * Loads the configuration from disk, applying defaults and decrypting API keys.
-   * @returns The loaded NexusConfig.
+   * @returns The loaded OstlerConfig.
    */
-  private load(): NexusConfig {
+  private load(): OstlerConfig {
     if (!fs.existsSync(this.configPath)) {
       this.config = freshConfig()
       this.save()
       return this.config
     }
 
-    let parsed: Partial<NexusConfig>
+    let parsed: Partial<OstlerConfig>
     try {
-      parsed = JSON.parse(fs.readFileSync(this.configPath, 'utf-8')) as Partial<NexusConfig>
+      parsed = JSON.parse(fs.readFileSync(this.configPath, 'utf-8')) as Partial<OstlerConfig>
     } catch (error) {
       // The config holds every watched project. Never let an unreadable file
       // turn into a silent reset that the next save writes over the top of --
@@ -855,7 +884,7 @@ export class ConfigStore {
       }
 
       // Merge with defaults to ensure all fields exist
-      const merged = deepMerge<NexusConfig>(DEFAULT_CONFIG, parsed)
+      const merged = deepMerge<OstlerConfig>(DEFAULT_CONFIG, parsed)
       // Configs saved before the vision setting, or holding an unknown value,
       // fall back to 'auto'.
       if (!AI_VISION_SETTINGS.includes(merged.ai.vision)) merged.ai.vision = 'auto'
@@ -929,7 +958,7 @@ export class ConfigStore {
   }
 
   /**
-   * Moves a config file Nexus could not read to a timestamped sibling before
+   * Moves a config file Ostler could not read to a timestamped sibling before
    * defaults are written over it, and reports where it went. Losing the
    * watched-project list to a transient read error is not recoverable
    * otherwise; the copy is.
@@ -955,9 +984,9 @@ export class ConfigStore {
   /**
    * Saves the configuration to disk atomically, encrypting the API key.
    */
-  private save(config: NexusConfig = this.config): void {
+  private save(config: OstlerConfig = this.config): void {
     try {
-      const configToSave = deepMerge<NexusConfig>({}, config)
+      const configToSave = deepMerge<OstlerConfig>({}, config)
 
       // Encrypt every secret before saving; when Windows cannot, it is kept as
       // it is (sealSecret) so it keeps working after a restart.
@@ -1025,19 +1054,19 @@ export class ConfigStore {
 
   /**
    * Retrieves the current configuration.
-   * @returns The current NexusConfig.
+   * @returns The current OstlerConfig.
    */
-  public get(): NexusConfig {
+  public get(): OstlerConfig {
     return this.config
   }
 
   /**
    * Updates the configuration with the given partial updates.
    * @param updates The updates to apply.
-   * @returns The newly updated NexusConfig.
+   * @returns The newly updated OstlerConfig.
    */
-  public update(updates: NexusConfigUpdate): NexusConfig {
-    const nextConfig = deepMerge<NexusConfig>(this.config, updates)
+  public update(updates: OstlerConfigUpdate): OstlerConfig {
+    const nextConfig = deepMerge<OstlerConfig>(this.config, updates)
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
     if (nextConfig.ai.effort !== '' && !isAIEffortLevel(nextConfig.ai.effort))
       nextConfig.ai.effort = ''
@@ -1076,7 +1105,7 @@ export class ConfigStore {
 
   /**
    * Registers a project. `folder` is an already validated, resolved folder
-   * (`validateProjectFolder`), or null for a project that lives only in Nexus.
+   * (`validateProjectFolder`), or null for a project that lives only in Ostler.
    * Creating projects goes through `ProjectScaffoldService.createProject`,
    * which owns the folder choices; this only records the result.
    */

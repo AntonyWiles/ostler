@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { Button, Checkbox, Dialog, useToast } from '../../ui'
 import { readCalendarFileOptions, writeCalendarFileOptions } from './share-options-memory'
@@ -29,7 +29,7 @@ export function ExportCalendarDialog({
   const save = async () => {
     writeCalendarFileOptions({ includeFinished, includeBlocks })
     setBusy(true)
-    const result = await window.nexusAPI.exportCalendarFile(project.id, {
+    const result = await window.ostlerAPI.exportCalendarFile(project.id, {
       includeFinished,
       includeBlocks
     })
@@ -66,7 +66,7 @@ export function ExportCalendarDialog({
         </>
       }
     >
-      <div className="nexus-export-project">
+      <div className="ostler-export-project">
         <p>{t('data:exportCalendarDialog.whatIsIncluded', { appName: BRAND.name })}</p>
         <Checkbox
           label={t('data:exportCalendarDialog.includeFinished')}
@@ -80,7 +80,7 @@ export function ExportCalendarDialog({
           checked={includeBlocks}
           onChange={(event) => setIncludeBlocks(event.target.checked)}
         />
-        <p className="nexus-export-project__note">{t('data:exportCalendarDialog.notLive')}</p>
+        <p className="ostler-export-project__note">{t('data:exportCalendarDialog.notLive')}</p>
         {error && (
           <p className="ui-field__error" role="alert">
             {error}

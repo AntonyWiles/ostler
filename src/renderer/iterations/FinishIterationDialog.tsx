@@ -4,7 +4,7 @@ import type {
   PlanningIteration,
   PlanningIterationCarryOver,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { nextIteration } from '@shared/planning/iterations'
 import { Button, Dialog, InlineAlert, Radio, RadioGroup } from '../ui'
 import { estimateAmount, iterationDates } from './iteration-words'

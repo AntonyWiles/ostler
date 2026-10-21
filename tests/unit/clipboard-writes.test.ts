@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Every copy goes through `copyText` in `electron/app/clipboard.ts`, the one
- * place that knows Nexus keeps its own clipboard off screen. Nothing else in
+ * place that knows Ostler keeps its own clipboard off screen. Nothing else in
  * main writes Electron's clipboard, and the renderer never touches
  * `navigator.clipboard`: it copies through the COPY_TEXT call.
  */

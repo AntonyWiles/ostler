@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'

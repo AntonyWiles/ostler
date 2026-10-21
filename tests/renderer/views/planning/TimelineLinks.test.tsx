@@ -2,11 +2,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
-  NexusAPI,
+  OstlerAPI,
   PlanningWorkItem,
   Result,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { TimelineView } from '@renderer/views/planning/timeline/TimelineView'
@@ -16,7 +16,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 import { withElementSize } from '../../fixtures/layout'
 
@@ -47,13 +47,13 @@ function renderView(
     return { ok: true as const, value: updated }
   })
   const saved = fakeSavedViews()
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...saved.api,
     getPlanningWorkItems: async () => ({ ok: true, value: current }),
     getPlanningMilestones: async () => ({ ok: true, value: [] }),
     updatePlanningWorkItem
-  } as Partial<NexusAPI>)
+  } as Partial<OstlerAPI>)
   render(
     <ToastProvider>
       <ConfirmProvider>

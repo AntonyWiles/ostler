@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { LibraryItem } from '@shared/nexus-api'
+import type { LibraryItem } from '@shared/ostler-api'
 import { KIND_LABEL } from '../views/project-detail/library/libraryUi'
 import { Badge, Button } from '../ui'
 import './LibraryAttachPicker.css'
@@ -55,7 +55,7 @@ export function LibraryAttachPicker({
   return (
     <div
       ref={rootRef}
-      className="nexus-library-attach-picker"
+      className="ostler-library-attach-picker"
       role="dialog"
       aria-label={label}
       onKeyDown={(event) => {
@@ -79,12 +79,12 @@ export function LibraryAttachPicker({
       />
       <ul>
         {offered.length === 0 && (
-          <li className="nexus-library-attach-empty">
+          <li className="ostler-library-attach-empty">
             {items.length === 0
               ? t('library:libraryAttachPicker.libraryEmpty')
               : includeHumanOnly
                 ? t('library:libraryAttachPicker.noLibraryItemsMatch')
-                : t('library:libraryAttachPicker.noItemsNexusAi')}
+                : t('library:libraryAttachPicker.noItemsOstlerAi')}
           </li>
         )}
         {offered.map((item) => {
@@ -93,20 +93,20 @@ export function LibraryAttachPicker({
             <li key={item.id}>
               <label>
                 <input type="checkbox" checked={checked} onChange={() => onToggle(item)} />
-                <span className="nexus-library-attach-kind">{KIND_LABEL[item.kind]}</span>
-                <span className="nexus-library-attach-title">{item.title}</span>
+                <span className="ostler-library-attach-kind">{KIND_LABEL[item.kind]}</span>
+                <span className="ostler-library-attach-title">{item.title}</span>
                 {item.aiAccess === 'human-only' && (
                   <Badge tone="warning">{t('library:libraryAttachPicker.notReadAi')}</Badge>
                 )}
                 {item.summary && (
-                  <span className="nexus-library-attach-summary">{item.summary}</span>
+                  <span className="ostler-library-attach-summary">{item.summary}</span>
                 )}
               </label>
             </li>
           )
         })}
       </ul>
-      <div className="nexus-library-attach-footer">
+      <div className="ostler-library-attach-footer">
         <Button size="sm" onClick={onClose}>
           {t('library:libraryAttachPicker.done')}
         </Button>

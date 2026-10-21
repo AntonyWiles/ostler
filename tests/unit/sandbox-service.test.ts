@@ -26,7 +26,7 @@ describe.skipIf(process.platform !== 'win32')('sandbox-service.ts (Windows only)
   let children: number[]
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-sandbox-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sandbox-'))
     children = []
   })
 

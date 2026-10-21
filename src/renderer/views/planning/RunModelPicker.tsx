@@ -6,7 +6,7 @@ import {
   type AgentRunChoice
 } from '@shared/agent-model'
 import { getModelOptions } from '@shared/model-options'
-import type { HarnessSession, HarnessTask } from '@shared/nexus-api'
+import type { HarnessSession, HarnessTask } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Select } from '../../ui'
 import { EffortField, effortLabel } from '../settings/EffortField'

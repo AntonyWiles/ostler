@@ -1,4 +1,4 @@
-import type { NexusConfig } from '@shared/nexus-api'
+import type { OstlerConfig } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 
 /**
@@ -12,7 +12,7 @@ export interface DiagnosticsFacts {
   /** e.g. "Windows 11 Pro (10.0.22631)". */
   os: string
   schemaVersion: number
-  config: NexusConfig
+  config: OstlerConfig
   /** The last lines of main.log, oldest first. */
   logLines: string[]
 }
@@ -62,7 +62,7 @@ export function countLogErrors(lines: string[]): number {
 }
 
 /** Every secret a config holds, for exact-match redaction. */
-export function configSecrets(config: NexusConfig): string[] {
+export function configSecrets(config: OstlerConfig): string[] {
   return [
     config.ai.apiKey,
     ...config.projects.map((project) => project.automationToken ?? '')

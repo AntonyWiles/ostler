@@ -10,7 +10,7 @@ import { OpenCodeRunnerService } from '../../electron/services/opencode-runner-s
 import { PlanningService } from '../../electron/services/planning-service'
 import { DispatcherService } from '../../electron/services/dispatcher-service'
 import { queueWorkItemForHarness } from '../../electron/services/task-intake'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 function fakeFetch(): typeof fetch {
@@ -45,7 +45,7 @@ describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-dispatcher-test-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-dispatcher-test-'))
     projectDir = path.join(tempDir, 'project')
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'app.ts'), 'console.log("hello")\n')
@@ -108,7 +108,7 @@ describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
   })
 
   /**
-   * One dispatch pass once the queued tasks' copies are ready: Nexus makes a
+   * One dispatch pass once the queued tasks' copies are ready: Ostler makes a
    * copy when a task is queued (simplify pass §2.2), and only a ready copy is
    * started.
    */

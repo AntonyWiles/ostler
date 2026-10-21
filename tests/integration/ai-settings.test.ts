@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProjectAiSettings, Result, WatchedProject } from '../../src/shared/nexus-api'
-import { IPC_CHANNELS } from '../../src/shared/nexus-api'
+import type { ProjectAiSettings, Result, WatchedProject } from '../../src/shared/ostler-api'
+import { IPC_CHANNELS } from '../../src/shared/ostler-api'
 import { startOnFreePort } from '../helpers/http-port'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
@@ -30,7 +30,7 @@ describe('project AI settings: IPC and /ai-settings', () => {
   let server: InstanceType<typeof AutomationHttpServer>
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-settings-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-settings-'))
     project = {
       id: 'ai-project',
       name: 'AI project',

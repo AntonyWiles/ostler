@@ -2,12 +2,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusConfig, Result, WatchedProject } from '../../src/shared/nexus-api'
+import type { OstlerConfig, Result, WatchedProject } from '../../src/shared/ostler-api'
 
 /**
- * Every Nexus AI request passes one gate, `requireAi` (P7.1). This test
+ * Every Ostler AI request passes one gate, `requireAi` (P7.1). This test
  * registers the real AI IPC handlers over the real AI services and calls every
- * channel that reaches a model while Nexus AI is not set up: each must refuse,
+ * channel that reaches a model while Ostler AI is not set up: each must refuse,
  * and no provider may be created. The channel lists are exhaustive: a new AI
  * channel fails the first test until it is listed here, so it cannot slip past
  * the gate.
@@ -34,7 +34,7 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
   }
 }))
 
-const { IPC_CHANNELS, DEFAULT_CONFIG } = await import('../../src/shared/nexus-api')
+const { IPC_CHANNELS, DEFAULT_CONFIG } = await import('../../src/shared/ostler-api')
 const { aiNotSetUp } = await import('../../electron/services/ai-access')
 const { registerAiHandlers } = await import('../../electron/ipc/ai-handlers')
 const { registerPlanningHandlers } = await import('../../electron/ipc/planning-handlers')
@@ -147,10 +147,10 @@ const project: WatchedProject = {
   aiProfile: 'auto'
 }
 
-function configured(): NexusConfig {
+function configured(): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.ai.provider = 'openai'
-  // No key: Nexus AI is not set up.
+  // No key: Ostler AI is not set up.
   config.ai.apiKey = ''
   config.ai.model = 'test-model'
   config.projects = [structuredClone(project)]
@@ -166,12 +166,12 @@ function stub(values: Record<string, unknown>): never {
 
 describe('the AI gate', () => {
   let dataDir: string
-  let config: NexusConfig
+  let config: OstlerConfig
 
   beforeEach(() => {
     handlers.clear()
     providerCreated.mockReset()
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-gate-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-gate-'))
     config = configured()
     const getConfig = () => config
     const getProject = (id: string) => {

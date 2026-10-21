@@ -138,7 +138,7 @@
   white-space: nowrap;
 }
 
-.task-card__meta .nexus-icon {
+.task-card__meta .ostler-icon {
   width: calc(var(--icon-size) - var(--space-050));
   height: calc(var(--icon-size) - var(--space-050));
 }

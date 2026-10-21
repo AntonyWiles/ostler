@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PlanningColumnSettings, PlanningWorkItem, RendererProject } from '@shared/nexus-api'
+import type { PlanningColumnSettings, PlanningWorkItem, RendererProject } from '@shared/ostler-api'
 import { usePlanningWorkspace, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { BoardView } from '@renderer/views/planning/BoardView'
 import { WorkItemDrawer } from '@renderer/views/planning/WorkItemDrawer'
@@ -15,12 +15,12 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { withElementSize } from '../../fixtures/layout'
 
-vi.mock('@renderer/context/NexusContext', async (actual) => ({
-  ...(await actual<typeof import('@renderer/context/NexusContext')>()),
-  useNexus: () => ({ projects: [], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', async (actual) => ({
+  ...(await actual<typeof import('@renderer/context/OstlerContext')>()),
+  useOstler: () => ({ projects: [], loading: false, refreshProjects: async () => {} })
 }))
 
 /** A project with its own column words and hidden In review (R2.4, D34). */
@@ -63,7 +63,7 @@ describe('a project’s columns in its views', () => {
   }
 
   async function renderLive(drawer = false) {
-    installNexusApi({
+    installOstlerApi({
       ...emptyPlanningReads(),
       getPlanningWorkItems: async () => ({ ok: true, value: ITEMS }),
       getPlanningActivity: async () => ({ ok: true, value: { entries: [], nextBefore: null } }),
@@ -136,7 +136,7 @@ describe('Project settings › Columns', () => {
     options: { agents?: boolean; path?: string | null } = {}
   ) {
     const call = vi.fn(async (_projectId: string, change: unknown) => update(change))
-    installNexusApi({
+    installOstlerApi({
       getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
       getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not needed' }),
       getProjectAISettings: async () => ({ ok: false, error: 'not needed' }),

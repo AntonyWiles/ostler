@@ -1,4 +1,4 @@
-import type { CalendarExportOptions, ShareReportOptions } from '@shared/nexus-api'
+import type { CalendarExportOptions, ShareReportOptions } from '@shared/ostler-api'
 import {
   normalizeShareReportOptions,
   type ResolvedShareReportOptions
@@ -10,8 +10,8 @@ import {
  * section. A convenience, not data: when storage is unavailable the defaults
  * apply (D37).
  */
-const REPORT_KEY = 'nexus.shareReportOptions'
-const CALENDAR_KEY = 'nexus.calendarFileOptions'
+const REPORT_KEY = 'ostler.shareReportOptions'
+const CALENDAR_KEY = 'ostler.calendarFileOptions'
 
 function read(key: string): unknown {
   try {

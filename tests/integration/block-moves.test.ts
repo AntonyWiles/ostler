@@ -6,7 +6,7 @@ import { AutomationHttpServer } from '../../electron/services/automation-http-se
 import { MyDayService } from '../../electron/services/my-day-service'
 import type { OutsideCalendarService } from '../../electron/services/outside-calendar-service'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { CalendarOccurrence, WatchedProject } from '../../src/shared/nexus-api'
+import type { CalendarOccurrence, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -61,7 +61,7 @@ describe('blocks that move routes (N3.4b)', () => {
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-block-moves-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-block-moves-http-'))
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
     server = new AutomationHttpServer(
       () => [project, other],

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import type { Cost, MoneySummary } from '../../src/shared/money'
 import type { ShoppingItem } from '../../src/shared/shopping'
 import { createMigratedDatabase } from '../helpers/database'
@@ -38,7 +38,7 @@ describe('the shopping list over the automation API (N6.3b)', () => {
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-shopping-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-shopping-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

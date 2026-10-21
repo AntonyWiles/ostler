@@ -1,4 +1,4 @@
-import type { PlanningPriority, PlanningWorkItemStatus } from './nexus-api'
+import type { PlanningPriority, PlanningWorkItemStatus } from './ostler-api'
 import { TASK_CONTACT_ROLES, isTaskContactRole } from './contacts'
 import { ITERATION_CURRENT } from './planning/iterations'
 import { findPerson } from './quick-add'
@@ -18,7 +18,7 @@ import {
 } from './task-filter'
 
 /**
- * Describe it (N8.1, N55): the person describes a filter in words, Nexus AI
+ * Describe it (N8.1, N55): the person describes a filter in words, Ostler AI
  * answers with a filter written in the grammar below, and this file turns the
  * answer into an ordinary `TaskFilter`. The grammar is generated from
  * `FIELD_SPECS`, so a new filter field reaches the model without a change
@@ -74,7 +74,7 @@ export type FilterVocabularyList = (typeof FILTER_VOCABULARY_LISTS)[number]
 export type FilterWordsNote =
   /** A name the project has no record of, in that field. */
   | { kind: 'unknownName'; field: TaskFilterField; name: string }
-  /** A condition the filter parser refused, or a field Nexus does not have. */
+  /** A condition the filter parser refused, or a field Ostler does not have. */
   | { kind: 'unusable'; field: string }
   /** The project has more names of a kind than were sent. */
   | { kind: 'cut'; list: FilterVocabularyList; sent: number }

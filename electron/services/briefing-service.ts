@@ -9,7 +9,7 @@ import {
   type BriefingProject,
   type BriefingTask,
   type WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { toIsoDate } from '@shared/dates'
 import type { AgentAttention } from './home-service'
 
@@ -82,8 +82,8 @@ function briefingActor(row: ActorRow): { actor: BriefingActorKind; name: string 
       return { actor: 'rule', name: row.rule_name }
     case 'automation':
       return { actor: 'automation', name: null }
-    case 'nexus-ai':
-      return { actor: 'nexus-ai', name: null }
+    case 'ostler-ai':
+      return { actor: 'ostler-ai', name: null }
     case 'system':
       return { actor: 'system', name: null }
     default:
@@ -128,7 +128,7 @@ function isEmpty(project: BriefingProject): boolean {
 
 /**
  * Since you were last here (N1.6, decision N14): what happened in a span,
- * per enabled project, from Nexus's own records. One query per source across
+ * per enabled project, from Ostler's own records. One query per source across
  * every project, never one per task; projects with nothing are left out.
  * Nothing here guesses: every count is a row in the database or the harness.
  */

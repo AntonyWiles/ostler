@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentEventType } from '@shared/nexus-api'
+import type { AgentEvent, AgentEventType } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 
 /** How many events each project keeps; an older cursor gets `resync`. */

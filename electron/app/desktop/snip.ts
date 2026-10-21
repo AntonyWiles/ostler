@@ -15,7 +15,7 @@ import { t } from '@shared/i18n'
 
 /**
  * Snip to task (N4.2a, N32). Only a person's press starts one: the Snip to
- * task key, the tray or the command palette. Nexus's own window goes first,
+ * task key, the tray or the command palette. Ostler's own window goes first,
  * then every display is captured at its full resolution and an overlay with
  * the frozen picture covers each one. A dragged rectangle is cropped from
  * its display's capture, the captures are let go, and quick add opens with
@@ -54,11 +54,11 @@ export interface SnipDependencies {
   /** Shows an overlay over each display; `onGone` runs if one closes by itself. */
   openOverlays(displays: SnipDisplay[], onGone: () => void): SnipOverlays
   /**
-   * Hides Nexus's window, resolving once it has gone, so it is not in the
+   * Hides Ostler's window, resolving once it has gone, so it is not in the
    * picture: true when it was showing.
    */
   hideMainWindow(): Promise<boolean>
-  /** Brings Nexus's window back, if it was hidden for the snip. */
+  /** Brings Ostler's window back, if it was hidden for the snip. */
   restoreMainWindow(): void
   /** Where the pointer is, in global DIP. */
   cursorPoint(): { x: number; y: number }
@@ -112,7 +112,7 @@ export class SnipController {
         () => this.cancel()
       )
     } catch (error) {
-      // Nexus's window comes back to say what went wrong.
+      // Ostler's window comes back to say what went wrong.
       this.end()
       if (!this.disposed) this.deps.restoreMainWindow()
       throw error

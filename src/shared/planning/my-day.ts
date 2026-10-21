@@ -1,4 +1,4 @@
-import type { HomeTask, MyDayTask, PlanMyDayCandidates } from '../nexus-api'
+import type { HomeTask, MyDayTask, PlanMyDayCandidates } from '../ostler-api'
 import { dailyCapacityHours } from './reschedule'
 
 /**

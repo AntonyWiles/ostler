@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { IPC_CHANNELS } from '../../src/shared/nexus-api/ipc-types'
+import { IPC_CHANNELS } from '../../src/shared/ostler-api/ipc-types'
 import { clipboardKey } from '../../src/shared/off-screen-clipboard'
-import { keepClipboardKeysInNexus } from '../../electron/preload-clipboard'
+import { keepClipboardKeysInOstler } from '../../electron/preload-clipboard'
 
 /**
  * Off screen the preload keeps the copy, cut and paste keys from Chromium
@@ -43,7 +43,7 @@ beforeAll(() => {
     commands.push([command, value])
     return true
   }
-  keepClipboardKeysInNexus(invoke)
+  keepClipboardKeysInOstler(invoke)
 })
 
 afterEach(() => {
@@ -71,7 +71,7 @@ function press(key: string, modifiers: Partial<KeyboardEventInit> = {}): boolean
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('off screen, the clipboard keys in a page', () => {
-  it("copy the selection to Nexus's own clipboard, never Chromium's", () => {
+  it("copy the selection to Ostler's own clipboard, never Chromium's", () => {
     field('Robin')
     expect(press('c', { ctrlKey: true })).toBe(true)
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.COPY_TEXT, 'Robin')
@@ -85,7 +85,7 @@ describe('off screen, the clipboard keys in a page', () => {
     expect(commands).toEqual([['delete', undefined]])
   })
 
-  it("paste Nexus's own clipboard, through a paste event the page may take", async () => {
+  it("paste Ostler's own clipboard, through a paste event the page may take", async () => {
     field('')
     expect(press('v', { ctrlKey: true })).toBe(true)
     await flush()

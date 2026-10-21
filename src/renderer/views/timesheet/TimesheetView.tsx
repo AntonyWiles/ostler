@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { TimeEntry, TimeEntryQuery } from '@shared/nexus-api'
+import type { TimeEntry, TimeEntryQuery } from '@shared/ostler-api'
 import { addDays, formatIsoDate, isIsoDate, parseIsoDate, toIsoDate } from '@shared/dates'
 import { formatTime } from '@shared/format'
 import { formatHours, formatTimerClock } from '@shared/time/duration'
@@ -11,7 +11,7 @@ import {
   weekDays,
   weekStart
 } from '@shared/time/timesheet'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import { taskPath } from '../../navigation/paths'
 import {
@@ -45,7 +45,7 @@ type BillableFilter = 'all' | 'billable' | 'not'
  */
 export function TimesheetView() {
   const navigate = useNavigate()
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const people = usePeople()
   const timer = useTimer()
   const [params, setParams] = useSearchParams()
@@ -71,7 +71,7 @@ export function TimesheetView() {
   }, [days[0], projectId, person])
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.listTimeEntries(query)
+    const result = await window.ostlerAPI.listTimeEntries(query)
     if (result.ok) {
       setEntries(
         billable === 'all'
@@ -84,7 +84,7 @@ export function TimesheetView() {
 
   useEffect(() => {
     void load()
-    return window.nexusAPI.onTimeChange(() => void load())
+    return window.ostlerAPI.onTimeChange(() => void load())
   }, [load])
 
   const goToWeek = (start: string) => setParams({ week: start }, { replace: true })
@@ -101,7 +101,7 @@ export function TimesheetView() {
       : formatHours(entry.durationSeconds)
 
   return (
-    <div className="nexus-timesheet">
+    <div className="ostler-timesheet">
       <PageHeader
         title={t('views:timesheet.title')}
         subtitle={t('views:timesheet.weekOf', {
@@ -136,8 +136,8 @@ export function TimesheetView() {
           </>
         }
       />
-      <div className="nexus-timesheet__content">
-        <div className="nexus-timesheet__filters">
+      <div className="ostler-timesheet__content">
+        <div className="ostler-timesheet__filters">
           <Select
             label={t('views:timesheet.project')}
             size="sm"
@@ -180,49 +180,49 @@ export function TimesheetView() {
           />
         )}
         {entries !== null && entries.length > 0 && (
-          <div className="nexus-timesheet__layout">
-            <div className="nexus-timesheet__days">
+          <div className="ostler-timesheet__layout">
+            <div className="ostler-timesheet__days">
               {days.map((day) => {
                 const dayEntries = byDay.get(day) ?? []
                 return (
                   <section
                     key={day}
-                    className="nexus-timesheet__day"
+                    className="ostler-timesheet__day"
                     aria-label={formatIsoDate(day)}
                   >
-                    <h2 className="nexus-timesheet__day-title">
+                    <h2 className="ostler-timesheet__day-title">
                       <span>
                         {formatIsoDate(day, { weekday: 'long', day: 'numeric', month: 'short' })}
                       </span>
-                      <span className="nexus-timesheet__day-total">
+                      <span className="ostler-timesheet__day-total">
                         {formatHours(totals.byDay[day] ?? 0)}
                       </span>
                     </h2>
                     {dayEntries.length === 0 ? (
-                      <p className="nexus-timesheet__none">{t('views:timesheet.noEntries')}</p>
+                      <p className="ostler-timesheet__none">{t('views:timesheet.noEntries')}</p>
                     ) : (
-                      <ul className="nexus-timesheet__entries">
+                      <ul className="ostler-timesheet__entries">
                         {dayEntries.map((entry) => (
                           <li key={entry.id}>
                             <button
                               type="button"
-                              className="nexus-timesheet__entry"
+                              className="ostler-timesheet__entry"
                               onClick={() => setEditing(entry)}
                               aria-label={t('views:timesheet.editEntry', {
                                 task: entry.workItemTitle,
                                 time: length(entry)
                               })}
                             >
-                              <span className="nexus-timesheet__when">
+                              <span className="ostler-timesheet__when">
                                 {formatTime(entry.startedAt)}
                               </span>
-                              <span className="nexus-timesheet__task">
+                              <span className="ostler-timesheet__task">
                                 {entry.workItemTitle}
-                                <span className="nexus-timesheet__project">
+                                <span className="ostler-timesheet__project">
                                   {projectName(entry.projectId)}
                                 </span>
                               </span>
-                              <span className="nexus-timesheet__note">
+                              <span className="ostler-timesheet__note">
                                 {[
                                   entry.note,
                                   entry.personId ? people.byId.get(entry.personId)?.name : ''
@@ -238,7 +238,7 @@ export function TimesheetView() {
                                   </span>
                                 )}
                               </span>
-                              <span className="nexus-timesheet__length">
+                              <span className="ostler-timesheet__length">
                                 {entry.durationSeconds === null
                                   ? t('tasks:time.runningFor', { time: length(entry) })
                                   : length(entry)}
@@ -252,20 +252,20 @@ export function TimesheetView() {
                 )
               })}
             </div>
-            <aside className="nexus-timesheet__totals" aria-label={t('views:timesheet.totals')}>
-              <h2 className="nexus-timesheet__totals-title">{t('views:timesheet.byProject')}</h2>
-              <ul className="nexus-timesheet__total-list">
+            <aside className="ostler-timesheet__totals" aria-label={t('views:timesheet.totals')}>
+              <h2 className="ostler-timesheet__totals-title">{t('views:timesheet.byProject')}</h2>
+              <ul className="ostler-timesheet__total-list">
                 {Object.entries(totals.byProject)
                   .sort((a, b) => b[1] - a[1])
                   .map(([id, seconds]) => (
                     <li key={id}>
                       <span>{projectName(id)}</span>
-                      <span className="nexus-timesheet__length">{formatHours(seconds)}</span>
+                      <span className="ostler-timesheet__length">{formatHours(seconds)}</span>
                     </li>
                   ))}
               </ul>
-              <h2 className="nexus-timesheet__totals-title">{t('views:timesheet.byTask')}</h2>
-              <ul className="nexus-timesheet__total-list">
+              <h2 className="ostler-timesheet__totals-title">{t('views:timesheet.byTask')}</h2>
+              <ul className="ostler-timesheet__total-list">
                 {Object.entries(totals.byTask)
                   .sort((a, b) => b[1] - a[1])
                   .map(([id, seconds]) => {
@@ -274,12 +274,12 @@ export function TimesheetView() {
                       <li key={id}>
                         <button
                           type="button"
-                          className="nexus-timesheet__link"
+                          className="ostler-timesheet__link"
                           onClick={() => navigate(taskPath(entry.projectId, id))}
                         >
                           {entry.workItemTitle}
                         </button>
-                        <span className="nexus-timesheet__length">{formatHours(seconds)}</span>
+                        <span className="ostler-timesheet__length">{formatHours(seconds)}</span>
                       </li>
                     )
                   })}
@@ -339,7 +339,7 @@ function ExportTimeDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.exportTimeCsv({ ...base, ...dayRange(from, to) })
+    const result = await window.ostlerAPI.exportTimeCsv({ ...base, ...dayRange(from, to) })
     setBusy(false)
     if (!result.ok) {
       setError(result.error)

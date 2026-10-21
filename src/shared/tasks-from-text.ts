@@ -4,7 +4,7 @@ import { findPerson, type QuickAddPerson } from './quick-add'
 
 /**
  * Tasks from text or a photo (N4.1a): the person pastes, dictates or
- * photographs a list, Nexus AI suggests tasks, and the person reviews them in
+ * photographs a list, Ostler AI suggests tasks, and the person reviews them in
  * `AiTaskReview` before any is added. This file holds the limits and the one
  * reader of the model's answer, shared by main and the renderer. The answer is
  * data: every field is checked here, and anything that fails is dropped or

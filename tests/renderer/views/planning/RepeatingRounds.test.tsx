@@ -5,9 +5,9 @@ import { GoalsMilestonesPanel } from '@renderer/views/planning/GoalsMilestonesPa
 import { RepeatRoundDialog } from '@renderer/views/planning/rounds/RepeatRoundDialog'
 import { OverviewInsights } from '@renderer/views/planning/insights/OverviewInsights'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { NexusAPI, PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
 import type { RecurrenceRule } from '@shared/recurrence'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
 const MONTHLY: RecurrenceRule = { every: 'month', interval: 1, monthDay: 1 }
@@ -58,7 +58,7 @@ const latest = milestone({
 async function workspace(
   milestones: PlanningMilestone[],
   items: PlanningWorkItem[],
-  api: Partial<NexusAPI> = {},
+  api: Partial<OstlerAPI> = {},
   overrides: Partial<PlanningWorkspace> = {}
 ): Promise<PlanningWorkspace> {
   const base = await renderPlanningWorkspace({
@@ -161,7 +161,7 @@ describe('The Repeat this round dialog (N5.7a)', () => {
       }
     }))
     const setMilestoneRepeat = vi.fn(async () => ({ ok: true as const, value: latest }))
-    installNexusApi({ previewMilestoneRound, setMilestoneRepeat })
+    installOstlerApi({ previewMilestoneRound, setMilestoneRepeat })
     const onSaved = vi.fn()
     const onClose = vi.fn()
     const ms = milestone({ status: 'planned' })
@@ -185,7 +185,7 @@ describe('The Repeat this round dialog (N5.7a)', () => {
 
   it('follows the rule for the next start until a day is picked', async () => {
     const previewMilestoneRound = vi.fn(async () => ({ ok: false as const, error: 'nope' }))
-    installNexusApi({ previewMilestoneRound })
+    installOstlerApi({ previewMilestoneRound })
     render(
       <RepeatRoundDialog
         milestone={milestone({ status: 'planned' })}

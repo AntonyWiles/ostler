@@ -6,7 +6,7 @@ import type {
   PlanningWorkItemStatus,
   WatchedProject,
   WorkloadTasksQuery
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   effectiveFilter,
   matchesFilter,

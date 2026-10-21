@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 function makeFixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-codex-extractor-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-codex-extractor-'))
   temporaryDirectories.push(root)
   const input = path.join(root, 'rollout.jsonl')
   const lines = [
@@ -22,10 +22,10 @@ function makeFixture() {
       type: 'session_meta',
       payload: {
         session_id: 'session-123',
-        cwd: 'C:\\work\\nexus-dashboard',
+        cwd: 'C:\\work\\ostler',
         git: {
           branch: 'main',
-          repository_url: 'https://github.com/example/nexus-dashboard.git'
+          repository_url: 'https://github.com/example/ostler.git'
         }
       }
     },
@@ -37,7 +37,7 @@ function makeFixture() {
         content: [
           {
             type: 'input_text',
-            text: '<recommended_plugins>context</recommended_plugins>\n# AGENTS.md instructions for C:\\work\\nexus-dashboard\n<environment_context>injected context</environment_context>'
+            text: '<recommended_plugins>context</recommended_plugins>\n# AGENTS.md instructions for C:\\work\\ostler\n<environment_context>injected context</environment_context>'
           }
         ]
       }
@@ -71,7 +71,7 @@ function makeFixture() {
       payload: {
         type: 'custom_tool_call',
         name: 'exec',
-        input: 'Get-Content C:\\work\\nexus-dashboard\\src\\app.tsx'
+        input: 'Get-Content C:\\work\\ostler\\src\\app.tsx'
       }
     },
     {
@@ -81,7 +81,7 @@ function makeFixture() {
         output: [
           {
             type: 'input_text',
-            text: 'Changed C:\\work\\nexus-dashboard\\docs\\progress.md and C:\\Users\\jordan\\secret\\outside.txt'
+            text: 'Changed C:\\work\\ostler\\docs\\progress.md and C:\\Users\\jordan\\secret\\outside.txt'
           }
         ]
       }
@@ -94,7 +94,7 @@ function makeFixture() {
         content: [
           {
             type: 'output_text',
-            text: 'The inspection is complete at C:\\work\\nexus-dashboard\\src\\app.tsx. https://github.com/example/nexus-dashboard.git'
+            text: 'The inspection is complete at C:\\work\\ostler\\src\\app.tsx. https://github.com/example/ostler.git'
           }
         ]
       }
@@ -121,7 +121,7 @@ describe('extract-codex-session', () => {
       encoding: 'utf8'
     })
 
-    const output = path.join(outputDirectory, 'rollout.nexus.json')
+    const output = path.join(outputDirectory, 'rollout.ostler.json')
     const exportData = JSON.parse(fs.readFileSync(output, 'utf8')) as {
       format: string
       schemaVersion: number
@@ -134,13 +134,13 @@ describe('extract-codex-session', () => {
       extraction: { malformedLineCount: number }
     }
 
-    expect(exportData.format).toBe('nexus.agent-session')
+    expect(exportData.format).toBe('ostler.agent-session')
     expect(exportData.schemaVersion).toBe(1)
     expect(exportData.session).toMatchObject({
       id: 'session-123',
       project: {
-        name: 'nexus-dashboard',
-        directory: 'nexus-dashboard',
+        name: 'ostler',
+        directory: 'ostler',
         match: { status: 'unresolved' }
       }
     })
@@ -149,16 +149,16 @@ describe('extract-codex-session', () => {
       { role: 'reasoning', content: 'I will inspect the requested files.' },
       {
         role: 'assistant',
-        content: 'The inspection is complete at nexus-dashboard\\src\\app.tsx. '
+        content: 'The inspection is complete at ostler\\src\\app.tsx. '
       }
     ])
-    expect(exportData.references.projects).toContain('nexus-dashboard')
+    expect(exportData.references.projects).toContain('ostler')
     expect(exportData.references.files).toEqual(
       expect.arrayContaining([
         'src\\app.tsx',
         'docs\\progress.md',
-        'nexus-dashboard\\src\\app.tsx',
-        'nexus-dashboard\\docs\\progress.md',
+        'ostler\\src\\app.tsx',
+        'ostler\\docs\\progress.md',
         'outside.txt'
       ])
     )
@@ -174,7 +174,7 @@ describe('extract-codex-session', () => {
 
   it('can omit readable reasoning and refuses to overwrite the input', () => {
     const { input } = makeFixture()
-    const output = `${input}.nexus.json`
+    const output = `${input}.ostler.json`
 
     execFileSync(process.execPath, [scriptPath, input, '--output', output, '--no-reasoning'], {
       encoding: 'utf8'
@@ -195,7 +195,7 @@ describe('extract-codex-session', () => {
   it('fails loudly when the JSONL format cannot be parsed or has no conversation roles', () => {
     const { root, input } = makeFixture()
     fs.appendFileSync(input, '\n{not valid json}')
-    const output = path.join(root, 'should-not-exist.nexus.json')
+    const output = path.join(root, 'should-not-exist.ostler.json')
 
     let failure: { status?: number; stderr?: Buffer | string } | undefined
     try {
@@ -217,7 +217,7 @@ describe('extract-codex-session', () => {
       roleLessInput,
       JSON.stringify({
         type: 'session_meta',
-        payload: { session_id: 'role-less', cwd: 'C:\\work\\nexus-dashboard' }
+        payload: { session_id: 'role-less', cwd: 'C:\\work\\ostler' }
       })
     )
     let roleFailure: { status?: number; stderr?: Buffer | string } | undefined
@@ -234,18 +234,16 @@ describe('extract-codex-session', () => {
     expect(String(roleFailure?.stderr)).toContain('No assistant/agent message text')
   })
 
-  it('matches the raw session folder to exactly one Nexus project', () => {
+  it('matches the raw session folder to exactly one Ostler project', () => {
     const { root, input } = makeFixture()
-    const manifest = path.join(root, 'nexus-config.json')
+    const manifest = path.join(root, 'ostler-config.json')
     fs.writeFileSync(
       manifest,
       JSON.stringify({
-        projects: [
-          { id: 'project-nexus', name: 'Nexus Dashboard', path: 'C:\\work\\nexus-dashboard' }
-        ]
+        projects: [{ id: 'project-ostler', name: 'Ostler', path: 'C:\\work\\ostler' }]
       })
     )
-    const output = path.join(root, 'matched.nexus.json')
+    const output = path.join(root, 'matched.ostler.json')
 
     execFileSync(
       process.execPath,
@@ -258,14 +256,14 @@ describe('extract-codex-session', () => {
     }
     expect(exportData.session.project.match).toEqual({
       status: 'matched',
-      id: 'project-nexus',
-      name: 'Nexus Dashboard'
+      id: 'project-ostler',
+      name: 'Ostler'
     })
   })
 
-  it('fails loudly when a supplied Nexus project manifest does not match', () => {
+  it('fails loudly when a supplied Ostler project manifest does not match', () => {
     const { root, input } = makeFixture()
-    const manifest = path.join(root, 'nexus-config.json')
+    const manifest = path.join(root, 'ostler-config.json')
     fs.writeFileSync(
       manifest,
       JSON.stringify({
@@ -289,7 +287,7 @@ describe('extract-codex-session', () => {
   })
 
   it('extracts a generic Claude-style JSONL session without importing tool blocks', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-agent-extractor-'))
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-agent-extractor-'))
     temporaryDirectories.push(root)
     const inputDirectory = path.join(root, 'sessions', 'nested')
     fs.mkdirSync(inputDirectory, { recursive: true })
@@ -325,7 +323,7 @@ describe('extract-codex-session', () => {
       ].join('\n')
     )
     const outputDirectory = path.join(root, 'exports')
-    const output = path.join(outputDirectory, 'claude.nexus.json')
+    const output = path.join(outputDirectory, 'claude.ostler.json')
 
     execFileSync(process.execPath, [genericScriptPath, root, '--output-dir', outputDirectory], {
       encoding: 'utf8'

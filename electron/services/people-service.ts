@@ -6,7 +6,7 @@ import {
   type CreatePersonInput,
   type Person,
   type UpdatePersonInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { PeopleRepository } from './database/people-repository'
 import { t } from '@shared/i18n'

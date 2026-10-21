@@ -2,7 +2,7 @@ import { app, net, powerMonitor, type BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
 import { existsSync } from 'fs'
 import { userInfo } from 'os'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import { projectReviewBeforeMe } from '@shared/reviewer-runs'
 import type {
   AIDraftSource,
@@ -18,7 +18,7 @@ import type {
   TaskSplitJob,
   WatchedProject,
   WorkItemAttachment
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ConfigStore } from '../config-store'
 import { EventDatabase } from '../services/event-database'
 import { FileWatcherService } from '../services/file-watcher'
@@ -106,7 +106,7 @@ import { myWorkingDays, type PersonWorkingDays } from '@shared/planning/working-
 import { todayIsoDate } from '@shared/dates'
 import { countdownEntries, type CountdownEntry } from './desktop/countdowns'
 import { registerFindReplaceHandlers } from '../ipc/find-replace-handlers'
-import { registerAskNexusHandlers } from '../ipc/ask-nexus-handlers'
+import { registerAskOstlerHandlers } from '../ipc/ask-ostler-handlers'
 import { HomeService, plansWaiting, type AgentAttention } from '../services/home-service'
 import { ProgressService, trackedTime } from '../services/progress-service'
 import { registerProgressHandlers } from '../ipc/progress-handlers'
@@ -157,6 +157,7 @@ import { LibraryService } from '../services/library-service'
 import { LibraryTextPass } from '../services/library-text-pass'
 import { BackupService } from '../services/backup-service'
 import { projectFolder, requireProjectFolder } from '@shared/project-folder'
+import { moveLegacyRefs } from '../services/project-history'
 import { projectFolderRef } from '../services/project-files'
 import { folderVersionNow } from '../services/harness/task-copies'
 import { setAiActivityListener } from '../services/ai-provider'
@@ -172,7 +173,7 @@ import {
   askingWindow,
   broadcastToWindows,
   createOtherWindowsNotifier,
-  registerNexusWindow
+  registerOstlerWindow
 } from '../services/send-to-window'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { rewriteLiveListBody } from '../services/live-lists'
@@ -181,7 +182,7 @@ import { rewriteLiveListBody } from '../services/live-lists'
 
 let mainWindow: BrowserWindow | null = null
 
-// Change events reach every Nexus window, pop-outs too (N5.8a).
+// Change events reach every Ostler window, pop-outs too (N5.8a).
 const sendToRenderer = (channel: string, payload: unknown): void =>
   broadcastToWindows(channel, payload)
 
@@ -285,7 +286,7 @@ const deferredStartup = createDeferredStartup({
 })
 
 /**
- * Version watch (simplify pass §4): how often Nexus reads each folder's version
+ * Version watch (simplify pass §4): how often Ostler reads each folder's version
  * while agents are on. One small file read per project, so a switch shows on a
  * running task, and in Apply, within seconds.
  */
@@ -305,14 +306,14 @@ function checkFolderVersions(): void {
   }
 }
 
-/** How often Nexus notes that it is still running with a timer (R2.3, D33). */
+/** How often Ostler notes that it is still running with a timer (R2.3, D33). */
 const TIMER_HEARTBEAT_MS = 60_000
 let timerHeartbeat: ReturnType<typeof setInterval> | null = null
 
 function startServices(): void {
   const config = configStore.get()
 
-  // The last moment Nexus was seen running with a timer: "the time Nexus closed" next start.
+  // The last moment Ostler was seen running with a timer: "the time Ostler closed" next start.
   timerHeartbeat = setInterval(() => planningService.time.heartbeat(), TIMER_HEARTBEAT_MS)
   timerHeartbeat.unref?.()
   versionWatch = setInterval(checkFolderVersions, VERSION_WATCH_MS)
@@ -353,6 +354,17 @@ function startServices(): void {
   void deferredStartup.run('housekeeping', () => {
     runHousekeeping()
     housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS)
+  })
+  // Restore points and discarded work kept before the rename move from
+  // refs/nexus/ to refs/ostler/ (legacy-names.ts); nothing to do once moved.
+  void deferredStartup.run('legacy refs', async () => {
+    for (const project of configStore.get().projects) {
+      const folder = projectFolder(project)
+      if (!folder) continue
+      await moveLegacyRefs(folder).catch((error: unknown) =>
+        console.warn(`[legacy refs] Could not move the kept work in ${folder}:`, error)
+      )
+    }
   })
   // The start-up update check waits for the first screen too (P10.1).
   void deferredStartup.run('update check', () => updateService.start())
@@ -698,7 +710,7 @@ function notifyProjectsChanged(projectId: string): void {
  * The emergency stop, from the status bar or the tray: everything halts, and
  * the Agents views and the status bar hear about it.
  */
-function stopAllAi(): Promise<import('@shared/nexus-api').AIHaltState> {
+function stopAllAi(): Promise<import('@shared/ostler-api').AIHaltState> {
   return emergencyStopAi({
     stopRunners: (reason) => {
       // Setups have no runner yet, so the runners' own stop cannot reach them.
@@ -779,7 +791,7 @@ async function stopServices(): Promise<void> {
   if (homePushTimer) clearTimeout(homePushTimer)
   homePushTimer = null
   powerMonitor.removeListener('resume', onSystemResume)
-  // Closing Nexus ends a focus; its timer follows R2.3's question next start.
+  // Closing Ostler ends a focus; its timer follows R2.3's question next start.
   focusService?.dispose()
   reminderService?.stop()
   weeklyReviewReminder?.stop()
@@ -1052,7 +1064,7 @@ function registerHandlers(): void {
         .map((project) => project.id)
   })
   registerFindReplaceHandlers({ planningService, getProject })
-  registerAskNexusHandlers({
+  registerAskOstlerHandlers({
     getConfig: () => configStore.get(),
     planningService,
     libraryService,
@@ -1362,7 +1374,7 @@ function syncPendingWorkItemTaskText(item: PlanningWorkItem): void {
   )
 }
 
-/** Records the attachments an approved AI draft proposed, as `nexus-ai`. */
+/** Records the attachments an approved AI draft proposed, as `ostler-ai`. */
 function recordWorkItemAttachments(
   projectId: string,
   entries: { workItemId: string; itemIds: string[] | undefined }[]
@@ -1413,7 +1425,7 @@ export interface AppServices {
   configStore: ConfigStore
   libraryService: LibraryService
   getProject: (projectId: string) => WatchedProject
-  /** One picture from an agent's report (N9.1), for the `nexus-report-picture:` scheme. */
+  /** One picture from an agent's report (N9.1), for the `ostler-report-picture:` scheme. */
   readReportPicture: (
     project: WatchedProject,
     sessionId: string,
@@ -1449,7 +1461,7 @@ export interface AppServices {
 /** Constructs and wires every service over the prepared data folder. */
 export async function createAppServices(dir: string): Promise<AppServices> {
   dataDir = dir
-  const databasePath = join(dataDir, 'nexus.db')
+  const databasePath = join(dataDir, 'ostler.db')
   configStore = new ConfigStore(join(dataDir, 'config.json'))
   configStore.setProjectsChangedListener(notifyProjectsChanged)
   configStore.setConfigChangedListener(notifyConfigChanged)
@@ -1934,7 +1946,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     appVersion: app.getVersion(),
     getSettings: () => configStore.get().backups,
     // After the IPC reply has gone back. The new instance starts only once this
-    // one has exited, so nothing still holds nexus.db when the restore runs.
+    // one has exited, so nothing still holds ostler.db when the restore runs.
     relaunch: () => {
       setTimeout(() => {
         app.relaunch()
@@ -2256,7 +2268,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     registerHandlers,
     attachWindow: (window) => {
       mainWindow = window
-      registerNexusWindow(window)
+      registerOstlerWindow(window)
       if (!notificationService) {
         notificationService = new NotificationService(() => configStore.get(), window)
         notificationService.setFocusHold(() => focusService.holdsNotifications())

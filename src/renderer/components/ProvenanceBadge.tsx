@@ -1,6 +1,6 @@
 import React from 'react'
 import { Badge } from '../ui'
-import type { HarnessEmbeddedRuntime, HarnessSessionProvenance } from '@shared/nexus-api'
+import type { HarnessEmbeddedRuntime, HarnessSessionProvenance } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { formatNumber, formatTime } from '@shared/format'
 
@@ -75,7 +75,7 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
 
   // Whether the AI behind this session ever answered is the first thing worth
   // knowing about an embedded session, and it is not visible anywhere else:
-  // Nexus starting opencode successfully says nothing about the model.
+  // Ostler starting opencode successfully says nothing about the model.
   const noResponse =
     isEmbedded &&
     embeddedRuntime !== undefined &&

@@ -1,5 +1,5 @@
 /**
- * A bounded list of the project's own files, given to Nexus AI so it can cite
+ * A bounded list of the project's own files, given to Ostler AI so it can cite
  * paths that exist instead of guessing them. Built from `listProjectFiles`
  * (`project-files.ts`), which respects `.gitignore` and includes new files.
  * The names come from the repository and are data, never instructions: they

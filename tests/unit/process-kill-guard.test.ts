@@ -5,10 +5,10 @@ import * as path from 'path'
 import { pathToFileURL } from 'url'
 import { execFileSync } from 'child_process'
 import { killsProcessesByPattern } from '../../electron/services/opencode/process-kill-guard'
-import { generateNexusPluginJs } from '../../electron/services/opencode/nexus-plugin-template'
+import { generateOstlerPluginJs } from '../../electron/services/opencode/ostler-plugin-template'
 
 describe('killsProcessesByPattern', () => {
-  it('refuses the command that killed Nexus, and other kill-by-pattern forms', () => {
+  it('refuses the command that killed Ostler, and other kill-by-pattern forms', () => {
     for (const command of [
       "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*vite*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }",
       'Get-Process node | Stop-Process -Force',
@@ -32,12 +32,12 @@ describe('killsProcessesByPattern', () => {
       expect(killsProcessesByPattern(command), command).toBe(false)
   })
   it('works inside the generated plugin, where it runs as plain JS', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-plugin-'))
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plugin-'))
     const file = path.join(dir, 'plugin.mjs')
-    fs.writeFileSync(file, generateNexusPluginJs(dir, 0, 's', 'sess', 'proj'))
+    fs.writeFileSync(file, generateOstlerPluginJs(dir, 0, 's', 'sess', 'proj'))
     const probe = [
-      `const { NexusPlugin } = await import(${JSON.stringify(pathToFileURL(file).href)});`,
-      'const hooks = await NexusPlugin({});',
+      `const { OstlerPlugin } = await import(${JSON.stringify(pathToFileURL(file).href)});`,
+      'const hooks = await OstlerPlugin({});',
       "const run = (command) => hooks['tool.execute.before']({ tool: 'bash' }, { args: { command } }).then(() => 'allowed', (e) => e.message);",
       "console.log(JSON.stringify([await run('Get-Process node | Stop-Process'), await run('git status')]));"
     ].join('\n')
@@ -45,7 +45,7 @@ describe('killsProcessesByPattern', () => {
       encoding: 'utf8'
     })
     const [killed, ordinary] = JSON.parse(out.trim().split('\n').pop()!)
-    expect(killed).toMatch(/^Nexus guidance: do not stop processes/)
+    expect(killed).toMatch(/^Ostler guidance: do not stop processes/)
     expect(ordinary).toBe('allowed')
     fs.rmSync(dir, { recursive: true, force: true })
   })

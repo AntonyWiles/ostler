@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem, RendererProject } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem, RendererProject } from '@shared/ostler-api'
 import { TriageView } from '@renderer/views/planning/triage/TriageView'
 import { TriageSetting } from '@renderer/views/planning/triage/TriageSetting'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const ITEMS = () => [
   makeWorkItem('a', {
@@ -22,8 +22,8 @@ const ITEMS = () => [
 
 const loadPlanning = vi.fn(async () => undefined)
 
-function renderTriage(api: Partial<NexusAPI> = {}, items = ITEMS()) {
-  installNexusApi({
+function renderTriage(api: Partial<OstlerAPI> = {}, items = ITEMS()) {
+  installOstlerApi({
     getTriage: async () => ({ ok: true, value: { items, pictures: {} } }),
     ...api
   })
@@ -219,9 +219,9 @@ describe('To triage (N4.3a)', () => {
 describe('Triage new captures in Project settings (N4.3a)', () => {
   const project = { id: 'p1', name: 'Website', triageCaptures: true } as RendererProject
 
-  function renderSetting(api: Partial<NexusAPI>, waiting: PlanningWorkItem[]) {
+  function renderSetting(api: Partial<OstlerAPI>, waiting: PlanningWorkItem[]) {
     const onSaved = vi.fn()
-    installNexusApi({
+    installOstlerApi({
       getTriage: async () => ({ ok: true, value: { items: waiting, pictures: {} } }),
       ...api
     })

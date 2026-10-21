@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto'
+import { isOwnTaskBranch, taskBranchSlug } from '@shared/legacy-names'
 import type {
   AgentRunRecordOutcome,
   HarnessEmbeddedRuntime,
@@ -11,7 +12,7 @@ import type {
   SessionTranscriptEntry,
   WatchedProject,
   WorkspaceSetupRecord
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { HarnessContext } from './context'
 import {
   emptyState,
@@ -28,7 +29,7 @@ import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 
 /**
- * Starts an agent on a queued task (§2.3): Nexus claims the task and starts the
+ * Starts an agent on a queued task (§2.3): Ostler claims the task and starts the
  * session together, and the agent works in the task's copy. Embedded and
  * external agents start the same way and have the same rights. A copy still
  * getting ready is refused; a task with no copy yet gets one first.
@@ -42,7 +43,7 @@ export async function startSessionForTask(
 ): Promise<HarnessSession> {
   const task = requirePendingTask(ctx, project, taskId)
   let copy = task.copy
-  // No copy yet, one left half-made when Nexus quit, or one that failed: make it now.
+  // No copy yet, one left half-made when Ostler quit, or one that failed: make it now.
   const interrupted = copy?.state === 'preparing' && !ctx.preparingCopies.has(taskId)
   const retry = copy?.state === 'failed' && !copy.hasWork
   if (!copy || interrupted || retry) copy = await prepareTaskCopy(ctx, project, taskId, history)
@@ -124,13 +125,13 @@ export function workspaceSetupRecord(
   )
   const setup = session?.workspace?.setup ?? { status: 'skipped' }
   // Setup finishes while the copy is prepared, before a session starts: a
-  // session still reading "running" was interrupted (Nexus quit mid-setup).
+  // session still reading "running" was interrupted (Ostler quit mid-setup).
   return setup.status === 'running' ? { ...setup, status: 'cancelled' } : setup
 }
 
 /**
  * Authenticates a bearer token against a project: an active session's own
- * password, made when Nexus started it for one task (§2.3). There is no
+ * password, made when Ostler started it for one task (§2.3). There is no
  * project-wide password. Returns the session, so the caller can record that
  * it connected. A session's password stops working when it ends.
  */
@@ -479,7 +480,9 @@ export function failSession(
     if (!workspace || workspace.closed) return
     const task = state.tasks.find(
       (candidate) =>
-        released.includes(candidate.id) && workspace.branchName === `nexus/${taskSlug(candidate)}`
+        released.includes(candidate.id) &&
+        isOwnTaskBranch(workspace.branchName) &&
+        taskBranchSlug(workspace.branchName) === taskSlug(candidate)
     )
     if (!task) return
     const { taskMarks, closed, ...copy } = workspace
@@ -495,7 +498,7 @@ export function failSession(
 
 /**
  * Entries kept per transcript. The default bounds what an untrusted external
- * agent can push into the database over HTTP; Nexus's own recording of a
+ * agent can push into the database over HTTP; Ostler's own recording of a
  * session it runs raises it, because truncating there would keep only the
  * opening minutes of a long run.
  */

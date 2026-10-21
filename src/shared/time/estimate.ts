@@ -1,4 +1,4 @@
-import type { EstimateUnit } from '../nexus-api'
+import type { EstimateUnit } from '../ostler-api'
 import { formatHours } from './duration'
 import { t } from '../i18n'
 

@@ -1,4 +1,4 @@
-import type { MyDayTask } from '@shared/nexus-api'
+import type { MyDayTask } from '@shared/ostler-api'
 import { formatIsoDate, isoDaysBetween } from '@shared/dates'
 import { formatNumber } from '@shared/format'
 import { t } from '@shared/i18n'

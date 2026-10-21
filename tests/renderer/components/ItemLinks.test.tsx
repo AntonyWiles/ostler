@@ -8,7 +8,7 @@ import type {
   LinkTargetKind,
   SearchOptions,
   SearchResult
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { useItemLinkPicker } from '@renderer/hooks/useItemLinkPicker'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
@@ -19,7 +19,7 @@ import { WorkItemDrawer } from '@renderer/views/planning/WorkItemDrawer'
 import { LinkedFrom } from '@renderer/components/LinkedFrom'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, Drawer, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 import {
   emptyPlanningReads,
@@ -99,7 +99,7 @@ const area = (name: string | RegExp) => screen.getByRole('textbox', { name }) as
 describe('typing [[ (N4.4a)', () => {
   it('offers the project items through search and inserts a link by keyboard', async () => {
     const search = fakeSearch()
-    installNexusApi({ search })
+    installOstlerApi({ search })
     render(shell(<Harness />))
     typeInto(area('Text'), 'See [[fix')
 
@@ -126,7 +126,7 @@ describe('typing [[ (N4.4a)', () => {
   })
 
   it('leaves the typed text on Esc, and closes only the picker', async () => {
-    installNexusApi({ search: fakeSearch() })
+    installOstlerApi({ search: fakeSearch() })
     const onClose = vi.fn()
     render(
       shell(
@@ -144,7 +144,7 @@ describe('typing [[ (N4.4a)', () => {
   })
 
   it('works in a comment', async () => {
-    installNexusApi({ search: fakeSearch() })
+    installOstlerApi({ search: fakeSearch() })
     const onSubmit = vi.fn(async () => true)
     render(shell(<CommentComposer projectId={P} onSubmit={onSubmit} />))
     typeInto(area('Comment'), '[[fix')
@@ -155,7 +155,7 @@ describe('typing [[ (N4.4a)', () => {
   })
 
   it("works in a decision's fields", async () => {
-    installNexusApi({ search: fakeSearch() })
+    installOstlerApi({ search: fakeSearch() })
     function Fields() {
       const [value, setValue] = useState<DecisionDraftFields>({
         title: 'Supplier',
@@ -183,7 +183,7 @@ describe('typing [[ (N4.4a)', () => {
   })
 
   it('works in the Library editor', async () => {
-    installNexusApi({ search: fakeSearch() })
+    installOstlerApi({ search: fakeSearch() })
     render(
       shell(
         <LibraryEditor
@@ -255,7 +255,7 @@ describe('Linked from (N4.4a)', () => {
     'lists what links to a %s, each opening its source',
     async (kind) => {
       const getLinkedFrom = vi.fn(async () => ({ ok: true as const, value: entries }))
-      installNexusApi({ getLinkedFrom })
+      installOstlerApi({ getLinkedFrom })
       const onOpen = vi.fn()
       render(shell(<LinkedFrom kind={kind} id="x1" onOpen={onOpen} />))
       const region = await screen.findByRole('region', { name: 'Linked from' })
@@ -276,7 +276,7 @@ describe('Linked from (N4.4a)', () => {
 
   it('shows nothing while nothing links here', async () => {
     const getLinkedFrom = vi.fn(async () => ({ ok: true as const, value: [] }))
-    installNexusApi({ getLinkedFrom })
+    installOstlerApi({ getLinkedFrom })
     render(shell(<LinkedFrom kind="task" id="x1" />))
     await waitFor(() => expect(getLinkedFrom).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: 'Linked from' })).toBeNull()

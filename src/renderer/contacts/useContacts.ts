@@ -14,17 +14,17 @@ export function useContacts(enabled = true): {
   const [contacts, setContacts] = useState<Contact[] | null>(null)
   const reload = useCallback(async () => {
     if (!enabled) return
-    if (typeof window.nexusAPI.listContacts !== 'function') {
+    if (typeof window.ostlerAPI.listContacts !== 'function') {
       setContacts([])
       return
     }
-    const result = await window.nexusAPI.listContacts()
+    const result = await window.ostlerAPI.listContacts()
     setContacts(result.ok ? result.value : [])
   }, [enabled])
   useEffect(() => {
     if (!enabled) return
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'contacts') void reload()
     })
   }, [enabled, reload])
@@ -36,6 +36,6 @@ export async function openContact(
   contactId: string,
   how: { kind: 'call' | 'email' | 'website'; index?: number }
 ): Promise<string | null> {
-  const result = await window.nexusAPI.openContact(contactId, how)
+  const result = await window.ostlerAPI.openContact(contactId, how)
   return result.ok ? null : result.error
 }

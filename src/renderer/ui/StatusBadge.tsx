@@ -1,4 +1,4 @@
-import type { PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItemStatus } from '@shared/ostler-api'
 import { taskStatusLabel } from '@shared/task-labels'
 import { useProjectColumns } from '../context/ColumnsContext'
 import {

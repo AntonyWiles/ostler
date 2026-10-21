@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { TaskTemplate, TaskTemplateDropped } from '@shared/nexus-api'
+import type { TaskTemplate, TaskTemplateDropped } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /**
@@ -15,7 +15,7 @@ export function useTaskTemplates(projectId: string | null | undefined) {
       setTemplates([])
       return
     }
-    const result = await window.nexusAPI.getTaskTemplates(projectId)
+    const result = await window.ostlerAPI.getTaskTemplates(projectId)
     setTemplates(result.ok ? result.value : [])
     setLoadedFor(projectId)
   }, [projectId])
@@ -26,7 +26,7 @@ export function useTaskTemplates(projectId: string | null | undefined) {
       setTemplates([])
       return
     }
-    void window.nexusAPI.getTaskTemplates(projectId).then((result) => {
+    void window.ostlerAPI.getTaskTemplates(projectId).then((result) => {
       if (cancelled) return
       setTemplates(result.ok ? result.value : [])
       setLoadedFor(projectId)

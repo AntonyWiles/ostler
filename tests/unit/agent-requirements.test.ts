@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { checkAgentRequirements } from '../../electron/services/agent-requirements'
 
-function configWith(ai: Partial<NexusConfig['ai']>): NexusConfig {
+function configWith(ai: Partial<OstlerConfig['ai']>): OstlerConfig {
   return { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, ...ai } }
 }
 
@@ -18,7 +18,7 @@ describe('checkAgentRequirements', () => {
     expect(result).toEqual({ gitVersion: null, aiConfigured: true, runtimePresent: true })
   })
 
-  it('reports Nexus AI not set up without a model, or without a key for a cloud provider', async () => {
+  it('reports Ostler AI not set up without a model, or without a key for a cloud provider', async () => {
     for (const config of [
       configWith({ provider: 'openai', model: '', apiKey: 'sk-test' }),
       configWith({ provider: 'openai', model: 'gpt-4o', apiKey: '' })
@@ -32,7 +32,7 @@ describe('checkAgentRequirements', () => {
     }
   })
 
-  it('passes everything when Git, Nexus AI and the runtime are all there', async () => {
+  it('passes everything when Git, Ostler AI and the runtime are all there', async () => {
     const result = await checkAgentRequirements({
       gitVersion: async () => 'git version 2.47.0.windows.1',
       runtimePresent: () => true,

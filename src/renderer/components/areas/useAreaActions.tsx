@@ -32,14 +32,14 @@ export function useAreaActions(areas: readonly ProjectArea[]): AreaActions {
     next: Array<{ id?: string; name: string }>,
     assignments?: Record<string, string | null>
   ): Promise<string | null> => {
-    const result = await window.nexusAPI.saveAreas(next, assignments)
+    const result = await window.ostlerAPI.saveAreas(next, assignments)
     return result.ok ? null : result.error
   }
 
   const remove = async (area: ProjectArea) => {
     const before = [...areas]
     // Every project in it, disabled ones too, so Undo puts them all back.
-    const all = await window.nexusAPI.getProjects()
+    const all = await window.ostlerAPI.getProjects()
     const members = all.ok ? all.value.filter((project) => project.areaId === area.id) : []
     const error = await save(before.filter((entry) => entry.id !== area.id))
     if (error) {

@@ -9,7 +9,7 @@ import {
   workloadWeeks,
   type WorkloadTaskInput
 } from '../../src/shared/planning/workload'
-import type { TimeEntry } from '../../src/shared/nexus-api'
+import type { TimeEntry } from '../../src/shared/ostler-api'
 
 // Wednesday 14 October 2026; its week starts on Monday the 12th.
 const today = '2026-10-14'

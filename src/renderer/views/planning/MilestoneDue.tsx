@@ -1,4 +1,4 @@
-import type { PlanningMilestone } from '@shared/nexus-api'
+import type { PlanningMilestone } from '@shared/ostler-api'
 import { cardDue } from './card-due'
 import './MilestoneDue.css'
 import { t } from '@shared/i18n'

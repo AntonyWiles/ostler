@@ -4,7 +4,7 @@
  * and its content stops where Windows' buttons start (titlebar-area-width).
  */
 
-.nexus-titlebar {
+.ostler-titlebar {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -21,18 +21,18 @@
   user-select: none;
 }
 
-.nexus-titlebar-icon {
+.ostler-titlebar-icon {
   width: var(--icon-size);
   height: var(--icon-size);
   flex-shrink: 0;
 }
 
-.nexus-titlebar-menu {
+.ostler-titlebar-menu {
   app-region: no-drag;
   -webkit-app-region: no-drag;
 }
 
-.nexus-titlebar-title {
+.ostler-titlebar-title {
   min-width: 0;
   margin: 0;
   overflow: hidden;
@@ -40,22 +40,22 @@
   white-space: nowrap;
 }
 
-.nexus-titlebar-place {
+.ostler-titlebar-place {
   color: var(--color-text);
 }
 
 /* A project's icon (N5.1) before its name. */
-.nexus-titlebar-title .project-mark {
+.ostler-titlebar-title .project-mark {
   margin-right: var(--space-100);
   vertical-align: middle;
 }
 
-.nexus-titlebar-app {
+.ostler-titlebar-app {
   color: var(--color-text-muted);
 }
 
 @media (forced-colors: active) {
-  .nexus-titlebar {
+  .ostler-titlebar {
     border-bottom-color: CanvasText;
   }
 }

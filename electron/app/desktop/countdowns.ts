@@ -1,4 +1,4 @@
-import type { NavigateRequest, PinView } from '@shared/nexus-api'
+import type { NavigateRequest, PinView } from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { countdownWords, shortCountdownTitle } from '@shared/planning/countdown'
 import type { PersonWorkingDays } from '@shared/planning/working-days'

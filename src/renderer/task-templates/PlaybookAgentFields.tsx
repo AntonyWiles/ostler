@@ -1,4 +1,4 @@
-import { MAX_PLAYBOOK_INSTRUCTIONS, type TaskTemplateAgent } from '@shared/nexus-api'
+import { MAX_PLAYBOOK_INSTRUCTIONS, type TaskTemplateAgent } from '@shared/ostler-api'
 import type { PlanFirstChoice } from '@shared/plan-first'
 import { t } from '@shared/i18n'
 import { Select, TextArea } from '../ui'

@@ -3,7 +3,7 @@ import type {
   AgentRunRecord,
   AgentRunRecordOutcome,
   HarnessSessionProvenance
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 interface AgentRunRow {
   session_id: string

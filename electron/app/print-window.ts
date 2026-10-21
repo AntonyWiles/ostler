@@ -4,7 +4,7 @@ import {
   encodeAppearanceArgument,
   encodeLocaleArgument,
   type InitialAppearance
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { currentLocale } from './locale'
 import { appLog } from './logging'
 import { offScreen, offScreenArguments } from './off-screen'
@@ -16,7 +16,7 @@ const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_
 const PRINT_APPEARANCE: InitialAppearance = {
   theme: 'light',
   density: 'comfortable',
-  accent: 'nexus',
+  accent: 'ostler',
   windowsAccent: null,
   systemDark: false
 }

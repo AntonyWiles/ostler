@@ -2,14 +2,14 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { StrictMode, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, ProjectStateUpdate } from '@shared/nexus-api'
+import type { OstlerAPI, ProjectStateUpdate } from '@shared/ostler-api'
 import {
   harnessOutpacesBoard,
   PLANNING_POLL_MS,
   REFRESH_COALESCE_MS,
   usePlanningRecords
 } from '@renderer/hooks/planning/usePlanningRecords'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeHarnessState, makeTask, makeWorkItem } from '../fixtures/planning-records'
 
 /** A fake API whose pushes the test sends, with every planning read counted. */
@@ -30,14 +30,14 @@ function setup() {
     listWorkItemsWithChangedSources: vi.fn(async () => ({ ok: true as const, value: [] })),
     countWorkItemAttachments: vi.fn(async () => ({ ok: true as const, value: {} }))
   }
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     ...reads,
     onProjectStateChange: (callback) => {
       listeners.add(callback)
       return () => listeners.delete(callback)
     }
   }
-  installNexusApi(api)
+  installOstlerApi(api)
   const push = (update: ProjectStateUpdate) =>
     act(() => {
       for (const listener of [...listeners]) listener(update)

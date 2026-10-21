@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent, type KeyboardEvent } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { stepPlacement } from '@shared/planning/board'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Select, StatusBadge, TextField, useAnnounce } from '../../ui'

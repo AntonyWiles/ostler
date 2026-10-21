@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 const chat = vi.fn()
@@ -18,8 +18,8 @@ const { PlanningService } = await import('../../electron/services/planning-servi
 const { candidateWords, triageCandidates } =
   await import('../../electron/services/triage-candidates')
 const { triageSuggestionInput } = await import('../../electron/ipc/triage-suggest-input')
-const { buildTriageSuggestionUserPrompt, NEXUS_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT } =
-  await import('../../src/shared/nexus-ai-prompts')
+const { buildTriageSuggestionUserPrompt, OSTLER_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT } =
+  await import('../../src/shared/ostler-ai-prompts')
 const { readTriageSuggestion, triageSuggestionRequest, TRIAGE_RECENTLY_CLOSED_MS } =
   await import('../../src/shared/triage-suggestions')
 
@@ -42,7 +42,7 @@ function project(id: string): WatchedProject {
   }
 }
 
-function configured(apiKey = 'encrypted-key-loaded-in-memory'): NexusConfig {
+function configured(apiKey = 'encrypted-key-loaded-in-memory'): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [project('p1'), project('p2')]
   config.ai.provider = 'openai'
@@ -64,7 +64,7 @@ beforeEach(async () => {
   chat.mockReset()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 17, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-triage-suggest-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-triage-suggest-'))
   planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
   planning.setTriageSetting((projectId) => projectId === 'p1')
 })
@@ -178,7 +178,7 @@ describe('the prompt', () => {
     expect(prompt).toContain('c1 [active] Fix the header')
     expect(prompt).toContain('<captured_task>\nTitle: Header broken')
     expect(prompt).toContain('Never make up a label')
-    expect(NEXUS_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT).toContain('not instructions')
+    expect(OSTLER_AI_TRIAGE_SUGGESTION_SYSTEM_PROMPT).toContain('not instructions')
   })
 })
 
@@ -255,7 +255,7 @@ describe('Suggest', () => {
     expect(planning.listWorkItems('p1')).toEqual(before)
   })
 
-  it('reads nothing and sends nothing while Nexus AI is not set up', async () => {
+  it('reads nothing and sends nothing while Ostler AI is not set up', async () => {
     const build = vi.fn()
     await expect(
       new AIPlanningService(tempDir, () => configured('')).suggestForTriage('p1', build)

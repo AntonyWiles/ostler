@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MAX_CALENDAR_NAME, type OutsideCalendar } from '@shared/nexus-api'
+import { MAX_CALENDAR_NAME, type OutsideCalendar } from '@shared/ostler-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { t } from '@shared/i18n'
 import { Button, Dialog, TextField } from '../../../ui'
@@ -35,8 +35,8 @@ export function CalendarLinkDialog({
     setBusy(true)
     setError(null)
     const result = replacing
-      ? await window.nexusAPI.replaceCalendarLink(replacing.id, link.trim())
-      : await window.nexusAPI.addCalendarLink({ link: link.trim(), name: name.trim(), color })
+      ? await window.ostlerAPI.replaceCalendarLink(replacing.id, link.trim())
+      : await window.ostlerAPI.addCalendarLink({ link: link.trim(), name: name.trim(), color })
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -72,13 +72,13 @@ export function CalendarLinkDialog({
       }
     >
       <form
-        className="nexus-calendars__add"
+        className="ostler-calendars__add"
         onSubmit={(event) => {
           event.preventDefault()
           if (ready && !busy) void save()
         }}
       >
-        <p className="nexus-calendars__hint">{t('settings:calendars.linkHint')}</p>
+        <p className="ostler-calendars__hint">{t('settings:calendars.linkHint')}</p>
         <TextField
           label={t('settings:calendars.linkField')}
           value={link}
@@ -103,9 +103,9 @@ export function CalendarLinkDialog({
             />
           </>
         )}
-        <p className="nexus-calendars__hint">{t('settings:calendars.linkPrivacy')}</p>
+        <p className="ostler-calendars__hint">{t('settings:calendars.linkPrivacy')}</p>
         {error && (
-          <p className="nexus-calendars__error" role="alert">
+          <p className="ostler-calendars__error" role="alert">
             {error}
           </p>
         )}

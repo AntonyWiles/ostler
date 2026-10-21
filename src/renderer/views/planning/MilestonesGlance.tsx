@@ -1,4 +1,4 @@
-import type { PlanningMilestone } from '@shared/nexus-api'
+import type { PlanningMilestone } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, Card, EmptyState, ProgressBar, Section, toIsoDate } from '../../ui'
 import { Milestone } from '../../ui/icons'

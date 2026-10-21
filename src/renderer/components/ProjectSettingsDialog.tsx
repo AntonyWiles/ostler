@@ -8,7 +8,7 @@ import {
   type AIProvider,
   type RendererConfig,
   type RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import type { AgentSetupSetting, ResolvedSetup } from '@shared/workspace-setup'
@@ -52,7 +52,7 @@ import { ProjectRulesManager } from '../rules/ProjectRulesManager'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { renameProject } from './ProjectActions'
 import { projectNameHint } from './project-name-hint'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import {
   AGENT_DEFAULT_MODELS as DEFAULT_MODELS,
   AGENT_PROVIDER_OPTIONS as PROVIDER_OPTIONS
@@ -90,26 +90,26 @@ export function ProjectSettingsDialog({
   const { toastUndo } = useToast()
   const stageNames = useProjectStageNames()
   const [current, setCurrent] = useState(project)
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const [name, setName] = useState(project.name)
   const [nameError, setNameError] = useState<string | null>(null)
   const [colors, setColors] = useState<string[]>([])
   const [autoRun, setAutoRun] = useState<ProjectAutoDispatchConfig | null>(null)
   const [aiSettings, setAiSettings] = useState<ProjectAiSettings | null>(null)
-  // Nexus AI is set up: one switch for every project, with no per-project one.
+  // Ostler AI is set up: one switch for every project, with no per-project one.
   const aiSetUp = features.ai
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const folder = projectFolder(current)
 
   useEffect(() => {
-    void window.nexusAPI.getNewProjectDefaults().then((result) => {
+    void window.ostlerAPI.getNewProjectDefaults().then((result) => {
       if (result.ok) setColors(result.value.colors)
     })
-    void window.nexusAPI.getProjectAutoDispatchConfig(project.id).then((result) => {
+    void window.ostlerAPI.getProjectAutoDispatchConfig(project.id).then((result) => {
       if (result.ok) setAutoRun(result.value)
     })
-    void window.nexusAPI.getProjectAISettings(project.id).then((result) => {
+    void window.ostlerAPI.getProjectAISettings(project.id).then((result) => {
       if (result.ok) setAiSettings(result.value)
     })
   }, [project.id])
@@ -137,7 +137,7 @@ export function ProjectSettingsDialog({
   }
 
   const saveColour = async (color: string) => {
-    const result = await window.nexusAPI.updateProject(current.id, { color })
+    const result = await window.ostlerAPI.updateProject(current.id, { color })
     if (result.ok) done(result.value)
     else setError(result.error)
   }
@@ -150,18 +150,18 @@ export function ProjectSettingsDialog({
     stage?: ProjectStage
     updateReminder?: UpdateReminder
   }) => {
-    const result = await window.nexusAPI.updateProject(current.id, updates)
+    const result = await window.ostlerAPI.updateProject(current.id, updates)
     if (result.ok) done(result.value)
     else setError(result.error)
   }
 
   const linkFolder = async () => {
-    const picked = await window.nexusAPI.browseForFolder(
+    const picked = await window.ostlerAPI.browseForFolder(
       t('projects:projectSettingsDialog.chooseFolder', { currentName: current.name })
     )
     if (!picked.ok) return setError(picked.error)
     if (!picked.value) return
-    const linked = await window.nexusAPI.linkProjectFolder(current.id, picked.value)
+    const linked = await window.ostlerAPI.linkProjectFolder(current.id, picked.value)
     if (linked.ok) done(linked.value)
     else setError(linked.error)
   }
@@ -170,14 +170,14 @@ export function ProjectSettingsDialog({
   // once and offers undo.
   const unlinkFolder = async () => {
     const was = folder
-    const unlinked = await window.nexusAPI.unlinkProjectFolder(current.id)
+    const unlinked = await window.ostlerAPI.unlinkProjectFolder(current.id)
     if (!unlinked.ok) return setError(unlinked.error)
     done(unlinked.value)
     if (was) {
       toastUndo(
         t('projects:projectSettingsDialog.unlinkedFolder', { currentName: current.name }),
         async () => {
-          const relinked = await window.nexusAPI.linkProjectFolder(current.id, was)
+          const relinked = await window.ostlerAPI.linkProjectFolder(current.id, was)
           if (relinked.ok) done(relinked.value)
           else setError(relinked.error)
         }
@@ -186,7 +186,7 @@ export function ProjectSettingsDialog({
   }
 
   const saveEstimateUnit = async (estimateUnit: EstimateUnit) => {
-    const result = await window.nexusAPI.updateProject(current.id, { estimateUnit })
+    const result = await window.ostlerAPI.updateProject(current.id, { estimateUnit })
     if (result.ok) done(result.value)
     else setError(result.error)
   }
@@ -198,7 +198,7 @@ export function ProjectSettingsDialog({
   const saveAiSettings = async (updates: {
     profileSetting?: ProjectAiSettings['profileSetting']
   }) => {
-    const result = await window.nexusAPI.updateProjectAISettings(current.id, updates)
+    const result = await window.ostlerAPI.updateProjectAISettings(current.id, updates)
     if (!result.ok) return setError(result.error)
     setAiSettings(result.value)
     done({
@@ -208,7 +208,7 @@ export function ProjectSettingsDialog({
   }
 
   const saveAutoRun = async (updates: Partial<ProjectAutoDispatchConfig>) => {
-    const result = await window.nexusAPI.updateProjectAutoDispatchConfig(current.id, updates)
+    const result = await window.ostlerAPI.updateProjectAutoDispatchConfig(current.id, updates)
     if (result.ok) {
       setAutoRun(result.value)
       done()
@@ -223,7 +223,7 @@ export function ProjectSettingsDialog({
       onClose={onClose}
       footer={
         <>
-          <span className="nexus-project-settings-saved" role="status">
+          <span className="ostler-project-settings-saved" role="status">
             {saved && (
               <>
                 <Icon icon={CircleCheck} /> {t('projects:projectSettingsDialog.saved')}
@@ -236,7 +236,7 @@ export function ProjectSettingsDialog({
         </>
       }
     >
-      <div className="nexus-project-settings">
+      <div className="ostler-project-settings">
         {error && (
           <InlineAlert
             tone="danger"
@@ -318,8 +318,8 @@ export function ProjectSettingsDialog({
           description={t('projects:projectSettingsDialog.folderOptionalLinkOne')}
         >
           {folder ? (
-            <div className="nexus-project-settings-folder">
-              <span className="nexus-project-settings-path" title={folder}>
+            <div className="ostler-project-settings-folder">
+              <span className="ostler-project-settings-path" title={folder}>
                 {folder}
               </span>
               <Button onClick={() => void unlinkFolder()}>
@@ -327,8 +327,8 @@ export function ProjectSettingsDialog({
               </Button>
             </div>
           ) : (
-            <div className="nexus-project-settings-folder">
-              <span className="nexus-project-settings-muted">
+            <div className="ostler-project-settings-folder">
+              <span className="ostler-project-settings-muted">
                 {t('projects:projectSettingsDialog.noFolderLinked')}
               </span>
               <Button onClick={() => void linkFolder()}>
@@ -385,7 +385,7 @@ export function ProjectSettingsDialog({
                 { value: 'general', label: t('projects:projectSettingsDialog.general') }
               ]}
             />
-            <p className="nexus-project-settings-muted">
+            <p className="ostler-project-settings-muted">
               {t('projects:projectSettingsDialog.autoSoftwareWhenLinked')}
             </p>
           </Group>
@@ -475,7 +475,7 @@ function Group({
 }) {
   return (
     <Section title={title} description={description} headingLevel={3}>
-      <div className="nexus-project-settings-rows">{children}</div>
+      <div className="ostler-project-settings-rows">{children}</div>
     </Section>
   )
 }
@@ -502,7 +502,7 @@ function AgentGroup({
   // checking the project's own effort with its provider as Settings does.
   const [agentConfig, setAgentConfig] = useState<RendererConfig | null>(null)
   useEffect(() => {
-    void window.nexusAPI.getConfig().then((result) => {
+    void window.ostlerAPI.getConfig().then((result) => {
       if (result.ok) setAgentConfig(result.value)
     })
   }, [])
@@ -510,7 +510,7 @@ function AgentGroup({
   if (!hasFolder) {
     return (
       <Group title={t('projects:projectSettingsDialog.agents')}>
-        <p className="nexus-project-settings-muted">
+        <p className="ostler-project-settings-muted">
           {t('projects:projectSettingsDialog.linkFolderLetAgents')}
         </p>
       </Group>
@@ -583,7 +583,7 @@ function AgentGroup({
           onChange={(event) => saveAutoRun({ aiOverrideEnabled: event.target.value === 'own' })}
         />
         {autoRun.aiOverrideEnabled && (
-          <div className="nexus-project-settings-pair">
+          <div className="ostler-project-settings-pair">
             <Select
               label={t('projects:projectSettingsDialog.provider')}
               options={PROVIDER_OPTIONS}
@@ -686,7 +686,7 @@ function WorkspaceSetupGroup({
   useEffect(() => {
     if (mode !== 'auto') return
     let cancelled = false
-    void window.nexusAPI.describeProjectSetup(project.id).then((result) => {
+    void window.ostlerAPI.describeProjectSetup(project.id).then((result) => {
       if (!cancelled && result.ok) setDetected(result.value)
     })
     return () => {
@@ -695,7 +695,7 @@ function WorkspaceSetupGroup({
   }, [mode, project.id, project.path])
 
   const save = async (next: AgentSetupSetting) => {
-    const result = await window.nexusAPI.updateProject(project.id, { agentSetup: next })
+    const result = await window.ostlerAPI.updateProject(project.id, { agentSetup: next })
     if (!result.ok) return setError(result.error)
     setError(null)
     onSaved(result.value)
@@ -732,7 +732,7 @@ function WorkspaceSetupGroup({
         ]}
       />
       {mode === 'auto' && detected?.kind === 'run' && (
-        <p className="nexus-project-settings-muted">
+        <p className="ostler-project-settings-muted">
           {t('projects:projectSettingsDialog.setupDetectedCommand', {
             command: detected.command,
             file: detected.detectedFrom
@@ -740,7 +740,7 @@ function WorkspaceSetupGroup({
         </p>
       )}
       {mode === 'auto' && detected?.kind === 'none' && (
-        <p className="nexus-project-settings-muted">
+        <p className="ostler-project-settings-muted">
           {t('projects:projectSettingsDialog.setupNoLockfile')}
         </p>
       )}
@@ -755,7 +755,7 @@ function WorkspaceSetupGroup({
         />
       )}
       {mode === 'off' && (
-        <p className="nexus-project-settings-muted">
+        <p className="ostler-project-settings-muted">
           {t('projects:projectSettingsDialog.setupOffHint')}
         </p>
       )}
@@ -787,7 +787,7 @@ function TryCommandGroup({
 
   const save = async () => {
     if (!changed || tooLong) return
-    const result = await window.nexusAPI.updateProject(project.id, { tryCommand: draft })
+    const result = await window.ostlerAPI.updateProject(project.id, { tryCommand: draft })
     if (!result.ok) return setFieldError(result.error)
     setFieldError(null)
     setError(null)
@@ -849,7 +849,7 @@ function ConventionsGroup({
 
   const save = async () => {
     if (draft === saved || tooLong) return
-    const result = await window.nexusAPI.updateProject(project.id, { agentConventions: draft })
+    const result = await window.ostlerAPI.updateProject(project.id, { agentConventions: draft })
     if (!result.ok) return setError(result.error)
     onSaved(result.value)
   }
@@ -861,7 +861,7 @@ function ConventionsGroup({
     >
       <TextArea
         label={t('projects:projectSettingsDialog.conventionsMarkdown')}
-        className="nexus-project-settings-code"
+        className="ostler-project-settings-code"
         value={draft}
         rows={6}
         placeholder={t('projects:projectSettingsDialog.conventionsExample')}
@@ -899,7 +899,7 @@ function LimitsGroup({
   const save = async (key: keyof AgentUsageLimits, value: number | null) => {
     const next = normalizeAgentLimits({ ...saved, [key]: value })
     if (next[key] === saved[key]) return
-    const result = await window.nexusAPI.updateProject(project.id, { agentLimits: next })
+    const result = await window.ostlerAPI.updateProject(project.id, { agentLimits: next })
     if (!result.ok) return setError(result.error)
     onSaved(result.value)
   }

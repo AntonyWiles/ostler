@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PlanningDecision } from '@shared/nexus-api'
+import type { PlanningDecision } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { Badge, Button, Card, Dialog, EmptyState, Menu, StatusBadge } from '../../ui'

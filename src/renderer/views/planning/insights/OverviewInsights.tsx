@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { ProjectReport, ReportRange } from '@shared/nexus-api'
+import type { ProjectReport, ReportRange } from '@shared/ostler-api'
 import { formatDays } from '@shared/planning/stats'
 import { groupRounds } from '@shared/milestone-rounds'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'

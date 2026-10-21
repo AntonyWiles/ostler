@@ -9,7 +9,7 @@ import type {
   PlanningTaskTypeDeletion,
   PlanningWorkItem,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -38,7 +38,7 @@ describe('automation-http-server.ts task types (N2.7a)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-task-types-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-task-types-'))
     projects = [watched('home', 'token-home'), watched('other', 'token-other')]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))

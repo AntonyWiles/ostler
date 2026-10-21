@@ -1,4 +1,4 @@
-import type { StatusUpdate, StatusUpdateHealth } from '@shared/nexus-api'
+import type { StatusUpdate, StatusUpdateHealth } from '@shared/ostler-api'
 import { statusUpdateHealthLabel, updateFreshness } from '@shared/status-updates'
 import { t } from '@shared/i18n'
 import { Badge, VisuallyHidden, type BadgeTone } from '../../ui'

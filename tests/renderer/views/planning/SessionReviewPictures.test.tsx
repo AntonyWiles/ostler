@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { HarnessSession, HarnessSessionDiff, HarnessTask } from '@shared/nexus-api'
+import type { HarnessSession, HarnessSessionDiff, HarnessTask } from '@shared/ostler-api'
 import { SessionReviewModal } from '@renderer/views/planning/SessionReviewModal'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const PATCH = [
   'diff --git a/src/a.ts b/src/a.ts',
@@ -17,7 +17,7 @@ const PATCH = [
 ].join('\n')
 
 const DIFF: HarnessSessionDiff = {
-  branchName: 'nexus/s1',
+  branchName: 'ostler/s1',
   baseBranch: 'main',
   filesChanged: 1,
   insertions: 2,
@@ -46,7 +46,7 @@ const SESSION = {
   status: 'done',
   blocked: false,
   workspace: {
-    branchName: 'nexus/s1',
+    branchName: 'ostler/s1',
     worktreePath: 'C:/data/worktrees/p1/s1',
     baseBranch: 'main',
     baseCommit: 'abc'
@@ -77,7 +77,7 @@ function task(report: Partial<NonNullable<HarnessTask['report']>>): HarnessTask 
 }
 
 function renderModal(reportTask: HarnessTask) {
-  installNexusApi({ getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }) })
+  installOstlerApi({ getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }) })
   render(
     <ToastProvider>
       <ConfirmProvider>
@@ -120,7 +120,7 @@ describe('pictures in Review changes', () => {
     const viewer = await screen.findByRole('dialog', { name: 'Picture 1 of 2' })
     const image = within(viewer).getByRole('img') as HTMLImageElement
     expect(image.alt).toBe('<b>Home</b> screen')
-    expect(image.src).toBe('nexus-report-picture://p1/s1/1-home.png')
+    expect(image.src).toBe('ostler-report-picture://p1/s1/1-home.png')
 
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     const second = await screen.findByRole('dialog', { name: 'Picture 2 of 2' })

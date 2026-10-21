@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { PlanningChecklistDetail, PlanningChecklistDetailInput } from '@shared/nexus-api'
+import type { PlanningChecklistDetail, PlanningChecklistDetailInput } from '@shared/ostler-api'
 import { Button, Checkbox, IconButton, ProgressBar, TextField } from '../../ui'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from '../../ui/icons'
 import { ChecklistItemDetails } from './ChecklistItemDetails'

@@ -1,6 +1,6 @@
 /* Settings: a section list on the left, one section's rows on the right. */
 
-.nexus-settings {
+.ostler-settings {
   display: flex;
   height: 100%;
   min-height: 0;
@@ -8,28 +8,28 @@
   color: var(--color-text);
 }
 
-.nexus-settings-loading {
+.ostler-settings-loading {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100%;
 }
 
-.nexus-settings-nav {
+.ostler-settings-nav {
   flex: 0 0 12rem;
   padding: var(--space-400) var(--space-200);
   border-right: var(--border-width) solid var(--color-border);
   overflow-y: auto;
 }
 
-.nexus-settings-nav-title {
+.ostler-settings-nav-title {
   padding: 0 var(--space-200) var(--space-300);
   font-size: var(--text-heading);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-heading);
 }
 
-.nexus-settings-nav ul {
+.ostler-settings-nav ul {
   display: flex;
   flex-direction: column;
   gap: var(--space-050);
@@ -38,7 +38,7 @@
   list-style: none;
 }
 
-.nexus-settings-nav-link {
+.ostler-settings-nav-link {
   display: block;
   padding: var(--space-150) var(--space-200);
   border-radius: var(--radius-control);
@@ -47,23 +47,23 @@
   text-decoration: none;
 }
 
-.nexus-settings-nav-link:hover {
+.ostler-settings-nav-link:hover {
   background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
-.nexus-settings-nav-link[aria-current='page'] {
+.ostler-settings-nav-link[aria-current='page'] {
   background: var(--color-surface-selected);
   color: var(--color-text);
   font-weight: var(--weight-medium);
 }
 
-.nexus-settings-nav-link:focus-visible {
+.ostler-settings-nav-link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
 }
 
-.nexus-settings-main {
+.ostler-settings-main {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -73,7 +73,7 @@
   overflow-y: auto;
 }
 
-.nexus-settings-header {
+.ostler-settings-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -81,13 +81,13 @@
   max-width: 48rem;
 }
 
-.nexus-settings-heading {
+.ostler-settings-heading {
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-title);
 }
 
-.nexus-settings-saved {
+.ostler-settings-saved {
   display: inline-flex;
   align-items: center;
   gap: var(--space-100);
@@ -96,80 +96,80 @@
   color: var(--color-success);
 }
 
-.nexus-settings-body {
+.ostler-settings-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-600);
   max-width: 48rem;
 }
 
-.nexus-settings-rows {
+.ostler-settings-rows {
   display: flex;
   flex-direction: column;
   gap: var(--space-400);
 }
 
-.nexus-settings-row {
+.ostler-settings-row {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
 }
 
-.nexus-settings-label {
+.ostler-settings-label {
   font-size: var(--text-body-sm);
   font-weight: var(--weight-medium);
   color: var(--color-text-secondary);
 }
 
-.nexus-settings-text {
+.ostler-settings-text {
   font-size: var(--text-body);
   line-height: var(--leading-body);
   color: var(--color-text);
 }
 
-.nexus-settings-hint {
+.ostler-settings-hint {
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   color: var(--color-text-muted);
 }
 
-.nexus-settings-error {
+.ostler-settings-error {
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   color: var(--color-danger);
 }
 
-.nexus-settings-text code,
-.nexus-settings-hint code,
-.nexus-settings-list code,
-.nexus-settings-details code {
+.ostler-settings-text code,
+.ostler-settings-hint code,
+.ostler-settings-list code,
+.ostler-settings-details code {
   font-family: var(--font-mono);
   font-size: var(--text-body-sm);
   overflow-wrap: anywhere;
 }
 
-.nexus-settings-inline-actions {
+.ostler-settings-inline-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-200);
 }
 
-.nexus-settings-grow {
+.ostler-settings-grow {
   flex: 1 1 12rem;
 }
 
-.nexus-settings-details summary {
+.ostler-settings-details summary {
   cursor: pointer;
   font-size: var(--text-body-sm);
   color: var(--color-text-secondary);
 }
 
-.nexus-settings-details[open] summary {
+.ostler-settings-details[open] summary {
   margin-bottom: var(--space-100);
 }
 
-.nexus-settings-token {
+.ostler-settings-token {
   padding: var(--space-050) var(--space-200);
   background: var(--color-surface-sunken);
   border-radius: var(--radius-control);
@@ -180,8 +180,8 @@
 
 /* Lists of projects, files and snapshots */
 
-.nexus-settings-list,
-.nexus-settings-project-list {
+.ostler-settings-list,
+.ostler-settings-project-list {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -192,60 +192,60 @@
   background: var(--color-surface);
 }
 
-.nexus-settings-list > li,
-.nexus-settings-project {
+.ostler-settings-list > li,
+.ostler-settings-project {
   padding: var(--space-200) var(--space-300);
 }
 
-.nexus-settings-list > li + li,
-.nexus-settings-project + .nexus-settings-project {
+.ostler-settings-list > li + li,
+.ostler-settings-project + .ostler-settings-project {
   border-top: var(--border-width) solid var(--color-border);
 }
 
-.nexus-settings-list-row {
+.ostler-settings-list-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-200);
 }
 
-.nexus-settings-list-name {
+.ostler-settings-list-name {
   font-weight: var(--weight-medium);
 }
 
-.nexus-settings-list-detail {
+.ostler-settings-list-detail {
   flex-basis: 100%;
 }
 
-.nexus-settings-project {
+.ostler-settings-project {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-300);
 }
 
-.nexus-settings-project-dot {
+.ostler-settings-project-dot {
   flex: 0 0 auto;
   width: var(--space-300);
   height: var(--space-300);
   border-radius: var(--radius-full);
 }
 
-.nexus-settings-project-text {
+.ostler-settings-project-text {
   flex: 1 1 12rem;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.nexus-settings-project-name {
+.ostler-settings-project-name {
   display: inline-flex;
   align-items: center;
   gap: var(--space-200);
   font-weight: var(--weight-medium);
 }
 
-.nexus-settings-project-folder {
+.ostler-settings-project-folder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -253,7 +253,7 @@
   color: var(--color-text-muted);
 }
 
-.nexus-settings-project-actions {
+.ostler-settings-project-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-100);
@@ -261,7 +261,7 @@
 
 /* People */
 
-.nexus-settings-people {
+.ostler-settings-people {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -272,7 +272,7 @@
   background: var(--color-surface);
 }
 
-.nexus-settings-person {
+.ostler-settings-person {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -280,15 +280,15 @@
   padding: var(--space-200) var(--space-300);
 }
 
-.nexus-settings-person + .nexus-settings-person {
+.ostler-settings-person + .ostler-settings-person {
   border-top: var(--border-width) solid var(--color-border);
 }
 
-.nexus-settings-person.is-editing {
+.ostler-settings-person.is-editing {
   padding: var(--space-300);
 }
 
-.nexus-settings-person-name {
+.ostler-settings-person-name {
   flex: 1 1 10rem;
   display: inline-flex;
   align-items: center;
@@ -297,40 +297,40 @@
   font-weight: var(--weight-medium);
 }
 
-.nexus-settings-person-actions {
+.ostler-settings-person-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-100);
 }
 
-.nexus-settings-person-editor {
+.ostler-settings-person-editor {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--space-300);
 }
 
-.nexus-settings-person-fields {
+.ostler-settings-person-fields {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--space-300);
 }
 
-.nexus-settings-person-capacity {
+.ostler-settings-person-capacity {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
 }
 
-.nexus-settings-person-capacity-fields {
+.ostler-settings-person-capacity-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: var(--space-300);
   align-items: start;
 }
 
-.nexus-settings-person-days {
+.ostler-settings-person-days {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-200) var(--space-300);
@@ -339,14 +339,14 @@
   border: 0;
 }
 
-.nexus-settings-person-days > legend {
+.ostler-settings-person-days > legend {
   margin-bottom: var(--space-100);
   padding: 0;
   font-size: var(--text-body-sm);
   font-weight: var(--weight-medium);
 }
 
-.nexus-settings-person-days-error {
+.ostler-settings-person-days-error {
   flex-basis: 100%;
   margin: 0;
   color: var(--color-danger);
@@ -354,42 +354,42 @@
 }
 
 /* A link inside a sentence is underlined, not told apart by colour alone (WCAG 1.4.1). */
-.nexus-settings-people-link {
+.ostler-settings-people-link {
   text-decoration: underline;
 }
 
 @media (max-width: 900px) {
-  .nexus-settings-person-capacity-fields {
+  .ostler-settings-person-capacity-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.nexus-settings-person-add {
+.ostler-settings-person-add {
   display: flex;
   align-items: flex-end;
   gap: var(--space-200);
 }
 
-.nexus-settings-person-add > .ui-field {
+.ostler-settings-person-add > .ui-field {
   flex: 1;
   max-width: calc(var(--space-1000) * 6);
 }
 
 /* Per-project agent tools */
 
-.nexus-settings-subsections {
+.ostler-settings-subsections {
   display: flex;
   flex-direction: column;
   gap: var(--space-500);
 }
 
-.nexus-settings-subsection {
+.ostler-settings-subsection {
   display: flex;
   flex-direction: column;
   gap: var(--space-200);
 }
 
-.nexus-settings-subsection h4 {
+.ostler-settings-subsection h4 {
   display: flex;
   align-items: center;
   gap: var(--space-200);
@@ -399,50 +399,50 @@
 
 /* Numbers and tables */
 
-.nexus-settings-stats {
+.ostler-settings-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--space-300);
   margin: 0;
 }
 
-.nexus-settings-stat {
+.ostler-settings-stat {
   padding: var(--space-300);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
-.nexus-settings-stat dt {
+.ostler-settings-stat dt {
   font-size: var(--text-caption);
   color: var(--color-text-secondary);
 }
 
-.nexus-settings-stat dd {
+.ostler-settings-stat dd {
   margin: 0;
   font-size: var(--text-heading-sm);
   font-weight: var(--weight-semibold);
 }
 
-.nexus-settings-table {
+.ostler-settings-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-body-sm);
 }
 
-.nexus-settings-table th {
+.ostler-settings-table th {
   text-align: left;
   font-weight: var(--weight-medium);
   color: var(--color-text-secondary);
 }
 
-.nexus-settings-table th,
-.nexus-settings-table td {
+.ostler-settings-table th,
+.ostler-settings-table td {
   padding: var(--space-150) var(--space-200);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.nexus-settings-table-actions {
+.ostler-settings-table-actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-100);
@@ -451,11 +451,11 @@
 /* Old form rows still used by panels outside Settings until P4 restyles them. */
 
 @media (max-width: 1100px) {
-  .nexus-settings-nav {
+  .ostler-settings-nav {
     flex-basis: 9.5rem;
   }
 
-  .nexus-settings-main {
+  .ostler-settings-main {
     padding: var(--space-400);
   }
 }
@@ -465,35 +465,35 @@
   max-width: 12rem;
 }
 
-.nexus-settings-facts {
+.ostler-settings-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-100) var(--space-400);
 }
 
-.nexus-settings-facts > div {
+.ostler-settings-facts > div {
   display: contents;
 }
 
-.nexus-settings-facts dt {
+.ostler-settings-facts dt {
   font-size: var(--text-body-sm);
   font-weight: var(--weight-medium);
   color: var(--color-text-secondary);
 }
 
-.nexus-settings-facts dd {
+.ostler-settings-facts dd {
   min-width: 0;
   font-size: var(--text-body);
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
 
-.nexus-settings-facts code {
+.ostler-settings-facts code {
   font-family: var(--font-mono);
   font-size: var(--text-body-sm);
 }
 
-.nexus-settings-bullets {
+.ostler-settings-bullets {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
@@ -502,13 +502,13 @@
 }
 
 /* Release notes in Settings › About › Updates (P10.1): the release body's own line breaks. */
-.nexus-settings-notes {
+.ostler-settings-notes {
   white-space: pre-wrap;
   margin-top: var(--space-100);
 }
 
 /* Settings › About › Open source licences: the generated notices, as written. */
-.nexus-settings-licences {
+.ostler-settings-licences {
   max-height: 60vh;
   overflow: auto;
   margin: 0;

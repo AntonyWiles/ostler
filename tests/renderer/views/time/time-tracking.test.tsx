@@ -2,14 +2,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem, TimeEntry, TimerState } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem, TimeEntry, TimerState } from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { TimerProvider } from '@renderer/time/TimerProvider'
 import { TaskTimeSection } from '@renderer/time/TaskTimeSection'
 import { StatusBarTimer } from '@renderer/time/StatusBarTimer'
 import { TimesheetView } from '@renderer/views/timesheet/TimesheetView'
-import { NexusProvider } from '@renderer/context/NexusContext'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { OstlerProvider } from '@renderer/context/OstlerContext'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const TASK = {
   id: 't1',
@@ -61,7 +61,7 @@ function renderWithTimer(ui: React.ReactNode, path = '/') {
 
 describe("the drawer's Time section", () => {
   let entries: TimeEntry[]
-  let api: Partial<NexusAPI>
+  let api: Partial<OstlerAPI>
 
   beforeEach(() => {
     entries = [entry()]
@@ -94,7 +94,7 @@ describe("the drawer's Time section", () => {
         }
       }))
     }
-    installNexusApi(api)
+    installOstlerApi(api)
   })
 
   it('lists the entries with the time logged, and deletes one with Undo', async () => {
@@ -156,7 +156,7 @@ describe('the status bar timer', () => {
       interrupted: null
     }
     const stopTimer = vi.fn(async () => ({ ok: true as const, value: null }))
-    installNexusApi({ getTimer: async () => ({ ok: true, value: state }), stopTimer })
+    installOstlerApi({ getTimer: async () => ({ ok: true, value: state }), stopTimer })
     renderWithTimer(<StatusBarTimer />)
     const open = await screen.findByRole('button', {
       name: /Timer running on Write the brief, 1:0\d\. Open the task/
@@ -169,7 +169,7 @@ describe('the status bar timer', () => {
   })
 
   it('is not there while no timer runs', async () => {
-    installNexusApi({
+    installOstlerApi({
       getTimer: async () => ({ ok: true, value: { running: null, interrupted: null } })
     })
     renderWithTimer(<StatusBarTimer />)
@@ -183,7 +183,7 @@ describe('the status bar timer', () => {
       ok: true as const,
       value: { running: null, interrupted: null }
     }))
-    installNexusApi({
+    installOstlerApi({
       getTimer: async () => ({
         ok: true,
         value: {
@@ -207,14 +207,14 @@ describe('the Timesheet', () => {
       ok: true as const,
       value: [entry()]
     }))
-    installNexusApi({
+    installOstlerApi({
       getTimer: async () => ({ ok: true, value: { running: null, interrupted: null } }),
       getProjects: async () => ({ ok: true, value: [] }),
       listTimeEntries
     })
     render(
       <ToastProvider>
-        <NexusProvider>
+        <OstlerProvider>
           <MemoryRouter initialEntries={['/timesheet?week=2026-10-12']}>
             <TimerProvider>
               <Routes>
@@ -223,7 +223,7 @@ describe('the Timesheet', () => {
               <Where />
             </TimerProvider>
           </MemoryRouter>
-        </NexusProvider>
+        </OstlerProvider>
       </ToastProvider>
     )
     expect(await screen.findByText('First draft')).toBeTruthy()

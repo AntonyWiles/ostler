@@ -4,7 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations/index'
+import {
+  MIGRATIONS,
+  migrateOstlerDatabase
+} from '../../electron/services/database/migrations/index'
 import { createMigratedDatabase } from '../helpers/database'
 import {
   fieldsForType,
@@ -23,7 +26,7 @@ describe('task type fields and templates', () => {
   const human = { kind: 'human' } as const
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-type-fields-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-type-fields-'))
     service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
   })
 
@@ -241,7 +244,7 @@ describe('migration 46 (task type fields)', () => {
   let tempDir: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-migration-46-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-migration-46-'))
   })
 
   afterEach(() => {
@@ -249,9 +252,9 @@ describe('migration 46 (task type fields)', () => {
   })
 
   it('keeps existing types showing every field, with no template', async () => {
-    const dbPath = path.join(tempDir, 'nexus.db')
+    const dbPath = path.join(tempDir, 'ostler.db')
     const backupDir = path.join(tempDir, 'backups')
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       dbPath,
       { backupDir, appVersion: '9.9.9' },
       MIGRATIONS.filter((migration) => migration.version <= 45)
@@ -264,7 +267,7 @@ describe('migration 46 (task type fields)', () => {
       )
       .run()
     before.close()
-    const result = await migrateNexusDatabase(dbPath, { backupDir, appVersion: '9.9.9' })
+    const result = await migrateOstlerDatabase(dbPath, { backupDir, appVersion: '9.9.9' })
     expect(result.from).toBe(45)
     const db = new Database(dbPath)
     try {

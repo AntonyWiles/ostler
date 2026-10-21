@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
-import type { ActivityEntry, PlanningComment } from '@shared/nexus-api'
+import type { ActivityEntry, PlanningComment } from '@shared/ostler-api'
 import { usePeople } from '../../context/PeopleContext'
 import { useConfig } from '../../hooks/useConfig'
 import { isChatSendShortcut } from '../../utils/chatSendKey'
@@ -28,13 +28,13 @@ import { groupActivity, type ActivityFeedItem } from '@shared/activity-groups'
 
 const ACTOR_ICONS: Partial<Record<ActivityEntry['actor']['kind'], LucideIcon>> = {
   agent: Bot,
-  'nexus-ai': Sparkles,
+  'ostler-ai': Sparkles,
   automation: Plug,
   system: Settings,
   rule: Zap
 }
 
-/** Who did it: the person's avatar, or an icon for an agent, Nexus AI, automation or Nexus itself. */
+/** Who did it: the person's avatar, or an icon for an agent, Ostler AI, automation or Ostler itself. */
 export function ActivityActorMark({ actor }: { actor: ActivityEntry['actor'] }) {
   const people = usePeople()
   const person = actor.personId ? people.byId.get(actor.personId) : undefined
@@ -181,11 +181,11 @@ function CommentEntry({
   const edited = comment.updatedAt > comment.createdAt
 
   const remove = async () => {
-    const result = await window.nexusAPI.deletePlanningComment(comment.id)
+    const result = await window.ostlerAPI.deletePlanningComment(comment.id)
     if (!result.ok) return onError(result.error)
     onChanged()
     toastUndo(t('tasks:activityList.commentDeleted'), async () => {
-      const restored = await window.nexusAPI.restorePlanningComment(comment.id)
+      const restored = await window.ostlerAPI.restorePlanningComment(comment.id)
       if (!restored.ok) onError(restored.error)
       onChanged()
     })
@@ -228,7 +228,7 @@ function CommentEntry({
           autoFocus
           onCancel={() => setEditing(false)}
           onSubmit={async (body) => {
-            const result = await window.nexusAPI.updatePlanningComment(comment.id, body)
+            const result = await window.ostlerAPI.updatePlanningComment(comment.id, body)
             if (!result.ok) {
               onError(result.error)
               return false

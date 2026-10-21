@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { HomeProgress } from '@shared/nexus-api'
+import type { HomeProgress } from '@shared/ostler-api'
 import { formatIsoDate } from '@shared/dates'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { localeWeekStart } from '../../ui/calendar-layout'
@@ -41,13 +41,13 @@ export function progressChartLabel(progress: HomeProgress): string {
 export function ProgressCard({ today }: { today: string }) {
   const [choosing, setChoosing] = useState(false)
   const progress = useHomeFeed(
-    () => window.nexusAPI.getHomeProgress({ today, weekStart: localeWeekStart() }),
+    () => window.ostlerAPI.getHomeProgress({ today, weekStart: localeWeekStart() }),
     [today]
   )
   return (
     <Section
       title={t('views:progress.title')}
-      className="nexus-home-progress"
+      className="ostler-home-progress"
       actions={
         <Button size="sm" icon={CalendarDays} onClick={() => setChoosing(true)}>
           {t('views:progress.yourYear')}
@@ -56,16 +56,16 @@ export function ProgressCard({ today }: { today: string }) {
     >
       {progress.value === null ? (
         progress.error ? (
-          <p className="nexus-home-quiet" role="alert">
+          <p className="ostler-home-quiet" role="alert">
             {t('views:progress.couldntLoad')}
           </p>
         ) : (
           <Skeleton lines={2} />
         )
       ) : (
-        <div className="nexus-home-progress__body">
-          <p className="nexus-home-progress__sentence">{progressSentence(progress.value)}</p>
-          <div className="nexus-home-progress__chart">
+        <div className="ostler-home-progress__body">
+          <p className="ostler-home-progress__sentence">{progressSentence(progress.value)}</p>
+          <div className="ostler-home-progress__chart">
             <BarChart
               height={96}
               categories={progress.value.weeks.map((week) => week.weekStart)}

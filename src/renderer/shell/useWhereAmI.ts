@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
-import type { MenuContext, RendererProject } from '@shared/nexus-api'
+import type { MenuContext, RendererProject } from '@shared/ostler-api'
 import { isPrintableView } from '@shared/print-route'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { useFeatures, viewContext } from '../navigation/features'
 import { readLastView, readRecentProjects } from '../navigation/last-view'
 import { parseAppPath } from '../navigation/paths'
@@ -31,7 +31,7 @@ export interface WhereAmI {
  */
 export function useWhereAmI(): WhereAmI {
   const location = useLocation()
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const features = useFeatures()
   const here = parseAppPath(location.pathname)
   const projectId = here && 'projectId' in here ? here.projectId : null
@@ -70,7 +70,7 @@ export function useWhereAmI(): WhereAmI {
 
   const contextKey = JSON.stringify(context)
   useEffect(() => {
-    void window.nexusAPI.setMenuContext?.(context)
+    void window.ostlerAPI.setMenuContext?.(context)
   }, [contextKey])
 
   return { project, label }

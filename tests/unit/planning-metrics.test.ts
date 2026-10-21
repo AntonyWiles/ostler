@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aggregateMetrics, metricsForItem } from '../../electron/services/planning-metrics'
-import type { PlanningStatusTransition, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningStatusTransition, PlanningWorkItem } from '@shared/ostler-api'
 
 const item: PlanningWorkItem = {
   id: 'a',

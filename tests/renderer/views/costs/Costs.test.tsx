@@ -4,11 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type {
-  NexusAPI,
+  OstlerAPI,
   PlanningMilestone,
   PlanningWorkItem,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { summarizeCosts, type Cost, type CostInput, type CostQuery } from '@shared/money'
 import { CostsView } from '@renderer/views/costs/CostsView'
 import { BudgetCard } from '@renderer/costs/BudgetCard'
@@ -17,7 +17,7 @@ import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { ProjectViewProps } from '@renderer/navigation/view-props'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'p1',
@@ -45,7 +45,7 @@ function fakeMoney(initial: Cost[], budget: number | null = 100_000) {
     (query.category === undefined || cost.category === query.category) &&
     (query.state === undefined || cost.state === query.state) &&
     (query.workItemId === undefined || cost.workItemId === query.workItemId)
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     getMoneySummary: async () => ({
       ok: true,
       value: summarizeCosts(costs, budget, 'GBP')
@@ -161,7 +161,7 @@ describe('the Costs view (N6.3a)', () => {
         state: 'paid'
       })
     ])
-    installNexusApi(money.api)
+    installOstlerApi(money.api)
   })
 
   it('lists costs by date with their task, state and amount, and the totals at the foot', async () => {
@@ -255,7 +255,7 @@ describe('the Costs view (N6.3a)', () => {
 
 describe("the Overview's Budget card (N6.3a)", () => {
   it('shows budget, paid, planned, left and the largest categories', async () => {
-    installNexusApi(
+    installOstlerApi(
       fakeMoney([cost({}), cost({ id: 'c2', amount: 10_000, category: 'Food', state: 'paid' })]).api
     )
     wrap(<BudgetCard projectId="p1" />)
@@ -276,7 +276,7 @@ describe("the Overview's Budget card (N6.3a)", () => {
   })
 
   it('says how far over budget it is, in words and the warning tone', async () => {
-    installNexusApi(fakeMoney([cost({ amount: 112_000 })]).api)
+    installOstlerApi(fakeMoney([cost({ amount: 112_000 })]).api)
     wrap(<BudgetCard projectId="p1" />)
     const over = await screen.findByText('Over by £120.00')
     expect(over.closest('[data-tone]')).toHaveAttribute('data-tone', 'warning')
@@ -286,7 +286,7 @@ describe("the Overview's Budget card (N6.3a)", () => {
   it('stays hidden with neither a budget nor costs', async () => {
     const api = fakeMoney([], null).api
     let asked = false
-    installNexusApi({
+    installOstlerApi({
       ...api,
       getMoneySummary: async (...args) => {
         asked = true
@@ -305,7 +305,7 @@ describe("the drawer's Costs section (N6.3a)", () => {
       cost({}),
       cost({ id: 'c2', description: 'Other task', workItemId: 't9' })
     ])
-    installNexusApi(money.api)
+    installOstlerApi(money.api)
     wrap(<TaskCostsSection item={hall} milestones={[milestone]} />)
     expect(await screen.findByText('Hall deposit')).toBeInTheDocument()
     expect(screen.queryByText('Other task')).toBeNull()

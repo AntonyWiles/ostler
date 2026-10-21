@@ -1,4 +1,4 @@
-import type { GithubLinkKind } from '../nexus-api/github-types'
+import type { GithubLinkKind } from '../ostler-api/github-types'
 import { t } from '../i18n'
 import { Refusal } from '../refusal'
 

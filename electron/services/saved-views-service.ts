@@ -6,7 +6,7 @@ import type {
   SavedViewConfig,
   SavedViewType,
   UpdateSavedViewInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { parseSavedViewConfig, parseSavedViewName, parseSavedViewType } from '@shared/saved-views'
 import { t } from '@shared/i18n'
 

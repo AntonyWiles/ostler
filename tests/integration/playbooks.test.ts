@@ -6,13 +6,13 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import type {
-  NexusConfig,
+  OstlerConfig,
   PlaybookRun,
   TaskTemplate,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -27,10 +27,10 @@ describe('playbooks over the automation API', { timeout: 30_000 }, () => {
   let planning: PlanningService
   let harnessService: HarnessService
   let server: AutomationHttpServer
-  let config: NexusConfig
+  let config: OstlerConfig
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-playbooks-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-playbooks-http-'))
     const projectPath = path.join(root, 'project')
     await initProjectRepository(projectPath)
     project = {

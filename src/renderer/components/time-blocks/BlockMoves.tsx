@@ -5,7 +5,7 @@ import type {
   FillDayPiece,
   FillDayPlan,
   TimeBlock
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { formatIsoDate } from '@shared/dates'
 import { clockTime } from '@shared/planning/time-blocks'
 import { t } from '@shared/i18n'
@@ -36,7 +36,7 @@ export function useBlockMoveActions(onChanged?: () => void) {
 
   const undoMoves = (previous: (BlockTime & { blockId: string })[]) => async () => {
     for (const before of previous) {
-      await window.nexusAPI.updateTimeBlock(before.blockId, {
+      await window.ostlerAPI.updateTimeBlock(before.blockId, {
         date: before.date,
         startMinute: before.startMinute,
         lengthMinutes: before.lengthMinutes
@@ -47,7 +47,7 @@ export function useBlockMoveActions(onChanged?: () => void) {
 
   /** Applies a plan of moves; returns the new plan when time moved on. */
   const applyMoves = async (plan: BlockMovePlan): Promise<BlockMovePlan | 'done' | null> => {
-    const result = await window.nexusAPI.applyBlockMoves(plan)
+    const result = await window.ostlerAPI.applyBlockMoves(plan)
     if (!result.ok) {
       fail(t('views:blockMoves.couldntMove'), result.error)
       return null
@@ -66,7 +66,7 @@ export function useBlockMoveActions(onChanged?: () => void) {
 
   /** Move to the next free time: one click, worked out and moved at once. */
   const moveOne = async (block: TimeBlock): Promise<void> => {
-    const preview = await window.nexusAPI.previewBlockMoves([block.id])
+    const preview = await window.ostlerAPI.previewBlockMoves([block.id])
     if (!preview.ok) {
       fail(t('views:blockMoves.couldntMove'), preview.error)
       return
@@ -82,7 +82,7 @@ export function useBlockMoveActions(onChanged?: () => void) {
 
   /** Places them; returns the new plan when time moved on. */
   const applyFill = async (plan: FillDayPlan): Promise<FillDayPlan | 'done' | null> => {
-    const result = await window.nexusAPI.applyFillDay(plan)
+    const result = await window.ostlerAPI.applyFillDay(plan)
     if (!result.ok) {
       fail(t('views:blockMoves.couldntFill'), result.error)
       return null
@@ -91,7 +91,7 @@ export function useBlockMoveActions(onChanged?: () => void) {
     onChanged?.()
     const ids = result.value.blocks.map((block) => block.id)
     toastUndo(t('views:blockMoves.placed', { count: ids.length }), async () => {
-      await window.nexusAPI.removeTimeBlocks(ids)
+      await window.ostlerAPI.removeTimeBlocks(ids)
       onChanged?.()
     })
     return 'done'
@@ -146,7 +146,7 @@ export function MoveBlocksDialog({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.previewBlockMoves(key.split(',')).then((result) => {
+    void window.ostlerAPI.previewBlockMoves(key.split(',')).then((result) => {
       if (!live) return
       if (result.ok) setPlan(result.value)
       else setError(result.error)
@@ -245,7 +245,7 @@ export function FillDayDialog({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.previewFillDay(date).then((result) => {
+    void window.ostlerAPI.previewFillDay(date).then((result) => {
       if (!live) return
       if (result.ok) setPlan(result.value)
       else setError(result.error)

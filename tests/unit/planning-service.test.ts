@@ -12,7 +12,7 @@ describe('PlanningService', () => {
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-planning-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-planning-'))
     databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => projectIds)
   })
@@ -25,7 +25,7 @@ describe('PlanningService', () => {
   it('persists goals, milestones, and work items with human-authored defaults', () => {
     const goal = service.createGoal('project-one', {
       title: 'Ship planning',
-      outcome: 'Nexus can organize work before execution'
+      outcome: 'Ostler can organize work before execution'
     })
     const milestone = service.createMilestone('project-one', {
       name: 'Planning foundation',

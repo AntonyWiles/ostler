@@ -7,7 +7,7 @@ import type {
   PlanningWorkItem,
   TimelineOverviewProject,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import {
   buildTimelineOverviewRows,
   filterOverviewProjects,
@@ -52,7 +52,7 @@ describe('Timeline across projects: the first draw’s one query (N5.4)', () => 
   let projects: WatchedProject[]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-timeline-overview-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-timeline-overview-'))
     const databasePath = await createMigratedDatabase(tempDir)
     projects = [project('p1', 'House move'), project('p2', 'Launch'), project('p3', 'Old', false)]
     planning = new PlanningService(databasePath, () => projects.map((candidate) => candidate.id))

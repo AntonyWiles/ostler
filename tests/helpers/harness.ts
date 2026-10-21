@@ -2,7 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import type { HarnessService } from '../../electron/services/harness-service'
-import type { HarnessSession, WatchedProject } from '../../src/shared/nexus-api'
+import type { HarnessSession, WatchedProject } from '../../src/shared/ostler-api'
 
 /**
  * Makes `folder` a Git repository with one entry, as agent copies need

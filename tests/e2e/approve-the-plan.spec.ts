@@ -6,7 +6,7 @@ import * as path from 'path'
 import * as net from 'node:net'
 import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 import { copiedText } from './copied-text'
 
@@ -45,7 +45,7 @@ function reservePort(): Promise<number> {
 }
 
 function makeGitProject(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-plan-project-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-plan-project-'))
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
   fs.writeFileSync(path.join(dir, 'README.md'), '# Scratch\n')
   git('init', '-b', 'main')
@@ -65,7 +65,7 @@ test.afterEach(async () => {
 test('a plan-first run sends a plan, the person approves it from Needs you, and the run carries on', async () => {
   test.setTimeout(90_000)
   projectDir = makeGitProject()
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-'))
   const project: WatchedProject = {
     id: 'e2e-plan-project',
     name: 'E2E plan project',
@@ -98,7 +98,7 @@ test('a plan-first run sends a plan, the person approves it from Needs you, and 
     env: {
       ...environment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: dataDir,
+      OSTLER_USER_DATA: dataDir,
       ELECTRON_DISABLE_GPU: '1'
     }
   })
@@ -109,7 +109,7 @@ test('a plan-first run sends a plan, the person approves it from Needs you, and 
 
   // A Ready task that plans first, queued as the person queues it.
   const taskId = await window.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const item = await api.createPlanningWorkItem(projectId, {
       title: 'Change the greeting',
       status: 'ready',
@@ -124,7 +124,7 @@ test('a plan-first run sends a plan, the person approves it from Needs you, and 
   // A connected agent starts it once its copy is ready.
   const sessionId = await window.evaluate(
     async ({ projectId, taskId }) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       for (let tries = 0; ; tries++) {
         const state = await api.getHarnessState(projectId)
         if (!state.ok) throw new Error(state.error)
@@ -182,7 +182,7 @@ test('a plan-first run sends a plan, the person approves it from Needs you, and 
   }
   expect(session.value.plan?.status).toBe('approved')
   const running = await window.evaluate(async (sessionId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const state = await api.getHarnessState('e2e-plan-project')
     if (!state.ok) throw new Error(state.error)
     return state.value.activeSessions.find((entry) => entry.id === sessionId)?.status
@@ -191,7 +191,7 @@ test('a plan-first run sends a plan, the person approves it from Needs you, and 
 
   // The approved plan is kept with the task.
   const kept = await window.evaluate(async (taskId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const state = await api.getHarnessState('e2e-plan-project')
     if (!state.ok) throw new Error(state.error)
     const workItemId = state.value.taskQueue.find((task) => task.id === taskId)?.planningWorkItemId

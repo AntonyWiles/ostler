@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { RendererConfig, RendererProject } from '@shared/nexus-api'
+import type { RendererConfig, RendererProject } from '@shared/ostler-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
 import type { ViewContext } from './registry'
@@ -49,12 +49,12 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | null = null
     const load = async () => {
-      const result = await window.nexusAPI.getConfig()
+      const result = await window.ostlerAPI.getConfig()
       if (!cancelled && result.ok) setFeatures(featuresFromConfig(result.value))
     }
     const loadTriage = async () => {
       try {
-        const result = await window.nexusAPI.getTriageWaiting()
+        const result = await window.ostlerAPI.getTriageWaiting()
         if (!cancelled && result.ok) setTriageWaiting(new Set(result.value))
       } catch {
         // Not known: To triage stays offered.
@@ -62,7 +62,7 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
     }
     void load()
     void loadTriage()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'config') void load()
       if (update.field === 'planning') {
         // A burst of task changes reads once.
@@ -112,7 +112,7 @@ export function ProjectFeaturesProvider({
 
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI.getProjectAISettings(project.id).then((result) => {
+    void window.ostlerAPI.getProjectAISettings(project.id).then((result) => {
       if (!cancelled && result.ok) setAiProfile(result.value.profile)
     })
     return () => {

@@ -1,13 +1,13 @@
 /* The Timesheet (R2.3). Tokens only. */
 
-.nexus-timesheet {
+.ostler-timesheet {
   display: flex;
   flex-direction: column;
   min-width: 0;
   background: var(--color-bg);
 }
 
-.nexus-timesheet__content {
+.ostler-timesheet__content {
   display: flex;
   flex-direction: column;
   gap: var(--space-400);
@@ -15,13 +15,13 @@
   padding: 0 var(--space-600) var(--space-500);
 }
 
-.nexus-timesheet__filters {
+.ostler-timesheet__filters {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-300);
 }
 
-.nexus-timesheet__layout {
+.ostler-timesheet__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(calc(var(--space-1200) * 4), 1fr);
   gap: var(--space-600);
@@ -29,20 +29,20 @@
 }
 
 @media (max-width: 1100px) {
-  .nexus-timesheet__layout {
+  .ostler-timesheet__layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.nexus-timesheet__days {
+.ostler-timesheet__days {
   display: flex;
   flex-direction: column;
   gap: var(--space-400);
   min-width: 0;
 }
 
-.nexus-timesheet__day-title,
-.nexus-timesheet__totals-title {
+.ostler-timesheet__day-title,
+.ostler-timesheet__totals-title {
   display: flex;
   justify-content: space-between;
   gap: var(--space-300);
@@ -53,19 +53,19 @@
   font-weight: var(--weight-semibold);
 }
 
-.nexus-timesheet__day-total,
-.nexus-timesheet__length,
-.nexus-timesheet__when {
+.ostler-timesheet__day-total,
+.ostler-timesheet__length,
+.ostler-timesheet__when {
   font-variant-numeric: tabular-nums;
 }
 
-.nexus-timesheet__none {
+.ostler-timesheet__none {
   margin: 0;
   color: var(--color-text-muted);
 }
 
-.nexus-timesheet__entries,
-.nexus-timesheet__total-list {
+.ostler-timesheet__entries,
+.ostler-timesheet__total-list {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -73,7 +73,7 @@
   list-style: none;
 }
 
-.nexus-timesheet__entry {
+.ostler-timesheet__entry {
   display: grid;
   grid-template-columns:
     calc(var(--space-800) * 2) minmax(0, 2fr) minmax(0, 1fr)
@@ -91,67 +91,67 @@
   cursor: pointer;
 }
 
-.nexus-timesheet__entry:hover {
+.ostler-timesheet__entry:hover {
   background: var(--color-surface-hover);
 }
 
-.nexus-timesheet__entry:focus-visible,
-.nexus-timesheet__link:focus-visible {
+.ostler-timesheet__entry:focus-visible,
+.ostler-timesheet__link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
 }
 
-.nexus-timesheet__when,
-.nexus-timesheet__project,
-.nexus-timesheet__note {
+.ostler-timesheet__when,
+.ostler-timesheet__project,
+.ostler-timesheet__note {
   color: var(--color-text-secondary);
 }
 
-.nexus-timesheet__task {
+.ostler-timesheet__task {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.nexus-timesheet__task,
-.nexus-timesheet__project,
-.nexus-timesheet__note {
+.ostler-timesheet__task,
+.ostler-timesheet__project,
+.ostler-timesheet__note {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nexus-timesheet__project {
+.ostler-timesheet__project {
   font-size: var(--text-caption);
 }
 
-.nexus-timesheet__length {
+.ostler-timesheet__length {
   font-weight: var(--weight-medium);
   text-align: end;
 }
 
-.nexus-timesheet__totals {
+.ostler-timesheet__totals {
   display: flex;
   flex-direction: column;
   gap: var(--space-200);
   min-width: 0;
 }
 
-.nexus-timesheet__total-list li {
+.ostler-timesheet__total-list li {
   display: flex;
   justify-content: space-between;
   gap: var(--space-300);
   padding: var(--space-100) 0;
 }
 
-.nexus-timesheet__total-list li > :first-child {
+.ostler-timesheet__total-list li > :first-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nexus-timesheet__link {
+.ostler-timesheet__link {
   padding: 0;
   border: 0;
   background: transparent;
@@ -161,6 +161,6 @@
   cursor: pointer;
 }
 
-.nexus-timesheet__link:hover {
+.ostler-timesheet__link:hover {
   text-decoration: underline;
 }

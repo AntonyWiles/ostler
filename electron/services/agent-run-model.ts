@@ -1,10 +1,10 @@
 import type {
   AIConnectionDraft,
   AIModelEffortSupport,
-  NexusConfig,
+  OstlerConfig,
   WatchedProject
-} from '@shared/nexus-api'
-import { isAIEffortLevel } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { isAIEffortLevel } from '@shared/ostler-api'
 import {
   agentEffortConnection,
   agentRunModelChoices,
@@ -27,7 +27,7 @@ export type EffortSupportCheck = (draft: AIConnectionDraft) => Promise<AIModelEf
  * normalised; `{ model: '', effort: '' }` is "the default".
  */
 export async function validateAgentRunChoice(
-  config: NexusConfig,
+  config: OstlerConfig,
   /** Null for a playbook every project can use (N9.6b): only Settings' default applies. */
   project: Pick<WatchedProject, 'autoDispatch'> | null,
   input: unknown,
@@ -67,7 +67,7 @@ export async function validateAgentRunChoice(
  * may name the next run's model. Left out, the task keeps the choice it had.
  */
 export async function validateRunAgainChoice(
-  config: NexusConfig,
+  config: OstlerConfig,
   project: WatchedProject,
   disposition: unknown,
   input: unknown,

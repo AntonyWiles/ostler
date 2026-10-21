@@ -1,7 +1,7 @@
 import { dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreateDayOffInput,
   DayOff,
@@ -9,7 +9,7 @@ import type {
   DaysOffImportInput,
   DaysOffQuery,
   UpdateDayOffInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { MAX_ICS_BYTES } from '@shared/import/ics-read'
 import type { DaysOffService } from '../services/days-off-service'
 import { handleIpc } from './handle-ipc'

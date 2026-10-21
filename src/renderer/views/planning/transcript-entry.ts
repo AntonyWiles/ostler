@@ -1,4 +1,4 @@
-import type { SessionTranscriptEntry } from '@shared/nexus-api'
+import type { SessionTranscriptEntry } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /** What one transcript entry is, for its bubble and label. */

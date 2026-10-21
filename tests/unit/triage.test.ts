@@ -18,11 +18,11 @@ import {
   undoTriageMove
 } from '../../electron/services/triage-service'
 import type { HarnessService } from '../../electron/services/harness-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 import { hiddenQueueRefusal, hiddenReason, isHiddenNow } from '../../src/shared/planning/show-from'
 import { matchesFilter, parseTaskFilter } from '../../src/shared/task-filter'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 
 const human = { kind: 'human' as const }
 const TODAY = '2026-10-07'
@@ -49,8 +49,8 @@ describe('the triage migration (N4.3a)', () => {
   let dbPath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-triage-migration-'))
-    dbPath = path.join(tempDir, 'nexus.db')
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-triage-migration-'))
+    dbPath = path.join(tempDir, 'ostler.db')
   })
 
   afterEach(() => {
@@ -58,7 +58,7 @@ describe('the triage migration (N4.3a)', () => {
   })
 
   it('adds in_triage and captured_by to a version 44 database, leaving its tasks out of triage', async () => {
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       dbPath,
       { backupDir: path.join(tempDir, 'backups'), appVersion: '9.9.9' },
       MIGRATIONS.filter((migration) => migration.version <= 44)
@@ -71,7 +71,7 @@ describe('the triage migration (N4.3a)', () => {
       .run()
     before.close()
 
-    const result = await migrateNexusDatabase(dbPath, {
+    const result = await migrateOstlerDatabase(dbPath, {
       backupDir: path.join(tempDir, 'backups'),
       appVersion: '9.9.9'
     })
@@ -146,7 +146,7 @@ describe('triage (N4.3a)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-triage-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-triage-'))
     dbPath = await createMigratedDatabase(tempDir)
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Off')]
     planning = new PlanningService(dbPath, () => projects.map((entry) => entry.id))

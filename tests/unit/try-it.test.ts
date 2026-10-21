@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) => key,
   decryptApiKey: (value: string) => value,
   sealSecret: (token: string) => token,
@@ -35,7 +35,7 @@ import type {
   HarnessSession,
   WatchedProject,
   WorkspaceSetupRecord
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import type { TryRun } from '../../src/shared/try-it'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -44,7 +44,7 @@ let tempDir: string
 const services: TryItService[] = []
 
 beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-try-it-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-try-it-'))
 })
 
 afterEach(async () => {
@@ -146,7 +146,7 @@ function makeHarness(
   const session = {
     id: 's1',
     status: 'done',
-    workspace: { branchName: 'nexus/s1', worktreePath: copy, baseBranch: 'main', baseCommit: 'x' }
+    workspace: { branchName: 'ostler/s1', worktreePath: copy, baseBranch: 'main', baseCommit: 'x' }
   } as unknown as HarnessSession
   const harness: Harness = {
     project,
@@ -226,20 +226,20 @@ describe('TryItService (N9.4)', { timeout: 30_000 }, () => {
     const copy = await makeCopy()
     const harness = makeHarness(copy)
     process.env.OPENCODE_SERVER_PASSWORD = 'secret-1'
-    process.env.NEXUS_BRIDGE_SECRET = 'secret-2'
+    process.env.OSTLER_BRIDGE_SECRET = 'secret-2'
     try {
       await harness.service.start('p1', 's1', false)
       await until(() => harness.spawned.length === 1)
     } finally {
       delete process.env.OPENCODE_SERVER_PASSWORD
-      delete process.env.NEXUS_BRIDGE_SECRET
+      delete process.env.OSTLER_BRIDGE_SECRET
     }
     expect(harness.order).toEqual(['setup', 'spawn'])
     const { command, cwd, env, child } = harness.spawned[0]
     expect(command).toBe('npm run dev')
     expect(cwd).toBe(copy)
     expect(env.OPENCODE_SERVER_PASSWORD).toBeUndefined()
-    expect(env.NEXUS_BRIDGE_SECRET).toBeUndefined()
+    expect(env.OSTLER_BRIDGE_SECRET).toBeUndefined()
     child.exit(0)
     await until(() => harness.service.get('s1')?.state === 'exited')
   })
@@ -255,13 +255,13 @@ describe('TryItService (N9.4)', { timeout: 30_000 }, () => {
   })
 
   it('the environment is the one workspace setup uses', () => {
-    process.env.NEXUS_BRIDGE_SECRET = 'secret'
+    process.env.OSTLER_BRIDGE_SECRET = 'secret'
     try {
       const env = workspaceCommandEnvironment(tempDir)
-      expect(env.NEXUS_BRIDGE_SECRET).toBeUndefined()
+      expect(env.OSTLER_BRIDGE_SECRET).toBeUndefined()
       expect(env.CI).toBe('1')
     } finally {
-      delete process.env.NEXUS_BRIDGE_SECRET
+      delete process.env.OSTLER_BRIDGE_SECRET
     }
   })
 

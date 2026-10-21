@@ -6,7 +6,7 @@ import type {
   PlanningPriority,
   PlanningWorkItem,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { formatIsoDate, formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { hiddenReason } from '@shared/planning/show-from'
 import type { ScoreField } from '@shared/planning/idea-scores'
@@ -354,7 +354,7 @@ export function fieldListColumns(
       const display = (row: ListTreeRow) => {
         const value = row.item.fieldValues?.[field.id]
         if (value === undefined) return null
-        // A value Nexus AI filled (N8.4) carries its sparkle and says so.
+        // A value Ostler AI filled (N8.4) carries its sparkle and says so.
         const mark = (
           <AiValueMark fill={row.item.fieldFills?.[field.id]} item={row.item} focusable={false} />
         )

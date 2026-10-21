@@ -75,7 +75,7 @@ export const PLAN_FIRST_GUIDANCE =
 
 /** The opening line an embedded agent on a plan-first task reads. Text for agents. */
 export const PLAN_FIRST_EMBEDDED_PROMPT =
-  'This task asks for a plan first. Before you change anything, read what you need, then call nexus_submit_plan with your plan and wait for the person to decide. Do not edit files or commit until the plan is approved.'
+  'This task asks for a plan first. Before you change anything, read what you need, then call ostler_submit_plan with your plan and wait for the person to decide. Do not edit files or commit until the plan is approved.'
 
 /** What an external agent's claim and session say about a plan-first task. Text for agents. */
 export const PLAN_FIRST_EXTERNAL_NOTE =

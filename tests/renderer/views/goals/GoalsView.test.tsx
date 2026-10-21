@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   DeletedPersonalGoal,
   GoalMeasure,
-  NexusAPI,
+  OstlerAPI,
   PersonalGoalView,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { personalGoalProgress } from '@shared/personal-goals'
 import { GoalsView } from '@renderer/views/goals/GoalsView'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const TODAY = '2026-07-02'
 
@@ -30,8 +30,8 @@ const projects = [
   { id: 'p2', name: 'House', color: '#22c55e', icon: null, enabled: false, areaId: null }
 ] as RendererProject[]
 
-vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/context/NexusContext')>()),
+vi.mock('@renderer/context/OstlerContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/context/OstlerContext')>()),
   useProjectList: () => projects,
   useAreas: () => []
 }))
@@ -82,10 +82,10 @@ describe('the Goals view (N5.6b)', () => {
       goals = [goalView({ title: input.title, measure: null })]
       return { ok: true as const, value: goals[0] }
     })
-    installNexusApi({
+    installOstlerApi({
       listPersonalGoals: async () => ({ ok: true, value: goals }),
       createPersonalGoal
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderView()
     expect(await screen.findByRole('heading', { name: 'No goals of your own yet' })).toBeTruthy()
     expect(screen.getByText(/sits outside any project/)).toBeTruthy()
@@ -112,10 +112,10 @@ describe('the Goals view (N5.6b)', () => {
         return { ok: true as const, value: { checkIn: checkIns[0], replaced: null } }
       }
     )
-    installNexusApi({
+    installOstlerApi({
       listPersonalGoals: async () => ({ ok: true, value: goals }),
       recordPersonalGoalCheckIn
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderView()
     const card = await screen.findByRole('article', { name: 'Save £5,000' })
     expect(within(card).getByText('£0 of £5,000')).toBeTruthy()
@@ -144,10 +144,10 @@ describe('the Goals view (N5.6b)', () => {
       )
       return { ok: true as const, value: goals.find((goal) => goal.id === id)! }
     })
-    installNexusApi({
+    installOstlerApi({
       listPersonalGoals: async () => ({ ok: true, value: goals }),
       updatePersonalGoal
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderView()
     fireEvent.change(await screen.findByLabelText('Status of Run 10 km'), {
       target: { value: 'achieved' }
@@ -173,11 +173,11 @@ describe('the Goals view (N5.6b)', () => {
       goals = [goalView()]
       return { ok: true as const, value: goals[0] }
     })
-    installNexusApi({
+    installOstlerApi({
       listPersonalGoals: async () => ({ ok: true, value: goals }),
       deletePersonalGoal,
       restorePersonalGoal
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderView()
     const card = await screen.findByRole('article', { name: 'Save £5,000' })
     fireEvent.click(within(card).getByRole('button', { name: 'Actions for Save £5,000' }))
@@ -213,10 +213,10 @@ describe('the Goals view (N5.6b)', () => {
       goals = [goalView()]
       return { ok: true as const, value: { goalId, personalGoalId, previous: 'pg1' } }
     })
-    installNexusApi({
+    installOstlerApi({
       listPersonalGoals: async () => ({ ok: true, value: goals }),
       setGoalCountsTowards
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderView()
     const card = await screen.findByRole('article', { name: 'Save £5,000' })
     expect(within(card).getByText('£2,100 of £5,000')).toBeTruthy()
@@ -245,7 +245,7 @@ describe('the Goals view (N5.6b)', () => {
       ok: true as const,
       value: { goalId, personalGoalId, previous: null }
     }))
-    installNexusApi({
+    installOstlerApi({
       listPersonalGoals: async () => ({ ok: true, value: goals }),
       listLinkableProjectGoals: async () => ({
         ok: true,
@@ -267,7 +267,7 @@ describe('the Goals view (N5.6b)', () => {
         ]
       }),
       setGoalCountsTowards
-    } as Partial<NexusAPI>)
+    } as Partial<OstlerAPI>)
     renderView()
     const card = await screen.findByRole('article', { name: 'Save £5,000' })
     fireEvent.click(within(card).getByRole('button', { name: 'Actions for Save £5,000' }))

@@ -1,5 +1,5 @@
 /**
- * When Nexus quits (P8.2). With background mode on, closing the window hides
+ * When Ostler quits (P8.2). With background mode on, closing the window hides
  * it and everything keeps running: reminders fire, embedded agents carry on.
  * With it off, closing the window quits, as before. Either way the services
  * stop only on a real quit, before the app exits, in their existing order

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import type { AILibraryGoalProposal, LibraryItem, PlanningGoal } from '@shared/nexus-api'
+import type { AILibraryGoalProposal, LibraryItem, PlanningGoal } from '@shared/ostler-api'
 import {
   Badge,
   Button,
@@ -48,7 +48,7 @@ export function LibraryPlanWorkModal({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    void window.nexusAPI.getPlanningGoals(projectId).then((result) => {
+    void window.ostlerAPI.getPlanningGoals(projectId).then((result) => {
       if (!result.ok) return
       const active = result.value.filter((goal) => goal.status === 'active')
       setGoals(active)
@@ -60,7 +60,7 @@ export function LibraryPlanWorkModal({
     setProposing(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.proposeAIGoalFromLibrary(
+      const result = await window.ostlerAPI.proposeAIGoalFromLibrary(
         projectId,
         readable.map((item) => item.id)
       )
@@ -95,7 +95,7 @@ export function LibraryPlanWorkModal({
     setSaving(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.createPlanningGoal(projectId, {
+      const result = await window.ostlerAPI.createPlanningGoal(projectId, {
         title: title.trim(),
         outcome: outcome.trim()
       })
@@ -123,7 +123,7 @@ export function LibraryPlanWorkModal({
       onClose={onClose}
       canDismiss={!busy}
       title={t('library:libraryPlanWorkModal.planWorkThese')}
-      description={t('library:libraryPlanWorkModal.nexusAiProposesGoal')}
+      description={t('library:libraryPlanWorkModal.ostlerAiProposesGoal')}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
@@ -192,7 +192,7 @@ export function LibraryPlanWorkModal({
               disabled={proposing}
               placeholder={
                 proposing
-                  ? t('library:libraryPlanWorkModal.nexusAiProposingGoal')
+                  ? t('library:libraryPlanWorkModal.ostlerAiProposingGoal')
                   : t('library:libraryPlanWorkModal.goalTitle')
               }
               onChange={(event) => setTitle(event.target.value)}

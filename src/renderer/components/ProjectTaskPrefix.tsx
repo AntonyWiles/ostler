@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { parseTaskPrefix, TASK_PREFIX_MAX } from '@shared/task-key'
 import { Button, InlineAlert, TextField } from '../ui'
 import { t } from '@shared/i18n'
@@ -31,7 +31,7 @@ export function ProjectTaskPrefix({
     const prefix = parseTaskPrefix(draft)
     if (prefix === null) return setError(t('projects:taskPrefix.invalid'))
     if (prefix === saved) return cancel()
-    const result = await window.nexusAPI.updateProject(project.id, { taskPrefix: prefix })
+    const result = await window.ostlerAPI.updateProject(project.id, { taskPrefix: prefix })
     if (!result.ok) return setError(result.error)
     cancel()
     onSaved(result.value)
@@ -39,7 +39,7 @@ export function ProjectTaskPrefix({
 
   if (draft === null)
     return (
-      <div className="nexus-project-settings-folder">
+      <div className="ostler-project-settings-folder">
         <span>
           {saved
             ? t('projects:taskPrefix.current', { prefix: saved, example: `${saved}-12` })
@@ -73,7 +73,7 @@ export function ProjectTaskPrefix({
         }}
       />
       <InlineAlert tone="warning">{t('projects:taskPrefix.warning')}</InlineAlert>
-      <div className="nexus-project-settings-folder">
+      <div className="ostler-project-settings-folder">
         <Button variant="primary" size="sm" onClick={() => void save()}>
           {t('projects:taskPrefix.save')}
         </Button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AssignedTask } from '../../src/shared/nexus-api'
+import type { AssignedTask } from '../../src/shared/ostler-api'
 import { MY_WORK_COMPARERS, groupMyWork } from '../../src/shared/planning/my-work'
 import { sortRows } from '../../src/renderer/ui/data-table-sort'
 

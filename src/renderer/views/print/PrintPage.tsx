@@ -11,7 +11,7 @@ import type {
   PlanningWorkItem,
   RendererProject,
   SavedViewConfig
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { taskCellText, taskCsvHeader } from '@shared/export/task-csv'
 import {
@@ -98,7 +98,7 @@ export function PrintPage({ route }: { route: PrintRoute }) {
   useEffect(() => {
     void (async () => {
       try {
-        const api = window.nexusAPI
+        const api = window.ostlerAPI
         const projects = await unwrap(api.getProjects())
         const project = projects.find((entry) => entry.id === route.projectId)
         if (!project) throw new Error(t('views:printPage.projectNotFound'))

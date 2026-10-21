@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { GitCommit } from '../../src/shared/nexus-api'
+import type { GitCommit } from '../../src/shared/ostler-api'
 import { ConfigStore } from '../../electron/config-store'
 import { PlanningService } from '../../electron/services/planning-service'
 import { EventDatabase } from '../../electron/services/event-database'
@@ -27,7 +27,7 @@ let clock = 1_000
 const prefixOf = (id: string) => store.getProjects().find((p) => p.id === id)?.taskPrefix ?? null
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-commit-links-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-commit-links-'))
   const databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   projectId = store.registerProject({ name: 'Shop', folder: null }).id

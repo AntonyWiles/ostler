@@ -12,7 +12,7 @@ import {
   type OutsideCalendar,
   type StoredCalendar,
   type UpdateCalendarInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate } from '@shared/dates'
 import { readIcsCalendar, type IcsCalendarRead } from '@shared/import/ics-read'
 import { expandCalendarEvents } from '@shared/calendar/expand-events'
@@ -73,7 +73,7 @@ export function calendarLinkFailureText(reason: CalendarLinkFailure): string {
  * replaces that calendar's events and nothing else. Events never become
  * work by themselves, and never reach search, exports or the project file:
  * nothing outside this service and its repository reads their tables.
- * Removing a calendar can be undone until Nexus next starts.
+ * Removing a calendar can be undone until Ostler next starts.
  */
 export class OutsideCalendarService {
   private readonly db: Database.Database
@@ -90,7 +90,7 @@ export class OutsideCalendarService {
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
     this.repository = new OutsideCalendarRepository(this.db)
-    // A removal is undoable only while Nexus runs.
+    // A removal is undoable only while Ostler runs.
     this.repository.purgeRemoved()
   }
 
@@ -277,7 +277,7 @@ export class OutsideCalendarService {
     return shown(next)
   }
 
-  /** Removes a calendar; `restore` puts it back until Nexus next starts. */
+  /** Removes a calendar; `restore` puts it back until Ostler next starts. */
   remove(id: string): OutsideCalendar {
     const calendar = this.require(id)
     this.repository.setRemoved(id, this.now())

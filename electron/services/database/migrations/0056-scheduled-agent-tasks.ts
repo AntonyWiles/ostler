@@ -6,7 +6,7 @@ import type { Migration } from './types'
  * new occurrence. Each occurrence records once what its schedule did: queued
  * it, or why not ('agentsOff', 'noFolder', 'alreadyQueued', or 'refused' with
  * the reason), and when. Recorded in the database so a restart, or days
- * missed while Nexus was closed, never queue an occurrence twice.
+ * missed while Ostler was closed, never queue an occurrence twice.
  */
 export const scheduledAgentTasks: Migration = {
   version: 56,

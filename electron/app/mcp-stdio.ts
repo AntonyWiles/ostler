@@ -10,7 +10,7 @@ import { openSecret } from '../safe-storage'
  * How an MCP client starts this executable as a project's launcher. It must
  * find the same data folder: a development build passes it as an argument
  * (with the app's folder Electron needs), and a data folder chosen with
- * NEXUS_USER_DATA goes into the client's environment for it.
+ * OSTLER_USER_DATA goes into the client's environment for it.
  */
 export function mcpStdioLaunch(projectId: string, dataDir: string): McpStdioLaunch {
   const args = [MCP_STDIO_FLAG, '--project', projectId]
@@ -23,7 +23,7 @@ export function mcpStdioLaunch(projectId: string, dataDir: string): McpStdioLaun
   return {
     command: process.execPath,
     args,
-    ...(process.env.NEXUS_USER_DATA ? { env: { NEXUS_USER_DATA: dataDir } } : {})
+    ...(process.env.OSTLER_USER_DATA ? { env: { OSTLER_USER_DATA: dataDir } } : {})
   }
 }
 
@@ -35,8 +35,8 @@ const LOCAL_STATE = 'Local State'
 
 /**
  * Gives the launcher's own userData folder (kept apart from the data folder
- * the running Nexus owns) a copy of the data folder's key file, so safeStorage
- * opens the tokens Nexus encrypted there. Called before the app is ready,
+ * the running Ostler owns) a copy of the data folder's key file, so safeStorage
+ * opens the tokens Ostler encrypted there. Called before the app is ready,
  * which is when Chromium reads it. A data folder without one has no
  * encrypted token to open.
  */
@@ -51,9 +51,9 @@ export function shareSecureStorageKey(dataDir: string, launcherUserData: string)
 
 /**
  * The stdio launcher's process (D39): main.ts calls this instead of starting
- * Nexus when the arguments carry `--mcp-stdio`. It takes no single-instance
+ * Ostler when the arguments carry `--mcp-stdio`. It takes no single-instance
  * lock, opens no window, starts no service and never touches the database;
- * it bridges stdin and stdout to the running Nexus and exits when stdin ends.
+ * it bridges stdin and stdout to the running Ostler and exits when stdin ends.
  */
 export function runMcpStdioLauncher(
   request: { projectId: string } | { error: string },

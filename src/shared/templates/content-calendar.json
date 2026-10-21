@@ -1,5 +1,5 @@
 {
-  "format": "nexus-project-package",
+  "format": "ostler-project-package",
   "version": 1,
   "template": {
     "description": "Plan and publish regular content, with weekly recurring posts.",

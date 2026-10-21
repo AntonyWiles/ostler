@@ -1,4 +1,4 @@
-.nexus-backup-second-place {
+.ostler-backup-second-place {
   display: flex;
   flex-direction: column;
   gap: var(--space-200);
@@ -6,19 +6,19 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
-.nexus-backup-second-place-heading {
+.ostler-backup-second-place-heading {
   margin: 0;
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
   color: var(--color-text);
 }
 
-.nexus-backup-second-place p {
+.ostler-backup-second-place p {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.nexus-backup-second-place-actions {
+.ostler-backup-second-place-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-200);

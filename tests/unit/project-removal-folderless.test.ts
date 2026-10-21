@@ -6,10 +6,10 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { PlanningService } from '../../electron/services/planning-service'
 import { ProjectRemovalService } from '../../electron/services/project-removal-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
-/** Removal of a project that lives only in Nexus (D4): no folder to read or write. */
+/** Removal of a project that lives only in Ostler (D4): no folder to read or write. */
 describe('ProjectRemovalService for a project without a folder', () => {
   let root: string
   let dataDir: string
@@ -31,7 +31,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
   }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-removal-folderless-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-removal-folderless-'))
     dataDir = path.join(root, 'data')
     fs.mkdirSync(dataDir)
     const databasePath = await createMigratedDatabase(dataDir)
@@ -67,7 +67,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
   it('archives to the folder the human chose, and refuses without one', async () => {
     await expect(removal.writeArchive(project)).rejects.toThrow(/Choose a folder/)
 
-    const chosen = path.join(root, 'Documents', 'Nexus archives', 'Wedding')
+    const chosen = path.join(root, 'Documents', 'Ostler archives', 'Wedding')
     const archive = await removal.writeArchive(project, chosen)
     expect(path.dirname(archive.archivePath)).toBe(chosen)
     expect(archive.files.map((file) => file.name)).toContain('planning_work_items.json')
@@ -77,7 +77,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
     )
   })
 
-  it('purges every record and Nexus folder the project had', async () => {
+  it('purges every record and Ostler folder the project had', async () => {
     // Pictures from agents' reports (N9.1) live in the project's harness folder.
     const pictures = path.join(harness.getProjectDataDir(project.id), 'report-pictures', 's1')
     fs.mkdirSync(pictures, { recursive: true })

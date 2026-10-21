@@ -58,7 +58,7 @@
   background: var(--color-surface-hover);
 }
 
-.ui-button--ai .nexus-icon:first-child {
+.ui-button--ai .ostler-icon:first-child {
   color: var(--color-link);
 }
 

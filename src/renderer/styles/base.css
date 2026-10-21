@@ -122,11 +122,11 @@ time {
   .is-selected,
   .is-active,
   .is-drop-target,
-  .nexus-sidebar-link.active,
-  .nexus-library-row.selected,
-  .nexus-library-tile.selected,
-  .nexus-library-banner.selected,
-  .nexus-library-rail-item.active {
+  .ostler-sidebar-link.active,
+  .ostler-library-row.selected,
+  .ostler-library-tile.selected,
+  .ostler-library-banner.selected,
+  .ostler-library-rail-item.active {
     outline: var(--focus-ring-width) solid Highlight;
     outline-offset: calc(-1 * var(--focus-ring-width));
   }

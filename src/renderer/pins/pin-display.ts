@@ -1,4 +1,4 @@
-import type { PinKind, PinView } from '@shared/nexus-api'
+import type { PinKind, PinView } from '@shared/ostler-api'
 import { PROJECT_VIEWS } from '../navigation/registry'
 import {
   File,

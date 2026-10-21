@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Markdown } from '../../../ui/Markdown'
-import { MEETING_NOTES_AI_ACCESS, type LibraryItem, type LibraryRevision } from '@shared/nexus-api'
+import { MEETING_NOTES_AI_ACCESS, type LibraryItem, type LibraryRevision } from '@shared/ostler-api'
 import {
   libraryBriefTemplate,
   libraryGuideTemplate,
@@ -115,8 +115,8 @@ export function LibraryEditor({
     if (!item) return
     let cancelled = false
     void Promise.all([
-      window.nexusAPI.listLibraryRevisions(projectId, item.id),
-      window.nexusAPI.listItemWorkItems(projectId, item.id)
+      window.ostlerAPI.listLibraryRevisions(projectId, item.id),
+      window.ostlerAPI.listItemWorkItems(projectId, item.id)
     ]).then(([revisionResult, sourceResult]) => {
       if (cancelled) return
       setRevisions(revisionResult.ok ? revisionResult.value : [])
@@ -184,8 +184,11 @@ export function LibraryEditor({
     setError(null)
     try {
       const result = item
-        ? await window.nexusAPI.updateLibraryItem(projectId, item.id, { title: title.trim(), body })
-        : await window.nexusAPI.createLibraryItem(projectId, {
+        ? await window.ostlerAPI.updateLibraryItem(projectId, item.id, {
+            title: title.trim(),
+            body
+          })
+        : await window.ostlerAPI.createLibraryItem(projectId, {
             kind,
             title: title.trim(),
             body,
@@ -249,7 +252,7 @@ export function LibraryEditor({
     setSaving(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.restoreLibraryRevision(projectId, item.id, revision)
+      const result = await window.ostlerAPI.restoreLibraryRevision(projectId, item.id, revision)
       if (!result.ok) {
         setError(result.error)
         return
@@ -265,7 +268,7 @@ export function LibraryEditor({
 
   return (
     <div
-      className="nexus-library-editor"
+      className="ostler-library-editor"
       role="dialog"
       aria-label={
         item
@@ -280,8 +283,8 @@ export function LibraryEditor({
         }
       }}
     >
-      <header className="nexus-library-editor-header">
-        <div className="nexus-library-kicker">
+      <header className="ostler-library-editor-header">
+        <div className="ostler-library-kicker">
           {item
             ? t('library:libraryEditor.edit2', { lowerCase: KIND_LABEL[kind].toLowerCase() })
             : t('library:libraryEditor.new', { lowerCase: KIND_LABEL[kind].toLowerCase() })}
@@ -290,7 +293,7 @@ export function LibraryEditor({
           ref={titleRef}
           label={t('library:libraryEditor.title')}
           hideLabel
-          inputClassName="nexus-library-editor-title"
+          inputClassName="ostler-library-editor-title"
           value={title}
           maxLength={200}
           placeholder={t('library:libraryEditor.title')}
@@ -328,7 +331,7 @@ export function LibraryEditor({
 
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
-      <div className="nexus-library-editor-body">
+      <div className="ostler-library-editor-body">
         {mode === 'write' ? (
           <WritingHelpLayout suggestion={writingHelp.suggestion}>
             <ContextMenu
@@ -353,7 +356,7 @@ export function LibraryEditor({
             >
               <textarea
                 ref={bodyRef}
-                className="nexus-library-editor-text"
+                className="ostler-library-editor-text"
                 aria-label={t('library:libraryEditor.textMarkdown')}
                 value={body}
                 spellCheck
@@ -378,11 +381,11 @@ export function LibraryEditor({
             {bodyLinks.picker}
           </WritingHelpLayout>
         ) : (
-          <div className="nexus-library-editor-preview nexus-library-markdown">
+          <div className="ostler-library-editor-preview ostler-library-markdown">
             {body.trim() ? (
               <Markdown projectId={projectId}>{body}</Markdown>
             ) : (
-              <span className="nexus-library-muted">
+              <span className="ostler-library-muted">
                 {t('library:libraryEditor.nothingPreview')}
               </span>
             )}
@@ -391,21 +394,24 @@ export function LibraryEditor({
 
         {item && (
           <aside
-            className="nexus-library-revisions"
+            className="ostler-library-revisions"
             aria-label={t('library:libraryEditor.revisions')}
           >
-            <div className="nexus-library-kicker">{t('library:libraryEditor.revisions')}</div>
+            <div className="ostler-library-kicker">{t('library:libraryEditor.revisions')}</div>
             {revisions.length === 0 && (
-              <span className="nexus-library-muted">{t('library:libraryEditor.noneYet')}</span>
+              <span className="ostler-library-muted">{t('library:libraryEditor.noneYet')}</span>
             )}
             {revisions.map((revision) => (
-              <div key={revision.revision} className="nexus-library-revision">
+              <div key={revision.revision} className="ostler-library-revision">
                 <span>
                   {t('library:libraryEditor.r', { revision: revision.revision })}
-                  <span className="nexus-library-muted"> · {relativeTime(revision.createdAt)}</span>
+                  <span className="ostler-library-muted">
+                    {' '}
+                    · {relativeTime(revision.createdAt)}
+                  </span>
                 </span>
                 {revision.revision === item.revision ? (
-                  <span className="nexus-library-muted">{t('library:libraryEditor.current')}</span>
+                  <span className="ostler-library-muted">{t('library:libraryEditor.current')}</span>
                 ) : (
                   <Button
                     variant="ghost"
@@ -445,8 +451,8 @@ export function LibraryEditor({
         />
       )}
 
-      <footer className="nexus-library-editor-footer">
-        <span className="nexus-library-muted">
+      <footer className="ostler-library-editor-footer">
+        <span className="ostler-library-muted">
           {sourceCount > 0
             ? t('library:libraryEditor.savingMarksTasksChanged', { count: sourceCount })
             : dirty

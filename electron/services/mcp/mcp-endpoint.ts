@@ -161,7 +161,7 @@ export function createMcpServer(options: McpServerOptions): Server {
       return { isError: true, content: [{ type: 'text', text: error.message }] }
     }
     const response = await options.invoke(routeRequest)
-    const uri = `nexus-automation://${options.projectId}${routeRequest.path}`
+    const uri = `ostler-automation://${options.projectId}${routeRequest.path}`
     return toolResult(response, uri, options.maximumFileBytes)
   })
   return server

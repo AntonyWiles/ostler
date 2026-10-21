@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PlanningDescriptionVersion } from '@shared/nexus-api'
+import type { PlanningDescriptionVersion } from '@shared/ostler-api'
 import { compareLines, type ComparedLine } from '@shared/planning/line-compare'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
@@ -38,7 +38,7 @@ export function DescriptionHistory({
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningDescriptionVersions(workItemId)
+    const result = await window.ostlerAPI.getPlanningDescriptionVersions(workItemId)
     if (result.ok) setVersions(result.value)
     else setError(result.error || t('tasks:descriptionHistory.couldntLoad'))
   }, [workItemId])

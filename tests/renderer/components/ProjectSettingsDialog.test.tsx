@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ProjectAiSettings, RendererProject } from '@shared/nexus-api'
+import type { ProjectAiSettings, RendererProject } from '@shared/ostler-api'
 import { ProjectSettingsDialog } from '@renderer/components/ProjectSettingsDialog'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
-// The projects already in Nexus, for the name's duplicate warning.
-const nexus = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }))
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: nexus.projects, loading: false, refreshProjects: async () => {} })
+// The projects already in Ostler, for the name's duplicate warning.
+const ostler = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }))
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: ostler.projects, loading: false, refreshProjects: async () => {} })
 }))
 
 const project: RendererProject = {
@@ -40,7 +40,7 @@ function renderDialog(ai: boolean) {
       return { ok: true as const, value: settings }
     }
   )
-  installNexusApi({
+  installOstlerApi({
     getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
     getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not needed' }),
     getProjectAISettings: async () => ({ ok: true, value: settings }),
@@ -63,7 +63,7 @@ function renderDialog(ai: boolean) {
   return updateProjectAISettings
 }
 
-describe('ProjectSettingsDialog › Nexus AI', () => {
+describe('ProjectSettingsDialog › Ostler AI', () => {
   it('chooses the kind of project', async () => {
     const update = renderDialog(true)
     expect(await screen.findByRole('radio', { name: 'Auto (general)' })).toBeChecked()
@@ -71,7 +71,7 @@ describe('ProjectSettingsDialog › Nexus AI', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith('p1', { profileSetting: 'software' }))
   })
 
-  it('shows no AI settings while Nexus AI is not set up', async () => {
+  it('shows no AI settings while Ostler AI is not set up', async () => {
     renderDialog(false)
     expect(await screen.findByRole('dialog', { name: 'Garden settings' })).toBeInTheDocument()
     expect(screen.queryByRole('radio', { name: 'Software' })).toBeNull()
@@ -85,7 +85,7 @@ describe('ProjectSettingsDialog › Agents › Conventions', () => {
       ok: true as const,
       value: { ...withFolder, ...updates }
     }))
-    installNexusApi({
+    installOstlerApi({
       getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
       getProjectAutoDispatchConfig: async () => ({
         ok: true,

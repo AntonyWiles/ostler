@@ -4,7 +4,7 @@ import * as os from 'os'
 import * as path from 'path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 
@@ -12,13 +12,13 @@ import { initProjectRepository } from '../helpers/harness'
 // state: some twenty Git processes. About 1.5 s alone, but Windows starts processes
 // slowly while other suites hold every core, and the 5 s default ran out there with
 // no assertion failing. The work is the test, so it gets the time.
-describe('Nexus harness workflow', { timeout: 30_000 }, () => {
+describe('Ostler harness workflow', { timeout: 30_000 }, () => {
   let root: string
   let project: WatchedProject
   let database: EventDatabase
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-workflow-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-harness-workflow-'))
     const projectPath = path.join(root, 'project')
     fs.mkdirSync(path.join(projectPath, 'src'), { recursive: true })
     fs.writeFileSync(path.join(projectPath, 'src', 'index.ts'), 'before\n')
@@ -44,7 +44,7 @@ describe('Nexus harness workflow', { timeout: 30_000 }, () => {
   })
 
   it('records a queued task and a filed report, and links both to the planning work item (P5.2)', async () => {
-    const service = new HarnessService(path.join(root, 'nexus-data'), database)
+    const service = new HarnessService(path.join(root, 'ostler-data'), database)
     const task = service.addTask(project, 'Linked work', 'Details', 'task-p52', 'medium', 'item-1')
     // Adding the same task again is not a second queueing.
     service.addTask(project, 'Linked work', 'Details', 'task-p52', 'medium', 'item-1')
@@ -70,7 +70,7 @@ describe('Nexus harness workflow', { timeout: 30_000 }, () => {
   })
 
   it('persists the queue and a finished session across a restart', async () => {
-    const dataRoot = path.join(root, 'nexus-data')
+    const dataRoot = path.join(root, 'ostler-data')
     const service = new HarnessService(dataRoot, database)
     const task = service.addTask(project, 'Implement feature', 'Use the shared control board')
     const session = await service.startSessionForTask(project, task.id)

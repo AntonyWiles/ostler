@@ -3,7 +3,7 @@ import { useRef, useState, type ReactElement } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LibraryItem, NexusAPI, PlanningComment, PlanningWorkItem } from '@shared/nexus-api'
+import type { LibraryItem, OstlerAPI, PlanningComment, PlanningWorkItem } from '@shared/ostler-api'
 import type { ImproveWritingRequest } from '@shared/writing-help'
 import { useWritingHelp, WritingHelpLayout } from '@renderer/components/WritingHelp'
 import { LibraryEditor } from '@renderer/views/project-detail/library/LibraryEditor'
@@ -14,7 +14,7 @@ import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 import { renderPlanningWorkspace, withWorkspace } from '../fixtures/planning-workspace'
 
@@ -54,7 +54,7 @@ describe('Improve writing in the three editors', () => {
   )
 
   beforeEach(() => {
-    installNexusApi()
+    installOstlerApi()
   })
 
   it('shows on a Library note, and never on one set to Human only or without AI', () => {
@@ -160,7 +160,7 @@ describe('the suggestion', () => {
         }
       }
     })
-    installNexusApi({ improveWriting: improve as unknown as NexusAPI['improveWriting'] })
+    installOstlerApi({ improveWriting: improve as unknown as OstlerAPI['improveWriting'] })
   })
 
   const choose = async (style: string) => {
@@ -229,7 +229,7 @@ describe('Summarise comments', () => {
     id: 'c9',
     projectId: 'p1',
     workItemId: 'w1',
-    authorKind: 'nexus-ai',
+    authorKind: 'ostler-ai',
     authorPersonId: null,
     body: 'Summary',
     createdAt: 0,
@@ -238,7 +238,7 @@ describe('Summarise comments', () => {
   }
 
   function install(count: number) {
-    return installNexusApi({
+    return installOstlerApi({
       getPlanningCommentCounts: async () => ({ ok: true, value: { w1: count } }),
       summariseComments: vi.fn(async () => ({
         ok: true as const,

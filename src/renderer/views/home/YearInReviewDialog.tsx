@@ -19,7 +19,7 @@ export function YearInReviewDialog({ open, onClose }: { open: boolean; onClose: 
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    void window.nexusAPI
+    void window.ostlerAPI
       .getYearInReview({ year: thisYear, weekStart: localeWeekStart() })
       .then((result) => {
         if (!cancelled && result.ok && result.value.years.length > 0) setYears(result.value.years)

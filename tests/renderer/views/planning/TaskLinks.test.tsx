@@ -2,7 +2,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningTaskLink, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningTaskLink, PlanningWorkItem } from '@shared/ostler-api'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { TaskLinksSection } from '@renderer/views/planning/TaskLinksSection'
 import {
@@ -13,7 +13,7 @@ import { useTaskLinkActions } from '@renderer/hooks/planning/useTaskLinkActions'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { WorkItemDrawer } from '@renderer/views/planning/WorkItemDrawer'
 import { MemoryRouter } from 'react-router-dom'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
@@ -43,7 +43,7 @@ describe('Links section (N2.4)', () => {
   it('lists each link with its words and opens the other task', async () => {
     const a = makeWorkItem('a', { title: 'Login fails' })
     const b = makeWorkItem('b', { title: 'Sign-in broken' })
-    installNexusApi({ getPlanningWorkItemLinks: async () => ok([link()]) })
+    installOstlerApi({ getPlanningWorkItemLinks: async () => ok([link()]) })
     const openTask = vi.fn()
     render(
       <ToastProvider>
@@ -59,9 +59,9 @@ describe('Links section (N2.4)', () => {
     const a = makeWorkItem('a', { title: 'Login fails' })
     const b = makeWorkItem('b', { title: 'Sign-in broken' })
     const add = vi.fn(async () => ok(link({ kind: 'relates', role: 'relates' })))
-    installNexusApi({
+    installOstlerApi({
       getPlanningWorkItemLinks: async () => ok([]),
-      addPlanningWorkItemLink: add as NexusAPI['addPlanningWorkItemLink']
+      addPlanningWorkItemLink: add as OstlerAPI['addPlanningWorkItemLink']
     })
     render(
       <ToastProvider>
@@ -87,10 +87,10 @@ describe('Links section (N2.4)', () => {
       return ok(undefined)
     })
     const add = vi.fn(async () => ok(link()))
-    installNexusApi({
+    installOstlerApi({
       getPlanningWorkItemLinks: async () => ok(links),
-      removePlanningWorkItemLink: remove as NexusAPI['removePlanningWorkItemLink'],
-      addPlanningWorkItemLink: add as NexusAPI['addPlanningWorkItemLink']
+      removePlanningWorkItemLink: remove as OstlerAPI['removePlanningWorkItemLink'],
+      addPlanningWorkItemLink: add as OstlerAPI['addPlanningWorkItemLink']
     })
     render(
       <ToastProvider>
@@ -185,7 +185,7 @@ describe('Mark as duplicate and Copy task actions (N2.4)', () => {
 
   it('marks a duplicate, and undo reopens it and removes the link', async () => {
     const task = makeWorkItem('a', { title: 'Sign-in broken' })
-    const api = installNexusApi({
+    const api = installOstlerApi({
       markPlanningWorkItemDuplicate: vi.fn(async () =>
         ok({ workItem: task, link: link({ id: 'l9' }), cancelledTask: false })
       ),
@@ -208,7 +208,7 @@ describe('Mark as duplicate and Copy task actions (N2.4)', () => {
   it('copies a task, opens the copy, and undo removes it for good', async () => {
     const source = makeWorkItem('a', { title: 'Write the guide' })
     const copy = makeWorkItem('c', { title: 'Write the guide (copy)' })
-    const api = installNexusApi({
+    const api = installOstlerApi({
       copyPlanningWorkItem: vi.fn(async () => ok({ workItem: copy, link: link() })),
       deletePlanningWorkItem: vi.fn(async () => ok(undefined)),
       deletePlanningWorkItemForever: vi.fn(async () => ok(undefined))

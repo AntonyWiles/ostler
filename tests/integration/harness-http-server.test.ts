@@ -11,7 +11,7 @@ import {
   DEFAULT_CONFIG,
   type HarnessSession,
   type WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { syncHttpServers } from '../../electron/services/agents-switch'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
@@ -30,7 +30,7 @@ describe('harness-http-server.ts', () => {
   let agent: HarnessSession
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-harness-http-'))
     const projectPath = path.join(root, 'project')
     await initProjectRepository(projectPath)
     project = {
@@ -435,8 +435,8 @@ describe('harness-http-server.ts', () => {
     await saveWork(agent)
     const copy = agent.workspace!.worktreePath
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
-    fs.mkdirSync(path.join(copy, '.nexus-pictures'), { recursive: true })
-    fs.writeFileSync(path.join(copy, '.nexus-pictures', 'home.png'), png)
+    fs.mkdirSync(path.join(copy, '.ostler-pictures'), { recursive: true })
+    fs.writeFileSync(path.join(copy, '.ostler-pictures', 'home.png'), png)
     fs.writeFileSync(path.join(copy, 'notes.txt'), 'not a picture')
     const help = (await (await call('GET', `/harness/${project.id}/help`)).json()) as {
       value: { instructions: string }
@@ -451,7 +451,7 @@ describe('harness-http-server.ts', () => {
         filesChanged: ['README.md'],
         summary: 'Rewrote the README heading.',
         pictures: [
-          { path: '.nexus-pictures/home.png', caption: 'The new heading' },
+          { path: '.ostler-pictures/home.png', caption: 'The new heading' },
           'notes.txt',
           '../x.png'
         ],
@@ -469,7 +469,7 @@ describe('harness-http-server.ts', () => {
     expect(report?.pictures).toEqual([
       {
         name: '1-home.png',
-        path: '.nexus-pictures/home.png',
+        path: '.ostler-pictures/home.png',
         caption: 'The new heading',
         size: png.length
       }
@@ -505,7 +505,7 @@ describe('harness-http-server.ts', () => {
     const workspace = harnessService
       .getState(project)
       .activeSessions.find((item) => item.id === agent.id)!.workspace
-    expect(workspace?.branchName).toMatch(/^nexus\//)
+    expect(workspace?.branchName).toMatch(/^ostler\//)
 
     fs.writeFileSync(path.join(workspace!.worktreePath, 'README.md'), 'edited by agent\n')
     expect(fs.readFileSync(path.join(project.path!, 'README.md'), 'utf8')).toBe('original\n')

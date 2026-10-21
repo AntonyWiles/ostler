@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BRAND } from '@shared/brand'
-import type { UpdateState } from '@shared/nexus-api'
+import type { UpdateState } from '@shared/ostler-api'
 import { CopyDiagnosticsButton } from '../../../components/CopyDiagnosticsButton'
 import { useUpdateState } from '../../../hooks/useUpdateState'
 import { Button, Dialog, ErrorText, ProgressBar, Switch, useConfirm } from '../../../ui'
@@ -64,12 +64,12 @@ function UpdatesGroup() {
       })
       if (!ok) return
     }
-    await run(window.nexusAPI.restartToUpdate('now'))
+    await run(window.ostlerAPI.restartToUpdate('now'))
   }
 
   return (
     <SettingsGroup title={t('settings:aboutSection.updates')}>
-      <p className="nexus-settings-text" role="status">
+      <p className="ostler-settings-text" role="status">
         {updateStatusText(state)}
       </p>
       {state?.status === 'downloading' && (
@@ -77,12 +77,12 @@ function UpdatesGroup() {
       )}
       {error && <ErrorText>{error}</ErrorText>}
       {!off && (
-        <div className="nexus-settings-inline-actions">
+        <div className="ostler-settings-inline-actions">
           {state?.status === 'ready' ? (
             <>
               {state.agentsRunning > 0 && !state.restartWhenAgentsFinish && (
                 <Button
-                  onClick={() => void run(window.nexusAPI.restartToUpdate('when-agents-finish'))}
+                  onClick={() => void run(window.ostlerAPI.restartToUpdate('when-agents-finish'))}
                 >
                   {t('settings:aboutSection.restartWhenAgentsFinish')}
                 </Button>
@@ -95,14 +95,14 @@ function UpdatesGroup() {
               </Button>
             </>
           ) : state?.status === 'available' ? (
-            <Button onClick={() => void run(window.nexusAPI.downloadUpdate())}>
+            <Button onClick={() => void run(window.ostlerAPI.downloadUpdate())}>
               {t('settings:aboutSection.downloadVersion', { version: state.version })}
             </Button>
           ) : (
             <Button
               variant="secondary"
               disabled={state?.status === 'checking' || state?.status === 'downloading'}
-              onClick={() => void run(window.nexusAPI.checkForUpdates())}
+              onClick={() => void run(window.ostlerAPI.checkForUpdates())}
             >
               {t('settings:aboutSection.checkUpdates')}
             </Button>
@@ -110,9 +110,9 @@ function UpdatesGroup() {
         </div>
       )}
       {state && 'notes' in state && state.notes && (
-        <details className="nexus-settings-details">
+        <details className="ostler-settings-details">
           <summary>{t('settings:aboutSection.whatsNew', { version: state.version })}</summary>
-          <p className="nexus-settings-text nexus-settings-notes">{state.notes}</p>
+          <p className="ostler-settings-text ostler-settings-notes">{state.notes}</p>
         </details>
       )}
       {!off && (
@@ -156,7 +156,7 @@ function LicencesGroup() {
   const show = async () => {
     setOpen(true)
     if (text !== null) return
-    const result = await window.nexusAPI.getThirdPartyNotices()
+    const result = await window.ostlerAPI.getThirdPartyNotices()
     if (result.ok) {
       setText(result.value)
       setError(null)
@@ -183,7 +183,7 @@ function LicencesGroup() {
           <ErrorText>{error}</ErrorText>
         ) : (
           <pre
-            className="nexus-settings-licences"
+            className="ostler-settings-licences"
             tabIndex={0}
             aria-label={t('settings:aboutSection.licenceTexts')}
           >
@@ -199,7 +199,7 @@ function LicencesGroup() {
 export function AboutSection() {
   const [version, setVersion] = useState('')
   useEffect(() => {
-    void window.nexusAPI.getAppVersion().then((result) => {
+    void window.ostlerAPI.getAppVersion().then((result) => {
       if (result.ok) setVersion(result.value)
     })
   }, [])
@@ -207,13 +207,13 @@ export function AboutSection() {
   return (
     <>
       <SettingsGroup title={BRAND.fullName}>
-        <dl className="nexus-settings-stats">
-          <div className="nexus-settings-stat">
+        <dl className="ostler-settings-stats">
+          <div className="ostler-settings-stat">
             <dt>{t('settings:aboutSection.version')}</dt>
             <dd className="tabular-nums">{version || '…'}</dd>
           </div>
         </dl>
-        <p className="nexus-settings-text">{t('settings:aboutSection.projectManagerKeepsData')}</p>
+        <p className="ostler-settings-text">{t('settings:aboutSection.projectManagerKeepsData')}</p>
       </SettingsGroup>
 
       <UpdatesGroup />

@@ -3,8 +3,8 @@ import type {
   PlanningDependencyType,
   PlanningPriority,
   PlanningWorkItem
-} from '../nexus-api'
-import { DEFAULT_WORKING_DAYS } from '../nexus-api'
+} from '../ostler-api'
+import { DEFAULT_WORKING_DAYS } from '../ostler-api'
 import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate } from '../dates'
 import { shiftTaskDates } from './calendar'
 import { dependencyConflicts } from './timeline'

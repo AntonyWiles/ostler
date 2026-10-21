@@ -1,7 +1,7 @@
 import i18next, { type i18n as I18n, type TOptions } from 'i18next'
 import { BRAND } from '../brand'
 import { BUNDLED_LOCALES, NAMESPACES } from '../locales'
-import { LANGUAGE_SYSTEM, type LocaleInfo } from '../nexus-api/locale-types'
+import { LANGUAGE_SYSTEM, type LocaleInfo } from '../ostler-api/locale-types'
 import { pseudoLocalizeTree } from './pseudo'
 
 /**
@@ -102,7 +102,7 @@ function canonical(tag: string): string | null {
  * Turns the language setting into what to show and how to format.
  * `systemLocales` are Windows' preferred languages, most preferred first
  * (`app.getPreferredSystemLanguages()`). "Match Windows" takes the first one
- * Nexus has, falling back to English. Dates and numbers follow the Windows
+ * Ostler has, falling back to English. Dates and numbers follow the Windows
  * locale whenever it is in the language shown, so English in New Zealand
  * formats as en-NZ; the pseudo-locale formats as Windows does.
  */

@@ -84,7 +84,7 @@
   MainWindowHandle would have resolved to.
 .EXAMPLE
   # First call: find by title, leave the app open, note the ProcessId line.
-  powershell -ExecutionPolicy Bypass -File screenshot-window.ps1 -Title "Nexus Dashboard"
+  powershell -ExecutionPolicy Bypass -File screenshot-window.ps1 -Title "Ostler"
 .EXAMPLE
   # Later call: reuse that same window directly, then close it.
   powershell -ExecutionPolicy Bypass -File screenshot-window.ps1 -ProcessId 12345 -CloseAfter

@@ -1,5 +1,5 @@
 import { BRAND } from '../brand'
-import { SAMPLE_TEMPLATE_ID } from '../nexus-api/template-types'
+import { SAMPLE_TEMPLATE_ID } from '../ostler-api/template-types'
 import blank from './blank.json'
 import contentCalendar from './content-calendar.json'
 import eventPlanning from './event-planning.json'

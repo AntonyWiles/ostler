@@ -1,7 +1,7 @@
 /**
  * An expected "no": a validation message, a business rule, a feature that
  * needs a linked folder, a merge refused because the folder has changes or
- * conflicts. The person did something Nexus will not do, and the message says
+ * conflicts. The person did something Ostler will not do, and the message says
  * why. Nothing broke, so the IPC layer and the HTTP servers log a refusal as
  * one `INFO` line without a stack, and Copy diagnostics does not count it.
  *

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Switch, useConfirm, useToast } from '../../../ui'
 
@@ -24,7 +24,7 @@ export function TriageSetting({
     setBusy(true)
     try {
       if (!on) {
-        const waiting = await window.nexusAPI.getTriage(project.id)
+        const waiting = await window.ostlerAPI.getTriage(project.id)
         if (!waiting.ok) return onError(waiting.error)
         const count = waiting.value.items.length
         if (count > 0) {
@@ -35,7 +35,7 @@ export function TriageSetting({
             cancelLabel: t('tasks:triage.turnOffCancel')
           })
           if (!accept) return
-          const accepted = await window.nexusAPI.acceptAllTriagedWorkItems(project.id)
+          const accepted = await window.ostlerAPI.acceptAllTriagedWorkItems(project.id)
           if (!accepted.ok) return onError(accepted.error)
           toast({
             title: t('tasks:triage.acceptedAll', { count: accepted.value }),
@@ -43,7 +43,7 @@ export function TriageSetting({
           })
         }
       }
-      const result = await window.nexusAPI.updateProject(project.id, { triageCaptures: on })
+      const result = await window.ostlerAPI.updateProject(project.id, { triageCaptures: on })
       if (result.ok) onSaved(result.value)
       else onError(result.error)
     } finally {

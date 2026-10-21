@@ -4,7 +4,7 @@ import {
   encodeAppearanceArgument,
   encodeLocaleArgument,
   type InitialAppearance
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { snipHashPath, type SnipDisplay } from '@shared/snip'
 import { offScreen, showOffScreen } from '../window'
 import { offScreenArguments } from '../off-screen'
@@ -17,7 +17,7 @@ const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_
 const OVERLAY_APPEARANCE: InitialAppearance = {
   theme: 'dark',
   density: 'comfortable',
-  accent: 'nexus',
+  accent: 'ostler',
   windowsAccent: null,
   systemDark: true
 }
@@ -45,7 +45,7 @@ export function snipImageFromPng(png: Uint8Array): SnipImage | null {
   return image.isEmpty() ? null : wrap(image)
 }
 
-/** The colour of an off-screen snip's picture, as BGRA bytes: Nexus's slate. */
+/** The colour of an off-screen snip's picture, as BGRA bytes: Ostler's slate. */
 const SYNTHETIC_PIXEL = [0x3b, 0x29, 0x1e, 0xff]
 
 /**
@@ -95,7 +95,7 @@ export async function captureDisplays(): Promise<CapturedDisplay[]> {
 
 /**
  * A frameless, always-on-top window over each display, on the snip route of
- * the same page, sandboxed like every Nexus window. Under a test driver the
+ * the same page, sandboxed like every Ostler window. Under a test driver the
  * overlays stay left of every display and never take the focus, as the main
  * window does (`offScreen`).
  */

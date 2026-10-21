@@ -14,7 +14,7 @@ describe('automation-http-server.ts project stages (N5.3)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-stages-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-stages-'))
     store = new ConfigStore(path.join(root, 'config.json'))
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })
     store.registerProject({ name: 'Taxes', folder: null, id: 'taxes' })

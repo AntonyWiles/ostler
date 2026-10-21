@@ -2,12 +2,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject, SearchResult } from '@shared/nexus-api'
+import type { RendererProject, SearchResult } from '@shared/ostler-api'
 import { CommandPalette } from '@renderer/components/CommandPalette'
 import { FocusProvider } from '@renderer/time/FocusProvider'
 import { TimerProvider } from '@renderer/time/TimerProvider'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 const projects = [
   {
@@ -25,8 +25,8 @@ const projects = [
   } as RendererProject
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects })
 }))
 
 const TASK: SearchResult = {
@@ -49,7 +49,7 @@ describe('Focus on… in the command palette (N3.5)', () => {
       ok: true as const,
       value: options?.types?.includes('task') ? [TASK] : []
     }))
-    installNexusApi({
+    installOstlerApi({
       search,
       listSavedViews: async () => ({ ok: true, value: [] }),
       getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }),

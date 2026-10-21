@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { PlanningFieldDefinition } from '@shared/nexus-api'
+import type { PlanningFieldDefinition } from '@shared/ostler-api'
 import {
   CHECKLIST_VALUES,
   CUSTOM_FIELD_OPS,

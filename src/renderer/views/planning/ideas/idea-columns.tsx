@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import type { ListTreeRow } from '@shared/planning/list'
 import { SCORE_STEPS, type ScoreField } from '@shared/planning/idea-scores'
 import { t } from '@shared/i18n'

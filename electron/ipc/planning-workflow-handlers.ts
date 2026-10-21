@@ -1,5 +1,5 @@
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   AIDraftSource,
   AIMasterPlanApproval,
@@ -8,7 +8,7 @@ import type {
   PlanningVerificationStatus,
   PlanningWorkItem,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { TaskSplitJobService } from '../services/task-split-job-service'
 import type { HarnessService } from '../services/harness-service'
@@ -31,7 +31,7 @@ export interface PlanningWorkflowHandlerDependencies {
     workItemIds: string[],
     sources: AIDraftSource[] | undefined
   ): void
-  /** Attaches the library items an approved draft proposed for each task's agent, as `nexus-ai`. */
+  /** Attaches the library items an approved draft proposed for each task's agent, as `ostler-ai`. */
   recordWorkItemAttachments(
     projectId: string,
     entries: { workItemId: string; itemIds: string[] | undefined }[]

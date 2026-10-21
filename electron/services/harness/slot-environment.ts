@@ -13,7 +13,7 @@ import { labelPathLowIntegrity } from '../sandbox-service'
 /**
  * Runtime state must never live inside the Git worktree: it can contain
  * caches, provider configuration, and generated files that are not agent
- * deliverables. Keep it beside Nexus's worktree pool instead.
+ * deliverables. Keep it beside Ostler's worktree pool instead.
  */
 export function slotRuntimeHome(slotPath: string): string {
   return path.join(
@@ -30,13 +30,13 @@ export function slotRuntimeHome(slotPath: string): string {
  *
  * An agent's process runs inside an isolated worktree, and it runs git there
  * constantly -- opencode snapshots the workspace between turns. Handing it the
- * whole of `process.env` handed it Nexus's own `GIT_DIR`/`GIT_WORK_TREE` too,
+ * whole of `process.env` handed it Ostler's own `GIT_DIR`/`GIT_WORK_TREE` too,
  * which point at a different repository entirely, so git inside the slot
  * answered every call with errors like `fatal: '$GIT_DIR' too big` and the
  * agent's snapshots silently failed. Git's own environment is per-repository
  * state, not inheritable configuration; a fresh worktree must discover its own.
  *
- * Provider base URLs go too. Nexus's settings choose the endpoint, but the AI
+ * Provider base URLs go too. Ostler's settings choose the endpoint, but the AI
  * SDK packages opencode loads read `ANTHROPIC_BASE_URL` and friends on their
  * own and expect them to end in `/v1`. Launched from a shell that set
  * `ANTHROPIC_BASE_URL=https://api.anthropic.com` (Claude Code does), every
@@ -70,7 +70,7 @@ export function slotBaseEnvironment(slotPath: string): Record<string, string> {
     // Keeping the npm cache slot-local avoids concurrent sessions racing on or
     // polluting a shared npm cache, and it survives between sessions on a slot.
     npm_config_cache: path.join(home, 'npm-cache'),
-    // Inherited from Nexus, these point at the user's %TEMP%, where esbuild
+    // Inherited from Ostler, these point at the user's %TEMP%, where esbuild
     // (so every Vite build) failed with "Access is denied" removing its own
     // temp files. Beside the slot, never inside the worktree, so nothing here
     // is committed.

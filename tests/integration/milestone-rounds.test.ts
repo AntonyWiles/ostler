@@ -8,7 +8,7 @@ import type {
   PlanningMilestone,
   PlanningWorkItem,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -41,7 +41,7 @@ describe('repeating rounds over the automation API (N5.7a)', () => {
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-rounds-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-rounds-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

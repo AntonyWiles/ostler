@@ -3,7 +3,7 @@ import type {
   PlanningMilestone,
   PlanningWorkItem,
   TimeBlock
-} from '../nexus-api'
+} from '../ostler-api'
 import { blockInstants } from '../planning/time-blocks'
 import { BRAND } from '../brand'
 import { deepLinkFor } from '../deep-link'

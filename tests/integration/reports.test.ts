@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProjectReport, Result, WatchedProject } from '../../src/shared/nexus-api'
-import { IPC_CHANNELS } from '../../src/shared/nexus-api'
+import type { ProjectReport, Result, WatchedProject } from '../../src/shared/ostler-api'
+import { IPC_CHANNELS } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { xmlProblem } from '../helpers/well-formed-xml'
 import { strFromU8, unzipSync } from 'fflate'
@@ -33,7 +33,7 @@ describe('reports: IPC and GET /reports', () => {
   let server: InstanceType<typeof AutomationHttpServer>
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reports-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reports-'))
     project = {
       id: 'report-project',
       name: 'Report project',

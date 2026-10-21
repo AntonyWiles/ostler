@@ -1,4 +1,4 @@
-import type { PlanningTaskType } from './nexus-api/task-type-types'
+import type { PlanningTaskType } from './ostler-api/task-type-types'
 
 /** The most types a project may have. */
 export const MAX_TASK_TYPES = 20

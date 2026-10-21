@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AgentModelConfig } from '@shared/agent-model'
-import type { ProjectAutoDispatchConfig } from '@shared/nexus-api'
+import type { ProjectAutoDispatchConfig } from '@shared/ostler-api'
 
 /** What a run's model is chosen and named from (D42): Settings, and this project's default. */
 export interface AgentModelSettings {
@@ -19,8 +19,8 @@ export function useAgentModelSettings(projectId: string): AgentModelSettings | n
     setSettings(null)
     if (!projectId) return
     void Promise.all([
-      window.nexusAPI.getConfig(),
-      window.nexusAPI.getProjectAutoDispatchConfig(projectId)
+      window.ostlerAPI.getConfig(),
+      window.ostlerAPI.getProjectAutoDispatchConfig(projectId)
     ]).then(([config, project]) => {
       if (cancelled || !config.ok || !project.ok) return
       setSettings({ config: config.value, project: project.value })

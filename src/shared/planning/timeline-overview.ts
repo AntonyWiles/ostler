@@ -3,7 +3,7 @@ import type {
   PlanningMilestone,
   PlanningWorkItem,
   TimelineOverviewProject
-} from '../nexus-api'
+} from '../ostler-api'
 import { isoWeekday, shiftIsoDate } from '../dates'
 import { groupProjectsByArea, type ProjectArea } from '../project-areas'
 import { taskTimelineBar } from './timeline'

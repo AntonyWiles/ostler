@@ -1,4 +1,4 @@
-.nexus-save-template {
+.ostler-save-template {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);

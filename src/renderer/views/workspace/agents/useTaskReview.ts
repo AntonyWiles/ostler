@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { HarnessSession, HarnessSessionDiff } from '@shared/nexus-api'
+import type { HarnessSession, HarnessSessionDiff } from '@shared/ostler-api'
 import { useConfirm, useToast } from '../../../ui'
 import { t } from '@shared/i18n'
 import { openFindings } from '@shared/reviewer-runs'
@@ -41,7 +41,7 @@ export function useTaskReview({
   useEffect(() => {
     if (!session.workspace) return
     let cancelled = false
-    void window.nexusAPI.getHarnessSessionDiff(projectId, session.id).then((result) => {
+    void window.ostlerAPI.getHarnessSessionDiff(projectId, session.id).then((result) => {
       if (cancelled) return
       if (result.ok) setDiff(result.value)
       else setDiffError(true)
@@ -89,7 +89,7 @@ export function useTaskReview({
     }
     let outcome: 'applied' | 'nothing_changed' | 'sent_back' | null = null
     const done = await runHarnessAction(async () => {
-      const result = await window.nexusAPI.applyHarnessTaskWork(
+      const result = await window.ostlerAPI.applyHarnessTaskWork(
         projectId,
         session.id,
         onCurrentVersion
@@ -125,7 +125,7 @@ export function useTaskReview({
     })
     if (!ok) return
     const done = await runHarnessAction(() =>
-      window.nexusAPI.discardHarnessTaskWork(projectId, session.id)
+      window.ostlerAPI.discardHarnessTaskWork(projectId, session.id)
     )
     if (done) onDone?.()
   }

@@ -6,8 +6,8 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { buildHelp } from '../../electron/services/harness-http-server'
 import { buildTaskPrompt } from '../../electron/services/opencode-runner-service'
-import { generateNexusAgentInstructionsMd } from '../../electron/services/opencode/nexus-plugin-template'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import { generateOstlerAgentInstructionsMd } from '../../electron/services/opencode/ostler-plugin-template'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { PLAN_FIRST_AVAILABLE } from '../../src/shared/plan-first'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -29,7 +29,7 @@ describe('plan first, while plans are unavailable', () => {
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-plan-first-off-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-first-off-'))
     database = new EventDatabase(await createMigratedDatabase(tempDir))
     service = new HarnessService(path.join(tempDir, 'data'), database)
     project = {
@@ -57,8 +57,8 @@ describe('plan first, while plans are unavailable', () => {
   })
 
   it('the standing instructions, the opening prompt and the help do not mention plans', () => {
-    const instructions = generateNexusAgentInstructionsMd('C:/slot', 'main', 'abc')
-    expect(instructions).not.toMatch(/plan first|nexus_submit_plan/i)
+    const instructions = generateOstlerAgentInstructionsMd('C:/slot', 'main', 'abc')
+    expect(instructions).not.toMatch(/plan first|ostler_submit_plan/i)
 
     // Even a task carrying the flag (from a later version's state) is not told to plan.
     const prompt = buildTaskPrompt(
@@ -75,7 +75,7 @@ describe('plan first, while plans are unavailable', () => {
       },
       null
     )
-    expect(prompt).not.toContain('nexus_submit_plan')
+    expect(prompt).not.toContain('ostler_submit_plan')
     expect(prompt).toContain('Start now.')
 
     const help = buildHelp(project.id) as { instructions: string; routes: { path: string }[] }

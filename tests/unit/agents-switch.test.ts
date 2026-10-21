@@ -3,7 +3,7 @@ import {
   DEFAULT_CONFIG,
   type HarnessProjectState,
   type WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import {
   assertAgentsCanTurnOff,
   httpServerPorts,

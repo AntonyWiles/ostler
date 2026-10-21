@@ -6,13 +6,13 @@ import type {
   PlanningTaskType,
   ProjectReport,
   ReportTypeSeries
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { TaskCustomFieldsSection } from '@renderer/views/planning/TaskCustomFieldsSection'
 import { OverviewInsights } from '@renderer/views/planning/insights/OverviewInsights'
 import { ProjectTaskTypesManager } from '@renderer/task-types/ProjectTaskTypesManager'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { overdueOnlyReport } from '../../fixtures/report'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
@@ -126,7 +126,7 @@ describe('the Fields picker per task type (N2.7b)', () => {
         value: { ...bug, ...updates }
       })
     )
-    installNexusApi({
+    installOstlerApi({
       getPlanningTaskTypes: async () => ({ ok: true, value: [{ ...bug, fieldIds: null }] }),
       getPlanningFields: async () => ({ ok: true, value: FIELDS }),
       getTaskTemplates: async () => ({

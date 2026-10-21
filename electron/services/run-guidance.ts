@@ -1,4 +1,4 @@
-import type { HarnessGuidance, WatchedProject } from '@shared/nexus-api'
+import type { HarnessGuidance, WatchedProject } from '@shared/ostler-api'
 import type { HarnessService } from './harness-service'
 import { GuidanceRefusal } from './harness/guidance'
 import { t } from '@shared/i18n'

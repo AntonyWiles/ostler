@@ -1,4 +1,4 @@
-import type { AIHaltState } from '@shared/nexus-api'
+import type { AIHaltState } from '@shared/ostler-api'
 import { setAiHalted } from './ai-halt'
 import { abortAllAiRequests } from './ai-provider'
 

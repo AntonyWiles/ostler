@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Person, WatchedProject } from '../../src/shared/nexus-api'
+import type { Person, WatchedProject } from '../../src/shared/ostler-api'
 import { PlanningService } from '../../electron/services/planning-service'
 import {
   ProgressService,
@@ -13,7 +13,7 @@ import {
 import {
   LATEST_SCHEMA_VERSION,
   MIGRATIONS,
-  migrateNexusDatabase
+  migrateOstlerDatabase
 } from '../../electron/services/database/migrations'
 import { CONFIG_MIGRATIONS, ConfigStore } from '../../electron/config-store'
 import {
@@ -43,14 +43,14 @@ const me = { id: 'me', name: 'Ana', workingDays: [1, 2, 3, 4, 5] } as Person
 describe('progress migrations (N3.6)', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-progress-migration-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-progress-migration-'))
   })
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }))
 
   it('migration 48 gives milestones already complete their last update time, marked approximate', async () => {
-    const file = path.join(dir, 'nexus.db')
+    const file = path.join(dir, 'ostler.db')
     const options = { backupDir: path.join(dir, 'backups'), appVersion: 'test' }
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       file,
       options,
       MIGRATIONS.filter((migration) => migration.version <= 47)
@@ -62,7 +62,7 @@ describe('progress migrations (N3.6)', () => {
     insert.run('done', 'Launched', 'complete', 1_700_000_000_000)
     insert.run('open', 'Next', 'active', 1_700_000_000_500)
     before.close()
-    const result = await migrateNexusDatabase(file, options, MIGRATIONS)
+    const result = await migrateOstlerDatabase(file, options, MIGRATIONS)
     expect(result).toMatchObject({ from: 47, to: LATEST_SCHEMA_VERSION })
     const db = new Database(file)
     try {
@@ -141,7 +141,7 @@ describe('what counts as finished (N3.6)', () => {
   let projects: WatchedProject[]
 
   beforeEach(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-progress-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-progress-'))
     planning = new PlanningService(await createMigratedDatabase(dir), () => ['p1', 'p2', 'off'])
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('off', 'Old', false)]
     const person = planning.database.prepare(
@@ -461,7 +461,7 @@ describe("the year's numbers (N3.6)", () => {
   })
 
   it('the service reads the year from the database, with time by Me or no one', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-year-'))
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-year-'))
     const planning = new PlanningService(await createMigratedDatabase(dir), () => ['p1', 'p2'])
     try {
       const move = (id: string, when: number) => {

@@ -1,4 +1,4 @@
-import type { ProjectReport } from '@shared/nexus-api'
+import type { ProjectReport } from '@shared/ostler-api'
 
 /**
  * A project report as main sends it (electron/services/report-builder.ts):

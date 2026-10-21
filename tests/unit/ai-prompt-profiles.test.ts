@@ -4,7 +4,7 @@ import {
   buildNextTasksUserPrompt,
   buildProjectChatAddendum,
   buildWorkItemImprovementUserPrompt
-} from '../../src/shared/nexus-ai-prompts'
+} from '../../src/shared/ostler-ai-prompts'
 import { projectAiProfile } from '../../src/shared/ai-profile'
 
 const evidence = { goal: { title: 'Plan the village fete', outcome: 'A fete on 1 June' } }

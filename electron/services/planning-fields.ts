@@ -13,14 +13,14 @@ import type {
   PlanningFieldValues,
   PlanningFieldValuesInput,
   UpdatePlanningFieldInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   MAX_FIELD_NAME_LENGTH,
   MAX_FIELD_OPTION_LENGTH,
   MAX_FIELD_OPTIONS,
   MAX_PROJECT_FIELDS,
   PLANNING_FIELD_TYPES
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { hasOptions, normalizeFieldValue } from '@shared/planning/custom-fields'
 import { normalizeAiInstruction } from '@shared/planning/ai-fields'
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
@@ -52,7 +52,7 @@ interface FillRow {
   source_hash: string | null
 }
 
-/** Who fills a write's values (N8.4): the person, unless it saves Nexus AI's suggestion. */
+/** Who fills a write's values (N8.4): the person, unless it saves Ostler AI's suggestion. */
 export interface FieldFiller {
   filledBy: PlanningFieldFiller
   sourceHash: string | null
@@ -385,8 +385,8 @@ export class PlanningFields {
 
   /**
    * Writes checked values (from `validate`) for one task. Every write is the
-   * person's, so editing a value Nexus AI filled makes it theirs (N8.4);
-   * only saving Nexus AI's suggestion passes `filler`.
+   * person's, so editing a value Ostler AI filled makes it theirs (N8.4);
+   * only saving Ostler AI's suggestion passes `filler`.
    */
   write(
     projectId: string,
@@ -409,7 +409,7 @@ export class PlanningFields {
 
   /**
    * Marks values already written as filled by someone else (N8.4): a project
-   * file or template bringing Nexus AI's values with who filled them, or an
+   * file or template bringing Ostler AI's values with who filled them, or an
    * undo putting a mark back. Values with no row are left alone.
    */
   markFilled(workItemId: string, fills: PlanningFieldFills): void {

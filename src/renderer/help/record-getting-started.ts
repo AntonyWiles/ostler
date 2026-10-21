@@ -11,7 +11,7 @@ export function recordGettingStarted(activity: GettingStartedActivity): void {
   if (recorded.has(activity)) return
   recorded.add(activity)
   // Optional: a component rendered on its own (tests) may have no such call.
-  const call = window.nexusAPI?.recordGettingStarted
+  const call = window.ostlerAPI?.recordGettingStarted
   if (!call) return
   void call(activity).then((result) => {
     if (!result?.ok) recorded.delete(activity)

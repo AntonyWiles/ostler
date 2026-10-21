@@ -26,7 +26,7 @@ describe('stored secrets', () => {
 
   beforeEach(() => {
     storage.available = false
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-config-secrets-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-config-secrets-'))
     configPath = path.join(tempDir, 'config.json')
   })
 
@@ -62,8 +62,8 @@ describe('stored secrets', () => {
     fs.writeFileSync(
       configPath,
       JSON.stringify({
-        ai: { apiKey: 'nexus-secure:v1:AAAA' },
-        github: { token: 'nexus-secure:v1:BBBB' }
+        ai: { apiKey: 'ostler-secure:v1:AAAA' },
+        github: { token: 'ostler-secure:v1:BBBB' }
       })
     )
     const config = new ConfigStore(configPath).get()

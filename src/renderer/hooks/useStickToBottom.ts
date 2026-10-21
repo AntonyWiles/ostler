@@ -11,7 +11,7 @@ const BOTTOM_THRESHOLD_PX = 24
  *
  * Attach `ref` and `onScroll` to the scrolling element and pass something that
  * changes whenever its content does as `trigger`. Every auto-following view in
- * Nexus should use this rather than setting `scrollTop` itself, so they all
+ * Ostler should use this rather than setting `scrollTop` itself, so they all
  * behave the same.
  *
  * `stuck` is exposed for a UI that shows the state (and `setStuck(false)` lets

@@ -1,4 +1,4 @@
-import type { PlanningDependencyLink, PlanningWorkItem } from '../nexus-api'
+import type { PlanningDependencyLink, PlanningWorkItem } from '../ostler-api'
 import { isIsoDate, isoDaysBetween } from '../dates'
 import { shiftTaskDates } from './calendar'
 import { dependencyLinksOf } from './dependency-links'

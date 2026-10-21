@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { StickyPinResult } from '@shared/sticky-task'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { usePinToDesktop } from '@renderer/shell/sticky-task'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 /**
@@ -33,7 +33,7 @@ describe('Pin to desktop (N5.8b)', () => {
       ok: true as const,
       value: { pinned: true } as StickyPinResult
     }))
-    installNexusApi({ pinTaskToDesktop })
+    installOstlerApi({ pinTaskToDesktop })
     renderPinner()
     fireEvent.click(screen.getByRole('button', { name: 'Pin' }))
     await waitFor(() => expect(pinTaskToDesktop).toHaveBeenCalledWith('p1', 't9'))
@@ -53,7 +53,7 @@ describe('Pin to desktop (N5.8b)', () => {
             }) as StickyPinResult
       })
     )
-    installNexusApi({
+    installOstlerApi({
       pinTaskToDesktop,
       getPlanningWorkItems: async () => ({
         ok: true as const,

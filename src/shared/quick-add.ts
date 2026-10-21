@@ -1,4 +1,4 @@
-import type { PlanningPriority } from './nexus-api'
+import type { PlanningPriority } from './ostler-api'
 import { isIsoDate, isoWeekday, shiftIsoDate } from './dates'
 import { taskPriorityLabel } from './task-labels'
 

@@ -4,7 +4,7 @@ import * as path from 'path'
 import type { Recorder } from './recorder'
 
 /**
- * The monkey playing an external coding agent. Nexus starts the session for a
+ * The monkey playing an external coding agent. Ostler starts the session for a
  * queued task (the person presses "Start this task", or copies the prompt from
  * the queue), and the agent is handed that session: its id, its own token and
  * its folder, a copy of the project made when the task was queued. The agent
@@ -20,7 +20,7 @@ import type { Recorder } from './recorder'
 export interface SimSession {
   id: string
   token: string
-  /** The task Nexus started the session for. */
+  /** The task Ostler started the session for. */
   taskId: string
   workspace: {
     worktreePath: string
@@ -115,7 +115,7 @@ export class SimAgent {
     return this.call('GET', '/help')
   }
 
-  /** The session as Nexus handed it over; the folder's setup has already run. */
+  /** The session as Ostler handed it over; the folder's setup has already run. */
   async read(): Promise<{
     session: { workspace?: { setup?: { status?: string } } | null }
     questions?: { id: string; status: string; answer?: string }[]
@@ -173,7 +173,7 @@ export class SimAgent {
   }
 
   /**
-   * What an agent does when Nexus sends its work back because the project
+   * What an agent does when Ostler sends its work back because the project
    * changed under it: merges the project folder's latest work into its copy,
    * keeping its own side where both changed the same lines, then commits
    * `settled` (the files as it settled them, with both sides) on top.
@@ -223,6 +223,6 @@ export class SimAgent {
   }
 
   private identity(): string[] {
-    return ['-c', `user.name=${this.name}`, '-c', 'user.email=monkey-agent@nexus.invalid']
+    return ['-c', `user.name=${this.name}`, '-c', 'user.email=monkey-agent@ostler.invalid']
   }
 }

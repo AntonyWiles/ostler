@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
-import type { LibraryAiAccess, LibraryItem } from '@shared/nexus-api'
-import { DEFAULT_AI_ACCESS } from '@shared/nexus-api'
+import type { LibraryAiAccess, LibraryItem } from '@shared/ostler-api'
+import { DEFAULT_AI_ACCESS } from '@shared/ostler-api'
 import { Button, Dialog, InlineAlert, SegmentedControl, TextArea, TextField } from '../../../ui'
 import '../../planning/planning-dialogs.css'
 import { ACCESS_OPTIONS, bareHttpUrl } from './libraryUi'
@@ -15,7 +15,7 @@ interface LibraryLinkModalProps {
   onSaved(item: LibraryItem): void
 }
 
-/** Add or edit a link. Nexus stores the URL and note; it never fetches the page. */
+/** Add or edit a link. Ostler stores the URL and note; it never fetches the page. */
 export function LibraryLinkModal({
   projectId,
   item,
@@ -53,8 +53,8 @@ export function LibraryLinkModal({
         aiAccess: access
       }
       const result = item
-        ? await window.nexusAPI.updateLibraryItem(projectId, item.id, fields)
-        : await window.nexusAPI.createLibraryItem(projectId, { kind: 'link', ...fields })
+        ? await window.ostlerAPI.updateLibraryItem(projectId, item.id, fields)
+        : await window.ostlerAPI.createLibraryItem(projectId, { kind: 'link', ...fields })
       if (!result.ok) {
         setError(result.error)
         return
@@ -118,12 +118,12 @@ export function LibraryLinkModal({
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-        <div className="nexus-library-field">
-          <span className="nexus-library-field-label" aria-hidden="true">
-            {t('library:libraryLinkModal.nexusAiAccess')}
+        <div className="ostler-library-field">
+          <span className="ostler-library-field-label" aria-hidden="true">
+            {t('library:libraryLinkModal.ostlerAiAccess')}
           </span>
           <SegmentedControl
-            label={t('library:libraryLinkModal.nexusAiAccess')}
+            label={t('library:libraryLinkModal.ostlerAiAccess')}
             size="sm"
             value={access}
             onChange={setAccess}

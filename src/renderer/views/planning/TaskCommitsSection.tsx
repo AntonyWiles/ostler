@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { PlanningWorkItem, TaskCommit } from '@shared/nexus-api'
+import type { PlanningWorkItem, TaskCommit } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Badge, IconButton, useToast } from '../../ui'
 import { Copy } from '../../ui/icons'
@@ -21,12 +21,12 @@ export function TaskCommitsSection({ item }: { item: PlanningWorkItem }) {
   useEffect(() => {
     let live = true
     const load = async () => {
-      const result = await window.nexusAPI.getWorkItemCommits(item.projectId, item.id)
+      const result = await window.ostlerAPI.getWorkItemCommits(item.projectId, item.id)
       if (live) setCommits(result.ok ? result.value : [])
     }
     void load()
     // New commits arrive with the project's Git state.
-    const unsubscribe = window.nexusAPI.onProjectStateChange((state) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((state) => {
       if (state.projectId === item.projectId && state.field === 'git') void load()
     })
     return () => {
@@ -38,7 +38,7 @@ export function TaskCommitsSection({ item }: { item: PlanningWorkItem }) {
   if (commits.length === 0) return null
 
   const copy = async (hash: string) => {
-    const copied = await window.nexusAPI.copyText(hash)
+    const copied = await window.ostlerAPI.copyText(hash)
     toast(
       copied.ok
         ? { title: t('tasks:taskId.copied', { text: hash }) }

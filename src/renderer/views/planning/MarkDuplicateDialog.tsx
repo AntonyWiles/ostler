@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { Button, Combobox, Dialog, InlineAlert } from '../../ui'
 import { t } from '@shared/i18n'
 
@@ -12,7 +12,7 @@ export interface MarkDuplicateDialogWorkspace {
 
 /**
  * Mark as duplicate (N2.4, N19): pick the original from the project's tasks;
- * Nexus links the two and closes this one as won't do, "Duplicate of …".
+ * Ostler links the two and closes this one as won't do, "Duplicate of …".
  * Won't do's refusals come back from the main process and show here.
  */
 export function MarkDuplicateDialog({

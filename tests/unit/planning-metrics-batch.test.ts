@@ -12,7 +12,7 @@ describe('project metrics from one history query (P9.1)', () => {
   let planning: PlanningService
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-metrics-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-metrics-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
     const milestone = planning.createMilestone('p1', { name: 'Launch' })
     const statuses = ['ready', 'active', 'blocked', 'active', 'review', 'done'] as const

@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { formatIsoDate, shiftIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { useToday } from '../../hooks/useToday'

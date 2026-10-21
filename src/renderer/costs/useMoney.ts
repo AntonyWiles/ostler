@@ -9,7 +9,7 @@ import type { Cost, CostQuery, MoneySummary } from '@shared/money'
 function useOnPlanningChange(reload: () => void): void {
   useEffect(
     () =>
-      window.nexusAPI.onProjectStateChange((update) => {
+      window.ostlerAPI.onProjectStateChange((update) => {
         if (update.field === 'home') reload()
       }),
     [reload]
@@ -23,7 +23,7 @@ export function useMoneySummary(projectId: string): {
 } {
   const [summary, setSummary] = useState<MoneySummary | null>(null)
   const reload = useCallback(async () => {
-    const result = await window.nexusAPI.getMoneySummary(projectId)
+    const result = await window.ostlerAPI.getMoneySummary(projectId)
     if (result.ok) setSummary(result.value)
   }, [projectId])
   useEffect(() => {
@@ -50,8 +50,8 @@ export function useCosts(
   const key = JSON.stringify(query)
   const reload = useCallback(async () => {
     const [list, used] = await Promise.all([
-      window.nexusAPI.listCosts(projectId, JSON.parse(key) as CostQuery),
-      window.nexusAPI.listCostCategories(projectId)
+      window.ostlerAPI.listCosts(projectId, JSON.parse(key) as CostQuery),
+      window.ostlerAPI.listCostCategories(projectId)
     ])
     if (list.ok) {
       setCosts(list.value)

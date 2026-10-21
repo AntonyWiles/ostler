@@ -3,7 +3,7 @@ import type {
   HarnessSession,
   HarnessTask,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 /** A complete work item with sensible defaults; pass only what a case cares about. */
 export function makeWorkItem(
@@ -164,7 +164,7 @@ export function planningScenario(): { items: PlanningWorkItem[]; harness: Harnes
           state: 'preparing',
           preparedAt: '2026-01-01T00:00:00.000Z',
           hasWork: false,
-          branchName: 'nexus/t',
+          branchName: 'ostler/t',
           worktreePath: '/copies/t',
           baseBranch: 'main',
           baseCommit: 'abc'

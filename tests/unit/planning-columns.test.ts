@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { showAgentColumnsWhereNeeded } from '../../electron/services/agents-switch'
-import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 /** A project's columns as the planning service keeps them (R2.4, D34). */
@@ -15,7 +15,7 @@ describe('PlanningService columns', () => {
   const free = { agentsLocked: false }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-columns-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-columns-'))
     service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
   })
 

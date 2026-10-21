@@ -7,7 +7,7 @@ import {
   type Person,
   type PlanningMilestone,
   type RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { formatIsoDate, parseIsoDate, shiftIsoDate } from '@shared/dates'
 import { dateTimeFormat, formatDateTime } from '@shared/format'
 import { taskPriorityLabel } from '@shared/task-labels'
@@ -62,7 +62,7 @@ export function MyWeekPrintPage({ route }: { route: MyWeekPrintRoute }) {
   useEffect(() => {
     void (async () => {
       try {
-        const api = window.nexusAPI
+        const api = window.ostlerAPI
         const last = shiftIsoDate(route.today, UPCOMING_DAYS)
         const [work, projects, people, events] = await Promise.all([
           unwrap(api.getMyWork(route.today)),

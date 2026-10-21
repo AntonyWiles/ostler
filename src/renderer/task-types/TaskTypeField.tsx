@@ -1,4 +1,4 @@
-import type { PlanningTaskType } from '@shared/nexus-api'
+import type { PlanningTaskType } from '@shared/ostler-api'
 import { Select, type SelectOption } from '../ui'
 import { t } from '@shared/i18n'
 

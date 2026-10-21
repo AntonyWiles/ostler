@@ -14,7 +14,7 @@ describe('automation-http-server.ts areas and project icons (N5.1)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-areas-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-areas-'))
     store = new ConfigStore(path.join(root, 'config.json'))
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })
     store.registerProject({ name: 'Taxes', folder: null, id: 'taxes' })

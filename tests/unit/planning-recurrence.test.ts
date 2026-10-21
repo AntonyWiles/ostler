@@ -17,7 +17,7 @@ describe('recurring tasks (P5.6)', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     // Wednesday 7 October 2026, mid-morning.
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-recurrence-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-recurrence-'))
     const databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => ['p1'])
     people = new PeopleService(databasePath)

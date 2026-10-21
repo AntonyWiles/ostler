@@ -1,12 +1,12 @@
 /* The first-run welcome: a centred panel over the whole window. */
 
-.nexus-firstrun {
+.ostler-firstrun {
   display: flex;
   flex-direction: column;
   height: 100vh;
 }
 
-.nexus-welcome {
+.ostler-welcome {
   display: flex;
   flex: 1;
   justify-content: center;
@@ -18,7 +18,7 @@
   color: var(--color-text);
 }
 
-.nexus-welcome-panel {
+.ostler-welcome-panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-400);
@@ -31,13 +31,13 @@
   box-shadow: var(--shadow-md);
 }
 
-.nexus-welcome-header {
+.ostler-welcome-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.nexus-welcome-logo {
+.ostler-welcome-logo {
   display: inline-flex;
   align-items: center;
   gap: var(--space-200);
@@ -46,51 +46,51 @@
   font-weight: var(--weight-semibold);
 }
 
-.nexus-welcome-step {
+.ostler-welcome-step {
   display: flex;
   flex-direction: column;
   gap: var(--space-400);
 }
 
-.nexus-welcome-step h1 {
+.ostler-welcome-step h1 {
   margin: 0;
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-title);
 }
 
-.nexus-welcome-lead {
+.ostler-welcome-lead {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--text-body-lg);
   line-height: var(--leading-body-lg);
 }
 
-.nexus-welcome-footer {
+.ostler-welcome-footer {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-200);
 }
 
-.nexus-welcome-themes {
+.ostler-welcome-themes {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.nexus-welcome-themes legend {
+.ostler-welcome-themes legend {
   margin-bottom: var(--space-200);
   font-size: var(--text-body);
   font-weight: var(--weight-medium);
 }
 
-.nexus-welcome-theme-list {
+.ostler-welcome-theme-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-300);
 }
 
-.nexus-welcome-theme {
+.ostler-welcome-theme {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -101,37 +101,37 @@
   cursor: pointer;
 }
 
-.nexus-welcome-theme:hover {
+.ostler-welcome-theme:hover {
   background: var(--color-surface-hover);
 }
 
-.nexus-welcome-theme.is-selected {
+.ostler-welcome-theme.is-selected {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 var(--border-width) var(--color-accent);
 }
 
 /* The radio itself is visually hidden; the card shows the choice. */
-.nexus-welcome-theme input {
+.ostler-welcome-theme input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.nexus-welcome-theme:has(input:focus-visible) {
+.ostler-welcome-theme:has(input:focus-visible) {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
 }
 
-.nexus-welcome-theme-label {
+.ostler-welcome-theme-label {
   font-weight: var(--weight-medium);
 }
 
-.nexus-welcome-theme-hint {
+.ostler-welcome-theme-hint {
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
 }
 
-.nexus-theme-preview {
+.ostler-theme-preview {
   display: flex;
   height: calc(var(--space-1200) + var(--space-600));
   overflow: hidden;
@@ -139,20 +139,20 @@
   border-radius: var(--radius-control);
 }
 
-.nexus-theme-preview__picture {
+.ostler-theme-preview__picture {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
   background: var(--color-bg);
 }
 
-.nexus-theme-preview__sidebar {
+.ostler-theme-preview__sidebar {
   flex: 0 0 22%;
   background: var(--color-surface-sunken);
   border-right: var(--border-width) solid var(--color-border);
 }
 
-.nexus-theme-preview__main {
+.ostler-theme-preview__main {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -160,32 +160,32 @@
   padding: var(--space-150);
 }
 
-.nexus-theme-preview__bar {
+.ostler-theme-preview__bar {
   height: var(--space-200);
   width: 60%;
   border-radius: var(--radius-full);
   background: var(--color-text-muted);
 }
 
-.nexus-theme-preview__cards {
+.ostler-theme-preview__cards {
   display: flex;
   flex: 1 1 auto;
   gap: var(--space-100);
 }
 
-.nexus-theme-preview__card {
+.ostler-theme-preview__card {
   flex: 1 1 0;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
 }
 
-.nexus-theme-preview__card.is-accent {
+.ostler-theme-preview__card.is-accent {
   border-color: var(--color-accent);
   background: var(--color-accent-subtle);
 }
 
-.nexus-welcome-extras {
+.ostler-welcome-extras {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
@@ -194,7 +194,7 @@
   list-style: none;
 }
 
-.nexus-welcome-extra {
+.ostler-welcome-extra {
   display: flex;
   align-items: center;
   gap: var(--space-300);
@@ -203,35 +203,35 @@
   border-radius: var(--radius-md);
 }
 
-.nexus-welcome-extra-icon {
+.ostler-welcome-extra-icon {
   display: inline-flex;
   flex: 0 0 auto;
   color: var(--color-link);
 }
 
-.nexus-welcome-extra-text {
+.ostler-welcome-extra-text {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.nexus-welcome-extra-text h2 {
+.ostler-welcome-extra-text h2 {
   margin: 0;
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
 }
 
-.nexus-welcome-extra-text p {
+.ostler-welcome-extra-text p {
   margin: var(--space-050) 0 0;
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
 
 @media (max-width: 720px) {
-  .nexus-welcome {
+  .ostler-welcome {
     padding: var(--space-400) var(--space-200);
   }
 
-  .nexus-welcome-panel {
+  .ostler-welcome-panel {
     padding: var(--space-400);
   }
 }

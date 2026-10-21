@@ -8,7 +8,7 @@ import type {
   LibraryQuery,
   LibraryRevision,
   LibraryTextLocation
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ftsMatchExpression, likePattern, searchTerms } from './search-terms'
 import { ItemLinkIndex } from '../item-link-index'
 import { firstMatchOffset, locationAt } from '../library-text-location'
@@ -88,7 +88,7 @@ export interface LibrarySearchDocument {
 export class LibraryRepository {
   private readonly ftsAvailable: boolean
 
-  /** The file must already be migrated (`migrateNexusDatabase`); this class contains no schema. */
+  /** The file must already be migrated (`migrateOstlerDatabase`); this class contains no schema. */
   /** Which texts link to which items (N4.4a): a Library item's text is a source. */
   private readonly links: ItemLinkIndex
 

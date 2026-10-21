@@ -2,13 +2,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MyDayTask, PlanMyDayCandidates, RendererProject } from '@shared/nexus-api'
+import type { MyDayTask, PlanMyDayCandidates, RendererProject } from '@shared/ostler-api'
 import { PlanMyDayDialog, MY_DAY_HOURS_KEY } from '@renderer/components/my-day/PlanMyDayDialog'
 import { MyDaySection } from '@renderer/views/home/MyDaySection'
 import { QuickAddForm } from '@renderer/components/quick-add/QuickAddForm'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'web',
@@ -24,8 +24,8 @@ const project = {
   hasAutomationToken: false
 } as RendererProject
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [project], loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [project], loading: false })
 }))
 
 let me: { id: string; weeklyCapacityHours: number | null; workingDays: number[] } | null = null
@@ -87,7 +87,7 @@ describe('Plan my day', () => {
       value: ids.map((id) => task(id))
     }))
     const onChanged = vi.fn()
-    installNexusApi({
+    installOstlerApi({
       getPlanMyDay: async () => ({ ok: true, value: candidates }),
       startMyDay
     })
@@ -128,7 +128,7 @@ describe('Plan my day', () => {
 
   it('uses the daily capacity from Workload when Me has one', async () => {
     me = { id: 'me', weeklyCapacityHours: 30, workingDays: [1, 2, 3, 4, 5] }
-    installNexusApi({
+    installOstlerApi({
       getPlanMyDay: async () => ({
         ok: true,
         value: { ...candidates, myDay: [candidates.today[0]] }
@@ -155,7 +155,7 @@ describe('My day on Home', () => {
       ok: true as const,
       value: { workItemId: 'a', date: TODAY, broughtBack: null, already: false }
     }))
-    installNexusApi({ updatePlanningWorkItem, moveInMyDay, removeFromMyDay, addToMyDay })
+    installOstlerApi({ updatePlanningWorkItem, moveInMyDay, removeFromMyDay, addToMyDay })
     const onChanged = vi.fn()
     renderIn(
       <MyDaySection
@@ -190,7 +190,7 @@ describe('Quick add to My day', () => {
       ok: true as const,
       value: { workItemId: 'n1', date: TODAY, broughtBack: null, already: false }
     }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
       getTaskTemplates: async () => ({ ok: true, value: [] }),
       createPlanningWorkItem: async () => ({

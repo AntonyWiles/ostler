@@ -1,4 +1,4 @@
-import type { EstimateUnit, PlanningIteration, PlanningIterationStatus } from '@shared/nexus-api'
+import type { EstimateUnit, PlanningIteration, PlanningIterationStatus } from '@shared/ostler-api'
 import { formatIsoDate, shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { sortIterations } from '@shared/planning/iterations'
 import { formatNumber } from '@shared/format'

@@ -1,4 +1,4 @@
-import type { HarnessCommentAnswer } from '@shared/nexus-api'
+import type { HarnessCommentAnswer } from '@shared/ostler-api'
 import type { CommentAnswerCounts, CommentWithAnswer } from '@shared/comment-answers'
 import { Badge, Button, type BadgeTone } from '../../ui'
 import { MessageSquare } from '../../ui/icons'

@@ -8,7 +8,7 @@ import {
   priorityForRow,
   sortIntoMatrix
 } from '../../src/shared/planning/matrix'
-import type { PlanningPriority } from '../../src/shared/nexus-api'
+import type { PlanningPriority } from '../../src/shared/ostler-api'
 
 const today = '2026-10-16'
 

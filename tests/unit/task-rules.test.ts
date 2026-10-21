@@ -16,7 +16,7 @@ import {
   type PlanningRule,
   type PlanningWorkItem,
   type WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import {
   conditionHolds,
   matchingRules,
@@ -235,7 +235,7 @@ describe('rules engine', () => {
       'delete',
       'moveToBin',
       'attachLibraryItem',
-      'askNexusAi',
+      'askOstlerAi',
       'webhook',
       'sendEmail'
     ]) {
@@ -257,7 +257,7 @@ describe('PlanningService rules', () => {
   let databasePath: string
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-rules-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-rules-'))
     databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => ['p1', 'p2'])
     people = new PeopleService(databasePath)

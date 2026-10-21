@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { MAX_RESOLUTION_REASON_LENGTH, type PlanningWorkItem } from '@shared/nexus-api'
+import { MAX_RESOLUTION_REASON_LENGTH, type PlanningWorkItem } from '@shared/ostler-api'
 import { openSubtasksOf } from '@shared/planning/wont-do'
 import { Button, Checkbox, Dialog, InlineAlert, TextField } from '../../ui'
 import './WontDoDialog.css'

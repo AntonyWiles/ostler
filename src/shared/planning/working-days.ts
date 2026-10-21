@@ -1,5 +1,5 @@
-import type { DayOff } from '../nexus-api/days-off-types'
-import { DEFAULT_WORKING_DAYS } from '../nexus-api/people-types'
+import type { DayOff } from '../ostler-api/days-off-types'
+import { DEFAULT_WORKING_DAYS } from '../ostler-api/people-types'
 import { compareIsoDates, isIsoDate, isoDaysBetween, isoWeekday, shiftIsoDate } from '../dates'
 
 /**

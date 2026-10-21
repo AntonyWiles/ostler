@@ -11,7 +11,7 @@ export interface TimelineOverviewSettings {
   filter: TimelineOverviewFilter
 }
 
-export const TIMELINE_OVERVIEW_SETTINGS_KEY = 'nexus.viewSettings.timelineOverview'
+export const TIMELINE_OVERVIEW_SETTINGS_KEY = 'ostler.viewSettings.timelineOverview'
 
 export function defaultTimelineOverviewSettings(): TimelineOverviewSettings {
   return { zoom: 'month', filter: { kind: 'all' } }

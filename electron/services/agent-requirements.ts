@@ -1,6 +1,6 @@
 import { execFile } from 'child_process'
 import { existsSync } from 'fs'
-import type { AgentRequirements, NexusConfig } from '@shared/nexus-api'
+import type { AgentRequirements, OstlerConfig } from '@shared/ostler-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { defaultResolveBinary } from './opencode-runner-service'
 import { getRuntimeApiKey } from './runtime-credentials'
@@ -8,7 +8,7 @@ import { getRuntimeApiKey } from './runtime-credentials'
 export interface AgentRequirementProbes {
   gitVersion(): Promise<string | null>
   runtimePresent(): boolean
-  getConfig(): NexusConfig
+  getConfig(): OstlerConfig
 }
 
 /** Runs `git --version`; null when Git is missing or does not answer in time. */
@@ -31,7 +31,7 @@ export function probeRuntime(): boolean {
 }
 
 /**
- * The guided agent setup's checks (P7.2): Git is installed, Nexus AI is set
+ * The guided agent setup's checks (P7.2): Git is installed, Ostler AI is set
  * up, and the bundled agent runtime is present. Each answer is a fact the
  * dialog pairs with a plain fix; nothing here changes anything.
  */

@@ -3,7 +3,7 @@ import type {
   ImportPreviewRow,
   ImportRowIssue,
   PlanningWorkItemStatus
-} from '../nexus-api'
+} from '../ostler-api'
 import {
   LIMITS,
   PREVIEW_ROWS,

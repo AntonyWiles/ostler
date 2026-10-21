@@ -50,7 +50,7 @@ export function SaveBaselineDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.createBaseline(projectId, {
+    const result = await window.ostlerAPI.createBaseline(projectId, {
       name: clean,
       ...(atLimit ? { replaceId } : {})
     })
@@ -150,7 +150,7 @@ export function BaselinesDialog({
       })
       return
     }
-    const result = await window.nexusAPI.renameBaseline(projectId, renaming.id, clean)
+    const result = await window.ostlerAPI.renameBaseline(projectId, renaming.id, clean)
     if (!result.ok) {
       toast({ title: t('views:baselines.couldNotRename'), body: result.error, tone: 'danger' })
       return
@@ -160,14 +160,14 @@ export function BaselinesDialog({
   }
 
   const remove = async (baseline: Baseline) => {
-    const result = await window.nexusAPI.deleteBaseline(projectId, baseline.id)
+    const result = await window.ostlerAPI.deleteBaseline(projectId, baseline.id)
     if (!result.ok) {
       toast({ title: t('views:baselines.couldNotDelete'), body: result.error, tone: 'danger' })
       return
     }
     await reload()
     toastUndo(t('views:baselines.deleted', { name: baseline.name }), () =>
-      window.nexusAPI.restoreBaseline(projectId, result.value).then(() => reload())
+      window.ostlerAPI.restoreBaseline(projectId, result.value).then(() => reload())
     )
   }
 

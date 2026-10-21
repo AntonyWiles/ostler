@@ -13,12 +13,12 @@ export function useBaselines(projectId: string): {
   const [baselines, setBaselines] = useState<Baseline[]>([])
   const reload = useCallback(async () => {
     if (!projectId) return
-    const result = await window.nexusAPI.listBaselines(projectId)
+    const result = await window.ostlerAPI.listBaselines(projectId)
     if (result.ok) setBaselines(result.value)
   }, [projectId])
   useEffect(() => {
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
   }, [reload])
@@ -35,7 +35,7 @@ export function useBaseline(
     setBaseline(null)
     if (!projectId || !baselineId) return
     let active = true
-    void window.nexusAPI.getBaseline(projectId, baselineId).then((result) => {
+    void window.ostlerAPI.getBaseline(projectId, baselineId).then((result) => {
       if (active && result.ok) setBaseline(result.value)
     })
     return () => {

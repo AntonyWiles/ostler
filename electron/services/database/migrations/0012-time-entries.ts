@@ -6,8 +6,8 @@ import type { Migration } from './types'
  * An entry is the task, its project, the person, when it started, how long it
  * lasted, a note, and whether a timer or a person wrote it. A running timer is
  * the one entry whose `duration_seconds` is null; the partial unique index
- * keeps it to one across Nexus. `heartbeat_at` is the last moment Nexus was
- * seen running with that timer, so a restart can stop it at the time Nexus
+ * keeps it to one across Ostler. `heartbeat_at` is the last moment Ostler was
+ * seen running with that timer, so a restart can stop it at the time Ostler
  * closed. Entries go with their task (cascade), and the project removal
  * service clears them with the project.
  */

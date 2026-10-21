@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ActivityEntry, PlanningWorkItem } from '@shared/nexus-api'
+import type { ActivityEntry, PlanningWorkItem } from '@shared/ostler-api'
 import { COMMENT_SUMMARY_MIN_COMMENTS, type CommentSummary } from '@shared/writing-help'
 import { formatDate } from '@shared/format'
 import { useFeatures } from '../../navigation/features'
@@ -10,9 +10,9 @@ import '../../components/WritingHelp.css'
 import { t } from '@shared/i18n'
 
 /**
- * Summarise comments (N8.2): on a task with enough comments, asks Nexus AI
+ * Summarise comments (N8.2): on a task with enough comments, asks Ostler AI
  * for a short summary and shows it above the thread. Nothing is stored
- * unless the person adds it, as a comment by Nexus AI, with undo.
+ * unless the person adds it, as a comment by Ostler AI, with undo.
  * `entries` is the thread as loaded; a change to it re-counts the comments.
  */
 export function CommentSummaryPanel({
@@ -34,7 +34,7 @@ export function CommentSummaryPanel({
   useEffect(() => {
     if (!features.ai) return
     let cancelled = false
-    void window.nexusAPI.getPlanningCommentCounts(item.projectId).then((result) => {
+    void window.ostlerAPI.getPlanningCommentCounts(item.projectId).then((result) => {
       if (!cancelled && result.ok) setCount(result.value[item.id] ?? 0)
     })
     return () => {
@@ -48,7 +48,7 @@ export function CommentSummaryPanel({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.summariseComments(item.projectId, item.id)
+      const result = await window.ostlerAPI.summariseComments(item.projectId, item.id)
       if (!result.ok) setError(result.error)
       else setSummary(result.value)
     } finally {
@@ -60,7 +60,7 @@ export function CommentSummaryPanel({
     if (!summary) return
     setBusy(true)
     try {
-      const result = await window.nexusAPI.addCommentSummary(
+      const result = await window.ostlerAPI.addCommentSummary(
         item.projectId,
         item.id,
         summary.summary
@@ -73,7 +73,7 @@ export function CommentSummaryPanel({
       onAdded()
       const commentId = result.value.id
       toastUndo(t('ai:commentSummary.added'), async () => {
-        const removed = await window.nexusAPI.deletePlanningComment(commentId)
+        const removed = await window.ostlerAPI.deletePlanningComment(commentId)
         if (!removed.ok) setError(removed.error)
         onAdded()
       })

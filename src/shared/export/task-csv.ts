@@ -4,7 +4,7 @@ import type {
   PlanningFieldDefinition,
   PlanningWorkItem,
   PlanningWorkItemStatus
-} from '../nexus-api'
+} from '../ostler-api'
 import {
   fieldColumnId,
   fieldIdOf,

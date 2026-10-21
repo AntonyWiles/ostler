@@ -1,11 +1,11 @@
-import type { CsvField } from '../nexus-api'
+import type { CsvField } from '../ostler-api'
 import type { ImportTaskDraft } from './import-plan'
 import { t } from '../i18n'
 
 /**
  * Subtasks and Waits on for an import (R4.2): the other tool's references,
  * resolved within the file and checked against the rules a task obeys in
- * Nexus, so the dry run says what the writer will do. A subtask nests at most
+ * Ostler, so the dry run says what the writer will do. A subtask nests at most
  * three levels deep and waits only on tasks under the same parent, and
  * nothing waits on itself, round in a loop. A reference that breaks a rule,
  * or names a row that is not in the file or not imported, is left out with a
@@ -23,7 +23,7 @@ export interface ImportRowRefs {
   blocks: string[]
 }
 
-/** How deep subtasks nest in Nexus (`PlanningService`). */
+/** How deep subtasks nest in Ostler (`PlanningService`). */
 const MAX_DEPTH = 3
 
 type Warn = (line: number, field: CsvField, message: string) => void

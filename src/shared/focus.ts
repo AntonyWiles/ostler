@@ -7,7 +7,7 @@ import {
   FOCUS_MIN_MINUTES,
   type FocusSettings,
   type FocusState
-} from './nexus-api/focus-types'
+} from './ostler-api/focus-types'
 
 /**
  * The focus rules (N3.5) shared by main, the renderer and the automation API:

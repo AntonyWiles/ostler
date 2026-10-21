@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { PlanningWorkItem, TaskPlanRecord } from '@shared/nexus-api'
+import type { PlanningWorkItem, TaskPlanRecord } from '@shared/ostler-api'
 import type { PlanFirstChoice } from '@shared/plan-first'
 import { Select } from '../../ui'
 import { formatRelativeTime } from '@shared/format'
@@ -29,7 +29,7 @@ export function TaskPlanFirst({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.getProjectAutoDispatchConfig(projectId).then((result) => {
+    void window.ostlerAPI.getProjectAutoDispatchConfig(projectId).then((result) => {
       if (live && result.ok) setProjectDefault(result.value.agentsPlanFirst === true)
     })
     return () => {
@@ -41,7 +41,7 @@ export function TaskPlanFirst({
   const runKey = `${item.linkedHarnessTaskId ?? ''}:${item.updatedAt}`
   useEffect(() => {
     let live = true
-    void window.nexusAPI.listWorkItemPlans(item.id).then((result) => {
+    void window.ostlerAPI.listWorkItemPlans(item.id).then((result) => {
       if (live && result.ok) setPlans(result.value)
     })
     return () => {
@@ -53,7 +53,7 @@ export function TaskPlanFirst({
   const queued = item.linkedHarnessTaskId !== null
   const save = async (next: PlanFirstChoice) => {
     setSaving(true)
-    const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { planFirst: next })
+    const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { planFirst: next })
     setSaving(false)
     if (result.ok) onChanged()
     else onError(result.error)

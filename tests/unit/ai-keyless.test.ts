@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { listProviderModels } from '../../electron/services/ai-provider'
 import { requireAi, testAiConnection } from '../../electron/services/ai-access'
 
-function ollama(): NexusConfig {
+function ollama(): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.ai.provider = 'custom'
   config.ai.baseUrl = 'http://localhost:11434/v1'

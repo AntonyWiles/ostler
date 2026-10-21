@@ -2,7 +2,7 @@ import { dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'elect
 import { openExternalUrl } from '../app/security'
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { broadcastToWindows } from '../services/send-to-window'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreateLibraryItemInput,
   ImportLibraryFileInput,
@@ -11,7 +11,7 @@ import type {
   LibraryTextProgress,
   UpdateLibraryItemInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { cleanUrl, type LibraryService } from '../services/library-service'
 import { t } from '@shared/i18n'
 

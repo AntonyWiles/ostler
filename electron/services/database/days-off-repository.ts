@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { DayOff } from '@shared/nexus-api'
+import type { DayOff } from '@shared/ostler-api'
 
 interface DayOffRow {
   id: string

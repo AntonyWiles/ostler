@@ -1,5 +1,5 @@
-import type { WeeklyReview, WeeklyReviewRecord, WeeklyReviewStepId } from '@shared/nexus-api'
-import { WEEKLY_REVIEW_STEPS } from '@shared/nexus-api'
+import type { WeeklyReview, WeeklyReviewRecord, WeeklyReviewStepId } from '@shared/ostler-api'
+import { WEEKLY_REVIEW_STEPS } from '@shared/ostler-api'
 
 /**
  * Where a person is in the weekly review (N1.5), kept in the renderer's
@@ -22,7 +22,7 @@ export interface ReviewProgress {
   dismissed: Partial<Record<WeeklyReviewStepId, string[]>>
 }
 
-export const REVIEW_PROGRESS_KEY = 'nexus.weeklyReview.progress'
+export const REVIEW_PROGRESS_KEY = 'ostler.weeklyReview.progress'
 
 export const EMPTY_PROGRESS: ReviewProgress = {
   step: 0,

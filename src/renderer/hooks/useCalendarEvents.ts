@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CalendarOccurrence } from '@shared/nexus-api'
+import type { CalendarOccurrence } from '@shared/ostler-api'
 import { useCalendars } from '../context/CalendarsContext'
 
 const NONE: CalendarOccurrence[] = []
@@ -22,7 +22,7 @@ export function useCalendarEvents(from: string, to: string, enabled = true): Cal
       return
     }
     let live = true
-    void window.nexusAPI.getCalendarEvents({ from, to }).then((result) => {
+    void window.ostlerAPI.getCalendarEvents({ from, to }).then((result) => {
       if (live) setEvents(result.ok ? result.value : [])
     })
     return () => {

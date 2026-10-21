@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import { WeeklyReviewService } from '../../electron/services/weekly-review-service'
-import type { WatchedProject, WeeklyReviewRecord } from '../../src/shared/nexus-api'
+import type { WatchedProject, WeeklyReviewRecord } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -34,7 +34,7 @@ describe('automation-http-server.ts GET /reviews/last (N1.5)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-reviews-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-reviews-'))
     projects = [watched('home-project', 'token-one'), watched('other-project', 'token-two')]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))

@@ -3,9 +3,9 @@ import type {
   DensitySetting,
   StartPageSetting,
   ThemeSetting
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { useState, type KeyboardEvent } from 'react'
-import { isValidHotkey, sameHotkey } from '@shared/nexus-api'
+import { isValidHotkey, sameHotkey } from '@shared/ostler-api'
 import { Button, Radio, RadioGroup, Select, Switch, TextField, useToast } from '../../../ui'
 import { useOptionalTips } from '../../../tips/TipsProvider'
 import { useFeatures } from '../../../navigation/features'
@@ -14,7 +14,7 @@ import { useAppearance } from '../../../ui/theme/ThemeProvider'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { CalendarsGroup } from './CalendarsGroup'
 import { languageName, t } from '@shared/i18n'
-import { LANGUAGE_SYSTEM } from '@shared/nexus-api'
+import { LANGUAGE_SYSTEM } from '@shared/ostler-api'
 import { useLocale } from '../../../i18n/LocaleProvider'
 import { normalizeWorkingHours, parseClockTime } from '@shared/planning/time-blocks'
 
@@ -61,7 +61,7 @@ const DENSITY_CHOICES: Choice<DensitySetting>[] = [
 
 const ACCENT_CHOICES: Choice<AccentSetting>[] = [
   {
-    value: 'nexus',
+    value: 'ostler',
     get label() {
       return t('settings:general.blue')
     }
@@ -105,7 +105,7 @@ function ChoiceGroup<T extends string>({
   onChange(value: T): void
 }) {
   return (
-    <div className="nexus-settings-row">
+    <div className="ostler-settings-row">
       <RadioGroup legend={legend} orientation="horizontal">
         {choices.map((choice) => (
           <Radio
@@ -118,7 +118,7 @@ function ChoiceGroup<T extends string>({
           />
         ))}
       </RadioGroup>
-      {hint && <p className="nexus-settings-hint">{hint}</p>}
+      {hint && <p className="ostler-settings-hint">{hint}</p>}
     </div>
   )
 }
@@ -139,7 +139,7 @@ function HotkeyField({
   label: string
   hint: string
   value: string
-  /** Another system-wide key of Nexus's: this one cannot be the same (N4.2a). */
+  /** Another system-wide key of Ostler's: this one cannot be the same (N4.2a). */
   taken?: string
   disabled?: boolean
   onCommit(value: string): void
@@ -277,7 +277,7 @@ function LanguageGroup() {
   ]
   return (
     <SettingsGroup title={t('settings:general.language.title')}>
-      <div className="nexus-settings-row">
+      <div className="ostler-settings-row">
         <Select
           label={t('settings:general.language.label')}
           hint={t('settings:general.language.hint')}
@@ -319,7 +319,7 @@ function WorkingHoursGroup() {
       title={t('settings:general.workingHours.title')}
       description={t('settings:general.workingHours.description')}
     >
-      <div className="nexus-settings-row">
+      <div className="ostler-settings-row">
         <TextField
           label={t('settings:general.workingHours.start')}
           type="time"
@@ -360,7 +360,7 @@ function TipsGroup() {
         checked={tips.enabled}
         onChange={(event) => void tips.setEnabled(event.target.checked).then(markSaved)}
       />
-      <div className="nexus-settings-inline-actions">
+      <div className="ostler-settings-inline-actions">
         <Button onClick={tips.startTour}>{t('settings:general.tips.takeTour')}</Button>
         <Button
           variant="ghost"

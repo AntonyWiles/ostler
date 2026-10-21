@@ -1,4 +1,4 @@
-import type { PlanningDependencyLink } from '../nexus-api'
+import type { PlanningDependencyLink } from '../ostler-api'
 import { t } from '../i18n'
 
 /**

@@ -1,4 +1,4 @@
-import type { AIPlanTaskNode } from './nexus-api'
+import type { AIPlanTaskNode } from './ostler-api'
 
 /**
  * The work item description for one approved plan node. It is the single

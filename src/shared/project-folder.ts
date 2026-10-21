@@ -2,7 +2,7 @@ import { t } from './i18n'
 import { Refusal } from './refusal'
 
 /**
- * The one gate for a project's folder (D4). A project may live only in Nexus,
+ * The one gate for a project's folder (D4). A project may live only in Ostler,
  * with no folder on disk, so every reader of `WatchedProject.path` goes through
  * one of these two functions instead of reading the field. No Node imports:
  * main, the renderer and the HTTP servers all share it.

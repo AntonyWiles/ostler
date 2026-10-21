@@ -3,7 +3,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemPlacement,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { columnPlacement, stepPlacement } from '@shared/planning/board'
 import { isTypingTarget } from '../utils/dom'
 

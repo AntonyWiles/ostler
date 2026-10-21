@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
-import type { NexusAPI, WatchedProject } from '../../src/shared/nexus-api'
+import type { OstlerAPI, WatchedProject } from '../../src/shared/ostler-api'
 import {
   closeAudit,
   createSampleProject,
@@ -27,11 +27,11 @@ test.afterEach(async () => {
   target = null
 })
 
-type Api = NexusAPI
+type Api = OstlerAPI
 async function api<T>(page: Page, call: (api: Api) => Promise<T>): Promise<T> {
   return page.evaluate((source) => {
-    const nexus = (globalThis as unknown as { nexusAPI: Api }).nexusAPI
-    return (0, eval)(source)(nexus)
+    const ostler = (globalThis as unknown as { ostlerAPI: Api }).ostlerAPI
+    return (0, eval)(source)(ostler)
   }, `(${call.toString()})`) as Promise<T>
 }
 
@@ -220,11 +220,11 @@ test('creates a project, adds a task and edits every field in the drawer, by key
   // Focus goes back to the card the drawer was opened from.
   await expect(page.getByRole('article', { name: 'Keyboard task edited' })).toBeFocused()
 
-  const saved = await api(page, async (nexus) => {
-    const projects = await nexus.getConfig()
+  const saved = await api(page, async (ostler) => {
+    const projects = await ostler.getConfig()
     if (!projects.ok) return null
     const project = projects.value.projects.find((entry) => entry.name === 'Keyboard project')!
-    const items = await nexus.getPlanningWorkItems(project.id)
+    const items = await ostler.getPlanningWorkItems(project.id)
     return items.ok ? items.value[0] : null
   })
   expect(saved).toMatchObject({
@@ -278,10 +278,10 @@ async function storedTask(page: Page, projectId: string, title: string) {
   return api(
     page,
     new Function(
-      'nexus',
-      `return nexus.getPlanningWorkItems(${JSON.stringify(projectId)}).then((r) => r.ok ? r.value.find((i) => i.title === ${JSON.stringify(title)}) : null)`
+      'ostler',
+      `return ostler.getPlanningWorkItems(${JSON.stringify(projectId)}).then((r) => r.ok ? r.value.find((i) => i.title === ${JSON.stringify(title)}) : null)`
     ) as (
-      nexus: Api
+      ostler: Api
     ) => Promise<{ title: string; targetDate: string | null; startDate: string | null } | null>
   )
 }
@@ -398,11 +398,11 @@ test('changes a setting, backs up and restores, by keyboard', async () => {
   await expect(restore).toBeVisible()
 
   // Something made after the backup, which the restore takes away.
-  await api(page, (nexus) =>
-    nexus.createProject({ name: 'After the backup', color: '', tags: [], notes: '', folder: null })
+  await api(page, (ostler) =>
+    ostler.createProject({ name: 'After the backup', color: '', tags: [], notes: '', folder: null })
   )
 
-  // Restore it: the confirmation, then Nexus restarts. The test starts it
+  // Restore it: the confirmation, then Ostler restarts. The test starts it
   // again itself, on the same data folder, where the restore is applied.
   await target!.app.evaluate(({ app }) => {
     app.relaunch = () => {}
@@ -419,8 +419,8 @@ test('changes a setting, backs up and restores, by keyboard', async () => {
   target = await startApp(target!.dataDir)
   page = target.page
   await page.locator('main').first().waitFor()
-  const names = await api(page, async (nexus) => {
-    const config = await nexus.getConfig()
+  const names = await api(page, async (ostler) => {
+    const config = await ostler.getConfig()
     return config.ok ? config.value.projects.map((project) => project.name) : null
   })
   expect(names).not.toContain('After the backup')
@@ -431,7 +431,7 @@ test('changes a setting, backs up and restores, by keyboard', async () => {
 test('reviews and accepts an agent run, by keyboard', async () => {
   test.setTimeout(120_000)
   // A scratch Git project for the agent to work in.
-  const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-keyboard-agent-'))
+  const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-keyboard-agent-'))
   const git = (cwd: string, ...args: string[]) =>
     execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim()
   fs.writeFileSync(path.join(projectDir, 'README.md'), '# Scratch\n')
@@ -462,13 +462,13 @@ test('reviews and accepts an agent run, by keyboard', async () => {
     const run = await api(
       page,
       new Function(
-        'nexus',
+        'ostler',
         `return (async () => {
-          const task = await nexus.addHarnessTask('keyboard-agent-project', 'Add a changelog', 'Write CHANGELOG.md', 'medium')
+          const task = await ostler.addHarnessTask('keyboard-agent-project', 'Add a changelog', 'Write CHANGELOG.md', 'medium')
           if (!task.ok) return task.error
           // Only a task whose copy is ready can start (simplify pass §2.1).
           for (let tries = 0; ; tries++) {
-            const state = await nexus.getHarnessState('keyboard-agent-project')
+            const state = await ostler.getHarnessState('keyboard-agent-project')
             if (!state.ok) return state.error
             const copy = state.value.taskQueue.find((t) => t.id === task.value.id)?.copy
             if (copy?.state === 'ready') break
@@ -476,11 +476,13 @@ test('reviews and accepts an agent run, by keyboard', async () => {
             if (tries > 200) return 'The copy never became ready'
             await new Promise((resolve) => setTimeout(resolve, 100))
           }
-          const session = await nexus.startHarnessTaskSession('keyboard-agent-project', task.value.id)
+          const session = await ostler.startHarnessTaskSession('keyboard-agent-project', task.value.id)
           if (!session.ok) return session.error
           return { taskId: task.value.id, sessionId: session.value.id, worktree: session.value.workspace.worktreePath }
         })()`
-      ) as (nexus: Api) => Promise<{ taskId: string; sessionId: string; worktree: string } | string>
+      ) as (
+        ostler: Api
+      ) => Promise<{ taskId: string; sessionId: string; worktree: string } | string>
     )
     if (typeof run === 'string') throw new Error(run)
     fs.writeFileSync(path.join(run.worktree, 'CHANGELOG.md'), '# Changelog\n')
@@ -498,14 +500,14 @@ test('reviews and accepts an agent run, by keyboard', async () => {
     const finished = await api(
       page,
       new Function(
-        'nexus',
+        'ostler',
         `return (async () => {
-          const task = await nexus.updateHarnessTask('keyboard-agent-project', ${JSON.stringify(run.taskId)}, 'complete', ${JSON.stringify(run.sessionId)})
+          const task = await ostler.updateHarnessTask('keyboard-agent-project', ${JSON.stringify(run.taskId)}, 'complete', ${JSON.stringify(run.sessionId)})
           if (!task.ok) return task.error
-          const session = await nexus.updateHarnessSession('keyboard-agent-project', ${JSON.stringify(run.sessionId)}, 'Added CHANGELOG.md', true)
+          const session = await ostler.updateHarnessSession('keyboard-agent-project', ${JSON.stringify(run.sessionId)}, 'Added CHANGELOG.md', true)
           return session.ok || session.error
         })()`
-      ) as (nexus: Api) => Promise<true | string>
+      ) as (ostler: Api) => Promise<true | string>
     )
     expect(finished).toBe(true)
 

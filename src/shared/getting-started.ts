@@ -1,11 +1,11 @@
-import type { GettingStartedProgress } from './nexus-api/config-types'
+import type { GettingStartedProgress } from './ostler-api/config-types'
 import { t } from './i18n'
 
 /**
  * Home's getting-started checklist (P8.1). Every step ticks itself from real
  * state or from something the person did, never from a click on the card:
- * tasks and dates are read from the database, Nexus AI from the config, and
- * the rest from the activity Nexus records as it happens
+ * tasks and dates are read from the database, Ostler AI from the config, and
+ * the rest from the activity Ostler records as it happens
  * (`GettingStartedProgress`). Main works the list out (`GettingStartedService`)
  * and the card only shows it.
  */
@@ -65,7 +65,7 @@ export interface GettingStartedState {
   createdTask: boolean
   /** One of those tasks has a due date. */
   datedTask: boolean
-  /** Nexus AI is set up (`isAiConfigured`). */
+  /** Ostler AI is set up (`isAiConfigured`). */
   aiConfigured: boolean
   progress: GettingStartedProgress
 }

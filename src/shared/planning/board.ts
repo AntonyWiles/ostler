@@ -3,7 +3,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemPlacement,
   PlanningWorkItemStatus
-} from '../nexus-api'
+} from '../ostler-api'
 import { orderKeyBetween } from './order-key'
 
 export type BoardSortBy = 'manual' | 'priority' | 'targetDate' | 'title' | 'created'

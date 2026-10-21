@@ -4,7 +4,7 @@ import * as os from 'os'
 import * as path from 'path'
 import { FileWatcherService } from '../../electron/services/file-watcher'
 import type { FSWatcher } from 'chokidar'
-import type { WatchedProject, WatchEvent } from '../../src/shared/nexus-api'
+import type { WatchedProject, WatchEvent } from '../../src/shared/ostler-api'
 
 function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds))
@@ -33,7 +33,7 @@ describe('file-watcher.ts', () => {
   let service: FileWatcherService
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-file-watcher-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-file-watcher-'))
     fs.mkdirSync(path.join(tempDir, 'src'), { recursive: true })
     project = {
       id: 'project-1',

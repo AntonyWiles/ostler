@@ -2,7 +2,7 @@ import type {
   PlanningFieldDefinition,
   PlanningFieldFill,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isAiField, isAiFillOutOfDate, isAiFilled } from '@shared/planning/ai-fields'
 import { Sparkles } from '../../ui/icons'
 import { Tooltip } from '../../ui'
@@ -41,7 +41,7 @@ export function aiValueDescription(
 }
 
 /**
- * The sparkle beside a value Nexus AI filled, with "Filled by Nexus AI" (and
+ * The sparkle beside a value Ostler AI filled, with "Filled by Ostler AI" (and
  * "May be out of date") in its tooltip and accessible name. Nothing for a
  * value the person entered.
  */

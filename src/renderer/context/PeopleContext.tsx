@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { CreatePersonInput, Person } from '@shared/nexus-api'
+import type { CreatePersonInput, Person } from '@shared/ostler-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { unwrapResult } from '../utils/unwrap-result'
 
@@ -42,21 +42,21 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false)
 
   const refresh = useCallback(async () => {
-    const result = await window.nexusAPI.getPeople({ includeArchived: true })
+    const result = await window.ostlerAPI.getPeople({ includeArchived: true })
     if (result.ok) setAll(result.value)
     setLoaded(true)
   }, [])
 
   useEffect(() => {
     void refresh()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'people') void refresh()
     })
   }, [refresh])
 
   const createPerson = useCallback(
     async (input: CreatePersonInput) => {
-      const person = unwrapResult(await window.nexusAPI.createPerson(input))
+      const person = unwrapResult(await window.ostlerAPI.createPerson(input))
       await refresh()
       return person
     },

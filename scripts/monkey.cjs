@@ -1,5 +1,5 @@
 /*
- * `npm run monkey -- [journey|explore|drive|report] [options]`: uses Nexus
+ * `npm run monkey -- [journey|explore|drive|report] [options]`: uses Ostler
  * through its window like a person would, records every action, key and
  * screen, and writes a report of what it found. tests/monkey/README.md has
  * the details; `npm run monkey -- --help` lists the options.
@@ -17,17 +17,17 @@ const HELP = `Usage: npm run monkey -- [mode] [options]
 Modes
   journey   (default) carry the dummy project, Pomodoro Desk, from first run to finished milestones
   explore   a seeded random walk through every screen, pressing what nobody pressed yet
-  drive     open Nexus and take commands over HTTP, for an AI overseer or a person with curl
+  drive     open Ostler and take commands over HTTP, for an AI overseer or a person with curl
   report    rewrite report.md and report.html for an existing run folder: npm run monkey -- report <folder>
 
 Options
-  --ai off|fake|live          Nexus AI: none, the built-in stand-in (default), or a real provider
+  --ai off|fake|live          Ostler AI: none, the built-in stand-in (default), or a real provider
   --ai-preset <id>            live AI: the setup's provider (default anthropic)
   --ai-model <id>             live AI: the model to choose, e.g. a Claude Haiku model id
                               The key is read from the MONKEY_AI_KEY environment variable, never a flag.
   --agents off|simulated|embedded|external
                               who does the coding: nobody, the monkey over the harness API (default),
-                              Nexus's built-in agents, or an external agent you start yourself
+                              Ostler's built-in agents, or an external agent you start yourself
   --phases a,b,c              journey: only these phases (see tests/monkey/journeys/dummy-app.ts)
   --run <folder>              continue an earlier run: same data, same project, new session
   --seed <n>                  explore: replay a walk
@@ -43,8 +43,8 @@ Options
                               and never takes focus, so a run does not get in the way of your work
   --build                     run npm run build and rebuild:native first
 
-Runs live in C:\\temp\\nexus-roadmap\\monkey\\<run> (on Linux, $TMPDIR/nexus-roadmap/monkey/<run>),
-never in your real Nexus data folder.`
+Runs live in C:\\temp\\ostler-roadmap\\monkey\\<run> (on Linux, $TMPDIR/ostler-roadmap/monkey/<run>),
+never in your real Ostler data folder.`
 
 const FLAGS = {
   '--ai': 'MONKEY_AI',
@@ -105,7 +105,7 @@ function main() {
     throw new Error(`No run folder at ${env.MONKEY_RUN_DIR}`)
   }
   // The owner's own key must never reach a monkey's app by accident.
-  delete env.NEXUS_AI_API_KEY
+  delete env.OSTLER_AI_API_KEY
 
   const root = path.resolve(__dirname, '..')
   const npmCli = process.env.npm_execpath
@@ -121,7 +121,7 @@ function main() {
     !fs.existsSync(path.join(root, 'out', 'renderer', 'index.html'))
   ) {
     throw new Error(
-      'Nexus is not built (out/renderer is missing). Add --build, or run npm run build first.'
+      'Ostler is not built (out/renderer is missing). Add --build, or run npm run build first.'
     )
   }
   return run(

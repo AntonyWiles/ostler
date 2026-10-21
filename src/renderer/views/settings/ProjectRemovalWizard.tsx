@@ -4,7 +4,7 @@ import type {
   ProjectRemovalInventory,
   ProjectRemovalPurge,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { Button, Dialog, InlineAlert, Skeleton, TextField } from '../../ui'
 import { ChevronLeft, ChevronRight } from '../../ui/icons'
 import { WizardSteps } from '../../components/WizardSteps'
@@ -32,7 +32,7 @@ const ALL_STEPS: { id: Step; label: string }[] = [
   {
     id: 'review',
     get label() {
-      return t('projects:projectRemovalWizard.whatNexusHolds')
+      return t('projects:projectRemovalWizard.whatOstlerHolds')
     }
   },
   {
@@ -70,7 +70,7 @@ export function ProjectRemovalWizard({
   const STEPS = ALL_STEPS
 
   const loadInventory = async () => {
-    const result = await window.nexusAPI.getProjectRemovalInventory(project.id)
+    const result = await window.ostlerAPI.getProjectRemovalInventory(project.id)
     if (result.ok) setInventory(result.value)
     else setError(result.error)
   }
@@ -84,7 +84,7 @@ export function ProjectRemovalWizard({
   }, [project.id])
 
   /**
-   * Stops one open session from here. A session left open when Nexus last
+   * Stops one open session from here. A session left open when Ostler last
    * closed has no process behind it but still blocks removal, and the board
    * may not list it.
    */
@@ -92,7 +92,7 @@ export function ProjectRemovalWizard({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.stopHarnessSession(project.id, sessionId)
+      const result = await window.ostlerAPI.stopHarnessSession(project.id, sessionId)
       if (!result.ok) {
         setError(result.error)
         return
@@ -122,13 +122,15 @@ export function ProjectRemovalWizard({
 
   const writeArchive = async () => {
     const value = await run<ProjectRemovalArchive>(() =>
-      window.nexusAPI.archiveProjectData(project.id)
+      window.ostlerAPI.archiveProjectData(project.id)
     )
     if (value) setArchive(value)
   }
 
   const removeForever = async () => {
-    const value = await run<ProjectRemovalPurge>(() => window.nexusAPI.purgeProjectData(project.id))
+    const value = await run<ProjectRemovalPurge>(() =>
+      window.ostlerAPI.purgeProjectData(project.id)
+    )
     if (value) {
       setPurge(value)
       setStep('done')
@@ -304,7 +306,7 @@ export function ProjectRemovalWizard({
                         ? t('projects:projectRemovalWizard.agentSessionsStillRunning', {
                             count: inventory.runningSessions
                           })
-                        : t('projects:projectRemovalWizard.sessionsStillOpenNexuss', {
+                        : t('projects:projectRemovalWizard.sessionsStillOpenOstlers', {
                             count: inventory.staleSessions
                           })}
                     </p>
@@ -356,11 +358,11 @@ export function ProjectRemovalWizard({
             </h3>
             <p className="removal-wizard__text">
               {folder === null ? (
-                <>{t('projects:projectRemovalWizard.theseRowsNexussDatabase')}</>
+                <>{t('projects:projectRemovalWizard.theseRowsOstlersDatabase')}</>
               ) : (
                 <Trans
                   i18nKey="projects:projectRemovalWizard.rowsWrittenAt"
-                  values={{ folder: inventory?.archiveRoot ?? '.nexus-archive' }}
+                  values={{ folder: inventory?.archiveRoot ?? '.ostler-archive' }}
                   components={{ code: <code /> }}
                 />
               )}
@@ -430,7 +432,7 @@ export function ProjectRemovalWizard({
         {step === 'confirm' && (
           <section className="dialog-section">
             <h3 className="dialog-section__title">
-              {t('projects:projectRemovalWizard.removeNexus', { projectName: project.name })}
+              {t('projects:projectRemovalWizard.removeOstler', { projectName: project.name })}
             </h3>
             <p className="removal-wizard__text">
               {t('projects:projectRemovalWizard.deletesPermanentlyWithoutUndo')}
@@ -515,7 +517,7 @@ export function ProjectRemovalWizard({
             {purge.failedPaths.length > 0 && (
               <InlineAlert tone="warning">
                 <p className="removal-wizard__text">
-                  {t('projects:projectRemovalWizard.nexusCouldNotDelete', {
+                  {t('projects:projectRemovalWizard.ostlerCouldNotDelete', {
                     count: purge.failedPaths.length
                   })}
                 </p>

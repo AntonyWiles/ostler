@@ -1,4 +1,4 @@
-import type { LibraryTextProgress } from '@shared/nexus-api'
+import type { LibraryTextProgress } from '@shared/ostler-api'
 
 /**
  * The background pass that reads, once, the Library files the current text

@@ -1,4 +1,4 @@
-import type { PlanningChangeField } from '../nexus-api/activity-types'
+import type { PlanningChangeField } from '../ostler-api/activity-types'
 
 /**
  * How long a pause may be before typing starts a new sitting (D30). Edits to

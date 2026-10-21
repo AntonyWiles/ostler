@@ -1,4 +1,4 @@
-import type { InboxItem, WatchedProject } from '@shared/nexus-api'
+import type { InboxItem, WatchedProject } from '@shared/ostler-api'
 import { parseIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { updateReminderDue } from '@shared/status-updates'

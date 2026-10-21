@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { McpClientForm, McpConnection, RendererProject } from '@shared/nexus-api'
+import type { McpClientForm, McpConnection, RendererProject } from '@shared/ostler-api'
 import { isHarnessPort } from '@shared/harness-url'
-import { useNexus } from '../../../context/NexusContext'
+import { useOstler } from '../../../context/OstlerContext'
 import { Button, InlineAlert, Select, Switch, TextArea, useConfirm, useToast } from '../../../ui'
 import { Copy } from '../../../ui/icons'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
@@ -31,9 +31,9 @@ export function ConnectionsSection() {
           onChange={(event) =>
             void saveConfig({ automationApi: { enabled: event.target.checked } })
           }
-          aria-describedby="nexus-connections-explainer"
+          aria-describedby="ostler-connections-explainer"
         />
-        <p id="nexus-connections-explainer" className="nexus-settings-hint">
+        <p id="ostler-connections-explainer" className="ostler-settings-hint">
           {automation.enabled
             ? t('settings:connectionsSection.listensThisComputer')
             : t('settings:connectionsSection.whileOff')}
@@ -56,7 +56,7 @@ export function ConnectionsSection() {
 }
 
 function ProjectConnections({ port }: { port: number }) {
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
   const project = projects.find((candidate) => candidate.id === projectId) ?? projects[0]
   if (!project) return null
@@ -77,7 +77,7 @@ function ProjectConnections({ port }: { port: number }) {
 }
 
 function ProjectConnection({ project: initial, port }: { project: RendererProject; port: number }) {
-  const { refreshProjects } = useNexus()
+  const { refreshProjects } = useOstler()
   const { markSaved } = useSettings()
   const confirm = useConfirm()
   const { toastUndo } = useToast()
@@ -102,16 +102,16 @@ function ProjectConnection({ project: initial, port }: { project: RendererProjec
   }
 
   return (
-    <div className="nexus-settings-subsections">
+    <div className="ostler-settings-subsections">
       {error && (
         <InlineAlert tone="danger" onDismiss={() => setError(null)}>
           {error}
         </InlineAlert>
       )}
-      <section className="nexus-settings-subsection" aria-labelledby={`automation-${id}`}>
+      <section className="ostler-settings-subsection" aria-labelledby={`automation-${id}`}>
         <h4 id={`automation-${id}`}>{t('agents:agentsSection.automationToken')}</h4>
         {project.hasAutomationToken ? (
-          <div className="nexus-settings-inline-actions">
+          <div className="ostler-settings-inline-actions">
             <TokenControls
               projectId={id}
               kind="automation"
@@ -133,7 +133,7 @@ function ProjectConnection({ project: initial, port }: { project: RendererProjec
                 })
                 if (!ok) return
                 await act(async () => {
-                  const result = await window.nexusAPI.generateAutomationToken(id)
+                  const result = await window.ostlerAPI.generateAutomationToken(id)
                   if (result.ok) replaceProject(result.value)
                   else setError(result.error)
                 })
@@ -154,7 +154,7 @@ function ProjectConnection({ project: initial, port }: { project: RendererProjec
                 })
                 if (!ok) return
                 await act(async () => {
-                  const result = await window.nexusAPI.revokeAutomationToken(id)
+                  const result = await window.ostlerAPI.revokeAutomationToken(id)
                   if (result.ok) replaceProject(result.value)
                   else setError(result.error)
                 })
@@ -171,11 +171,11 @@ function ProjectConnection({ project: initial, port }: { project: RendererProjec
               onClick={() =>
                 act(async () => {
                   // Creating is undone by revoking, so it needs no question first.
-                  const result = await window.nexusAPI.generateAutomationToken(id)
+                  const result = await window.ostlerAPI.generateAutomationToken(id)
                   if (!result.ok) return setError(result.error)
                   replaceProject(result.value)
                   toastUndo(t('agents:agentsSection.createdAutomationToken'), async () => {
-                    const undone = await window.nexusAPI.revokeAutomationToken(id)
+                    const undone = await window.ostlerAPI.revokeAutomationToken(id)
                     if (undone.ok) replaceProject(undone.value)
                     else setError(undone.error)
                   })
@@ -210,7 +210,7 @@ function ConnectAssistant({
   useEffect(() => {
     if (!ready) return setConnection(null)
     let current = true
-    void window.nexusAPI.describeMcpConnection(id).then((result) => {
+    void window.ostlerAPI.describeMcpConnection(id).then((result) => {
       if (!current) return
       if (result.ok) setConnection(result.value)
       else setError(result.error)
@@ -221,22 +221,22 @@ function ConnectAssistant({
   }, [id, port, ready, setError])
 
   const copy = async (form: McpClientForm) => {
-    const result = await window.nexusAPI.copyMcpClientConfig(id, form)
+    const result = await window.ostlerAPI.copyMcpClientConfig(id, form)
     if (!result.ok) return setError(result.error)
     setCopied(form)
     setTimeout(() => setCopied(null), 2000)
   }
 
   return (
-    <section className="nexus-settings-subsection" aria-labelledby={`assistant-${id}`}>
+    <section className="ostler-settings-subsection" aria-labelledby={`assistant-${id}`}>
       <h4 id={`assistant-${id}`}>{t('settings:connectionsSection.connectAssistant')}</h4>
-      <p className="nexus-settings-text">{t('settings:connectionsSection.assistantCan')}</p>
-      <p className="nexus-settings-hint">{t('settings:connectionsSection.assistantPrivacy')}</p>
+      <p className="ostler-settings-text">{t('settings:connectionsSection.assistantCan')}</p>
+      <p className="ostler-settings-hint">{t('settings:connectionsSection.assistantPrivacy')}</p>
       {!ready || !connection ? (
-        <p className="nexus-settings-hint">{t('settings:connectionsSection.createTokenFirst')}</p>
+        <p className="ostler-settings-hint">{t('settings:connectionsSection.createTokenFirst')}</p>
       ) : (
         <>
-          <dl className="nexus-settings-text">
+          <dl className="ostler-settings-text">
             <dt>{t('settings:connectionsSection.address')}</dt>
             <dd>
               <code>{connection.url}</code>

@@ -29,7 +29,7 @@ import type {
   ProjectUndoResult,
   SessionTranscriptEntry,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { AgentRunChoice } from '@shared/agent-model'
 import type { EventDatabase } from './event-database'
 import { abortAllWorkspaceSetups, abortWorkspaceSetup, HarnessContextImpl } from './harness/context'
@@ -84,7 +84,7 @@ export {
 /**
  * Agent work for each project (simplify pass): the queue, sessions and their
  * passwords, each task's copy of the project, and Apply, Discard, Send back,
- * Stop and Undo. Nexus's own state lives under the data folder; agent copies
+ * Stop and Undo. Ostler's own state lives under the data folder; agent copies
  * are worktrees of the person's repository under `<dataDir>/worktrees`, and
  * work reaches the project folder only when the person applies it.
  */
@@ -178,7 +178,7 @@ export class HarnessService {
 
   /** Review runs being ended, by reviewer session: one ending at a time each (N9.5a). */
   private readonly reviewEnds = new Map<string, Promise<HarnessSession>>()
-  /** Review runs Nexus is stopping because the reviewed task ended. */
+  /** Review runs Ostler is stopping because the reviewed task ended. */
   private readonly stoppingReviews = new Set<string>()
 
   /** Copy preparation runs one at a time per project, in queue order. */
@@ -311,7 +311,7 @@ export class HarnessService {
    * The board column a reviewed session's work item belongs in, read from what
    * actually happened to its task rather than from which button was pressed.
    * Accepting a session whose task was already handed back to the queue (an
-   * agent that gave up, a run Nexus interrupted) used to mark the item done
+   * agent that gave up, a run Ostler interrupted) used to mark the item done
    * anyway -- releasing every item that depended on work nobody did.
    */
   workItemStatusForTask(project: WatchedProject, taskId: string): 'done' | 'ready' | null {
@@ -388,7 +388,7 @@ export class HarnessService {
 
   /**
    * App shutdown: stops monitoring and aborts every workspace setup in flight,
-   * so no installer outlives Nexus.
+   * so no installer outlives Ostler.
    */
   stopAll(): void {
     reporting.stopAll(this.ctx)
@@ -677,7 +677,7 @@ export class HarnessService {
     sessionId: string,
     ending: reviews.ReviewEnding
   ): Promise<HarnessSession> {
-    // A run Nexus is stopping because the reviewed task ended ends as stopped,
+    // A run Ostler is stopping because the reviewed task ended ends as stopped,
     // whatever its agent's own ending says.
     const final: reviews.ReviewEnding = this.stoppingReviews.has(sessionId)
       ? { outcome: 'stopped', note: REVIEW_STOPPED_NOTE }
@@ -795,8 +795,8 @@ export class HarnessService {
   }
 
   /**
-   * Removes every copy of a project that is leaving Nexus. Work in them stays
-   * on their `nexus/*` versions in the person's repository; returns those names.
+   * Removes every copy of a project that is leaving Ostler. Work in them stays
+   * on their `ostler/*` versions in the person's repository; returns those names.
    */
   async releaseProjectCopies(project: WatchedProject): Promise<string[]> {
     const stored = this.ctx.loadState(project.id)

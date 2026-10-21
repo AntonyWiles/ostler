@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { NumberField, Section, type NumberFieldProps } from '../../ui'
 import { useSavedDraft } from '../../hooks/useSavedDraft'
 
@@ -47,9 +47,9 @@ export function SettingsGroup({
       description={description}
       actions={actions}
       headingLevel={3}
-      className="nexus-settings-group"
+      className="ostler-settings-group"
     >
-      <div className="nexus-settings-rows">{children}</div>
+      <div className="ostler-settings-rows">{children}</div>
     </Section>
   )
 }

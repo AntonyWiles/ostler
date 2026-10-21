@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { ProjectSettingsDialog } from '@renderer/components/ProjectSettingsDialog'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], areas: [], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [], areas: [], loading: false, refreshProjects: async () => {} })
 }))
 
 const project: RendererProject = {
@@ -31,7 +31,7 @@ function renderDialog(suggestedTryCommand?: string) {
     ok: true as const,
     value: { ...project, ...updates }
   }))
-  installNexusApi({
+  installOstlerApi({
     getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
     getProjectAutoDispatchConfig: async () => ({
       ok: true,

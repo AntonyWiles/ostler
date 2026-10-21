@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { TASK_PRIORITIES, TASK_STATUSES } from '@shared/task-labels'
 import { isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { PROJECT_COLORS } from '@shared/project-colors'
@@ -67,7 +67,7 @@ import { StaticPeopleProvider } from '../../context/PeopleContext'
 import { AssigneeField } from '../planning/AssigneeField'
 import { TaskChecklistEditor } from '../planning/TaskChecklistEditor'
 import { ActivityList, CommentComposer } from '../planning/ActivityList'
-import type { ActivityEntry } from '@shared/nexus-api'
+import type { ActivityEntry } from '@shared/ostler-api'
 import './UiGallery.css'
 
 type Theme = 'light' | 'dark'
@@ -639,7 +639,7 @@ export function UiGallery() {
           <Chip selected>Selected</Chip>
           <Avatar name="Ada Lovelace" size="sm" />
           <Avatar name="Grace Hopper" />
-          <Avatar name="Nexus" size="lg" />
+          <Avatar name="Ostler" size="lg" />
           <AvatarGroup people={PEOPLE} max={3} />
         </Specimen>
 
@@ -785,7 +785,7 @@ const GALLERY_PEOPLE = [
 const GALLERY_ACTIVITY: ActivityEntry[] = [
   ['agent', 'Built-in agent', 'Built-in agent submitted its report', 4],
   ['automation', 'Automation API', 'Automation API added the label design', 60],
-  ['system', 'Nexus', 'Nexus archived the task', 60 * 26],
+  ['system', 'Ostler', 'Ostler archived the task', 60 * 26],
   ['unknown', 'Someone', 'Someone moved the task from Ready to In progress', 60 * 24 * 9]
 ].map(([kind, name, summary, minutes], index) => ({
   id: `gallery-${index}`,

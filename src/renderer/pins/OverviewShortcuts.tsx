@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type KeyboardEvent } from 'react'
-import type { PinView, RendererProject } from '@shared/nexus-api'
+import type { PinView, RendererProject } from '@shared/ostler-api'
 import { Button, ContextMenu, Menu, type MenuEntry } from '../ui'
 import { ArrowLeft, ArrowRight, Icon, PinOff, Plus } from '../ui/icons'
 import { usePins } from './PinsProvider'
@@ -60,7 +60,7 @@ export function OverviewShortcuts({ project }: { project: RendererProject }) {
 
   const onDrop = (event: DragEvent, target: PinView) => {
     event.preventDefault()
-    const draggedId = event.dataTransfer.getData('text/x-nexus-shortcut') || dragging
+    const draggedId = event.dataTransfer.getData('text/x-ostler-shortcut') || dragging
     setDragging(null)
     const dragged = shown.find((pin) => pin.id === draggedId)
     if (!dragged || dragged.id === target.id) return
@@ -98,7 +98,7 @@ export function OverviewShortcuts({ project }: { project: RendererProject }) {
                   aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
                   draggable
                   onDragStart={(event) => {
-                    event.dataTransfer.setData('text/x-nexus-shortcut', pin.id)
+                    event.dataTransfer.setData('text/x-ostler-shortcut', pin.id)
                     event.dataTransfer.effectAllowed = 'move'
                     setDragging(pin.id)
                   }}

@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import { isStickyTaskRef, type StickyPinResult, type StickyTaskRef } from '@shared/sticky-task'
 import { handleIpc } from './handle-ipc'
 

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { useFeatures, viewContext } from '../navigation/features'
 import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navigation/registry'
 import {
@@ -87,11 +87,11 @@ export function Sidebar({
   onNewProject
 }: SidebarProps) {
   const location = useLocation()
-  const { projects, areas, refreshProjects } = useNexus()
+  const { projects, areas, refreshProjects } = useOstler()
   const features = useFeatures()
   const activity = useAgentActivity()
   const views = globalViews(viewContext(features, null))
-  const inbox = useHomeFeed(() => window.nexusAPI.getInbox())
+  const inbox = useHomeFeed(() => window.ostlerAPI.getInbox())
   const unread = inbox.value?.unreadCount ?? 0
   const here = parseAppPath(location.pathname)
   const currentProjectId = here && 'projectId' in here ? here.projectId : null
@@ -143,11 +143,11 @@ export function Sidebar({
 
   return (
     <aside
-      className={`nexus-sidebar${collapsed ? ' collapsed' : ''}`}
+      className={`ostler-sidebar${collapsed ? ' collapsed' : ''}`}
       aria-label={t('navigation:sidebar.sidebar')}
     >
-      <div className="nexus-sidebar-header">
-        <div className="nexus-sidebar-logo">
+      <div className="ostler-sidebar-header">
+        <div className="ostler-sidebar-logo">
           <Icon icon={Hexagon} size="lg" className="logo-icon" />
           {!collapsed && <span>{BRAND.name}</span>}
         </div>
@@ -165,14 +165,14 @@ export function Sidebar({
         />
       </div>
 
-      <div className="nexus-sidebar-search">
+      <div className="ostler-sidebar-search">
         <Tooltip
           content={collapsed ? t('navigation:sidebar.search') : null}
           shortcut={collapsed ? shortcut('palette').keys : undefined}
         >
           <button
             type="button"
-            className="nexus-sidebar-link nexus-sidebar-search-button"
+            className="ostler-sidebar-link ostler-sidebar-search-button"
             data-tour="search"
             onClick={onOpenPalette}
             aria-label={collapsed ? t('navigation:sidebar.search') : undefined}
@@ -181,7 +181,7 @@ export function Sidebar({
             <Icon icon={Search} />
             {!collapsed && (
               <>
-                <span className="nexus-sidebar-label">{t('navigation:sidebar.search2')}</span>
+                <span className="ostler-sidebar-label">{t('navigation:sidebar.search2')}</span>
                 <Kbd shortcut={shortcut('palette').keys} />
               </>
             )}
@@ -189,7 +189,7 @@ export function Sidebar({
         </Tooltip>
       </div>
 
-      <nav className="nexus-sidebar-nav" aria-label={t('navigation:sidebar.main')}>
+      <nav className="ostler-sidebar-nav" aria-label={t('navigation:sidebar.main')}>
         {views.filter((view) => view.order < SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
       </nav>
 
@@ -205,7 +205,7 @@ export function Sidebar({
       />
 
       <nav
-        className="nexus-sidebar-nav nexus-sidebar-nav--end"
+        className="ostler-sidebar-nav ostler-sidebar-nav--end"
         aria-label={t('navigation:sidebar.more')}
       >
         {views.filter((view) => view.order >= SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
@@ -254,14 +254,14 @@ function SidebarLink({
     <Tooltip content={collapsed ? label : null} placement="right-start">
       <Link
         to={to}
-        className={`nexus-sidebar-link${active ? ' active' : ''}`}
+        className={`ostler-sidebar-link${active ? ' active' : ''}`}
         aria-current={active ? 'page' : undefined}
         aria-label={collapsed ? label : undefined}
       >
         <Icon icon={icon} />
-        {!collapsed && <span className="nexus-sidebar-label">{label}</span>}
+        {!collapsed && <span className="ostler-sidebar-label">{label}</span>}
         {count !== undefined && (
-          <span className="nexus-sidebar-count" aria-label={countLabel}>
+          <span className="ostler-sidebar-count" aria-label={countLabel}>
             {count}
           </span>
         )}
@@ -271,7 +271,7 @@ function SidebarLink({
 }
 
 /** Where the sidebar remembers which areas are folded: a viewer convenience, not config (N5.1). */
-export const FOLDED_AREAS_KEY = 'nexus.sidebar.foldedAreas'
+export const FOLDED_AREAS_KEY = 'ostler.sidebar.foldedAreas'
 /** The fold key of "No area". */
 const NO_AREA_KEY = ':none'
 
@@ -352,7 +352,7 @@ function ProjectList({
     setPending({ order, areaOf: Object.fromEntries(changes) })
     if (keepFocusOn) setFocusId(keepFocusOn)
     for (const [id, areaId] of changes) {
-      const moveResult = await window.nexusAPI.updateProject(id, { areaId })
+      const moveResult = await window.ostlerAPI.updateProject(id, { areaId })
       if (!moveResult.ok) {
         setPending(null)
         toast({ title: t('projects:areas.couldntMove'), body: moveResult.error, tone: 'danger' })
@@ -362,7 +362,7 @@ function ProjectList({
     const result =
       order.join('\n') === savedIds.join('\n')
         ? ({ ok: true } as const)
-        : await window.nexusAPI.reorderProjects(order)
+        : await window.ostlerAPI.reorderProjects(order)
     if (!result.ok) {
       setPending(null)
       toast({
@@ -451,7 +451,7 @@ function ProjectList({
   const onDrop = (event: DragEvent, targetId: string) => {
     event.preventDefault()
     event.stopPropagation()
-    const draggedId = event.dataTransfer.getData('text/x-nexus-project') || dragging
+    const draggedId = event.dataTransfer.getData('text/x-ostler-project') || dragging
     setDragging(null)
     if (!draggedId || !byId.has(draggedId)) return
     const targetArea = areaOf.get(targetId) ?? null
@@ -460,8 +460,8 @@ function ProjectList({
 
   const onDropOnArea = (event: DragEvent, area: ProjectArea | null) => {
     event.preventDefault()
-    const draggedArea = event.dataTransfer.getData('text/x-nexus-area') || draggingArea
-    const draggedId = event.dataTransfer.getData('text/x-nexus-project') || dragging
+    const draggedArea = event.dataTransfer.getData('text/x-ostler-area') || draggingArea
+    const draggedId = event.dataTransfer.getData('text/x-ostler-project') || dragging
     setDragging(null)
     setDraggingArea(null)
     if (draggedArea) {
@@ -553,14 +553,14 @@ function ProjectList({
               else linkRefs.current.delete(project.id)
             }}
             to={projectPath(project.id)}
-            className={`nexus-sidebar-link project-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
+            className={`ostler-sidebar-link project-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
             aria-current={active ? 'page' : undefined}
             aria-label={collapsed ? label : undefined}
             title={collapsed ? label : undefined}
             aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             draggable
             onDragStart={(event) => {
-              event.dataTransfer.setData('text/x-nexus-project', project.id)
+              event.dataTransfer.setData('text/x-ostler-project', project.id)
               event.dataTransfer.effectAllowed = 'move'
               setDragging(project.id)
             }}
@@ -581,7 +581,7 @@ function ProjectList({
     const key = area?.id ?? NO_AREA_KEY
     const name = area?.name ?? t('projects:areas.noArea')
     const isFolded = !collapsed && folded.has(key)
-    const headingId = `nexus-sidebar-area-${index}`
+    const headingId = `ostler-sidebar-area-${index}`
     if (collapsed) {
       return (
         <li key={key} className="projects-area projects-area--collapsed">
@@ -610,7 +610,7 @@ function ProjectList({
         }}
         onDragStart={(event) => {
           if (!area) return
-          event.dataTransfer.setData('text/x-nexus-area', area.id)
+          event.dataTransfer.setData('text/x-ostler-area', area.id)
           event.dataTransfer.effectAllowed = 'move'
           setDraggingArea(area.id)
         }}
@@ -652,18 +652,18 @@ function ProjectList({
   }
 
   return (
-    <section className="nexus-sidebar-projects" aria-labelledby="nexus-sidebar-projects-title">
-      <div className="nexus-sidebar-projects-header">
+    <section className="ostler-sidebar-projects" aria-labelledby="ostler-sidebar-projects-title">
+      <div className="ostler-sidebar-projects-header">
         {collapsed ? (
           <VisuallyHidden>
-            <h2 id="nexus-sidebar-projects-title">{t('navigation:sidebar.projects')}</h2>
+            <h2 id="ostler-sidebar-projects-title">{t('navigation:sidebar.projects')}</h2>
           </VisuallyHidden>
         ) : (
-          <h2 id="nexus-sidebar-projects-title" className="projects-title">
+          <h2 id="ostler-sidebar-projects-title" className="projects-title">
             {t('navigation:sidebar.projects')}
           </h2>
         )}
-        <div className="nexus-sidebar-projects-actions">
+        <div className="ostler-sidebar-projects-actions">
           {!collapsed && (
             <Menu
               label={t('projects:areas.listActions')}

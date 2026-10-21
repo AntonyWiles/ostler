@@ -1,10 +1,10 @@
-import type { DensitySetting, ResolvedTheme } from '@shared/nexus-api'
+import type { DensitySetting, ResolvedTheme } from '@shared/ostler-api'
 import type { AccentTokens } from './accent'
 
 export interface AppliedAppearance {
   theme: ResolvedTheme
   density: DensitySetting
-  /** Overrides the accent tokens; null keeps the Nexus accent from tokens.css. */
+  /** Overrides the accent tokens; null keeps the Ostler accent from tokens.css. */
   accent: AccentTokens | null
 }
 

@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { Person, PlanningRecurrence } from '@shared/nexus-api'
+import type { Person, PlanningRecurrence } from '@shared/ostler-api'
 import { TaskRepeatSection } from '@renderer/views/planning/TaskRepeatSection'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { makeWorkItem } from '../../fixtures/planning-records'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 /** Opens Repeat… for a task with this recurrence, and returns the Repeats picker. */
 async function openRepeat(recurrence: PlanningRecurrence | null) {
   const setPlanningRecurrence = vi.fn()
-  installNexusApi({
+  installOstlerApi({
     getPlanningRecurrence: async () => ({ ok: true, value: recurrence }),
     getPlanningReminders: async () => ({ ok: true, value: [] }),
     setPlanningRecurrence
@@ -79,7 +79,7 @@ async function renderTurns(recurrence: PlanningRecurrence, people: Person[]) {
     ok: true as const,
     value: input === null ? null : { ...recurrence, ...(input as object) }
   }))
-  installNexusApi({
+  installOstlerApi({
     getPlanningRecurrence: async () => ({ ok: true, value: recurrence }),
     getPlanningReminders: async () => ({ ok: true, value: [] }),
     setPlanningRecurrence
@@ -112,7 +112,7 @@ describe('Go to agents when it comes round (N9.7)', () => {
       ok: true as const,
       value: { ...weekly, ...(input as object) }
     }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningRecurrence: async () => ({ ok: true, value: weekly }),
       getPlanningReminders: async () => ({ ok: true, value: [] }),
       setPlanningRecurrence

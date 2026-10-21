@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem } from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { ListView } from '@renderer/views/planning/list/ListView'
 import { BoardView } from '@renderer/views/planning/BoardView'
@@ -13,7 +13,7 @@ import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { SHOW_HIDDEN_KEY } from '@renderer/hooks/useHiddenTasks'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { withElementSize } from '../../fixtures/layout'
 
 type View = 'list' | 'board' | 'someday'
@@ -24,8 +24,8 @@ function Live({ view }: { view: View }) {
   return <ListView ws={ws} someday={view === 'someday'} />
 }
 
-function renderView(items: PlanningWorkItem[], view: View, api: Partial<NexusAPI> = {}) {
-  installNexusApi({
+function renderView(items: PlanningWorkItem[], view: View, api: Partial<OstlerAPI> = {}) {
+  installOstlerApi({
     ...emptyPlanningReads(),
     getPlanningWorkItems: async () => ({ ok: true, value: items }),
     ...api
@@ -93,7 +93,7 @@ describe('Show from and Someday on the Board and the List (N1.1a)', () => {
       ok: true as const,
       value: { ...ITEMS().find((item) => item.id === id)!, ...patch } as PlanningWorkItem
     }))
-    renderView(ITEMS(), 'someday', { updatePlanningWorkItem } as Partial<NexusAPI>)
+    renderView(ITEMS(), 'someday', { updatePlanningWorkItem } as Partial<OstlerAPI>)
     await screen.findByRole('grid', { name: 'Tasks' })
     expect(screen.getByText('Learn the cello')).toBeTruthy()
     expect(screen.queryByText('Do it now')).toBeNull()

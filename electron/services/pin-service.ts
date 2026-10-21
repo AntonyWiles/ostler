@@ -12,8 +12,8 @@ import type {
   PlanningWorkItemStatus,
   SavedViewType,
   SetPinCountdownInput
-} from '@shared/nexus-api'
-import { PERSONAL_PIN_PROJECT, PIN_KINDS, PIN_PLACES, PIN_SIDEBAR_MAX } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { PERSONAL_PIN_PROJECT, PIN_KINDS, PIN_PLACES, PIN_SIDEBAR_MAX } from '@shared/ostler-api'
 import { orderKeyBetween } from '@shared/planning/order-key'
 import { Refusal } from '@shared/refusal'
 import { todayIsoDate } from '@shared/dates'
@@ -250,14 +250,14 @@ export class PinService {
     return toPin(row)
   }
 
-  /** The projects Nexus knows, and no project: the pins of goals of one's own (N5.6b). */
+  /** The projects Ostler knows, and no project: the pins of goals of one's own (N5.6b). */
   private known(): string[] {
     return [...this.getProjectIds(), PERSONAL_PIN_PROJECT]
   }
 
   /**
    * Pins a target. Pinning what is already pinned in that place returns the
-   * pin that is there. The target must exist, in a project Nexus knows; an
+   * pin that is there. The target must exist, in a project Ostler knows; an
    * overview pin goes on its target's own project.
    */
   create(input: CreatePinInput): PinView {
@@ -465,7 +465,7 @@ export class PinService {
     })
   }
 
-  /** The project a target belongs to, checked: it exists and Nexus knows its project. */
+  /** The project a target belongs to, checked: it exists and Ostler knows its project. */
   private targetProject(kind: PinKind, targetId: string, projectId?: string): string {
     if (kind === 'project-view') {
       if (!PROJECT_VIEW_ID.test(targetId)) throw new Refusal('Unknown project view')

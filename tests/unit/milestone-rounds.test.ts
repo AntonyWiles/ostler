@@ -28,7 +28,7 @@ describe('the rounds migration (N5.7a)', () => {
   afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
   it('is version 37 and adds the schedule, series and source columns', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-rounds-migration-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-rounds-migration-'))
     const databasePath = await createMigratedDatabase(tempDir)
     expect(MIGRATIONS.find((migration) => migration.name === 'milestone-rounds')?.version).toBe(37)
     const db = new Database(databasePath, { readonly: true })
@@ -140,7 +140,7 @@ describe('repeating rounds (N5.7a)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2027, 2, 20, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-rounds-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-rounds-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
   })
 

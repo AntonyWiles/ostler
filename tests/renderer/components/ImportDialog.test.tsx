@@ -10,12 +10,12 @@ import type {
   ImportTarget,
   InboxList,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ImportDialog } from '@renderer/components/import/ImportDialog'
 import { NewProjectWizard } from '@renderer/components/NewProjectWizard'
 import { InboxView } from '@renderer/views/inbox/InboxView'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { withElementSize } from '../fixtures/layout'
 
 const website = {
@@ -32,8 +32,8 @@ const website = {
   hasAutomationToken: false
 } as RendererProject
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [website], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [website], loading: false, refreshProjects: async () => {} })
 }))
 
 function preview(options: CsvImportOptions, detected: 'asana' | null = null): CsvImportPreview {
@@ -126,7 +126,7 @@ function wrap(element: React.ReactNode) {
 function installImportApi(detected: 'asana' | null = null) {
   const previews: CsvImportOptions[] = []
   const runs: { request: ImportRequest; target: ImportTarget }[] = []
-  const api = installNexusApi({
+  const api = installOstlerApi({
     pickImportFile: async () => ({
       ok: true,
       value: { fileId: 'f1', fileName: 'Excel export.csv', kind: 'csv', sizeBytes: 120 }
@@ -251,11 +251,11 @@ describe('ImportDialog', () => {
 
   it('turns a project file into a new project', async () => {
     const { runs } = installImportApi()
-    window.nexusAPI.pickImportFile = async () => ({
+    window.ostlerAPI.pickImportFile = async () => ({
       ok: true,
       value: {
         fileId: 'f2',
-        fileName: 'Party.nexus-project',
+        fileName: 'Party.ostler-project',
         kind: 'package',
         sizeBytes: 0,
         packageSummary: {
@@ -269,7 +269,7 @@ describe('ImportDialog', () => {
     })
     wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Choose a file…' }))
-    await screen.findByText('Party.nexus-project')
+    await screen.findByText('Party.ostler-project')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByText(/2 milestones, 6 tasks and 1 Library file/)).toBeInTheDocument()
     expect(screen.getByLabelText('Project name')).toHaveValue('Party')
@@ -281,17 +281,17 @@ describe('ImportDialog', () => {
   it('asks for a protected project file’s password, and tries again after a wrong one (N45)', async () => {
     const { runs } = installImportApi()
     const tried: string[] = []
-    window.nexusAPI.pickImportFile = async () => ({
+    window.ostlerAPI.pickImportFile = async () => ({
       ok: true,
       value: {
         fileId: 'locked',
-        fileName: 'Secret.nexus-project',
+        fileName: 'Secret.ostler-project',
         kind: 'package',
         sizeBytes: 0,
         locked: true
       }
     })
-    window.nexusAPI.unlockImportFile = async (fileId, password) => {
+    window.ostlerAPI.unlockImportFile = async (fileId, password) => {
       tried.push(`${fileId}:${password}`)
       if (password !== 'correct horse')
         return { ok: false, error: 'This password does not open the file, or the file is damaged.' }
@@ -299,7 +299,7 @@ describe('ImportDialog', () => {
         ok: true,
         value: {
           fileId: 'open',
-          fileName: 'Secret.nexus-project',
+          fileName: 'Secret.ostler-project',
           kind: 'package',
           sizeBytes: 0,
           packageSummary: {
@@ -314,7 +314,7 @@ describe('ImportDialog', () => {
     }
     wrap(<ImportDialog target={{ kind: 'new' }} onClose={vi.fn()} onImported={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Choose a file…' }))
-    await screen.findByText('Secret.nexus-project')
+    await screen.findByText('Secret.ostler-project')
     expect(screen.getByText(/protected with a password/)).toBeInTheDocument()
     const next = screen.getByRole('button', { name: 'Next' })
     expect(next).toBeDisabled()
@@ -340,7 +340,7 @@ describe('ImportDialog', () => {
   it('proposes a free name when a project already has the file’s, and says why', async () => {
     const { runs } = installImportApi()
     const picked: string[] = []
-    window.nexusAPI.pickImportFile = async (mode) => {
+    window.ostlerAPI.pickImportFile = async (mode) => {
       picked.push(mode)
       return {
         ok: true,
@@ -382,7 +382,7 @@ describe('ImportDialog', () => {
 describe('the New project wizard', () => {
   it('offers "Import into a new project" and hands over to the import dialog', async () => {
     installImportApi()
-    Object.assign(window.nexusAPI, {
+    Object.assign(window.ostlerAPI, {
       getNewProjectDefaults: async () => ({
         ok: true,
         value: {
@@ -438,7 +438,7 @@ describe('the Inbox', () => {
       }
     }))
     const restoreImport = vi.fn(async () => ({ ok: true as const, value: {} as never }))
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({ ok: true, value: inbox }),
       checkUndoImport: async () => ({
         ok: true,

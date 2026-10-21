@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { NexusAPI } from '@shared/nexus-api'
+import type { OstlerAPI } from '@shared/ostler-api'
 import type { TryRun } from '@shared/try-it'
 import { TryItPanel, type TryItPanelProps } from '@renderer/views/planning/TryItPanel'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 function tryRun(overrides: Partial<TryRun> = {}): TryRun {
   return {
@@ -23,7 +23,7 @@ function tryRun(overrides: Partial<TryRun> = {}): TryRun {
 
 function renderPanel(
   props: Partial<TryItPanelProps> = {},
-  api: Partial<NexusAPI> = {},
+  api: Partial<OstlerAPI> = {},
   initial: TryRun | null = null
 ) {
   let listener: ((run: TryRun) => void) | null = null
@@ -43,7 +43,7 @@ function renderPanel(
     })),
     openTryAddress: vi.fn(async () => ({ ok: true as const, value: undefined }))
   }
-  installNexusApi({
+  installOstlerApi({
     getTryRun: async () => ({ ok: true, value: initial }),
     onTryRunChanged: (callback) => {
       listener = callback

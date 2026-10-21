@@ -1,4 +1,6 @@
-// First: sets the theme on <html> before anything renders (no flash).
+// First: saved view settings move from before the rename, so nothing reads the old keys.
+import './lib/legacy-storage'
+// Then: sets the theme on <html> before anything renders (no flash).
 import './ui/theme/bootstrap'
 import { applyInitialLocale } from './i18n/LocaleProvider'
 import { StrictMode, Suspense } from 'react'

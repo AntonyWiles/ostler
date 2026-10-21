@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { SessionTranscript } from '@shared/nexus-api'
+import type { SessionTranscript } from '@shared/ostler-api'
 
 export interface HarnessEventRecord {
   id: string

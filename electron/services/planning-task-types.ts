@@ -5,7 +5,7 @@ import type {
   PlanningTaskType,
   PlanningTaskTypeDeletion,
   UpdatePlanningTaskTypeInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   DEFAULT_TASK_TYPE_ICON,
   MAX_TASK_TYPES,

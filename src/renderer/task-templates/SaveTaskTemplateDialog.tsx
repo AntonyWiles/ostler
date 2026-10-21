@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MAX_TASK_TEMPLATE_NAME_LENGTH, type PlanningWorkItem } from '@shared/nexus-api'
+import { MAX_TASK_TEMPLATE_NAME_LENGTH, type PlanningWorkItem } from '@shared/ostler-api'
 import { sameTemplateName } from '@shared/task-templates'
 import {
   Button,
@@ -66,7 +66,7 @@ export function SaveTaskTemplateDialog({
     )
       return
     setBusy(true)
-    const result = await window.nexusAPI.saveTaskTemplateFromWorkItem(item.id, {
+    const result = await window.ostlerAPI.saveTaskTemplateFromWorkItem(item.id, {
       name,
       scope,
       keepDates: hasDates && keepDates,

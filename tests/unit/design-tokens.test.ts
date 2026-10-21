@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { describe, expect, it } from 'vitest'
-import { TITLE_BAR_OVERLAY, WINDOW_BACKGROUND } from '../../src/shared/nexus-api'
+import { TITLE_BAR_OVERLAY, WINDOW_BACKGROUND } from '../../src/shared/ostler-api'
 import { contrastRatio } from '../../src/renderer/ui/theme/accent'
 
 /**
@@ -94,7 +94,7 @@ describe('design tokens', () => {
 
   it('keeps raw colours and pixel sizes in tokens.css only', () => {
     const stylesDir = path.join(__dirname, '../../src/renderer/styles')
-    for (const file of ['base.css', 'nexus-theme.css', 'global.css']) {
+    for (const file of ['base.css', 'ostler-theme.css', 'global.css']) {
       const source = fs.readFileSync(path.join(stylesDir, file), 'utf-8')
       expect(source, file).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|font-size:\s*[\d.]+px/i)
     }

@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { PlanningChecklistDetail } from '@shared/nexus-api'
+import type { PlanningChecklistDetail } from '@shared/ostler-api'
 
 interface DetailRow {
   work_item_id: string

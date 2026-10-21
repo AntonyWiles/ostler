@@ -30,7 +30,7 @@ export function WhatsNewDialog({
         </Button>
       }
     >
-      <div className="nexus-whats-new">
+      <div className="ostler-whats-new">
         {section ? (
           <GuideMarkdown>{section.body}</GuideMarkdown>
         ) : (

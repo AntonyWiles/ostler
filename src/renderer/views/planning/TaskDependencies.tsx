@@ -3,8 +3,8 @@ import type {
   PlanningDependencyLink,
   PlanningDependencyType,
   PlanningWorkItem
-} from '@shared/nexus-api'
-import { MAX_DEPENDENCY_LAG_DAYS } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { MAX_DEPENDENCY_LAG_DAYS } from '@shared/ostler-api'
 import { dependencyCandidates } from '@shared/planning/dependencies'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { IconButton, NumberField, Select } from '../../ui'

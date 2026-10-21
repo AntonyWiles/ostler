@@ -1,11 +1,11 @@
 /* The Timeline view: zoom and grouping, the shared filter toolbar, then the
    timeline (or its table) filling the page. */
 
-.nexus-workspace:has(> .nexus-workspace-view--timeline) {
+.ostler-workspace:has(> .ostler-workspace-view--timeline) {
   height: 100%;
 }
 
-.nexus-workspace-view--timeline {
+.ostler-workspace-view--timeline {
   min-height: 0;
 }
 

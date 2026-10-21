@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { HarnessReportPicture, HarnessReportPictureLeftOut } from '@shared/nexus-api'
+import type { HarnessReportPicture, HarnessReportPictureLeftOut } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, Dialog } from '../../ui'
 import { ChevronLeft, ChevronRight } from '../../ui/icons'
@@ -7,7 +7,7 @@ import './ReportPictures.css'
 
 /** Where a stored picture is served from, read-only, by ids and its stored name. */
 export function reportPictureUrl(projectId: string, sessionId: string, name: string): string {
-  return `nexus-report-picture://${encodeURIComponent(projectId)}/${encodeURIComponent(sessionId)}/${encodeURIComponent(name)}`
+  return `ostler-report-picture://${encodeURIComponent(projectId)}/${encodeURIComponent(sessionId)}/${encodeURIComponent(name)}`
 }
 
 /** A picture's alternative text: its caption, or its place in the strip. */

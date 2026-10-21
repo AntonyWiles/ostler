@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PlanningRulePreview } from '@shared/nexus-api'
+import type { PlanningRulePreview } from '@shared/ostler-api'
 import { Button, InlineAlert, Select } from '../ui'
 import { conditionWords, effectWords, type RuleNames } from './rule-words'
 import type { RuleDraft } from './RuleEditor'
@@ -27,7 +27,7 @@ export function RuleTryOut({
   const [error, setError] = useState<string | null>(null)
 
   const open = async () => {
-    const result = await window.nexusAPI.getPlanningWorkItems(projectId)
+    const result = await window.ostlerAPI.getPlanningWorkItems(projectId)
     if (!result.ok) return setError(result.error)
     const list = result.value.map((item) => ({ id: item.id, title: item.title }))
     setTasks(list)
@@ -36,7 +36,7 @@ export function RuleTryOut({
 
   const run = async () => {
     if (!taskId) return
-    const result = await window.nexusAPI.previewPlanningRule(
+    const result = await window.ostlerAPI.previewPlanningRule(
       projectId,
       { conditions: draft.conditions, actions: draft.actions },
       taskId
@@ -63,7 +63,7 @@ export function RuleTryOut({
   return (
     <div className="project-rules__try">
       {tasks.length === 0 ? (
-        <p className="nexus-project-settings-muted">{t('projects:rules.noTasksToTry')}</p>
+        <p className="ostler-project-settings-muted">{t('projects:rules.noTasksToTry')}</p>
       ) : (
         <div className="project-rules__line">
           <Select
@@ -107,7 +107,7 @@ export function RuleTryOut({
               ))}
             </ul>
           )}
-          <p className="nexus-project-settings-muted">{t('projects:rules.triggerNotChecked')}</p>
+          <p className="ostler-project-settings-muted">{t('projects:rules.triggerNotChecked')}</p>
         </div>
       )}
     </div>

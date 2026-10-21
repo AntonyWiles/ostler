@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
-import type { HarnessWalkthroughStop } from '@shared/nexus-api'
+import type { HarnessWalkthroughStop } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, InlineAlert } from '../../ui'
 import { ChevronLeft, ChevronRight } from '../../ui/icons'

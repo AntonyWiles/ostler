@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import {
   buildDiagnosticsText,
   configSecrets,
@@ -8,7 +8,7 @@ import {
 } from '../../electron/app/diagnostics'
 
 const AI_KEY = 'plain-provider-key-0000'
-const config: NexusConfig = {
+const config: OstlerConfig = {
   ...DEFAULT_CONFIG,
   ai: { ...DEFAULT_CONFIG.ai, apiKey: AI_KEY, provider: 'anthropic', model: 'm' },
   projects: [
@@ -33,12 +33,12 @@ describe('diagnostics redaction', () => {
 
   it('removes every secret shape', () => {
     const text = [
-      'path C:\\Users\\jordan\\AppData\\Roaming\\nexus-dashboard\\nexus.db',
+      'path C:\\Users\\jordan\\AppData\\Roaming\\ostler\\ostler.db',
       'posix /home/jordan/projects and /Users/jordan/x',
       'header Authorization: Bearer abc.def-ghi_jkl',
       'openai sk-proj-AbCdEf123456789',
       'json {"apiKey":"zzz-unknown-key","harnessToken": "unknown-token-value"}',
-      'env NEXUS_AI_API_KEY=some-env-value secret=hunter2',
+      'env OSTLER_AI_API_KEY=some-env-value secret=hunter2',
       `verbatim ${AI_KEY} automation-token-2222`,
       'mention jordan said hi'
     ].join('\n')

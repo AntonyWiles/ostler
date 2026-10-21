@@ -1,6 +1,6 @@
 import * as path from 'path'
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'fs'
-import type { HarnessAttachmentGiven } from '@shared/nexus-api'
+import type { HarnessAttachmentGiven } from '@shared/ostler-api'
 import {
   ATTACHMENTS_NOTICE,
   attachmentIndexFields,
@@ -18,7 +18,7 @@ export interface DeliveredAttachment {
   paths: string[]
 }
 
-export const TASK_ATTACHMENTS_FILE = 'NEXUS_TASK_ATTACHMENTS.md'
+export const TASK_ATTACHMENTS_FILE = 'OSTLER_TASK_ATTACHMENTS.md'
 
 /**
  * The one folder an embedded agent may read attachments from. It sits in the

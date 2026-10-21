@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type KeyboardEvent } from 'react'
-import type { PinView, RendererProject } from '@shared/nexus-api'
+import type { PinView, RendererProject } from '@shared/ostler-api'
 import { ProjectMark } from '../components/ProjectMark'
 import { ContextMenu, IconButton, VisuallyHidden, type MenuEntry } from '../ui'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Icon, PinOff } from '../ui/icons'
@@ -10,7 +10,7 @@ import './PinnedSection.css'
 import { t } from '@shared/i18n'
 
 /** Where the sidebar remembers that Pinned is folded: a viewer convenience, not config. */
-export const FOLDED_PINS_KEY = 'nexus.sidebar.pinsFolded'
+export const FOLDED_PINS_KEY = 'ostler.sidebar.pinsFolded'
 
 function readFolded(): boolean {
   try {
@@ -91,7 +91,7 @@ export function PinnedSection({
 
   const onDrop = (event: DragEvent, target: PinView) => {
     event.preventDefault()
-    const draggedId = event.dataTransfer.getData('text/x-nexus-pin') || dragging
+    const draggedId = event.dataTransfer.getData('text/x-ostler-pin') || dragging
     setDragging(null)
     const dragged = shown.find((pin) => pin.id === draggedId)
     if (!dragged || dragged.id === target.id) return
@@ -123,14 +123,14 @@ export function PinnedSection({
         <ContextMenu label={t('common:pins.actions', { title })} items={() => items(pin, index)}>
           <button
             type="button"
-            className="nexus-sidebar-link pinned-link"
+            className="ostler-sidebar-link pinned-link"
             aria-label={label}
             title={collapsed ? label : undefined}
             aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             aria-disabled={gone || undefined}
             draggable
             onDragStart={(event) => {
-              event.dataTransfer.setData('text/x-nexus-pin', pin.id)
+              event.dataTransfer.setData('text/x-ostler-pin', pin.id)
               event.dataTransfer.effectAllowed = 'move'
               setDragging(pin.id)
             }}
@@ -141,7 +141,7 @@ export function PinnedSection({
             <Icon icon={pinIcon(pin)} />
             {!collapsed && (
               <>
-                <span className="nexus-sidebar-label pinned-title">{title}</span>
+                <span className="ostler-sidebar-label pinned-title">{title}</span>
                 {pin.archived && !gone && (
                   <span className="pinned-note">{t('common:pins.archived')}</span>
                 )}
@@ -164,10 +164,10 @@ export function PinnedSection({
 
   const isFolded = !collapsed && folded
   return (
-    <section className="nexus-sidebar-pinned" aria-labelledby="nexus-sidebar-pinned-title">
+    <section className="ostler-sidebar-pinned" aria-labelledby="ostler-sidebar-pinned-title">
       {collapsed ? (
         <VisuallyHidden>
-          <h2 id="nexus-sidebar-pinned-title">{t('common:pins.pinned')}</h2>
+          <h2 id="ostler-sidebar-pinned-title">{t('common:pins.pinned')}</h2>
         </VisuallyHidden>
       ) : (
         <h2 className="projects-area-title">
@@ -178,7 +178,7 @@ export function PinnedSection({
             onClick={toggle}
           >
             <Icon icon={isFolded ? ChevronRight : ChevronDown} />
-            <span id="nexus-sidebar-pinned-title" className="projects-area-name">
+            <span id="ostler-sidebar-pinned-title" className="projects-area-name">
               {t('common:pins.pinned')}
             </span>
             {isFolded && (
@@ -190,7 +190,7 @@ export function PinnedSection({
         </h2>
       )}
       {!isFolded && (
-        <ul className="projects-list pinned-list" aria-labelledby="nexus-sidebar-pinned-title">
+        <ul className="projects-list pinned-list" aria-labelledby="ostler-sidebar-pinned-title">
           {shown.map(renderPin)}
         </ul>
       )}

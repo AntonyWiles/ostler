@@ -1,9 +1,9 @@
 {
-  "name": "nexus-dashboard",
+  "name": "ostler",
   "version": "0.1.0",
   "private": true,
   "description": "A local-first project manager for Windows, with AI agents as an optional layer.",
-  "author": "Nexus Dashboard",
+  "author": "Ostler",
   "main": "out/main/main.js",
   "postinstall": "npm run rebuild:native",
   "scripts": {
@@ -68,12 +68,12 @@
     "uuid": "^11.1.0"
   },
   "build": {
-    "appId": "com.nexus.dashboard",
-    "productName": "Nexus Dashboard",
+    "appId": "com.ostler.app",
+    "productName": "Ostler",
     "asar": true,
     "npmRebuild": true,
     "directories": {
-      "output": "dist/nexus-dashboard",
+      "output": "dist/ostler",
       "buildResources": "build"
     },
     "files": [
@@ -110,11 +110,11 @@
       "uninstallerIcon": "build/icons/icon.ico",
       "installerHeaderIcon": "build/icons/icon.ico",
       "include": "build/installer.nsh",
-      "artifactName": "Nexus-Dashboard-Setup-${version}.${ext}",
+      "artifactName": "Ostler-Setup-${version}.${ext}",
       "license": "LICENSE"
     },
     "portable": {
-      "artifactName": "Nexus-Dashboard-${version}-${arch}-portable.${ext}"
+      "artifactName": "Ostler-${version}-${arch}-portable.${ext}"
     },
     "linux": {
       "target": [
@@ -147,9 +147,9 @@
     ],
     "protocols": [
       {
-        "name": "Nexus Dashboard link",
+        "name": "Ostler link",
         "schemes": [
-          "nexus-dashboard"
+          "ostler"
         ]
       }
     ],

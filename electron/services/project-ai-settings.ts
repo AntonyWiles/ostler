@@ -1,5 +1,5 @@
 import { AI_PROFILE_SETTINGS, projectAiProfile, type AiProfile } from '@shared/ai-profile'
-import type { ProjectAiSettings, WatchedProject } from '@shared/nexus-api'
+import type { ProjectAiSettings, WatchedProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 
 interface Dependencies {
@@ -10,7 +10,7 @@ interface Dependencies {
 }
 
 /**
- * A project's Nexus AI settings (P7.1) for every surface: the desktop dialog,
+ * A project's Ostler AI settings (P7.1) for every surface: the desktop dialog,
  * the automation API and the planning prompts read and change them here.
  */
 export class ProjectAiSettingsService {

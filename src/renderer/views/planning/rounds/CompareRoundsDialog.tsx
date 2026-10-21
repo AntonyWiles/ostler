@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RoundComparison } from '@shared/nexus-api'
+import type { RoundComparison } from '@shared/ostler-api'
 import { Button, Dialog, InlineAlert, SegmentedControl, Skeleton, useToast } from '../../../ui'
 import { RoundsChart, RoundsTable, type RoundMeasure } from './RoundsTable'
 import { t } from '@shared/i18n'
@@ -33,7 +33,7 @@ export function CompareRoundsDialog({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.getRoundComparison(projectId, milestoneId).then((result) => {
+    void window.ostlerAPI.getRoundComparison(projectId, milestoneId).then((result) => {
       if (!live) return
       if (result.ok) setComparison(result.value)
       else setError(result.error)
@@ -49,7 +49,7 @@ export function CompareRoundsDialog({
 
   const print = async (output: 'pdf' | 'printer') => {
     setBusy(true)
-    const result = await window.nexusAPI.printRoundComparison({
+    const result = await window.ostlerAPI.printRoundComparison({
       projectId,
       milestoneId,
       measure: shownMeasure,
@@ -64,7 +64,7 @@ export function CompareRoundsDialog({
 
   const exportCsv = async () => {
     setBusy(true)
-    const result = await window.nexusAPI.exportRoundComparisonCsv({
+    const result = await window.ostlerAPI.exportRoundComparisonCsv({
       projectId,
       milestoneId,
       measure: shownMeasure

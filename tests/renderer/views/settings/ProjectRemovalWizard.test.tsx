@@ -5,9 +5,9 @@ import type {
   ProjectRemovalInventory,
   ProjectRemovalPurge,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ProjectRemovalWizard } from '@renderer/views/settings/ProjectRemovalWizard'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'p1',
@@ -46,7 +46,7 @@ function renderWizard() {
     ok: true as const,
     value: { deletedRows: [], removedPaths: [], failedPaths: [] } as unknown as ProjectRemovalPurge
   }))
-  installNexusApi({
+  installOstlerApi({
     getProjectRemovalInventory: async () => ({ ok: true, value: inventory }),
     purgeProjectData
   })
@@ -64,8 +64,8 @@ describe('ProjectRemovalWizard', () => {
       within(steps)
         .getAllByRole('listitem')
         .map((step) => step.textContent)
-    ).toEqual(['1What Nexus holds', '2Records', '3Remove'])
-    expect(within(steps).getByText('What Nexus holds').closest('li')).toHaveAttribute(
+    ).toEqual(['1What Ostler holds', '2Records', '3Remove'])
+    expect(within(steps).getByText('What Ostler holds').closest('li')).toHaveAttribute(
       'aria-current',
       'step'
     )

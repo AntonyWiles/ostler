@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ProjectPackageInclude, RendererProject } from '@shared/nexus-api'
+import type { ProjectPackageInclude, RendererProject } from '@shared/ostler-api'
 import { Button, Checkbox, Dialog, InlineAlert, TextArea, TextField, useToast } from '../ui'
 import './SaveTemplateDialog.css'
 import { t } from '@shared/i18n'
@@ -95,7 +95,7 @@ export function SaveTemplateDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.saveProjectAsTemplate(project.id, {
+    const result = await window.ostlerAPI.saveProjectAsTemplate(project.id, {
       name,
       description,
       include,
@@ -133,7 +133,7 @@ export function SaveTemplateDialog({
       }
     >
       <form
-        className="nexus-save-template"
+        className="ostler-save-template"
         onSubmit={(event) => {
           event.preventDefault()
           void save()

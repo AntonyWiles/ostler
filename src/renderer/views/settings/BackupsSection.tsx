@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { BackupEntry, BackupReason } from '@shared/nexus-api'
-import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import type { BackupEntry, BackupReason } from '@shared/ostler-api'
+import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { Button, Switch, useConfirm, VisuallyHidden } from '../../ui'
 import { CommittedNumberField, SettingsGroup } from './settings-form'
 import { BackupSecondPlace } from './BackupSecondPlace'
@@ -42,7 +42,7 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
   )
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.listBackups()
+    const result = await window.ostlerAPI.listBackups()
     if (result.ok) setBackups(result.value)
     else setMessage({ text: result.error, isError: true })
   }, [])
@@ -66,7 +66,7 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
   }
 
   const backUpNow = () =>
-    run(() => window.nexusAPI.createBackup(), t('settings:backupsSection.backupCreated'))
+    run(() => window.ostlerAPI.createBackup(), t('settings:backupsSection.backupCreated'))
   const restore = async (id: string, date: string) => {
     const ok = await confirm({
       title: t('settings:backupsSection.restoreBackup2', { date }),
@@ -76,7 +76,7 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
     })
     if (ok)
       await run(
-        () => window.nexusAPI.restoreBackup(id),
+        () => window.ostlerAPI.restoreBackup(id),
         t('settings:backupsSection.restoringRestarting')
       )
   }
@@ -88,10 +88,10 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
       tone: 'danger'
     })
     if (ok)
-      await run(() => window.nexusAPI.deleteBackup(id), t('settings:backupsSection.backupDeleted'))
+      await run(() => window.ostlerAPI.deleteBackup(id), t('settings:backupsSection.backupDeleted'))
   }
   const openFolder = async () => {
-    const result = await window.nexusAPI.openBackupsFolder()
+    const result = await window.ostlerAPI.openBackupsFolder()
     if (!result.ok) setMessage({ text: result.error, isError: true })
   }
 
@@ -128,7 +128,7 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
 
       {message && (
         <p
-          className={message.isError ? 'nexus-settings-error' : 'nexus-settings-hint'}
+          className={message.isError ? 'ostler-settings-error' : 'ostler-settings-hint'}
           role="status"
         >
           {message.text}
@@ -136,11 +136,11 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
       )}
 
       {backups === null ? (
-        <p className="nexus-settings-hint">{t('settings:backupsSection.loadingBackups')}</p>
+        <p className="ostler-settings-hint">{t('settings:backupsSection.loadingBackups')}</p>
       ) : backups.length === 0 ? (
-        <p className="nexus-settings-hint">{t('settings:backupsSection.noBackupsYet')}</p>
+        <p className="ostler-settings-hint">{t('settings:backupsSection.noBackupsYet')}</p>
       ) : (
-        <table className="nexus-settings-table">
+        <table className="ostler-settings-table">
           <thead>
             <tr>
               <th scope="col">{t('settings:backupsSection.date')}</th>
@@ -162,7 +162,7 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
                   <td>{date}</td>
                   <td>{KIND_LABELS[backup.reason]}</td>
                   <td>{formatFileSize(backup.sizeBytes)}</td>
-                  <td className="nexus-settings-table-actions">
+                  <td className="ostler-settings-table-actions">
                     <Button
                       size="sm"
                       disabled={busy || backup.restoreBlockedReason !== null}

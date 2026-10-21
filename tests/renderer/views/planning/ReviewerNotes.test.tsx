@@ -9,15 +9,15 @@ import type {
   HarnessTask,
   ProjectAutoDispatchConfig,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { SessionReviewModal } from '@renderer/views/planning/SessionReviewModal'
 import { ProjectSettingsDialog } from '@renderer/components/ProjectSettingsDialog'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [], loading: false, refreshProjects: async () => {} })
 }))
 
 /** Reviewer notes in Review changes (N9.5b). */
@@ -35,7 +35,7 @@ const PATCH = [
 ].join('\n')
 
 const DIFF = {
-  branchName: 'nexus/s1',
+  branchName: 'ostler/s1',
   baseBranch: 'main',
   filesChanged: 1,
   insertions: 2,
@@ -108,7 +108,7 @@ function session(extra: Partial<HarnessSession> = {}): HarnessSession {
     status: 'done',
     blocked: false,
     workspace: {
-      branchName: 'nexus/s1',
+      branchName: 'ostler/s1',
       worktreePath: 'C:/data/worktrees/p1/s1',
       baseBranch: 'main',
       baseCommit: 'abc'
@@ -152,7 +152,7 @@ function renderModal(extra: Partial<HarnessSession> = {}) {
   )
   const startHarnessReview = vi.fn(async () => ({ ok: true as const, value: TASK }))
   const sendBackHarnessTaskWork = vi.fn(async () => ({ ok: true as const, value: session() }))
-  installNexusApi({
+  installOstlerApi({
     sendBackHarnessTaskWork,
     getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }),
     saveHarnessReviewDrafts,
@@ -344,7 +344,7 @@ describe('Review agent work before me in project settings (N9.5b)', () => {
         value: { ...config, ...updates }
       })
     )
-    installNexusApi({
+    installOstlerApi({
       getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
       getProjectAutoDispatchConfig: async () => ({ ok: true, value: config }),
       getProjectAISettings: async () => ({ ok: false, error: 'not needed' }),

@@ -6,7 +6,7 @@ import type {
   HarnessTask,
   HarnessTaskReport,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { requireProjectFolder } from '@shared/project-folder'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
@@ -40,7 +40,7 @@ import { commitCopyLeftovers, hasWorktreeLink, removeCopy, repositoryGit } from 
  * at the reviewed change's last commit, has no version of its own, and is
  * removed when the review ends: nothing a reviewer does can land. Its findings
  * are kept with the reviewed session as the reviewer's words, never sent to
- * the first agent by Nexus.
+ * the first agent by Ostler.
  */
 
 /** The note on a review stopped because the task it reviews was applied, sent back, discarded or stopped. */
@@ -357,7 +357,7 @@ export async function stopReviewsOf(
     ctx.recordEvent(
       project,
       'task_cancelled',
-      { id: 'nexus', title: 'Nexus' },
+      { id: 'ostler', title: 'Ostler' },
       `cancelled review ${task.id}: the reviewed task ended`
     )
     return

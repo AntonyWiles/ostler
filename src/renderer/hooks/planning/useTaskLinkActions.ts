@@ -1,5 +1,5 @@
 import * as React from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { useToast } from '../../ui'
 
@@ -34,14 +34,14 @@ export function useTaskLinkActions({
     item: PlanningWorkItem,
     originalId: string
   ): Promise<string | null> => {
-    const result = await window.nexusAPI.markPlanningWorkItemDuplicate(item.id, originalId)
+    const result = await window.ostlerAPI.markPlanningWorkItemDuplicate(item.id, originalId)
     if (!result.ok) return result.error || t('tasks:taskLinks.couldntMarkDuplicate')
     setDuplicateTarget(null)
     closeDrawerIf(item.id)
     const linkId = result.value.link.id
     toastUndo(t('tasks:taskLinks.markedDuplicate', { title: item.title }), async () => {
-      const reopened = await window.nexusAPI.unarchivePlanningWorkItem(item.id)
-      const unlinked = await window.nexusAPI.removePlanningWorkItemLink(item.id, linkId)
+      const reopened = await window.ostlerAPI.unarchivePlanningWorkItem(item.id)
+      const unlinked = await window.ostlerAPI.removePlanningWorkItemLink(item.id, linkId)
       if (!reopened.ok || !unlinked.ok) setError(t('tasks:taskLinks.couldntUndoDuplicate'))
       await loadPlanning()
     })
@@ -51,7 +51,7 @@ export function useTaskLinkActions({
 
   /** Copies the task into Backlog and opens the copy; undo removes the copy for good. */
   const copyWorkItem = async (item: PlanningWorkItem) => {
-    const result = await window.nexusAPI.copyPlanningWorkItem(item.id)
+    const result = await window.ostlerAPI.copyPlanningWorkItem(item.id)
     if (!result.ok) {
       setError(result.error || t('tasks:taskLinks.couldntCopy'))
       return
@@ -62,8 +62,10 @@ export function useTaskLinkActions({
     toastUndo(t('tasks:taskLinks.copied', { title: item.title }), async () => {
       // The bin first, then for good: a copy just made is not worth keeping there.
       closeDrawerIf(copy.id)
-      const binned = await window.nexusAPI.deletePlanningWorkItem(copy.id)
-      const gone = binned.ok ? await window.nexusAPI.deletePlanningWorkItemForever(copy.id) : binned
+      const binned = await window.ostlerAPI.deletePlanningWorkItem(copy.id)
+      const gone = binned.ok
+        ? await window.ostlerAPI.deletePlanningWorkItemForever(copy.id)
+        : binned
       if (!gone.ok) setError(t('tasks:taskLinks.couldntUndoCopy'))
       await loadPlanning()
     })

@@ -1,5 +1,5 @@
 import { shell } from 'electron'
-import { IPC_CHANNELS, type WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS, type WatchedProject } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { isLocalAddress } from '@shared/try-it'
 import type { TryItService } from '../services/harness/try-it'

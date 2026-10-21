@@ -5,12 +5,12 @@ import type {
   ProjectTemplateSummary,
   RendererProject,
   SaveProjectTemplateInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { ProjectPackage } from '@shared/project-package'
 import { SaveTemplateDialog } from '@renderer/components/SaveTemplateDialog'
 import { TemplatesGroup } from '@renderer/views/settings/sections/TemplatesGroup'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const PROJECT: RendererProject = {
   id: 'p1',
@@ -42,7 +42,7 @@ function summary(id: string, name: string, source: 'built-in' | 'saved'): Projec
 describe('SaveTemplateDialog', () => {
   it('saves what the person chose to include, with relative dates', async () => {
     const saved: SaveProjectTemplateInput[] = []
-    installNexusApi({
+    installOstlerApi({
       saveProjectAsTemplate: async (_projectId, input) => {
         saved.push(input)
         return { ok: true, value: summary('t1', input.name, 'saved') }
@@ -73,7 +73,7 @@ describe('TemplatesGroup', () => {
     let templates = [summary('a', 'Party plan', 'saved'), summary('sample', 'Welcome', 'built-in')]
     const restored: string[] = []
     const pkg = { project: { name: 'Party plan' } } as unknown as ProjectPackage
-    installNexusApi({
+    installOstlerApi({
       listProjectTemplates: async () => ({ ok: true, value: templates }),
       deleteProjectTemplate: async (id) => {
         templates = templates.filter((template) => template.id !== id)

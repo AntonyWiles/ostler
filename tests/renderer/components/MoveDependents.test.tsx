@@ -5,7 +5,7 @@ import type {
   PlanningMilestone,
   PlanningWorkItem,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { DependentMovePlan, TaskDateMove } from '@shared/planning/move-dependents'
 import type { RescheduleChange } from '@shared/planning/reschedule'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
@@ -17,7 +17,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../fixtures/planning-records'
 import { emptyPlanningReads } from '../fixtures/planning-workspace'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { fakeSavedViews } from '../fixtures/saved-views'
 import { withElementSize } from '../fixtures/layout'
 
@@ -101,7 +101,7 @@ function setup() {
     ok: true as const,
     value: { changed: changes, skipped: [] }
   }))
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...fakeSavedViews().api,
     getPlanningWorkItems: async () => ({ ok: true, value: current }),

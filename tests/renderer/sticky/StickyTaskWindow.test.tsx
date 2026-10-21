@@ -7,10 +7,10 @@ import type {
   ProjectStateUpdate,
   RendererProject,
   TimeEntry
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { StickyTaskWindow } from '@renderer/sticky/StickyTaskWindow'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 /**
@@ -20,9 +20,9 @@ import { makeWorkItem } from '../fixtures/planning-records'
  */
 
 let projects: RendererProject[] = []
-vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/context/NexusContext')>()),
-  useNexus: () => ({ projects, areas: [], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/context/OstlerContext')>()),
+  useOstler: () => ({ projects, areas: [], loading: false, refreshProjects: async () => {} })
 }))
 
 const REF = { projectId: 'p1', taskId: 't1' }
@@ -71,7 +71,7 @@ function setup(lists: Partial<Record<PlanningWorkItemScope, PlanningWorkItem[]>>
     releaseStickyFocus: vi.fn(async () => ok(undefined)),
     openInMainWindow: vi.fn(async () => ok(undefined))
   }
-  installNexusApi(api as never)
+  installOstlerApi(api as never)
   render(
     <ToastProvider>
       <StickyTaskWindow taskRef={REF} />
@@ -162,7 +162,7 @@ describe('a sticky task window (N5.8b)', () => {
     projects = []
     setup({ live: [task()] })
     expect(
-      await screen.findByText("This task's project was removed from Nexus.")
+      await screen.findByText("This task's project was removed from Ostler.")
     ).toBeInTheDocument()
   })
 

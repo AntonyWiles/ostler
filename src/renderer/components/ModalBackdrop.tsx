@@ -21,7 +21,7 @@ interface ModalBackdropProps {
 }
 
 /**
- * The backdrop every Nexus overlay sits on, with Escape, click-outside and
+ * The backdrop every Ostler overlay sits on, with Escape, click-outside and
  * focus restoration attached. Portalled to document.body, like every overlay
  * (ui/Portal), so it stacks above the status bar by z-index alone. Replaces
  * the bare `<div className="...-backdrop" role="presentation">` each modal

@@ -4,7 +4,7 @@ import {
   type PlanningRecurrence,
   type PlanningReminder,
   type PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import { describeRecurrence } from '@shared/recurrence'
 import { isClockTime, KEEP_REMINDING_MINUTES, localInstant } from '@shared/reminder-settings'
@@ -53,8 +53,8 @@ export function TaskRepeatSection({
 
   const load = async () => {
     const [repeat, pending] = await Promise.all([
-      window.nexusAPI.getPlanningRecurrence(item.id),
-      window.nexusAPI.getPlanningReminders(item.id)
+      window.ostlerAPI.getPlanningRecurrence(item.id),
+      window.ostlerAPI.getPlanningReminders(item.id)
     ])
     if (repeat.ok) setRecurrence(repeat.value)
     // A reminder still nudging shows in the drawer's bar, not here (N1.7).
@@ -67,7 +67,7 @@ export function TaskRepeatSection({
   }, [item.id, item.updatedAt, item.targetDate, item.status])
 
   const removeReminder = async (reminder: PlanningReminder) => {
-    const result = await window.nexusAPI.deletePlanningReminder(item.id, reminder.id)
+    const result = await window.ostlerAPI.deletePlanningReminder(item.id, reminder.id)
     if (!result.ok)
       toast({
         title: t('tasks:taskRepeatSection.couldntRemoveReminder'),
@@ -263,7 +263,7 @@ function RepeatDialog({
     }
     const attempt = ++attempts.current
     setBusy(true)
-    const result = await window.nexusAPI.setPlanningRecurrence(
+    const result = await window.ostlerAPI.setPlanningRecurrence(
       item.id,
       next
         ? {
@@ -310,7 +310,7 @@ function RepeatDialog({
     savedKey.current = draftKey
     setBusy(true)
     void (async () => {
-      const result = await window.nexusAPI.setPlanningRecurrence(item.id, null)
+      const result = await window.ostlerAPI.setPlanningRecurrence(item.id, null)
       setBusy(false)
       if (!result.ok) {
         savedKey.current = previous
@@ -425,7 +425,7 @@ function ReminderDialog({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.getConfig().then((result) => {
+    void window.ostlerAPI.getConfig().then((result) => {
       if (live && result?.ok) setDefaultInterval(result.value.notifications.keepRemindingMinutes)
     })
     return () => {
@@ -439,7 +439,7 @@ function ReminderDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.addPlanningReminder(
+    const result = await window.ostlerAPI.addPlanningReminder(
       item.id,
       localInstant(date, time),
       keep

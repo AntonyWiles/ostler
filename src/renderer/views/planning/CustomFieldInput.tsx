@@ -4,7 +4,7 @@ import {
   type PlanningFieldDefinition,
   type PlanningFieldValue,
   type PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { Checkbox, DateField, NumberField, Select, TextField } from '../../ui'
 import { isAiField } from '@shared/planning/ai-fields'
 import { AiFieldSparkle } from './AiFieldMark'

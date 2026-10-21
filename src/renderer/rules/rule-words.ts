@@ -7,7 +7,7 @@ import type {
   PlanningRuleCondition,
   PlanningRuleEffect,
   PlanningRuleTrigger
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
 import { currentLanguage, t } from '@shared/i18n'
 

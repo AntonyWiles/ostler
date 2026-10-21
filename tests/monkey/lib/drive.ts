@@ -16,7 +16,7 @@ import {
 
 /**
  * Drive mode: the app stays open and a loopback HTTP server takes commands,
- * so an AI overseer (or a person with curl) can use Nexus through its screen
+ * so an AI overseer (or a person with curl) can use Ostler through its screen
  * with everything recorded exactly as a scripted run is: the action log, the
  * key log, a screenshot per action, the automatic checks, and notes.
  *
@@ -27,7 +27,7 @@ import {
  * Commands run one at a time, in the order they arrive.
  */
 
-const HELP = `Nexus monkey: drive mode. Every command is recorded, screenshotted and checked.
+const HELP = `Ostler monkey: drive mode. Every command is recorded, screenshotted and checked.
 Targets (in a JSON body): {"role":"button","name":"Save"} | {"label":"Title"} | {"text":"Some words"} | {"id":12}
   ids come from GET /controls. Add "exact":false for a partial name, "nth":2 for the third match,
   and "within":{"dialog":"New task"} or {"region":"Board"} to look inside one part of the screen.
@@ -38,7 +38,7 @@ GET  /snapshot         the screen as an accessibility tree (YAML); ?dialog=1 for
 GET  /controls         visible controls with ids, roles, names and whether they are disabled
 GET  /text             the window's visible text
 GET  /findings         findings so far
-GET  /clipboard        what Nexus last copied (prompts with tokens are redacted in logs)
+GET  /clipboard        what Ostler last copied (prompts with tokens are redacted in logs)
 POST /click            target + {"button":"right"} or {"double":true}
 POST /fill             target + {"value":"text"} (+ "secret":true to keep it out of logs, "append":true)
 POST /type             {"text":"typed into whatever has focus"}
@@ -55,9 +55,9 @@ POST /note             {"kind":"broken|hard|improve|feature|docs","severity":"S1
 POST /journal          {"text":"a line for the narrative"}
 POST /open-file        {"paths":["C:\\\\path\\\\file.csv"]}: the next file picker answers with these
 POST /ai-fail          {"failNext":"http-500|http-401|not-json|truncated|slow"} (stand-in AI only)
-POST /restart          {"reason":"why"}: close Nexus and start it again on the same data
+POST /restart          {"reason":"why"}: close Ostler and start it again on the same data
 POST /report           write report.md and report.html now
-POST /quit             write the report, close Nexus and end the run`
+POST /quit             write the report, close Ostler and end the run`
 
 interface TargetSpec {
   role?: string

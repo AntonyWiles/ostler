@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
-import { useNexus } from '../../../context/NexusContext'
+import { useOstler } from '../../../context/OstlerContext'
 import { projectPath } from '../../../navigation/paths'
 import { NewProjectWizard } from '../../../components/NewProjectWizard'
 import { ProjectSettingsDialog } from '../../../components/ProjectSettingsDialog'
@@ -19,7 +19,7 @@ import { ProjectMark } from '../../../components/ProjectMark'
 /** Settings › Projects: every project, archived ones too, and how to add one. */
 export function ProjectsSection() {
   const { config, setConfig, markSaved, setError } = useSettings()
-  const { refreshProjects } = useNexus()
+  const { refreshProjects } = useOstler()
   const navigate = useNavigate()
   const { toast, toastUndo } = useToast()
   const [creating, setCreating] = useState(false)
@@ -28,14 +28,14 @@ export function ProjectsSection() {
   const projects = config.projects
 
   const reload = async () => {
-    const result = await window.nexusAPI.getConfig()
+    const result = await window.ostlerAPI.getConfig()
     if (result.ok) setConfig(result.value)
     await refreshProjects()
   }
 
   // Archiving is reversible from here, so it happens at once and offers undo.
   const setArchived = async (project: RendererProject, archived: boolean) => {
-    const result = await window.nexusAPI.updateProject(project.id, { enabled: !archived })
+    const result = await window.ostlerAPI.updateProject(project.id, { enabled: !archived })
     if (!result.ok) return setError(result.error)
     await reload()
     markSaved()
@@ -43,7 +43,7 @@ export function ProjectsSection() {
       toastUndo(
         t('settings:projectsSection.archived2', { projectName: project.name }),
         async () => {
-          await window.nexusAPI.updateProject(project.id, { enabled: true })
+          await window.ostlerAPI.updateProject(project.id, { enabled: true })
           await reload()
         }
       )
@@ -74,24 +74,24 @@ export function ProjectsSection() {
           />
         ) : (
           <ul
-            className="nexus-settings-project-list"
+            className="ostler-settings-project-list"
             aria-label={t('settings:projectsSection.projects2')}
           >
             {projects.map((project) => {
               const folder = projectFolder(project)
               return (
-                <li key={project.id} className="nexus-settings-project">
-                  <ProjectMark project={project} className="nexus-settings-project-dot" />
-                  <div className="nexus-settings-project-text">
-                    <span className="nexus-settings-project-name">
+                <li key={project.id} className="ostler-settings-project">
+                  <ProjectMark project={project} className="ostler-settings-project-dot" />
+                  <div className="ostler-settings-project-text">
+                    <span className="ostler-settings-project-name">
                       {project.name}
                       {!project.enabled && <Badge>{t('settings:projectsSection.archived')}</Badge>}
                     </span>
-                    <span className="nexus-settings-project-folder" title={folder ?? undefined}>
+                    <span className="ostler-settings-project-folder" title={folder ?? undefined}>
                       {folder ?? t('settings:projectsSection.noFolder')}
                     </span>
                   </div>
-                  <div className="nexus-settings-project-actions">
+                  <div className="ostler-settings-project-actions">
                     {project.enabled ? (
                       <Button
                         size="sm"

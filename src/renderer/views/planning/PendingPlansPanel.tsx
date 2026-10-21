@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { HarnessSession } from '@shared/nexus-api'
+import type { HarnessSession } from '@shared/ostler-api'
 import { Badge, Button, Card } from '../../ui'
 import { PlanDialog } from './PlanDialog'
 import { t } from '@shared/i18n'

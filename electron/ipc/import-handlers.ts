@@ -2,7 +2,7 @@ import { app, dialog, shell, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CalendarExportOptions,
   CsvImportOptions,
@@ -21,7 +21,7 @@ import type {
   TrelloImportOptions,
   WatchedProject,
   YearInReviewPrintRequest
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
 import {
   isPrintableView,
@@ -119,7 +119,7 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
         : [
             {
               name: t('errors:importHandlers.spreadsheetsTrelloBoardsProjects'),
-              extensions: ['nexus-project', 'csv', 'tsv', 'txt', 'json']
+              extensions: ['ostler-project', 'nexus-project', 'csv', 'tsv', 'txt', 'json']
             },
             { name: t('errors:importHandlers.allFiles'), extensions: ['*'] }
           ]
@@ -184,11 +184,11 @@ export function registerImportHandlers(deps: ImportHandlerDependencies): void {
       const chosen = await saveTo(
         t('errors:importHandlers.export', { projectName: project.name }),
         t('errors:importHandlers.exportButton'),
-        `${safeFileName(project.name)}.nexus-project`,
-        [{ name: t('errors:importHandlers.projectFile'), extensions: ['nexus-project'] }]
+        `${safeFileName(project.name)}.ostler-project`,
+        [{ name: t('errors:importHandlers.projectFile'), extensions: ['ostler-project'] }]
       )
       if (!chosen) return null
-      const filePath = /\.nexus-project$/i.test(chosen) ? chosen : `${chosen}.nexus-project`
+      const filePath = /\.ostler-project$/i.test(chosen) ? chosen : `${chosen}.ostler-project`
       deps.projectPackageService.exportProjectFile(projectId, filePath, {
         comments: options?.comments !== false,
         password: typeof options?.password === 'string' ? options.password : undefined

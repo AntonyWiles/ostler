@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { planChanges, undoChanges } from '../../src/shared/planning/reschedule'
 
 vi.mock('electron', () => ({
@@ -33,7 +33,7 @@ describe('RescheduleService (N1.3)', () => {
   let bobId: string
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reschedule-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reschedule-'))
     const databasePath = await createMigratedDatabase(tempDir)
     projects = [project('p1', { estimateUnit: 'hours' }), project('p2'), project('off')]
     projects[2].enabled = false

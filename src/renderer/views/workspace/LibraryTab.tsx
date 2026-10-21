@@ -27,8 +27,8 @@ export function LibraryTab({ project }: ProjectViewProps) {
   }, [searchParams, setSearchParams])
 
   return (
-    <div className="nexus-project-detail-grid nexus-project-detail-grid--library">
-      <div className="nexus-project-detail-column">
+    <div className="ostler-project-detail-grid ostler-project-detail-grid--library">
+      <div className="ostler-project-detail-column">
         <LibraryPanel
           key={project.id}
           projectId={project.id}

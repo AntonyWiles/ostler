@@ -8,7 +8,7 @@ import type {
   AgentRunRecordOutcome,
   AgentRunTotals,
   AgentUsageStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   AGENT_RUN_OUTCOMES,
   agentRunOutcomeLabel,
@@ -85,9 +85,9 @@ export function AgentHistorySection({
   useEffect(() => {
     let cancelled = false
     void Promise.all([
-      window.nexusAPI.getAgentRunHistory(projectId, filter),
-      window.nexusAPI.getAgentUsage(projectId),
-      window.nexusAPI.getConfig()
+      window.ostlerAPI.getAgentRunHistory(projectId, filter),
+      window.ostlerAPI.getAgentUsage(projectId),
+      window.ostlerAPI.getConfig()
     ]).then(([historyResult, usageResult, configResult]) => {
       if (cancelled) return
       if (historyResult.ok) setHistory(historyResult.value)
@@ -103,7 +103,7 @@ export function AgentHistorySection({
   const exportCsv = async () => {
     setExporting(true)
     try {
-      const result = await window.nexusAPI.exportAgentRunHistory(projectId, filter)
+      const result = await window.ostlerAPI.exportAgentRunHistory(projectId, filter)
       if (!result.ok) {
         toast({ title: t('agents:runHistory.exportFailed'), body: result.error, tone: 'danger' })
       } else if (result.value) {

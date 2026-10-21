@@ -19,7 +19,7 @@ let people: PeopleService
 let service: ProjectPackageService
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -36,7 +36,7 @@ const SITE = packageOf({
 })
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-status-package-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-status-package-'))
   const databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))

@@ -4,7 +4,7 @@ import type {
   PlanningIteration,
   PlanningTaskType,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ITERATION_CURRENT } from '@shared/planning/iterations'
 import type { FilterNames, TaskFilterCondition } from '@shared/task-filter'
 import { useProjectColumns } from '../../context/ColumnsContext'

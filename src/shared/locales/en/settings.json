@@ -184,7 +184,7 @@
     "copied": "Copied"
   },
   "advancedSection": {
-    "nexusAi": "{{brand}} AI",
+    "ostlerAi": "{{brand}} AI",
     "contextSizeDescription": "{{brand}} AI reads your project's files when it answers. It sends up to about 60% of the model's context as files and leaves the rest for your conversation.",
     "aiContextSize": "AI context size",
     "tokens": "tokens",

@@ -5,12 +5,12 @@ import type {
   PlanningPriority,
   PlanningWorkItem,
   PlanningWorkItemStatus
-} from './nexus-api'
+} from './ostler-api'
 import { isIsoDate, isoWeekday, shiftIsoDate, toIsoDate } from './dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { t } from './i18n'
 import { ITERATION_CURRENT } from './planning/iterations'
-import { PLANNING_RESOLUTIONS } from './nexus-api/planning-types'
+import { PLANNING_RESOLUTIONS } from './ostler-api/planning-types'
 import { isHiddenNow } from './planning/show-from'
 import { contactRoleLabel, isTaskContactRole } from './contacts'
 

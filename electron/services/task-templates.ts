@@ -14,8 +14,8 @@ import type {
   TaskTemplateOverrides,
   TaskTemplateUse,
   UpdateTaskTemplateInput
-} from '@shared/nexus-api'
-import { MAX_TASK_TEMPLATES } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { MAX_TASK_TEMPLATES } from '@shared/ostler-api'
 import {
   parseTaskTemplateAgent,
   parseTaskTemplateBody,

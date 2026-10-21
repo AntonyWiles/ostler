@@ -11,7 +11,7 @@ import type {
   PlanningWorkItemPlacement,
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
@@ -89,7 +89,7 @@ export function useWorkItemActions(
   const addToMyDay = useAddToMyDay(reload)
   const requeueUndo = useRequeueUndo(projectId, loadPlanning, setError)
   const refreshHarness = async () => {
-    const harnessResult = await window.nexusAPI.getHarnessState(projectId)
+    const harnessResult = await window.ostlerAPI.getHarnessState(projectId)
     if (harnessResult.ok) setHarnessState(harnessResult.value)
   }
 
@@ -105,7 +105,7 @@ export function useWorkItemActions(
   const recordBriefCreation = async (type: 'goal' | 'milestone', createdId: string) => {
     const { briefCreationDraft } = createForm.internal
     if (briefCreationDraft?.type !== type) return
-    const briefResult = await window.nexusAPI.recordAIProjectBriefActionCreation(
+    const briefResult = await window.ostlerAPI.recordAIProjectBriefActionCreation(
       projectId,
       briefCreationDraft.actionId,
       type,
@@ -121,14 +121,14 @@ export function useWorkItemActions(
     if (!projectId || !createMode) return
     await runBusy(t('tasks:useWorkItemActions.couldntCreateTryAgain'), async () => {
       if (createMode === 'goal') {
-        const result = await window.nexusAPI.createPlanningGoal(projectId, {
+        const result = await window.ostlerAPI.createPlanningGoal(projectId, {
           title: createForm.goalTitle,
           outcome: createForm.goalOutcome
         })
         assertResult(result)
         await recordBriefCreation('goal', result.value.id)
       } else if (createMode === 'milestone') {
-        const result = await window.nexusAPI.createPlanningMilestone(projectId, {
+        const result = await window.ostlerAPI.createPlanningMilestone(projectId, {
           name: createForm.milestoneName,
           outcome: createForm.milestoneOutcome,
           goalId: createForm.milestoneGoalId || null,
@@ -138,7 +138,7 @@ export function useWorkItemActions(
         assertResult(result)
         await recordBriefCreation('milestone', result.value.id)
       } else if (createMode === 'decision') {
-        const result = await window.nexusAPI.createPlanningDecision(projectId, {
+        const result = await window.ostlerAPI.createPlanningDecision(projectId, {
           title: createForm.decisionTitle,
           context: createForm.decisionContext,
           decision: createForm.decisionBody,
@@ -169,7 +169,7 @@ export function useWorkItemActions(
         }
         if (createForm.itemTemplateId) {
           // From a task template (N2.1): the form wins, and its subtasks come too.
-          const result = await window.nexusAPI.useTaskTemplate(
+          const result = await window.ostlerAPI.useTaskTemplate(
             projectId,
             createForm.itemTemplateId,
             input
@@ -179,7 +179,7 @@ export function useWorkItemActions(
           if (dropped)
             toast({ title: t('tasks:taskTemplates.someLeftOut'), body: dropped, tone: 'warning' })
         } else {
-          const result = await window.nexusAPI.createPlanningWorkItem(projectId, input)
+          const result = await window.ostlerAPI.createPlanningWorkItem(projectId, input)
           assertResult(result)
         }
       }
@@ -232,7 +232,7 @@ export function useWorkItemActions(
           ? t('tasks:useWorkItemActions.couldntHoldQueuedTask')
           : t('tasks:useWorkItemActions.couldntReleaseTaskTry'),
         async () => {
-          const result = await window.nexusAPI.setHarnessTaskHold(
+          const result = await window.ostlerAPI.setHarnessTaskHold(
             projectId,
             task.id,
             status === 'blocked'
@@ -249,7 +249,7 @@ export function useWorkItemActions(
     await runBusy(
       t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
-        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
+        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { status })
         assertResult(result)
         replaceItem(result.value)
         noticeRepeat(result.value)
@@ -272,7 +272,7 @@ export function useWorkItemActions(
       t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
         patchItem(item.id, { status })
-        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { status })
+        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { status })
         assertResult(result)
         replaceItem(result.value)
         noticeRepeat(result.value)
@@ -296,7 +296,7 @@ export function useWorkItemActions(
       t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
         patchItem(item.id, patch)
-        const result = await window.nexusAPI.movePlanningWorkItem(item.id, placement)
+        const result = await window.ostlerAPI.movePlanningWorkItem(item.id, placement)
         assertResult(result)
         replaceItem(result.value)
         noticeRepeat(result.value)
@@ -318,7 +318,7 @@ export function useWorkItemActions(
       async () => {
         patchItem(item.id, { milestoneId: targetMilestoneId, status: targetStatus })
         beforeSave()
-        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
+        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, {
           milestoneId: targetMilestoneId,
           status: targetStatus
         })
@@ -350,7 +350,7 @@ export function useWorkItemActions(
           failed.push(itemId)
           continue
         }
-        const result = await window.nexusAPI.updatePlanningWorkItem(
+        const result = await window.ostlerAPI.updatePlanningWorkItem(
           itemId,
           typeof updates === 'function' ? updates(item) : updates
         )
@@ -399,7 +399,7 @@ export function useWorkItemActions(
     await runBusy(t('tasks:useWorkItemActions.couldntUpdateSelectedTasks'), async () => {
       const changed: string[] = []
       for (const itemId of before.keys()) {
-        const result = await window.nexusAPI.updatePlanningWorkItem(itemId, { typeId })
+        const result = await window.ostlerAPI.updatePlanningWorkItem(itemId, { typeId })
         if (result.ok) {
           changed.push(itemId)
           replaceItem(result.value)
@@ -412,7 +412,7 @@ export function useWorkItemActions(
           : t('tasks:taskTypes.clearedOn', { count: changed.length }),
         async () => {
           for (const itemId of changed) {
-            const undone = await window.nexusAPI.updatePlanningWorkItem(itemId, {
+            const undone = await window.ostlerAPI.updatePlanningWorkItem(itemId, {
               typeId: before.get(itemId) ?? null
             })
             if (!undone.ok) setError(undone.error)
@@ -438,7 +438,7 @@ export function useWorkItemActions(
     }
     if (changes.length === 0) return
     await runBusy(t('tasks:useWorkItemActions.couldntUpdateSelectedTasks'), async () => {
-      const result = await window.nexusAPI.applyReschedule(changes)
+      const result = await window.ostlerAPI.applyReschedule(changes)
       assertResult(result)
       await loadPlanning()
       const { changed, skipped } = result.value
@@ -446,7 +446,7 @@ export function useWorkItemActions(
       toastUndo(
         t('tasks:useWorkItemActions.bulkDatesChanged', { count: changed.length }),
         async () => {
-          const undone = await window.nexusAPI.applyReschedule(undoChanges(changed))
+          const undone = await window.ostlerAPI.applyReschedule(undoChanges(changed))
           if (!undone.ok) setError(undone.error)
           await loadPlanning()
         },
@@ -479,7 +479,7 @@ export function useWorkItemActions(
       Object.keys(patch).map((key) => [key, item[key as keyof PlanningWorkItem]])
     ) as Partial<PlanningWorkItem>
     patchItem(item.id, patch as Partial<PlanningWorkItem>)
-    const result = await window.nexusAPI.updatePlanningWorkItem(item.id, patch)
+    const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, patch)
     if (result.ok) {
       replaceItem(result.value)
       noticeRepeat(result.value)
@@ -540,7 +540,7 @@ export function useWorkItemActions(
     input: CreatePlanningWorkItemInput
   ): Promise<PlanningWorkItem | null> => {
     if (!projectId) return null
-    const result = await window.nexusAPI.createPlanningWorkItem(projectId, input)
+    const result = await window.ostlerAPI.createPlanningWorkItem(projectId, input)
     if (!result.ok) {
       toast({
         title: t('tasks:useWorkItemActions.couldntAddTask'),
@@ -566,7 +566,7 @@ export function useWorkItemActions(
     fields: SubtaskFields = {}
   ): Promise<PlanningWorkItem | null> =>
     (await runBusy(t('tasks:useWorkItemActions.couldntAddSubtaskTry'), async () => {
-      const result = await window.nexusAPI.createPlanningWorkItem(parent.projectId, {
+      const result = await window.ostlerAPI.createPlanningWorkItem(parent.projectId, {
         title,
         parentWorkItemId: parent.id,
         subtaskPhaseNumber,
@@ -585,7 +585,7 @@ export function useWorkItemActions(
 
   /** The plan grid's rows, checked without writing: every refused row, or none. */
   const checkPlanWorkItems = (rows: PlanningWorkItemBatchRow[]) =>
-    window.nexusAPI.checkPlanningWorkItemBatch(projectId, rows)
+    window.ostlerAPI.checkPlanningWorkItemBatch(projectId, rows)
 
   /**
    * Creates a whole plan in one call (the plan grid's Create). Returns the
@@ -595,7 +595,7 @@ export function useWorkItemActions(
   const createPlanWorkItems = async (
     rows: PlanningWorkItemBatchRow[]
   ): Promise<Result<PlanningWorkItem[]>> => {
-    const result = await window.nexusAPI.createPlanningWorkItemBatch(projectId, rows)
+    const result = await window.ostlerAPI.createPlanningWorkItemBatch(projectId, rows)
     if (result.ok) {
       setWorkItems((current) => [...result.value, ...current])
       await loadPlanning()
@@ -606,7 +606,7 @@ export function useWorkItemActions(
   /** Undo for a plan: every task it created goes to the recycle bin in one step. */
   const undoPlanWorkItems = async (items: PlanningWorkItem[]) => {
     for (const item of items) {
-      const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+      const result = await window.ostlerAPI.deletePlanningWorkItem(item.id)
       if (result.ok) removeFromBoard(item)
     }
     await loadPlanning()
@@ -615,7 +615,7 @@ export function useWorkItemActions(
   /** Undo for delete and archive: restores the item and puts it back on the Board. */
   const putBack = (
     failure: string,
-    restore: () => ReturnType<typeof window.nexusAPI.restorePlanningWorkItem>
+    restore: () => ReturnType<typeof window.ostlerAPI.restorePlanningWorkItem>
   ) =>
     runBusy(failure, async () => {
       const result = await restore()
@@ -636,12 +636,12 @@ export function useWorkItemActions(
     // No confirmation: deleting only moves the item to the recycle bin, where it
     // can be restored for 30 days, and the toast offers to undo it at once.
     await runBusy(t('tasks:useWorkItemActions.couldntDeleteTaskTry'), async () => {
-      const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+      const result = await window.ostlerAPI.deletePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
       toastUndo(t('tasks:useWorkItemActions.movedRecycleBin', { itemTitle: item.title }), () =>
         putBack(t('tasks:useWorkItemActions.couldntRestoreTaskTry'), () =>
-          window.nexusAPI.restorePlanningWorkItem(item.id)
+          window.ostlerAPI.restorePlanningWorkItem(item.id)
         )
       )
     })
@@ -663,7 +663,7 @@ export function useWorkItemActions(
       const deleted: PlanningWorkItem[] = []
       const failed: string[] = []
       for (const item of allowed) {
-        const result = await window.nexusAPI.deletePlanningWorkItem(item.id)
+        const result = await window.ostlerAPI.deletePlanningWorkItem(item.id)
         if (result.ok) {
           deleted.push(item)
           removeFromBoard(item)
@@ -688,7 +688,7 @@ export function useWorkItemActions(
         async () => {
           for (const item of deleted) {
             await putBack(t('tasks:useWorkItemActions.couldntRestoreTaskTry'), () =>
-              window.nexusAPI.restorePlanningWorkItem(item.id)
+              window.ostlerAPI.restorePlanningWorkItem(item.id)
             )
           }
         }
@@ -704,12 +704,12 @@ export function useWorkItemActions(
       return
     }
     await runBusy(t('tasks:useWorkItemActions.couldntArchiveTaskTry'), async () => {
-      const result = await window.nexusAPI.archivePlanningWorkItem(item.id)
+      const result = await window.ostlerAPI.archivePlanningWorkItem(item.id)
       assertResult(result)
       removeFromBoard(item)
       toastUndo(t('tasks:useWorkItemActions.archived', { itemTitle: item.title }), () =>
         putBack(t('tasks:useWorkItemActions.couldntUnarchiveTaskTry'), () =>
-          window.nexusAPI.unarchivePlanningWorkItem(item.id)
+          window.ostlerAPI.unarchivePlanningWorkItem(item.id)
         )
       )
     })
@@ -748,7 +748,7 @@ export function useWorkItemActions(
     let failure: string | null = null
     for (const item of items) {
       if (closed.includes(item.id)) continue
-      const result = await window.nexusAPI.closePlanningWorkItemAsWontDo(item.id, options)
+      const result = await window.ostlerAPI.closePlanningWorkItemAsWontDo(item.id, options)
       if (!result.ok) {
         failure = result.error || t('tasks:wontDo.couldntClose', { title: item.title })
         break
@@ -767,7 +767,7 @@ export function useWorkItemActions(
         async () => {
           for (const id of closed)
             await putBack(t('tasks:wontDo.couldntReopen'), () =>
-              window.nexusAPI.unarchivePlanningWorkItem(id)
+              window.ostlerAPI.unarchivePlanningWorkItem(id)
             )
         }
       )
@@ -780,7 +780,7 @@ export function useWorkItemActions(
   /** Reopens a won't-do task (the drawer's Reopen): back with the status it had. */
   const reopenWorkItem = async (item: PlanningWorkItem) => {
     await putBack(t('tasks:wontDo.couldntReopen'), () =>
-      window.nexusAPI.unarchivePlanningWorkItem(item.id)
+      window.ostlerAPI.unarchivePlanningWorkItem(item.id)
     )
     toast({ title: t('tasks:wontDo.reopened', { title: item.title }) })
   }
@@ -799,7 +799,7 @@ export function useWorkItemActions(
     await runBusy(t('tasks:someday.couldntChange'), async () => {
       const failed: string[] = []
       for (const item of changing) {
-        const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { someday })
+        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { someday })
         if (result.ok) {
           changed.push(item)
           replaceItem(result.value)
@@ -822,7 +822,7 @@ export function useWorkItemActions(
       message,
       async () => {
         for (const item of changed) {
-          const result = await window.nexusAPI.updatePlanningWorkItem(item.id, {
+          const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, {
             someday: !someday
           })
           if (result.ok) replaceItem(result.value)
@@ -839,7 +839,7 @@ export function useWorkItemActions(
 
   const assignWorkItemMilestone = async (item: PlanningWorkItem, milestoneId: string | null) => {
     await runBusy(t('tasks:useWorkItemActions.couldntAssignMilestoneTry'), async () => {
-      const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { milestoneId })
+      const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { milestoneId })
       assertResult(result)
       replaceItem(result.value)
     })

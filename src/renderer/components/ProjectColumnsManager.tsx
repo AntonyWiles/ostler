@@ -4,7 +4,7 @@ import {
   type PlanningColumnSettings,
   type PlanningWorkItemStatus,
   type UpdatePlanningColumnSettingsInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { AGENT_STATUSES, HIDEABLE_STATUSES, isStatusHidden } from '@shared/board-columns'
 import { TASK_STATUSES, TASK_STATUS_LABELS, taskStatusLabel } from '@shared/task-labels'
 import { Checkbox, TextField } from '../ui'
@@ -38,7 +38,7 @@ export function ProjectColumnsManager({
   useEffect(() => setColumns(known), [known])
 
   const save = async (change: UpdatePlanningColumnSettingsInput) => {
-    const result = await window.nexusAPI.updatePlanningColumnSettings(projectId, change)
+    const result = await window.ostlerAPI.updatePlanningColumnSettings(projectId, change)
     if (!result.ok) return onError(result.error)
     setColumns(result.value)
     set(projectId, result.value)
@@ -61,13 +61,13 @@ export function ProjectColumnsManager({
     })
 
   return (
-    <div className="nexus-project-columns">
+    <div className="ostler-project-columns">
       {TASK_STATUSES.map((status) => {
         const hideable = HIDEABLE_STATUSES.includes(status)
         const locked = agentsLocked && AGENT_STATUSES.includes(status)
         const word = taskStatusLabel(status, columns)
         return (
-          <div key={status} className="nexus-project-columns__row">
+          <div key={status} className="ostler-project-columns__row">
             <TextField
               label={t('projects:boardColumns.nameFor', { status: TASK_STATUS_LABELS[status] })}
               value={drafts[status] ?? columns.names[status] ?? ''}
@@ -90,7 +90,7 @@ export function ProjectColumnsManager({
                 onChange={(event) => setShown(status, event.target.checked)}
               />
             ) : (
-              <span className="nexus-project-settings-muted">
+              <span className="ostler-project-settings-muted">
                 {t('projects:boardColumns.alwaysShown')}
               </span>
             )}

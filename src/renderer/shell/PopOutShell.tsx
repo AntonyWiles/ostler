@@ -6,7 +6,7 @@ import { CommandPalette } from '../components/CommandPalette'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ProjectMark } from '../components/ProjectMark'
 import { useQuickAdd } from '../components/quick-add/QuickAddProvider'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { homePath } from '../navigation/paths'
 import { useShortcuts } from '../navigation/shortcuts'
 import { IconButton, Menu } from '../ui'
@@ -42,7 +42,7 @@ export function PopOutShell({ route }: { route: string }) {
 function PopOutFrame({ route }: { route: string }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const quickAdd = useQuickAdd()
   const [paletteOpen, setPaletteOpen] = useState(false)
   useFlushOnQuitChannel()
@@ -50,7 +50,7 @@ function PopOutFrame({ route }: { route: string }) {
   // Anywhere else opens in the main window; this one stays on its view.
   useEffect(() => {
     if (staysInPopOut(route, location.pathname)) return
-    void window.nexusAPI.openInMainWindow(`${location.pathname}${location.search}`)
+    void window.ostlerAPI.openInMainWindow(`${location.pathname}${location.search}`)
     navigate(route, { replace: true })
   }, [location.pathname])
 
@@ -68,10 +68,10 @@ function PopOutFrame({ route }: { route: string }) {
   }, [title])
 
   return (
-    <div className="nexus-shell nexus-popout">
+    <div className="ostler-shell ostler-popout">
       <SkipLink />
       <PopOutTitleBar route={route} title={title} />
-      <main className="nexus-content" id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <main className="ostler-content" id={MAIN_CONTENT_ID} tabIndex={-1}>
         <ErrorBoundary scope="view">
           <Outlet />
         </ErrorBoundary>
@@ -80,7 +80,7 @@ function PopOutFrame({ route }: { route: string }) {
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
         // A new project is made in the main window.
-        onNewProject={() => void window.nexusAPI.openInMainWindow(homePath())}
+        onNewProject={() => void window.ostlerAPI.openInMainWindow(homePath())}
       />
     </div>
   )
@@ -88,7 +88,7 @@ function PopOutFrame({ route }: { route: string }) {
 
 /** The pop-out's title bar: what it shows, and its menu with Reopen at start. */
 function PopOutTitleBar({ route, title }: { route: string; title: string }) {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const target = parsePopOutRoute(route)
   const project =
     target?.kind === 'project'
@@ -98,7 +98,7 @@ function PopOutTitleBar({ route, title }: { route: string; title: string }) {
   const [reopen, setReopen] = useState(false)
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI.getPopOut().then((result) => {
+    void window.ostlerAPI.getPopOut().then((result) => {
       if (!cancelled && result.ok && result.value) setReopen(result.value.reopenAtStart)
     })
     return () => {
@@ -109,29 +109,29 @@ function PopOutTitleBar({ route, title }: { route: string; title: string }) {
   const toggleReopen = () => {
     const next = !reopen
     setReopen(next)
-    void window.nexusAPI.setPopOutReopenAtStart(next).then((result) => {
+    void window.ostlerAPI.setPopOutReopenAtStart(next).then((result) => {
       if (!result.ok) setReopen(!next)
     })
   }
 
   return (
-    <header className="nexus-titlebar nexus-popout-titlebar">
+    <header className="ostler-titlebar ostler-popout-titlebar">
       {project ? (
         <ProjectMark
           project={{ color: project.color || 'var(--color-accent)', icon: project.icon }}
         />
       ) : (
-        <img className="nexus-titlebar-icon" src={markUrl} alt="" draggable={false} />
+        <img className="ostler-titlebar-icon" src={markUrl} alt="" draggable={false} />
       )}
-      <p className="nexus-titlebar-title">
-        <span className="nexus-titlebar-place">{title}</span>
+      <p className="ostler-titlebar-title">
+        <span className="ostler-titlebar-place">{title}</span>
       </p>
       <Menu
         label={t('navigation:popOut.windowMenu')}
         renderTrigger={(props) => (
           <IconButton
             {...props}
-            className="nexus-titlebar-menu"
+            className="ostler-titlebar-menu"
             icon={AppMenu}
             label={t('navigation:popOut.windowMenu')}
             size="sm"
@@ -148,7 +148,7 @@ function PopOutTitleBar({ route, title }: { route: string; title: string }) {
             label: t('navigation:popOut.showMainWindow'),
             icon: AppWindow,
             // '/' only brings the main window forward, wherever it is.
-            onSelect: () => void window.nexusAPI.openInMainWindow('/')
+            onSelect: () => void window.ostlerAPI.openInMainWindow('/')
           }
         ]}
       />

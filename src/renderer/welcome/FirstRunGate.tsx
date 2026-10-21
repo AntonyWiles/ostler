@@ -42,8 +42,8 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
     let cancelled = false
     void (async () => {
       const [config, version] = await Promise.all([
-        window.nexusAPI.getConfig(),
-        window.nexusAPI.getAppVersion()
+        window.ostlerAPI.getConfig(),
+        window.ostlerAPI.getAppVersion()
       ])
       if (cancelled) return
       // If the config can't be read, the app shows its own error; never trap
@@ -59,7 +59,7 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
   if (state.phase === 'loading' || state.phase === 'leaving') return null
   if (state.phase === 'welcome') {
     return (
-      <div className="nexus-firstrun">
+      <div className="ostler-firstrun">
         {/* The window still needs its strip to be dragged (P8.2); no menu yet. */}
         {customTitleBar && <TitleBar where={{ project: null, label: null }} menu={false} />}
         <Suspense fallback={null}>

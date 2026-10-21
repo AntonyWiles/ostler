@@ -1,4 +1,4 @@
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '../nexus-api'
+import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '../ostler-api'
 import { shiftIsoDate } from '../dates'
 import { isHiddenNow } from './show-from'
 

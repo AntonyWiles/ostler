@@ -1,4 +1,4 @@
-import { IPC_CHANNELS, normalizeMenuContext, type WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS, normalizeMenuContext, type WatchedProject } from '@shared/ostler-api'
 import type { SnipSelection } from '@shared/snip'
 import type { DesktopIntegration } from '../app/desktop/desktop'
 import type { SnipController } from '../app/desktop/snip'

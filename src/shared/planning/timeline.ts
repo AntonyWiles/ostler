@@ -1,4 +1,8 @@
-import type { PlanningDependencyLink, PlanningDependencyType, PlanningWorkItem } from '../nexus-api'
+import type {
+  PlanningDependencyLink,
+  PlanningDependencyType,
+  PlanningWorkItem
+} from '../ostler-api'
 import {
   dependencyLinksOf,
   isPlainDependencyLink,

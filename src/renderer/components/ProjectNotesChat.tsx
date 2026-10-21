@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Markdown } from '../ui/Markdown'
-import { extractProposals, stripProposalBlocks } from '@shared/nexus-api'
-import type { AIConversation, AIMessage, LibraryItem } from '@shared/nexus-api'
+import { extractProposals, stripProposalBlocks } from '@shared/ostler-api'
+import type { AIConversation, AIMessage, LibraryItem } from '@shared/ostler-api'
 import { useConfig } from '../hooks/useConfig'
 import { Button, Card, Chip, IconButton, InlineAlert, TextArea, useConfirm } from '../ui'
 import { Paperclip, Plus, Trash2 } from '../ui/icons'
@@ -49,9 +49,9 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   // instead of offering a duplicate Add.
   const loadTracked = useCallback(async () => {
     const [goals, milestones, workItems] = await Promise.all([
-      window.nexusAPI.getPlanningGoals(projectId),
-      window.nexusAPI.getPlanningMilestones(projectId),
-      window.nexusAPI.getPlanningWorkItems(projectId)
+      window.ostlerAPI.getPlanningGoals(projectId),
+      window.ostlerAPI.getPlanningMilestones(projectId),
+      window.ostlerAPI.getPlanningWorkItems(projectId)
     ])
     setTracked({
       goals: new Set(goals.ok ? goals.value.map((goal) => goal.title.toLowerCase()) : []),
@@ -72,7 +72,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
 
   // Archived items too, so chips on older messages still show their title.
   const loadLibrary = useCallback(async () => {
-    const result = await window.nexusAPI.listLibraryItems(projectId, { includeArchived: true })
+    const result = await window.ostlerAPI.listLibraryItems(projectId, { includeArchived: true })
     if (result.ok) setLibraryItems(result.value)
   }, [projectId])
 
@@ -87,7 +87,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   )
 
   const loadConversations = useCallback(async () => {
-    const result = await window.nexusAPI.getConversations()
+    const result = await window.ostlerAPI.getConversations()
     if (!result.ok) {
       setError(result.error)
       return []
@@ -113,7 +113,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
   }, [loadConversations])
 
   useEffect(() => {
-    const unsubscribe = window.nexusAPI.onAIStreamChunk((chunk) => {
+    const unsubscribe = window.ostlerAPI.onAIStreamChunk((chunk) => {
       if (!conversation || chunk.conversationId !== conversation.id) return
       if (chunk.done) {
         setStreaming(false)
@@ -136,7 +136,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
     if (streaming) return
     setError(null)
     setSavedPath(null)
-    const result = await window.nexusAPI.createConversation(
+    const result = await window.ostlerAPI.createConversation(
       t('ai:projectNotesChat.notes', { projectName }),
       projectId
     )
@@ -166,7 +166,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
       tone: 'danger'
     })
     if (!ok) return
-    const result = await window.nexusAPI.deleteConversation(selected.id)
+    const result = await window.ostlerAPI.deleteConversation(selected.id)
     if (!result.ok) {
       setError(result.error)
       return
@@ -209,7 +209,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
         ...(attachments.length > 0 ? { attachments } : {})
       }
     ])
-    const result = await window.nexusAPI.sendMessage(
+    const result = await window.ostlerAPI.sendMessage(
       conversation.id,
       text,
       projectId,
@@ -238,7 +238,11 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
       .map((line) => line.replace(/^#+\s*|[*_`]/g, '').trim())
       .find(Boolean)
     const title = (firstLine || t('ai:projectNotesChat.chatNote', { projectName })).slice(0, 120)
-    const result = await window.nexusAPI.createLibraryItem(projectId, { kind: 'note', title, body })
+    const result = await window.ostlerAPI.createLibraryItem(projectId, {
+      kind: 'note',
+      title,
+      body
+    })
     if (!result.ok) {
       setError(result.error)
       return
@@ -251,7 +255,7 @@ export function ProjectNotesChat({ projectId, projectName, onStatusSaved }: Proj
     const latest = [...messages].reverse().find((message) => message.role === 'assistant')
     if (!latest) return
     setError(null)
-    const result = await window.nexusAPI.saveProjectStatusNote(
+    const result = await window.ostlerAPI.saveProjectStatusNote(
       projectId,
       stripProposalBlocks(latest.content)
     )

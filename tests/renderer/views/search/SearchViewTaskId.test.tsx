@@ -2,9 +2,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject, SearchResult } from '@shared/nexus-api'
+import type { RendererProject, SearchResult } from '@shared/ostler-api'
 import { SearchView } from '@renderer/views/search/SearchView'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 /** Finding a task by its ID (N9.8a) in Search: shown first, with its ID, and opened on Enter. */
 
@@ -12,8 +12,8 @@ const projects = [
   { id: 'shop', name: 'Shop', color: '#3b82f6', enabled: true, taskPrefix: 'SHOP' }
 ] as RendererProject[]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects })
 }))
 
 function Where() {
@@ -48,7 +48,7 @@ describe('SearchView and task IDs', () => {
   Element.prototype.scrollIntoView = vi.fn()
 
   it('shows the task with that ID first, with its ID, and opens it on Enter', async () => {
-    installNexusApi({ search: async () => ({ ok: true, value: RESULTS }) })
+    installOstlerApi({ search: async () => ({ ok: true, value: RESULTS }) })
     render(
       <MemoryRouter initialEntries={['/search?q=shop%2012']}>
         <Routes>

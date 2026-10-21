@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Person } from '@shared/nexus-api'
+import type { Person } from '@shared/ostler-api'
 import { Avatar, Button, Combobox, type ComboboxOption } from '../../ui'
 import { usePeople } from '../../context/PeopleContext'
 import { t } from '@shared/i18n'

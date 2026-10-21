@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { PlanningWorkItemStatus, TaskCommit } from '@shared/nexus-api'
+import type { PlanningWorkItemStatus, TaskCommit } from '@shared/ostler-api'
 import { findCommitTaskMentions } from '@shared/commit-task-ids'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
@@ -29,7 +29,7 @@ export interface CommitFixOffer {
  * their IDs. Every way a commit arrives (new commits seen by the watcher, the
  * first history import, the one-time reading of commits stored before this
  * feature) goes through `link`, in one transaction per batch, one insert per
- * link. Only new commits may offer Mark as done, and Nexus never changes a
+ * link. Only new commits may offer Mark as done, and Ostler never changes a
  * status here: the Inbox offers it, and the person's choice goes through the
  * normal status change.
  */

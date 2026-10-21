@@ -2,10 +2,10 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MyDayTask, TimeBlock, TimeBlocksQuery } from '@shared/nexus-api'
+import type { MyDayTask, TimeBlock, TimeBlocksQuery } from '@shared/ostler-api'
 import { MyDaySection } from '@renderer/views/home/MyDaySection'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const TODAY = '2026-10-16'
 
@@ -56,7 +56,7 @@ describe("My day's time blocks (N3.4a)", () => {
             ]
           : []
     }))
-    installNexusApi({ getTimeBlocks })
+    installOstlerApi({ getTimeBlocks })
     render(
       <ToastProvider>
         <MemoryRouter>

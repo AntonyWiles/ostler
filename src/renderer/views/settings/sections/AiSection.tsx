@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react'
-import type { RendererConfig } from '@shared/nexus-api'
-import { DEFAULT_NEXUS_AI_SYSTEM_PROMPT } from '@shared/nexus-api'
+import type { RendererConfig } from '@shared/ostler-api'
+import { DEFAULT_OSTLER_AI_SYSTEM_PROMPT } from '@shared/ostler-api'
 import { presetForSettings } from '@shared/ai-presets'
 import { useFeatures } from '../../../navigation/features'
 import { Button, InlineAlert, Select, Switch, TextArea } from '../../../ui'
@@ -32,7 +32,7 @@ export function AiSection() {
     return (
       <>
         <SettingsGroup title={t('ai:aiSection.isntSetUp')}>
-          <p className="nexus-settings-text">{t('ai:aiSection.canSuggestTasksBreak')}</p>
+          <p className="ostler-settings-text">{t('ai:aiSection.canSuggestTasksBreak')}</p>
           <div>
             <Button variant="primary" icon={Sparkles} onClick={() => setSettingUp(true)}>
               {t('ai:aiSection.setUpAi')}
@@ -72,7 +72,7 @@ function ConnectionGroup({
   const testConnection = async () => {
     setTesting(true)
     setTest(null)
-    const result = await window.nexusAPI.testAIConnection()
+    const result = await window.ostlerAPI.testAIConnection()
     setTesting(false)
     setTest(
       result.ok
@@ -89,7 +89,7 @@ function ConnectionGroup({
 
   const removeKey = async () => {
     setError(null)
-    const result = await window.nexusAPI.clearAiApiKey()
+    const result = await window.ostlerAPI.clearAiApiKey()
     if (result.ok) setConfig(result.value)
     else setError(result.error)
   }
@@ -103,7 +103,7 @@ function ConnectionGroup({
         </Button>
       }
     >
-      <dl className="nexus-settings-facts">
+      <dl className="ostler-settings-facts">
         <div>
           <dt>{t('ai:aiSection.provider')}</dt>
           <dd>
@@ -130,7 +130,7 @@ function ConnectionGroup({
           </dd>
         </div>
       </dl>
-      <div className="nexus-settings-inline-actions">
+      <div className="ostler-settings-inline-actions">
         <Button loading={testing} onClick={() => void testConnection()}>
           {t('ai:aiSection.testConnection')}
         </Button>
@@ -173,7 +173,7 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
           label={t('ai:aiSection.instructions')}
           value={ai.systemPrompt}
           rows={4}
-          placeholder={DEFAULT_NEXUS_AI_SYSTEM_PROMPT}
+          placeholder={DEFAULT_OSTLER_AI_SYSTEM_PROMPT}
           hint={t('ai:aiSection.whatToldBeforeEvery')}
           onChange={(event) => void saveConfig({ ai: { systemPrompt: event.target.value } })}
         />

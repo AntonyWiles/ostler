@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { applyLocale, i18n, SOURCE_LANGUAGE } from '@shared/i18n'
-import type { LocaleInfo } from '@shared/nexus-api'
+import type { LocaleInfo } from '@shared/ostler-api'
 
 /**
  * The renderer's side of the interface language (P11.1). Main hands the
@@ -26,7 +26,7 @@ function apply(locale: LocaleInfo): void {
 
 /** The locale the window opened in; English when main sent none (tests, the print page). */
 export function initialLocale(): LocaleInfo {
-  return window.nexusAPI?.initialLocale ?? FALLBACK
+  return window.ostlerAPI?.initialLocale ?? FALLBACK
 }
 
 /** Before React renders: the language the window opened in. */
@@ -54,10 +54,10 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
           : next
       )
     }
-    const unsubscribe = window.nexusAPI?.onLocaleChanged(update)
+    const unsubscribe = window.ostlerAPI?.onLocaleChanged(update)
     // The command line holds the language the window was created in; after a
     // reload the setting may have changed since.
-    void window.nexusAPI?.getLocale?.().then((result) => {
+    void window.ostlerAPI?.getLocale?.().then((result) => {
       if (result.ok) update(result.value)
     })
     return unsubscribe

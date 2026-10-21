@@ -1,15 +1,15 @@
 import path from 'node:path'
 import os from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, IPC_CHANNELS, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, IPC_CHANNELS, type OstlerConfig } from '../../src/shared/ostler-api'
 
 /**
- * Off screen (NEXUS_OFF_SCREEN=1, a remote-debugging port or Playwright) Nexus
+ * Off screen (OSTLER_OFF_SCREEN=1, a remote-debugging port or Playwright) Ostler
  * puts nothing in front of the person: no desktop notification from any of its
  * three call sites, no tray icon, taskbar flash, system-wide key, title bar
  * menu, print dialog, system dialog or other app; it never writes the Windows
  * clipboard (it has its own) or reads the screen. On screen every one of them
- * still happens. Each test loads Nexus's modules fresh with the switch set.
+ * still happens. Each test loads Ostler's modules fresh with the switch set.
  */
 
 const fake = vi.hoisted(() => {
@@ -33,7 +33,7 @@ const fake = vi.hoisted(() => {
     state.systemClipboard.length = 0
     state.screenReads = 0
     delete (globalThis as unknown as Record<symbol, unknown>)[
-      Symbol.for('nexus.offScreenClipboard')
+      Symbol.for('ostler.offScreenClipboard')
     ]
     state.notifications.length = 0
     state.shown.length = 0
@@ -194,12 +194,12 @@ const quiet = () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 }
 
-/** Loads Nexus's modules fresh, with NEXUS_OFF_SCREEN set or not (and never NEXUS_ON_SCREEN). */
+/** Loads Ostler's modules fresh, with OSTLER_OFF_SCREEN set or not (and never OSTLER_ON_SCREEN). */
 async function load(off: boolean) {
   vi.resetModules()
   fake.reset()
-  vi.stubEnv('NEXUS_ON_SCREEN', '')
-  vi.stubEnv('NEXUS_OFF_SCREEN', off ? '1' : '')
+  vi.stubEnv('OSTLER_ON_SCREEN', '')
+  vi.stubEnv('OSTLER_OFF_SCREEN', off ? '1' : '')
   quiet()
   const offScreenModule = await import('../../electron/app/off-screen')
   expect(offScreenModule.offScreen).toBe(off)
@@ -216,7 +216,7 @@ function notificationService(
   sent: unknown[]
 ) {
   const config = { ...DEFAULT_CONFIG, notifications: { ...DEFAULT_CONFIG.notifications } }
-  return new NotificationService(() => config as NexusConfig, {
+  return new NotificationService(() => config as OstlerConfig, {
     isDestroyed: () => false,
     webContents: {
       isDestroyed: () => false,
@@ -225,11 +225,11 @@ function notificationService(
   } as never)
 }
 
-function desktopConfig(desktop: Partial<NexusConfig['desktop']>): NexusConfig {
-  return { ...DEFAULT_CONFIG, desktop: { ...DEFAULT_CONFIG.desktop, ...desktop } } as NexusConfig
+function desktopConfig(desktop: Partial<OstlerConfig['desktop']>): OstlerConfig {
+  return { ...DEFAULT_CONFIG, desktop: { ...DEFAULT_CONFIG.desktop, ...desktop } } as OstlerConfig
 }
 
-async function desktopIntegration(config: NexusConfig) {
+async function desktopIntegration(config: OstlerConfig) {
   const { DesktopIntegration } = await import('../../electron/app/desktop/desktop')
   return new DesktopIntegration({
     getConfig: () => config,
@@ -372,7 +372,7 @@ describe.each([
     async () => {
       await load(off)
       const { registerSystemHandlers } = await import('../../electron/ipc/system-handlers')
-      const folder = path.join(os.tmpdir(), 'nexus-off-screen-project')
+      const folder = path.join(os.tmpdir(), 'ostler-off-screen-project')
       registerSystemHandlers({
         configStore: { getProjects: () => [{ id: 'p1', path: folder }] } as never,
         database: {} as never
@@ -386,7 +386,7 @@ describe.each([
     }
   )
 
-  it(`Copy, a prompt with its token and Copy diagnostics ${off ? "go to Nexus's own clipboard" : 'go to the Windows clipboard'}`, async () => {
+  it(`Copy, a prompt with its token and Copy diagnostics ${off ? "go to Ostler's own clipboard" : 'go to the Windows clipboard'}`, async () => {
     await load(off)
     const { offScreenCopiedText } = await import('../../electron/app/clipboard')
     const { registerSystemHandlers } = await import('../../electron/ipc/system-handlers')
@@ -414,9 +414,9 @@ describe.each([
     }
   })
 
-  it(`pages ${off ? "are told to paste from Nexus's own clipboard" : 'paste from the Windows clipboard, as Chromium does'}`, async () => {
+  it(`pages ${off ? "are told to paste from Ostler's own clipboard" : 'paste from the Windows clipboard, as Chromium does'}`, async () => {
     const { offScreenArguments } = await load(off)
-    expect(offScreenArguments()).toEqual(off ? ['--nexus-off-screen'] : [])
+    expect(offScreenArguments()).toEqual(off ? ['--ostler-off-screen'] : [])
     const { registerSystemHandlers } = await import('../../electron/ipc/system-handlers')
     registerSystemHandlers({ configStore: {} as never, database: {} as never })
     await fake.state.handlers.get(IPC_CHANNELS.COPY_TEXT)!({}, 'Book the venue')

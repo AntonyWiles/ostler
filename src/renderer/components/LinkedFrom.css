@@ -39,7 +39,7 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-.linked-from__entry .nexus-icon {
+.linked-from__entry .ostler-icon {
   flex-shrink: 0;
   color: var(--color-text-muted);
 }

@@ -29,7 +29,7 @@ let people: PeopleService
 let service: ProjectPackageService
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -49,7 +49,7 @@ const KITCHEN = packageOf({
 })
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-shopping-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-shopping-'))
   databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -473,7 +473,7 @@ describe('the shopping list in the project file (N6.3b)', () => {
   it('refuses an item whose cost is not a paid cost of the file', () => {
     const bad = validateProjectPackage({
       ...KITCHEN,
-      format: 'nexus-project-package',
+      format: 'ostler-project-package',
       version: 1,
       costs: [{ date: '2026-10-01', amount: 100, description: 'Plan', state: 'planned' }],
       shopping: [{ name: 'Glue', costIndex: 0 }]
@@ -481,7 +481,7 @@ describe('the shopping list in the project file (N6.3b)', () => {
     expect(bad.ok).toBe(false)
     const quantity = validateProjectPackage({
       ...KITCHEN,
-      format: 'nexus-project-package',
+      format: 'ostler-project-package',
       version: 1,
       shopping: [{ name: 'Glue', quantity: -1 }]
     })

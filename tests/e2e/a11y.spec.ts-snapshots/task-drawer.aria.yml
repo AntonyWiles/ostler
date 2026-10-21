@@ -75,7 +75,7 @@
   - region "Reminders":
     - heading "Reminders" [level=3]
     - button "Remind me…"
-    - paragraph: Reminders arrive as a Windows notification and in your Inbox, while Nexus is running.
+    - paragraph: Reminders arrive as a Windows notification and in your Inbox, while Ostler is running.
   - region "Decisions":
     - heading "Decisions" [level=3]
     - button "Record…"

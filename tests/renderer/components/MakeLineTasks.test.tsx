@@ -3,7 +3,7 @@ import { createRef, type ReactElement } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ItemLinkRef, LibraryItem } from '@shared/nexus-api'
+import type { ItemLinkRef, LibraryItem } from '@shared/ostler-api'
 import type { MakeLineTasksInput } from '@shared/note-line-tasks'
 import { BRAND } from '@shared/brand'
 import { LibraryEditor } from '@renderer/views/project-detail/library/LibraryEditor'
@@ -11,7 +11,7 @@ import { LibraryDetail } from '@renderer/views/project-detail/library/LibraryDet
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 afterEach(() => {
   __resetDismissableStackForTests()
@@ -67,7 +67,7 @@ function install() {
       status: ref.id === T1 ? ('done' as const) : ('backlog' as const)
     }))
   }))
-  installNexusApi({
+  installOstlerApi({
     makeLineTasks,
     undoLineTasks,
     resolveItemLinks,

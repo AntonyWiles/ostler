@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { MyDayTask, PlanMyDayCandidates } from '@shared/nexus-api'
+import type { MyDayTask, PlanMyDayCandidates } from '@shared/ostler-api'
 import { formatIsoDateShort } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { myDayHours, myDayTotal, planSections, type PlanSectionId } from '@shared/planning/my-day'
@@ -20,7 +20,7 @@ import { estimateText, hoursText, listDayName } from '../../views/home/my-day-te
 import './PlanMyDayDialog.css'
 
 /** The hours typed into the panel when Workload has no capacity, kept for the next morning. */
-export const MY_DAY_HOURS_KEY = 'nexus.myDay.hours'
+export const MY_DAY_HOURS_KEY = 'ostler.myDay.hours'
 
 function readTypedHours(): number | null {
   try {
@@ -69,7 +69,7 @@ export function PlanMyDayDialog({ open, onClose, today, onChanged }: PlanMyDayDi
     let cancelled = false
     setCandidates(null)
     setError(null)
-    void window.nexusAPI.getPlanMyDay(today).then((result) => {
+    void window.ostlerAPI.getPlanMyDay(today).then((result) => {
       if (cancelled) return
       if (!result.ok) return setError(result.error)
       setCandidates(result.value)
@@ -108,7 +108,7 @@ export function PlanMyDayDialog({ open, onClose, today, onChanged }: PlanMyDayDi
   const start = async () => {
     const before = candidates?.myDay.map((task) => task.id) ?? []
     setSaving(true)
-    const result = await window.nexusAPI.startMyDay(
+    const result = await window.ostlerAPI.startMyDay(
       today,
       picked.map((task) => task.id)
     )
@@ -117,7 +117,7 @@ export function PlanMyDayDialog({ open, onClose, today, onChanged }: PlanMyDayDi
     onChanged()
     onClose()
     toastUndo(t('views:myDay.started', { count: result.value.length }), async () => {
-      await window.nexusAPI.startMyDay(today, before)
+      await window.ostlerAPI.startMyDay(today, before)
       onChanged()
     })
   }

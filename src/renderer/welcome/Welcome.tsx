@@ -5,12 +5,12 @@ import type {
   RendererConfigUpdate,
   RendererProject,
   ThemeSetting
-} from '@shared/nexus-api'
-import { BLANK_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { BLANK_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { isAiConfigured } from '@shared/ai-configured'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { usePeople } from '../context/PeopleContext'
 import { ImportFlow } from '../components/import/useImportDialog'
 import { TemplatePicker } from '../components/TemplatePicker'
@@ -86,7 +86,7 @@ const THEMES: { value: ThemeSetting; label: string; hint: string }[] = [
  * 1. Your name (Me's name) and the theme, applied as you choose.
  * 2. How to start: the sample project, a template, a blank project, or an
  *    import. This creates the project.
- * 3. Optional extras, each skippable: link a folder, set up Nexus AI, and
+ * 3. Optional extras, each skippable: link a folder, set up Ostler AI, and
  *    (only with a folder linked) set up agents.
  *
  * "Skip for now" is always there. Before step 2 creates anything it creates
@@ -101,7 +101,7 @@ export function Welcome({
   /** The welcome is over; `projectId` is where to land, or null for Home. */
   onDone: (projectId: string | null) => void
 }) {
-  const { refreshProjects } = useNexus()
+  const { refreshProjects } = useOstler()
   const people = usePeople()
   const appearance = useAppearance()
   const [step, setStep] = useState<Step>('hello')
@@ -130,7 +130,7 @@ export function Welcome({
   }, [people.me, nameTouched])
 
   useEffect(() => {
-    void window.nexusAPI.listProjectTemplates().then((result) => {
+    void window.ostlerAPI.listProjectTemplates().then((result) => {
       if (!result.ok) return
       const choices = result.value.filter(
         (template) => template.id !== BLANK_TEMPLATE_ID && template.id !== SAMPLE_TEMPLATE_ID
@@ -138,14 +138,14 @@ export function Welcome({
       setTemplates(choices)
       setTemplateId((current) => current ?? choices[0]?.id ?? null)
     })
-    void window.nexusAPI.getConfig().then((result) => {
+    void window.ostlerAPI.getConfig().then((result) => {
       if (result.ok) setConfig(result.value)
     })
   }, [])
 
   const finish = async (landOn: RendererProject | null) => {
     setBusy(true)
-    const result = await window.nexusAPI.updateConfig({
+    const result = await window.ostlerAPI.updateConfig({
       ui: { firstRunCompleted: true, lastSeenVersion: version }
     })
     setBusy(false)
@@ -160,7 +160,7 @@ export function Welcome({
   const saveName = async (): Promise<boolean> => {
     const trimmed = name.trim()
     if (!people.me || !trimmed || trimmed === people.me.name) return true
-    const result = await window.nexusAPI.updatePerson(people.me.id, { name: trimmed })
+    const result = await window.ostlerAPI.updatePerson(people.me.id, { name: trimmed })
     if (!result.ok) {
       setError(result.error)
       return false
@@ -184,7 +184,7 @@ export function Welcome({
           : blankName.trim()
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.createProject({
+    const result = await window.ostlerAPI.createProject({
       name: projectName,
       color: '',
       tags: [],
@@ -209,7 +209,7 @@ export function Welcome({
   const linkFolder = async () => {
     if (!project) return
     setError(null)
-    const picked = await window.nexusAPI.browseForFolder(
+    const picked = await window.ostlerAPI.browseForFolder(
       t('onboarding:welcome.chooseProjectFolder')
     )
     if (!picked.ok) {
@@ -217,7 +217,7 @@ export function Welcome({
       return
     }
     if (!picked.value) return
-    const linked = await window.nexusAPI.linkProjectFolder(project.id, picked.value)
+    const linked = await window.ostlerAPI.linkProjectFolder(project.id, picked.value)
     if (!linked.ok) {
       setError(t('onboarding:welcome.couldntLinkFolder', { error: linked.error }))
       return
@@ -226,7 +226,7 @@ export function Welcome({
   }
 
   const saveConfig = async (updates: RendererConfigUpdate) => {
-    const result = await window.nexusAPI.updateConfig(updates)
+    const result = await window.ostlerAPI.updateConfig(updates)
     if (!result.ok) throw new Error(result.error)
     setConfig(result.value)
   }
@@ -248,7 +248,7 @@ export function Welcome({
         onClose={() => setImporting(false)}
         onImported={(result) => {
           setImporting(false)
-          void window.nexusAPI.getProjects().then((projects) => {
+          void window.ostlerAPI.getProjects().then((projects) => {
             const imported = projects.ok
               ? projects.value.find((entry) => entry.id === result.projectId)
               : undefined
@@ -261,10 +261,10 @@ export function Welcome({
   }
 
   return (
-    <div className="nexus-welcome">
-      <main ref={panelRef} className="nexus-welcome-panel" aria-labelledby="nexus-welcome-title">
-        <header className="nexus-welcome-header">
-          <span className="nexus-welcome-logo">
+    <div className="ostler-welcome">
+      <main ref={panelRef} className="ostler-welcome-panel" aria-labelledby="ostler-welcome-title">
+        <header className="ostler-welcome-header">
+          <span className="ostler-welcome-logo">
             <Icon icon={Hexagon} size="lg" />
             {BRAND.name}
           </span>
@@ -285,9 +285,9 @@ export function Welcome({
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {step === 'hello' && (
-          <section className="nexus-welcome-step">
-            <h1 id="nexus-welcome-title">{t('onboarding:welcome.welcome')}</h1>
-            <p className="nexus-welcome-lead">{t('onboarding:welcome.planProjectsTasksBoards')}</p>
+          <section className="ostler-welcome-step">
+            <h1 id="ostler-welcome-title">{t('onboarding:welcome.welcome')}</h1>
+            <p className="ostler-welcome-lead">{t('onboarding:welcome.planProjectsTasksBoards')}</p>
             <TextField
               label={t('onboarding:welcome.whatShouldWeCall')}
               hint={t('onboarding:welcome.tasksAssignYourselfShow')}
@@ -299,13 +299,13 @@ export function Welcome({
               }}
               data-autofocus
             />
-            <fieldset className="nexus-welcome-themes">
+            <fieldset className="ostler-welcome-themes">
               <legend>{t('onboarding:welcome.theme')}</legend>
-              <div className="nexus-welcome-theme-list">
+              <div className="ostler-welcome-theme-list">
                 {THEMES.map((theme) => (
                   <label
                     key={theme.value}
-                    className={`nexus-welcome-theme${appearance.theme === theme.value ? ' is-selected' : ''}`}
+                    className={`ostler-welcome-theme${appearance.theme === theme.value ? ' is-selected' : ''}`}
                   >
                     <input
                       type="radio"
@@ -315,13 +315,13 @@ export function Welcome({
                       onChange={() => void appearance.setAppearance({ theme: theme.value })}
                     />
                     <ThemePreview theme={theme.value} />
-                    <span className="nexus-welcome-theme-label">{theme.label}</span>
-                    <span className="nexus-welcome-theme-hint">{theme.hint}</span>
+                    <span className="ostler-welcome-theme-label">{theme.label}</span>
+                    <span className="ostler-welcome-theme-hint">{theme.hint}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
-            <footer className="nexus-welcome-footer">
+            <footer className="ostler-welcome-footer">
               <Button
                 variant="primary"
                 loading={busy}
@@ -340,8 +340,8 @@ export function Welcome({
         )}
 
         {step === 'start' && (
-          <section className="nexus-welcome-step">
-            <h1 id="nexus-welcome-title">{t('onboarding:welcome.howDoWantStart')}</h1>
+          <section className="ostler-welcome-step">
+            <h1 id="ostler-welcome-title">{t('onboarding:welcome.howDoWantStart')}</h1>
             <RadioGroup legend={t('onboarding:welcome.firstProject')}>
               <Radio
                 name="welcome-start"
@@ -388,7 +388,7 @@ export function Welcome({
                 onChange={(event) => setBlankName(event.target.value)}
               />
             )}
-            <footer className="nexus-welcome-footer">
+            <footer className="ostler-welcome-footer">
               <Button disabled={busy} onClick={() => setStep('hello')}>
                 {t('onboarding:welcome.back')}
               </Button>
@@ -407,14 +407,14 @@ export function Welcome({
         )}
 
         {step === 'extras' && (
-          <section className="nexus-welcome-step">
-            <h1 id="nexus-welcome-title">{t('onboarding:welcome.fewOptionalExtras')}</h1>
-            <p className="nexus-welcome-lead">
+          <section className="ostler-welcome-step">
+            <h1 id="ostler-welcome-title">{t('onboarding:welcome.fewOptionalExtras')}</h1>
+            <p className="ostler-welcome-lead">
               {project
                 ? t('onboarding:welcome.readyOptional', { projectName: project.name })
                 : t('onboarding:welcome.eachTheseOptionalCan')}
             </p>
-            <ul className="nexus-welcome-extras">
+            <ul className="ostler-welcome-extras">
               <Extra
                 icon={Folder}
                 title={t('onboarding:welcome.softwareProject')}
@@ -469,7 +469,7 @@ export function Welcome({
                 />
               )}
             </ul>
-            <footer className="nexus-welcome-footer">
+            <footer className="ostler-welcome-footer">
               <Button
                 variant="primary"
                 loading={busy}
@@ -518,11 +518,11 @@ function Extra({
   action: ReactNode
 }) {
   return (
-    <li className="nexus-welcome-extra">
-      <span className="nexus-welcome-extra-icon">
+    <li className="ostler-welcome-extra">
+      <span className="ostler-welcome-extra-icon">
         <Icon icon={done ? Check : icon} />
       </span>
-      <div className="nexus-welcome-extra-text">
+      <div className="ostler-welcome-extra-text">
         <h2>{title}</h2>
         <p>{description}</p>
       </div>

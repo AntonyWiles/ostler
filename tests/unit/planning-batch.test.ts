@@ -19,7 +19,7 @@ describe('planning batch creation', () => {
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-batch-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-batch-'))
     databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => projectIds)
   })

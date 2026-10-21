@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Briefing, RendererProject } from '@shared/nexus-api'
+import type { Briefing, RendererProject } from '@shared/ostler-api'
 import { HomeView } from '@renderer/views/home/HomeView'
 import { BriefingCard } from '@renderer/views/home/BriefingCard'
 import {
@@ -15,7 +15,7 @@ import {
 import { pickVoice } from '@renderer/hooks/useSpeech'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'web',
@@ -31,8 +31,8 @@ const project = {
   hasAutomationToken: false
 } as RendererProject
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [project], loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [project], loading: false })
 }))
 vi.mock('@renderer/views/planning/PortfolioView', () => ({ PortfolioView: () => null }))
 
@@ -144,7 +144,7 @@ describe('BriefingCard (N1.6)', () => {
       ok: true as const,
       value: briefing(from)
     }))
-    installNexusApi({
+    installOstlerApi({
       getBriefing,
       getMyWork: async () => ({
         ok: true,
@@ -182,7 +182,7 @@ describe('BriefingCard (N1.6)', () => {
       ok: true as const,
       value: briefing(from)
     }))
-    installNexusApi({
+    installOstlerApi({
       getBriefing,
       getMyWork: async () => ({
         ok: true,
@@ -207,7 +207,7 @@ describe('BriefingCard (N1.6)', () => {
   it('Listen reads the card’s words in order with no voices loaded, and Stop stops it', async () => {
     const { synth, spoken } = fakeSpeech()
     const since = Date.now() - 14 * HOUR
-    installNexusApi({ getBriefing: async () => ({ ok: true, value: briefing(since) }) })
+    installOstlerApi({ getBriefing: async () => ({ ok: true, value: briefing(since) }) })
     renderAt(<BriefingCard since={since} away onDismiss={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Listen' }))
     expect(spoken.map((utterance) => utterance.text)).toEqual([
@@ -222,7 +222,7 @@ describe('BriefingCard (N1.6)', () => {
     expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument()
   })
 
-  it('Write it up shows Nexus AI’s paragraph above the facts when AI is set up', async () => {
+  it('Write it up shows Ostler AI’s paragraph above the facts when AI is set up', async () => {
     const since = Date.now() - 14 * HOUR
     const writeBriefing = vi.fn(async () => ({
       ok: true as const,
@@ -232,7 +232,7 @@ describe('BriefingCard (N1.6)', () => {
         at: Date.now()
       }
     }))
-    installNexusApi({
+    installOstlerApi({
       getBriefing: async () => ({ ok: true, value: briefing(since) }),
       writeBriefing
     })

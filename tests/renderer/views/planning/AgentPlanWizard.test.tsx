@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { AgentPlanWizard } from '@renderer/views/planning/AgentPlanWizard'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { PlanningGoal } from '@shared/nexus-api'
-import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import type { PlanningGoal } from '@shared/ostler-api'
+import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
 const goal: PlanningGoal = {

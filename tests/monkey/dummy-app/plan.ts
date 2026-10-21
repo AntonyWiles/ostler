@@ -5,9 +5,9 @@ import * as path from 'path'
  * The dummy project, Pomodoro Desk: a tiny .NET 8 WinForms focus timer. The
  * brief is the one in docs/e2e-run/dummy-project/brief.md (read, not copied,
  * so the monkey and the agent prompts never disagree). This file is the
- * reference plan the journey types into Nexus by hand, and the files the
+ * reference plan the journey types into Ostler by hand, and the files the
  * simulated agent commits for each task. Nothing here needs to be good: it is
- * a vehicle for testing Nexus.
+ * a vehicle for testing Ostler.
  */
 
 export const PROJECT_NAME = 'Pomodoro Desk'

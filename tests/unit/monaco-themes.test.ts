@@ -35,6 +35,6 @@ describe('Monaco themes from the tokens', () => {
   })
 
   it('names one theme per appearance', () => {
-    expect(MONACO_THEME_NAME).toEqual({ light: 'nexus-light', dark: 'nexus-dark' })
+    expect(MONACO_THEME_NAME).toEqual({ light: 'ostler-light', dark: 'ostler-dark' })
   })
 })

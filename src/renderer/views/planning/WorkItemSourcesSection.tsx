@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { projectPath } from '../../navigation/paths'
-import type { LibraryItem, PlanningWorkItem, Result, WorkItemSource } from '@shared/nexus-api'
+import type { LibraryItem, PlanningWorkItem, Result, WorkItemSource } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
 import { KIND_LABEL } from '../project-detail/library/libraryUi'
@@ -37,7 +37,7 @@ export function WorkItemSourcesSection({
   const attachments = useWorkItemAttachments(projectId, workItemId)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.listWorkItemSources(projectId, workItemId)
+    const result = await window.ostlerAPI.listWorkItemSources(projectId, workItemId)
     if (result.ok) setSources(result.value)
   }, [projectId, workItemId])
 
@@ -47,7 +47,7 @@ export function WorkItemSourcesSection({
 
   useEffect(
     () =>
-      window.nexusAPI.onProjectStateChange((update) => {
+      window.ostlerAPI.onProjectStateChange((update) => {
         if (update.projectId === projectId && update.field === 'library') void load()
       }),
     [projectId, load]
@@ -58,7 +58,7 @@ export function WorkItemSourcesSection({
       setPickerOpen(false)
       return
     }
-    const result = await window.nexusAPI.listLibraryItems(projectId, {})
+    const result = await window.ostlerAPI.listLibraryItems(projectId, {})
     if (result.ok) setLibrary(result.value)
     setPickerOpen(true)
   }
@@ -73,12 +73,12 @@ export function WorkItemSourcesSection({
   const toggle = (item: LibraryItem) =>
     void apply(
       sources.some((source) => source.item.id === item.id)
-        ? window.nexusAPI.removeWorkItemSource(projectId, workItemId, item.id)
-        : window.nexusAPI.addWorkItemSource(projectId, workItemId, item.id)
+        ? window.ostlerAPI.removeWorkItemSource(projectId, workItemId, item.id)
+        : window.ostlerAPI.addWorkItemSource(projectId, workItemId, item.id)
     )
 
   const changed = sources.filter((source) => source.changedSince)
-  // Only what Nexus AI may read is passed; main re-checks every id anyway.
+  // Only what Ostler AI may read is passed; main re-checks every id anyway.
   const aiSourceIds = sources
     .filter((source) => source.item.aiAccess !== 'human-only' && !source.item.archivedAt)
     .map((source) => source.item.id)
@@ -191,7 +191,7 @@ export function WorkItemSourcesSection({
                 })}
                 onClick={() =>
                   void apply(
-                    window.nexusAPI.removeWorkItemSource(projectId, workItemId, source.item.id)
+                    window.ostlerAPI.removeWorkItemSource(projectId, workItemId, source.item.id)
                   )
                 }
               />

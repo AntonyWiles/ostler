@@ -3,8 +3,8 @@ import type {
   GitProjectState,
   HarnessProjectState,
   EventStats
-} from '@shared/nexus-api'
-import { buildNexusAiContextSystemPrompt } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { buildOstlerAiContextSystemPrompt } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 
 export interface AICommitContext {
@@ -118,7 +118,7 @@ export class AIContextBuilder {
       })
       .join('\n\n')
 
-    return buildNexusAiContextSystemPrompt({
+    return buildOstlerAiContextSystemPrompt({
       basePrompt: userSystemPrompt,
       projectsTable,
       commitHistory,

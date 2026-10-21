@@ -1,4 +1,4 @@
-import type { PlanningActor, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningActor, PlanningWorkItem } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import {
   FIND_REPLACE_LIMITS,

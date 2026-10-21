@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { MIN_FILE_PASSWORD_LENGTH, passwordStrength } from '@shared/file-password'
 import { Button, Checkbox, Dialog, InlineAlert, TextField, useToast } from '../ui'
 import './ExportProjectDialog.css'
 import { t } from '@shared/i18n'
 
 /**
- * "Export project…" (P6.1): one `<project>.nexus-project` file (a zip, D29)
+ * "Export project…" (P6.1): one `<project>.ostler-project` file (a zip, D29)
  * holding `project.json` and the Library's files, which imports back as a
  * new project. Comments travel if chosen. **Protect with a password** (N45)
  * encrypts the whole file in main; the password lives only in this dialog's
@@ -50,7 +50,7 @@ export function ExportProjectDialog({
   const save = async () => {
     if (!ready) return
     setBusy(true)
-    const result = await window.nexusAPI.exportProject(project.id, {
+    const result = await window.ostlerAPI.exportProject(project.id, {
       comments,
       ...(protect ? { password } : {})
     })
@@ -92,7 +92,7 @@ export function ExportProjectDialog({
         </>
       }
     >
-      <div className="nexus-export-project">
+      <div className="ostler-export-project">
         <p>{t('data:exportProjectDialog.tasksMilestonesGoalsLabels')}</p>
         <Checkbox
           label={t('data:exportProjectDialog.includeComments')}

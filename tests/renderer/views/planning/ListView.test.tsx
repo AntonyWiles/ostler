@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, Person, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, Person, PlanningWorkItem } from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { ListView } from '@renderer/views/planning/list/ListView'
 import { BoardView } from '@renderer/views/planning/BoardView'
@@ -12,7 +12,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 import { withElementSize } from '../../fixtures/layout'
 
@@ -51,10 +51,10 @@ function Live({ view }: { view: 'list' | 'board' }) {
 
 function renderView(
   items: PlanningWorkItem[],
-  api: Partial<NexusAPI> = {},
+  api: Partial<OstlerAPI> = {},
   view: 'list' | 'board' = 'list'
 ) {
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     getPlanningWorkItems: async () => ({ ok: true, value: items }),
     ...api
@@ -378,7 +378,7 @@ describe('ListView manual order (D31)', () => {
       ok: true as const,
       value: ITEMS.find((item) => item.id === id)!
     }))
-    return { move, api: { movePlanningWorkItem: move } as Partial<NexusAPI> }
+    return { move, api: { movePlanningWorkItem: move } as Partial<OstlerAPI> }
   }
   const dataTransfer = (id: string) => ({ getData: () => id, setData: vi.fn(), dropEffect: '' })
 

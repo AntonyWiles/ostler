@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { FIND_REPLACE_LIMITS } from '@shared/planning/find-replace'
 import type { PlanningService } from '../services/planning-service'

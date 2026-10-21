@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import {
   CommandRunner,
   listDirectory,

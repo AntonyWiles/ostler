@@ -2,11 +2,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import type { ProjectArea } from '@shared/project-areas'
 import { Sidebar, FOLDED_AREAS_KEY } from '@renderer/components/Sidebar'
 import { ToastProvider } from '@renderer/ui/Toast'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 function project(id: string, name: string, areaId: string | null = null): RendererProject {
   return {
@@ -30,8 +30,8 @@ const refreshProjects = vi.fn(async () => {})
 let projects: RendererProject[] = []
 let areas: ProjectArea[] = []
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, areas, refreshProjects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, areas, refreshProjects })
 }))
 
 function renderSidebar() {
@@ -69,7 +69,7 @@ describe('Sidebar areas (N5.1)', () => {
   })
 
   it('groups projects under area headings in area order, with No area last', () => {
-    installNexusApi()
+    installOstlerApi()
     renderSidebar()
     const headings = within(region())
       .getAllByRole('button', { expanded: true })
@@ -81,7 +81,7 @@ describe('Sidebar areas (N5.1)', () => {
 
   it('shows one list with no headings while there are no areas', () => {
     areas = []
-    installNexusApi()
+    installOstlerApi()
     renderSidebar()
     expect(within(region()).queryByRole('button', { expanded: true })).toBeNull()
     expect(within(region()).getAllByRole('link')).toHaveLength(4)
@@ -89,7 +89,7 @@ describe('Sidebar areas (N5.1)', () => {
 
   it('folds an area and remembers it in local storage, not config', () => {
     const updateConfig = vi.fn()
-    installNexusApi({ updateConfig })
+    installOstlerApi({ updateConfig })
     const { unmount } = renderSidebar()
     fireEvent.click(within(region()).getByRole('button', { name: /^Home/ }))
     expect(within(region()).queryByRole('link', { name: 'Garden' })).toBeNull()
@@ -110,7 +110,7 @@ describe('Sidebar areas (N5.1)', () => {
       value: { ...projects.find((entry) => entry.id === id)!, ...updates }
     }))
     const reorderProjects = vi.fn(async () => ({ ok: true as const, value: projects }))
-    installNexusApi({ updateProject, reorderProjects })
+    installOstlerApi({ updateProject, reorderProjects })
     renderSidebar()
     const dataTransfer = {
       data: {} as Record<string, string>,
@@ -131,7 +131,7 @@ describe('Sidebar areas (N5.1)', () => {
   it('moves a project to an area from its menu, and Alt+Up stays within its area', async () => {
     const updateProject = vi.fn(async () => ({ ok: true as const, value: projects[0] }))
     const reorderProjects = vi.fn(async () => ({ ok: true as const, value: projects }))
-    installNexusApi({ updateProject, reorderProjects })
+    installOstlerApi({ updateProject, reorderProjects })
     renderSidebar()
 
     fireEvent.contextMenu(screen.getByRole('link', { name: 'Garden' }))
@@ -155,7 +155,7 @@ describe('Sidebar areas (N5.1)', () => {
 
   it('reorders areas with Alt+Down on a heading', async () => {
     const saveAreas = vi.fn(async (next: ProjectArea[]) => ({ ok: true as const, value: next }))
-    installNexusApi({ saveAreas })
+    installOstlerApi({ saveAreas })
     renderSidebar()
     fireEvent.keyDown(within(region()).getByRole('button', { name: /^Home/ }), {
       key: 'ArrowDown',
@@ -174,7 +174,7 @@ describe('Sidebar areas (N5.1)', () => {
 
   it('makes a new area from the sidebar menu', async () => {
     const saveAreas = vi.fn(async (next: ProjectArea[]) => ({ ok: true as const, value: next }))
-    installNexusApi({ saveAreas })
+    installOstlerApi({ saveAreas })
     renderSidebar()
     fireEvent.click(screen.getByRole('button', { name: 'Project list actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /New area/ }))
@@ -187,7 +187,7 @@ describe('Sidebar areas (N5.1)', () => {
 
   it('renames an area from its menu', async () => {
     const saveAreas = vi.fn(async (next: ProjectArea[]) => ({ ok: true as const, value: next }))
-    installNexusApi({ saveAreas })
+    installOstlerApi({ saveAreas })
     renderSidebar()
     fireEvent.contextMenu(within(region()).getByRole('button', { name: /^Work/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Rename/ }))
@@ -208,7 +208,7 @@ describe('Sidebar areas (N5.1)', () => {
 
   it('removes an area at once and puts it and its projects back with Undo', async () => {
     const saveAreas = vi.fn(async (next: ProjectArea[]) => ({ ok: true as const, value: next }))
-    installNexusApi({
+    installOstlerApi({
       saveAreas,
       getProjects: async () => ({ ok: true as const, value: projects })
     })

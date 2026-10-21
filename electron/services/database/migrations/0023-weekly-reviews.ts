@@ -11,7 +11,7 @@ import type { Migration } from './types'
  *
  * `weekly_review_reminders` holds one row per reminder time the reminder
  * reached: `due_at` is the weekday and time it was set for (an instant),
- * `delivered_at` when Nexus noticed it, and `quiet` is 1 when it was never
+ * `delivered_at` when Ostler noticed it, and `quiet` is 1 when it was never
  * shown (the setting was changed past it, or a review was already finished
  * that week). The Inbox shows the latest delivered, not quiet row until a
  * review finishes after it.

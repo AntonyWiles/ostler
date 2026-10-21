@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { DaysOffService } from '../../electron/services/days-off-service'
 import { PeopleService } from '../../electron/services/people-service'
-import type { DayOff, WatchedProject } from '../../src/shared/nexus-api'
+import type { DayOff, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -50,7 +50,7 @@ describe('automation-http-server.ts /days-off routes (N3.2)', () => {
 
   beforeEach(async () => {
     notified = 0
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-days-off-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-days-off-'))
     const databasePath = await createMigratedDatabase(root)
     people = new PeopleService(databasePath)
     daysOff = new DaysOffService(databasePath, { personExists: (id) => people.exists(id) })

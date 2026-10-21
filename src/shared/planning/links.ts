@@ -2,7 +2,7 @@ import {
   PLANNING_LINK_KINDS,
   type PlanningLinkKind,
   type PlanningLinkRole
-} from '../nexus-api/planning-types'
+} from '../ostler-api/planning-types'
 import { t } from '../i18n'
 
 /**

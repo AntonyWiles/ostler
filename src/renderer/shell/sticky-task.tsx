@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import type { StickyTaskRef } from '@shared/sticky-task'
 import { useConfirm, useToast, type MenuEntry } from '../ui'
 import { StickyNote } from '../ui/icons'
@@ -7,7 +7,7 @@ import { t } from '@shared/i18n'
 
 /** The oldest pinned task's title, for the five-pinned question; empty when it is gone. */
 async function titleOf(ref: StickyTaskRef): Promise<string> {
-  const result = await window.nexusAPI.getPlanningWorkItems(ref.projectId)
+  const result = await window.ostlerAPI.getPlanningWorkItems(ref.projectId)
   if (!result.ok) return ''
   return result.value.find((item) => item.id === ref.taskId)?.title ?? ''
 }
@@ -22,7 +22,7 @@ export function usePinToDesktop(): (ref: StickyTaskRef) => Promise<void> {
   const { toast } = useToast()
   return useCallback(
     async (ref: StickyTaskRef) => {
-      let result = await window.nexusAPI.pinTaskToDesktop(ref.projectId, ref.taskId)
+      let result = await window.ostlerAPI.pinTaskToDesktop(ref.projectId, ref.taskId)
       if (result.ok && !result.value.pinned) {
         const oldest = await titleOf(result.value.oldest)
         const unpinOldest = await confirm({
@@ -31,7 +31,7 @@ export function usePinToDesktop(): (ref: StickyTaskRef) => Promise<void> {
           confirmLabel: t('tasks:sticky.unpinOldest')
         })
         if (!unpinOldest) return
-        result = await window.nexusAPI.pinTaskToDesktop(ref.projectId, ref.taskId, true)
+        result = await window.ostlerAPI.pinTaskToDesktop(ref.projectId, ref.taskId, true)
       }
       if (!result.ok)
         toast({ title: t('tasks:sticky.couldNotPin'), body: result.error, tone: 'danger' })

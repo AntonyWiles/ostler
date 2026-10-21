@@ -1,4 +1,4 @@
-import type { UpdateReminder, UpdateReminderCadence } from '@shared/nexus-api'
+import type { UpdateReminder, UpdateReminderCadence } from '@shared/ostler-api'
 import { normalizeUpdateReminder, UPDATE_REMINDER_CADENCES } from '@shared/status-updates'
 import { dateTimeFormat } from '@shared/format'
 import { t } from '@shared/i18n'

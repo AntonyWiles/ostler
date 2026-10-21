@@ -10,10 +10,10 @@ import { electronArgs } from '../../e2e/electron-args'
 import { copiedText } from '../../e2e/copied-text'
 
 /**
- * Starting, restarting and stopping Nexus for a monkey run: always on the
+ * Starting, restarting and stopping Ostler for a monkey run: always on the
  * run's own data folder, with both local servers moved off the owner's ports,
  * and with the operating system's dialogs and the browser replaced by stubs
- * that record what Nexus asked for. A monkey must never open Explorer, a web
+ * that record what Ostler asked for. A monkey must never open Explorer, a web
  * page or a real file picker, and must never block on one.
  */
 
@@ -65,9 +65,9 @@ const DEFAULT_PORTS: Ports = { harness: 8934, automation: 8935 }
 /**
  * Makes sure the data folder exists and both servers will listen on free
  * ports. A journey on a new folder is a true new install (no config.json at
- * all, exactly as a person's first launch) whenever Nexus's default ports are
- * free; when they are taken, by the owner's own Nexus for instance, it gets
- * the minimal config `npm run dev:scratch` writes instead, which Nexus treats
+ * all, exactly as a person's first launch) whenever Ostler's default ports are
+ * free; when they are taken, by the owner's own Ostler for instance, it gets
+ * the minimal config `npm run dev:scratch` writes instead, which Ostler treats
  * as an existing install with no projects. An existing folder keeps
  * everything, ports included, unless a port is now taken by something else.
  */
@@ -107,7 +107,7 @@ export function readConfig(options: MonkeyOptions): Record<string, unknown> {
 }
 
 export interface LaunchSettings {
-  /** Extra environment for the app, e.g. NEXUS_AI_API_KEY for a preconfigured fake AI. */
+  /** Extra environment for the app, e.g. OSTLER_AI_API_KEY for a preconfigured fake AI. */
   environment?: Record<string, string>
 }
 
@@ -120,14 +120,14 @@ export async function launchApp(
   const environment = { ...process.env }
   delete environment.ELECTRON_RUN_AS_NODE
   // The owner's own key must never reach a monkey's app unless asked for.
-  delete environment.NEXUS_AI_API_KEY
+  delete environment.OSTLER_AI_API_KEY
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: electronArgs(REPO_ROOT),
     env: {
       ...environment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: options.dataDir,
+      OSTLER_USER_DATA: options.dataDir,
       ELECTRON_DISABLE_GPU: '1',
       ...settings.environment
     }
@@ -144,11 +144,11 @@ export async function launchApp(
   const pid = app.process().pid ?? 0
   recorder.action({
     kind: 'launch',
-    target: `Nexus (pid ${pid})`,
+    target: `Ostler (pid ${pid})`,
     durationMs: Date.now() - started,
     ok: true
   })
-  recorder.journal(`- Launched Nexus, pid ${pid}, data folder \`${options.dataDir}\``)
+  recorder.journal(`- Launched Ostler, pid ${pid}, data folder \`${options.dataDir}\``)
   return { app, page, pid }
 }
 
@@ -215,7 +215,7 @@ export async function closeApp(running: RunningApp | null): Promise<void> {
   await running.app.close().catch(() => {})
 }
 
-/** Where saved files go: the run's exports folder, under the name Nexus suggested. */
+/** Where saved files go: the run's exports folder, under the name Ostler suggested. */
 export function exportsDir(options: MonkeyOptions): string {
   return path.join(options.runDir, 'exports')
 }
@@ -261,7 +261,7 @@ async function installNativeStubs(app: ElectronApplication, options: MonkeyOptio
       })
       replace(dialog, 'showSaveDialog', async (...args: unknown[]) => {
         const request = describe(args) as { defaultPath?: string } | undefined
-        const suggested = (request?.defaultPath ?? 'nexus-export').split(/[\\/]/).pop()
+        const suggested = (request?.defaultPath ?? 'ostler-export').split(/[\\/]/).pop()
         const separator = process.platform === 'win32' ? '\\' : '/'
         const filePath = `${directory}${separator}${Date.now()}-${suggested}`
         record('save-dialog', { request, answered: filePath })
@@ -307,7 +307,7 @@ export interface NativeCall {
   detail: string
 }
 
-/** What Nexus asked the operating system for since the last call. */
+/** What Ostler asked the operating system for since the last call. */
 export async function drainNativeCalls(app: ElectronApplication): Promise<NativeCall[]> {
   return app
     .evaluate(() => {
@@ -317,7 +317,7 @@ export async function drainNativeCalls(app: ElectronApplication): Promise<Native
     .catch(() => [])
 }
 
-/** What Nexus last copied: off screen, as the monkey runs it, its own clipboard, never the Windows one. */
+/** What Ostler last copied: off screen, as the monkey runs it, its own clipboard, never the Windows one. */
 export async function readClipboard(app: ElectronApplication): Promise<string> {
   return copiedText(app).catch(() => '')
 }

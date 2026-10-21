@@ -6,7 +6,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { buildTasksCsv } from '../../electron/services/export-service'
-import type { TimeEntry, WatchedProject } from '../../src/shared/nexus-api'
+import type { TimeEntry, WatchedProject } from '../../src/shared/ostler-api'
 import {
   csvHours,
   durationInputText,
@@ -181,7 +181,7 @@ describe('PlanningService time tracking', () => {
   const projectIds = ['p1', 'p2']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-time-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-time-'))
     dbPath = await createMigratedDatabase(tempDir)
     service = new PlanningService(dbPath, () => projectIds)
   })
@@ -251,7 +251,7 @@ describe('PlanningService time tracking', () => {
     expect(service.time.timerState().running).toBeNull()
   })
 
-  it('on restart, keeps a timer that was running, or stops it at the time Nexus closed', () => {
+  it('on restart, keeps a timer that was running, or stops it at the time Ostler closed', () => {
     const a = task()
     const start = Date.now() - 3_600_000
     service.time.startTimer('p1', a.id, start)

@@ -1,7 +1,7 @@
 /**
  * The focus chime (N3.5, N29): two soft notes made with the Web Audio API, so
  * no sound file ships. It plays through Windows' own mixer, so a muted PC (or
- * a muted Nexus) stays silent, and `playChimeOnce` never plays the same
+ * a muted Ostler) stays silent, and `playChimeOnce` never plays the same
  * moment twice, however many times the window hears about it.
  */
 

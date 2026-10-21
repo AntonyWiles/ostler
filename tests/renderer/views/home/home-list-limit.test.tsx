@@ -8,12 +8,12 @@ import type {
   MyWork,
   NeedsYouEntry,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { HomeView } from '@renderer/views/home/HomeView'
 import { HOME_LIST_LIMIT, shareLimit } from '@renderer/views/home/HomeListMore'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const projects = [
   {
@@ -31,8 +31,8 @@ const projects = [
   } as RendererProject
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, loading: false })
 }))
 // Home's lists are what is under test.
 vi.mock('@renderer/views/home/HomeProjects', () => ({
@@ -75,7 +75,7 @@ const needs = (index: number): NeedsYouEntry => ({
 })
 
 function renderHome(work: MyWork, waiting: NeedsYouEntry[]) {
-  installNexusApi({
+  installOstlerApi({
     getMyWork: async () => ({ ok: true, value: work }),
     getNeedsYou: async () => ({ ok: true, value: waiting }),
     getPlanningLabels: async () => ({ ok: true, value: [] })
@@ -135,7 +135,7 @@ describe("Home's long lists", () => {
     const upcoming = () => screen.getAllByRole('link', { name: /^Task [123]\d\d$/ })
     expect(upcoming()).toHaveLength(HOME_LIST_LIMIT)
     // Twelve tomorrow, eight the day after, none the third day.
-    expect(document.querySelectorAll('.nexus-home-day')).toHaveLength(2)
+    expect(document.querySelectorAll('.ostler-home-day')).toHaveLength(2)
     expect(screen.queryByRole('link', { name: 'Task 300' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show 16 more' }))
     expect(upcoming()).toHaveLength(36)

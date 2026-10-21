@@ -1,4 +1,4 @@
-import type { TimeEntry } from '../nexus-api/time-types'
+import type { TimeEntry } from '../ostler-api/time-types'
 import { addDays, parseIsoDate, toIsoDate } from '../dates'
 
 /**

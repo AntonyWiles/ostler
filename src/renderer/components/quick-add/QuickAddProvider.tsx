@@ -37,14 +37,14 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       setState((current) => {
         // Whatever replaces a snip still waiting lets it go (dropping it twice is harmless).
         if (current?.snip && current.snip.snipId !== options?.snip?.snipId)
-          void window.nexusAPI.discardSnip(current.snip.snipId)
+          void window.ostlerAPI.discardSnip(current.snip.snipId)
         return { projectId: options?.projectId ?? null, snip: options?.snip ?? null }
       }),
     []
   )
   const close = useCallback(() => {
     setState((current) => {
-      if (current?.snip) void window.nexusAPI.discardSnip(current.snip.snipId)
+      if (current?.snip) void window.ostlerAPI.discardSnip(current.snip.snipId)
       return null
     })
   }, [])

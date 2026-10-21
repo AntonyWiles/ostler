@@ -3,14 +3,14 @@ import { createRef } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LibraryItem, Person } from '@shared/nexus-api'
+import type { LibraryItem, Person } from '@shared/ostler-api'
 import type { NoteActionsDraft } from '@shared/note-actions'
 import { LibraryDetail } from '@renderer/views/project-detail/library/LibraryDetail'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const grace = {
   id: 'person-grace',
@@ -107,7 +107,7 @@ function install() {
     value: undefined
   }))
   const deletePlanningDecision = vi.fn(async () => ({ ok: true as const, value: undefined }))
-  installNexusApi({
+  installOstlerApi({
     findNoteActions,
     addNoteActions,
     deletePlanningWorkItem,
@@ -144,7 +144,7 @@ function renderDetail(item: LibraryItem, ai = true) {
 }
 
 describe('Find actions and decisions', () => {
-  it('shows the button on a note Nexus AI may read, and is hidden while AI is off', () => {
+  it('shows the button on a note Ostler AI may read, and is hidden while AI is off', () => {
     install()
     const { unmount } = renderDetail(note)
     expect(screen.getByRole('button', { name: 'Find actions and decisions' })).toBeTruthy()

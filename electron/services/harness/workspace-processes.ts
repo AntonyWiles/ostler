@@ -73,7 +73,7 @@ function run(file: string, args: string[], env?: Record<string, string>): Promis
 // Walking every process's modules took seconds; the runtimes that start dev
 // servers and load native modules from node_modules are the ones that matter.
 const WINDOWS_PROCESS_QUERY = [
-  '$dir = $env:NEXUS_SWEEP_DIR.TrimEnd("\\") + "\\"',
+  '$dir = $env:OSTLER_SWEEP_DIR.TrimEnd("\\") + "\\"',
   '$modules = @{}',
   'foreach ($p in Get-Process -Name node, esbuild, bun, deno, python, pythonw, java -ErrorAction SilentlyContinue) { try { foreach ($m in $p.Modules) { if ($m.FileName -and $m.FileName.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { $modules[$p.Id] = $m.FileName; break } } } catch {} }',
   'Get-CimInstance Win32_Process | Select-Object @{n="pid";e={$_.ProcessId}},@{n="commandLine";e={$_.CommandLine}},@{n="executablePath";e={$_.ExecutablePath}},@{n="modulePath";e={$modules[[int]$_.ProcessId]}} | ConvertTo-Json -Compress'
@@ -84,7 +84,7 @@ async function listProcesses(dir: string): Promise<ProcessInfo[]> {
     const out = await run(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_PROCESS_QUERY],
-      { NEXUS_SWEEP_DIR: dir.replace(/\//g, '\\') }
+      { OSTLER_SWEEP_DIR: dir.replace(/\//g, '\\') }
     )
     try {
       const parsed = JSON.parse(out) as ProcessInfo | ProcessInfo[]

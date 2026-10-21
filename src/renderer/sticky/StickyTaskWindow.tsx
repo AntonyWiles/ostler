@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { FocusState, PlanningWorkItem, TimeEntry } from '@shared/nexus-api'
+import type { FocusState, PlanningWorkItem, TimeEntry } from '@shared/ostler-api'
 import type { StickyTaskRef } from '@shared/sticky-task'
 import { minutesLeft } from '@shared/focus'
 import { formatTimerClock } from '@shared/time/duration'
 import { ProjectMark } from '../components/ProjectMark'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { taskPath } from '../navigation/paths'
 import { useNow } from '../time/TimerProvider'
 import { Button, Checkbox, IconButton, Spinner, useToast } from '../ui'
@@ -29,14 +29,14 @@ export type StickyLoad =
  */
 export async function loadStickyTask(ref: StickyTaskRef): Promise<StickyLoad> {
   for (const scope of ['live', 'triage'] as const) {
-    const result = await window.nexusAPI.getPlanningWorkItems(ref.projectId, scope)
+    const result = await window.ostlerAPI.getPlanningWorkItems(ref.projectId, scope)
     if (!result.ok) continue
     const task = result.value.find((item) => item.id === ref.taskId)
     if (task)
       return task.status === 'done' ? { kind: 'gone', why: 'done', task } : { kind: 'task', task }
   }
   for (const scope of ['archived', 'deleted'] as const) {
-    const result = await window.nexusAPI.getPlanningWorkItems(ref.projectId, scope)
+    const result = await window.ostlerAPI.getPlanningWorkItems(ref.projectId, scope)
     const task = result.ok ? result.value.find((item) => item.id === ref.taskId) : undefined
     if (task) return { kind: 'gone', why: scope, task }
   }
@@ -56,16 +56,16 @@ function useTimeOnTask(taskId: string) {
   const [running, setRunning] = useState<TimeEntry | null>(null)
   const [focus, setFocus] = useState<FocusState | null>(null)
   const loadTimer = useCallback(async () => {
-    const result = await window.nexusAPI.getTimer()
+    const result = await window.ostlerAPI.getTimer()
     if (result.ok) setRunning(result.value.running)
   }, [])
   useEffect(() => {
     void loadTimer()
-    void window.nexusAPI.getFocus().then((result) => {
+    void window.ostlerAPI.getFocus().then((result) => {
       if (result.ok) setFocus(result.value)
     })
-    const offTime = window.nexusAPI.onTimeChange(() => void loadTimer())
-    const offFocus = window.nexusAPI.onFocusChange((change) => setFocus(change.focus))
+    const offTime = window.ostlerAPI.onTimeChange(() => void loadTimer())
+    const offFocus = window.ostlerAPI.onFocusChange((change) => setFocus(change.focus))
     return () => {
       offTime()
       offFocus()
@@ -84,7 +84,7 @@ function useTimeOnTask(taskId: string) {
  * so and offers Unpin. Esc hands the focus back to the app before it.
  */
 export function StickyTaskWindow({ taskRef }: { taskRef: StickyTaskRef }) {
-  const { projects, loading: projectsLoading } = useNexus()
+  const { projects, loading: projectsLoading } = useOstler()
   const { toast, toastUndo } = useToast()
   const [load, setLoad] = useState<StickyLoad>({ kind: 'loading' })
   const { timing, focusing, reload: reloadTimer, setRunning } = useTimeOnTask(taskRef.taskId)
@@ -99,7 +99,7 @@ export function StickyTaskWindow({ taskRef }: { taskRef: StickyTaskRef }) {
   useEffect(() => {
     void reload()
     // Live (N5.8a's broadcast): every change to the project's tasks, from any window.
-    return window.nexusAPI.onProjectStateChange((state) => {
+    return window.ostlerAPI.onProjectStateChange((state) => {
       if (state.projectId === taskRef.projectId && state.field === 'planning') void reload()
     })
   }, [reload, taskRef.projectId])
@@ -117,7 +117,7 @@ export function StickyTaskWindow({ taskRef }: { taskRef: StickyTaskRef }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      void window.nexusAPI.releaseStickyFocus()
+      void window.ostlerAPI.releaseStickyFocus()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -128,7 +128,7 @@ export function StickyTaskWindow({ taskRef }: { taskRef: StickyTaskRef }) {
 
   const tick = async (text: string, checked: boolean) => {
     if (!task) return
-    const result = await window.nexusAPI.setPlanningChecklistItemChecked(task.id, text, checked)
+    const result = await window.ostlerAPI.setPlanningChecklistItemChecked(task.id, text, checked)
     if (!result.ok) return failed(result.error)
     setLoad({ kind: 'task', task: result.value })
   }
@@ -137,31 +137,31 @@ export function StickyTaskWindow({ taskRef }: { taskRef: StickyTaskRef }) {
   const markDone = async () => {
     if (!task) return
     const before = task.status
-    const result = await window.nexusAPI.updatePlanningWorkItem(task.id, { status: 'done' })
+    const result = await window.ostlerAPI.updatePlanningWorkItem(task.id, { status: 'done' })
     if (!result.ok) return failed(result.error)
     setLoad({ kind: 'gone', why: 'done', task: result.value })
     toastUndo(t('tasks:sticky.markedDone', { title: result.value.title }), async () => {
-      await window.nexusAPI.updatePlanningWorkItem(task.id, { status: before })
+      await window.ostlerAPI.updatePlanningWorkItem(task.id, { status: before })
       await reload()
     })
   }
 
   const startTimer = async () => {
-    const result = await window.nexusAPI.startTimer(taskRef.projectId, taskRef.taskId)
+    const result = await window.ostlerAPI.startTimer(taskRef.projectId, taskRef.taskId)
     if (!result.ok)
       return toast({ title: t('tasks:time.couldNotStart'), body: result.error, tone: 'danger' })
     setRunning(result.value.started)
   }
   const stopTimer = async () => {
-    const result = await window.nexusAPI.stopTimer()
+    const result = await window.ostlerAPI.stopTimer()
     if (!result.ok)
       return toast({ title: t('tasks:time.couldNotStop'), body: result.error, tone: 'danger' })
     void reloadTimer()
   }
 
-  const unpin = () => void window.nexusAPI.unpinStickyTask()
+  const unpin = () => void window.ostlerAPI.unpinStickyTask()
   const openInMain = () =>
-    void window.nexusAPI.openInMainWindow(taskPath(taskRef.projectId, taskRef.taskId))
+    void window.ostlerAPI.openInMainWindow(taskPath(taskRef.projectId, taskRef.taskId))
 
   const due = task?.targetDate ? cardDue(task.targetDate, task.status === 'done') : null
   const checked = new Set(task?.checkedCriteria ?? [])

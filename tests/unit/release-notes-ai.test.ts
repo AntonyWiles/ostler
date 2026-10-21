@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 const chat = vi.fn()
@@ -16,13 +16,13 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
 const { AIPlanningService } = await import('../../electron/services/ai-planning-service')
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { releaseNotesFor } = await import('../../electron/services/release-notes-service')
-const { buildReleaseNotesUserPrompt, NEXUS_AI_RELEASE_NOTES_SYSTEM_PROMPT } =
-  await import('../../src/shared/nexus-ai-prompts')
+const { buildReleaseNotesUserPrompt, OSTLER_AI_RELEASE_NOTES_SYSTEM_PROMPT } =
+  await import('../../src/shared/ostler-ai-prompts')
 
 const PROJECT = 'project-one'
 const HUMAN = { kind: 'human' } as const
 
-function configured(apiKey = 'encrypted-key-loaded-in-memory'): NexusConfig {
+function configured(apiKey = 'encrypted-key-loaded-in-memory'): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [
     {
@@ -56,7 +56,7 @@ let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-release-notes-ai-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-release-notes-ai-'))
   planning = new PlanningService(await createMigratedDatabase(tempDir), () => [PROJECT])
 })
 
@@ -110,7 +110,7 @@ describe('Polish with AI', () => {
     expect(draft).toContain('- Dark mode: Adds a dark theme.')
     const messages = chat.mock.calls[0][0] as Array<{ role: string; content: string }>
     expect(messages).toEqual([
-      { role: 'system', content: NEXUS_AI_RELEASE_NOTES_SYSTEM_PROMPT },
+      { role: 'system', content: OSTLER_AI_RELEASE_NOTES_SYSTEM_PROMPT },
       { role: 'user', content: buildReleaseNotesUserPrompt(draft) }
     ])
     const sent = messages.map((message) => message.content).join('\n')
@@ -138,7 +138,7 @@ describe('Polish with AI', () => {
     expect(result.missingTitles).toEqual(['Dark mode'])
   })
 
-  it('refuses before reading anything while Nexus AI is not set up, and with nothing finished', async () => {
+  it('refuses before reading anything while Ostler AI is not set up, and with nothing finished', async () => {
     const build = vi.fn(() => ({ title: 'T', markdown: '# T\n', taskTitles: [] as string[] }))
     await expect(
       new AIPlanningService(tempDir, () => configured('')).polishReleaseNotes(PROJECT, build)

@@ -8,14 +8,14 @@ import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/autom
 import { PlanningService } from '../../electron/services/planning-service'
 import { queueWorkItemForHarness } from '../../electron/services/task-intake'
 import { queueDueScheduledTasks } from '../../electron/services/scheduled-agent-tasks'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import type {
   HarnessTask,
-  NexusConfig,
+  OstlerConfig,
   PlanningRecurrence,
   PlanningWorkItem,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -30,10 +30,10 @@ describe('scheduled agent tasks over the automation API', { timeout: 30_000 }, (
   let planning: PlanningService
   let harnessService: HarnessService
   let server: AutomationHttpServer
-  let config: NexusConfig
+  let config: OstlerConfig
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-scheduled-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-scheduled-http-'))
     const projectPath = path.join(root, 'project')
     await initProjectRepository(projectPath)
     project = {

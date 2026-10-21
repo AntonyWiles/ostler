@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Person, PlanningWorkItem } from '@shared/nexus-api'
+import type { Person, PlanningWorkItem } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { AssigneeField } from '@renderer/views/planning/AssigneeField'
 import { TaskChecklistEditor } from '@renderer/views/planning/TaskChecklistEditor'

@@ -2,12 +2,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AssignedTask, NexusAPI, Person, WorkloadTasksQuery } from '@shared/nexus-api'
+import type { AssignedTask, OstlerAPI, Person, WorkloadTasksQuery } from '@shared/ostler-api'
 import { WorkloadView } from '@renderer/views/workload/WorkloadView'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const person = (id: string, name: string, extra: Partial<Person> = {}): Person => ({
   id,
@@ -33,8 +33,8 @@ const projects = [
   { id: 'p2', name: 'Garden', color: '#ec4899', enabled: true }
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, loading: false })
 }))
 
 function task(id: string, extra: Partial<AssignedTask> = {}): AssignedTask {
@@ -75,8 +75,8 @@ const TASKS = [
   task('Someday', { assigneeId: null })
 ]
 
-function renderView(api: Partial<NexusAPI>) {
-  installNexusApi(api)
+function renderView(api: Partial<OstlerAPI>) {
+  installOstlerApi(api)
   return render(
     <ToastProvider>
       <StaticPeopleProvider people={PEOPLE}>

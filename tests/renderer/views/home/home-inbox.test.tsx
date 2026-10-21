@@ -2,13 +2,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InboxList, MyWork, RendererProject } from '@shared/nexus-api'
+import type { InboxList, MyWork, RendererProject } from '@shared/ostler-api'
 import { todayIsoDate, shiftIsoDate } from '@shared/dates'
 import { QuickAddForm } from '@renderer/components/quick-add/QuickAddForm'
 import { InboxView } from '@renderer/views/inbox/InboxView'
 import { HomeView } from '@renderer/views/home/HomeView'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = (id: string, name: string) =>
   ({
@@ -27,8 +27,8 @@ const project = (id: string, name: string) =>
 
 const projects = [project('web', 'Website'), project('home', 'Home Reno')]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, loading: false })
 }))
 // Portfolio cards read a lot of their own; Home's lists are what is under test.
 vi.mock('@renderer/views/planning/PortfolioView', () => ({ PortfolioView: () => null }))
@@ -65,7 +65,7 @@ describe('QuickAddForm', () => {
       ok: true as const,
       value: { id: 't1', projectId, title: input.title } as never
     }))
-    installNexusApi({
+    installOstlerApi({
       createPlanningWorkItem,
       getPlanningLabels: async () => ({ ok: true, value: [] })
     })
@@ -95,7 +95,7 @@ describe('QuickAddForm', () => {
       ok: true as const,
       value: { id: 't1', projectId: 'web', title: 'x' } as never
     }))
-    installNexusApi({
+    installOstlerApi({
       createPlanningWorkItem,
       getPlanningLabels: async () => ({ ok: true, value: [] })
     })
@@ -117,7 +117,7 @@ describe('QuickAddForm', () => {
   })
 
   it('says when a person matches nobody', () => {
-    installNexusApi({ getPlanningLabels: async () => ({ ok: true, value: [] }) })
+    installOstlerApi({ getPlanningLabels: async () => ({ ok: true, value: [] }) })
     renderAt(<QuickAddForm />)
     fireEvent.change(screen.getByRole('textbox', { name: 'Quick add a task' }), {
       target: { value: 'Ask @zed' }
@@ -145,7 +145,7 @@ const inbox = (unread: boolean): InboxList => ({
 describe('InboxView', () => {
   it('lists items, opens one at its task and marks it read', async () => {
     const setInboxRead = vi.fn(async () => ({ ok: true as const, value: inbox(false) }))
-    installNexusApi({ getInbox: async () => ({ ok: true, value: inbox(true) }), setInboxRead })
+    installOstlerApi({ getInbox: async () => ({ ok: true, value: inbox(true) }), setInboxRead })
     renderAt(<InboxView />)
     expect(await screen.findByText('1 unread')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Unread\. Reminder: Pay invoice/ }))
@@ -163,7 +163,7 @@ describe('InboxView', () => {
       ok: true as const,
       value: { items: [], unreadCount: 0 }
     }))
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({ ok: true, value: inbox(true) }),
       archiveInboxItems,
       markAllInboxRead,
@@ -186,7 +186,7 @@ describe('InboxView', () => {
     const updatePlanningWorkItem = vi.fn(async () => ({ ok: true as const, value: {} as never }))
     const stopPlanningReminder = vi.fn(async () => ({ ok: true as const, value: {} as never }))
     const snoozeInboxReminder = vi.fn(async () => ({ ok: true as const, value: list }))
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({ ok: true, value: list }),
       updatePlanningWorkItem,
       stopPlanningReminder,
@@ -209,7 +209,7 @@ describe('InboxView', () => {
   })
 
   it('offers no Done or Stop reminding on a plain reminder', async () => {
-    installNexusApi({ getInbox: async () => ({ ok: true, value: inbox(true) }) })
+    installOstlerApi({ getInbox: async () => ({ ok: true, value: inbox(true) }) })
     renderAt(<InboxView />)
     await screen.findByText('1 unread')
     expect(screen.queryByRole('button', { name: 'Stop reminding' })).toBeNull()
@@ -217,7 +217,7 @@ describe('InboxView', () => {
   })
 
   it('teaches when it is empty', async () => {
-    installNexusApi({ getInbox: async () => ({ ok: true, value: { items: [], unreadCount: 0 } }) })
+    installOstlerApi({ getInbox: async () => ({ ok: true, value: { items: [], unreadCount: 0 } }) })
     renderAt(<InboxView />)
     expect(await screen.findByText("You're all caught up")).toBeInTheDocument()
   })
@@ -270,7 +270,7 @@ describe('HomeView', () => {
       value: { id: 't1', title: 'Fix the footer', repeatedAs: 't2' } as never
     }))
     const getMyWork = vi.fn(async () => ({ ok: true as const, value: work }))
-    installNexusApi({
+    installOstlerApi({
       getMyWork,
       getNeedsYou: async () => ({ ok: true, value: [] }),
       getPlanningLabels: async () => ({ ok: true, value: [] }),
@@ -294,7 +294,7 @@ describe('HomeView', () => {
   })
 
   it('teaches with empty states', async () => {
-    installNexusApi({
+    installOstlerApi({
       getMyWork: async () => ({
         ok: true,
         value: { today: [], upcoming: [], myDay: [], leftOver: null }
@@ -318,7 +318,7 @@ describe('HomeView', () => {
       estimateUnit: 'hours' as const
     }
     const letGoMyDay = vi.fn(async () => ({ ok: true as const, value: 1 }))
-    installNexusApi({
+    installOstlerApi({
       getMyWork: async () => ({
         ok: true,
         value: {
@@ -377,7 +377,7 @@ describe('Home checklist items (N2.2)', () => {
       ticked = true
       return { ok: true as const, value: {} as never }
     })
-    installNexusApi({
+    installOstlerApi({
       getMyWork: async () => ({ ok: true, value: work() }),
       getNeedsYou: async () => ({ ok: true, value: [] }),
       getPlanningLabels: async () => ({ ok: true, value: [] }),

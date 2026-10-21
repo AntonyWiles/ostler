@@ -9,7 +9,7 @@ import {
   AIMessage,
   SessionTranscript,
   DatabaseStats
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ChatRepository } from './database/chat-repository'
 import { HarnessRepository, type HarnessEventRecord } from './database/harness-repository'
 import { WatchEventRepository } from './database/watch-event-repository'
@@ -37,8 +37,8 @@ export class EventDatabase {
   readonly agentRuns: AgentRunRepository
 
   /**
-   * Opens the event tables in `nexus.db`. The file must already be migrated
-   * (`migrateNexusDatabase`); this class contains no schema.
+   * Opens the event tables in `ostler.db`. The file must already be migrated
+   * (`migrateOstlerDatabase`); this class contains no schema.
    * @param dbPath Path to the SQLite database file
    */
   constructor(dbPath: string) {

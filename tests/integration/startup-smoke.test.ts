@@ -15,19 +15,19 @@ describe('Electron startup', () => {
     if (dataDir) fs.rmSync(dataDir, { recursive: true, force: true })
   })
 
-  it('starts with a clean external NEXUS_USER_DATA directory', async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-startup-'))
+  it('starts with a clean external OSTLER_USER_DATA directory', async () => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-startup-'))
     const electronBinary = require('electron') as string
     const child = spawn(electronBinary, ['--no-sandbox', root], {
       cwd: root,
       env: {
         ...process.env,
         NODE_ENV: 'production',
-        NEXUS_SMOKE_TEST: '1',
-        NEXUS_USER_DATA: dataDir,
+        OSTLER_SMOKE_TEST: '1',
+        OSTLER_USER_DATA: dataDir,
         ELECTRON_DISABLE_GPU: '1',
         // Never on the owner's screen; the test setup clears it from this process.
-        NEXUS_OFF_SCREEN: '1'
+        OSTLER_OFF_SCREEN: '1'
       },
       stdio: ['ignore', 'pipe', 'pipe']
     })
@@ -55,10 +55,10 @@ describe('Electron startup', () => {
       })
     })
 
-    expect(output).toContain('NEXUS_READY')
+    expect(output).toContain('OSTLER_READY')
     expect(exitCode).toBe(0)
     expect(fs.existsSync(path.join(dataDir, 'config.json'))).toBe(true)
-    expect(fs.existsSync(path.join(dataDir, 'nexus.db'))).toBe(true)
+    expect(fs.existsSync(path.join(dataDir, 'ostler.db'))).toBe(true)
     expect(fs.existsSync(path.join(root, '.agent-harness'))).toBe(false)
   }, 30_000)
 })

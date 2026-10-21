@@ -12,7 +12,7 @@ import type { AutomationRoute } from '../automation-http-server'
  *   discarding or answering it, its sessions, questions and events, the
  *   checkout agents merge into, and agent settings (`AGENT_WORK_RESOURCES`);
  * - a route the table marks `mcp.excluded` (tokens, every project at once,
- *   Nexus AI's settings, a body a tool call cannot carry).
+ *   Ostler AI's settings, a body a tool call cannot carry).
  *
  * MCP never reaches more than the API: it reaches less.
  */

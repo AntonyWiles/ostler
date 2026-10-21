@@ -2,7 +2,7 @@ import type {
   HarnessCommentAnswer,
   HarnessReportPictureRequest,
   HarnessWalkthroughStop
-} from './nexus-api/harness-types'
+} from './ostler-api/harness-types'
 import { parseCommentAnswers } from './comment-answers'
 import { REVIEWER_RUNS_AVAILABLE } from './reviewer-runs'
 import { parseSuggestedTryCommand } from './try-it'
@@ -13,11 +13,11 @@ import { parseSuggestedTryCommand } from './try-it'
  * text: this is the one place both agent paths (the embedded plugin and the
  * harness HTTP API) read them, and it only bounds and shapes them. Whether a
  * picture's path really lies inside the copy is checked against the disk
- * when Nexus copies it out (`electron/services/harness/report-pictures.ts`).
+ * when Ostler copies it out (`electron/services/harness/report-pictures.ts`).
  */
 
-/** The folder in a copy where an agent saves its pictures; Nexus keeps it out of the changes. */
-export const REPORT_PICTURES_FOLDER = '.nexus-pictures'
+/** The folder in a copy where an agent saves its pictures; Ostler keeps it out of the changes. */
+export const REPORT_PICTURES_FOLDER = '.ostler-pictures'
 export const MAX_REPORT_PICTURES = 10
 export const MAX_REPORT_PICTURE_BYTES = 5 * 1024 * 1024
 export const MAX_PICTURE_CAPTION_LENGTH = 200
@@ -150,9 +150,9 @@ export function parseReportExtras(candidate: Record<string, unknown>): {
 /** What an agent is told about both, in the harness help and the embedded instructions. */
 export const REPORT_EXTRAS_GUIDANCE = {
   pictures:
-    'pictures (optional): up to 10 screenshots you took of your work, when the change is something a person can see. Each is a path relative to your folder (PNG, JPEG, GIF or WebP, 5 MB at most), as a string or { path, caption } with a caption of up to 200 characters. Save them in the .nexus-pictures folder inside your folder: Nexus keeps that folder out of your changes and copies the pictures out when your report arrives.',
+    'pictures (optional): up to 10 screenshots you took of your work, when the change is something a person can see. Each is a path relative to your folder (PNG, JPEG, GIF or WebP, 5 MB at most), as a string or { path, caption } with a caption of up to 200 characters. Save them in the .ostler-pictures folder inside your folder: Ostler keeps that folder out of your changes and copies the pictures out when your report arrives.',
   walkthrough:
     'walkthrough (optional): for a large change, where to start reading. An ordered list of up to 30 stops, each { path, startLine, endLine, note }: a changed file relative to your folder, the first and last line in its new version, and a note of up to 1000 characters on what those lines do and why.',
   tryCommand:
-    'tryCommand (optional): one command, up to 500 characters on one line, that lets a person see your change working, such as "npm run dev" or "npm test". Nexus shows it as a suggestion; it never runs it. The person decides whether to save it as the try command of the project.'
+    'tryCommand (optional): one command, up to 500 characters on one line, that lets a person see your change working, such as "npm run dev" or "npm test". Ostler shows it as a suggestion; it never runs it. The person decides whether to save it as the try command of the project.'
 } as const

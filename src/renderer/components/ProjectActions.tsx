@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { RendererProject } from '@shared/nexus-api'
-import { useNexus } from '../context/NexusContext'
+import type { RendererProject } from '@shared/ostler-api'
+import { useOstler } from '../context/OstlerContext'
 import { homePath, parseAppPath, statusUpdatePath } from '../navigation/paths'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { useImportDialog } from './import/useImportDialog'
@@ -65,7 +65,7 @@ export function useProjectActions(): {
 } {
   const navigate = useNavigate()
   const location = useLocation()
-  const { refreshProjects } = useNexus()
+  const { refreshProjects } = useOstler()
   const { toast, toastUndo } = useToast()
   const [renaming, setRenaming] = useState<RendererProject | null>(null)
   const [colouring, setColouring] = useState<RendererProject | null>(null)
@@ -85,7 +85,7 @@ export function useProjectActions(): {
   // Archiving hides the project everywhere but Settings › Projects, where it
   // can be turned back on; so it happens at once and offers undo.
   const archive = async (project: RendererProject) => {
-    const result = await window.nexusAPI.updateProject(project.id, { enabled: false })
+    const result = await window.ostlerAPI.updateProject(project.id, { enabled: false })
     if (!result.ok) {
       toast({
         title: t('projects:projectActions.couldntArchive', { projectName: project.name }),
@@ -97,14 +97,14 @@ export function useProjectActions(): {
     leaveIfOpen(project)
     await refreshProjects()
     toastUndo(t('projects:projectActions.archived', { projectName: project.name }), async () => {
-      await window.nexusAPI.updateProject(project.id, { enabled: true })
+      await window.ostlerAPI.updateProject(project.id, { enabled: true })
       await refreshProjects()
     })
   }
 
   // Every task, every column, as CSV (P6.1); the List exports its own view.
   const exportTasks = async (project: RendererProject) => {
-    const result = await window.nexusAPI.exportTasksCsv(project.id, {
+    const result = await window.ostlerAPI.exportTasksCsv(project.id, {
       fileName: t('projects:projectActions.tasks', { projectName: project.name })
     })
     if (!result.ok)
@@ -262,7 +262,7 @@ export async function renameProject(
   const trimmed = name.trim()
   if (!trimmed) return t('projects:projectActions.enterName')
   if (trimmed === project.name) return null
-  const result = await window.nexusAPI.updateProject(project.id, { name: trimmed })
+  const result = await window.ostlerAPI.updateProject(project.id, { name: trimmed })
   return result.ok ? null : result.error
 }
 
@@ -275,7 +275,7 @@ function RenameProjectDialog({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const [name, setName] = useState(project.name)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -347,13 +347,13 @@ function ProjectColourDialog({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    void window.nexusAPI.getNewProjectDefaults().then((result) => {
+    void window.ostlerAPI.getNewProjectDefaults().then((result) => {
       if (result.ok) setColors(result.value.colors)
     })
   }, [])
 
   const save = async () => {
-    const result = await window.nexusAPI.updateProject(project.id, { color })
+    const result = await window.ostlerAPI.updateProject(project.id, { color })
     if (!result.ok) {
       setError(result.error)
       return

@@ -1,4 +1,4 @@
-/** Returns whether a value is a valid TCP port Nexus can bind its loopback API to. */
+/** Returns whether a value is a valid TCP port Ostler can bind its loopback API to. */
 export function isHarnessPort(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 65535
 }

@@ -6,7 +6,7 @@ import type {
   PlanningWorkItem,
   WatchedProject,
   WorkItemAttachment
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { doneWhenSection } from '@shared/agent-plan-briefing'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { requireProjectFolder } from '@shared/project-folder'
@@ -179,9 +179,9 @@ ${playbookInstructions.trim()}`)
       return `- ${attached.kind}: "${attached.title}" (library id ${attached.id})${summary ? ` -- ${summary}` : ''}`
     })
     sections.push(
-      `Attached reference files (read-only):\n${lines.join('\n')}\nEmbedded sessions: see NEXUS_TASK_ATTACHMENTS.md. Harness sessions: GET /tasks/<taskId>/attachments.`
+      `Attached reference files (read-only):\n${lines.join('\n')}\nEmbedded sessions: see OSTLER_TASK_ATTACHMENTS.md. Harness sessions: GET /tasks/<taskId>/attachments.`
     )
   }
-  sections.push(`Nexus planning work item: ${item.id}`)
+  sections.push(`Ostler planning work item: ${item.id}`)
   return sections.filter(Boolean).join('\n\n')
 }

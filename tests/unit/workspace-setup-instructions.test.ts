@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { generateNexusAgentInstructionsMd } from '../../electron/services/opencode/nexus-plugin-template'
+import { generateOstlerAgentInstructionsMd } from '../../electron/services/opencode/ostler-plugin-template'
 
-const SLOT = 'C:\\nexus\\slots\\slot-1'
+const SLOT = 'C:\\ostler\\slots\\slot-1'
 
-describe('generateNexusAgentInstructionsMd dependencies section', () => {
-  it('says what Nexus ran, in the section after the workspace', () => {
-    const text = generateNexusAgentInstructionsMd(SLOT, 'nexus/control', 'abc123', {
+describe('generateOstlerAgentInstructionsMd dependencies section', () => {
+  it('says what Ostler ran, in the section after the workspace', () => {
+    const text = generateOstlerAgentInstructionsMd(SLOT, 'nexus/control', 'abc123', {
       status: 'succeeded',
       command: 'npm ci'
     })
@@ -15,11 +15,11 @@ describe('generateNexusAgentInstructionsMd dependencies section', () => {
     expect(workspace).toBeGreaterThan(-1)
     expect(dependencies).toBeGreaterThan(workspace)
     expect(committing).toBeGreaterThan(dependencies)
-    expect(text).toContain('Nexus ran `npm ci` in this workspace before you started')
+    expect(text).toContain('Ostler ran `npm ci` in this workspace before you started')
   })
 
   it('tells the agent it may add dependencies, but not change the scripts to hide a broken setup', () => {
-    const text = generateNexusAgentInstructionsMd(SLOT, 'nexus/control', 'abc123', {
+    const text = generateOstlerAgentInstructionsMd(SLOT, 'nexus/control', 'abc123', {
       status: 'succeeded',
       command: 'npm ci'
     })
@@ -32,9 +32,9 @@ describe('generateNexusAgentInstructionsMd dependencies section', () => {
   })
 
   it('states the no-setup and off cases', () => {
-    const none = generateNexusAgentInstructionsMd(SLOT, 'nexus/control', 'abc123')
+    const none = generateOstlerAgentInstructionsMd(SLOT, 'nexus/control', 'abc123')
     expect(none).toContain('No setup ran for this workspace.')
-    const off = generateNexusAgentInstructionsMd(SLOT, 'nexus/control', 'abc123', {
+    const off = generateOstlerAgentInstructionsMd(SLOT, 'nexus/control', 'abc123', {
       status: 'skipped',
       skipReason: 'off'
     })

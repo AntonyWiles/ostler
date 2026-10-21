@@ -13,12 +13,12 @@ import {
   type OpenCodeRunnerDeps
 } from '../../electron/services/opencode-runner-service'
 import {
-  generateNexusAgentInstructionsMd,
-  generateNexusPluginJs,
-  generateNexusSubmitPlanToolTs
-} from '../../electron/services/opencode/nexus-plugin-template'
-import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+  generateOstlerAgentInstructionsMd,
+  generateOstlerPluginJs,
+  generateOstlerSubmitPlanToolTs
+} from '../../electron/services/opencode/ostler-plugin-template'
+import type { OstlerConfig, WatchedProject } from '../../src/shared/ostler-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { MAX_PLAN_FILES, MAX_PLAN_STEP_LENGTH, MAX_PLAN_STEPS } from '../../src/shared/plan-first'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -65,10 +65,10 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
   let database: EventDatabase
   let service: HarnessService
   let project: WatchedProject
-  const config: NexusConfig = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
+  const config: OstlerConfig = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-plan-first-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-first-'))
     projectDir = path.join(tempDir, 'project')
     fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'original\n')
@@ -143,14 +143,14 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
         },
         null
       )
-      expect(prompt).toContain('nexus_submit_plan')
+      expect(prompt).toContain('ostler_submit_plan')
       expect(prompt).not.toContain('Start now.')
 
-      const instructions = generateNexusAgentInstructionsMd('C:/slot', 'main', 'abc')
+      const instructions = generateOstlerAgentInstructionsMd('C:/slot', 'main', 'abc')
       expect(instructions).toContain('## Plan first')
-      expect(instructions).toContain('nexus_submit_plan')
+      expect(instructions).toContain('ostler_submit_plan')
       expect(instructions).toContain(`up to ${MAX_PLAN_STEPS}`)
-      expect(generateNexusSubmitPlanToolTs(1234, 'secret', 's', 'p')).toContain('/plan')
+      expect(generateOstlerSubmitPlanToolTs(1234, 'secret', 's', 'p')).toContain('/plan')
     })
 
     it('a task that does not ask for a plan is not told to plan', () => {
@@ -167,7 +167,7 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
         },
         null
       )
-      expect(prompt).not.toContain('nexus_submit_plan')
+      expect(prompt).not.toContain('ostler_submit_plan')
     })
 
     it('the harness help explains plans and lists the plan route', () => {
@@ -392,9 +392,9 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
         runner,
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+          Authorization: `Bearer ${env.OSTLER_BRIDGE_SECRET}`
         },
-        bridgeUrl: `http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`,
+        bridgeUrl: `http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}`,
         slotPath: session.workspace!.worktreePath
       }
     }
@@ -413,7 +413,7 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
 
       expect((await toolCall('read')).refused).toBeUndefined()
       expect((await toolCall('edit')).refused).toContain('plan first')
-      expect((await toolCall('write')).refused).toContain('nexus_submit_plan')
+      expect((await toolCall('write')).refused).toContain('ostler_submit_plan')
 
       service.submitPlan(project, session.id, PLAN)
       expect((await toolCall('edit')).refused).toBeDefined()
@@ -424,9 +424,9 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
     })
 
     it('the plugin hook turns a refusal into an error the agent reads', () => {
-      const plugin = generateNexusPluginJs('C:/slot', 1, 'secret', 's', 'p')
-      expect(plugin).toContain("'Nexus plan first: ' + data.refused")
-      expect(plugin).toContain("e.message.startsWith('Nexus plan first:')")
+      const plugin = generateOstlerPluginJs('C:/slot', 1, 'secret', 's', 'p')
+      expect(plugin).toContain("'Ostler plan first: ' + data.refused")
+      expect(plugin).toContain("e.message.startsWith('Ostler plan first:')")
     })
 
     /** Waits until `check` holds: the plan has reached the harness state. */

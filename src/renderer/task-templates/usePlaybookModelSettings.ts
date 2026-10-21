@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ProjectAutoDispatchConfig } from '@shared/nexus-api'
+import type { ProjectAutoDispatchConfig } from '@shared/ostler-api'
 import type { AgentModelSettings } from '../hooks/planning/useAgentModelSettings'
 
 /** A playbook for every project has no project default: only Settings' applies. */
@@ -25,8 +25,8 @@ export function usePlaybookModelSettings(projectId: string | null): AgentModelSe
     let cancelled = false
     setSettings(null)
     void Promise.all([
-      window.nexusAPI.getConfig(),
-      projectId ? window.nexusAPI.getProjectAutoDispatchConfig(projectId) : null
+      window.ostlerAPI.getConfig(),
+      projectId ? window.ostlerAPI.getProjectAutoDispatchConfig(projectId) : null
     ]).then(([config, project]) => {
       if (cancelled || !config.ok) return
       if (project && !project.ok) return

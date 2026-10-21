@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { HarnessReviewComment } from '@shared/nexus-api'
+import type { HarnessReviewComment } from '@shared/ostler-api'
 import { addLesson, MAX_LESSON_LENGTH, projectLessons } from '@shared/project-lessons'
 import { Button, Dialog, InlineAlert, TextArea, useToast } from '../../ui'
 import { whereText } from './LineComments'
@@ -109,7 +109,7 @@ export function RememberLessonDialog({
     setBusy(true)
     setError(null)
     try {
-      const projects = await window.nexusAPI.getProjects()
+      const projects = await window.ostlerAPI.getProjects()
       if (!projects.ok) throw new Error(projects.error)
       const project = projects.value.find((entry) => entry.id === offer.projectId)
       if (!project) throw new Error(offer.projectId)
@@ -118,7 +118,7 @@ export function RememberLessonDialog({
         { text, source: { sessionId: offer.sessionId, taskTitle: offer.taskTitle } },
         { id: newId(), now: Date.now() }
       )
-      const result = await window.nexusAPI.updateProject(offer.projectId, { agentLessons })
+      const result = await window.ostlerAPI.updateProject(offer.projectId, { agentLessons })
       if (!result.ok) throw new Error(result.error)
       toast({
         title: t('agents:lessons.saved'),

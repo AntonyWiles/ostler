@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   FocusChange,
   FocusState,
-  NexusAPI,
+  OstlerAPI,
   PlanningWorkItem,
   RendererConfig,
   TimeEntry
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { TimerProvider } from '@renderer/time/TimerProvider'
 import { FocusProvider } from '@renderer/time/FocusProvider'
@@ -18,7 +18,7 @@ import { StatusBarFocus } from '@renderer/time/StatusBarFocus'
 import { StatusBarTimer } from '@renderer/time/StatusBarTimer'
 import { NotificationsSection } from '@renderer/views/settings/sections/NotificationsSection'
 import { SettingsProvider } from '@renderer/views/settings/settings-form'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 const TASK = {
   id: 't1',
@@ -78,9 +78,9 @@ function config(focus: Partial<RendererConfig['notifications']['focus']> = {}): 
 
 let focusListener: ((change: FocusChange) => void) | null
 
-function install(overrides: Partial<NexusAPI> = {}) {
+function install(overrides: Partial<OstlerAPI> = {}) {
   focusListener = null
-  return installNexusApi({
+  return installOstlerApi({
     getConfig: async () => ok(config()),
     getTimer: async () => ok({ running: null, interrupted: null }),
     getFocus: async () => ok(null),

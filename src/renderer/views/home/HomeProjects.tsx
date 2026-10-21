@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import type { ProjectArea } from '@shared/project-areas'
 import { t } from '@shared/i18n'
 import { InlineAlert, SegmentedControl, Skeleton } from '../../ui'
@@ -12,7 +12,7 @@ import { ProjectStageBoard } from './ProjectStageBoard'
 export type ProjectsLayout = 'cards' | 'board'
 
 /** Where Home remembers Cards or Board (N5.3): a view choice, not data. */
-export const PROJECTS_LAYOUT_KEY = 'nexus.home.projectsLayout'
+export const PROJECTS_LAYOUT_KEY = 'ostler.home.projectsLayout'
 
 function readLayout(): ProjectsLayout {
   try {

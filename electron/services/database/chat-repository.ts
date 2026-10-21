@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { AIConversation, AIMessage } from '@shared/nexus-api'
+import type { AIConversation, AIMessage } from '@shared/ostler-api'
 
 interface AIConversationRow {
   id: string
@@ -9,7 +9,7 @@ interface AIConversationRow {
   messages: string
 }
 
-/** Persistence for Nexus's reporting-only AI conversations. */
+/** Persistence for Ostler's reporting-only AI conversations. */
 export class ChatRepository {
   constructor(private readonly db: Database.Database) {}
 

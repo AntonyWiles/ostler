@@ -1,5 +1,5 @@
 {
-  "format": "nexus-project-package",
+  "format": "ostler-project-package",
   "version": 1,
   "template": {
     "description": "Plan, build, test and release a piece of software in short iterations.",

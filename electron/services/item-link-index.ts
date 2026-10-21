@@ -6,7 +6,7 @@ import type {
   LinkSourceKind,
   LinkTargetKind,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { extractItemLinks, LINK_SOURCE_KINDS } from '@shared/item-links'
 

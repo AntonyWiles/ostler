@@ -5,7 +5,7 @@ import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
 import { createRequire } from 'module'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 
 /**
@@ -57,15 +57,15 @@ function reservePort(): Promise<number> {
 async function launch(): Promise<ElectronApplication> {
   const environment = { ...process.env }
   delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.NEXUS_ON_SCREEN
+  delete environment.OSTLER_ON_SCREEN
   return electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: electronArgs(root),
     env: {
       ...environment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: dataDir,
-      NEXUS_OFF_SCREEN: '1',
+      OSTLER_USER_DATA: dataDir,
+      OSTLER_OFF_SCREEN: '1',
       ELECTRON_DISABLE_GPU: '1'
     }
   })
@@ -92,7 +92,7 @@ test.afterEach(async () => {
 
 test('pins a task to the desktop, and a tick there shows in the drawer', async () => {
   test.setTimeout(120_000)
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-sticky-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-sticky-'))
   const port = await reservePort()
   const automationPort = await reservePort()
   fs.writeFileSync(
@@ -111,7 +111,7 @@ test('pins a task to the desktop, and a tick there shows in the drawer', async (
   await main.waitForLoadState('domcontentloaded')
   await expect(main.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 20_000 })
   const taskId = await main.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createPlanningWorkItem(projectId, {
       title: 'Send the invitations',
       status: 'ready',

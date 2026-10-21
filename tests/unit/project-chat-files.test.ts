@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildProjectChatAddendum } from '../../src/shared/nexus-ai-prompts'
+import { buildProjectChatAddendum } from '../../src/shared/ostler-ai-prompts'
 
 const planning = { goals: [], milestones: [], workItems: [] }
 
@@ -18,7 +18,7 @@ describe('project chat: project files', () => {
     expect(prompt).toContain('You can read this project')
     expect(prompt).toContain('- marketing/roles/writer.md')
     expect(prompt).toContain('### README.md')
-    expect(prompt).toContain('nexus-read')
+    expect(prompt).toContain('ostler-read')
     expect(prompt).toContain('never change them')
   })
 

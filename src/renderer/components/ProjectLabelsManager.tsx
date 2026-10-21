@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PlanningLabel } from '@shared/nexus-api'
+import type { PlanningLabel } from '@shared/ostler-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { Button, IconButton, TextField, useToast } from '../ui'
 import { Pencil, Trash2 } from '../ui/icons'
@@ -26,7 +26,7 @@ export function ProjectLabelsManager({
   const [editing, setEditing] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningLabels(projectId)
+    const result = await window.ostlerAPI.getPlanningLabels(projectId)
     if (result.ok) setLabels(result.value)
     else onError(result.error)
   }, [projectId, onError])
@@ -36,7 +36,7 @@ export function ProjectLabelsManager({
   }, [load])
 
   const remove = async (label: PlanningLabel) => {
-    const result = await window.nexusAPI.deletePlanningLabel(projectId, label.name)
+    const result = await window.ostlerAPI.deletePlanningLabel(projectId, label.name)
     if (!result.ok) return onError(result.error)
     await load()
     onSaved()
@@ -47,7 +47,7 @@ export function ProjectLabelsManager({
         labelName: label.name
       }),
       async () => {
-        const restored = await window.nexusAPI.restorePlanningLabel(projectId, deletion)
+        const restored = await window.ostlerAPI.restorePlanningLabel(projectId, deletion)
         if (restored.ok) setLabels(restored.value)
         else onError(restored.error)
       }
@@ -57,7 +57,7 @@ export function ProjectLabelsManager({
   if (labels === null) return null
   if (labels.length === 0) {
     return (
-      <p className="nexus-project-settings-muted">
+      <p className="ostler-project-settings-muted">
         {t('tasks:projectLabelsManager.noLabelsYetAdd')}
       </p>
     )
@@ -73,7 +73,7 @@ export function ProjectLabelsManager({
               onCancel={() => setEditing(null)}
               onSave={async (name, color) => {
                 if (color !== label.color || !label.hasColor) {
-                  const recoloured = await window.nexusAPI.setPlanningLabelColor(
+                  const recoloured = await window.ostlerAPI.setPlanningLabelColor(
                     projectId,
                     label.name,
                     color
@@ -81,7 +81,7 @@ export function ProjectLabelsManager({
                   if (!recoloured.ok) return onError(recoloured.error)
                 }
                 if (name !== label.name) {
-                  const renamed = await window.nexusAPI.renamePlanningLabel(
+                  const renamed = await window.ostlerAPI.renamePlanningLabel(
                     projectId,
                     label.name,
                     name

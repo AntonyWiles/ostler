@@ -14,7 +14,7 @@ describe('check-design-tokens', () => {
 
   /** A throwaway src/renderer with the given files. */
   function renderer(files: Record<string, string>): string {
-    dir = mkdtempSync(join(tmpdir(), 'nexus-tokens-'))
+    dir = mkdtempSync(join(tmpdir(), 'ostler-tokens-'))
     for (const [name, content] of Object.entries(files)) {
       const path = join(dir, name)
       mkdirSync(join(path, '..'), { recursive: true })

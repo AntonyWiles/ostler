@@ -84,7 +84,7 @@ function FindReplaceDialogBody({ projectId, onClose, onChanged }: FindReplaceDia
     }
     let current = true
     const timer = window.setTimeout(() => {
-      void window.nexusAPI.previewFindReplace(projectId, request).then((result) => {
+      void window.ostlerAPI.previewFindReplace(projectId, request).then((result) => {
         if (!current) return
         if (result.ok) {
           setPreview({ key, value: result.value })
@@ -123,7 +123,7 @@ function FindReplaceDialogBody({ projectId, onClose, onChanged }: FindReplaceDia
   const apply = async () => {
     if (chosen.length === 0) return
     setBusy(true)
-    const result = await window.nexusAPI.applyFindReplace(projectId, replace, chosen)
+    const result = await window.ostlerAPI.applyFindReplace(projectId, replace, chosen)
     setBusy(false)
     if (!result.ok) {
       toast({ title: t('views:findReplace.couldntApply'), body: result.error, tone: 'danger' })
@@ -135,7 +135,7 @@ function FindReplaceDialogBody({ projectId, onClose, onChanged }: FindReplaceDia
     toastUndo(
       t('views:findReplace.applied', { count: changed.length }),
       async () => {
-        const undone = await window.nexusAPI.revertFindReplace(projectId, undoTextChanges(changed))
+        const undone = await window.ostlerAPI.revertFindReplace(projectId, undoTextChanges(changed))
         if (!undone.ok)
           toast({ title: t('views:findReplace.couldntUndo'), body: undone.error, tone: 'danger' })
         else if (undone.value.skipped.length > 0)

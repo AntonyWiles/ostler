@@ -7,7 +7,7 @@ import { TimerProvider } from '../time/TimerProvider'
 import { FocusProvider } from '../time/FocusProvider'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { NewProjectWizardLazy as NewProjectWizard } from '../components/NewProjectWizardLazy'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import {
   homePath,
   inboxPath,
@@ -23,7 +23,7 @@ import {
 import { isProjectViewId } from '../navigation/registry'
 import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddProvider'
 import { PinsProvider } from '../pins/PinsProvider'
-import { AskNexusProvider } from '../components/ask-nexus/AskNexusProvider'
+import { AskOstlerProvider } from '../components/ask-ostler/AskOstlerProvider'
 import { useShortcuts } from '../navigation/shortcuts'
 import { readLastProject } from '../navigation/last-view'
 import { AgentActivityProvider } from './AgentActivity'
@@ -43,7 +43,7 @@ import './AppShell.css'
 /** Below this window width the sidebar collapses to icons by itself. */
 export const SIDEBAR_AUTO_COLLAPSE_WIDTH = 1000
 
-const COLLAPSED_KEY = 'nexus.sidebar.collapsed'
+const COLLAPSED_KEY = 'ostler.sidebar.collapsed'
 
 function readCollapsed(): boolean {
   try {
@@ -91,7 +91,7 @@ export function ShellProviders({ children }: { children: ReactNode }) {
   return (
     <AgentActivityProvider>
       <QuickAddProvider>
-        <AskNexusProvider>
+        <AskOstlerProvider>
           <HelpProvider>
             <TimerProvider>
               <FocusProvider>
@@ -99,14 +99,14 @@ export function ShellProviders({ children }: { children: ReactNode }) {
               </FocusProvider>
             </TimerProvider>
           </HelpProvider>
-        </AskNexusProvider>
+        </AskOstlerProvider>
       </QuickAddProvider>
     </AgentActivityProvider>
   )
 }
 
 /**
- * "When Nexus starts: the last project" (Settings › General). Only the first
+ * "When Ostler starts: the last project" (Settings › General). Only the first
  * landing on Home moves, and only to a project that still exists and is not
  * archived.
  */
@@ -120,7 +120,7 @@ function useStartPage() {
     if (initialPath.current !== homePath() && initialPath.current !== '/') return
     let cancelled = false
     void (async () => {
-      const config = await window.nexusAPI.getConfig()
+      const config = await window.ostlerAPI.getConfig()
       if (cancelled || !config.ok || config.value.ui.startPage !== 'lastProject') return
       // The person has already gone somewhere else.
       if (currentPath.current !== homePath()) return
@@ -137,7 +137,7 @@ function useStartPage() {
 function Shell() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { refreshProjects } = useNexus()
+  const { refreshProjects } = useOstler()
   useStartPage()
   useUpdateToast()
   const narrow = useNarrowWindow()
@@ -180,7 +180,7 @@ function Shell() {
   // to open (P5.6, P8.2). A view must be one the registry knows.
   useEffect(
     () =>
-      window.nexusAPI.onNavigate((request) => {
+      window.ostlerAPI.onNavigate((request) => {
         switch (request.kind) {
           case 'task':
             navigate(taskPath(request.projectId, request.taskId))
@@ -219,7 +219,7 @@ function Shell() {
   )
 
   // A link in a pop-out to somewhere else opens here (N5.8a).
-  useEffect(() => window.nexusAPI.onOpenInMainWindow((path) => navigate(path)), [navigate])
+  useEffect(() => window.ostlerAPI.onOpenInMainWindow((path) => navigate(path)), [navigate])
 
   // The application menu, the title bar's menu button and the tray (P8.2).
   const help = useHelp()
@@ -243,17 +243,17 @@ function Shell() {
   useRouteFocus(where.label ? [where.label, where.project?.name].filter(Boolean).join(', ') : null)
 
   return (
-    <div className="nexus-shell">
+    <div className="ostler-shell">
       <SkipLink />
       {customTitleBar && <TitleBar where={where} />}
-      <div className="nexus-shell-main">
+      <div className="ostler-shell-main">
         <Sidebar
           collapsed={collapsed}
           onToggleCollapsed={toggleSidebar}
           onOpenPalette={() => setPaletteOpen(true)}
           onNewProject={() => setCreatingProject(true)}
         />
-        <main className="nexus-content" id={MAIN_CONTENT_ID} tabIndex={-1}>
+        <main className="ostler-content" id={MAIN_CONTENT_ID} tabIndex={-1}>
           {/* Keyed by route: a crashed page recovers when the user navigates
               away. A project workspace keeps its own boundary per view. */}
           <ErrorBoundary key={location.pathname.split('/').slice(0, 3).join('/')} scope="view">

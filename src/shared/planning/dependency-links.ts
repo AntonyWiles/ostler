@@ -3,8 +3,8 @@ import type {
   PlanningDependencyLinkInput,
   PlanningDependencyType,
   PlanningWorkItem
-} from '../nexus-api/planning-types'
-import { MAX_DEPENDENCY_LAG_DAYS, PLANNING_DEPENDENCY_TYPES } from '../nexus-api/planning-types'
+} from '../ostler-api/planning-types'
+import { MAX_DEPENDENCY_LAG_DAYS, PLANNING_DEPENDENCY_TYPES } from '../ostler-api/planning-types'
 
 /**
  * Waits-on links with a type and a lag (N7.2a, decision N50). `dependencyIds`
@@ -33,7 +33,7 @@ export function holdsBackWork(link: Pick<PlanningDependencyLink, 'type'>): boole
   return link.type === 'finish-to-start'
 }
 
-/** True for a type Nexus knows. */
+/** True for a type Ostler knows. */
 export function isDependencyType(value: unknown): value is PlanningDependencyType {
   return (PLANNING_DEPENDENCY_TYPES as readonly unknown[]).includes(value)
 }

@@ -9,23 +9,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // stored encrypted exactly as ConfigStore writes it.
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) =>
-    key ? `nexus-secure:v1:${Buffer.from(key).toString('base64')}` : key,
+    key ? `ostler-secure:v1:${Buffer.from(key).toString('base64')}` : key,
   decryptApiKey: (value: string) => {
-    if (!value.startsWith('nexus-secure:v1:')) throw new Error('not encrypted')
-    return Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
+    if (!value.startsWith('ostler-secure:v1:')) throw new Error('not encrypted')
+    return Buffer.from(value.slice('ostler-secure:v1:'.length), 'base64').toString('utf-8')
   },
   sealSecret: (token: string) =>
-    token ? `nexus-secure:v1:${Buffer.from(token).toString('base64')}` : token,
+    token ? `ostler-secure:v1:${Buffer.from(token).toString('base64')}` : token,
   openSecret: (value: string) =>
-    value.startsWith('nexus-secure:v1:')
-      ? Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
+    value.startsWith('ostler-secure:v1:')
+      ? Buffer.from(value.slice('ostler-secure:v1:'.length), 'base64').toString('utf-8')
       : value
 }))
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import {
@@ -109,7 +109,7 @@ describe('MCP over the automation API (D39)', () => {
   let client: Client | null
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-mcp-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-mcp-'))
     project = makeProject('mcp-project', 'mcp-token')
     other = makeProject('other-project', 'other-token')
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
@@ -135,7 +135,7 @@ describe('MCP over the automation API (D39)', () => {
       new URL(`http://127.0.0.1:${PORT}/automation/${projectId}/mcp`),
       { requestInit: { headers: { Authorization: `Bearer ${token}` } } }
     )
-    client = new Client({ name: 'nexus-test', version: '1.0.0' })
+    client = new Client({ name: 'ostler-test', version: '1.0.0' })
     await client.connect(transport)
     return client
   }
@@ -310,7 +310,7 @@ describe('MCP over the automation API (D39)', () => {
         .sort((a, b) => a.id - b.id)
     }
 
-    it('forwards a handshake and a tool call to the running Nexus', async () => {
+    it('forwards a handshake and a tool call to the running Ostler', async () => {
       writeConfig({ enabled: true, port: PORT })
       planning.createWorkItem(project.id, { title: 'Label the boxes' }, human)
       const answers = await bridge(project.id, [
@@ -340,7 +340,7 @@ describe('MCP over the automation API (D39)', () => {
       )
     })
 
-    it('answers with a clear MCP error when Nexus is not running', async () => {
+    it('answers with a clear MCP error when Ostler is not running', async () => {
       writeConfig({ enabled: true, port: await freePort() })
       const [answer] = await bridge(project.id, [INITIALIZE])
       expect(answer).toMatchObject({ id: 1, error: { code: -32000 } })
@@ -358,11 +358,11 @@ describe('MCP over the automation API (D39)', () => {
       )
       expect((await bridge('missing', [INITIALIZE]))[0].error?.message).toMatch(/no project/)
       fs.rmSync(path.join(root, 'config.json'))
-      expect((await bridge(project.id, [INITIALIZE]))[0].error?.message).toMatch(/Start Nexus/)
+      expect((await bridge(project.id, [INITIALIZE]))[0].error?.message).toMatch(/Start Ostler/)
     })
 
     it('reads the encrypted token ConfigStore writes, and a plain one as it is', async () => {
-      // The running Nexus checks tokens from ConfigStore's projects, decrypted
+      // The running Ostler checks tokens from ConfigStore's projects, decrypted
       // in memory; the launcher reads the same token encrypted on disk.
       const store = new ConfigStore(path.join(root, 'config.json'))
       store.update({ automationApi: { ...store.get().automationApi, enabled: true, port: PORT } })
@@ -384,7 +384,7 @@ describe('MCP over the automation API (D39)', () => {
       })
     })
 
-    it('passes on a refusal from Nexus, such as a token that changed', async () => {
+    it('passes on a refusal from Ostler, such as a token that changed', async () => {
       writeConfig({ enabled: true, port: PORT })
       project.automationToken = 'a-newer-token'
       const [answer] = await bridge(project.id, [INITIALIZE])
@@ -392,15 +392,15 @@ describe('MCP over the automation API (D39)', () => {
     })
 
     it('reads its project from the arguments', () => {
-      expect(mcpStdioRequest(['nexus.exe'])).toBeNull()
-      expect(mcpStdioRequest(['nexus.exe', '--mcp-stdio', '--project', 'p1'])).toEqual({
+      expect(mcpStdioRequest(['ostler.exe'])).toBeNull()
+      expect(mcpStdioRequest(['ostler.exe', '--mcp-stdio', '--project', 'p1'])).toEqual({
         projectId: 'p1'
       })
       expect(mcpStdioRequest(['electron.exe', '.', '--project=p2', '--mcp-stdio'])).toEqual({
         projectId: 'p2'
       })
-      expect(mcpStdioRequest(['nexus.exe', '--mcp-stdio'])).toHaveProperty('error')
-      expect(mcpStdioRequest(['nexus.exe', '--mcp-stdio', '--project', '--x'])).toHaveProperty(
+      expect(mcpStdioRequest(['ostler.exe', '--mcp-stdio'])).toHaveProperty('error')
+      expect(mcpStdioRequest(['ostler.exe', '--mcp-stdio', '--project', '--x'])).toHaveProperty(
         'error'
       )
     })

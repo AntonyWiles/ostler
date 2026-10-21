@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ActivityFilter, PlanningWorkItem } from '@shared/nexus-api'
+import type { ActivityFilter, PlanningWorkItem } from '@shared/ostler-api'
 import { useActivityFeed } from '../../hooks/planning/useActivityFeed'
 import { Button, InlineAlert, SegmentedControl, Skeleton } from '../../ui'
 import { ActivityList, CommentComposer } from './ActivityList'
@@ -74,7 +74,7 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
       <CommentComposer
         projectId={item.projectId}
         onSubmit={async (body) => {
-          const result = await window.nexusAPI.addPlanningComment(item.id, body)
+          const result = await window.ostlerAPI.addPlanningComment(item.id, body)
           if (!result.ok) {
             setError(result.error)
             return false

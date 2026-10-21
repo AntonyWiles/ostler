@@ -119,8 +119,8 @@ export function CostDialog({
     }
     setBusy(true)
     const result = cost
-      ? await window.nexusAPI.updateCost(projectId, cost.id, input)
-      : await window.nexusAPI.createCost(projectId, input)
+      ? await window.ostlerAPI.updateCost(projectId, cost.id, input)
+      : await window.ostlerAPI.createCost(projectId, input)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -212,7 +212,7 @@ export function MarkPaidDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.markCostPaid(projectId, cost.id, { date, amount: minor })
+    const result = await window.ostlerAPI.markCostPaid(projectId, cost.id, { date, amount: minor })
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -258,7 +258,7 @@ export function MarkPaidDialog({
 
 /** Puts a cost back as it was (Undo of an edit or Mark as paid). */
 export function revertCost(projectId: string, before: Cost) {
-  return window.nexusAPI.updateCost(projectId, before.id, {
+  return window.ostlerAPI.updateCost(projectId, before.id, {
     date: before.date,
     amount: before.amount,
     description: before.description,

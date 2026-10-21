@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_CONFIG,
   LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS,
-  type NexusConfig,
+  type OstlerConfig,
   type PlanningGoal,
   type PlanningWorkItem
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 
 const chat = vi.fn()
 const directories: string[] = []
@@ -63,7 +63,7 @@ const existingItem: PlanningWorkItem = {
   updatedAt: 0
 }
 
-function withProject(config: NexusConfig): NexusConfig {
+function withProject(config: OstlerConfig): OstlerConfig {
   config.projects = [
     {
       id: 'project-one',
@@ -82,7 +82,7 @@ function withProject(config: NexusConfig): NexusConfig {
   return config
 }
 
-function configured(): NexusConfig {
+function configured(): OstlerConfig {
   const config = withProject(structuredClone(DEFAULT_CONFIG))
   config.ai.provider = 'openai'
   config.ai.apiKey = 'encrypted-key-loaded-in-memory'
@@ -98,11 +98,11 @@ function response(value: string): AsyncGenerator<string> {
 }
 
 function createService(
-  config: () => NexusConfig = configured,
+  config: () => OstlerConfig = configured,
   profile: 'software' | 'general' = 'software',
   folder: string | null = null
 ): AIPlanningService {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-planning-'))
   directories.push(directory)
   return new AIPlanningService(
     directory,
@@ -196,7 +196,7 @@ describe('AIPlanningService', () => {
             priority: 'medium',
             acceptanceCriteria: ['The outcome is observable.'],
             rationale: 'A rationale.',
-            evidence: index === 4 ? [] : ['A Nexus database record.']
+            evidence: index === 4 ? [] : ['An Ostler database record.']
           }))
         })
       )
@@ -479,7 +479,7 @@ describe('AIPlanningService', () => {
   })
 
   it('reads the project folder: the file list, and the files a goal names', async () => {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-folder-'))
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-planning-folder-'))
     directories.push(folder)
     fs.mkdirSync(path.join(folder, 'marketing', 'roles'), { recursive: true })
     fs.writeFileSync(path.join(folder, 'README.md'), 'A shop for kites.')
@@ -696,7 +696,7 @@ describe('the Library a planning action reads', () => {
       overBudget: false,
       imagesDropped: 0
     }))
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-ai-planning-'))
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-planning-'))
     directories.push(directory)
     const service = new AIPlanningService(
       directory,

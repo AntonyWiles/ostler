@@ -1,7 +1,7 @@
 import { app, dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { timeReportHashPath } from '@shared/print-route'
 import { buildTimeReportCsv } from '../services/export-service'
@@ -14,7 +14,7 @@ import { handleIpc } from './handle-ipc'
  * Billable time (N6.4): the rate and default, the Time report with its CSV
  * and print, and billings. Every read and write goes through
  * `planningService.billing`, the service the automation API uses; the
- * project must be one Nexus knows.
+ * project must be one Ostler knows.
  */
 export function registerBillingHandlers({
   planningService,

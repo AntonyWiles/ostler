@@ -1,9 +1,9 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreatePlanningDecisionInput,
   CreatePlanningWorkItemInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import { isEntityId } from '@shared/deep-link'
 import {
@@ -98,8 +98,8 @@ export function addNoteActions(
 
 /**
  * Find actions and decisions (N4.1b). Finding sends one AI-readable Library
- * note through Nexus AI and creates nothing; adding creates the ticked tasks
- * and decisions. Not in the automation API: Nexus AI features are not there,
+ * note through Ostler AI and creates nothing; adding creates the ticked tasks
+ * and decisions. Not in the automation API: Ostler AI features are not there,
  * and an external agent reads notes through the Library routes and creates
  * tasks and decisions itself.
  */

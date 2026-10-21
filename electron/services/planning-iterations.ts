@@ -10,7 +10,7 @@ import type {
   PlanningIterationStatus,
   PlanningIterationSummary,
   UpdatePlanningIterationInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { compareIsoDates, isIsoDate } from '@shared/dates'
 import {
   MAX_ITERATION_GOAL_LENGTH,

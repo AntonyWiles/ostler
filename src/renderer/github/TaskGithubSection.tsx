@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { GithubLink, PlanningWorkItem } from '@shared/nexus-api'
+import type { GithubLink, PlanningWorkItem } from '@shared/ostler-api'
 import { githubLinkName } from '@shared/github/github-reference'
-import { useProjectGithubRepository } from '../context/NexusContext'
+import { useProjectGithubRepository } from '../context/OstlerContext'
 import { Badge, Button, Icon, IconButton, InlineAlert, TextField, useToast } from '../ui'
 import { Plus, RefreshCw, Trash2 } from '../ui/icons'
 import { absoluteTimeText, relativeTimeText } from '../ui/date-text'
@@ -40,7 +40,7 @@ export function TaskGithubSection({ item }: { item: PlanningWorkItem }) {
 
   const refresh = async () => {
     setRefreshing(true)
-    const result = await window.nexusAPI.refreshGithubLinks(item.projectId, item.id)
+    const result = await window.ostlerAPI.refreshGithubLinks(item.projectId, item.id)
     setRefreshing(false)
     if (!result.ok) return setError(result.error)
     setError(null)
@@ -66,7 +66,7 @@ export function TaskGithubSection({ item }: { item: PlanningWorkItem }) {
     event.preventDefault()
     if (!reference.trim()) return
     setAdding(true)
-    const result = await window.nexusAPI.addGithubLink(item.projectId, item.id, reference)
+    const result = await window.ostlerAPI.addGithubLink(item.projectId, item.id, reference)
     setAdding(false)
     if (!result.ok) return setError(result.error)
     setError(null)
@@ -83,14 +83,14 @@ export function TaskGithubSection({ item }: { item: PlanningWorkItem }) {
   }
 
   const remove = async (link: GithubLink) => {
-    const result = await window.nexusAPI.removeGithubLink(item.projectId, link.id)
+    const result = await window.ostlerAPI.removeGithubLink(item.projectId, link.id)
     if (!result.ok) {
       toast({ title: t('tasks:github.couldNotRemove'), body: result.error, tone: 'danger' })
       return
     }
     setLinks((current) => current.filter((entry) => entry.id !== link.id))
     toastUndo(t('tasks:github.removed', { name: githubLinkName(link, repository) }), async () => {
-      const restored = await window.nexusAPI.restoreGithubLink(item.projectId, result.value)
+      const restored = await window.ostlerAPI.restoreGithubLink(item.projectId, result.value)
       if (restored.ok) setLinks((current) => [...current, restored.value])
     })
   }
@@ -192,7 +192,7 @@ export function TaskGithubSection({ item }: { item: PlanningWorkItem }) {
                   title={link.url}
                   onClick={(event) => {
                     event.preventDefault()
-                    void window.nexusAPI.openExternalLink(link.url)
+                    void window.ostlerAPI.openExternalLink(link.url)
                   }}
                 >
                   <span className="task-github__number">{githubLinkName(link, repository)}</span>{' '}

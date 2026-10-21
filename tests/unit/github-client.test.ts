@@ -6,7 +6,7 @@ import { GithubClient, GithubError } from '../../electron/services/github/github
 import { GithubLinkService } from '../../electron/services/github/github-link-service'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { RECORDED, recordedGithub } from '../helpers/github'
 
@@ -42,7 +42,7 @@ describe('GithubClient against recorded responses (R4.4)', () => {
     })
     expect((await github.getIssue('acme', 'site', 21)).state).toBe('draft')
     expect((await github.getIssue('acme', 'site', 22)).state).toBe('closed')
-    // No token: none is sent. Always GitHub's JSON, versioned, with Nexus's name.
+    // No token: none is sent. Always GitHub's JSON, versioned, with Ostler's name.
     expect(requests[0].headers.Authorization).toBeUndefined()
     expect(requests[0].headers).toMatchObject({
       Accept: 'application/vnd.github+json',
@@ -208,7 +208,7 @@ describe('GithubLinkService (R4.4)', () => {
   }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-github-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-github-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => projectIds)
     changed = 0
   })

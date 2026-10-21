@@ -2,7 +2,7 @@ import { shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import type { ConfigStore } from '../config-store'
 import { isWatchedProject } from '../paths'
@@ -102,7 +102,7 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
     copyText(text)
   })
 
-  // Off screen the paste key pastes from Nexus's own clipboard; on screen
+  // Off screen the paste key pastes from Ostler's own clipboard; on screen
   // Chromium pastes from the Windows one, and this answers nothing.
   handleIpc(IPC_CHANNELS.READ_OFF_SCREEN_CLIPBOARD, () => {
     if (!offScreen) throw new Error('Only off screen')

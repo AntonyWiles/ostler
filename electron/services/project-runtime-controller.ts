@@ -1,4 +1,4 @@
-import type { GitCommit, NexusConfig, WatchedProject } from '@shared/nexus-api'
+import type { GitCommit, OstlerConfig, WatchedProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 
 interface FileWatcherRuntime {
@@ -20,7 +20,7 @@ interface HarnessRuntime {
 }
 
 export interface ProjectRuntimeControllerDependencies {
-  getConfig(): NexusConfig
+  getConfig(): OstlerConfig
   fileWatcher: FileWatcherRuntime
   gitReader: GitReaderRuntime
   harnessService: HarnessRuntime
@@ -55,7 +55,7 @@ export class ProjectRuntimeController {
   }
 
   /** Applies changed monitoring settings immediately without requiring an app restart. */
-  reconfigure(previous: NexusConfig, current: NexusConfig): void {
+  reconfigure(previous: OstlerConfig, current: OstlerConfig): void {
     const projects = current.projects
 
     if (JSON.stringify(previous.watcher) !== JSON.stringify(current.watcher)) {
@@ -83,7 +83,7 @@ export class ProjectRuntimeController {
     }
   }
 
-  private startWatcher(project: WatchedProject, config: NexusConfig): void {
+  private startWatcher(project: WatchedProject, config: OstlerConfig): void {
     this.dependencies.fileWatcher.startWatching(
       project,
       config.watcher.ignorePatterns,
@@ -91,7 +91,7 @@ export class ProjectRuntimeController {
     )
   }
 
-  private startGit(project: WatchedProject, config: NexusConfig): void {
+  private startGit(project: WatchedProject, config: OstlerConfig): void {
     if (!config.git.enabled) return
     void this.dependencies.gitReader
       .startMonitoring(project, config.git.pollIntervalMs, (_projectId, commits) =>

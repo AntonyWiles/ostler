@@ -5,7 +5,7 @@ import type {
   Person,
   TimeEntry,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { formatIsoDate, isIsoDate, shiftIsoDate } from '@shared/dates'
 import { formatList, formatNumber } from '@shared/format'
 import { dayRange } from '@shared/time/timesheet'
@@ -22,7 +22,7 @@ import {
 } from '@shared/planning/workload'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { t } from '@shared/i18n'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useDaysOff } from '../../context/DaysOffContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
@@ -82,7 +82,7 @@ export function WorkloadView() {
   const navigate = useNavigate()
   const people = usePeople()
   const { daysOff } = useDaysOff()
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
   const today = useToday()
@@ -103,7 +103,7 @@ export function WorkloadView() {
   const projectIds = projectId ? [projectId] : null
   const askedKey = JSON.stringify({ projectIds, through: last })
   const work = useHomeFeed<AssignedTask[]>(
-    () => window.nexusAPI.getWorkloadTasks(JSON.parse(askedKey)),
+    () => window.ostlerAPI.getWorkloadTasks(JSON.parse(askedKey)),
     [askedKey]
   )
   const tasks = work.value
@@ -126,11 +126,11 @@ export function WorkloadView() {
     }
     let live = true
     const load = () =>
-      void window.nexusAPI.listTimeEntries(JSON.parse(pastKey)).then((result) => {
+      void window.ostlerAPI.listTimeEntries(JSON.parse(pastKey)).then((result) => {
         if (live && result.ok) setLogged(result.value)
       })
     load()
-    const stop = window.nexusAPI.onTimeChange(load)
+    const stop = window.ostlerAPI.onTimeChange(load)
     return () => {
       live = false
       stop()
@@ -265,7 +265,7 @@ export function WorkloadView() {
     work.setValue((current) =>
       (current ?? []).map((row) => (row.id === task.id ? { ...row, ...patch } : row))
     )
-    const result = await window.nexusAPI.updatePlanningWorkItem(task.id, patch)
+    const result = await window.ostlerAPI.updatePlanningWorkItem(task.id, patch)
     if (!result.ok)
       toast({
         title: t('views:workload.couldntChange', { title: task.title }),

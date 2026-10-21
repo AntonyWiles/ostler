@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
-import type { GoalCountsTowards, PersonalGoalView, PlanningGoal } from '@shared/nexus-api'
+import type { GoalCountsTowards, PersonalGoalView, PlanningGoal } from '@shared/ostler-api'
 import { linkMismatch } from '@shared/goal-measures'
 import { t } from '@shared/i18n'
 import { goalsPath } from '../../../navigation/paths'
@@ -55,7 +55,7 @@ export function CountsTowardsDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    void window.nexusAPI.listPersonalGoals().then((result) => {
+    void window.ostlerAPI.listPersonalGoals().then((result) => {
       if (result.ok) setGoals(result.value)
       else setError(result.error)
     })

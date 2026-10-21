@@ -5,7 +5,7 @@ import './AiByline.css'
 import { t } from '@shared/i18n'
 
 /**
- * "Suggested by Nexus AI · model · 3 minutes ago": the one line every AI
+ * "Suggested by Ostler AI · model · 3 minutes ago": the one line every AI
  * dialog shows, so a human always knows what wrote the draft and when.
  */
 export function AiByline({
@@ -16,7 +16,7 @@ export function AiByline({
   model?: string
   /** When it was generated: a timestamp or an ISO string. */
   at?: number | string
-  /** What Nexus AI did: "Suggested by Nexus AI" or "Reviewed by Nexus AI". */
+  /** What Ostler AI did: "Suggested by Ostler AI" or "Reviewed by Ostler AI". */
   verb?: 'suggested' | 'reviewed'
 }) {
   const date = at === undefined ? null : new Date(at)

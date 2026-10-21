@@ -1,9 +1,9 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreatePlanningWorkItemInput,
   PlanningWorkItem,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import { isEntityId } from '@shared/deep-link'
 import {
@@ -32,9 +32,9 @@ export interface TasksFromTextHandlerDependencies {
 
 /**
  * Tasks from text or a photo (N4.1a). Finding sends only the person's text
- * and photo through Nexus AI and creates nothing; adding creates the ticked
+ * and photo through Ostler AI and creates nothing; adding creates the ticked
  * tasks through the normal create path as `ai-approved`, in one transaction.
- * Not in the automation API: Nexus AI features are not there, and an external
+ * Not in the automation API: Ostler AI features are not there, and an external
  * agent creates tasks itself with `POST /work-items`.
  */
 export function registerTasksFromTextHandlers({

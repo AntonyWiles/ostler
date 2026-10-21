@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import {
   FILTER_WORDS_MAX_TEXT,
@@ -64,9 +64,9 @@ export function filterVocabulary(
 }
 
 /**
- * Describe it (N8.1): a filter from the person's words, through Nexus AI.
+ * Describe it (N8.1): a filter from the person's words, through Ostler AI.
  * Creates and stores nothing; the renderer puts the filter in the bar. Not in
- * the automation API: Nexus AI features are not there, and an external agent
+ * the automation API: Ostler AI features are not there, and an external agent
  * builds filters itself from the field list in `HELP_ROUTES`.
  */
 export function registerFilterFromWordsHandlers({

@@ -4,7 +4,11 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { PlanningWorkItem, TriageMoveResult, WatchedProject } from '../../src/shared/nexus-api'
+import type {
+  PlanningWorkItem,
+  TriageMoveResult,
+  WatchedProject
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -34,7 +38,7 @@ describe('automation-http-server.ts triage (N4.3a)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-triage-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-triage-'))
     projects = [watched('home', 'token-home', true), watched('garden', 'token-garden', false)]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))

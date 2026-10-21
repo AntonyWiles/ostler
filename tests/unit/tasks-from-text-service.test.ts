@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 
 const chat = vi.fn()
 const directories: string[] = []
@@ -14,7 +14,7 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
 
 import { AIPlanningService } from '../../electron/services/ai-planning-service'
 
-function configured(vision: 'auto' | 'on' | 'off' = 'auto'): NexusConfig {
+function configured(vision: 'auto' | 'on' | 'off' = 'auto'): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [
     {
@@ -45,7 +45,7 @@ function answer(value: unknown): AsyncGenerator<string> {
 }
 
 function createService(vision: 'auto' | 'on' | 'off' = 'auto'): AIPlanningService {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-tasks-from-text-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-tasks-from-text-'))
   directories.push(directory)
   return new AIPlanningService(directory, () => configured(vision))
 }
@@ -127,8 +127,8 @@ describe('AIPlanningService.findTasksFromText', () => {
     expect(chat).toHaveBeenCalledTimes(1)
   })
 
-  it('refuses when Nexus AI is not set up, before anything is sent', async () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-tasks-from-text-'))
+  it('refuses when Ostler AI is not set up, before anything is sent', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-tasks-from-text-'))
     directories.push(directory)
     const service = new AIPlanningService(directory, () => structuredClone(DEFAULT_CONFIG))
     await expect(

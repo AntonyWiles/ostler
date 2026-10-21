@@ -1,4 +1,4 @@
-import type { PlanningPriority } from '@shared/nexus-api'
+import type { PlanningPriority } from '@shared/ostler-api'
 import { taskPriorityLabel } from '@shared/task-labels'
 import { ArrowDown, ArrowUp, Icon, Minus, TriangleAlert, type LucideIcon } from './icons'
 import { cx } from './cx'

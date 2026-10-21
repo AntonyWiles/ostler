@@ -18,7 +18,7 @@ import {
   type TimelineSlidesInput
 } from '@shared/export/timeline-pptx'
 import { buildTimelineRows } from '@shared/planning/timeline-rows'
-import type { PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
 import { makeWorkItem } from '../renderer/fixtures/planning-records'
 import { xmlProblem } from '../helpers/well-formed-xml'
 

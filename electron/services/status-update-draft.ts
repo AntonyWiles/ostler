@@ -1,6 +1,6 @@
-import type { WatchedProject } from '@shared/nexus-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { toIsoDate } from '@shared/dates'
-import type { StatusUpdatePromptInput } from '@shared/nexus-ai-prompts'
+import type { StatusUpdatePromptInput } from '@shared/ostler-ai-prompts'
 import { STATUS_DRAFT_MAX_ENTRIES, STATUS_DRAFT_WINDOW_MS } from '@shared/status-updates'
 import type { PlanningService } from './planning-service'
 

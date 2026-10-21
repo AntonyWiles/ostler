@@ -7,7 +7,7 @@ import type {
   SavedView,
   SavedViewConfig,
   SavedViewType
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   EMPTY_TASK_FILTER,
   effectiveFilter,
@@ -164,15 +164,15 @@ export function useTaskView<O extends object>(
     void (async () => {
       try {
         const [defaultView, all] = await Promise.all([
-          window.nexusAPI.getDefaultSavedView(projectId, viewType).then(unwrapResult),
-          window.nexusAPI.listSavedViews(projectId).then(unwrapResult)
+          window.ostlerAPI.getDefaultSavedView(projectId, viewType).then(unwrapResult),
+          window.ostlerAPI.listSavedViews(projectId).then(unwrapResult)
         ])
         let defaultConfig = defaultView?.config ?? null
         if (!defaultConfig) {
           const legacy = takeLegacy(specRef.current.legacyKey, projectId)
           if (legacy !== undefined) {
             const options = specRef.current.normalize(legacy) as Record<string, unknown>
-            const saved = await window.nexusAPI
+            const saved = await window.ostlerAPI
               .setDefaultSavedView(projectId, viewType, {
                 filter: EMPTY_TASK_FILTER,
                 query: '',
@@ -257,7 +257,7 @@ export function useTaskView<O extends object>(
     const text = JSON.stringify(config)
     if (text === lastWritten.current) return
     lastWritten.current = text
-    void window.nexusAPI
+    void window.ostlerAPI
       .setDefaultSavedView(projectId, viewType, config)
       .then(unwrapResult)
       .catch((error) => console.error('Could not keep the view settings:', error))
@@ -327,7 +327,7 @@ export function useTaskView<O extends object>(
     },
     saveAs: async (name) => {
       const view = unwrapResult(
-        await window.nexusAPI.createSavedView(projectId, {
+        await window.ostlerAPI.createSavedView(projectId, {
           name,
           viewType,
           config: toConfig(working, true)
@@ -340,15 +340,15 @@ export function useTaskView<O extends object>(
       if (!activeView) return
       replaceView(
         unwrapResult(
-          await window.nexusAPI.updateSavedView(activeView.id, { config: toConfig(working, true) })
+          await window.ostlerAPI.updateSavedView(activeView.id, { config: toConfig(working, true) })
         )
       )
     },
     rename: async (viewId, name) => {
-      replaceView(unwrapResult(await window.nexusAPI.updateSavedView(viewId, { name })))
+      replaceView(unwrapResult(await window.ostlerAPI.updateSavedView(viewId, { name })))
     },
     remove: async (viewId) => {
-      const deleted = unwrapResult(await window.nexusAPI.deleteSavedView(viewId))
+      const deleted = unwrapResult(await window.ostlerAPI.deleteSavedView(viewId))
       setState((previous) => ({
         ...previous,
         views: previous.views.filter((view) => view.id !== viewId),
@@ -359,7 +359,7 @@ export function useTaskView<O extends object>(
             : previous.working
       }))
       toastUndo(t('tasks:useTaskFilters.deletedView', { deletedName: deleted.name }), async () => {
-        replaceView(unwrapResult(await window.nexusAPI.restoreSavedView(deleted)))
+        replaceView(unwrapResult(await window.ostlerAPI.restoreSavedView(deleted)))
       })
     },
     setAsDefault: async () => {
@@ -368,7 +368,7 @@ export function useTaskView<O extends object>(
       const config = toConfig(working, false)
       lastWritten.current = JSON.stringify(config)
       const saved = unwrapResult(
-        await window.nexusAPI.setDefaultSavedView(projectId, viewType, config)
+        await window.ostlerAPI.setDefaultSavedView(projectId, viewType, config)
       )
       setState((previous) => ({ ...previous, defaultConfig: saved.config }))
     }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, InlineAlert } from '../../../ui'
 import { ChevronDown, ChevronRight, Icon, RotateCcw } from '../../../ui/icons'
@@ -32,7 +32,7 @@ export function TurnedDown({ ws }: { ws: TurnedDownWorkspace }) {
   const { projectId } = ws
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningWorkItems(projectId, 'archived')
+    const result = await window.ostlerAPI.getPlanningWorkItems(projectId, 'archived')
     if (result.ok) {
       setError(null)
       setItems(result.value.filter(isTurnedDownIdea))

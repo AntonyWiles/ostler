@@ -1,7 +1,7 @@
 /* Library tab: rail · centre · detail, plus the editor and the drop overlay.
    Tokens only. */
 
-.nexus-library {
+.ostler-library {
   position: relative;
   display: grid;
   grid-template-columns: 12.5rem minmax(0, 1fr) 22.5rem;
@@ -10,14 +10,14 @@
   min-height: 0;
 }
 
-.nexus-library-muted {
+.ostler-library-muted {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
 }
 
 /* ─── Rail ──────────────────────────────────────────────────────────────── */
 
-.nexus-library-rail {
+.ostler-library-rail {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
@@ -25,13 +25,13 @@
   overflow-y: auto;
 }
 
-.nexus-library-rail-group {
+.ostler-library-rail-group {
   display: flex;
   flex-direction: column;
   gap: var(--space-050);
 }
 
-.nexus-library-rail-item {
+.ostler-library-rail-item {
   display: flex;
   justify-content: space-between;
   gap: var(--space-200);
@@ -45,35 +45,35 @@
   cursor: pointer;
 }
 
-.nexus-library-rail-item span:first-child {
+.ostler-library-rail-item span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nexus-library-rail-item:hover {
+.ostler-library-rail-item:hover {
   color: var(--color-text);
   background: var(--color-surface-hover);
 }
 
-.nexus-library-rail-item.active {
+.ostler-library-rail-item.active {
   color: var(--color-text);
   background: var(--color-surface-active);
 }
 
-.nexus-library-rail-count {
+.ostler-library-rail-count {
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.nexus-library-context {
+.ostler-library-context {
   padding: var(--space-300);
   background: var(--color-surface-sunken);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
-.nexus-library-meter-label {
+.ostler-library-meter-label {
   display: flex;
   justify-content: space-between;
   color: var(--color-text-secondary);
@@ -81,18 +81,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nexus-library-meter-label.over,
-.nexus-library-meter-note {
+.ostler-library-meter-label.over,
+.ostler-library-meter-note {
   color: var(--color-warning);
 }
 
-.nexus-library-meter-note {
+.ostler-library-meter-note {
   font-size: var(--text-caption);
 }
 
 /* ─── Centre ────────────────────────────────────────────────────────────── */
 
-.nexus-library-centre {
+.ostler-library-centre {
   display: flex;
   flex-direction: column;
   gap: var(--space-200);
@@ -100,18 +100,18 @@
   min-height: 0;
 }
 
-.nexus-library-toolbar {
+.ostler-library-toolbar {
   display: flex;
   align-items: center;
   gap: var(--space-200);
 }
 
-.nexus-library-search {
+.ostler-library-search {
   flex: 1;
   min-width: 0;
 }
 
-.nexus-library-selection {
+.ostler-library-selection {
   display: flex;
   align-items: center;
   gap: var(--space-200);
@@ -121,12 +121,12 @@
   border-radius: var(--radius-md);
 }
 
-.nexus-library-selection {
+.ostler-library-selection {
   background: var(--color-accent-subtle);
   border-color: var(--color-accent);
 }
 
-.nexus-library-selection-names {
+.ostler-library-selection-names {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -135,7 +135,7 @@
   white-space: nowrap;
 }
 
-.nexus-library-scroll {
+.ostler-library-scroll {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
@@ -145,7 +145,7 @@
   padding-right: var(--space-100);
 }
 
-.nexus-library-banner {
+.ostler-library-banner {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
@@ -158,23 +158,23 @@
   cursor: pointer;
 }
 
-.nexus-library-banner-title {
+.ostler-library-banner-title {
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
 }
 
-.nexus-library-banner-summary {
+.ostler-library-banner-summary {
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
 }
 
-.nexus-library-grid {
+.ostler-library-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   gap: var(--space-300);
 }
 
-.nexus-library-tile {
+.ostler-library-tile {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -185,7 +185,7 @@
   cursor: pointer;
 }
 
-.nexus-library-tile-image {
+.ostler-library-tile-image {
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
@@ -193,13 +193,13 @@
   background: var(--color-surface);
 }
 
-.nexus-library-tile-image img {
+.ostler-library-tile-image img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.nexus-library-tile-meta {
+.ostler-library-tile-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -207,31 +207,31 @@
   padding: var(--space-150) var(--space-200);
 }
 
-.nexus-library-tile-title {
+.ostler-library-tile-title {
   overflow: hidden;
   font-size: var(--text-body-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nexus-library-tick {
+.ostler-library-tick {
   margin: 0;
   opacity: 0.5;
   cursor: pointer;
 }
 
 /* Inert: the click lands on the tick itself, which toggles the item. */
-.nexus-library-tick__box {
+.ostler-library-tick__box {
   pointer-events: none;
 }
 
-.nexus-library-tile:hover .nexus-library-tick,
-.nexus-library-row:hover .nexus-library-tick,
-.selected .nexus-library-tick {
+.ostler-library-tile:hover .ostler-library-tick,
+.ostler-library-row:hover .ostler-library-tick,
+.selected .ostler-library-tick {
   opacity: 1;
 }
 
-.nexus-library-rows {
+.ostler-library-rows {
   display: flex;
   flex-direction: column;
   border: var(--border-width) solid var(--color-border);
@@ -239,7 +239,7 @@
   overflow: hidden;
 }
 
-.nexus-library-row {
+.ostler-library-row {
   display: grid;
   grid-template-columns: var(--icon-size) 5.5rem minmax(0, 1fr) auto auto 4rem;
   align-items: center;
@@ -250,55 +250,55 @@
   cursor: pointer;
 }
 
-.nexus-library-row:last-child {
+.ostler-library-row:last-child {
   border-bottom: 0;
 }
 
-.nexus-library-row:hover,
-.nexus-library-tile:hover {
+.ostler-library-row:hover,
+.ostler-library-tile:hover {
   background: var(--color-surface-hover);
 }
 
-.nexus-library-row.active,
-.nexus-library-tile.active,
-.nexus-library-banner.active {
+.ostler-library-row.active,
+.ostler-library-tile.active,
+.ostler-library-banner.active {
   background: var(--color-surface-active);
 }
 
-.nexus-library-row.selected,
-.nexus-library-tile.selected,
-.nexus-library-banner.selected {
+.ostler-library-row.selected,
+.ostler-library-tile.selected,
+.ostler-library-banner.selected {
   box-shadow: inset var(--space-100) 0 0 var(--color-accent);
 }
 
-.nexus-library-tile.selected {
+.ostler-library-tile.selected {
   border-color: var(--color-accent);
 }
 
-.nexus-library-row.focused,
-.nexus-library-tile.focused,
-.nexus-library-banner.focused {
+.ostler-library-row.focused,
+.ostler-library-tile.focused,
+.ostler-library-banner.focused {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.nexus-library-row.archived,
-.nexus-library-tile.archived {
+.ostler-library-row.archived,
+.ostler-library-tile.archived {
   opacity: 0.65;
 }
 
-.nexus-library-row-kind {
+.ostler-library-row-kind {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
 }
 
-.nexus-library-row-main {
+.ostler-library-row-main {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.nexus-library-row-title {
+.ostler-library-row-title {
   display: flex;
   align-items: center;
   gap: var(--space-150);
@@ -308,7 +308,7 @@
   white-space: nowrap;
 }
 
-.nexus-library-row-summary {
+.ostler-library-row-summary {
   overflow: hidden;
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
@@ -316,27 +316,27 @@
   white-space: nowrap;
 }
 
-.nexus-library-row-tags {
+.ostler-library-row-tags {
   display: flex;
   gap: var(--space-100);
   max-width: 10rem;
   overflow: hidden;
 }
 
-.nexus-library-row-updated {
+.ostler-library-row-updated {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   text-align: right;
 }
 
-.nexus-library-nomatch {
+.ostler-library-nomatch {
   padding: var(--space-400);
   text-align: center;
 }
 
 /* ─── Detail ────────────────────────────────────────────────────────────── */
 
-.nexus-library-detail {
+.ostler-library-detail {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
@@ -348,18 +348,18 @@
   border-radius: var(--radius-md);
 }
 
-.nexus-library-detail--empty {
+.ostler-library-detail--empty {
   align-items: center;
   justify-content: center;
 }
 
-.nexus-library-detail-title {
+.ostler-library-detail-title {
   margin: 0;
   font-size: var(--text-body-lg);
   overflow-wrap: anywhere;
 }
 
-.nexus-library-preview img {
+.ostler-library-preview img {
   display: block;
   max-width: 100%;
   max-height: 20rem;
@@ -367,13 +367,13 @@
   border-radius: var(--radius-control);
 }
 
-.nexus-library-link-url {
+.ostler-library-link-url {
   color: var(--color-link);
   font-size: var(--text-body-sm);
   overflow-wrap: anywhere;
 }
 
-.nexus-library-document-text {
+.ostler-library-document-text {
   max-height: 15rem;
   margin: 0;
   overflow: auto;
@@ -385,58 +385,58 @@
   border-radius: var(--radius-control);
 }
 
-.nexus-library-markdown {
+.ostler-library-markdown {
   font-size: var(--text-body-sm);
   line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 
-.nexus-library-preview .nexus-library-markdown {
+.ostler-library-preview .ostler-library-markdown {
   max-height: 15rem;
   overflow: auto;
 }
 
-.nexus-library-markdown h1,
-.nexus-library-markdown h2,
-.nexus-library-markdown h3 {
+.ostler-library-markdown h1,
+.ostler-library-markdown h2,
+.ostler-library-markdown h3 {
   margin: var(--space-300) 0 var(--space-150);
   font-size: var(--text-body);
 }
 
-.nexus-library-markdown ul,
-.nexus-library-markdown ol {
+.ostler-library-markdown ul,
+.ostler-library-markdown ol {
   padding-left: var(--space-500);
 }
 
-.nexus-library-markdown img {
+.ostler-library-markdown img {
   max-width: 100%;
 }
 
-.nexus-library-field {
+.ostler-library-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
 }
 
-.nexus-library-field-label {
+.ostler-library-field-label {
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
 }
 
-.nexus-library-links {
+.ostler-library-links {
   margin: 0;
   padding-left: var(--space-400);
   font-size: var(--text-body-sm);
 }
 
-.nexus-library-links li {
+.ostler-library-links li {
   display: flex;
   gap: var(--space-150);
   align-items: center;
 }
 
-.nexus-library-info {
+.ostler-library-info {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-100) var(--space-300);
@@ -444,18 +444,18 @@
   font-size: var(--text-caption);
 }
 
-.nexus-library-info dt {
+.ostler-library-info dt {
   color: var(--color-text-muted);
 }
 
-.nexus-library-info dd {
+.ostler-library-info dd {
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nexus-library-actions {
+.ostler-library-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -464,7 +464,7 @@
 
 /* ─── Editor ────────────────────────────────────────────────────────────── */
 
-.nexus-library-editor {
+.ostler-library-editor {
   grid-column: 2 / 4;
   display: flex;
   flex-direction: column;
@@ -476,22 +476,22 @@
   background: var(--color-surface);
 }
 
-.nexus-library-editor-header {
+.ostler-library-editor-header {
   display: flex;
   align-items: center;
   gap: var(--space-300);
 }
 
-.nexus-library-editor-header > .ui-field {
+.ostler-library-editor-header > .ui-field {
   flex: 1;
 }
 
-.nexus-library-editor-title {
+.ostler-library-editor-title {
   font-size: var(--text-body-lg);
   font-weight: var(--weight-semibold);
 }
 
-.nexus-library-editor-body {
+.ostler-library-editor-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 11rem;
   gap: var(--space-300);
@@ -499,17 +499,17 @@
   min-height: 0;
 }
 
-.nexus-library-editor-body:has(> :only-child) {
+.ostler-library-editor-body:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.nexus-library-editor-text:focus-visible {
+.ostler-library-editor-text:focus-visible {
   border-color: var(--color-focus);
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: 0;
 }
 
-.nexus-library-editor-text {
+.ostler-library-editor-text {
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -524,7 +524,7 @@
   line-height: var(--leading-body);
 }
 
-.nexus-library-editor-preview {
+.ostler-library-editor-preview {
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-300);
@@ -533,7 +533,7 @@
   border-radius: var(--radius-control);
 }
 
-.nexus-library-revisions {
+.ostler-library-revisions {
   display: flex;
   flex-direction: column;
   gap: var(--space-150);
@@ -541,7 +541,7 @@
   overflow-y: auto;
 }
 
-.nexus-library-revision {
+.ostler-library-revision {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -549,19 +549,19 @@
   font-size: var(--text-body-sm);
 }
 
-.nexus-library-editor-footer {
+.ostler-library-editor-footer {
   display: flex;
   align-items: center;
   gap: var(--space-200);
 }
 
-.nexus-library-editor-footer > span {
+.ostler-library-editor-footer > span {
   flex: 1;
 }
 
 /* ─── Overlays ──────────────────────────────────────────────────────────── */
 
-.nexus-library-drop {
+.ostler-library-drop {
   position: absolute;
   z-index: var(--z-sticky);
   inset: 0;
@@ -573,7 +573,7 @@
   pointer-events: none;
 }
 
-.nexus-library-drop__card {
+.ostler-library-drop__card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -588,17 +588,17 @@
   text-align: center;
 }
 
-.nexus-library-drop__card strong {
+.ostler-library-drop__card strong {
   color: var(--color-text);
   font-size: var(--text-body-lg);
   font-weight: var(--weight-semibold);
 }
 
-.nexus-library-drop__card .nexus-icon {
+.ostler-library-drop__card .ostler-icon {
   color: var(--color-link);
 }
 
-.nexus-library-link-button {
+.ostler-library-link-button {
   padding: 0;
   border: 0;
   background: none;
@@ -608,63 +608,63 @@
   cursor: pointer;
 }
 
-.nexus-library-link-button:hover {
+.ostler-library-link-button:hover {
   text-decoration: underline;
 }
 
 /* The banner is a button, so its tick sits beside it rather than inside. */
-.nexus-library-banner-wrap {
+.ostler-library-banner-wrap {
   position: relative;
   display: flex;
 }
 
-.nexus-library-banner-wrap .nexus-library-banner {
+.ostler-library-banner-wrap .ostler-library-banner {
   flex: 1;
   padding-left: calc(var(--space-400) + var(--space-600));
 }
 
-.nexus-library-banner-wrap .nexus-library-tick {
+.ostler-library-banner-wrap .ostler-library-tick {
   position: absolute;
   z-index: 1;
   top: var(--space-300);
   left: var(--space-300);
 }
 
-.nexus-library-banner-wrap:hover .nexus-library-tick,
-.nexus-library-banner-wrap:has(.selected) .nexus-library-tick {
+.ostler-library-banner-wrap:hover .ostler-library-tick,
+.ostler-library-banner-wrap:has(.selected) .ostler-library-tick {
   opacity: 1;
 }
 
 /* ─── Shared bits ───────────────────────────────────────────────────────── */
 
-.nexus-library-kicker {
+.ostler-library-kicker {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
 }
 
-.nexus-library-rail-group > .nexus-library-kicker {
+.ostler-library-rail-group > .ostler-library-kicker {
   margin-bottom: var(--space-100);
 }
 
-.nexus-library-sections .ui-tabs__list {
+.ostler-library-sections .ui-tabs__list {
   /* Eight sections outgrow the centre pane: scroll sideways without a bar.
      Arrow keys move the focus, and the focused tab scrolls into view. */
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.nexus-library-chips {
+.ostler-library-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-100);
 }
 
-.nexus-library-danger {
+.ostler-library-danger {
   color: var(--color-danger);
 }
 
-.nexus-library-tile.ui-card {
+.ostler-library-tile.ui-card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -672,19 +672,19 @@
   cursor: pointer;
 }
 
-.nexus-library-tile-image .nexus-library-muted {
+.ostler-library-tile-image .ostler-library-muted {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-100);
 }
 
-.nexus-library-tick {
+.ostler-library-tick {
   display: inline-flex;
 }
 
 /* Insert a live list (N4.4c). */
-.nexus-live-list-insert {
+.ostler-live-list-insert {
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
@@ -694,17 +694,17 @@
    under the rail and the list, at full width. Last in the file, so it wins
    over the columns set above. */
 @container project-detail (max-width: 900px) {
-  .nexus-library {
+  .ostler-library {
     grid-template-columns: 12.5rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .nexus-library-detail {
+  .ostler-library-detail {
     grid-column: 1 / -1;
     max-height: 45vh;
   }
 
-  .nexus-library-editor {
+  .ostler-library-editor {
     grid-column: 2 / -1;
   }
 }

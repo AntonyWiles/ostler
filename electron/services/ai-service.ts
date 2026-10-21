@@ -4,23 +4,23 @@ import type {
   AIMessage,
   AIMessageAttachment,
   AIConversation,
-  NexusConfig,
+  OstlerConfig,
   AIStreamChunk,
   AIConnectionDraft,
   AIConnectionTest,
   AIModelEffortSupport,
   AIModelInfo
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { AiProfile } from '@shared/ai-profile'
 import { splitErrorDetails } from '@shared/error-details'
 import {
   appendSessionTranscriptEvidence,
   buildProjectChatAddendum,
-  NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT,
+  OSTLER_AI_CHAT_FALLBACK_SYSTEM_PROMPT,
   visionEnabled,
   type ProjectChatPlanningSnapshot
-} from '@shared/nexus-api'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import { chatWithImageFallback, type AIChatMessage } from './ai-provider'
 import {
   aiModelEffortSupport,
@@ -52,7 +52,7 @@ import {
   type ProjectFolderRef
 } from './project-files'
 
-/** How many times one reply may ask for more files (`nexus-read`). */
+/** How many times one reply may ask for more files (`ostler-read`). */
 const MAX_READ_ROUNDS = 2
 
 /**
@@ -65,7 +65,7 @@ export class AIService {
   private contextBuilder: AIContextBuilder
 
   constructor(
-    private getConfig: () => NexusConfig,
+    private getConfig: () => OstlerConfig,
     private database: EventDatabase,
     private mainWindow: BrowserWindow | null,
     private getPlanningSnapshot?: (projectId: string) => ProjectChatPlanningSnapshot,
@@ -99,8 +99,8 @@ export class AIService {
       if (!conv) throw new Error('Conversation not found')
 
       const config = this.getConfig()
-      // The gate, before anything is read: refused while Nexus AI is not set up,
-      // or for a project Nexus does not have. There is no per-project switch.
+      // The gate, before anything is read: refused while Ostler AI is not set up,
+      // or for a project Ostler does not have. There is no per-project switch.
       const { provider, model } = requireAi(config, projectScope)
 
       // Only the project notes chat reads the library, and an attachment is
@@ -126,7 +126,7 @@ export class AIService {
       this.database.updateConversationMessages(conversationId, conv.messages)
       conversation = conv
 
-      // A cross-project chat describes only the projects Nexus AI may read.
+      // A cross-project chat describes only the projects Ostler AI may read.
       const filteredProjects = aiReadableProjects(config).filter(
         (project) => !projectScope || project.id === projectScope
       )
@@ -171,12 +171,12 @@ export class AIService {
       let systemPrompt = appendSessionTranscriptEvidence(
         this.contextBuilder.buildSystemPrompt(
           context,
-          config.ai.systemPrompt || NEXUS_AI_CHAT_FALLBACK_SYSTEM_PROMPT
+          config.ai.systemPrompt || OSTLER_AI_CHAT_FALLBACK_SYSTEM_PROMPT
         ),
         transcriptEvidence
       )
 
-      // Only the project notes chat knows it is in Nexus and may propose
+      // Only the project notes chat knows it is in Ostler and may propose
       // planning records. It goes last so it outranks a user-edited base prompt.
       const notesProject =
         projectScope && conv.projectId === projectScope ? filteredProjects[0] : null
@@ -255,7 +255,7 @@ export class AIService {
       assistantMsgObj = assistantMessage
 
       // One reply, in up to three rounds: when the model asks for files in a
-      // `nexus-read` block, Nexus reads them and the same reply continues.
+      // `ostler-read` block, Ostler reads them and the same reply continues.
       for (let round = 0; ; round += 1) {
         const before = assistantMessage.content.length
         const stream = chatWithImageFallback(
@@ -300,7 +300,7 @@ export class AIService {
         assistantMessage.content += '\n\n'
       }
 
-      // The file requests were for Nexus, not the owner.
+      // The file requests were for Ostler, not the owner.
       assistantMessage.content = stripReadRequests(assistantMessage.content)
       conv.messages.push(assistantMessage)
       this.database.updateConversationMessages(conversationId, conv.messages)

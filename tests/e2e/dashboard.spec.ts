@@ -9,10 +9,10 @@ import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
 import {
   DEFAULT_CONFIG,
-  type NexusAPI,
-  type NexusConfig,
+  type OstlerAPI,
+  type OstlerConfig,
   type WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 import { copiedText } from './copied-text'
 
@@ -31,7 +31,7 @@ let aiProviderServer: http.Server | null = null
 async function launchApp(
   project?: WatchedProject,
   options?: {
-    ai?: Partial<NexusConfig['ai']>
+    ai?: Partial<OstlerConfig['ai']>
     environment?: Record<string, string>
     /** "Use AI agents" (D10); off, as on a new install, unless a test drives agents. */
     agents?: boolean
@@ -39,7 +39,7 @@ async function launchApp(
     fresh?: boolean
   }
 ) {
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-'))
   if (options?.fresh) {
     launchEnvironment = options.environment
     await startElectron()
@@ -100,7 +100,7 @@ async function startElectron() {
     env: {
       ...electronEnvironment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: dataDir,
+      OSTLER_USER_DATA: dataDir,
       ELECTRON_DISABLE_GPU: '1',
       ...launchEnvironment
     }
@@ -122,7 +122,7 @@ async function waitForCopies(projectId: string): Promise<void> {
     .poll(
       () =>
         window.evaluate(async (projectId) => {
-          const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
           const state = await api.getHarnessState(projectId)
           return state.ok && state.value.taskQueue.every((task) => task.copy?.state !== 'preparing')
         }, projectId),
@@ -148,7 +148,7 @@ function makeGitProject(prefix: string): string {
  * Starts a queued task with an external agent, as the person does: once its
  * copy is ready, start it and copy its prompt. Every session has its own
  * token, which reaches the agent only through that prompt, so it is read from
- * Nexus's own clipboard here (off screen it never writes the Windows one).
+ * Ostler's own clipboard here (off screen it never writes the Windows one).
  */
 async function startExternalSession(
   projectId: string,
@@ -156,7 +156,7 @@ async function startExternalSession(
 ): Promise<{ id: string; token: string }> {
   const id = await window.evaluate(
     async ({ projectId, taskId }) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       for (let tries = 0; ; tries++) {
         const state = await api.getHarnessState(projectId)
         if (!state.ok) throw new Error(state.error)
@@ -180,7 +180,7 @@ async function startExternalSession(
   return { id, token }
 }
 
-/** Closes Nexus and starts it again on the same data folder: a restart. */
+/** Closes Ostler and starts it again on the same data folder: a restart. */
 async function relaunchApp() {
   await app.close()
   await startElectron()
@@ -215,7 +215,7 @@ test('opens on Home and navigates to AI settings', async () => {
 test('welcomes a new install by keyboard and lands on the sample project Overview', async () => {
   await launchApp(undefined, { fresh: true })
   const started = Date.now()
-  await expect(window.getByRole('heading', { name: 'Welcome to Nexus' })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Welcome to Ostler' })).toBeVisible()
   const name = window.getByRole('textbox', { name: 'What should we call you?' })
   await expect(name).toBeFocused()
   await name.fill('Robin')
@@ -236,7 +236,7 @@ test('welcomes a new install by keyboard and lands on the sample project Overvie
   await expect(window.getByRole('button', { name: 'Open the project' })).toBeFocused()
   await window.keyboard.press('Enter')
 
-  await expect(window.getByRole('heading', { name: 'Welcome to Nexus', level: 1 })).toBeVisible()
+  await expect(window.getByRole('heading', { name: 'Welcome to Ostler', level: 1 })).toBeVisible()
   await expect(window.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
   // The whole path, from first window to a working project, is well under a minute.
   expect(Date.now() - started).toBeLessThan(60_000)
@@ -276,7 +276,7 @@ test("opens the user guide, the shortcut overlay and What's new from Help", asyn
 
   await window.getByRole('button', { name: 'Help' }).click()
   await window.getByRole('menuitem', { name: "What's new" }).click()
-  await expect(window.getByRole('dialog', { name: "What's new in Nexus" })).toBeVisible()
+  await expect(window.getByRole('dialog', { name: "What's new in Ostler" })).toBeVisible()
 })
 
 test('guides AI setup from a provider to a model, keeping the key write-only', async () => {
@@ -285,7 +285,7 @@ test('guides AI setup from a provider to a model, keeping the key write-only', a
   await window.getByRole('link', { name: 'AI', exact: true }).click()
   // AI is optional and starts unset; the guided setup opens from Set up AI.
   await window.getByRole('button', { name: 'Set up AI' }).click()
-  const dialog = window.getByRole('dialog', { name: 'Set up Nexus AI' })
+  const dialog = window.getByRole('dialog', { name: 'Set up Ostler AI' })
   await dialog.getByRole('radio', { name: 'OpenAI', exact: true }).check()
   await dialog.getByRole('button', { name: 'Next' }).click()
   const key = dialog.getByLabel('API key')
@@ -298,7 +298,7 @@ test('guides AI setup from a provider to a model, keeping the key write-only', a
   await expect(dialog.getByRole('button', { name: 'Next' })).toBeEnabled()
   // Nothing is saved before Done.
   const hasKey = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const result = await api.getConfig()
     return result.ok ? result.value.ai.hasApiKey : null
   })
@@ -325,7 +325,7 @@ test('turns agents on through the guided setup, which checks what they need', as
   await expect(dialog).toBeHidden()
   await expect(window.getByRole('heading', { name: 'Built-in agent' })).toBeVisible()
   const harness = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const result = await api.getConfig()
     return result.ok ? result.value.harness : null
   })
@@ -335,7 +335,7 @@ test('turns agents on through the guided setup, which checks what they need', as
 test('creates and moves persistent work in a project workspace', async () => {
   // One long end-to-end flow (create, board, drawer, queue, session, milestones).
   test.setTimeout(60_000)
-  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-planning-project-'))
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-planning-project-'))
   const project: WatchedProject = {
     id: 'e2e-planning-project',
     name: 'Planning project',
@@ -393,19 +393,19 @@ test('creates and moves persistent work in a project workspace', async () => {
   await dialog.getByRole('button', { name: 'Create' }).click()
 
   await window.getByRole('tab', { name: 'Board' }).click()
-  const backlog = window.locator('.nexus-planning-column--backlog')
+  const backlog = window.locator('.ostler-planning-column--backlog')
   await expect(backlog.getByText('Render planning cards')).toBeVisible()
   await backlog
-    .locator('.nexus-planning-card', { hasText: 'Render planning cards' })
-    .dragTo(window.locator('.nexus-planning-column--ready'))
+    .locator('.ostler-planning-card', { hasText: 'Render planning cards' })
+    .dragTo(window.locator('.ostler-planning-column--ready'))
   await expect(
-    window.locator('.nexus-planning-column--ready').getByText('Render planning cards')
+    window.locator('.ostler-planning-column--ready').getByText('Render planning cards')
   ).toBeVisible()
 
   await expect
     .poll(async () => {
       return window.evaluate(async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const result = await api.getPlanningWorkItems('e2e-planning-project')
         return result.ok ? result.value[0]?.status : null
       })
@@ -459,10 +459,10 @@ test('creates and moves persistent work in a project workspace', async () => {
     }
     const g = globalThis as unknown as BrowserDOM
     const source = g.document.querySelector(
-      '.nexus-planning-swimlane[aria-label="Swimlane: First usable board"] .nexus-planning-card'
+      '.ostler-planning-swimlane[aria-label="Swimlane: First usable board"] .ostler-planning-card'
     )
     const target = g.document.querySelector(
-      '.nexus-planning-swimlane[aria-label="Swimlane: No milestone"] .nexus-planning-column--ready'
+      '.ostler-planning-swimlane[aria-label="Swimlane: No milestone"] .ostler-planning-column--ready'
     )
     if (!source || !target) throw new Error('Drag source or target not found')
     const dt = new g.DataTransfer()
@@ -493,7 +493,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect
     .poll(async () => {
       return window.evaluate(async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const result = await api.getPlanningWorkItems('e2e-planning-project')
         const renderItem = result.ok
           ? result.value.find((i) => i.title === 'Render planning cards')
@@ -520,12 +520,12 @@ test('creates and moves persistent work in a project workspace', async () => {
     const g = globalThis as unknown as BrowserDOM
     const cards = Array.from(
       g.document.querySelectorAll(
-        '.nexus-planning-swimlane[aria-label="Swimlane: No milestone"] .nexus-planning-card'
+        '.ostler-planning-swimlane[aria-label="Swimlane: No milestone"] .ostler-planning-card'
       )
     )
     const source = cards.find((c) => c.textContent?.includes('Render planning cards'))
     const target = g.document.querySelector(
-      '.nexus-planning-swimlane[aria-label="Swimlane: First usable board"] .nexus-planning-column--ready'
+      '.ostler-planning-swimlane[aria-label="Swimlane: First usable board"] .ostler-planning-column--ready'
     )
     if (!source || !target) throw new Error('Drag source or target not found')
     const dt = new g.DataTransfer()
@@ -555,7 +555,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect
     .poll(async () => {
       return window.evaluate(async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const result = await api.getPlanningWorkItems('e2e-planning-project')
         const renderItem = result.ok
           ? result.value.find((i) => i.title === 'Render planning cards')
@@ -602,7 +602,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect
     .poll(async () => {
       return window.evaluate(async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const result = await api.getPlanningWorkItems('e2e-planning-project')
         if (!result.ok) return null
         const item = result.value.find((candidate) => candidate.title === 'Render planning cards')
@@ -657,7 +657,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await moreFor('Define planning contract').click()
   await window.getByRole('menuitem', { name: 'Done' }).click()
   await expect(
-    window.locator('.nexus-planning-column--done').getByText('Define planning contract')
+    window.locator('.ostler-planning-column--done').getByText('Define planning contract')
   ).toBeVisible()
   // The card re-renders as its dependency lands, which closes a menu opened on it meanwhile,
   // so open it again until the task is queued.
@@ -676,7 +676,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect
     .poll(async () => {
       return window.evaluate(async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
         const harnessResult = await api.getHarnessState('e2e-planning-project')
         if (!planningResult.ok || !harnessResult.ok) return null
@@ -701,7 +701,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     })
 
   const execution = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
     const configResult = await api.getConfig()
     if (!planningResult.ok || !configResult.ok) return null
@@ -748,7 +748,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   expect(connectResponse.ok).toBe(true)
   await expect(renderPill).toHaveAttribute('title', /Running/)
   await expect(
-    window.locator('.nexus-planning-column--active').getByText('Render planning cards')
+    window.locator('.ostler-planning-column--active').getByText('Render planning cards')
   ).toBeVisible()
 
   const completeResponse = await fetch(`${harnessBase}/session/${execution!.session.id}/update`, {
@@ -765,23 +765,23 @@ test('creates and moves persistent work in a project workspace', async () => {
   // Finished work waits for the person's review; with nothing changed, they close it.
   await expect(
     window
-      .locator('.nexus-planning-column', { hasText: 'In review' })
+      .locator('.ostler-planning-column', { hasText: 'In review' })
       .getByText('Render planning cards')
   ).toBeVisible()
   const closed = await window.evaluate(async (sessionId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const result = await api.applyHarnessTaskWork('e2e-planning-project', sessionId)
     return result.ok || result.error
   }, execution!.session.id)
   expect(closed).toBe(true)
   await expect(
-    window.locator('.nexus-planning-column--done').getByText('Render planning cards')
+    window.locator('.ostler-planning-column--done').getByText('Render planning cards')
   ).toBeVisible()
   // A finished run that needs no review shows no pill: the Done column says it.
   await expect(renderPill).toHaveCount(0)
 
   const storedPlanningStatus = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const result = await api.getPlanningWorkItems('e2e-planning-project')
     return result.ok
       ? result.value.find((candidate) => candidate.title === 'Render planning cards')?.status
@@ -797,7 +797,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect
     .poll(async () =>
       window.evaluate(async () => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const [goals, milestones] = await Promise.all([
           api.getPlanningGoals('e2e-planning-project'),
           api.getPlanningMilestones('e2e-planning-project')
@@ -818,7 +818,7 @@ test('creates and moves persistent work in a project workspace', async () => {
 
 test('shows agent connection details and lets a human queue a task', async () => {
   test.setTimeout(60_000)
-  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-project-'))
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-project-'))
   fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
   fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const value = 1\n')
   const project: WatchedProject = {
@@ -850,18 +850,20 @@ test('shows agent connection details and lets a human queue a task', async () =>
 
   await window.getByRole('tab', { name: 'Board' }).click()
   const taskList = window.getByLabel('Planning board')
-  const managedCard = taskList.locator('.nexus-planning-card', { hasText: 'E2E managed task' })
+  const managedCard = taskList.locator('.ostler-planning-card', { hasText: 'E2E managed task' })
   await expect(
-    window.locator('.nexus-planning-column--backlog').getByText('E2E managed task', { exact: true })
+    window
+      .locator('.ostler-planning-column--backlog')
+      .getByText('E2E managed task', { exact: true })
   ).toBeVisible()
 
   await window
-    .locator('.nexus-planning-column--backlog .nexus-planning-card', {
+    .locator('.ostler-planning-column--backlog .ostler-planning-card', {
       hasText: 'E2E managed task'
     })
-    .dragTo(window.locator('.nexus-planning-column--ready'))
+    .dragTo(window.locator('.ostler-planning-column--ready'))
   await expect(
-    window.locator('.nexus-planning-column--ready').getByText('E2E managed task', { exact: true })
+    window.locator('.ostler-planning-column--ready').getByText('E2E managed task', { exact: true })
   ).toBeVisible()
 
   // Queue for agent is in the card's More menu (P4.1).
@@ -914,10 +916,10 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
 
   const executionList = executionQueue.getByRole('list', { name: 'Agent run list' })
-  const managedExecution = executionList.locator('.nexus-execution-task', {
+  const managedExecution = executionList.locator('.ostler-execution-task', {
     hasText: 'E2E managed task'
   })
-  const releaseNotesExecution = executionList.locator('.nexus-execution-task', {
+  const releaseNotesExecution = executionList.locator('.ostler-execution-task', {
     hasText: 'Write release notes'
   })
   // A task can be reordered once its copy is no longer getting ready.
@@ -958,7 +960,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
   await expect(executionList.locator('h4')).toHaveCount(4)
 
   const durableQueueState = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const [harness, planning] = await Promise.all([
       api.getHarnessState('e2e-project'),
       api.getPlanningWorkItems('e2e-project')
@@ -1015,7 +1017,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
 })
 
 test('keeps the project views within the available width while resizing', async () => {
-  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-responsive-project-'))
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-responsive-project-'))
   fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
   fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const responsive = true\n')
   const project: WatchedProject = {
@@ -1040,15 +1042,15 @@ test('keeps the project views within the available width while resizing', async 
     // The views that came from the old project page (Overview, Code as Files, Library).
     for (const tabName of ['Overview', 'Files', 'Library']) {
       await window.getByRole('tab', { name: tabName }).click()
-      await expect(window.locator('.nexus-workspace')).toBeVisible()
-      const dimensions = await window.locator('.nexus-workspace').evaluate((element) => {
+      await expect(window.locator('.ostler-workspace')).toBeVisible()
+      const dimensions = await window.locator('.ostler-workspace').evaluate((element) => {
         const container = element as unknown as { clientWidth: number; scrollWidth: number }
         return { clientWidth: container.clientWidth, scrollWidth: container.scrollWidth }
       })
       expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth + 1)
       // Overview lays out its own columns; Files and Library share the project-detail grid.
       const gridColumnCount = await window
-        .locator(tabName === 'Overview' ? '.overview__columns' : '.nexus-project-detail-grid')
+        .locator(tabName === 'Overview' ? '.overview__columns' : '.ostler-project-detail-grid')
         .evaluate((element) => {
           const layoutElement = element as unknown as {
             ownerDocument: {
@@ -1066,7 +1068,7 @@ test('keeps the project views within the available width while resizing', async 
 })
 
 test('reviews, edits, rejects, cancels, and approves AI next-task proposals in Agents', async () => {
-  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-ai-next-project-'))
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-ai-next-project-'))
   let providerRequestBody = ''
   const providerSuggestions = Array.from({ length: 5 }, (_, index) => ({
     title: `Suggested task ${index + 1}`,
@@ -1126,11 +1128,11 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
       baseUrl: `http://127.0.0.1:${providerPort}/v1`,
       model: 'e2e-model'
     },
-    environment: { NEXUS_AI_API_KEY: 'e2e-provider-key' }
+    environment: { OSTLER_AI_API_KEY: 'e2e-provider-key' }
   })
 
   const seeded = await window.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     return api.createPlanningWorkItem(projectId, {
       title: 'Existing database task',
       description: 'This task must not be duplicated.',
@@ -1153,7 +1155,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
   await expect(review).toBeVisible()
   await expect(review.getByText(/0 milestones, 1 task, /)).toBeVisible()
   expect(providerRequestBody).toContain('Existing database task')
-  expect(providerRequestBody).toContain('Nexus database evidence')
+  expect(providerRequestBody).toContain('Ostler database evidence')
   await review.getByRole('checkbox', { name: 'Include Suggestion 2' }).uncheck()
   await expect(review.getByText('4 of 5 will be added')).toBeVisible()
   await review.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -1169,7 +1171,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
   await expect(review).not.toBeVisible()
 
   const persisted = await window.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const [planning, harness] = await Promise.all([
       api.getPlanningWorkItems(projectId),
       api.getHarnessState(projectId)
@@ -1194,7 +1196,7 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {
-  projectDir = makeGitProject('nexus-e2e-http-project-')
+  projectDir = makeGitProject('ostler-e2e-http-project-')
   const project: WatchedProject = {
     id: 'e2e-http-project',
     name: 'E2E HTTP project',
@@ -1217,7 +1219,7 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
   ).toBeVisible()
 
   const port = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const configResult = await api.getConfig()
     return configResult.ok ? configResult.value.harness.port : null
   })
@@ -1225,11 +1227,11 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
 
   // Every session starts on a queued task, with a token of its own.
   const taskId = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const task = await api.addHarnessTask(
       'e2e-http-project',
       'Live agent session',
-      'Working from outside Nexus'
+      'Working from outside Ostler'
     )
     return task.ok ? task.value.id : null
   })
@@ -1263,7 +1265,7 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
 })
 
 test('opens a working agent transcript straight from the planning board', async () => {
-  projectDir = makeGitProject('nexus-e2e-watch-project-')
+  projectDir = makeGitProject('ostler-e2e-watch-project-')
   const project: WatchedProject = {
     id: 'e2e-watch-project',
     name: 'Watch project',
@@ -1281,7 +1283,7 @@ test('opens a working agent transcript straight from the planning board', async 
   // Seed through the API: this test is about the route into the transcript,
   // not about re-proving the create/queue flow the planning test covers.
   const queued = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createPlanningWorkItem('e2e-watch-project', {
       title: 'Rework the export pipeline',
       description: 'Long-running agent work',
@@ -1310,7 +1312,7 @@ test('opens a working agent transcript straight from the planning board', async 
 
   // A claimed task leaves the queue, so before this the card in flight was the
   // one card on the board with no way into what the agent was doing.
-  const card = window.locator('.nexus-planning-card', { hasText: 'Rework the export pipeline' })
+  const card = window.locator('.ostler-planning-card', { hasText: 'Rework the export pipeline' })
   // The card says Running, and its menu opens the run (P4.1).
   await expect(card.locator('.task-card__pill')).toHaveText('Running')
   await card.getByRole('button', { name: 'More actions for Rework the export pipeline' }).click()
@@ -1322,7 +1324,7 @@ test('opens a working agent transcript straight from the planning board', async 
 })
 
 test('adds a selected project to the shared dashboard state', async () => {
-  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-selected-project-'))
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-selected-project-'))
   await launchApp()
 
   const browseMockInstalled = await app.evaluate(({ dialog }, selectedPath) => {
@@ -1402,7 +1404,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await expect(wizard.getByRole('radio', { name: 'Blank' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
-  await expect(wizard.getByRole('radio', { name: 'Just in Nexus' })).toBeChecked()
+  await expect(wizard.getByRole('radio', { name: 'Just in Ostler' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
   await wizard.getByLabel('Project name').fill('Wedding')
   await wizard.getByRole('button', { name: 'Create project' }).click()
@@ -1419,7 +1421,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   await expect(window.getByRole('tab', { name: /^Agents/ })).toHaveCount(0)
 
   const projectId = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const result = await api.getProjects()
     return result.ok ? { id: result.value[0]?.id, path: result.value[0]?.path } : null
   })
@@ -1431,7 +1433,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   await dialog.getByRole('button', { name: 'Create' }).click()
   await window.getByRole('tab', { name: 'Board' }).click()
   await expect(
-    window.locator('.nexus-planning-column--backlog').getByText('Book the venue')
+    window.locator('.ostler-planning-column--backlog').getByText('Book the venue')
   ).toBeVisible()
 
   await window.getByRole('link', { name: 'Settings' }).click()
@@ -1452,7 +1454,7 @@ test('creates a project from the Event planning template and finds its first mil
   await expect(wizard.getByText('3 milestones, 12 tasks')).toBeVisible()
   await expect(wizard.getByText('Shortlist venues')).toBeVisible()
   await wizard.getByRole('button', { name: 'Next' }).click()
-  await expect(wizard.getByRole('radio', { name: 'Just in Nexus' })).toBeChecked()
+  await expect(wizard.getByRole('radio', { name: 'Just in Ostler' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
   await expect(wizard.getByLabel('Project name')).toHaveValue('Event planning')
   await wizard.getByLabel('Project name').fill('Summer fair')
@@ -1475,7 +1477,7 @@ test('preserves the API key while changing another AI setting', async () => {
   // characters; the key itself stays in main.
   const readApiKey = () =>
     window.evaluate(async () => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const result = await api.getConfig()
       if (!result.ok) return null
       const ai = result.value.ai as Record<string, unknown>
@@ -1483,7 +1485,7 @@ test('preserves the API key while changing another AI setting', async () => {
     })
   const saved = { hasApiKey: true, apiKeyHint: '-key', apiKey: undefined }
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     await api.updateConfig({ ai: { apiKey: 'temporary-test-key', model: 'gpt-4o' } })
   })
   await expect.poll(readApiKey).toEqual(saved)
@@ -1512,7 +1514,7 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
   })
   // A task with a two-item checklist, written the way any surface writes one.
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createPlanningWorkItem('essentials-project', {
       title: 'Send the invitations',
       status: 'ready',
@@ -1521,11 +1523,11 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
     if (!created.ok) throw new Error(created.error)
   })
   const me = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const people = await api.getPeople()
     return people.ok ? people.value.find((person) => person.isMe) : undefined
   })
-  // Nexus made Me from the Windows user name at start-up.
+  // Ostler made Me from the Windows user name at start-up.
   expect(me?.name).toBeTruthy()
 
   await window.getByRole('link', { name: 'Essentials' }).first().click()
@@ -1557,7 +1559,7 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
 
   // And it survives a reload: the tick and the fields were saved.
   const saved = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('essentials-project')
     return items.ok ? items.value[0] : null
   })
@@ -1588,7 +1590,7 @@ test('comments on a task, changes its priority, and sees both in its activity', 
     estimateUnit: 'points'
   })
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createPlanningWorkItem('activity-project', {
       title: 'Book the venue',
       status: 'ready'
@@ -1643,7 +1645,7 @@ test('groups the List by status, changes a due date in place, and assigns two ta
     estimateUnit: 'points'
   })
   const ada = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     for (const [title, status] of [
       ['Book the venue', 'ready'],
       ['Send the invitations', 'ready'],
@@ -1693,7 +1695,7 @@ test('groups the List by status, changes a due date in place, and assigns two ta
   await expect(bar).toBeHidden()
 
   const saved = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('list-project')
     return items.ok
       ? Object.fromEntries(
@@ -1724,7 +1726,7 @@ test('drags a task to the next day on the Calendar and the drawer shows its new 
   })
   // The 10th and 11th of this month: both always on the month's grid.
   const { due, next } = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const now = new Date()
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const created = await api.createPlanningWorkItem('calendar-project', {
@@ -1770,7 +1772,7 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
     estimateUnit: 'points'
   })
   const { later } = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const now = new Date()
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const created = await api.createPlanningWorkItem('timeline-project', {
@@ -1813,7 +1815,7 @@ test('opens the Timeline across projects from the command palette and moves a mi
     estimateUnit: 'points'
   })
   const { milestoneId, later } = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const now = new Date()
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const created = await api.createPlanningMilestone('overview-project', {
@@ -1841,7 +1843,7 @@ test('opens the Timeline across projects from the command palette and moves a mi
   await expect
     .poll(async () =>
       window.evaluate(async (id) => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const milestones = await api.getPlanningMilestones('overview-project')
         return milestones.ok ? milestones.value.find((entry) => entry.id === id)?.targetDate : null
       }, milestoneId)
@@ -1864,7 +1866,7 @@ test('offers to move what waits on a task when its due date moves later on the T
     estimateUnit: 'points'
   })
   const { waitingId } = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const now = new Date()
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const first = await api.createPlanningWorkItem('waits-project', {
@@ -1901,7 +1903,7 @@ test('offers to move what waits on a task when its due date moves later on the T
   await dialog.getByRole('button', { name: 'Move 1 task' }).click()
   await expect(notifications().getByText('Moved 1 task that waits on it')).toBeVisible()
   const moved = await window.evaluate(async (id) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('waits-project')
     if (!items.ok) throw new Error(items.error)
     return items.value.find((item) => item.id === id)!
@@ -1926,10 +1928,10 @@ test('shows the critical path on the Timeline, with what can slip and the chain 
     estimateUnit: 'points'
   })
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const now = new Date()
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-    const create = async (input: Parameters<NexusAPI['createPlanningWorkItem']>[1]) => {
+    const create = async (input: Parameters<OstlerAPI['createPlanningWorkItem']>[1]) => {
       const result = await api.createPlanningWorkItem('critical-project', input)
       if (!result.ok) throw new Error(result.error)
       return result.value.id
@@ -1987,13 +1989,13 @@ test('draws a start-to-start link with a lag on the Timeline and shows it in the
     estimateUnit: 'points'
   })
   const ids = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const day = (offset: number) => {
       const date = new Date()
       date.setDate(date.getDate() + offset)
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
     }
-    const create = async (input: Parameters<NexusAPI['createPlanningWorkItem']>[1]) => {
+    const create = async (input: Parameters<OstlerAPI['createPlanningWorkItem']>[1]) => {
       const result = await api.createPlanningWorkItem('link-draw-project', input)
       if (!result.ok) throw new Error(result.error)
       return result.value.id
@@ -2076,7 +2078,7 @@ test('quick adds "Pay invoice tomorrow #admin !high" and finds it on Home under 
   await expect(upcoming.getByRole('link', { name: 'Pay invoice' })).toBeVisible()
 
   const task = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('quick-add-project')
     return items.ok ? items.value[0] : null
   })
@@ -2102,7 +2104,7 @@ test('plans the day from Home, then ticks a task done in My day (N1.4)', async (
     estimateUnit: 'hours'
   })
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const now = new Date()
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     await api.createPlanningWorkItem('my-day-project', {
@@ -2130,7 +2132,7 @@ test('plans the day from Home, then ticks a task done in My day (N1.4)', async (
   await myDay.getByRole('checkbox', { name: 'Mark Book the van done' }).check()
   await expect(myDay.getByRole('checkbox', { name: 'Mark Book the van not done' })).toBeChecked()
   const status = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('my-day-project')
     return items.ok ? items.value.find((item) => item.title === 'Book the van')?.status : null
   })
@@ -2154,7 +2156,7 @@ test('closing the window saves typing still waiting for its pause (R1.5)', async
   test.setTimeout(60_000)
   await launchApp(viewsProject)
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createPlanningWorkItem('views-project', { title: 'Book the venue' })
     if (!created.ok) throw new Error(created.error)
   })
@@ -2171,7 +2173,7 @@ test('closing the window saves typing still waiting for its pause (R1.5)', async
 
   await startElectron()
   const saved = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('views-project')
     if (!items.ok) throw new Error(items.error)
     return items.value.find((item) => item.title === 'Book the venue')?.description
@@ -2183,7 +2185,7 @@ test('builds a filter, saves it as a view, and reopens it after a restart', asyn
   test.setTimeout(60_000)
   await launchApp(viewsProject)
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     for (const [title, priority] of [
       ['Pay the invoice', 'high'],
       ['Plan the party', 'low'],
@@ -2249,7 +2251,7 @@ test('builds a filter, saves it as a view, and reopens it after a restart', asyn
 test('finds a word in a comment, a decision and a Library note from the palette and the search page', async () => {
   await launchApp(viewsProject)
   await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const task = await api.createPlanningWorkItem('views-project', { title: 'Homepage' })
     if (!task.ok) throw new Error(task.error)
     const comment = await api.addPlanningComment(
@@ -2348,7 +2350,7 @@ test('imports a small CSV into a new project, then undoes the import from the In
   await expect(notifications().getByText('Moved 3 imported tasks to the recycle bin')).toBeVisible()
 
   const remaining = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const projects = await api.getProjects()
     if (!projects.ok) throw new Error(projects.error)
     const project = projects.value.find((entry) => entry.name === 'Summer party')!
@@ -2371,7 +2373,7 @@ test('exports the sample project as one file and imports it back under a free na
   // Recent activity tells the sample's tasks as one row that expands to them.
   const recent = window.locator('.recent-activity')
   await expect(
-    recent.getByText(/^Robin added 18 tasks from the “Welcome to Nexus” template$/)
+    recent.getByText(/^Robin added 18 tasks from the “Welcome to Ostler” template$/)
   ).toBeVisible()
   await recent.getByRole('button', { name: 'Show the 18 tasks' }).click()
   await expect(
@@ -2381,7 +2383,7 @@ test('exports the sample project as one file and imports it back under a free na
   ).toBeVisible()
 
   // Export project writes one file where the person chose.
-  const exportPath = path.join(dataDir, '..', `${path.basename(dataDir)}-sample.nexus-project`)
+  const exportPath = path.join(dataDir, '..', `${path.basename(dataDir)}-sample.ostler-project`)
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = (async () => ({
       canceled: false,
@@ -2415,13 +2417,13 @@ test('exports the sample project as one file and imports it back under a free na
     await importer.getByRole('button', { name: 'Choose a file…' }).click()
     await importer.getByRole('button', { name: 'Next' }).click()
     const name = importer.getByLabel('Project name')
-    await expect(name).toHaveValue('Welcome to Nexus (2)')
-    await expect(importer.getByText(/already called “Welcome to Nexus”/)).toBeVisible()
+    await expect(name).toHaveValue('Welcome to Ostler (2)')
+    await expect(importer.getByText(/already called “Welcome to Ostler”/)).toBeVisible()
     await importer.getByRole('button', { name: 'Import project' }).click()
-    await expect(window.getByRole('heading', { name: 'Welcome to Nexus (2)' })).toBeVisible()
+    await expect(window.getByRole('heading', { name: 'Welcome to Ostler (2)' })).toBeVisible()
 
     const counts = await window.evaluate(async () => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const projects = await api.getProjects()
       if (!projects.ok) throw new Error(projects.error)
       const tasks = await Promise.all(
@@ -2478,7 +2480,7 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
     const ics = fs.readFileSync(calendarPath, 'utf8')
     expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true)
     expect(ics).toContain('BEGIN:VEVENT')
-    expect(ics).toMatch(/URL:nexus-dashboard:\/\/task\//)
+    expect(ics).toMatch(/URL:ostler:\/\/task\//)
 
     await saveTo(pagePath)
     await window.getByRole('button', { name: 'More project actions' }).click()
@@ -2491,7 +2493,7 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
     await share.getByRole('button', { name: 'Choose where…' }).click()
     await expect(share).toHaveCount(0)
     const html = fs.readFileSync(pagePath, 'utf8')
-    expect(html).toContain('<h1>Welcome to Nexus</h1>')
+    expect(html).toContain('<h1>Welcome to Ostler</h1>')
     expect(html).toContain('Put money in the trip pot')
     expect(html.toLowerCase()).not.toContain('<script')
   } finally {
@@ -2529,18 +2531,18 @@ test('prints my week to a PDF from Home', async () => {
   }
 })
 
-test("copies, cuts and pastes with Nexus's own clipboard off screen", async () => {
+test("copies, cuts and pastes with Ostler's own clipboard off screen", async () => {
   await launchApp(undefined, { fresh: true })
   const name = window.getByRole('textbox', { name: 'What should we call you?' })
-  // Paste first: it only reads, so the keys are proven to stay in Nexus
+  // Paste first: it only reads, so the keys are proven to stay in Ostler
   // before a copy could reach the Windows clipboard.
   const copied = await window.evaluate(() =>
-    (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI.copyText('Copied by Nexus')
+    (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI.copyText('Copied by Ostler')
   )
   expect(copied.ok).toBe(true)
   await name.fill('')
   await name.press('Control+V')
-  await expect(name).toHaveValue('Copied by Nexus')
+  await expect(name).toHaveValue('Copied by Ostler')
 
   await name.fill('Robin')
   await name.press('Control+A')
@@ -2572,7 +2574,7 @@ test('snips the screen to a task from the command palette and finds the picture 
   await expect(window.getByRole('heading', { level: 1 })).toContainText(
     /Good (morning|afternoon|evening)/
   )
-  // Off screen Nexus never reads the real screen: each display gets a picture
+  // Off screen Ostler never reads the real screen: each display gets a picture
   // it generates. A tripwire stands in for desktopCapturer, so a read would
   // capture nothing (and the snip would fail) and is counted below.
   await app.evaluate(({ desktopCapturer }) => {
@@ -2614,7 +2616,7 @@ test('snips the screen to a task from the command palette and finds the picture 
   await expect(dialog).toHaveCount(0)
 
   const stored = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('snip-project')
     const task = items.ok
       ? items.value.find((item) => item.title === 'The chart is upside down')

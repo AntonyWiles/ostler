@@ -1,13 +1,13 @@
-import { MAX_FIELD_TEXT_LENGTH, MAX_PROJECT_FIELDS } from './nexus-api/field-types'
-import type { PlanningFieldValue, PlanningFieldValues } from './nexus-api/field-types'
-import { MAX_ESTIMATE } from './nexus-api/people-types'
-import { isAIEffortLevel } from './nexus-api/ai-types'
+import { MAX_FIELD_TEXT_LENGTH, MAX_PROJECT_FIELDS } from './ostler-api/field-types'
+import type { PlanningFieldValue, PlanningFieldValues } from './ostler-api/field-types'
+import { MAX_ESTIMATE } from './ostler-api/people-types'
+import { isAIEffortLevel } from './ostler-api/ai-types'
 import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from './plan-first'
 import type {
   CreatePlanningWorkItemInput,
   PlanningPriority,
   PlanningWorkItem
-} from './nexus-api/planning-types'
+} from './ostler-api/planning-types'
 import {
   MAX_PLAYBOOK_INSTRUCTIONS,
   MAX_TASK_TEMPLATE_NAME_LENGTH,
@@ -17,7 +17,7 @@ import {
   type TaskTemplateChecklistDetail,
   type TaskTemplateOverrides,
   type TaskTemplateSubtask
-} from './nexus-api/task-template-types'
+} from './ostler-api/task-template-types'
 import { compareIsoDates } from './dates'
 import { isRelativeDate, relativePackageDate, resolvePackageDate } from './relative-dates'
 import { Refusal } from './refusal'

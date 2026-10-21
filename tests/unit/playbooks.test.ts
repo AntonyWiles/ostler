@@ -15,22 +15,22 @@ import { formatPlanningTaskDetails } from '../../electron/services/task-intake'
 import {
   LATEST_SCHEMA_VERSION,
   MIGRATIONS,
-  migrateNexusDatabase
+  migrateOstlerDatabase
 } from '../../electron/services/database/migrations'
 import { parseTaskTemplateAgent, parseTaskTemplateBody } from '../../src/shared/task-templates'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import type {
   HarnessTask,
   HarnessTaskPlaybook,
-  NexusConfig,
+  OstlerConfig,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import type { AgentRunChoice } from '../../src/shared/agent-model'
 import { createMigratedDatabase } from '../helpers/database'
 
 /** Playbooks (N9.6b, N64): task templates for agents, and Run playbook. */
 
-const config: NexusConfig = {
+const config: OstlerConfig = {
   ...DEFAULT_CONFIG,
   harness: { ...DEFAULT_CONFIG.harness, enabled: true },
   ai: { ...DEFAULT_CONFIG.ai, provider: 'anthropic', model: 'claude-sonnet-5-5', effort: '' }
@@ -45,14 +45,14 @@ const effortSupport = vi.fn<EffortSupportCheck>(async (draft) => ({
 describe('migration 55', () => {
   let tempDir: string
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-playbook-migration-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-playbook-migration-'))
   })
   afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
   it('marks every existing template an ordinary one, and takes only 0 or 1', async () => {
-    const dbPath = path.join(tempDir, 'nexus.db')
+    const dbPath = path.join(tempDir, 'ostler.db')
     const options = { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' }
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       dbPath,
       options,
       MIGRATIONS.filter((migration) => migration.version < 55)
@@ -65,7 +65,7 @@ describe('migration 55', () => {
       )
       .run()
     before.close()
-    const result = await migrateNexusDatabase(dbPath, options)
+    const result = await migrateOstlerDatabase(dbPath, options)
     expect(result.to).toBe(LATEST_SCHEMA_VERSION)
     const db = new Database(dbPath)
     expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA_VERSION)
@@ -192,7 +192,7 @@ describe('playbooks and Run playbook', () => {
   }
   const project = (extra: Partial<WatchedProject> = {}) =>
     ({ id: 'p1', name: 'Site', path: tempDir, enabled: true, ...extra }) as WatchedProject
-  const deps = (overrides: { config?: NexusConfig } = {}) => ({
+  const deps = (overrides: { config?: OstlerConfig } = {}) => ({
     config: overrides.config ?? config,
     planning,
     harness: harness as unknown as HarnessService,
@@ -214,7 +214,7 @@ describe('playbooks and Run playbook', () => {
     })
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-playbooks-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-playbooks-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
     tasks = []
   })

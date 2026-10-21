@@ -3,7 +3,7 @@ import { join } from 'path'
 import { inspect } from 'util'
 
 /**
- * Nexus's own log, `<dataDir>/logs/main.log`, for errors a user can send when
+ * Ostler's own log, `<dataDir>/logs/main.log`, for errors a user can send when
  * something breaks (Settings › About › Copy diagnostics reads its tail).
  * Writes are synchronous so the line about a crash is on disk before the
  * process goes. The file rotates at `maxBytes`, keeping `keepFiles` files in

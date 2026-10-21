@@ -11,7 +11,7 @@ import {
 } from './repository-outline'
 
 /**
- * How Nexus AI reads a project's folder: the one module that lists and reads
+ * How Ostler AI reads a project's folder: the one module that lists and reads
  * its files. Read-only throughout. Coding agents never come through here; they
  * see only their own copy of the project.
  *
@@ -245,7 +245,7 @@ export function overviewFiles(listing: string[]): string[] {
   return [...new Set([...readme, ...docs, ...topLevel])]
 }
 
-/** The paths a reply asks for in `nexus-read` blocks: one path per line, or a JSON list. */
+/** The paths a reply asks for in `ostler-read` blocks: one path per line, or a JSON list. */
 export function parseReadRequests(reply: string): string[] {
   const requests: string[] = []
   const pattern = new RegExp('```' + READ_FENCE_TAG + '\\s*\\n([\\s\\S]*?)```', 'g')
@@ -270,7 +270,7 @@ export function parseReadRequests(reply: string): string[] {
   return [...new Set(requests.map((entry) => entry.replace(/^[-*]\s+/, '')).filter(Boolean))]
 }
 
-/** Removes `nexus-read` blocks from a reply, so the person never sees the request itself. */
+/** Removes `ostler-read` blocks from a reply, so the person never sees the request itself. */
 export function stripReadRequests(reply: string): string {
   const pattern = new RegExp('```' + READ_FENCE_TAG + '\\s*\\n[\\s\\S]*?```\\s*', 'g')
   return reply.replace(pattern, '').trim()

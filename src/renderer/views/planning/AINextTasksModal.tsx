@@ -1,4 +1,4 @@
-import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/nexus-api'
+import { AINextTasksDraft, PlanningMilestone, PlanningPriority } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { NextTaskReviewItem } from '../project-detail/types'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
@@ -32,7 +32,7 @@ const PRIORITY_OPTIONS = TASK_PRIORITIES.map((priority) => ({
   }
 }))
 
-/** Review Nexus AI's next five tasks; approving creates tasks and never queues an agent. */
+/** Review Ostler AI's next five tasks; approving creates tasks and never queues an agent. */
 export function AINextTasksModal({
   nextTasksDraft,
   nextTaskReviews,
@@ -161,7 +161,7 @@ export function AINextTasksModal({
                 />
                 {source.evidence.length > 0 && (
                   <details className="dialog-disclosure">
-                    <summary>{t('ai:aINextTasksModal.whyNexusAiSuggested')}</summary>
+                    <summary>{t('ai:aINextTasksModal.whyOstlerAiSuggested')}</summary>
                     <ul className="dialog-list">
                       {source.evidence.map((item) => (
                         <li key={item}>{item}</li>

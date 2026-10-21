@@ -13,7 +13,7 @@ import { createMigratedDatabase } from '../helpers/database'
 const TODAY = '2026-10-17'
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -42,7 +42,7 @@ describe('task type fields and templates in the project file (N2.7b)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 17, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-type-fields-package-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-type-fields-package-'))
     const databasePath = await createMigratedDatabase(tempDir)
     store = new ConfigStore(path.join(tempDir, 'config.json'))
     planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -107,7 +107,7 @@ describe('task type fields and templates in the project file (N2.7b)', () => {
     expect(old.taskTypes![0]).not.toHaveProperty('fieldRefs')
     expect(
       validateProjectPackage({
-        format: 'nexus-project-package',
+        format: 'ostler-project-package',
         version: 1,
         ...BUGS,
         taskTypes: [{ ref: 'y1', name: 'Bug', fieldRefs: ['f9'] }]
@@ -115,7 +115,7 @@ describe('task type fields and templates in the project file (N2.7b)', () => {
     ).toBe(false)
     expect(
       validateProjectPackage({
-        format: 'nexus-project-package',
+        format: 'ostler-project-package',
         version: 1,
         ...BUGS,
         taskTypes: [{ ref: 'y1', name: 'Bug', templateName: 'Nothing' }]

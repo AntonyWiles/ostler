@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { BoardView } from '@renderer/views/planning/BoardView'
 import {
   VIRTUALIZE_ABOVE,
@@ -36,7 +36,7 @@ async function renderBoard(items: PlanningWorkItem[], overrides = {}) {
 }
 
 const readyCards = () =>
-  [...document.querySelectorAll('.nexus-planning-column--ready article.task-card')].map((card) =>
+  [...document.querySelectorAll('.ostler-planning-column--ready article.task-card')].map((card) =>
     card.getAttribute('aria-label')
   )
 
@@ -73,7 +73,7 @@ describe('Board column virtualisation (P9.1)', () => {
     expect(shown[0]).toBe('Ready 0')
     // The column still counts all of them.
     expect(
-      document.querySelector('.nexus-planning-column--ready .board-column__count')
+      document.querySelector('.ostler-planning-column--ready .board-column__count')
     ).toHaveTextContent(String(VIRTUALIZE_ABOVE + 50))
   })
 
@@ -86,7 +86,7 @@ describe('Board column virtualisation (P9.1)', () => {
         fireEvent.keyDown(window, { key: 'j' })
       })
     }
-    const cursor = document.querySelector('.nexus-planning-column--ready .is-cursor')
+    const cursor = document.querySelector('.ostler-planning-column--ready .is-cursor')
     expect(cursor).toHaveAttribute('aria-label', 'Ready 40')
   })
 
@@ -94,7 +94,7 @@ describe('Board column virtualisation (P9.1)', () => {
     const dropWorkItem = vi.fn()
     await renderBoard(readyItems(VIRTUALIZE_ABOVE + 50), { dropWorkItem })
     const dataTransfer = { getData: () => 'r149', setData: vi.fn(), dropEffect: '' }
-    fireEvent.drop(document.querySelector('.nexus-planning-column--active')!, { dataTransfer })
+    fireEvent.drop(document.querySelector('.ostler-planning-column--active')!, { dataTransfer })
     expect(dropWorkItem).toHaveBeenCalledWith('active', undefined, 'r149', expect.any(Array))
   })
 

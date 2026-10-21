@@ -1,4 +1,4 @@
-import type { AgentRunRecordOutcome } from '@shared/nexus-api'
+import type { AgentRunRecordOutcome } from '@shared/ostler-api'
 import type { AgentRunInput } from '../database/agent-run-repository'
 import type { StoredHarnessState, StoredSession } from './types'
 

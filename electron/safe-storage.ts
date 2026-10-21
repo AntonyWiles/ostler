@@ -1,4 +1,5 @@
 import { safeStorage } from 'electron'
+import { LEGACY_NAMES } from '@shared/legacy-names'
 
 /**
  * Checks if Electron's safeStorage is available.
@@ -12,12 +13,20 @@ export function isEncryptionAvailable(): boolean {
   }
 }
 
-const ENCRYPTED_PREFIX = 'nexus-secure:v1:'
+const ENCRYPTED_PREFIX = 'ostler-secure:v1:'
+/** Secrets sealed before the rename carry this prefix; read, never written. */
+const PREFIXES = [ENCRYPTED_PREFIX, LEGACY_NAMES.secretPrefix]
 const MAX_ENCRYPTION_LAYERS = 32
 
-/** Whether a stored value is already a Nexus encrypted credential (not plain text). */
+/** The encrypted part of a sealed secret, or null for plain text. */
+function sealedPayload(value: string): string | null {
+  const prefix = PREFIXES.find((candidate) => value.startsWith(candidate))
+  return prefix === undefined ? null : value.slice(prefix.length)
+}
+
+/** Whether a stored value is already an Ostler encrypted credential (not plain text). */
 export function isEncryptedSecret(value: string): boolean {
-  return value.startsWith(ENCRYPTED_PREFIX)
+  return sealedPayload(value) !== null
 }
 
 /** Encrypts a secret with safeStorage; secure storage must be available. */
@@ -54,16 +63,14 @@ export function decryptApiKey(encrypted: string): string {
   let current = encrypted
   try {
     for (let layer = 0; layer < MAX_ENCRYPTION_LAYERS; layer += 1) {
-      const encoded = current.startsWith(ENCRYPTED_PREFIX)
-        ? current.slice(ENCRYPTED_PREFIX.length)
-        : current
+      const encoded = sealedPayload(current) ?? current
       const buffer = Buffer.from(encoded, 'base64')
       current = safeStorage.decryptString(buffer)
 
-      if (!current.startsWith(ENCRYPTED_PREFIX)) return current
+      if (!isEncryptedSecret(current)) return current
     }
   } catch {
-    throw new Error('Stored API key is not a valid Nexus encrypted credential.')
+    throw new Error('Stored API key is not a valid Ostler encrypted credential.')
   }
 
   throw new Error('Stored API key has too many encryption layers.')

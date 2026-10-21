@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem, RendererProject, TimeEntry } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem, RendererProject, TimeEntry } from '@shared/ostler-api'
 import {
   buildTimeReport,
   type Billing,
@@ -20,7 +20,7 @@ import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { ProjectViewProps } from '@renderer/navigation/view-props'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'p1',
@@ -76,7 +76,7 @@ function fakeBilling(initial: TimeEntry[], rate: number | null = 6000) {
     newTimeBillable: true,
     currency: 'GBP'
   })
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     getBillingSettings: async () => ({ ok: true, value: settings() }),
     setBillingSettings: vi.fn(async (_projectId, input) => {
       if (input.hourlyRate !== undefined) rate = input.hourlyRate
@@ -148,7 +148,7 @@ describe('the Time report (N6.4)', () => {
       entry(),
       entry({ id: 'e2', durationSeconds: 1800, billable: false, note: 'Admin' })
     ])
-    installNexusApi(fake.api)
+    installOstlerApi(fake.api)
   })
 
   it('reports this month by default, then any range, with totals by task', async () => {
@@ -272,7 +272,7 @@ describe('the Time report (N6.4)', () => {
 describe('the Billable tick (N6.4)', () => {
   it("starts a new entry with the project's default and saves it", async () => {
     const createTimeEntry = vi.fn(async () => ({ ok: true as const, value: entry() }))
-    installNexusApi({
+    installOstlerApi({
       getBillingSettings: async () => ({
         ok: true,
         value: { projectId: 'p1', hourlyRate: null, newTimeBillable: true, currency: 'GBP' }
@@ -299,7 +299,7 @@ describe('the Billable tick (N6.4)', () => {
   })
 
   it('locks a billed entry in the editor', () => {
-    installNexusApi({})
+    installOstlerApi({})
     render(
       <TimeEntryEditor
         entry={entry({ billingId: 'b1' })}
@@ -323,7 +323,7 @@ describe('the Billable tick (N6.4)', () => {
       )
       return { ok: true as const, value: entries.find((candidate) => candidate.id === id)! }
     })
-    installNexusApi({
+    installOstlerApi({
       getTimer: async () => ({ ok: true, value: { running: null, interrupted: null } }),
       getTaskTimeEntries: async () => ({ ok: true, value: entries }),
       updateTimeEntry
@@ -350,7 +350,7 @@ describe('the Billable tick (N6.4)', () => {
 describe("Project settings' billing fields (N6.4)", () => {
   it('saves the hourly rate in minor units and the default', async () => {
     const fake = fakeBilling([], null)
-    installNexusApi(fake.api)
+    installOstlerApi(fake.api)
     render(
       <ToastProvider>
         <ProjectBillingFields projectId="p1" />

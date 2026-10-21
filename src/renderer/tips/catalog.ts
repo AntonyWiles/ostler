@@ -58,15 +58,15 @@ function nth(selector: string, n = 0): () => Element | null {
   return () => findTargets(selector)[n] ?? null
 }
 
-const CALENDAR_DAY = '.nexus-workspace-view--calendar .ui-calendar [role="gridcell"]'
-const CALENDAR_TASK = '.nexus-workspace-view--calendar .ui-calendar__item[draggable="true"]'
-const TIMELINE_BAR = '.nexus-workspace-view--timeline .ui-timeline__bar--bar.is-editable'
+const CALENDAR_DAY = '.ostler-workspace-view--calendar .ui-calendar [role="gridcell"]'
+const CALENDAR_TASK = '.ostler-workspace-view--calendar .ui-calendar__item[draggable="true"]'
+const TIMELINE_BAR = '.ostler-workspace-view--timeline .ui-timeline__bar--bar.is-editable'
 const LIBRARY_ITEM =
-  '.nexus-workspace-view--library .nexus-library-banner, .nexus-workspace-view--library .nexus-library-row'
-const SORTABLE_HEADING = '.nexus-workspace-view--list [role="columnheader"].is-sortable'
-const LIST_HEADINGS = '.nexus-workspace-view--list [role="row"]:has(> [role="columnheader"])'
+  '.ostler-workspace-view--library .ostler-library-banner, .ostler-workspace-view--library .ostler-library-row'
+const SORTABLE_HEADING = '.ostler-workspace-view--list [role="columnheader"].is-sortable'
+const LIST_HEADINGS = '.ostler-workspace-view--list [role="row"]:has(> [role="columnheader"])'
 const LIBRARY_ADD =
-  '.nexus-workspace-view--library .nexus-library-toolbar button[aria-haspopup="menu"]'
+  '.ostler-workspace-view--library .ostler-library-toolbar button[aria-haspopup="menu"]'
 
 /** A day two along from the one a calendar task sits on, in the same week: where to drag it. */
 function calendarDayBeside(task: Element): Element | null {
@@ -115,14 +115,14 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     body: () => t('onboarding:tips.tour.welcome.body')
   },
   {
-    target: '.nexus-workspace-tabs [role="tablist"]',
+    target: '.ostler-workspace-tabs [role="tablist"]',
     view: 'overview',
     side: 'bottom',
     title: () => t('onboarding:tips.tour.views.title'),
     body: () => t('onboarding:tips.tour.views.body')
   },
   {
-    target: '.nexus-workspace-view--overview .overview-stats',
+    target: '.ostler-workspace-view--overview .overview-stats',
     view: 'overview',
     side: 'bottom',
     title: () => t('onboarding:tips.tour.overview.title'),
@@ -130,7 +130,7 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     pointers: [
       {
         // The Status section comes first, and its one action is Post an update.
-        find: nth('.nexus-workspace-view--overview .ui-section__actions .ui-button'),
+        find: nth('.ostler-workspace-view--overview .ui-section__actions .ui-button'),
         label: () => t('onboarding:tips.pointers.postUpdate')
       }
     ]
@@ -162,7 +162,7 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     pointers: [
       { find: nth(SORTABLE_HEADING, 1), label: () => t('onboarding:tips.pointers.clickToSort') },
       {
-        find: nth('.nexus-workspace-view--list .list-view__columns'),
+        find: nth('.ostler-workspace-view--list .list-view__columns'),
         label: () => t('onboarding:tips.pointers.chooseColumns')
       }
     ],
@@ -176,7 +176,7 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     body: () => t('onboarding:tips.tour.calendar.body'),
     pointers: [
       {
-        find: nth('.nexus-workspace-view--calendar .ui-segmented'),
+        find: nth('.ostler-workspace-view--calendar .ui-segmented'),
         label: () => t('onboarding:tips.pointers.changeRange')
       },
       {
@@ -196,21 +196,21 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     pointers: [
       { find: widestTimelineBar, label: () => t('onboarding:tips.pointers.dragToMove') },
       {
-        find: nth('.nexus-workspace-view--timeline .timeline-view__critical-path'),
+        find: nth('.ostler-workspace-view--timeline .timeline-view__critical-path'),
         label: () => t('onboarding:tips.pointers.criticalPath')
       }
     ],
     covers: ['tip:timeline']
   },
   {
-    target: '.nexus-workspace-view--milestones .milestone-card .ui-progress',
+    target: '.ostler-workspace-view--milestones .milestone-card .ui-progress',
     view: 'milestones',
     side: 'right',
     title: () => t('onboarding:tips.tour.milestones.title'),
     body: () => t('onboarding:tips.tour.milestones.body'),
     pointers: [
       {
-        find: nth('.nexus-workspace-view--milestones .milestone-card .ui-progress'),
+        find: nth('.ostler-workspace-view--milestones .milestone-card .ui-progress'),
         label: () => t('onboarding:tips.pointers.progress')
       }
     ]
@@ -228,18 +228,18 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     covers: ['tip:library']
   },
   {
-    target: '.nexus-workspace-view--decisions .decisions__row',
+    target: '.ostler-workspace-view--decisions .decisions__row',
     view: 'decisions',
     side: 'bottom',
     title: () => t('onboarding:tips.tour.decisions.title'),
     body: () => t('onboarding:tips.tour.decisions.body'),
     pointers: [
       {
-        find: nth('.nexus-workspace-view--decisions .decisions__row'),
+        find: nth('.ostler-workspace-view--decisions .decisions__row'),
         label: () => t('onboarding:tips.pointers.clickToRead')
       },
       {
-        find: nth('.nexus-workspace-view--decisions .decisions__header .ui-button--primary'),
+        find: nth('.ostler-workspace-view--decisions .decisions__header .ui-button--primary'),
         label: () => t('onboarding:tips.pointers.recordDecision')
       }
     ]

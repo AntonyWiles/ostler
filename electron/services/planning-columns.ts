@@ -3,7 +3,7 @@ import type {
   PlanningColumnSettings,
   PlanningWorkItemStatus,
   UpdatePlanningColumnSettingsInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { AGENT_STATUSES, applyColumnChange, HIDEABLE_STATUSES } from '@shared/board-columns'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
 import { Refusal } from '@shared/refusal'

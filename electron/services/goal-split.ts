@@ -2,7 +2,7 @@ import type {
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   PlanningActor
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isRef } from '@shared/project-package'
 import { createWorkItemBatch, PlanBatchError, type PlanBatchRow } from './planning-batch'
 import type { PlanningService } from './planning-service'

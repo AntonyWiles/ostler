@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   BlockMovePlan,
   CreateTimeBlockInput,
@@ -6,7 +6,7 @@ import type {
   TimeBlock,
   TimeBlocksQuery,
   UpdateTimeBlockInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { BlockMoveService } from '../services/block-move-service'
 import type { TimeBlockService } from '../services/time-block-service'
 import { handleIpc } from './handle-ipc'

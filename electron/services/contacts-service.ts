@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import {
   CONTACT_LIMITS,
   contactMatches,
@@ -242,7 +242,7 @@ export class ContactsService {
     ).map(toLink)
   }
 
-  /** The tasks that name a contact, in every project Nexus knows, newest link first. */
+  /** The tasks that name a contact, in every project Ostler knows, newest link first. */
   tasksOf(contactId: string): ContactTask[] {
     this.require(contactId)
     const known = new Set(this.deps.getProjectIds())

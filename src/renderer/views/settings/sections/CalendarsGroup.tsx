@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import { MAX_CALENDAR_NAME, type ChosenCalendarFile, type OutsideCalendar } from '@shared/nexus-api'
+import {
+  MAX_CALENDAR_NAME,
+  type ChosenCalendarFile,
+  type OutsideCalendar
+} from '@shared/ostler-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { t } from '@shared/i18n'
@@ -39,7 +43,7 @@ export function linkUpdatedText(calendar: OutsideCalendar, now = Date.now()): st
  * events show read-only beside tasks in the Calendar and on Home. Add a
  * calendar file… reads an `.ics` in main and previews what it holds; then
  * the person names it and picks a colour. Each calendar can be reloaded
- * from the same file, hidden, renamed, or removed with undo. Nexus reads the
+ * from the same file, hidden, renamed, or removed with undo. Ostler reads the
  * file only then, and never copies it.
  *
  * Subscribe to a calendar link… (N3.3b, decision N27) adds a private
@@ -68,7 +72,7 @@ export function CalendarsGroup() {
   }
 
   const chooseFile = async () => {
-    const chosen = await window.nexusAPI.chooseCalendarFile()
+    const chosen = await window.ostlerAPI.chooseCalendarFile()
     if (!chosen.ok) {
       setError(chosen.error)
       return
@@ -81,17 +85,17 @@ export function CalendarsGroup() {
     setBusy(calendar.id)
     await changed(
       await (calendar.kind === 'link'
-        ? window.nexusAPI.refreshCalendarLink(calendar.id)
-        : window.nexusAPI.reloadOutsideCalendar(calendar.id))
+        ? window.ostlerAPI.refreshCalendarLink(calendar.id)
+        : window.ostlerAPI.reloadOutsideCalendar(calendar.id))
     )
     setBusy(null)
   }
 
   const remove = async (calendar: OutsideCalendar) => {
-    const removed = await changed(await window.nexusAPI.removeOutsideCalendar(calendar.id))
+    const removed = await changed(await window.ostlerAPI.removeOutsideCalendar(calendar.id))
     if (!removed) return
     toastUndo(t('settings:calendars.removed', { name: calendar.name }), async () => {
-      await changed(await window.nexusAPI.restoreOutsideCalendar(calendar.id))
+      await changed(await window.ostlerAPI.restoreOutsideCalendar(calendar.id))
     })
   }
 
@@ -111,19 +115,19 @@ export function CalendarsGroup() {
       }
     >
       {calendars.length === 0 ? (
-        <p className="nexus-calendars__empty">{t('settings:calendars.none')}</p>
+        <p className="ostler-calendars__empty">{t('settings:calendars.none')}</p>
       ) : (
-        <ul className="nexus-settings-people" aria-label={t('settings:calendars.title')}>
+        <ul className="ostler-settings-people" aria-label={t('settings:calendars.title')}>
           {calendars.map((calendar) =>
             renaming === calendar.id ? (
-              <li key={calendar.id} className="nexus-settings-person is-editing">
+              <li key={calendar.id} className="ostler-settings-person is-editing">
                 <RenameForm
                   calendar={calendar}
                   onCancel={() => setRenaming(null)}
                   onSave={async (name) => {
                     if (
                       await changed(
-                        await window.nexusAPI.updateOutsideCalendar(calendar.id, { name })
+                        await window.ostlerAPI.updateOutsideCalendar(calendar.id, { name })
                       )
                     )
                       setRenaming(null)
@@ -131,16 +135,16 @@ export function CalendarsGroup() {
                 />
               </li>
             ) : (
-              <li key={calendar.id} className="nexus-settings-person">
+              <li key={calendar.id} className="ostler-settings-person">
                 <span
-                  className="nexus-calendars__mark"
+                  className="ostler-calendars__mark"
                   style={{ backgroundColor: calendar.color }}
                   aria-hidden="true"
                 />
-                <span className="nexus-settings-person-name">
+                <span className="ostler-settings-person-name">
                   {calendar.name}
                   {calendar.hidden && <Badge>{t('settings:calendars.hiddenBadge')}</Badge>}
-                  <span className="nexus-settings-person-capacity">
+                  <span className="ostler-settings-person-capacity">
                     {calendarCounts(calendar)}
                     {' · '}
                     {calendar.kind === 'link'
@@ -150,10 +154,10 @@ export function CalendarsGroup() {
                         })}
                   </span>
                   {calendar.kind === 'link' && calendar.linkShown && (
-                    <span className="nexus-calendars__path">{calendar.linkShown}</span>
+                    <span className="ostler-calendars__path">{calendar.linkShown}</span>
                   )}
                   {calendar.kind === 'link' && calendar.failure && (
-                    <span className="nexus-calendars__failure">
+                    <span className="ostler-calendars__failure">
                       {t('settings:calendars.failedLine', {
                         when: formatRelativeTime(calendar.failedAt ?? Date.now()),
                         reason: t(`errors:calendarLinks.failure.${calendar.failure}`)
@@ -161,12 +165,12 @@ export function CalendarsGroup() {
                     </span>
                   )}
                   {calendar.path && (
-                    <span className="nexus-calendars__path" title={calendar.path}>
+                    <span className="ostler-calendars__path" title={calendar.path}>
                       {calendar.path}
                     </span>
                   )}
                 </span>
-                <div className="nexus-settings-person-actions">
+                <div className="ostler-settings-person-actions">
                   {calendar.kind === 'link' && (
                     <>
                       <Button
@@ -206,7 +210,7 @@ export function CalendarsGroup() {
                     )}
                     onClick={async () =>
                       void changed(
-                        await window.nexusAPI.updateOutsideCalendar(calendar.id, {
+                        await window.ostlerAPI.updateOutsideCalendar(calendar.id, {
                           hidden: !calendar.hidden
                         })
                       )
@@ -254,7 +258,7 @@ export function CalendarsGroup() {
                 counts: calendarCounts(calendar)
               }),
               async () => {
-                await changed(await window.nexusAPI.removeOutsideCalendar(calendar.id))
+                await changed(await window.ostlerAPI.removeOutsideCalendar(calendar.id))
               }
             )
           }}
@@ -270,7 +274,7 @@ export function CalendarsGroup() {
             await refresh()
             markSaved()
             toastUndo(t('settings:calendars.added', { name: calendar.name }), async () => {
-              await changed(await window.nexusAPI.removeOutsideCalendar(calendar.id))
+              await changed(await window.ostlerAPI.removeOutsideCalendar(calendar.id))
             })
           }}
         />
@@ -291,7 +295,7 @@ function RenameForm({
   const [name, setName] = useState(calendar.name)
   return (
     <form
-      className="nexus-calendars__rename"
+      className="ostler-calendars__rename"
       aria-label={t('settings:calendars.renameLabel', { name: calendar.name })}
       onSubmit={(event) => {
         event.preventDefault()
@@ -305,7 +309,7 @@ function RenameForm({
         autoFocus
         onChange={(event) => setName(event.target.value)}
       />
-      <div className="nexus-settings-person-actions">
+      <div className="ostler-settings-person-actions">
         <Button size="sm" variant="secondary" onClick={onCancel}>
           {t('settings:calendars.cancel')}
         </Button>
@@ -338,7 +342,7 @@ function AddDialog({
 
   const add = async () => {
     setBusy(true)
-    const result = await window.nexusAPI.addCalendarFile({
+    const result = await window.ostlerAPI.addCalendarFile({
       path: file.path,
       name: name.trim(),
       color
@@ -374,10 +378,10 @@ function AddDialog({
         </>
       }
     >
-      <div className="nexus-calendars__add">
+      <div className="ostler-calendars__add">
         <p>{file.readCount > 0 ? calendarCounts(file) : t('settings:calendars.previewNone')}</p>
         {file.shownOnceCount > 0 && (
-          <p className="nexus-calendars__hint">{t('settings:calendars.shownOnceHint')}</p>
+          <p className="ostler-calendars__hint">{t('settings:calendars.shownOnceHint')}</p>
         )}
         <TextField
           label={t('settings:calendars.name')}
@@ -391,9 +395,9 @@ function AddDialog({
           onChange={setColor}
           name="calendar-colour"
         />
-        <p className="nexus-calendars__hint">{t('settings:calendars.privacy')}</p>
+        <p className="ostler-calendars__hint">{t('settings:calendars.privacy')}</p>
         {error && (
-          <p className="nexus-calendars__error" role="alert">
+          <p className="ostler-calendars__error" role="alert">
             {error}
           </p>
         )}

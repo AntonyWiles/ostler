@@ -182,7 +182,7 @@ function readLook(): LookState {
 
   const busy = Array.from(
     document.querySelectorAll(
-      '[aria-busy="true"], .ui-spinner[role=status], .ui-skeleton, .nexus-workspace-loading'
+      '[aria-busy="true"], .ui-spinner[role=status], .ui-skeleton, .ostler-workspace-loading'
     )
   )
     .filter(visible)

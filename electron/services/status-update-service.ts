@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { ActivityActor, ActorKind, PlanningActor } from '@shared/nexus-api'
+import type { ActivityActor, ActorKind, PlanningActor } from '@shared/ostler-api'
 import {
   parseStatusUpdateInput,
   type StatusUpdate,

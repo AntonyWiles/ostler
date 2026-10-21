@@ -2,7 +2,7 @@ import type { Migration } from './types'
 
 /**
  * N3.3b, subscribed calendars (N27, A): an outside calendar may be of kind
- * 'link', a private calendar address Nexus fetches on a schedule.
+ * 'link', a private calendar address Ostler fetches on a schedule.
  * `link_secret` is the address encrypted with safeStorage (`encryptApiKey`),
  * never plain text; it is null for a file calendar. `link_shown` is the
  * shortened form Settings shows (its host and last path part,

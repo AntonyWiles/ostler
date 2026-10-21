@@ -1,4 +1,4 @@
-import { HarnessTask } from '@shared/nexus-api'
+import { HarnessTask } from '@shared/ostler-api'
 import { Button, Dialog, InlineAlert } from '../../ui'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
@@ -10,7 +10,7 @@ interface AgentReportModalProps {
 }
 
 /**
- * Shows the completion report for a finished task, including Nexus-observed
+ * Shows the completion report for a finished task, including Ostler-observed
  * tool and file evidence for embedded sessions.
  */
 export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
@@ -57,7 +57,7 @@ export function AgentReportModal({ task, onClose }: AgentReportModalProps) {
           <p className="dialog-report">{report.summary}</p>
         )}
 
-        {report.filesChangedSource === 'nexus' && (
+        {report.filesChangedSource === 'ostler' && (
           <InlineAlert tone="info">{t('agents:agentReportModal.agentNamedNoFiles')}</InlineAlert>
         )}
 

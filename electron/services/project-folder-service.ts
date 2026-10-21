@@ -1,4 +1,4 @@
-import type { HarnessProjectState, WatchedProject } from '@shared/nexus-api'
+import type { HarnessProjectState, WatchedProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { t } from '@shared/i18n'
 

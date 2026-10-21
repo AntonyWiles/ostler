@@ -2,13 +2,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AssignedTask, AssignedTasksQuery, NexusAPI, Person } from '@shared/nexus-api'
+import type { AssignedTask, AssignedTasksQuery, OstlerAPI, Person } from '@shared/ostler-api'
 import { MyWorkView } from '@renderer/views/my-work/MyWorkView'
 import { MY_WORK_SETTINGS_KEY } from '@renderer/views/my-work/my-work-settings'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { withElementSize } from '../../fixtures/layout'
 
 const person = (id: string, name: string, extra: Partial<Person> = {}): Person => ({
@@ -36,8 +36,8 @@ const projects = [
   { id: 'p2', name: 'Garden', color: '#ec4899', enabled: true }
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, loading: false })
 }))
 
 function task(id: string, extra: Partial<AssignedTask> = {}): AssignedTask {
@@ -69,8 +69,8 @@ function Where() {
   return <span data-testid="where">{location.pathname + location.search}</span>
 }
 
-function renderView(api: Partial<NexusAPI>, at = '/my-work') {
-  installNexusApi(api)
+function renderView(api: Partial<OstlerAPI>, at = '/my-work') {
+  installOstlerApi(api)
   return render(
     <ToastProvider>
       <StaticPeopleProvider people={PEOPLE}>
@@ -227,7 +227,7 @@ describe('MyWorkView (R3.1)', () => {
 
   it('remembers its person, grouping and filters', async () => {
     const asked: AssignedTasksQuery[] = []
-    const api: Partial<NexusAPI> = {
+    const api: Partial<OstlerAPI> = {
       getAssignedTasks: async (query) => {
         asked.push(query)
         return { ok: true, value: [task('Write copy', { assigneeId: query.personId })] }

@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { HarnessPlan, TaskPlanRecord } from '@shared/nexus-api'
+import type { HarnessPlan, TaskPlanRecord } from '@shared/ostler-api'
 
 /**
  * Plans kept with their tasks (N9.3b, N61). The harness keeps only a run's

@@ -2,7 +2,7 @@ import { BRAND } from './brand'
 import { buildAutomationBaseUrl, buildHarnessBaseUrl } from './harness-url'
 
 /**
- * Every prompt Nexus hands to an agent that carries a credential. They are
+ * Every prompt Ostler hands to an agent that carries a credential. They are
  * built only in the main process, which holds the tokens: the renderer asks
  * main to build one, main copies it to the clipboard, and the renderer shows
  * the masked preview (`maskSecrets`). One builder per prompt, so the copy a
@@ -47,7 +47,7 @@ export function buildHarnessSessionPrompt(
     `\nFIRST ACTION — REQUIRED BEFORE STARTING WORK:\n` +
     `Run this command now:\n` +
     `curl.exe -fsS -H "Authorization: Bearer ${session.token}" "${baseUrl}/help"\n\n` +
-    `Do not inspect files or begin the task until that request succeeds. It returns the harness API contract. If it fails, stop and report the connection error instead of working outside Nexus.\n\n` +
+    `Do not inspect files or begin the task until that request succeeds. It returns the harness API contract. If it fails, stop and report the connection error instead of working outside Ostler.\n\n` +
     `This session already exists. Never create or claim a task yourself.\n` +
     `Work only on the assigned task. REQUIRED HANDOFF DOCUMENTATION: before reporting completion, update the appropriate project documentation with what you changed, verification performed, issues or risks found, work that remains incomplete, and clear instructions or context for the next agent. Commit that documentation with your work. Then report completion through the documented session update route. If you need a human decision, use the documented question route.\n\n` +
     (session.workspace
@@ -89,7 +89,7 @@ export function formatMcpStdioCommand(launch: McpStdioLaunch): string {
   return [launch.command, ...launch.args].map(quote).join(' ')
 }
 
-/** The name a client lists the project's server under, e.g. `nexus-house-move`. */
+/** The name a client lists the project's server under, e.g. `ostler-house-move`. */
 export function mcpServerName(projectName: string, projectId: string): string {
   const slug = projectName
     .toLowerCase()
@@ -138,7 +138,7 @@ export function buildMcpStdioClientConfig(
   )
 }
 
-const AUTOMATION_TASK_PROMPT = `You are being connected to Nexus, a project-management dashboard. It exposes a small local HTTP API ("the automation API") so you can read the current plan for a project and create or update goals, milestones, work items, and blockers on the human's behalf.
+const AUTOMATION_TASK_PROMPT = `You are being connected to Ostler, a project-management dashboard. It exposes a small local HTTP API ("the automation API") so you can read the current plan for a project and create or update goals, milestones, work items, and blockers on the human's behalf.
 
 CONNECTION
 Base URL: {{baseUrl}}

@@ -5,7 +5,7 @@ import type {
   LocalAiDetection,
   RendererConfig,
   RendererConfigUpdate
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { AI_PRESETS, aiPreset, presetForSettings, type AiPreset } from '@shared/ai-presets'
 import {
   Button,
@@ -123,7 +123,7 @@ export function AiSetupDialog({
   const findIt = async () => {
     setFinding(true)
     setDetection(null)
-    const result = await window.nexusAPI.findLocalAI(preset.id)
+    const result = await window.ostlerAPI.findLocalAI(preset.id)
     setFinding(false)
     if (!result.ok) {
       setDetection({
@@ -146,7 +146,7 @@ export function AiSetupDialog({
     let cancelled = false
     setLoadingModels(true)
     setModelsError(null)
-    void window.nexusAPI.listAIModels(draft()).then((result) => {
+    void window.ostlerAPI.listAIModels(draft()).then((result) => {
       if (cancelled) return
       setLoadingModels(false)
       if (result.ok) {
@@ -169,7 +169,7 @@ export function AiSetupDialog({
     let cancelled = false
     setTesting(true)
     setTest(null)
-    void window.nexusAPI.testAIConnection(draft(model)).then((result) => {
+    void window.ostlerAPI.testAIConnection(draft(model)).then((result) => {
       if (cancelled) return
       setTesting(false)
       setTest(
@@ -213,7 +213,7 @@ export function AiSetupDialog({
     // A key typed here replaces the saved one. A saved key that belongs to a
     // different provider or address is removed, so it is never sent elsewhere.
     if (!apiKey.trim() && config.ai.hasApiKey && !canKeepKey) {
-      const cleared = await window.nexusAPI.clearAiApiKey()
+      const cleared = await window.ostlerAPI.clearAiApiKey()
       if (cleared.ok) onKeyCleared(cleared.value)
     }
     await saveConfig({
@@ -284,7 +284,7 @@ export function AiSetupDialog({
         </>
       }
     >
-      <div className="nexus-ai-setup">
+      <div className="ostler-ai-setup">
         {step === 1 && (
           <>
             {(['local', 'cloud', 'other'] as const).map((kind) => (
@@ -306,7 +306,7 @@ export function AiSetupDialog({
 
         {step === 2 && preset.kind === 'local' && (
           <>
-            <p className="nexus-ai-setup__text">
+            <p className="ostler-ai-setup__text">
               <Trans
                 i18nKey="ai:aiSetupDialog.looksForAt"
                 values={{ provider: preset.label, url: preset.defaultBaseUrl }}
@@ -340,7 +340,7 @@ export function AiSetupDialog({
                   detection.status === 'not-found'
                     ? {
                         label: t('ai:aiSetupDialog.download', { presetLabel: preset.label }),
-                        onClick: () => void window.nexusAPI.openAIProviderPage(preset.id)
+                        onClick: () => void window.ostlerAPI.openAIProviderPage(preset.id)
                       }
                     : undefined
                 }
@@ -384,7 +384,7 @@ export function AiSetupDialog({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => void window.nexusAPI.openAIProviderPage(preset.id)}
+                  onClick={() => void window.ostlerAPI.openAIProviderPage(preset.id)}
                 >
                   {t('ai:aiSetupDialog.getKey', { presetLabel: preset.label })}
                 </Button>
@@ -425,7 +425,7 @@ export function AiSetupDialog({
 
         {step === 4 && (
           <>
-            <p className="nexus-ai-setup__text">
+            <p className="ostler-ai-setup__text">
               {preset.label}, {model}
               {preset.kind === 'local' ? t('ai:aiSetupDialog.everythingStaysPc') : '.'}
             </p>

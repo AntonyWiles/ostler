@@ -1,12 +1,12 @@
 import type {
-  NexusConfig,
+  OstlerConfig,
   PlanningActor,
   PlaybookRun,
   TaskTemplateAgent,
   TaskTemplateOverrides,
   WatchedProject,
   WorkItemAttachment
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { agentRunModelChoices, type AgentRunChoice } from '@shared/agent-model'
 import { parseTaskTemplateAgent } from '@shared/task-templates'
 import { requireProjectFolder } from '@shared/project-folder'
@@ -40,7 +40,7 @@ const MAX_TITLE = 200
  * takes. `project` is null for a playbook every project can use.
  */
 export async function validatePlaybookAgent(
-  config: NexusConfig,
+  config: OstlerConfig,
   project: Pick<WatchedProject, 'autoDispatch'> | null,
   value: unknown,
   effortSupport?: EffortSupportCheck
@@ -61,7 +61,7 @@ export async function validatePlaybookAgent(
  * needs them.
  */
 export async function checkTemplateBodyAgent(
-  config: () => NexusConfig,
+  config: () => OstlerConfig,
   project: Pick<WatchedProject, 'autoDispatch'> | null,
   body: unknown,
   effortSupport?: EffortSupportCheck
@@ -73,7 +73,7 @@ export async function checkTemplateBodyAgent(
 }
 
 export interface PlaybookRunDeps {
-  config: NexusConfig
+  config: OstlerConfig
   planning: PlanningService
   harness: HarnessService
   actor: PlanningActor

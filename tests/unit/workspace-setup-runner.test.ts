@@ -7,7 +7,7 @@ import type {
   HarnessWorkspace,
   WatchedProject,
   WorkspaceSetupRecord
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { abortWorkspaceSetup, type HarnessContext } from '../../electron/services/harness/context'
 import * as sessions from '../../electron/services/harness/sessions'
 import { copySetupKey } from '../../electron/services/harness/task-copies'
@@ -54,7 +54,7 @@ function shellCommand(command: string, cwd: string, env: NodeJS.ProcessEnv) {
 
 function harnessContext() {
   const workspace: HarnessWorkspace = {
-    branchName: 'nexus/setup-task',
+    branchName: 'ostler/setup-task',
     worktreePath: worktree,
     baseBranch: 'main',
     baseCommit: 'abc',
@@ -121,7 +121,7 @@ function isAlive(pid: number): boolean {
 const nodeScript = (script: string) => `node -e "${script}"`
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-setup-'))
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-setup-'))
   worktree = path.join(root, 'slots', 'slot-1')
   fs.mkdirSync(worktree, { recursive: true })
   git('init', '-q')
@@ -176,10 +176,10 @@ describe('runWorkspaceSetup', () => {
   }, 30_000)
 
   it('says plainly when the program is not installed', async () => {
-    const record = await run('nexus-no-such-tool --install')
+    const record = await run('ostler-no-such-tool --install')
     expect(record.status).toBe('failed')
     expect(record.failure).toBe(
-      '`nexus-no-such-tool` is not installed on this computer. Install it, or change the setup command in Project settings › Agents.'
+      '`ostler-no-such-tool` is not installed on this computer. Install it, or change the setup command in Project settings › Agents.'
     )
   }, 30_000)
 

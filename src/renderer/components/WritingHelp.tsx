@@ -47,7 +47,7 @@ export interface WritingHelp {
 
 /**
  * Improve writing (N8.2), shared by the Library editor, a task's description
- * and a decision's text fields. The button asks Nexus AI for one style; the
+ * and a decision's text fields. The button asks Ostler AI for one style; the
  * suggestion shows the words added and removed, and changes nothing until
  * Accept types it into the text box, so the editor's saving and undo apply.
  */
@@ -82,7 +82,7 @@ export function useWritingHelp({
     }
     setBusy(true)
     try {
-      const result = await window.nexusAPI.improveWriting(projectId, { target, style, text })
+      const result = await window.ostlerAPI.improveWriting(projectId, { target, style, text })
       if (!result.ok) {
         setError(result.error)
         return

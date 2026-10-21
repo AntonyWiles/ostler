@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { CalendarView } from '@renderer/views/planning/calendar/CalendarView'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
@@ -10,7 +10,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 
 /** Year and Agenda in the Calendar (N3.1a). Today is Thursday 8 October 2026. */
@@ -28,14 +28,14 @@ const milestone: PlanningMilestone = {
   updatedAt: 1
 }
 
-function renderView(items: PlanningWorkItem[], api: Partial<NexusAPI> = {}) {
+function renderView(items: PlanningWorkItem[], api: Partial<OstlerAPI> = {}) {
   const navigate = vi.fn()
   function Live() {
     const ws = usePlanningWorkspace('p1', navigate)
     return <CalendarView ws={ws} />
   }
   const saved = fakeSavedViews()
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...saved.api,
     getPlanningWorkItems: async () => ({ ok: true, value: items }),

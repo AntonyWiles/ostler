@@ -7,9 +7,9 @@ import type {
   AIModelEffortSupport,
   AIModelInfo,
   AIProvider,
-  NexusConfig,
+  OstlerConfig,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   createProvider,
   getModelEffortSupport,
@@ -23,18 +23,18 @@ import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
 
 /**
- * The one gate every Nexus AI request passes through (P7.1). Chat, every
+ * The one gate every Ostler AI request passes through (P7.1). Chat, every
  * planning draft, summaries and reviews get their provider here and nowhere
  * else, so two rules hold everywhere at once:
  *
- * - Nexus AI must be set up (`isAiConfigured`: a model, and a key or a keyless
+ * - Ostler AI must be set up (`isAiConfigured`: a model, and a key or a keyless
  *   local provider). Setting it up is the switch: it then reads every project.
  * - Failures come back as plain advice (`ai-errors.ts`).
  *
- * Built-in coding agents are not Nexus AI and do not come through here.
+ * Built-in coding agents are not Ostler AI and do not come through here.
  */
 
-/** What Nexus AI says before it is set up, in the interface language. */
+/** What Ostler AI says before it is set up, in the interface language. */
 export function aiNotSetUp(): string {
   return t('errors:aiNotSetUp')
 }
@@ -46,7 +46,7 @@ export interface AiConnection {
 }
 
 /** The projects a cross-project chat describes: the enabled ones. */
-export function aiReadableProjects(config: NexusConfig): WatchedProject[] {
+export function aiReadableProjects(config: OstlerConfig): WatchedProject[] {
   return config.projects.filter((project) => project.enabled)
 }
 
@@ -55,7 +55,7 @@ export function aiReadableProjects(config: NexusConfig): WatchedProject[] {
  * cross-project chat, which reads `aiReadableProjects` alone.
  */
 export function requireAi(
-  config: NexusConfig,
+  config: OstlerConfig,
   projectId: string | null,
   options: { sessionId?: string } = {}
 ): AiConnection {
@@ -112,7 +112,7 @@ function friendlyProvider(
  * address, so a key never goes somewhere it was not saved for.
  */
 function settingsConnection(
-  config: NexusConfig,
+  config: OstlerConfig,
   draft?: AIConnectionDraft
 ): { provider: AIProvider; baseUrl: string; model: string; apiKey: string } {
   if (!draft) {
@@ -167,7 +167,7 @@ export function normalizeConnectionDraft(value: unknown): AIConnectionDraft | un
 
 /** The models a provider offers, for the model picker. */
 export async function listAiModels(
-  config: NexusConfig,
+  config: OstlerConfig,
   draft?: AIConnectionDraft
 ): Promise<AIModelInfo[]> {
   const connection = settingsConnection(config, draft)
@@ -180,7 +180,7 @@ export async function listAiModels(
 
 /** Which effort levels the chosen model takes, as its provider reports them. */
 export async function aiModelEffortSupport(
-  config: NexusConfig,
+  config: OstlerConfig,
   draft?: AIConnectionDraft
 ): Promise<AIModelEffortSupport> {
   const connection = settingsConnection(config, draft)
@@ -199,7 +199,7 @@ export async function aiModelEffortSupport(
 
 /** One tiny request, to prove the settings work. */
 export async function testAiConnection(
-  config: NexusConfig,
+  config: OstlerConfig,
   draft?: AIConnectionDraft
 ): Promise<AIConnectionTest> {
   const connection = settingsConnection(config, draft)

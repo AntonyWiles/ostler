@@ -11,17 +11,17 @@ import type {
   RendererProject,
   SessionPlanView,
   TaskPlanRecord
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { PlanDialog } from '@renderer/views/planning/PlanDialog'
 import { TaskPlanFirst } from '@renderer/views/planning/TaskPlanFirst'
 import { SessionReviewModal } from '@renderer/views/planning/SessionReviewModal'
 import { ProjectSettingsDialog } from '@renderer/components/ProjectSettingsDialog'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [], loading: false, refreshProjects: async () => {} })
 }))
 
 const PLAN: HarnessPlan = {
@@ -53,7 +53,7 @@ const EARLIER: TaskPlanRecord = {
 }
 
 const DIFF = {
-  branchName: 'nexus/s1',
+  branchName: 'ostler/s1',
   baseBranch: 'main',
   filesChanged: 2,
   insertions: 2,
@@ -106,7 +106,7 @@ describe('the Plan dialog (N9.3b)', () => {
         value: {} as HarnessSession
       }))
     }
-    installNexusApi(api)
+    installOstlerApi(api)
     const onClose = vi.fn()
     const onDecided = vi.fn()
     wrap(<PlanDialog projectId="p1" sessionId="s1" onClose={onClose} onDecided={onDecided} />)
@@ -197,7 +197,7 @@ describe('Plan first in the drawer (N9.3b)', () => {
 
   function renderSection(work: PlanningWorkItem, kept: TaskPlanRecord[] = []) {
     const updatePlanningWorkItem = vi.fn(async () => ({ ok: true as const, value: work }))
-    installNexusApi({
+    installOstlerApi({
       getProjectAutoDispatchConfig: async () => ({
         ok: true,
         value: { agentsPlanFirst: true } as ProjectAutoDispatchConfig
@@ -253,7 +253,7 @@ describe('Agents plan first in project settings (N9.3b)', () => {
         value: { ...config, ...updates }
       })
     )
-    installNexusApi({
+    installOstlerApi({
       getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
       getProjectAutoDispatchConfig: async () => ({ ok: true, value: config }),
       getProjectAISettings: async () => ({ ok: false, error: 'not needed' }),
@@ -290,7 +290,7 @@ describe('Agents plan first in project settings (N9.3b)', () => {
 
 describe('the approved plan beside the change in Review changes (N9.3b)', () => {
   it('lists the steps and compares the files', async () => {
-    installNexusApi({ getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }) })
+    installOstlerApi({ getHarnessSessionDiff: async () => ({ ok: true, value: DIFF }) })
     const session = {
       id: 's1',
       title: 'Change the greeting',
@@ -300,7 +300,7 @@ describe('the approved plan beside the change in Review changes (N9.3b)', () => 
       status: 'done',
       blocked: false,
       workspace: {
-        branchName: 'nexus/s1',
+        branchName: 'ostler/s1',
         worktreePath: 'C:/data/worktrees/p1/s1',
         baseBranch: 'main',
         baseCommit: 'abc'

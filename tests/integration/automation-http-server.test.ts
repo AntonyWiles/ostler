@@ -9,7 +9,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
 import { BriefingService } from '../../electron/services/briefing-service'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 import { LibraryService } from '../../electron/services/library-service'
@@ -17,7 +17,7 @@ import { pdf } from '../helpers/office-files'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { GettingStartedService } from '../../electron/services/getting-started-service'
 import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 
 // Choosing a run's model asks the provider which efforts the model takes, as
 // Settings does. Here the provider says: low and high, never anything else.
@@ -34,7 +34,7 @@ describe('automation-http-server.ts planning routes', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-http-'))
     project = {
       id: 'automation-project',
       name: 'Automation project',
@@ -1098,7 +1098,7 @@ describe('automation-http-server.ts task queue routes', () => {
   beforeEach(async () => {
     embeddedStarts.length = 0
     stoppedSessions.length = 0
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-queue-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-queue-http-'))
     project = {
       id: 'automation-queue-project',
       name: 'Automation queue project',
@@ -1279,7 +1279,7 @@ describe('automation-http-server.ts task queue routes', () => {
   })
 
   it("queues with the run's model and effort, checked as the app checks them (D42)", async () => {
-    const config: NexusConfig = {
+    const config: OstlerConfig = {
       ...DEFAULT_CONFIG,
       ai: { ...DEFAULT_CONFIG.ai, provider: 'anthropic', model: 'claude-sonnet-5-5' }
     }
@@ -2267,7 +2267,7 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
   let essentialsDatabasePath: string
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-essentials-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-essentials-'))
     project = {
       id: 'essentials-project',
       name: 'Essentials',
@@ -3113,7 +3113,7 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-activity-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-activity-'))
     project = {
       id: 'activity-project',
       name: 'Activity',
@@ -3332,7 +3332,7 @@ describe('automation-http-server.ts template routes (P5.8)', () => {
   let started: string[]
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-templates-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-templates-'))
     const { ConfigStore } = await import('../../electron/config-store')
     const { ProjectScaffoldService } =
       await import('../../electron/services/project-scaffold-service')
@@ -3429,7 +3429,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
   let changed: string[]
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-import-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-import-'))
     const { ConfigStore } = await import('../../electron/config-store')
     const { ProjectScaffoldService } =
       await import('../../electron/services/project-scaffold-service')
@@ -3545,7 +3545,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
     const pkg = await call('GET', '/export?format=package')
     expect(
       ((await pkg.json()) as { value: { format: string; tasks: unknown[] } }).value
-    ).toMatchObject({ format: 'nexus-project-package', tasks: [{}, {}] })
+    ).toMatchObject({ format: 'ostler-project-package', tasks: [{}, {}] })
 
     const undone = await call('DELETE', `/import/${result.batch.id}`)
     expect(undone.status).toBe(200)
@@ -3624,7 +3624,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
         headers: { 'Content-Type': 'application/zip', Authorization: 'Bearer import-token' },
         body: bytes
       })
-    const imported = await send(file, '?fileName=Launch.nexus-project')
+    const imported = await send(file, '?fileName=Launch.ostler-project')
     expect(imported.status).toBe(200)
     const result = (
       (await imported.json()) as {
@@ -3634,7 +3634,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
     // "Launch" is taken: the new project is proposed free.
     expect(result).toMatchObject({
       projectName: 'Launch (2)',
-      batch: { fileName: 'Launch.nexus-project' }
+      batch: { fileName: 'Launch.ostler-project' }
     })
     expect(planning.listWorkItems(result.projectId).map((item) => item.title)).toEqual([
       'Book the venue'
@@ -3654,15 +3654,15 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
   it('exports and imports a password-protected project file with the password in a header (N45)', async () => {
     planning.createWorkItem(projects[0].id, { title: 'Book the venue' }, planning.humanActor())
     const exported = await call('GET', '/export?format=file', undefined, {
-      'Nexus-File-Password': 'correct horse'
+      'Ostler-File-Password': 'correct horse'
     })
     expect(exported.status).toBe(200)
     const file = new Uint8Array(await exported.arrayBuffer())
-    expect(new TextDecoder().decode(file.slice(0, 8))).toBe('NEXUSENC')
+    expect(new TextDecoder().decode(file.slice(0, 8))).toBe('OSTLRENC')
     await vi.waitFor(() => expect(fs.readdirSync(path.join(root, 'temp', 'exports'))).toEqual([]))
 
     const short = await call('GET', '/export?format=file', undefined, {
-      'Nexus-File-Password': 'short'
+      'Ostler-File-Password': 'short'
     })
     expect(short.status).toBe(400)
 
@@ -3672,7 +3672,7 @@ describe('automation-http-server.ts import and export routes (P6.1)', () => {
         headers: {
           'Content-Type': 'application/zip',
           Authorization: 'Bearer import-token',
-          ...(password ? { 'Nexus-File-Password': password } : {})
+          ...(password ? { 'Ostler-File-Password': password } : {})
         },
         body: file
       })
@@ -3764,7 +3764,7 @@ describe('automation-http-server.ts GitHub link and import routes (R4.4)', () =>
   let changed: string[]
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-github-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-github-'))
     const { ConfigStore } = await import('../../electron/config-store')
     const { ImportService } = await import('../../electron/services/import-service')
     const { GithubClient } = await import('../../electron/services/github/github-client')

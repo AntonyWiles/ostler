@@ -4,7 +4,7 @@ import type {
   TriageAcceptFields,
   TriageMoveResult,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import type { LibraryService } from './library-service'
 import type { PlanningService } from './planning-service'

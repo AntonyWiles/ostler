@@ -2,13 +2,13 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useFlushOnQuit, useFlushOnQuitChannel } from '@renderer/shell/flush-on-quit'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 describe('saving on quit (R1.5)', () => {
   it('answers main once every registered edit is saved, and forgets one unmounted', async () => {
     let ask!: (requestId: number) => void
     const editsFlushed = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    installNexusApi({
+    installOstlerApi({
       onFlushEdits: (callback) => {
         ask = callback
         return () => {}

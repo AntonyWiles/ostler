@@ -9,7 +9,7 @@ vi.mock('../../electron/app/logging', async (importOriginal) => ({
   appLog: { error: () => {}, warn: () => {}, info: () => {} }
 }))
 
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import {
   AutomationHttpServer,
   HELP_ROUTES,
@@ -146,7 +146,7 @@ describe('the automation route table and the router', () => {
   }
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-routes-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-routes-'))
     const services = [
       'planning',
       'harness',
@@ -482,7 +482,7 @@ describe('the router refuses a path it does not know', () => {
   }
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-unknown-paths-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-unknown-paths-'))
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id])
     server = new AutomationHttpServer(
       () => [project],

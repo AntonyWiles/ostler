@@ -8,8 +8,8 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import type { FocusChange, FocusChoice, FocusSettings, FocusState } from '@shared/nexus-api'
-import { DEFAULT_FOCUS_SETTINGS, FOCUS_MAX_MINUTES, FOCUS_MIN_MINUTES } from '@shared/nexus-api'
+import type { FocusChange, FocusChoice, FocusSettings, FocusState } from '@shared/ostler-api'
+import { DEFAULT_FOCUS_SETTINGS, FOCUS_MAX_MINUTES, FOCUS_MIN_MINUTES } from '@shared/ostler-api'
 import { focusLengthChoices, isFocusMinutes, normalizeFocusSettings } from '@shared/focus'
 import { formatTime } from '@shared/format'
 import { Button, Dialog, NumberField, Radio, RadioGroup, useToast } from '../ui'
@@ -55,7 +55,7 @@ export function useFocus(): FocusApi {
 }
 
 async function readSettings(): Promise<FocusSettings> {
-  const result = await window.nexusAPI.getConfig()
+  const result = await window.ostlerAPI.getConfig()
   return result.ok
     ? normalizeFocusSettings(result.value.notifications.focus)
     : DEFAULT_FOCUS_SETTINGS
@@ -70,13 +70,13 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const [choosing, setChoosing] = useState(false)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getFocus()
+    const result = await window.ostlerAPI.getFocus()
     if (result.ok) setFocus(result.value)
   }, [])
 
   useEffect(() => {
     void load()
-    return window.nexusAPI.onFocusChange((change: FocusChange) => {
+    return window.ostlerAPI.onFocusChange((change: FocusChange) => {
       setFocus(change.focus)
       if (change.event === 'finished' || change.event === 'break-over') void chimeFor(change)
     })
@@ -88,7 +88,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 
   const start = useCallback(
     async (target: FocusTarget, minutes: number) => {
-      const result = await window.nexusAPI.startFocus(target.projectId, target.workItemId, minutes)
+      const result = await window.ostlerAPI.startFocus(target.projectId, target.workItemId, minutes)
       if (!result.ok) {
         toast({ title: t('tasks:focus.couldNotStart'), body: result.error, tone: 'danger' })
         return false
@@ -105,7 +105,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           : t('tasks:focus.started', { count: minutes, task: started.workItemTitle }),
         // Undoing the timer's start ends the focus on it too.
         () =>
-          window.nexusAPI
+          window.ostlerAPI
             .undoTimerStart(timer.started.id, timer.stopped?.id ?? null)
             .then(() => load())
       )
@@ -115,7 +115,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   )
 
   const stop = useCallback(async () => {
-    const result = await window.nexusAPI.stopFocus()
+    const result = await window.ostlerAPI.stopFocus()
     if (!result.ok) {
       toast({ title: t('tasks:focus.couldNotStop'), body: result.error, tone: 'danger' })
       return
@@ -126,7 +126,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const choose = async (choice: FocusChoice) => {
     setChoosing(true)
     try {
-      const result = await window.nexusAPI.chooseFocusEnd(choice)
+      const result = await window.ostlerAPI.chooseFocusEnd(choice)
       if (result.ok) setFocus(result.value)
       else void load()
     } finally {

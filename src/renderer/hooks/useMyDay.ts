@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent, type KeyboardEvent } from 'react'
-import type { MyDayAddResult } from '@shared/nexus-api'
+import type { MyDayAddResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { useAnnounce, useToast } from '../ui'
 import { useToday } from './useToday'
@@ -20,7 +20,7 @@ export function useAddToMyDay(onChanged?: () => void) {
   const { toast, toastUndo } = useToast()
   const today = useToday()
   return async (task: { id: string; title: string }): Promise<boolean> => {
-    const result = await window.nexusAPI.addToMyDay(task.id, { date: today })
+    const result = await window.ostlerAPI.addToMyDay(task.id, { date: today })
     if (!result.ok) {
       toast({
         title: t('views:myDay.couldntAdd', { title: task.title }),
@@ -37,7 +37,7 @@ export function useAddToMyDay(onChanged?: () => void) {
     toastUndo(
       t('views:myDay.added', { title: task.title }),
       async () => {
-        await window.nexusAPI.removeFromMyDay(task.id, today)
+        await window.ostlerAPI.removeFromMyDay(task.id, today)
         onChanged?.()
       },
       broughtBackText(result.value)

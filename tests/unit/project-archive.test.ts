@@ -13,7 +13,7 @@ let tempDir: string
 let unpackRoot: string
 
 beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-archive-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-archive-'))
   unpackRoot = path.join(tempDir, 'unpack')
   fs.mkdirSync(unpackRoot)
 })
@@ -22,9 +22,9 @@ afterEach(() => {
   fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
-const PROJECT = new TextEncoder().encode('{"format":"nexus-project-package"}')
+const PROJECT = new TextEncoder().encode('{"format":"ostler-project-package"}')
 
-function zipFile(files: Zippable, name = 'hostile.nexus-project'): string {
+function zipFile(files: Zippable, name = 'hostile.ostler-project'): string {
   const filePath = path.join(tempDir, name)
   fs.writeFileSync(filePath, zipSync(files))
   return filePath
@@ -41,7 +41,7 @@ describe('the project file', () => {
     for (let index = 0; index < big.length; index++) big[index] = (index * 31) % 251
     const source = path.join(tempDir, 'big.bin')
     fs.writeFileSync(source, big)
-    const target = path.join(tempDir, 'Party.nexus-project')
+    const target = path.join(tempDir, 'Party.ostler-project')
     writeProjectArchive(target, [
       { name: 'project.json', text: '{"a":1}\n' },
       { name: 'library/big.bin', filePath: source }
@@ -52,7 +52,7 @@ describe('the project file', () => {
   })
 
   it('leaves nothing behind when a write fails', () => {
-    const target = path.join(tempDir, 'Party.nexus-project')
+    const target = path.join(tempDir, 'Party.ostler-project')
     expect(() =>
       writeProjectArchive(target, [
         { name: 'project.json', text: '{}' },
@@ -75,7 +75,7 @@ describe('a hostile project file is refused with a plain message', () => {
     [
       'a file outside library/',
       { 'project.json': PROJECT, 'scripts/run.cmd': PROJECT },
-      /not part of a .* project/
+      /not part of an? .* project/
     ],
     ['a stream name', { 'project.json': PROJECT, 'library/a.txt:hidden': PROJECT }, /not part of/],
     ['no project.json', { 'library/a.txt': PROJECT }, /no project\.json/]
@@ -126,9 +126,9 @@ describe('a hostile project file is refused with a plain message', () => {
   })
 
   it('refuses a file that is not a zip', () => {
-    const filePath = path.join(tempDir, 'notes.nexus-project')
+    const filePath = path.join(tempDir, 'notes.ostler-project')
     fs.writeFileSync(filePath, 'just text')
-    expect(() => extract(filePath)).toThrow(/not a .* project file/)
+    expect(() => extract(filePath)).toThrow(/not an? .* project file/)
     expect(fs.readdirSync(unpackRoot)).toEqual([])
   })
 

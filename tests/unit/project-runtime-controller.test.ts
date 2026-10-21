@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { ProjectRuntimeController } from '../../electron/services/project-runtime-controller'
 
 const project: WatchedProject = {
@@ -15,14 +15,14 @@ const project: WatchedProject = {
   lastActivity: null
 }
 
-function config(overrides: Partial<NexusConfig> = {}): NexusConfig {
+function config(overrides: Partial<OstlerConfig> = {}): OstlerConfig {
   return {
     projects: [project],
     watcher: { ...DEFAULT_CONFIG.watcher, ignorePatterns: ['node_modules'], debounceMs: 100 },
     git: { enabled: true, pollIntervalMs: 1_000, maxCommitsToFetch: 50 },
     harness: { enabled: true },
     ...overrides
-  } as NexusConfig
+  } as OstlerConfig
 }
 
 describe('ProjectRuntimeController', () => {

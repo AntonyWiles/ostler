@@ -1,5 +1,5 @@
 /**
- * Up to two initials from a name: "Ada Lovelace" → "AL", "nexus" → "N". The
+ * Up to two initials from a name: "Ada Lovelace" → "AL", "ostler" → "N". The
  * one rule for a person's initials, wherever they are shown or stored.
  */
 export function initialsFromName(name: string): string {

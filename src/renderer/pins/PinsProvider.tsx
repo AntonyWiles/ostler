@@ -9,8 +9,8 @@ import {
   type ReactNode
 } from 'react'
 import { useLocation } from 'react-router-dom'
-import type { MovePinInput, PinKind, PinPlace, PinView } from '@shared/nexus-api'
-import { PIN_SIDEBAR_MAX } from '@shared/nexus-api'
+import type { MovePinInput, PinKind, PinPlace, PinView } from '@shared/ostler-api'
+import { PIN_SIDEBAR_MAX } from '@shared/ostler-api'
 import { COUNTDOWN_MAX } from '@shared/planning/countdown'
 import { parseAppPath } from '../navigation/paths'
 import { useToast, type MenuEntry } from '../ui'
@@ -123,18 +123,18 @@ export function PinsProvider({ children }: { children: ReactNode }) {
   projectRef.current = projectId
 
   const reload = useCallback(() => {
-    void window.nexusAPI.listPins({ place: 'sidebar' }).then((result) => {
+    void window.ostlerAPI.listPins({ place: 'sidebar' }).then((result) => {
       // The same pins keep the same state: every card's menu reads this context.
       if (result.ok)
         setSidebar((current) => (samePins(current, result.value) ? current : result.value))
     })
-    void window.nexusAPI.listCountdowns().then((result) => {
+    void window.ostlerAPI.listCountdowns().then((result) => {
       if (result.ok)
         setCountdowns((current) => (samePins(current, result.value) ? current : result.value))
     })
     const current = projectRef.current
     if (current) {
-      void window.nexusAPI.listPins({ place: 'overview', projectId: current }).then((result) => {
+      void window.ostlerAPI.listPins({ place: 'overview', projectId: current }).then((result) => {
         if (result.ok)
           setOverviews((all) =>
             samePins(all[current] ?? [], result.value) ? all : { ...all, [current]: result.value }
@@ -145,7 +145,7 @@ export function PinsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') reload()
     })
   }, [reload, projectId])
@@ -153,7 +153,7 @@ export function PinsProvider({ children }: { children: ReactNode }) {
   /** Sends a countdown change to main, with a toast either way. */
   const sendCountdown = useCallback(
     async (pinned: PinView, on: boolean, replacePinId?: string) => {
-      const result = await window.nexusAPI.setPinCountdown(pinned.id, {
+      const result = await window.ostlerAPI.setPinCountdown(pinned.id, {
         countdown: on,
         ...(replacePinId ? { replacePinId } : {})
       })
@@ -191,7 +191,7 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       list(place, target.projectId).find(sameTarget(target)) ?? null
 
     const pin: PinsApi['pin'] = async (place, target) => {
-      const result = await window.nexusAPI.createPin({
+      const result = await window.ostlerAPI.createPin({
         place,
         kind: target.kind,
         targetId: target.targetId,
@@ -227,14 +227,14 @@ export function PinsProvider({ children }: { children: ReactNode }) {
     }
 
     const unpin: PinsApi['unpin'] = async (pinned, title) => {
-      const result = await window.nexusAPI.deletePin(pinned.id)
+      const result = await window.ostlerAPI.deletePin(pinned.id)
       if (!result.ok) {
         toast({ title: t('common:pins.couldntUnpin'), body: result.error, tone: 'danger' })
         return
       }
       reload()
       toastUndo(t('common:pins.unpinned', { title }), async () => {
-        await window.nexusAPI.restorePin(result.value)
+        await window.ostlerAPI.restorePin(result.value)
         reload()
       })
     }
@@ -254,7 +254,7 @@ export function PinsProvider({ children }: { children: ReactNode }) {
       if (pinned.place === 'sidebar') setSidebar(apply)
       else
         setOverviews((all) => ({ ...all, [pinned.projectId]: apply(all[pinned.projectId] ?? []) }))
-      const result = await window.nexusAPI.movePin(pinned.id, input)
+      const result = await window.ostlerAPI.movePin(pinned.id, input)
       if (!result.ok)
         toast({ title: t('common:pins.couldntMove'), body: result.error, tone: 'danger' })
       reload()

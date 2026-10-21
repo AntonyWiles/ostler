@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 export function useConfig() {
@@ -11,7 +11,7 @@ export function useConfig() {
     const loadConfig = async () => {
       setLoading(true)
       try {
-        const result = await window.nexusAPI.getConfig()
+        const result = await window.ostlerAPI.getConfig()
         if (result.ok) {
           setConfig(result.value)
         } else {
@@ -29,7 +29,7 @@ export function useConfig() {
   const updateConfig = useCallback(async (updates: RendererConfigUpdate) => {
     setLoading(true)
     try {
-      const result = await window.nexusAPI.updateConfig(updates)
+      const result = await window.ostlerAPI.updateConfig(updates)
       if (result.ok) {
         setConfig(result.value)
         return true

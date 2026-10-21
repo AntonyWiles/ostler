@@ -1,4 +1,4 @@
-import type { PlanningDependencyType, PlanningMilestone, PlanningWorkItem } from '../nexus-api'
+import type { PlanningDependencyType, PlanningMilestone, PlanningWorkItem } from '../ostler-api'
 import { dependencyLinksOf } from './dependency-links'
 import { compareIsoDates, isIsoDate, isoDaysBetween, shiftIsoDate } from '../dates'
 import { taskTimelineBar, timelineBarSpan } from './timeline'

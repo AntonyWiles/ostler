@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ProjectStateUpdate, RendererConfig } from '@shared/nexus-api'
+import type { ProjectStateUpdate, RendererConfig } from '@shared/ostler-api'
 import {
   canPlanAndSplit,
   FeaturesProvider,
@@ -13,7 +13,7 @@ import {
   viewContext,
   type Features
 } from '@renderer/navigation/features'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 function config(agents: boolean, ai: boolean): RendererConfig {
   return {
@@ -37,7 +37,7 @@ describe('useFeatures', () => {
   ])('reads agents=%s and ai=%s from the config', async (agents, ai) => {
     expect(featuresFromConfig(config(agents, ai))).toEqual({ agents, ai, loaded: true })
 
-    installNexusApi({ getConfig: async () => ({ ok: true, value: config(agents, ai) }) })
+    installOstlerApi({ getConfig: async () => ({ ok: true, value: config(agents, ai) }) })
     render(
       <FeaturesProvider>
         <Probe />
@@ -47,7 +47,7 @@ describe('useFeatures', () => {
   })
 
   it('hides nothing for good before the config is read', () => {
-    installNexusApi({ getConfig: () => new Promise(() => {}) })
+    installOstlerApi({ getConfig: () => new Promise(() => {}) })
     render(
       <FeaturesProvider>
         <Probe />
@@ -74,7 +74,7 @@ describe('ProjectFeaturesProvider', () => {
   }
 
   function renderProject(profile: 'software' | 'general', agents = true) {
-    installNexusApi({
+    installOstlerApi({
       getProjectAISettings: async () => ({
         ok: true,
         value: { projectId: 'p1', profileSetting: 'auto', profile }
@@ -130,7 +130,7 @@ describe('where To triage is offered', () => {
     try {
       let waiting = ['p1']
       let listener: ((update: ProjectStateUpdate) => void) | null = null
-      installNexusApi({
+      installOstlerApi({
         getConfig: async () => ({ ok: true, value: config(false, false) }),
         getTriageWaiting: async () => ({ ok: true, value: waiting }),
         onProjectStateChange: (callback) => {

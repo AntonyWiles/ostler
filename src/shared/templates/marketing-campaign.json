@@ -1,5 +1,5 @@
 {
-  "format": "nexus-project-package",
+  "format": "ostler-project-package",
   "version": 1,
   "template": {
     "description": "Plan a campaign from audience and message to launch and results.",

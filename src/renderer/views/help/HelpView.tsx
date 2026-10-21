@@ -55,9 +55,9 @@ export function HelpView() {
   }
 
   return (
-    <div className="nexus-help">
-      <nav className="nexus-help-nav" aria-label={t('help:helpView.userGuidePages')}>
-        <h1 className="nexus-help-nav-title">{t('help:helpView.userGuide')}</h1>
+    <div className="ostler-help">
+      <nav className="ostler-help-nav" aria-label={t('help:helpView.userGuidePages')}>
+        <h1 className="ostler-help-nav-title">{t('help:helpView.userGuide')}</h1>
         <SearchField
           label={t('help:helpView.searchGuide')}
           placeholder={t('help:helpView.searchGuide')}
@@ -66,7 +66,7 @@ export function HelpView() {
           slashShortcut
         />
         {searching && (
-          <p className="nexus-help-nav-status" role="status">
+          <p className="ostler-help-nav-status" role="status">
             {listed.length === 0
               ? t('help:helpView.noPageMentions')
               : t('help:helpView.foundPages', { count: listed.length })}
@@ -77,13 +77,13 @@ export function HelpView() {
             <li key={entry.slug}>
               <Link
                 to={helpPath(entry.slug)}
-                className="nexus-help-nav-link"
+                className="ostler-help-nav-link"
                 aria-current={entry.slug === current.slug ? 'page' : undefined}
               >
                 <span>{entry.title}</span>
                 {searching && (
                   <span
-                    className="nexus-help-nav-count"
+                    className="ostler-help-nav-count"
                     aria-label={t('help:helpView.matches', { count })}
                   >
                     {count}
@@ -94,18 +94,18 @@ export function HelpView() {
           ))}
         </ul>
       </nav>
-      <article className="nexus-help-page" ref={articleRef} aria-labelledby="nexus-help-title">
-        <h2 id="nexus-help-title" className="nexus-help-title">
+      <article className="ostler-help-page" ref={articleRef} aria-labelledby="ostler-help-title">
+        <h2 id="ostler-help-title" className="ostler-help-title">
           {current.title}
         </h2>
         {searching && (
-          <p className="nexus-help-page-status" role="status">
+          <p className="ostler-help-page-status" role="status">
             {here === 0
               ? t('help:helpView.notPage')
               : t('help:helpView.matchesPageHighlighted', { count: here })}
           </p>
         )}
-        <div className="nexus-help-markdown">
+        <div className="ostler-help-markdown">
           <GuideMarkdown highlight={query}>{current.body}</GuideMarkdown>
         </div>
       </article>

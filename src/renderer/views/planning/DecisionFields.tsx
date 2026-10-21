@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { useWritingHelp, WritingHelpLayout } from '../../components/WritingHelp'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import { useStatusWords } from '../../context/ColumnsContext'

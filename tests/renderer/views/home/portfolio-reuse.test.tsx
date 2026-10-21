@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ProjectStateUpdate, RendererProject } from '@shared/nexus-api'
+import type { ProjectStateUpdate, RendererProject } from '@shared/ostler-api'
 import {
   forgetPortfolioSummaries,
   usePortfolioSummary
 } from '@renderer/views/planning/usePortfolioSummary'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = (id: string) => ({ id, name: id.toUpperCase(), enabled: true }) as RendererProject
 const projects = [project('alpha'), project('beta'), project('gamma')]
@@ -17,7 +17,7 @@ function fakeApi() {
     ok: true as const,
     value: []
   }))
-  installNexusApi({
+  installOstlerApi({
     getPlanningWorkItems,
     getPlanningMilestones: async () => ({ ok: true, value: [] }),
     getPlanningProjectMetrics: async () => ({ ok: true, value: {} as never }),
@@ -72,8 +72,8 @@ describe("Home's project summaries", () => {
     const api = fakeApi()
     // Main answers only when the test says so.
     const waiting: Array<() => void> = []
-    const answered = window.nexusAPI.getPlanningWorkItems
-    window.nexusAPI.getPlanningWorkItems = (projectId) =>
+    const answered = window.ostlerAPI.getPlanningWorkItems
+    window.ostlerAPI.getPlanningWorkItems = (projectId) =>
       new Promise((resolve) => waiting.push(() => resolve(answered(projectId))))
     const view = renderHook(() => usePortfolioSummary(projects))
     await waitFor(() => expect(waiting).toHaveLength(1))

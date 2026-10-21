@@ -12,7 +12,7 @@ import { boundsOnScreen } from '../window-state'
  * Pop out a view (N5.8a, N43): the pop-out windows that are open, at most
  * eight, and what `config.popOuts` remembers of each route (its size and
  * place, Reopen at start, and whether it was open at quit). Every window is
- * made by `deps.create`, which goes through `createNexusWindow` like the main
+ * made by `deps.create`, which goes through `createOstlerWindow` like the main
  * window, so a pop-out has the main window's security settings and stays off
  * screen exactly when the main window does.
  */
@@ -36,7 +36,7 @@ export interface PopOutPlace {
 export interface PopOutWindowsDependencies<W extends PopOutWindowLike> {
   /** Opens a window on `route` at `place` (through `createPopOutWindow`). */
   create(route: string, place: PopOutPlace): W
-  /** Brings an open pop-out forward (`focusWindow`, which stays off screen when Nexus does). */
+  /** Brings an open pop-out forward (`focusWindow`, which stays off screen when Ostler does). */
   focus(win: W): void
   /** `config.popOuts.windows` as it is now. */
   read(): PopOutWindowState[]
@@ -108,7 +108,7 @@ export class PopOutWindows<W extends PopOutWindowLike> {
     const target = parsePopOutRoute(route)
     if (!target) throw new Error('Pop out Home or one project view')
     if (target.kind === 'project' && !this.deps.projectExists(target.projectId)) {
-      throw new Error('That project is not in Nexus any more')
+      throw new Error('That project is not in Ostler any more')
     }
     const already = this.windows.get(route)
     if (already && !already.isDestroyed()) {

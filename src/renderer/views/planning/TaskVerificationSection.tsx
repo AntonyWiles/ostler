@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PlanningWorkItem, TaskStatusReviewItem } from '@shared/nexus-api'
+import type { PlanningWorkItem, TaskStatusReviewItem } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { assertResult } from '../../utils/unwrap-result'
 import { useFeatures } from '../../navigation/features'
@@ -68,7 +68,7 @@ export function TaskVerificationSection({
     setBusy(true)
     setReviewError(null)
     try {
-      const result = await window.nexusAPI.reviewTaskStatus(item.projectId, [item.id])
+      const result = await window.ostlerAPI.reviewTaskStatus(item.projectId, [item.id])
       assertResult(result)
       setFinding(result.value.items[0] ?? null)
     } catch (error) {
@@ -87,7 +87,7 @@ export function TaskVerificationSection({
     setBusy(true)
     setReviewError(null)
     try {
-      const result = await window.nexusAPI.acceptTaskStatusReview(
+      const result = await window.ostlerAPI.acceptTaskStatusReview(
         item.id,
         finding.recommendedVerification,
         finding.evidenceAssessment

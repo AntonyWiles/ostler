@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { LibraryItem } from '@shared/nexus-api'
+import type { LibraryItem } from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { formatDate } from '@shared/format'
 import { t } from '@shared/i18n'
@@ -51,7 +51,7 @@ export function MakeLineTasksDialog({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.getPlanningLabels(item.projectId).then((result) => {
+    void window.ostlerAPI.getPlanningLabels(item.projectId).then((result) => {
       if (live && result.ok) setLabels(result.value.map((label) => label.name))
     })
     return () => {
@@ -81,7 +81,7 @@ export function MakeLineTasksDialog({
     if (busy || drafts.length === 0) return
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.makeLineTasks(item.projectId, {
+    const result = await window.ostlerAPI.makeLineTasks(item.projectId, {
       itemId: item.id,
       revision: item.revision,
       body: request.body,
@@ -95,7 +95,7 @@ export function MakeLineTasksDialog({
     const made = result.value
     onMade(made.item)
     toastUndo(t('library:lineTasks.made', { count: made.taskIds.length }), async () => {
-      const undone = await window.nexusAPI.undoLineTasks(item.projectId, {
+      const undone = await window.ostlerAPI.undoLineTasks(item.projectId, {
         itemId: item.id,
         taskIds: made.taskIds,
         revision: made.item.revision,
@@ -150,16 +150,16 @@ export function MakeLineTasksDialog({
       )}
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       {drafts.length === 0 ? (
-        <p className="nexus-line-tasks-empty">{t('library:lineTasks.nothing')}</p>
+        <p className="ostler-line-tasks-empty">{t('library:lineTasks.nothing')}</p>
       ) : (
-        <ul className="nexus-line-tasks" aria-label={t('library:lineTasks.previewList')}>
+        <ul className="ostler-line-tasks" aria-label={t('library:lineTasks.previewList')}>
           {drafts.map((draft) => {
             const assignee = personName(draft.assigneeId)
             const lines = draft.description ? draft.description.split('\n').length : 0
             return (
-              <li key={draft.line} className="nexus-line-tasks__row">
-                <span className="nexus-line-tasks__title">{draft.title}</span>
-                <span className="nexus-line-tasks__fields">
+              <li key={draft.line} className="ostler-line-tasks__row">
+                <span className="ostler-line-tasks__title">{draft.title}</span>
+                <span className="ostler-line-tasks__fields">
                   <Badge>{backlog}</Badge>
                   {draft.labels.map((label) => (
                     <Badge key={label}>#{label}</Badge>
@@ -174,7 +174,7 @@ export function MakeLineTasksDialog({
                     </Badge>
                   )}
                   {lines > 0 && (
-                    <span className="nexus-line-tasks__more">
+                    <span className="ostler-line-tasks__more">
                       {t('library:lineTasks.descriptionLines', { count: lines })}
                     </span>
                   )}

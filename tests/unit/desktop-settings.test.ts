@@ -7,7 +7,7 @@ import {
   isValidHotkey,
   normalizeDesktopSettings,
   normalizeMenuContext
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { notificationTarget } from '../../electron/services/notification-service'
 
 describe('badgeText', () => {

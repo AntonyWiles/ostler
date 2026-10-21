@@ -5,7 +5,7 @@ import type {
   FileCategory,
   FileChangeType,
   WatchEvent
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 const ALL_CATEGORIES: FileCategory[] = [
   'source',

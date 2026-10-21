@@ -9,7 +9,7 @@ import { ProjectScaffoldService } from '../../electron/services/project-scaffold
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { ImportService } from '../../electron/services/import-service'
 import { buildTasksCsv } from '../../electron/services/export-service'
-import type { CsvUpdatePreview, CsvUpdateResult, WatchedProject } from '../../src/shared/nexus-api'
+import type { CsvUpdatePreview, CsvUpdateResult, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 vi.mock('electron', () => ({
@@ -25,7 +25,7 @@ describe('scores through Edit in Excel (N1.1b)', () => {
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-idea-excel-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-idea-excel-'))
     const databasePath = await createMigratedDatabase(tempDir)
     store = new ConfigStore(path.join(tempDir, 'config.json'))
     planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))

@@ -1,7 +1,7 @@
 /* The app's sidebar:
    240 px, collapsing to 56 px of icons. Tokens only. */
 
-.nexus-sidebar {
+.ostler-sidebar {
   display: flex;
   flex-direction: column;
   width: calc(var(--space-1200) * 5);
@@ -14,17 +14,17 @@
   transition: width var(--motion-normal) var(--ease-standard);
 }
 
-.nexus-sidebar.collapsed {
+.ostler-sidebar.collapsed {
   width: calc(var(--space-1200) + var(--space-200));
 }
 
 /* When the window is short or zoomed, the sidebar scrolls; its parts keep
    their height instead of being squeezed over each other (P9.2). */
-.nexus-sidebar > * {
+.ostler-sidebar > * {
   flex-shrink: 0;
 }
 
-.nexus-sidebar-header {
+.ostler-sidebar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -34,13 +34,13 @@
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.nexus-sidebar.collapsed .nexus-sidebar-header {
+.ostler-sidebar.collapsed .ostler-sidebar-header {
   flex-direction: column;
   justify-content: center;
   padding: var(--space-100);
 }
 
-.nexus-sidebar-logo {
+.ostler-sidebar-logo {
   display: flex;
   align-items: center;
   gap: var(--space-200);
@@ -53,23 +53,23 @@
   color: var(--color-link);
 }
 
-.nexus-sidebar-search {
+.ostler-sidebar-search {
   padding: var(--space-200) var(--space-200) 0;
 }
 
-.nexus-sidebar-nav {
+.ostler-sidebar-nav {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
   padding: var(--space-200);
 }
 
-.nexus-sidebar-nav--end {
+.ostler-sidebar-nav--end {
   margin-top: auto;
   border-top: var(--border-width) solid var(--color-border);
 }
 
-.nexus-sidebar-link {
+.ostler-sidebar-link {
   display: flex;
   align-items: center;
   gap: var(--space-200);
@@ -88,29 +88,29 @@
   cursor: pointer;
 }
 
-.nexus-sidebar-link:hover {
+.ostler-sidebar-link:hover {
   background: var(--color-surface-hover);
   color: var(--color-text);
   text-decoration: none;
 }
 
-.nexus-sidebar-link.active {
+.ostler-sidebar-link.active {
   background: var(--color-surface-selected);
   color: var(--color-text);
 }
 
-.nexus-sidebar-link:focus-visible {
+.ostler-sidebar-link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: calc(var(--focus-ring-offset) * -1);
 }
 
-.nexus-sidebar.collapsed .nexus-sidebar-link {
+.ostler-sidebar.collapsed .ostler-sidebar-link {
   justify-content: center;
   padding-right: 0;
   padding-left: 0;
 }
 
-.nexus-sidebar-label {
+.ostler-sidebar-label {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -118,13 +118,13 @@
   white-space: nowrap;
 }
 
-.nexus-sidebar-search-button {
+.ostler-sidebar-search-button {
   border-color: var(--color-border);
   background: var(--color-surface-sunken);
   font-weight: var(--weight-regular);
 }
 
-.nexus-sidebar-count {
+.ostler-sidebar-count {
   min-width: var(--space-500);
   padding: 0 var(--space-150);
   border-radius: var(--radius-full);
@@ -134,11 +134,11 @@
   text-align: center;
 }
 
-.nexus-sidebar.collapsed .nexus-sidebar-count {
+.ostler-sidebar.collapsed .ostler-sidebar-count {
   display: none;
 }
 
-.nexus-sidebar-projects {
+.ostler-sidebar-projects {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -146,14 +146,14 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
-.nexus-sidebar-projects-header {
+.ostler-sidebar-projects-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: var(--space-200) 0 var(--space-100) var(--space-200);
 }
 
-.nexus-sidebar.collapsed .nexus-sidebar-projects-header {
+.ostler-sidebar.collapsed .ostler-sidebar-projects-header {
   justify-content: center;
   padding-left: 0;
 }
@@ -179,7 +179,7 @@
 }
 
 /* Areas (N5.1): headings that fold, each over its own list. */
-.nexus-sidebar-projects-actions {
+.ostler-sidebar-projects-actions {
   display: flex;
   align-items: center;
   gap: var(--space-050);

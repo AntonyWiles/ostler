@@ -10,7 +10,7 @@ import type {
   PlanningTaskType,
   PlanningWorkItem,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import type { ReleaseNotes } from '../../src/shared/release-notes'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
@@ -40,7 +40,7 @@ describe('automation-http-server.ts release notes (N9.9)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-release-notes-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-release-notes-'))
     projects = [watched('home', 'token-home'), watched('other', 'token-other')]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))

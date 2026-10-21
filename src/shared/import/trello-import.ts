@@ -5,7 +5,7 @@ import type {
   TrelloImportOptions,
   TrelloImportPreview,
   TrelloListMapping
-} from '../nexus-api'
+} from '../ostler-api'
 import {
   cleanImportedText,
   clip,

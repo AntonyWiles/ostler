@@ -1,4 +1,4 @@
-import type { RoundComparison, RoundComparisonCell } from '@shared/nexus-api'
+import type { RoundComparison, RoundComparisonCell } from '@shared/ostler-api'
 import { formatHours } from '@shared/time/duration'
 import { t } from '@shared/i18n'
 

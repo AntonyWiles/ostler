@@ -4,7 +4,7 @@ import type {
   CalendarLinkFailure,
   IcsTimeZone,
   StoredCalendar
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 interface CalendarRow {
   id: string

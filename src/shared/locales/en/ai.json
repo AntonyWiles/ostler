@@ -1,5 +1,5 @@
 {
-  "askNexus": {
+  "askOstler": {
     "title": "Ask {{brand}}",
     "description": "Ask a question about your projects. {{brand}} finds the tasks, comments, decisions and notes that answer it, and {{aiName}} answers from them.",
     "question": "Question",
@@ -209,7 +209,7 @@
     "milestone": "Milestone",
     "checklist": "Checklist",
     "oneObservableConditionPer": "One observable condition per line.",
-    "whyNexusAiSuggested": "Why {{aiName}} suggested this",
+    "whyOstlerAiSuggested": "Why {{aiName}} suggested this",
     "noMilestone": "No milestone",
     "backlog": "Backlog",
     "ready": "Ready",
@@ -218,7 +218,7 @@
   "aiBreakdownDialog": {
     "breakDown": "Break down \"{{aiGoalTitle}}\"",
     "cancel": "Cancel",
-    "nexusAiDidNot": "{{aiName}} did not suggest any more work for this goal.",
+    "ostlerAiDidNot": "{{aiName}} did not suggest any more work for this goal.",
     "suggestionPriority": "Suggestion {{number}} priority",
     "suggestionChecklist": "Suggestion {{number}} checklist",
     "oneThingCheckPer": "One thing to check per line.",
@@ -317,7 +317,7 @@
     "waiting": "Waiting",
     "failed": "Failed",
     "queued": " · queued",
-    "chooseWhatNexusAi": "Choose what {{aiName}} reads while it plans.",
+    "chooseWhatOstlerAi": "Choose what {{aiName}} reads while it plans.",
     "reviewPlanPhasesBefore": "Review the plan and the phases before any task is written.",
     "phasesBeingSplitInto": "The phases are being split into tasks.",
     "checkTasksThenCreate": "Check the tasks, then create them.",

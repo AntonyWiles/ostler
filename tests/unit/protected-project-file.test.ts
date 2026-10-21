@@ -20,7 +20,7 @@ const WRONG = /This password does not open the file, or the file is damaged/
 
 let dir: string
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-protected-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-protected-'))
 })
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true })
@@ -33,7 +33,7 @@ function plainFile(bytes: Buffer): string {
 }
 
 function protect(bytes: Buffer, password = 'correct horse'): string {
-  const target = path.join(dir, 'protected.nexus-project')
+  const target = path.join(dir, 'protected.ostler-project')
   encryptProjectFile(plainFile(bytes), target, password, FAST)
   return target
 }

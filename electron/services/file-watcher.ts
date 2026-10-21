@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { EventEmitter } from 'events'
 import * as path from 'path'
 import * as fs from 'fs'
-import type { WatchEvent, WatcherStatus, FileChangeType, WatchedProject } from '@shared/nexus-api'
+import type { WatchEvent, WatcherStatus, FileChangeType, WatchedProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { classifyFile, getExtension } from './file-classifier'
 

@@ -6,11 +6,11 @@ import { LibraryService, libraryContextBudget } from '../../electron/services/li
 import {
   LIBRARY_CONTEXT_BUDGET_CHARS,
   LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 /**
- * How much of the Library goes with one Nexus AI request. The chat sends it
+ * How much of the Library goes with one Ostler AI request. The chat sends it
  * with every message, so it has the small budget; a planning action runs once
  * and has the large one. Either way the project's primary brief is sent
  * first and whole, even when it alone is longer than the budget, and the
@@ -22,7 +22,7 @@ let library: LibraryService
 const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-context-budget-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-context-budget-'))
   library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
 })
 

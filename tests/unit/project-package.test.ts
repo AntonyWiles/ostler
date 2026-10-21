@@ -12,7 +12,7 @@ import { BUILT_IN_TEMPLATES } from '../../src/shared/templates'
 
 function base(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    format: 'nexus-project-package',
+    format: 'ostler-project-package',
     version: 1,
     project: { name: 'Party' },
     milestones: [{ ref: 'm1', name: 'Booked' }],
@@ -127,7 +127,7 @@ describe('validateProjectPackage', () => {
 
   it('refuses the wrong format or version, bad dates and bad colours', () => {
     expect(refusal(base({ format: 'trello' }))).toBe(
-      "package.format must be 'nexus-project-package'"
+      "package.format must be 'ostler-project-package'"
     )
     expect(refusal(base({ version: 2 }))).toMatch(/^package.version 2 is not supported/)
     const dated = base()

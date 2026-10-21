@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import type { TimeEntry } from '@shared/nexus-api'
+import type { TimeEntry } from '@shared/ostler-api'
 import { formatIsoDate } from '@shared/dates'
 import { formatMoney } from '@shared/money'
 import { formatHours } from '@shared/time/duration'

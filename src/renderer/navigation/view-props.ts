@@ -1,4 +1,4 @@
-import type { RendererProject, SavedViewConfig } from '@shared/nexus-api'
+import type { RendererProject, SavedViewConfig } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../hooks/usePlanningWorkspace'
 import type { ViewContext } from './registry'
 

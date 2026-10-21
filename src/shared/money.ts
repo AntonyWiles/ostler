@@ -7,7 +7,7 @@ import { isIsoDate } from './dates'
  * automation API and every screen. Amounts are whole minor units (pence,
  * cents, yen, fils), so every sum is exact; a currency's decimal places come
  * from `Intl.NumberFormat`. Every amount is in the project's one currency:
- * Nexus never converts.
+ * Ostler never converts.
  */
 
 /** Common ISO 4217 codes, offered in the currency picker. */

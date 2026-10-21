@@ -12,7 +12,7 @@ describe('PlanningService waits-on types and lag (N7.2a)', () => {
   let service: PlanningService
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-dependency-links-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-dependency-links-'))
     service = new PlanningService(await createMigratedDatabase(tempDir), () => ['project-one'])
   })
 

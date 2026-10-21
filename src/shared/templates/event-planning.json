@@ -1,5 +1,5 @@
 {
-  "format": "nexus-project-package",
+  "format": "ostler-project-package",
   "version": 1,
   "template": {
     "description": "Organise an event: venue, guests, suppliers and the day itself.",

@@ -15,7 +15,7 @@ import type {
   HarnessTaskReport,
   PlanningPriority,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 
 export interface StoredSession extends Omit<HarnessSession, 'blocked'> {
   status: 'active' | 'done' | 'blocked'
@@ -72,7 +72,7 @@ export interface StoredHarnessState {
 
 export interface MonitorState {
   interval: NodeJS.Timeout | null
-  lastState: import('@shared/nexus-api').HarnessProjectState | null
+  lastState: import('@shared/ostler-api').HarnessProjectState | null
   options: HarnessAutomationOptions
   lastReport: HarnessReport
   /**
@@ -274,5 +274,5 @@ export function formatHarnessReportMarkdown(report: HarnessReport, projectName: 
         .join('\n')
     : '- None'
 
-  return `# Nexus Harness Report — ${projectName}\n\nGenerated: ${report.generatedAt}\nWindow: ${report.windowStart} to ${report.windowEnd}\n\n${report.summary}\n\n## Metrics\n\n| Metric | Value |\n| --- | ---: |\n${metricRows}\n\n## Alerts\n\n${alerts}\n\n## Recent events\n\n${events}\n`
+  return `# Ostler Harness Report — ${projectName}\n\nGenerated: ${report.generatedAt}\nWindow: ${report.windowStart} to ${report.windowEnd}\n\n${report.summary}\n\n## Metrics\n\n| Metric | Value |\n| --- | ---: |\n${metricRows}\n\n## Alerts\n\n${alerts}\n\n## Recent events\n\n${events}\n`
 }

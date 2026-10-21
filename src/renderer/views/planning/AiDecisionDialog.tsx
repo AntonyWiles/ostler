@@ -16,7 +16,7 @@ const EMPTY: DecisionDraftFields = {
   linkedWorkItemIds: []
 }
 
-/** Review and edit Nexus AI's decision draft; nothing is saved until Save decision. */
+/** Review and edit Ostler AI's decision draft; nothing is saved until Save decision. */
 export function AiDecisionDialog({ ws }: { ws: PlanningWorkspace }) {
   const draft = ws.aiDecisionDraft
   const [fields, setFields] = useState<DecisionDraftFields>(EMPTY)

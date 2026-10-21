@@ -16,7 +16,7 @@ describe('PlanningService manual order', () => {
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-order-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-order-'))
     databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => projectIds)
   })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { StatusUpdate, StatusUpdateHealth } from '@shared/nexus-api'
+import type { StatusUpdate, StatusUpdateHealth } from '@shared/ostler-api'
 import {
   MAX_STATUS_UPDATE_NOTE,
   STATUS_UPDATE_HEALTHS,
@@ -16,7 +16,7 @@ import './StatusUpdates.css'
 /**
  * Post a status update (N5.5), or edit one: three health choices, each with
  * words and an icon (arrow keys move between them), and a Markdown note of
- * at most 2,000 characters. With Nexus AI set up, Draft from activity fills
+ * at most 2,000 characters. With Ostler AI set up, Draft from activity fills
  * both for the person to change; nothing is posted until they press Post.
  */
 export function StatusUpdateDialog({
@@ -46,7 +46,7 @@ export function StatusUpdateDialog({
   const draft = async () => {
     setDrafting(true)
     setError(null)
-    const result = await window.nexusAPI.draftStatusUpdate(projectId)
+    const result = await window.ostlerAPI.draftStatusUpdate(projectId)
     setDrafting(false)
     if (!result.ok) {
       setError(result.error)
@@ -68,12 +68,12 @@ export function StatusUpdateDialog({
     setBusy(true)
     setError(null)
     if (editing) {
-      const result = await window.nexusAPI.editStatusUpdate(editing.id, { health, note })
+      const result = await window.ostlerAPI.editStatusUpdate(editing.id, { health, note })
       setBusy(false)
       if (!result.ok) return setError(result.error)
       onSaved({ update: result.value.after, before: result.value.before })
     } else {
-      const result = await window.nexusAPI.postStatusUpdate(projectId, { health, note })
+      const result = await window.ostlerAPI.postStatusUpdate(projectId, { health, note })
       setBusy(false)
       if (!result.ok) return setError(result.error)
       onSaved({ update: result.value })

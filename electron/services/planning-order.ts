@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { MAX_ORDER_KEY_LENGTH, orderKeyBetween, spacedOrderKeys } from '@shared/planning/order-key'
-import type { PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItemStatus } from '@shared/ostler-api'
 
 /**
  * Where a task goes in its project's manual order (D31). The key itself is

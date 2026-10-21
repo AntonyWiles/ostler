@@ -5,7 +5,7 @@ import {
   toMilestoneInput,
   toWorkItemInput,
   type ChatProposal
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { TASK_PRIORITY_LABELS } from '@shared/task-labels'
 import { Badge, Button, InlineAlert } from '../ui'
 import { Check } from '../ui/icons'
@@ -84,9 +84,9 @@ export function ProposalCards({
     try {
       let result
       if (proposal.type === 'goal') {
-        result = await window.nexusAPI.createPlanningGoal(projectId, toGoalInput(proposal))
+        result = await window.ostlerAPI.createPlanningGoal(projectId, toGoalInput(proposal))
       } else if (proposal.type === 'milestone') {
-        result = await window.nexusAPI.createPlanningMilestone(
+        result = await window.ostlerAPI.createPlanningMilestone(
           projectId,
           toMilestoneInput(proposal)
         )
@@ -94,7 +94,7 @@ export function ProposalCards({
         const milestoneId = proposal.milestone
           ? (tracked.milestones.get(proposal.milestone.toLowerCase()) ?? null)
           : null
-        result = await window.nexusAPI.createPlanningWorkItem(
+        result = await window.ostlerAPI.createPlanningWorkItem(
           projectId,
           toWorkItemInput(proposal, milestoneId)
         )

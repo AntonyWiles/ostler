@@ -17,7 +17,7 @@ import type {
   HarnessSessionDiff,
   HarnessTask,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
@@ -72,7 +72,7 @@ export function useAgentQueue(
   >(null)
 
   const refreshHarnessState = async (forProjectId = projectId) => {
-    const harnessResult = await window.nexusAPI.getHarnessState(forProjectId)
+    const harnessResult = await window.ostlerAPI.getHarnessState(forProjectId)
     if (harnessResult.ok) setHarnessState(harnessResult.value)
   }
 
@@ -91,7 +91,7 @@ export function useAgentQueue(
 
   /**
    * Every open session, newest first. Embedded ones carry the full picture --
-   * Nexus runs the process and records each tool call -- while an external
+   * Ostler runs the process and records each tool call -- while an external
    * agent's transcript holds whatever it posted over the harness API. Both are
    * worth opening; excluding external sessions left the toolbar saying
    * "1 running" with nothing to look at.
@@ -152,7 +152,7 @@ export function useAgentQueue(
       t('tasks:useAgentQueue.couldntQueueTaskTry'),
       async () => {
         if (hidden) {
-          const shown = await window.nexusAPI.updatePlanningWorkItem(
+          const shown = await window.ostlerAPI.updatePlanningWorkItem(
             item.id,
             hidden.kind === 'someday' ? { someday: false } : { showFrom: null }
           )
@@ -161,7 +161,7 @@ export function useAgentQueue(
             current.map((candidate) => (candidate.id === item.id ? shown.value : candidate))
           )
         }
-        const result = await window.nexusAPI.queuePlanningWorkItem(
+        const result = await window.ostlerAPI.queuePlanningWorkItem(
           item.projectId,
           item.id,
           runChoice
@@ -182,7 +182,7 @@ export function useAgentQueue(
   const setTaskRunModel = async (task: HarnessTask, choice: AgentRunChoice) =>
     Boolean(
       await runBusy(t('agents:runModel.couldntChangeModel'), async () => {
-        assertResult(await window.nexusAPI.setHarnessTaskRunModel(projectId, task.id, choice))
+        assertResult(await window.ostlerAPI.setHarnessTaskRunModel(projectId, task.id, choice))
         await refreshHarnessState()
         return true
       })
@@ -197,7 +197,7 @@ export function useAgentQueue(
     if (workItemIds.length === 0 || !projectId) return null
     return (
       (await runBusy(t('tasks:useAgentQueue.couldntQueueTasksTry'), async () => {
-        const result = await window.nexusAPI.queuePlanningWorkItems(projectId, workItemIds)
+        const result = await window.ostlerAPI.queuePlanningWorkItems(projectId, workItemIds)
         assertResult(result)
         const queuedById = new Map(
           result.value.queued.map((handoff) => [handoff.workItem.id, handoff.workItem])
@@ -237,7 +237,7 @@ export function useAgentQueue(
     await runBusy(
       t('tasks:useAgentQueue.couldntStartAgentTry'),
       async () => {
-        const result = await window.nexusAPI.startHarnessEmbeddedSession(projectId, task.id)
+        const result = await window.ostlerAPI.startHarnessEmbeddedSession(projectId, task.id)
         if (!result.ok) setError(result.error)
         else await loadPlanning()
       },
@@ -265,7 +265,7 @@ export function useAgentQueue(
     setSessionDiff(null)
     const loadDiff = async () => {
       setSessionDiffLoading(true)
-      const result = await window.nexusAPI.getHarnessSessionDiff(
+      const result = await window.ostlerAPI.getHarnessSessionDiff(
         projectId,
         selectedHarnessSession.id
       )
@@ -292,7 +292,7 @@ export function useAgentQueue(
   const copyAgentHandoff = async (item: PlanningWorkItem) => {
     setError(null)
     // Built and copied by main, which holds the token the handoff carries.
-    const copied = await window.nexusAPI.copyPlanningAgentHandoff(item.projectId, item.id)
+    const copied = await window.ostlerAPI.copyPlanningAgentHandoff(item.projectId, item.id)
     if (!copied.ok) {
       setError(copied.error)
       return
@@ -305,7 +305,7 @@ export function useAgentQueue(
   /**
    * Where to send someone who needs to act on an agent workspace but has no
    * work item to open. Overview is the real destination: its drift table
-   * lists every workspace Nexus manages, with each one's branch and whether
+   * lists every workspace Ostler manages, with each one's branch and whether
    * it has uncommitted changes.
    */
   const openAgentAttention = () => navigate(projectPath(projectId, 'overview'))

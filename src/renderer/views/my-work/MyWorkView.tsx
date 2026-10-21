@@ -14,7 +14,7 @@ import type {
   PlanningPriority,
   PlanningWorkItemStatus,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   MY_WORK_COLUMN_IDS,
   MY_WORK_COMPARERS,
@@ -30,7 +30,7 @@ import { visibleStatuses } from '@shared/board-columns'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { t } from '@shared/i18n'
 import { ChecklistItemRows } from '../home/ChecklistItemRows'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useAllProjectColumns, useStatusLabelFor } from '../../context/ColumnsContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
@@ -140,7 +140,7 @@ function useSettled<T>(value: T, delay: number): T {
  */
 export function MyWorkView() {
   const people = usePeople()
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const navigate = useNavigate()
   const { toast } = useToast()
   // The list is read again after every change, so the notice needs no reload of its own.
@@ -199,7 +199,7 @@ export function MyWorkView() {
   const work = useHomeFeed<AssignedTask[]>(
     () =>
       personId
-        ? window.nexusAPI.getAssignedTasks(JSON.parse(askedKey))
+        ? window.ostlerAPI.getAssignedTasks(JSON.parse(askedKey))
         : Promise.resolve({ ok: true, value: [] }),
     [askedKey]
   )
@@ -209,7 +209,7 @@ export function MyWorkView() {
   const items = useHomeFeed<HomeChecklistItem[]>(
     () =>
       personId
-        ? window.nexusAPI.getAssignedChecklistItems(JSON.parse(itemsKey))
+        ? window.ostlerAPI.getAssignedChecklistItems(JSON.parse(itemsKey))
         : Promise.resolve({ ok: true, value: [] }),
     [itemsKey]
   )
@@ -223,7 +223,7 @@ export function MyWorkView() {
       return
     }
     let live = true
-    void window.nexusAPI.getPlanningMilestones(projectId).then((result) => {
+    void window.ostlerAPI.getPlanningMilestones(projectId).then((result) => {
       if (live && result.ok) setMilestones(result.value)
     })
     return () => {
@@ -252,7 +252,7 @@ export function MyWorkView() {
     work.setValue((current) =>
       (current ?? []).map((row) => (row.id === task.id ? { ...row, ...patch } : row))
     )
-    const result = await window.nexusAPI.updatePlanningWorkItem(task.id, patch)
+    const result = await window.ostlerAPI.updatePlanningWorkItem(task.id, patch)
     if (!result.ok) {
       toast({
         title: t('views:myWork.couldntChange', { title: task.title }),

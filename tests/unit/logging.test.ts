@@ -8,7 +8,7 @@ describe('FileLog', () => {
   let dir: string
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-log-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-log-'))
   })
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 

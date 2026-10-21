@@ -1,4 +1,4 @@
-import { MAX_RESOLUTION_REASON_LENGTH } from '@shared/nexus-api'
+import { MAX_RESOLUTION_REASON_LENGTH } from '@shared/ostler-api'
 import type {
   MarkDuplicateResult,
   PlanningActor,
@@ -6,7 +6,7 @@ import type {
   WatchedProject,
   WontDoOptions,
   WontDoResult
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { workItemDeletionBlocker } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'

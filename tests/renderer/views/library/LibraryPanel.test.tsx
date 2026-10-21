@@ -2,9 +2,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { CreateLibraryItemInput, LibraryItem } from '@shared/nexus-api'
+import type { CreateLibraryItemInput, LibraryItem } from '@shared/ostler-api'
 import { LibraryPanel } from '@renderer/views/project-detail/library/LibraryPanel'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 function item(id: string, kind: LibraryItem['kind'], title: string): LibraryItem {
   return {
@@ -38,7 +38,7 @@ function renderLibrary() {
     ok: true as const,
     value: ITEMS[1]
   }))
-  installNexusApi({
+  installOstlerApi({
     listLibraryItems: async () => ({ ok: true, value: ITEMS }),
     getLibraryAiContextSummary: async () => ({
       ok: true,
@@ -91,10 +91,10 @@ describe('LibraryPanel', () => {
     expect(screen.getAllByText('#beta').length).toBeGreaterThan(0)
   })
 
-  it('sets Nexus AI access with a segmented control', async () => {
+  it('sets Ostler AI access with a segmented control', async () => {
     const { updateLibraryItem } = renderLibrary()
     fireEvent.click(await screen.findByText('Writing style guide'))
-    const access = await screen.findByRole('radiogroup', { name: 'Nexus AI access' })
+    const access = await screen.findByRole('radiogroup', { name: 'Ostler AI access' })
     fireEvent.click(within(access).getByRole('radio', { name: 'Always' }))
     await waitFor(() =>
       expect(updateLibraryItem).toHaveBeenCalledWith('p1', 'a', { aiAccess: 'always' })
@@ -134,7 +134,7 @@ describe('LibraryPanel', () => {
   it('shows a clear overlay while files are dragged over it', async () => {
     renderLibrary()
     await screen.findByText('Writing style guide')
-    const library = document.querySelector('.nexus-library')!
+    const library = document.querySelector('.ostler-library')!
     fireEvent.dragEnter(library, { dataTransfer: { types: ['Files'], files: [] } })
     expect(screen.getByText('Drop to add to the library')).toBeTruthy()
   })

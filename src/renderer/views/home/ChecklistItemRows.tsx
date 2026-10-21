@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import type { HomeChecklistItem } from '@shared/nexus-api'
+import type { HomeChecklistItem } from '@shared/ostler-api'
 import { formatIsoDateShort, relativeDateText } from '@shared/dates'
 import { usePeople } from '../../context/PeopleContext'
 import { taskPath } from '../../navigation/paths'
@@ -26,7 +26,7 @@ export function ChecklistItemRows({
   const { toast } = useToast()
 
   const tick = async (item: HomeChecklistItem) => {
-    const result = await window.nexusAPI.setPlanningChecklistItemChecked(
+    const result = await window.ostlerAPI.setPlanningChecklistItemChecked(
       item.workItemId,
       item.text,
       true
@@ -44,14 +44,14 @@ export function ChecklistItemRows({
 
   if (items.length === 0) return null
   return (
-    <ul className="nexus-home-tasks" aria-label={t('views:checklistItemRows.items')}>
+    <ul className="ostler-home-tasks" aria-label={t('views:checklistItemRows.items')}>
       {items.map((item) => {
         const person = item.assigneeId ? people.byId.get(item.assigneeId) : undefined
         const due = relativeDateText(item.dueDate) || formatIsoDateShort(item.dueDate)
         return (
           <li
             key={`${item.workItemId}:${item.text}`}
-            className="nexus-home-task nexus-home-task--item"
+            className="ostler-home-task ostler-home-task--item"
           >
             <Checkbox
               label={null}
@@ -59,20 +59,23 @@ export function ChecklistItemRows({
                 text: item.text,
                 taskTitle: item.taskTitle
               })}
-              className="nexus-home-task__check"
+              className="ostler-home-task__check"
               checked={false}
               onChange={() => void tick(item)}
             />
-            <Link className="nexus-home-task__title" to={taskPath(item.projectId, item.workItemId)}>
+            <Link
+              className="ostler-home-task__title"
+              to={taskPath(item.projectId, item.workItemId)}
+            >
               {t('views:checklistItemRows.itemInTask', {
                 text: item.text,
                 taskTitle: item.taskTitle
               })}
             </Link>
-            <span className="nexus-home-task__meta">
-              <span className="nexus-home-task__project">
+            <span className="ostler-home-task__meta">
+              <span className="ostler-home-task__project">
                 <span
-                  className="nexus-home-task__dot"
+                  className="ostler-home-task__dot"
                   style={{ background: item.projectColor }}
                   aria-hidden="true"
                 />
@@ -87,7 +90,7 @@ export function ChecklistItemRows({
                   color={person.color}
                 />
               ) : (
-                <span className="nexus-home-task__nobody">{t('views:homeView.unassigned')}</span>
+                <span className="ostler-home-task__nobody">{t('views:homeView.unassigned')}</span>
               )}
             </span>
           </li>

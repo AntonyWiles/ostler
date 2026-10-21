@@ -17,7 +17,7 @@ export function denyWebPermissions(): void {
 
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:'])
 
-/** Whether `url` is one Nexus may hand to the operating system: http and https only. */
+/** Whether `url` is one Ostler may hand to the operating system: http and https only. */
 export function isAllowedExternalUrl(url: string): boolean {
   try {
     return EXTERNAL_PROTOCOLS.has(new URL(url).protocol)
@@ -26,14 +26,14 @@ export function isAllowedExternalUrl(url: string): boolean {
   }
 }
 
-/** The one way Nexus opens a link in the user's browser. */
+/** The one way Ostler opens a link in the user's browser. */
 export async function openExternalUrl(url: string): Promise<void> {
   if (!isAllowedExternalUrl(url)) throw new Error(t('errors:security.onlyHttpHttpsLinks'))
   await shell.openExternal(url)
 }
 
 /**
- * Call and Email on a contact (N6.5): the one other way Nexus hands an
+ * Call and Email on a contact (N6.5): the one other way Ostler hands an
  * address to Windows, which opens whatever app the person set for it. Only
  * `tel:` with digits (and a leading +) and `mailto:` with one address pass,
  * and callers build them from a contact's stored field (`openContactAddress`

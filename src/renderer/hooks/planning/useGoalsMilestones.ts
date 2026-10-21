@@ -4,7 +4,7 @@ import type {
   PlanningGoalStatus,
   PlanningMilestone,
   PlanningMilestoneStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import { t } from '@shared/i18n'
@@ -29,7 +29,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
 
   const setGoalStatus = async (goal: PlanningGoal, status: PlanningGoalStatus) => {
     await runBusy(t('tasks:useGoalsMilestones.couldntUpdateGoalTry'), async () => {
-      const result = await window.nexusAPI.updatePlanningGoal(goal.id, { status })
+      const result = await window.ostlerAPI.updatePlanningGoal(goal.id, { status })
       assertResult(result)
       replaceGoal(result.value)
     })
@@ -46,7 +46,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
     }
     return (
       (await runBusy(t('tasks:useGoalsMilestones.couldntUpdateGoalTry'), async () => {
-        const result = await window.nexusAPI.updatePlanningGoal(goal.id, {
+        const result = await window.ostlerAPI.updatePlanningGoal(goal.id, {
           title,
           outcome: updates.outcome.trim()
         })
@@ -59,7 +59,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
 
   const deleteGoal = async (goal: PlanningGoal) =>
     (await runBusy(t('tasks:useGoalsMilestones.couldntDeleteGoalTry'), async () => {
-      const result = await window.nexusAPI.deletePlanningGoal(goal.id)
+      const result = await window.ostlerAPI.deletePlanningGoal(goal.id)
       assertResult(result)
       setGoals((current) => current.filter((candidate) => candidate.id !== goal.id))
       return true
@@ -80,7 +80,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
       .filter(Boolean)
     return (
       (await runBusy(t('tasks:useGoalsMilestones.couldntUpdateMilestoneTry'), async () => {
-        const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
+        const result = await window.ostlerAPI.updatePlanningMilestone(milestone.id, {
           name,
           outcome: updates.outcome.trim(),
           ...(successCriteria ? { successCriteria } : {})
@@ -94,7 +94,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
 
   const deleteMilestone = async (milestone: PlanningMilestone) =>
     (await runBusy(t('tasks:useGoalsMilestones.couldntDeleteMilestoneTry'), async () => {
-      const result = await window.nexusAPI.deletePlanningMilestone(milestone.id)
+      const result = await window.ostlerAPI.deletePlanningMilestone(milestone.id)
       assertResult(result)
       setMilestones((current) => current.filter((candidate) => candidate.id !== milestone.id))
       return true
@@ -105,7 +105,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
     status: PlanningMilestoneStatus
   ) => {
     await runBusy(t('tasks:useGoalsMilestones.couldntUpdateMilestoneTry'), async () => {
-      const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, { status })
+      const result = await window.ostlerAPI.updatePlanningMilestone(milestone.id, { status })
       assertResult(result)
       replaceMilestone(result.value)
     })
@@ -116,7 +116,7 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
     const text = criterion.trim()
     if (!text || milestone.successCriteria.includes(text)) return
     await runBusy(t('tasks:useGoalsMilestones.couldntUpdateMilestoneTry'), async () => {
-      const result = await window.nexusAPI.updatePlanningMilestone(milestone.id, {
+      const result = await window.ostlerAPI.updatePlanningMilestone(milestone.id, {
         successCriteria: [...milestone.successCriteria, text]
       })
       assertResult(result)

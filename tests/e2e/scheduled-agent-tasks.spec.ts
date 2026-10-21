@@ -6,7 +6,7 @@ import * as path from 'path'
 import * as net from 'node:net'
 import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 
 /**
@@ -45,7 +45,7 @@ function reservePort(): Promise<number> {
 }
 
 function makeGitProject(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-scheduled-project-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-scheduled-project-'))
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
   fs.writeFileSync(path.join(dir, 'README.md'), '# Scratch\n')
   git('init', '-b', 'main')
@@ -73,7 +73,7 @@ test.afterEach(async () => {
 test('a weekly task that goes to agents queues its next occurrence when its start date comes', async () => {
   test.setTimeout(90_000)
   projectDir = makeGitProject()
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-'))
   const project: WatchedProject = {
     id: 'e2e-scheduled-project',
     name: 'E2E scheduled project',
@@ -109,8 +109,8 @@ test('a weekly task that goes to agents queues its next occurrence when its star
     env: {
       ...environment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: dataDir,
-      NEXUS_OFF_SCREEN: '1',
+      OSTLER_USER_DATA: dataDir,
+      OSTLER_OFF_SCREEN: '1',
       ELECTRON_DISABLE_GPU: '1'
     }
   })
@@ -121,7 +121,7 @@ test('a weekly task that goes to agents queues its next occurrence when its star
   // A weekly task starting and due today, that goes to agents, done by hand.
   const nextId = await window.evaluate(
     async ({ projectId, day }) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const item = await api.createPlanningWorkItem(projectId, {
         title: 'Update the dependencies',
         status: 'ready',
@@ -145,7 +145,7 @@ test('a weekly task that goes to agents queues its next occurrence when its star
   const read = () =>
     window.evaluate(
       async ({ projectId, workItemId }) => {
-        const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
         const items = await api.getPlanningWorkItems(projectId)
         if (!items.ok) throw new Error(items.error)
         const state = await api.getHarnessState(projectId)
@@ -196,7 +196,7 @@ test('a weekly task that goes to agents queues its next occurrence when its star
 
   // The Inbox notes it, linking to the task.
   const inbox = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const list = await api.getInbox()
     if (!list.ok) throw new Error(list.error)
     return list.value.items.filter((item) => item.kind === 'scheduled')

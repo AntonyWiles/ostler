@@ -1,5 +1,5 @@
-import type { PlanningIteration, PlanningMilestone, PlanningWorkItem } from './nexus-api'
-import type { PlanningTaskType } from './nexus-api/task-type-types'
+import type { PlanningIteration, PlanningMilestone, PlanningWorkItem } from './ostler-api'
+import type { PlanningTaskType } from './ostler-api/task-type-types'
 import { formatDate } from './format'
 import { t } from './i18n'
 

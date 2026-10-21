@@ -6,7 +6,7 @@ import * as path from 'path'
 import * as net from 'node:net'
 import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 import { copiedText } from './copied-text'
 import { audit, describeFindings } from './a11y-app'
@@ -48,7 +48,7 @@ function reservePort(): Promise<number> {
 }
 
 function makeGitProject(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-review-project-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-review-project-'))
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
   fs.writeFileSync(path.join(dir, 'README.md'), '# Scratch\n')
   git('init', '-b', 'main')
@@ -69,7 +69,7 @@ test.afterEach(async () => {
 async function startAgent(taskId: string) {
   const started = await window.evaluate(
     async ({ projectId, taskId }) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       for (let tries = 0; ; tries++) {
         const state = await api.getHarnessState(projectId)
         if (!state.ok) throw new Error(state.error)
@@ -96,7 +96,7 @@ async function startAgent(taskId: string) {
 test('a finished run is reviewed first, and the person sends a finding back as their own', async () => {
   test.setTimeout(120_000)
   projectDir = makeGitProject()
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-'))
   const project: WatchedProject = {
     id: PROJECT_ID,
     name: 'E2E review project',
@@ -141,7 +141,7 @@ test('a finished run is reviewed first, and the person sends a finding back as t
     env: {
       ...environment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: dataDir,
+      OSTLER_USER_DATA: dataDir,
       ELECTRON_DISABLE_GPU: '1'
     }
   })
@@ -159,7 +159,7 @@ test('a finished run is reviewed first, and the person sends a finding back as t
 
   // The first agent changes README.md and finishes.
   const taskId = await window.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const queued = await api.addHarnessTask(projectId, 'Greet readers', 'Add a greeting.')
     if (!queued.ok) throw new Error(queued.error)
     return queued.value.id
@@ -181,7 +181,7 @@ test('a finished run is reviewed first, and the person sends a finding back as t
   // A review starts by itself; the reviewer reports one must-fix finding.
   const reviewTaskId = await window.evaluate(
     async ({ projectId, sessionId }) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       for (let tries = 0; tries < 300; tries++) {
         const state = await api.getHarnessState(projectId)
         if (!state.ok) throw new Error(state.error)
@@ -236,7 +236,7 @@ test('a finished run is reviewed first, and the person sends a finding back as t
   // The person's own draft now holds it; the finding itself stays the reviewer's.
   const drafts = await window.evaluate(
     async ({ projectId, sessionId }) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const state = await api.getHarnessState(projectId)
       if (!state.ok) throw new Error(state.error)
       return state.value.reviewSessions.find((entry) => entry.id === sessionId)?.reviewDrafts ?? []

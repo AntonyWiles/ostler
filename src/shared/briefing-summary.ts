@@ -5,7 +5,7 @@ import type {
   BriefingList,
   BriefingProject,
   BriefingTask
-} from './nexus-api'
+} from './ostler-api'
 import { BRAND } from './brand'
 import { t } from './i18n'
 
@@ -34,7 +34,7 @@ export function briefingActorName(actor: BriefingActorKind, name: string | null)
       return t('views:briefing.anImport')
     case 'automation':
       return t('views:briefing.automationApi')
-    case 'nexus-ai':
+    case 'ostler-ai':
       return BRAND.aiName
     case 'system':
       return BRAND.name

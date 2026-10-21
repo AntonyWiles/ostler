@@ -7,8 +7,8 @@ import type {
   NewProjectResult,
   ProjectTemplateSummary,
   RendererProject
-} from '@shared/nexus-api'
-import { BLANK_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { BLANK_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import {
   Button,
@@ -31,7 +31,7 @@ import { TemplatePicker } from './TemplatePicker'
 import { WizardSteps } from './WizardSteps'
 import { ImportFlow } from './import/useImportDialog'
 import { projectNameHint, proposeProjectName } from './project-name-hint'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { t } from '@shared/i18n'
 import { Trans } from '../i18n/Trans'
 
@@ -39,14 +39,14 @@ import { Trans } from '../i18n/Trans'
  * Creating a project (D4). It starts with how to start: blank, from a
  * template (P5.8), the sample project, or an import (P6.1), which hands over
  * to the import dialog. Then where
- * the project lives: only in Nexus (the default, for most projects), in a
- * folder already on this PC, or in a new folder Nexus creates. Name and
+ * the project lives: only in Ostler (the default, for most projects), in a
+ * folder already on this PC, or in a new folder Ostler creates. Name and
  * colour come next, then create. A new folder adds today's setup step
  * (README, .gitignore, `git init`) and a review of exactly what will be
  * written before anything touches the disk.
  */
 type Start = 'blank' | 'template' | 'sample' | 'import'
-type Place = 'nexus' | 'existing' | 'new'
+type Place = 'ostler' | 'existing' | 'new'
 type Step = 'start' | 'template' | 'place' | 'details' | 'setup' | 'review' | 'done'
 
 const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[] = [
@@ -123,12 +123,12 @@ export function NewProjectWizard({
   /** The success step's primary action. */
   onOpen: (project: RendererProject) => void
 }) {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const [step, setStep] = useState<Step>('start')
   const [start, setStart] = useState<Start>('blank')
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
   const [templateId, setTemplateId] = useState<string | null>(null)
-  const [place, setPlace] = useState<Place>('nexus')
+  const [place, setPlace] = useState<Place>('ostler')
   const [defaults, setDefaults] = useState<NewProjectDefaults | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -156,7 +156,7 @@ export function NewProjectWizard({
 
   useEffect(() => {
     void (async () => {
-      const res = await window.nexusAPI.getNewProjectDefaults()
+      const res = await window.ostlerAPI.getNewProjectDefaults()
       if (!res.ok) {
         setError(res.error)
         return
@@ -164,7 +164,7 @@ export function NewProjectWizard({
       setDefaults(res.value)
       setParentPath((current) => current || res.value.parentPath)
       setColor((current) => current || res.value.colors[0] || '')
-      const list = await window.nexusAPI.listProjectTemplates()
+      const list = await window.ostlerAPI.listProjectTemplates()
       if (list.ok) {
         // Blank and the sample project are choices of their own.
         const choices = list.value.filter(
@@ -210,7 +210,7 @@ export function NewProjectWizard({
     const seq = ++checkSeq.current
     const timer = setTimeout(() => {
       void (async () => {
-        const res = await window.nexusAPI.checkNewProjectLocation(parentPath, folderName)
+        const res = await window.ostlerAPI.checkNewProjectLocation(parentPath, folderName)
         if (seq !== checkSeq.current) return
         setCheck(res.ok ? res.value : { projectPath: '', problem: res.error })
       })()
@@ -220,7 +220,7 @@ export function NewProjectWizard({
 
   const browse = async (title: string, apply: (folder: string) => void) => {
     setError(null)
-    const res = await window.nexusAPI.browseForFolder(title)
+    const res = await window.ostlerAPI.browseForFolder(title)
     if (!res.ok) setError(res.error)
     else if (res.value) apply(res.value)
   }
@@ -237,7 +237,7 @@ export function NewProjectWizard({
   const locationProblem =
     place === 'new' && folderName.trim() && check?.problem ? check.problem : null
   const placeReady =
-    place === 'nexus' ||
+    place === 'ostler' ||
     (place === 'existing' && existingPath.trim().length > 0) ||
     (place === 'new' && folderName.trim().length > 0 && check !== null && check.problem === null)
   const stepReady =
@@ -271,7 +271,7 @@ export function NewProjectWizard({
     setBusy(true)
     setError(null)
     try {
-      const res = await window.nexusAPI.createProject({
+      const res = await window.ostlerAPI.createProject({
         name: trimmedName,
         color,
         icon,
@@ -365,9 +365,9 @@ export function NewProjectWizard({
             })
       }
       footer={footer}
-      className="nexus-newproject-wizard"
+      className="ostler-newproject-wizard"
     >
-      <div className="nexus-newproject-body">
+      <div className="ostler-newproject-body">
         {!finished && (
           <WizardSteps steps={steps.map((id) => STEP_LABELS[id])} current={stepIndex} />
         )}
@@ -419,10 +419,10 @@ export function NewProjectWizard({
             <RadioGroup legend={t('projects:newProjectWizard.whereDoesProjectLive')}>
               <Radio
                 name="new-project-place"
-                label={t('projects:newProjectWizard.justNexus')}
+                label={t('projects:newProjectWizard.justOstler')}
                 hint={t('projects:newProjectWizard.mostProjectsPlansTasks')}
-                checked={place === 'nexus'}
-                onChange={() => setPlace('nexus')}
+                checked={place === 'ostler'}
+                onChange={() => setPlace('ostler')}
               />
               <Radio
                 name="new-project-place"
@@ -434,14 +434,14 @@ export function NewProjectWizard({
               <Radio
                 name="new-project-place"
                 label={t('projects:newProjectWizard.newFolder')}
-                hint={t('projects:newProjectWizard.nexusCreatesFolderReadme')}
+                hint={t('projects:newProjectWizard.ostlerCreatesFolderReadme')}
                 checked={place === 'new'}
                 onChange={() => setPlace('new')}
               />
             </RadioGroup>
 
             {place === 'existing' && (
-              <div className="nexus-newproject-row">
+              <div className="ostler-newproject-row">
                 <TextField
                   label={t('projects:newProjectWizard.folder')}
                   value={existingPath}
@@ -461,7 +461,7 @@ export function NewProjectWizard({
 
             {place === 'new' && (
               <>
-                <div className="nexus-newproject-row">
+                <div className="ostler-newproject-row">
                   <TextField
                     label={t('projects:newProjectWizard.create')}
                     value={parentPath}
@@ -586,8 +586,8 @@ export function NewProjectWizard({
 
         {step === 'review' && (
           <>
-            <p>{t('projects:newProjectWizard.nexusWillCreateFolder')}</p>
-            <table className="nexus-newproject-table">
+            <p>{t('projects:newProjectWizard.ostlerWillCreateFolder')}</p>
+            <table className="ostler-newproject-table">
               <tbody>
                 <tr>
                   <th>{t('projects:newProjectWizard.name')}</th>
@@ -596,7 +596,7 @@ export function NewProjectWizard({
                       <ProjectMark project={{ color, icon }} />
                     ) : (
                       <span
-                        className="nexus-newproject-swatch"
+                        className="ostler-newproject-swatch"
                         style={{ backgroundColor: color }}
                       />
                     )}
@@ -646,7 +646,7 @@ export function NewProjectWizard({
         {step === 'done' && result && (
           <>
             {createdFolder === null ? (
-              <p>{t('projects:newProjectWizard.projectLivesNexusUse')}</p>
+              <p>{t('projects:newProjectWizard.projectLivesOstlerUse')}</p>
             ) : (
               <p>
                 <Trans
@@ -657,7 +657,7 @@ export function NewProjectWizard({
               </p>
             )}
             {(result.gitInitialized || result.committed || result.createdFiles.length > 0) && (
-              <ul className="nexus-newproject-list">
+              <ul className="ostler-newproject-list">
                 {result.gitInitialized && (
                   <li>{t('projects:newProjectWizard.gitRepositoryInitialized')}</li>
                 )}

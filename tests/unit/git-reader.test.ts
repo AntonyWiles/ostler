@@ -8,7 +8,7 @@ import {
   parseGitGraphLog,
   parseGitGraphRefs
 } from '../../electron/services/git-reader'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 
 describe('git-reader.ts', () => {
   let tempDir: string
@@ -16,7 +16,7 @@ describe('git-reader.ts', () => {
   let service: GitReaderService
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-git-reader-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-git-reader-'))
     project = {
       id: 'project-1',
       name: 'Test project',
@@ -74,8 +74,8 @@ describe('git-reader.ts', () => {
     fs.mkdirSync(repoPath)
     const git = simpleGit(repoPath)
     await git.init()
-    await git.addConfig('user.name', 'Nexus Test')
-    await git.addConfig('user.email', 'nexus@example.test')
+    await git.addConfig('user.name', 'Ostler Test')
+    await git.addConfig('user.email', 'ostler@example.test')
     fs.writeFileSync(path.join(repoPath, 'README.md'), '# Test\n')
     await git.add('README.md')
     await git.commit(
@@ -95,8 +95,8 @@ describe('git-reader.ts', () => {
     fs.mkdirSync(repoPath)
     const git = simpleGit(repoPath)
     await git.init()
-    await git.addConfig('user.name', 'Nexus Test')
-    await git.addConfig('user.email', 'nexus@example.test')
+    await git.addConfig('user.name', 'Ostler Test')
+    await git.addConfig('user.email', 'ostler@example.test')
     fs.writeFileSync(path.join(repoPath, 'file.txt'), 'line one\n')
     await git.add('file.txt')
     await git.commit('chore: add file')
@@ -132,7 +132,7 @@ describe('git-reader.ts', () => {
   })
 
   describe('parseGitGraphRefs', () => {
-    it('parses HEAD, plain branches, and marks Nexus session branches', () => {
+    it('parses HEAD, plain branches, and marks Ostler session branches', () => {
       const refs = parseGitGraphRefs('HEAD -> main, origin/main, nexus/session/abc123, tag: v1.0')
       expect(refs).toEqual([
         { name: 'main', isHead: true, isSessionBranch: false },
@@ -210,8 +210,8 @@ describe('git-reader.ts', () => {
     fs.mkdirSync(repoPath)
     const git = simpleGit(repoPath)
     await git.init()
-    await git.addConfig('user.name', 'Nexus Test')
-    await git.addConfig('user.email', 'nexus@example.test')
+    await git.addConfig('user.name', 'Ostler Test')
+    await git.addConfig('user.email', 'ostler@example.test')
     fs.writeFileSync(path.join(repoPath, 'a.txt'), 'a\n')
     await git.add('a.txt')
     await git.commit('root commit')

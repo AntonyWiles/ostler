@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { AGENT_STATUSES, isStatusHidden } from '@shared/board-columns'
 import { projectFolder } from '@shared/project-folder'
 import { t } from '@shared/i18n'
@@ -15,8 +15,8 @@ export function useAgentColumnsNotice() {
 
   const hiding = useCallback(async (): Promise<RendererProject[]> => {
     const [projects, columns] = await Promise.all([
-      window.nexusAPI.getProjects(),
-      window.nexusAPI.getPlanningColumnSettings()
+      window.ostlerAPI.getProjects(),
+      window.ostlerAPI.getPlanningColumnSettings()
     ])
     if (!projects.ok || !columns.ok) return []
     return projects.value.filter(
@@ -29,7 +29,7 @@ export function useAgentColumnsNotice() {
   const tellShown = useCallback(
     async (before: RendererProject[]) => {
       if (before.length === 0) return
-      const after = await window.nexusAPI.getPlanningColumnSettings()
+      const after = await window.ostlerAPI.getPlanningColumnSettings()
       if (!after.ok) return
       const shown = before.filter(
         (project) =>

@@ -1,5 +1,5 @@
 import { t } from '@shared/i18n'
-import type { FocusState, NavigateRequest } from '@shared/nexus-api'
+import type { FocusState, NavigateRequest } from '@shared/ostler-api'
 import { minutesLeft } from '@shared/focus'
 
 /**
@@ -29,7 +29,7 @@ export type TrayMenuItem =
 
 export interface TrayMenuState {
   unread: number
-  /** Nexus AI is set up or AI agents are on. */
+  /** Ostler AI is set up or AI agents are on. */
   aiOn: boolean
   /** When paused reminders resume, or null. */
   remindersPausedUntil: number | null

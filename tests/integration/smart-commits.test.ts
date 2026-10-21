@@ -6,7 +6,7 @@ import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/autom
 import { PlanningService } from '../../electron/services/planning-service'
 import { EventDatabase } from '../../electron/services/event-database'
 import { ConfigStore } from '../../electron/config-store'
-import type { GitCommit, PlanningWorkItem, TaskCommit } from '../../src/shared/nexus-api'
+import type { GitCommit, PlanningWorkItem, TaskCommit } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -20,7 +20,7 @@ describe('automation-http-server.ts smart commits (N9.8b)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-smart-commits-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-smart-commits-'))
     store = new ConfigStore(path.join(root, 'config.json'))
     store.registerProject({ name: 'Shop', folder: null, id: 'shop' })
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })

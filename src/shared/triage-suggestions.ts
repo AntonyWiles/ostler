@@ -1,9 +1,9 @@
-import type { PlanningPriority, PlanningWorkItemStatus } from './nexus-api/planning-types'
+import type { PlanningPriority, PlanningWorkItemStatus } from './ostler-api/planning-types'
 
 /**
- * Triage suggestions (N4.3b, N33): Suggest on a task in To triage asks Nexus
+ * Triage suggestions (N4.3b, N33): Suggest on a task in To triage asks Ostler
  * AI for a priority, labels from the project's own and which of the tasks
- * Nexus's search found look like the same work. Nothing is saved by a
+ * Ostler's search found look like the same work. Nothing is saved by a
  * suggestion: the person uses it in the row's fields, then accepts.
  */
 
@@ -18,7 +18,7 @@ export const TRIAGE_DESCRIPTION_MAX_CHARS = 4000
 /** A duplicate's reason is cut to this many characters. */
 export const TRIAGE_REASON_MAX_CHARS = 200
 
-/** A task Nexus's search found that may be the same work. */
+/** A task Ostler's search found that may be the same work. */
 export interface TriageCandidate {
   id: string
   title: string
@@ -75,7 +75,7 @@ export function triageSuggestionRequest(
 }
 
 /**
- * Reads the model's answer as data: a priority Nexus knows, at most three of
+ * Reads the model's answer as data: a priority Ostler knows, at most three of
  * the project's labels, and candidates it was shown. Anything else is dropped.
  * Throws only when the answer is not a JSON object at all.
  */

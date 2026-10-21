@@ -3,7 +3,7 @@ import type {
   PlanningPriority,
   PlanningWorkItemStatus,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { FilterableTask } from '@shared/task-filter'
 
 /**

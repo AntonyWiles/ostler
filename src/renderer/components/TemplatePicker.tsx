@@ -1,4 +1,4 @@
-import type { ProjectTemplateSummary } from '@shared/nexus-api'
+import type { ProjectTemplateSummary } from '@shared/ostler-api'
 import { Icon, Radio, RadioGroup } from '../ui'
 import { TEMPLATE_ICON_GLYPHS } from './template-icons'
 import './TemplatePicker.css'
@@ -29,17 +29,17 @@ export function TemplatePicker({
 }) {
   const selected = templates.find((template) => template.id === value) ?? null
   return (
-    <div className="nexus-template-picker">
+    <div className="ostler-template-picker">
       <RadioGroup
         legend={t('projects:templatePicker.chooseTemplate')}
-        className="nexus-template-picker__list"
+        className="ostler-template-picker__list"
       >
         {templates.map((template, index) => (
           <Radio
             key={template.id}
             name="new-project-template"
             label={
-              <span className="nexus-template-picker__name">
+              <span className="ostler-template-picker__name">
                 <Icon icon={TEMPLATE_ICON_GLYPHS[template.icon]} />
                 {template.name}
               </span>
@@ -53,17 +53,17 @@ export function TemplatePicker({
       </RadioGroup>
       {selected && (
         <section
-          className="nexus-template-picker__preview"
+          className="ostler-template-picker__preview"
           aria-label={t('projects:templatePicker.contents', { selectedName: selected.name })}
         >
-          <h3 className="nexus-template-picker__title">{selected.name}</h3>
-          <p className="nexus-template-picker__counts">{templateContents(selected)}</p>
+          <h3 className="ostler-template-picker__title">{selected.name}</h3>
+          <p className="ostler-template-picker__counts">{templateContents(selected)}</p>
           {selected.firstTasks.length > 0 && (
             <>
-              <p className="nexus-template-picker__label">
+              <p className="ostler-template-picker__label">
                 {t('projects:templatePicker.firstTasks')}
               </p>
-              <ul className="nexus-template-picker__tasks">
+              <ul className="ostler-template-picker__tasks">
                 {selected.firstTasks.map((title, index) => (
                   <li key={`${index}:${title}`}>{title}</li>
                 ))}

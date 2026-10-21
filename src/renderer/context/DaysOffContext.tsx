@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { DayOff } from '@shared/nexus-api'
+import type { DayOff } from '@shared/ostler-api'
 
 /**
  * Days off (N3.2), read once for the whole app: they are global, like people,
@@ -25,14 +25,14 @@ export function DaysOffProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false)
 
   const refresh = useCallback(async () => {
-    const result = await window.nexusAPI.getDaysOff()
+    const result = await window.ostlerAPI.getDaysOff()
     if (result.ok) setDaysOff(result.value)
     setLoaded(true)
   }, [])
 
   useEffect(() => {
     void refresh()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'daysOff') void refresh()
     })
   }, [refresh])

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ActivityEntry } from '@shared/nexus-api'
+import type { ActivityEntry } from '@shared/ostler-api'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ActivityList } from '@renderer/views/planning/ActivityList'
 

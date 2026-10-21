@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { CreatePlanningWorkItemInput, LibraryItem, WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { CreatePlanningWorkItemInput, LibraryItem, WatchedProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { isIsoDate } from '@shared/dates'
 import { itemLinkUrl } from '@shared/item-links'

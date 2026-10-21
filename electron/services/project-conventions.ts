@@ -1,8 +1,8 @@
-import type { WatchedProject } from '@shared/nexus-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { lessonDate, oneLine, projectLessons } from '@shared/project-lessons'
 
-/** The file an embedded agent finds its project's conventions in, beside NEXUS_AGENT_INSTRUCTIONS.md. */
-export const PROJECT_CONVENTIONS_FILE = 'NEXUS_PROJECT_CONVENTIONS.md'
+/** The file an embedded agent finds its project's conventions in, beside OSTLER_AGENT_INSTRUCTIONS.md. */
+export const PROJECT_CONVENTIONS_FILE = 'OSTLER_PROJECT_CONVENTIONS.md'
 
 /**
  * The longest text the resolver gives an agent (N9.6a): the conventions (at
@@ -19,7 +19,7 @@ const LESSONS_INTRO =
 /**
  * The one resolver of a project's agent conventions (D25), for every coding
  * agent: the embedded runner writes this exact text into the slot as
- * NEXUS_PROJECT_CONVENTIONS.md, and the harness HTTP API returns it as
+ * OSTLER_PROJECT_CONVENTIONS.md, and the harness HTTP API returns it as
  * `projectConventions`. The conventions come first, then the lessons that
  * are on (N9.6a) under "Lessons from earlier reviews", each with its date.
  * Past the cap the oldest lessons are left out first, with a line saying how

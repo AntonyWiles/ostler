@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { HarnessSession, HarnessSessionDiff, HarnessTask } from '@shared/nexus-api'
+import type { HarnessSession, HarnessSessionDiff, HarnessTask } from '@shared/ostler-api'
 import { NeedsYouSection } from '@renderer/views/workspace/agents/NeedsYouSection'
 import { RunningNowSection } from '@renderer/views/workspace/agents/RunningNowSection'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const HOUR = 60 * 60 * 1000
 
@@ -23,7 +23,7 @@ function session(
     status: 'active',
     blocked: false,
     workspace: {
-      branchName: `nexus/${id}`,
+      branchName: `ostler/${id}`,
       worktreePath: `C:/data/worktrees/p1/${id}`,
       baseBranch: 'main',
       baseCommit: 'abc'
@@ -37,7 +37,7 @@ function session(
 }
 
 const DIFF: HarnessSessionDiff = {
-  branchName: 'nexus/r1',
+  branchName: 'ostler/r1',
   baseBranch: 'main',
   filesChanged: 3,
   insertions: 40,
@@ -67,7 +67,7 @@ function renderReview(diff: HarnessSessionDiff) {
     value: { outcome: 'applied' as const }
   }))
   const sendBackHarnessTaskWork = vi.fn(async () => ({ ok: true as const, value: null }))
-  installNexusApi({
+  installOstlerApi({
     getHarnessSessionDiff: async () => ({ ok: true, value: diff }),
     applyHarnessTaskWork: applyHarnessTaskWork as never,
     sendBackHarnessTaskWork: sendBackHarnessTaskWork as never
@@ -145,7 +145,7 @@ describe('The Agents view as a control room', () => {
   })
 
   it('Needs you says so when nothing is waiting', () => {
-    installNexusApi()
+    installOstlerApi()
     render(
       <ConfirmProvider>
         <NeedsYouSection
@@ -163,7 +163,7 @@ describe('The Agents view as a control room', () => {
 
   it('Working now shows the task, run time, last activity, Watch and Stop', async () => {
     const stopHarnessSession = vi.fn(async () => ({ ok: true as const, value: null }))
-    installNexusApi({ stopHarnessSession: stopHarnessSession as never })
+    installOstlerApi({ stopHarnessSession: stopHarnessSession as never })
     const openTranscript = vi.fn()
     const task = { id: 'task-s1', title: 'Add the pricing page', claimedBy: 's1' } as HarnessTask
     render(

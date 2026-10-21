@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import {
   isProjectInPlay,
   isStageInPlay,
@@ -77,7 +77,7 @@ describe('On hold and Done projects leave the daily lists (N5.3)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-stages-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-stages-'))
     const databasePath = await createMigratedDatabase(tempDir)
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Taxes')]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))

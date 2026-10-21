@@ -1,8 +1,9 @@
 import { parseDeepLink } from './deep-link'
+import { LEGACY_NAMES } from './legacy-names'
 
 /**
  * Links between items in texts (N4.4a, N34). A link is ordinary Markdown,
- * `[words](<scheme>://task/<projectId>/<id>)`, readable in any editor; Nexus
+ * `[words](<scheme>://task/<projectId>/<id>)`, readable in any editor; Ostler
  * shows it with the item's current title, whatever the words say, and keeps
  * an index of what links to what so every item can say what links to it.
  *
@@ -30,7 +31,9 @@ const noViews = () => false
 
 /** The item a link's URL points at, or null when it is not an item link of this scheme. */
 export function itemLinkTarget(url: string, scheme: string): ItemLinkRef | null {
-  const parsed = parseDeepLink(url, scheme, noViews)
+  let parsed = parseDeepLink(url, scheme, noViews)
+  // Texts written before the rename link with the old scheme (legacy-names.ts).
+  if (!parsed.ok) parsed = parseDeepLink(url, LEGACY_NAMES.urlScheme, noViews)
   if (!parsed.ok) return null
   const request = parsed.request
   switch (request.kind) {
@@ -52,8 +55,10 @@ export function itemLinkUrl(ref: ItemLinkRef, scheme: string): string {
 
 /** `](url)` and `<url>` in Markdown: the two ways a text carries a link. */
 function linkPattern(scheme: string): RegExp {
-  const escaped = scheme.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(\\]\\(\\s*|<)(${escaped}://[A-Za-z0-9/-]{1,200})`, 'gi')
+  const escaped = [scheme, LEGACY_NAMES.urlScheme]
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')
+  return new RegExp(`(\\]\\(\\s*|<)((?:${escaped})://[A-Za-z0-9/-]{1,200})`, 'gi')
 }
 
 const refKey = (ref: ItemLinkRef) => `${ref.kind}:${ref.id}`

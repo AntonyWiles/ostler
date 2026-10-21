@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { PlanningStatusTransition } from '../../src/shared/nexus-api'
+import type { PlanningStatusTransition } from '../../src/shared/ostler-api'
 import {
   currentIteration,
   iterationBurndown,
@@ -20,7 +20,7 @@ describe('PlanningService iterations', () => {
   const human = { kind: 'human' } as const
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-iterations-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-iterations-'))
     service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
   })
 

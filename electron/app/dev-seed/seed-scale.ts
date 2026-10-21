@@ -1,5 +1,5 @@
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
-import type { PlanningActor, PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
+import type { PlanningActor, PlanningWorkItem, WatchedProject } from '@shared/ostler-api'
 import type { PlanningService } from '../../services/planning-service'
 import type { PeopleService } from '../../services/people-service'
 import type { LibraryService } from '../../services/library-service'
@@ -16,7 +16,7 @@ import {
 
 /**
  * The scale dataset's writer (P9.1, `npm run seed:scale`). Development only:
- * `main.ts` runs it when `NEXUS_SEED_SCALE=1` and refuses that flag in a
+ * `main.ts` runs it when `OSTLER_SEED_SCALE=1` and refuses that flag in a
  * packaged build. Everything goes through the services, so the search index,
  * activity and field history are the real thing; projects are created the
  * way the New project wizard creates them, folders included.
@@ -28,7 +28,7 @@ export interface SeedTargets {
   packages: ProjectPackageService
   timeBlocks: TimeBlockService
   calendars: OutsideCalendarService
-  /** Where the scratch Git folders go: `C:\temp\nexus-roadmap\projects\<data name>`. */
+  /** Where the scratch Git folders go: `C:\temp\ostler-roadmap\projects\<data name>`. */
   projectsParent: string
   log(message: string): void
 }
@@ -43,7 +43,7 @@ function icsTime(isoDate: string, minute: number): string {
 
 /** The plan's outside calendar as `.ics` text, its days counted from `today`. */
 export function calendarText(events: PlannedCalendarEvent[], today: string): string {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nexus//Scale dataset//EN']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ostler//Scale dataset//EN']
   for (const [index, event] of events.entries()) {
     const day = shiftIsoDate(today, event.dayOffset)
     lines.push(

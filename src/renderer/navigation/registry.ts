@@ -47,7 +47,7 @@ export interface ViewContext {
   hasFolder: boolean
   /** "Use AI agents" is on: `config.harness.enabled` (D10). */
   agents: boolean
-  /** Nexus AI is set up: a model plus a key, or a keyless local provider. */
+  /** Ostler AI is set up: a model plus a key, or a keyless local provider. */
   ai: boolean
   /**
    * Inside a project: its To triage can hold something, because Triage new

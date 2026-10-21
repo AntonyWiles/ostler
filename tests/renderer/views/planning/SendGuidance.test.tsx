@@ -3,8 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { SendGuidanceButton } from '@renderer/views/planning/SendGuidance'
 import { ToastProvider } from '@renderer/ui'
-import type { HarnessGuidance, HarnessProjectState, HarnessSession } from '@shared/nexus-api'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import type { HarnessGuidance, HarnessProjectState, HarnessSession } from '@shared/ostler-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const session: HarnessSession = {
   id: 'sess-1',
@@ -40,7 +40,7 @@ function renderButton(target: HarnessSession = session) {
 
 describe('SendGuidanceButton', () => {
   it('is not offered on a run that has finished', () => {
-    installNexusApi()
+    installOstlerApi()
     renderButton({ ...session, status: 'done' })
     expect(screen.queryByRole('button', { name: /send guidance/i })).toBeNull()
   })
@@ -50,7 +50,7 @@ describe('SendGuidanceButton', () => {
       ok: true as const,
       value: { ...earlier, id: 'g2', text: 'Only cover the new parser.' }
     }))
-    installNexusApi({
+    installOstlerApi({
       getHarnessState: async () => ({
         ok: true,
         value: { guidance: [earlier] } as unknown as HarnessProjectState
@@ -79,7 +79,7 @@ describe('SendGuidanceButton', () => {
   })
 
   it('shows a refusal in place', async () => {
-    installNexusApi({
+    installOstlerApi({
       getHarnessState: async () => ({
         ok: true,
         value: { guidance: [] } as unknown as HarnessProjectState

@@ -123,7 +123,7 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
     event.preventDefault()
     if (!line.trim()) return
     const read = readShoppingLine(line, currency)
-    const result = await window.nexusAPI.createShoppingItem(project.id, read)
+    const result = await window.ostlerAPI.createShoppingItem(project.id, read)
     if (!result.ok) {
       setFormError(result.error)
       return
@@ -132,12 +132,12 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
     setFormError(null)
     await refresh()
     toastUndo(t('projects:shopping.added', { name: result.value.name }), () =>
-      window.nexusAPI.deleteShoppingItem(project.id, result.value.id).then(() => refresh())
+      window.ostlerAPI.deleteShoppingItem(project.id, result.value.id).then(() => refresh())
     )
   }
 
   const update = async (item: ShoppingItem, input: ShoppingInput, undoTitle?: string) => {
-    const result = await window.nexusAPI.updateShoppingItem(project.id, item.id, input)
+    const result = await window.ostlerAPI.updateShoppingItem(project.id, item.id, input)
     if (!result.ok) {
       toast({ title: t('projects:shopping.couldNotSave'), body: result.error, tone: 'danger' })
       return false
@@ -146,7 +146,7 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
     if (undoTitle) {
       const before = result.value.before
       toastUndo(undoTitle, () =>
-        window.nexusAPI
+        window.ostlerAPI
           .updateShoppingItem(project.id, before.id, {
             name: before.name,
             quantity: before.quantity,
@@ -179,14 +179,14 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
   }
 
   const remove = async (item: ShoppingItem) => {
-    const result = await window.nexusAPI.deleteShoppingItem(project.id, item.id)
+    const result = await window.ostlerAPI.deleteShoppingItem(project.id, item.id)
     if (!result.ok) {
       toast({ title: t('projects:shopping.couldNotDelete'), body: result.error, tone: 'danger' })
       return
     }
     await refresh()
     toastUndo(t('projects:shopping.deleted', { name: item.name }), () =>
-      window.nexusAPI.restoreShoppingItem(project.id, result.value).then(() => refresh())
+      window.ostlerAPI.restoreShoppingItem(project.id, result.value).then(() => refresh())
     )
   }
 
@@ -195,14 +195,14 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
       setBuying(item)
       return
     }
-    const result = await window.nexusAPI.unbuyShoppingItem(project.id, item.id)
+    const result = await window.ostlerAPI.unbuyShoppingItem(project.id, item.id)
     if (!result.ok) {
       toast({ title: t('projects:shopping.couldNotBuy'), body: result.error, tone: 'danger' })
       return
     }
     await refresh()
     toastUndo(t('projects:shopping.unboughtNamed', { name: item.name }), () =>
-      window.nexusAPI
+      window.ostlerAPI
         .rebuyShoppingItem(project.id, item.id, result.value.cost)
         .then(() => refresh())
     )
@@ -509,7 +509,7 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
             setBuying(null)
             void refresh()
             toastUndo(t('projects:shopping.boughtNamed', { name: item.name }), () =>
-              window.nexusAPI.unbuyShoppingItem(project.id, item.id).then(() => refresh())
+              window.ostlerAPI.unbuyShoppingItem(project.id, item.id).then(() => refresh())
             )
           }}
         />

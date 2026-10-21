@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { ConfigStore } from '../../electron/config-store'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
-import type { NewProjectRequest } from '../../src/shared/nexus-api'
+import type { NewProjectRequest } from '../../src/shared/ostler-api'
 
 let tempDir: string
 let store: ConfigStore
@@ -18,7 +18,7 @@ const base: Omit<NewProjectRequest, 'folder'> = {
 }
 
 beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-create-project-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-create-project-'))
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   service = new ProjectScaffoldService(store, () => tempDir)
 })

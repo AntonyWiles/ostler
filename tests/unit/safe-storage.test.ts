@@ -18,6 +18,6 @@ describe('safe-storage.ts', () => {
     const rawKey = 'sk-test-secret-key-12345'
     expect(sealSecret(rawKey)).toBe(rawKey)
     expect(openSecret(rawKey)).toBe(rawKey)
-    expect(() => openSecret('nexus-secure:v1:AAAA')).toThrow(/Secure credential storage/)
+    expect(() => openSecret('ostler-secure:v1:AAAA')).toThrow(/Secure credential storage/)
   })
 })

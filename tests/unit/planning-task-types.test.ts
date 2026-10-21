@@ -14,7 +14,7 @@ describe('PlanningService task types', () => {
   const human = { kind: 'human' } as const
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-task-types-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-types-'))
     service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
   })
 

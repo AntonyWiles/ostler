@@ -31,7 +31,7 @@ describe('MoreDetails', () => {
       </MoreDetails>
     )
     fireEvent.click(screen.getByRole('button', { name: 'More details' }))
-    expect(localStorage.getItem('nexus.taskMoreDetailsOpen')).toBe('true')
+    expect(localStorage.getItem('ostler.taskMoreDetailsOpen')).toBe('true')
     unmount()
 
     render(

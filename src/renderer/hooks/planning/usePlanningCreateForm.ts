@@ -4,7 +4,7 @@ import type {
   PlanningFieldValuesInput,
   PlanningPriority,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 
 export type CreateMode = 'goal' | 'milestone' | 'work-item' | 'decision' | null

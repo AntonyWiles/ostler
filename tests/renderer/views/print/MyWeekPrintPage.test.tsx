@@ -7,9 +7,9 @@ import type {
   Person,
   PlanningMilestone,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { MyWeekPrintPage } from '@renderer/views/print/MyWeekPrintPage'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = (id: string, name: string, enabled = true) =>
   ({ id, name, path: null, color: '#3b82f6', enabled }) as RendererProject
@@ -69,7 +69,7 @@ const milestone = (id: string, projectId: string, targetDate: string, status = '
 
 beforeEach(() => {
   delete document.documentElement.dataset.printReady
-  installNexusApi({
+  installOstlerApi({
     getMyWork: async (today) => {
       expect(today).toBe('2026-10-15')
       return { ok: true, value: work }
@@ -133,7 +133,7 @@ describe('the my-week print page', () => {
   })
 
   it('says the page failed when the lists cannot be read', async () => {
-    installNexusApi({
+    installOstlerApi({
       getMyWork: async () => ({ ok: false, error: 'Database is locked' }),
       getProjects: async () => ({ ok: true, value: [] }),
       getPeople: async () => ({ ok: true, value: [] })

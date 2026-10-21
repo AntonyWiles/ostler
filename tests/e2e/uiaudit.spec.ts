@@ -6,7 +6,7 @@ import * as path from 'path'
 import { execFileSync } from 'child_process'
 import * as net from 'node:net'
 import { createRequire } from 'module'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 
 const moduleRequire = createRequire(__filename)
@@ -20,7 +20,7 @@ let app: ElectronApplication
 let win: Page
 
 /**
- * Both of Nexus's servers must be moved off their defaults before launching.
+ * Both of Ostler's servers must be moved off their defaults before launching.
  * The automation API defaults to 8935, so a run against those defaults binds
  * the same port as a developer's own `npm run dev` instance and the app dies
  * on an EADDRINUSE dialog in the main process -- which surfaces here only as
@@ -45,8 +45,8 @@ async function freePort(): Promise<number> {
 test('capture ui', async () => {
   test.setTimeout(180_000)
   fs.mkdirSync(shots, { recursive: true })
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-audit-'))
-  const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-audit-proj-'))
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-audit-'))
+  const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-audit-proj-'))
   fs.writeFileSync(path.join(projectDir, 'README.md'), '# demo\n')
   // A real repo with a commit and a dirty tree, so the project header's branch,
   // working-tree counts and last-commit age are exercised rather than skipped.
@@ -58,7 +58,7 @@ test('capture ui', async () => {
   git('commit', '-m', 'Initial commit')
   const project: WatchedProject = {
     id: 'audit-project',
-    name: 'Nexus Dashboard',
+    name: 'Ostler',
     path: projectDir,
     color: '#8b5cf6',
     enabled: true,
@@ -97,7 +97,7 @@ test('capture ui', async () => {
   app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: electronArgs(root),
-    env: { ...env, NODE_ENV: 'production', NEXUS_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
+    env: { ...env, NODE_ENV: 'production', OSTLER_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
   })
   win = await app.firstWindow()
   await win.setViewportSize({ width: 1600, height: 1000 })
@@ -106,7 +106,7 @@ test('capture ui', async () => {
 
   // Seed planning data
   const seedReport = await win.evaluate(async () => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const pid = 'audit-project'
     const g = await api.createPlanningGoal(pid, {
       title: 'Ship v1 of the harness',
@@ -193,13 +193,13 @@ test('capture ui', async () => {
     await win.screenshot({ path: path.join(shots, name + '.png') })
   }
 
-  const statusbar = await win.locator('.nexus-statusbar').innerText()
+  const statusbar = await win.locator('.ostler-statusbar').innerText()
   console.log('STATUS BAR:', JSON.stringify(statusbar))
 
   await shot('01-home')
-  await win.getByRole('link', { name: 'Nexus Dashboard', exact: true }).click()
+  await win.getByRole('link', { name: 'Ostler', exact: true }).click()
   await win.waitForTimeout(1500)
-  const header = await win.locator('.nexus-workspace-header').innerText()
+  const header = await win.locator('.ostler-workspace-header').innerText()
   console.log('PROJECT HEADER:', JSON.stringify(header))
   for (const tab of [
     'Overview',
@@ -239,13 +239,13 @@ test('capture ui', async () => {
     await win.getByRole('tab', { name: /^Agents/ }).click()
     await win.waitForTimeout(1500)
     await shot('10-task-queue')
-    const before = await win.locator('.nexus-execution-task-list li').count()
+    const before = await win.locator('.ostler-execution-task-list li').count()
     const toggle = win.getByRole('checkbox', { name: /Include accepted/ })
     console.log('QUEUE TOGGLE PRESENT:', await toggle.count())
     console.log('QUEUE TOGGLE CHECKED BY DEFAULT:', await toggle.isChecked())
     await toggle.check()
     await win.waitForTimeout(600)
-    const after = await win.locator('.nexus-execution-task-list li').count()
+    const after = await win.locator('.ostler-execution-task-list li').count()
     console.log('QUEUE ROWS hidden/shown:', before, '/', after)
     await shot('11-task-queue-include-completed')
   } catch (e) {

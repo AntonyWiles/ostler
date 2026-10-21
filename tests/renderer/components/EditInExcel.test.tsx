@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CsvUpdatePreview, CsvUpdateResult, NexusAPI } from '@shared/nexus-api'
+import type { CsvUpdatePreview, CsvUpdateResult, OstlerAPI } from '@shared/ostler-api'
 import { useEditInExcel } from '@renderer/components/excel/useEditInExcel'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const preview: CsvUpdatePreview = {
   fileName: 'Website tasks.csv',
@@ -64,7 +64,7 @@ function Harness({ onChanged }: { onChanged: () => void }) {
   )
 }
 
-function setUp(overrides: Partial<NexusAPI> = {}) {
+function setUp(overrides: Partial<OstlerAPI> = {}) {
   const api = {
     editInExcel: vi.fn(async () => ({
       ok: true as const,
@@ -79,7 +79,7 @@ function setUp(overrides: Partial<NexusAPI> = {}) {
     forgetImportFile: vi.fn(async () => ({ ok: true as const, value: undefined })),
     ...overrides
   }
-  installNexusApi(api as Partial<NexusAPI>)
+  installOstlerApi(api as Partial<OstlerAPI>)
   const onChanged = vi.fn()
   render(
     <ToastProvider>

@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '../nexus-api'
+import type { PlanningWorkItem } from '../ostler-api'
 
 /**
  * Ideas and scores (N1.1b, N10): an idea is a task in Someday, scored for

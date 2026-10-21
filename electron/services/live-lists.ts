@@ -3,7 +3,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemStatus,
   SavedView
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   LIVE_LIST_MAX_BLOCKS,
   liveListMatches,
@@ -21,7 +21,7 @@ import { t } from '@shared/i18n'
 import type { PlanningService } from './planning-service'
 
 /**
- * Live lists in notes (N4.4c): what each `nexus-tasks` block in one text
+ * Live lists in notes (N4.4c): what each `ostler-tasks` block in one text
  * shows. The project's tasks, names and context are read once for the whole
  * text, and each block is one pass over them through `liveListMatches`, the
  * List's own filter code. Nothing is read per task.
@@ -104,7 +104,7 @@ function invalid(entry: { ok: false; problem: string } | { ok: true }): LiveList
 
 /**
  * A project's words for live lists: a block as one line ("Tasks where status
- * is In progress and label is design"), the line Nexus writes as the block's
+ * is In progress and label is design"), the line Ostler writes as the block's
  * `#` comment, and status names with the project's own column words.
  */
 export function liveListWords(planning: PlanningService, projectId: string) {

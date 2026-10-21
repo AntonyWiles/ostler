@@ -1,11 +1,11 @@
 /*
- * `npm run perf` (P9.1): builds Nexus, makes sure better-sqlite3 is built for
- * Electron, seeds the scale dataset if C:\temp\nexus-roadmap\p9-1-scale does
+ * `npm run perf` (P9.1): builds Ostler, makes sure better-sqlite3 is built for
+ * Electron, seeds the scale dataset if C:\temp\ostler-roadmap\p9-1-scale does
  * not exist yet, then runs the performance suite (tests/perf/), which writes
  * test-results/perf.json and fails when a budget is missed.
  *
- * NEXUS_PERF_DATA points the suite at another seeded folder;
- * NEXUS_PERF_IDLE_MINUTES shortens the idle measurement (the budget is 10).
+ * OSTLER_PERF_DATA points the suite at another seeded folder;
+ * OSTLER_PERF_IDLE_MINUTES shortens the idle measurement (the budget is 10).
  */
 const fs = require('node:fs')
 const path = require('node:path')
@@ -20,9 +20,9 @@ function run(command, args, env = process.env) {
 function main() {
   if (run('npx', ['electron-vite', 'build']) !== 0) return 1
   if (run('npm', ['run', 'rebuild:native']) !== 0) return 1
-  const data = process.env.NEXUS_PERF_DATA || scratchDataDir('p9-1-scale')
-  if (!fs.existsSync(path.join(data, 'nexus.db'))) {
-    if (process.env.NEXUS_PERF_DATA) {
+  const data = process.env.OSTLER_PERF_DATA || scratchDataDir('p9-1-scale')
+  if (!fs.existsSync(path.join(data, 'ostler.db'))) {
+    if (process.env.OSTLER_PERF_DATA) {
       process.stderr.write(`perf: no dataset at ${data}\n`)
       return 1
     }
@@ -34,7 +34,7 @@ function main() {
     ['playwright', 'test', '-c', 'playwright.perf.config.ts', ...process.argv.slice(2)],
     {
       ...process.env,
-      NEXUS_PERF_DATA: data
+      OSTLER_PERF_DATA: data
     }
   )
 }

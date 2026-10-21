@@ -10,7 +10,7 @@ import {
   type PointerEvent,
   type ReactNode
 } from 'react'
-import type { CalendarOccurrence, FillDayPiece, TimeBlock } from '@shared/nexus-api'
+import type { CalendarOccurrence, FillDayPiece, TimeBlock } from '@shared/ostler-api'
 import { isBlockPassed, wallMoment } from '@shared/planning/free-time'
 import { formatIsoDate, shiftIsoDate } from '@shared/dates'
 import {
@@ -29,7 +29,7 @@ import '../../../components/time-blocks/time-blocks.css'
 import './WeekHours.css'
 
 /** A dragged block's id, so a drop on an hour moves it rather than making a new one. */
-export const BLOCK_DRAG_TYPE = 'application/x-nexus-time-block'
+export const BLOCK_DRAG_TYPE = 'application/x-ostler-time-block'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 

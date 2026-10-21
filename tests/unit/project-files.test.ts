@@ -18,7 +18,7 @@ import { stripProposalBlocks } from '../../src/shared/chat-proposals'
 const folders: string[] = []
 
 function folder(files: Record<string, string | Buffer>): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-project-files-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-project-files-'))
   folders.push(root)
   for (const [name, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
@@ -108,18 +108,18 @@ describe('pathsNamedIn', () => {
   })
 })
 
-describe('the nexus-read block', () => {
-  const reply = 'Let me look.\n```nexus-read\nsrc/app.ts\n- README.md\n```\n'
+describe('the ostler-read block', () => {
+  const reply = 'Let me look.\n```ostler-read\nsrc/app.ts\n- README.md\n```\n'
 
   it('parses one path per line or a JSON list', () => {
     expect(parseReadRequests(reply)).toEqual(['src/app.ts', 'README.md'])
-    expect(parseReadRequests('```nexus-read\n["a.md"]\n```')).toEqual(['a.md'])
+    expect(parseReadRequests('```ostler-read\n["a.md"]\n```')).toEqual(['a.md'])
   })
 
   it('is hidden from the person, while streaming and after', () => {
     expect(stripReadRequests(reply)).toBe('Let me look.')
     expect(stripProposalBlocks(reply)).toBe('Let me look.')
-    expect(stripProposalBlocks('Let me look.\n```nexus-re')).toBe('Let me look.')
+    expect(stripProposalBlocks('Let me look.\n```ostler-re')).toBe('Let me look.')
   })
 })
 

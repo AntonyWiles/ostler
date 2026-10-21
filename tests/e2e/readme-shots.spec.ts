@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import * as path from 'path'
-import type { NexusAPI } from '../../src/shared/nexus-api'
+import type { OstlerAPI } from '../../src/shared/ostler-api'
 import { closeAudit, createSampleProject, launchForAudit, openPath } from './a11y-app'
 
 /**
@@ -22,7 +22,7 @@ test('README screenshots', async () => {
     const { projectId, taskId } = await createSampleProject(page)
     // Me is named after the Windows account; the pictures show an invented name.
     await page.evaluate(async (projectId) => {
-      const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       const people = await api.getPeople()
       const me = people.ok ? people.value.find((person) => person.isMe) : undefined
       if (me) await api.updatePerson(me.id, { name: 'Alex' })

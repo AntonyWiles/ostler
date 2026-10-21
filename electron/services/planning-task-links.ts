@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { PlanningLinkKind, PlanningTaskLink, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningLinkKind, PlanningTaskLink, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { linkRole } from '@shared/planning/links'
 
 /** A stored link: from the duplicate or copy to its original; either way for "relates". */

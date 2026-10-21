@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { PlanningWorkItem, TimeEntry } from '@shared/nexus-api'
+import type { PlanningWorkItem, TimeEntry } from '@shared/ostler-api'
 import { formatDate, formatTime } from '@shared/format'
 import { formatHours, formatTimerClock } from '@shared/time/duration'
 import { timeAgainstEstimate } from '@shared/time/estimate'
 import { entrySeconds } from '@shared/time/timesheet'
-import { useProjectEstimateUnit } from '../context/NexusContext'
+import { useProjectEstimateUnit } from '../context/OstlerContext'
 import { usePeople } from '../context/PeopleContext'
 import { timesheetPath } from '../navigation/paths'
 import { Button, Checkbox, IconButton, useToast } from '../ui'
@@ -37,31 +37,31 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
   const unit = useProjectEstimateUnit(item.projectId)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getTaskTimeEntries(item.projectId, item.id)
+    const result = await window.ostlerAPI.getTaskTimeEntries(item.projectId, item.id)
     if (result.ok) setEntries(result.value)
   }, [item.projectId, item.id])
 
   useEffect(() => {
     void load()
-    return window.nexusAPI.onTimeChange((change) => {
+    return window.ostlerAPI.onTimeChange((change) => {
       if (change.projectId === item.projectId) void load()
     })
   }, [load, item.projectId])
 
   const remove = async (entry: TimeEntry) => {
-    const result = await window.nexusAPI.deleteTimeEntry(item.projectId, entry.id)
+    const result = await window.ostlerAPI.deleteTimeEntry(item.projectId, entry.id)
     if (!result.ok) {
       toast({ title: t('tasks:time.couldNotDelete'), body: result.error, tone: 'danger' })
       return
     }
     void load()
     toastUndo(t('tasks:time.deletedEntry'), () =>
-      window.nexusAPI.restoreTimeEntry(item.projectId, result.value).then(() => load())
+      window.ostlerAPI.restoreTimeEntry(item.projectId, result.value).then(() => load())
     )
   }
 
   const setBillable = async (entry: TimeEntry, billable: boolean) => {
-    const result = await window.nexusAPI.updateTimeEntry(item.projectId, entry.id, { billable })
+    const result = await window.ostlerAPI.updateTimeEntry(item.projectId, entry.id, { billable })
     if (!result.ok)
       toast({ title: t('tasks:time.couldNotChange'), body: result.error, tone: 'danger' })
     void load()

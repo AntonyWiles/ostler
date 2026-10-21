@@ -7,7 +7,7 @@ import {
   PlanningPriority,
   PlanningWorkItem,
   ProjectAutoDispatchConfig
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { useSearchFilter } from '../../hooks/useSearchFilter'
 import {
   AGENT_RUN_FILTERS,
@@ -165,7 +165,7 @@ export function ExecutionQueueSection({
 
   useEffect(() => {
     if (!id) return
-    void window.nexusAPI.getProjectAutoDispatchConfig(id).then((res) => {
+    void window.ostlerAPI.getProjectAutoDispatchConfig(id).then((res) => {
       if (res.ok) setAutoDispatchConfig(res.value)
     })
   }, [id])
@@ -391,7 +391,7 @@ export function ExecutionQueueSection({
 
       {filteredHarnessTasks.length > 0 ? (
         <ol
-          className="agents-queue__list nexus-execution-task-list"
+          className="agents-queue__list ostler-execution-task-list"
           aria-label={t('agents:executionQueueSection.agentRunList')}
         >
           {orderedHarnessTasks.map((task) => {
@@ -459,7 +459,7 @@ export function ExecutionQueueSection({
                   icon: task.hold ? Play : Pause,
                   onSelect: () =>
                     void runHarnessAction(() =>
-                      window.nexusAPI.setHarnessTaskHold(id, task.id, !task.hold)
+                      window.ostlerAPI.setHarnessTaskHold(id, task.id, !task.hold)
                     )
                 },
                 { type: 'separator' },
@@ -490,7 +490,7 @@ export function ExecutionQueueSection({
             return (
               <li
                 key={task.id}
-                className={`agents-run nexus-execution-task${draggedHarnessTaskId === task.id ? ' is-dragging' : ''}`}
+                className={`agents-run ostler-execution-task${draggedHarnessTaskId === task.id ? ' is-dragging' : ''}`}
                 data-stage={stage}
                 draggable={queued && !harnessBusy}
                 onDragStart={(event) => {
@@ -797,7 +797,7 @@ export function ExecutionQueueSection({
             disabled={harnessBusy || !taskTitle.trim()}
             onClick={async () => {
               const ok = await runHarnessAction(() =>
-                window.nexusAPI.addHarnessTask(
+                window.ostlerAPI.addHarnessTask(
                   id,
                   taskTitle,
                   taskDetails,

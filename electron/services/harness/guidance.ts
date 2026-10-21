@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import type { HarnessGuidance, WatchedProject } from '@shared/nexus-api'
+import type { HarnessGuidance, WatchedProject } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { HarnessContext } from './context'

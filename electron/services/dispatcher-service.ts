@@ -4,7 +4,7 @@ import type {
   HarnessTask,
   PlanningWorkItem,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { isHiddenNow } from '@shared/planning/show-from'
 import { todayIsoDate } from '@shared/dates'

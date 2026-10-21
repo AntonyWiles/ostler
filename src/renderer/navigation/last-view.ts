@@ -5,7 +5,7 @@ import { isProjectViewId, type ProjectViewId } from './registry'
  * was left. A per-viewer convenience in localStorage, not data: when storage
  * is unavailable a project simply opens on Overview.
  */
-const key = (projectId: string) => `nexus.lastView.${projectId}`
+const key = (projectId: string) => `ostler.lastView.${projectId}`
 
 export function readLastView(projectId: string): ProjectViewId | null {
   try {
@@ -24,9 +24,9 @@ export function writeLastView(projectId: string, view: ProjectViewId): void {
   }
 }
 
-const LAST_PROJECT_KEY = 'nexus.lastProject'
+const LAST_PROJECT_KEY = 'ostler.lastProject'
 
-/** The project open most recently, for "When Nexus starts: the last project". */
+/** The project open most recently, for "When Ostler starts: the last project". */
 export function readLastProject(): string | null {
   try {
     return localStorage.getItem(LAST_PROJECT_KEY)
@@ -45,7 +45,7 @@ export function writeLastProject(projectId: string): void {
   }
 }
 
-const RECENT_PROJECTS_KEY = 'nexus.recentProjects'
+const RECENT_PROJECTS_KEY = 'ostler.recentProjects'
 const MAX_RECENT_PROJECTS = 10
 
 /** The projects opened most recently, most recent first: the jump list's Recent projects (P8.2). */

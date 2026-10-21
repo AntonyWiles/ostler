@@ -35,7 +35,7 @@ describe('buildTrayMenu', () => {
     expect(
       labels(buildTrayMenu({ unread: 3, aiOn: true, remindersPausedUntil: null, time }))
     ).toEqual([
-      'Open Nexus',
+      'Open Ostler',
       'Quick add',
       'Snip to task',
       'Inbox (3)',
@@ -43,7 +43,7 @@ describe('buildTrayMenu', () => {
       'Pause reminders for 1 hour',
       'Stop all AI',
       '—',
-      'Quit Nexus'
+      'Quit Ostler'
     ])
   })
 

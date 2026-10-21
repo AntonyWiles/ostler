@@ -22,7 +22,7 @@ export function AgentQuestionsPanel({ ws }: { ws: PlanningWorkspace }) {
     if (!text) return
     setBusyId(questionId)
     setError(null)
-    const result = await window.nexusAPI.answerHarnessQuestion(ws.projectId, questionId, text)
+    const result = await window.ostlerAPI.answerHarnessQuestion(ws.projectId, questionId, text)
     if (result.ok) {
       setDrafts((prev) => ({ ...prev, [questionId]: '' }))
       await ws.loadPlanning()

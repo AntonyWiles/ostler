@@ -8,7 +8,7 @@ import {
   type ListColumnKey,
   type ListGroupBy
 } from '@shared/planning/list'
-import type { PlanningFieldDefinition } from '@shared/nexus-api'
+import type { PlanningFieldDefinition } from '@shared/ostler-api'
 import type { SortKey } from '../../../ui'
 
 /**
@@ -43,7 +43,7 @@ export interface StoredListSettings {
   projects: Record<string, ListViewSettings>
 }
 
-export const LIST_SETTINGS_KEY = 'nexus.viewSettings.list'
+export const LIST_SETTINGS_KEY = 'ostler.viewSettings.list'
 
 export function defaultListSettings(): ListViewSettings {
   return {

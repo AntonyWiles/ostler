@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import type { PinView } from '@shared/nexus-api'
+import type { PinView } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { goalsPath, itemPath, projectPath } from '../navigation/paths'
 import type { ProjectViewId } from '../navigation/registry'
@@ -9,7 +9,7 @@ import { t } from '@shared/i18n'
 
 /**
  * Opens a pin (N5.2a): a task in its drawer, a milestone, decision or Library
- * text in its place, a view as that view. Nothing opens outside Nexus without
+ * text in its place, a view as that view. Nothing opens outside Ostler without
  * asking first: a link shows its address before it opens in the browser, and a
  * file asks before it opens in its app.
  */
@@ -59,7 +59,7 @@ export function useOpenPin(): (pin: PinView) => Promise<void> {
       return
     }
     if (!outside) return
-    const result = await window.nexusAPI.openLibraryItemExternally(pin.projectId, pin.targetId)
+    const result = await window.ostlerAPI.openLibraryItemExternally(pin.projectId, pin.targetId)
     if (!result.ok)
       toast({ title: t('common:pins.couldntOpen'), body: result.error, tone: 'danger' })
   }

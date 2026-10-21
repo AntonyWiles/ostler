@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Briefing, BriefingWriteUp } from '@shared/nexus-api'
+import type { Briefing, BriefingWriteUp } from '@shared/ostler-api'
 import {
   briefingLines,
   briefingMoreText,
@@ -19,8 +19,8 @@ import './BriefingCard.css'
 
 /**
  * Since you were last here (N1.6, decision N14): what happened in every
- * project from `since` to now, from Nexus's own records, read after Home's
- * first paint. Listen reads the same words aloud; Write it up adds Nexus
+ * project from `since` to now, from Ostler's own records, read after Home's
+ * first paint. Listen reads the same words aloud; Write it up adds Ostler
  * AI's paragraph when AI is set up, with the facts still below it.
  */
 export function BriefingCard({
@@ -50,7 +50,7 @@ export function BriefingCard({
     setWriteUp(null)
     setWriteError(null)
     stop()
-    void window.nexusAPI.getBriefing(since).then((result) => {
+    void window.ostlerAPI.getBriefing(since).then((result) => {
       if (!live) return
       if (result.ok) setBriefing(result.value)
       else setError(result.error)
@@ -64,7 +64,7 @@ export function BriefingCard({
     if (!briefing) return
     setWriting(true)
     setWriteError(null)
-    const result = await window.nexusAPI.writeBriefing(briefing.since, briefing.until)
+    const result = await window.ostlerAPI.writeBriefing(briefing.since, briefing.until)
     setWriting(false)
     if (result.ok) setWriteUp(result.value)
     else setWriteError(result.error)
@@ -73,11 +73,11 @@ export function BriefingCard({
   const hasNews = briefing !== null && briefing.projects.length > 0
 
   return (
-    <Card as="section" className="nexus-briefing" aria-labelledby={headingId}>
-      <header className="nexus-briefing__head">
+    <Card as="section" className="ostler-briefing" aria-labelledby={headingId}>
+      <header className="ostler-briefing__head">
         <div>
           <h2 id={headingId}>{away ? t('views:briefing.title') : t('views:briefing.titleSpan')}</h2>
-          <p className="nexus-briefing__span">
+          <p className="ostler-briefing__span">
             {t('views:briefing.span', {
               from: formatDateTime(new Date(since), {
                 weekday: 'long',
@@ -89,7 +89,7 @@ export function BriefingCard({
             })}
           </p>
         </div>
-        <div className="nexus-briefing__actions">
+        <div className="ostler-briefing__actions">
           {speech.available &&
             briefing !== null &&
             (speech.speaking ? (
@@ -128,7 +128,7 @@ export function BriefingCard({
         </InlineAlert>
       )}
       {writeUp && (
-        <div className="nexus-briefing__ai">
+        <div className="ostler-briefing__ai">
           <AiByline model={writeUp.model} at={writeUp.at} />
           <p>{writeUp.text}</p>
         </div>
@@ -141,18 +141,18 @@ export function BriefingCard({
       ) : briefing === null ? (
         <Skeleton lines={3} />
       ) : !hasNews ? (
-        <p className="nexus-briefing__quiet">{t('views:briefing.nothingHappened')}</p>
+        <p className="ostler-briefing__quiet">{t('views:briefing.nothingHappened')}</p>
       ) : (
-        <div className="nexus-briefing__projects">
+        <div className="ostler-briefing__projects">
           {briefing.projects.map((project) => (
             <section
               key={project.projectId}
-              className="nexus-briefing__project"
+              className="ostler-briefing__project"
               aria-label={project.projectName}
             >
               <h3>
                 <span
-                  className="nexus-briefing__dot"
+                  className="ostler-briefing__dot"
                   style={{ background: project.projectColor }}
                   aria-hidden="true"
                 />
@@ -179,10 +179,10 @@ function BriefingLineItem({ projectId, line }: { projectId: string; line: Briefi
         ? { to: projectPath(projectId, 'agents'), label: t('views:briefing.openAgents') }
         : null
   return (
-    <li className="nexus-briefing__line">
-      <span className="nexus-briefing__text">{line.text}</span>
+    <li className="ostler-briefing__line">
+      <span className="ostler-briefing__text">{line.text}</span>
       {(line.tasks.length > 0 || elsewhere) && (
-        <span className="nexus-briefing__tasks">
+        <span className="ostler-briefing__tasks">
           {line.tasks.map((task, index) =>
             line.link === 'task' && task.id ? (
               <Link key={`${task.id}-${index}`} to={taskPath(projectId, task.id)}>
@@ -193,7 +193,7 @@ function BriefingLineItem({ projectId, line }: { projectId: string; line: Briefi
             )
           )}
           {line.more > 0 && (
-            <span className="nexus-briefing__more">{briefingMoreText(line.more)}</span>
+            <span className="ostler-briefing__more">{briefingMoreText(line.more)}</span>
           )}
           {elsewhere && <Link to={elsewhere.to}>{elsewhere.label}</Link>}
         </span>

@@ -1,8 +1,8 @@
-import { LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS } from './nexus-api/library-types'
+import { LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS } from './ostler-api/library-types'
 import type { TasksFromTextDraft, TextTaskApproval, TextTaskSuggestion } from './tasks-from-text'
 
 /**
- * Find actions and decisions (N4.1b): Nexus AI reads one Library note and
+ * Find actions and decisions (N4.1b): Ostler AI reads one Library note and
  * proposes tasks (as N4.1a does, through `readTextTaskSuggestions`) and
  * decisions; the person reviews both lists before anything is added. This
  * file holds the limits, the types and the reader of the proposed decisions.

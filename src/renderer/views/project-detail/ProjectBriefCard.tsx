@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { projectPath } from '../../navigation/paths'
 import { Markdown } from '../../ui/Markdown'
-import type { LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
-import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/nexus-api'
+import type { LibraryAiContextSummary, LibraryItem } from '@shared/ostler-api'
+import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/ostler-api'
 import { useFeatures } from '../../navigation/features'
 import { Button, Card, EmptyState, Section, Skeleton } from '../../ui'
 import { FileText } from '../../ui/icons'
@@ -15,7 +15,7 @@ const PREVIEW_LINES = 8
 
 /**
  * The Overview's "Project brief" card: the primary brief from the Library,
- * and one line on what Nexus AI reads from the Library on every request.
+ * and one line on what Ostler AI reads from the Library on every request.
  */
 export function ProjectBriefCard({ projectId }: { projectId: string }) {
   const navigate = useNavigate()
@@ -26,8 +26,8 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
 
   const load = useCallback(async () => {
     const [briefs, summary] = await Promise.all([
-      window.nexusAPI.listLibraryItems(projectId, { kind: 'brief' }),
-      window.nexusAPI.getLibraryAiContextSummary(projectId)
+      window.ostlerAPI.listLibraryItems(projectId, { kind: 'brief' }),
+      window.ostlerAPI.getLibraryAiContextSummary(projectId)
     ])
     setBrief(briefs.ok ? (briefs.value.find((item) => item.isPrimaryBrief) ?? null) : null)
     setContext(summary.ok ? summary.value : null)
@@ -40,7 +40,7 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
 
   useEffect(
     () =>
-      window.nexusAPI.onProjectStateChange((update) => {
+      window.ostlerAPI.onProjectStateChange((update) => {
         if (update.projectId === projectId && update.field === 'library') void load()
       }),
     [projectId, load]

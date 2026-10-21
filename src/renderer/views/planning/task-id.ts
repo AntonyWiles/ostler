@@ -1,7 +1,7 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { taskBranchName, taskKey } from '@shared/task-key'
 import { t } from '@shared/i18n'
-import { useProjectTaskPrefix } from '../../context/NexusContext'
+import { useProjectTaskPrefix } from '../../context/OstlerContext'
 import type { MenuItem } from '../../ui'
 import { useToast } from '../../ui'
 import { GitBranch, Hash } from '../../ui/icons'
@@ -33,7 +33,7 @@ export function useTaskIdMenuItems(
     const id = taskKey(prefix, item.number)
     if (!id || !prefix || typeof item.number !== 'number') return []
     const copy = async (text: string) => {
-      const copied = await window.nexusAPI.copyText(text)
+      const copied = await window.ostlerAPI.copyText(text)
       toast(
         copied.ok
           ? { title: t('tasks:taskId.copied', { text }) }

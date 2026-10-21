@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { IPC_CHANNELS } from '../../src/shared/nexus-api'
+import { IPC_CHANNELS } from '../../src/shared/ostler-api'
 import { FLUSH_EDITS_TIMEOUT_MS, createEditFlusher } from '../../electron/app/desktop/edit-flush'
 
 /** A window that records what main sends it. */

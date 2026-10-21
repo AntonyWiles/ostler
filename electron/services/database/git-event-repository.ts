@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import type { GitCommit } from '@shared/nexus-api'
+import type { GitCommit } from '@shared/ostler-api'
 
 interface GitEventRow {
   id: string

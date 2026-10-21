@@ -5,10 +5,10 @@
  */
 const path = require('node:path')
 
-const SCRATCH_ROOT = 'C:\\temp\\nexus-roadmap'
+const SCRATCH_ROOT = 'C:\\temp\\ostler-roadmap'
 const SCRATCH_PROJECTS_ROOT = path.win32.join(SCRATCH_ROOT, 'projects')
 
-/** Ports a scratch instance uses, so it never collides with the owner's running Nexus. */
+/** Ports a scratch instance uses, so it never collides with the owner's running Ostler. */
 // Agents start off, as on a new install (D10): a config file without a
 // version is otherwise migrated as an existing install, which keeps them on.
 const SCRATCH_CONFIG = {

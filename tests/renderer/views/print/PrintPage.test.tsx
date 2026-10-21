@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Person, PlanningMilestone, RendererProject } from '@shared/nexus-api'
+import type { Person, PlanningMilestone, RendererProject } from '@shared/ostler-api'
 import { parsePrintHash, printHashPath } from '@shared/print-route'
 import { PrintPage } from '@renderer/views/print/PrintPage'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { makeWorkItem } from '../../fixtures/planning-records'
 
 const project = {
@@ -53,7 +53,7 @@ const items = Array.from({ length: 300 }, (_, index) =>
 
 beforeEach(() => {
   delete document.documentElement.dataset.printReady
-  installNexusApi({
+  installOstlerApi({
     getProjects: async () => ({ ok: true, value: [project] }),
     getPlanningWorkItems: async () => ({ ok: true, value: items }),
     getPlanningFields: async () => ({ ok: true, value: [] }),
@@ -174,7 +174,7 @@ describe('the print route', () => {
   })
 
   it('tells main when it cannot print', async () => {
-    window.nexusAPI.getProjects = async () => ({ ok: true, value: [] })
+    window.ostlerAPI.getProjects = async () => ({ ok: true, value: [] })
     render(<PrintPage route={{ projectId: 'gone', view: 'list', config: null }} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Project not found')
     expect(document.documentElement.dataset.printReady).toBe('error')

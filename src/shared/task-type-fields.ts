@@ -2,7 +2,7 @@ import type {
   CreatePlanningWorkItemInput,
   PlanningFieldDefinition,
   PlanningTaskType
-} from './nexus-api'
+} from './ostler-api'
 
 /*
  * Fields and templates by task type (N2.7b, N22): one rule for which custom

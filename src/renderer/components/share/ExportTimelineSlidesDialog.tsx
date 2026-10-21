@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RendererProject, TimelineSlidesExportOptions } from '@shared/nexus-api'
+import type { RendererProject, TimelineSlidesExportOptions } from '@shared/ostler-api'
 import { compareIsoDates, isIsoDate } from '@shared/dates'
 import { Button, DateField, Dialog, useToast } from '../../ui'
 import '../ExportProjectDialog.css'
@@ -33,7 +33,7 @@ export function ExportTimelineSlidesDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.exportTimelineSlides(project.id, { ...view, from, to })
+    const result = await window.ostlerAPI.exportTimelineSlides(project.id, { ...view, from, to })
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -67,7 +67,7 @@ export function ExportTimelineSlidesDialog({
         </>
       }
     >
-      <div className="nexus-export-project">
+      <div className="ostler-export-project">
         <p>{t('views:timelineSlides.whatIsIncluded')}</p>
         <DateField
           label={t('views:timelineSlides.from')}
@@ -84,7 +84,7 @@ export function ExportTimelineSlidesDialog({
           due={false}
           min={from || undefined}
         />
-        <p className="nexus-export-project__note">{t('views:timelineSlides.notLive')}</p>
+        <p className="ostler-export-project__note">{t('views:timelineSlides.notLive')}</p>
         {error && (
           <p className="ui-field__error" role="alert">
             {error}

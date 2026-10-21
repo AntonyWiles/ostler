@@ -8,7 +8,7 @@ import type {
   LibraryItemAttachmentLink,
   LibraryItemSourceLink,
   UpdateLibraryItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   Badge,
   Button,
@@ -108,8 +108,8 @@ export function LibraryDetail({
     const load = () => {
       const current = ++request
       void Promise.all([
-        window.nexusAPI.listItemWorkItems(item.projectId, item.id),
-        window.nexusAPI.listItemAttachments(item.projectId, item.id)
+        window.ostlerAPI.listItemWorkItems(item.projectId, item.id),
+        window.ostlerAPI.listItemAttachments(item.projectId, item.id)
       ]).then(([sources, attachments]) => {
         if (cancelled || current !== request) return
         setSourceOf(sources.ok ? sources.value : [])
@@ -117,7 +117,7 @@ export function LibraryDetail({
       })
     }
     load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((state) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((state) => {
       if (state.projectId !== item.projectId) return
       if (state.field === 'library' || state.field === 'planning') load()
     })
@@ -131,7 +131,7 @@ export function LibraryDetail({
     setDocumentText(null)
     if (item.kind !== 'document') return
     let cancelled = false
-    void window.nexusAPI.getLibraryItemText(item.projectId, item.id).then((result) => {
+    void window.ostlerAPI.getLibraryItemText(item.projectId, item.id).then((result) => {
       if (!cancelled) setDocumentText(result.ok ? result.value : '')
     })
     return () => {
@@ -163,9 +163,9 @@ export function LibraryDetail({
   const canEdit = item.kind !== 'image' && item.kind !== 'document'
 
   return (
-    <aside className="nexus-library-detail" aria-label={t('library:libraryDetail.libraryItem')}>
-      <div className="nexus-library-kicker">{KIND_LABEL[item.kind]}</div>
-      <h2 className="nexus-library-detail-title">{item.title}</h2>
+    <aside className="ostler-library-detail" aria-label={t('library:libraryDetail.libraryItem')}>
+      <div className="ostler-library-kicker">{KIND_LABEL[item.kind]}</div>
+      <h2 className="ostler-library-detail-title">{item.title}</h2>
       {item.archivedAt && (
         <div>
           <Badge tone="warning" icon={Archive}>
@@ -174,17 +174,17 @@ export function LibraryDetail({
         </div>
       )}
 
-      <div className="nexus-library-preview">
+      <div className="ostler-library-preview">
         {item.kind === 'image' && item.file && (
           <img src={libraryFileUrl(item, 'file')} alt={item.title} />
         )}
         {item.kind === 'link' && item.url && (
-          <div className="nexus-library-link-url" title={item.url}>
+          <div className="ostler-library-link-url" title={item.url}>
             {item.url}
           </div>
         )}
         {item.kind !== 'document' && item.body.trim() && (
-          <div className="nexus-library-markdown">
+          <div className="ostler-library-markdown">
             <Markdown
               projectId={item.projectId}
               listItemAction={canMakeTasks ? listItemAction : undefined}
@@ -197,7 +197,7 @@ export function LibraryDetail({
         )}
         {item.kind === 'document' && documentText === null && <Skeleton lines={4} />}
         {item.kind === 'document' && documentText !== null && (
-          <pre className="nexus-library-document-text">
+          <pre className="ostler-library-document-text">
             {documentText
               ? documentText.slice(0, PREVIEW_CHARS) +
                 (documentText.length > PREVIEW_CHARS ? '…' : '')
@@ -217,12 +217,12 @@ export function LibraryDetail({
 
       <LinkedFrom kind="library" id={item.id} refreshKey={item.updatedAt} />
 
-      <div className="nexus-library-field">
-        <span className="nexus-library-field-label" aria-hidden="true">
-          {t('library:libraryDetail.nexusAiAccess')}
+      <div className="ostler-library-field">
+        <span className="ostler-library-field-label" aria-hidden="true">
+          {t('library:libraryDetail.ostlerAiAccess')}
         </span>
         <SegmentedControl
-          label={t('library:libraryDetail.nexusAiAccess')}
+          label={t('library:libraryDetail.ostlerAiAccess')}
           size="sm"
           value={item.aiAccess}
           onChange={setAccess}
@@ -244,7 +244,7 @@ export function LibraryDetail({
       )}
 
       <TextArea
-        label={t('library:libraryDetail.whatShouldNexusAi')}
+        label={t('library:libraryDetail.whatShouldOstlerAi')}
         ref={summaryRef}
         rows={2}
         value={summary}
@@ -271,7 +271,7 @@ export function LibraryDetail({
         }}
       />
       {item.tags.length > 0 && (
-        <div className="nexus-library-chips" aria-label={t('library:libraryDetail.tagsItem')}>
+        <div className="ostler-library-chips" aria-label={t('library:libraryDetail.tagsItem')}>
           {item.tags.map((name) => (
             <Chip key={name}>#{name}</Chip>
           ))}
@@ -280,17 +280,17 @@ export function LibraryDetail({
 
       <NoteActionsButton projectId={item.projectId} item={item} />
 
-      <div className="nexus-library-field">
-        <span className="nexus-library-field-label">{t('library:libraryDetail.source')}</span>
+      <div className="ostler-library-field">
+        <span className="ostler-library-field-label">{t('library:libraryDetail.source')}</span>
         {sourceOf.length === 0 ? (
-          <span className="nexus-library-muted">{t('library:libraryDetail.noTasksYet')}</span>
+          <span className="ostler-library-muted">{t('library:libraryDetail.noTasksYet')}</span>
         ) : (
-          <ul className="nexus-library-links">
+          <ul className="ostler-library-links">
             {sourceOf.map((link) => (
               <li key={link.workItemId}>
                 <button
                   type="button"
-                  className="nexus-library-link-button"
+                  className="ostler-library-link-button"
                   title={t('library:libraryDetail.openTask')}
                   onClick={() => onOpenWorkItem(link.workItemId)}
                 >
@@ -310,28 +310,28 @@ export function LibraryDetail({
         )}
       </div>
 
-      <div className="nexus-library-field">
-        <span className="nexus-library-field-label">{t('library:libraryDetail.attached')}</span>
+      <div className="ostler-library-field">
+        <span className="ostler-library-field-label">{t('library:libraryDetail.attached')}</span>
         {attachedTo.length === 0 ? (
-          <span className="nexus-library-muted">
+          <span className="ostler-library-muted">
             {t('library:libraryDetail.notAttachedAnyTask')}
           </span>
         ) : (
-          <ul className="nexus-library-links">
+          <ul className="ostler-library-links">
             {attachedTo.map((link) => (
               <li key={link.workItemId}>
                 <button
                   type="button"
-                  className="nexus-library-link-button"
+                  className="ostler-library-link-button"
                   title={t('library:libraryDetail.openTask')}
                   onClick={() => onOpenWorkItem(link.workItemId)}
                 >
                   {link.workItemCode && (
-                    <span className="nexus-library-muted">{link.workItemCode} </span>
+                    <span className="ostler-library-muted">{link.workItemCode} </span>
                   )}
                   {link.workItemTitle || t('library:libraryDetail.untitledTask')}
                 </button>
-                <span className="nexus-library-muted">
+                <span className="ostler-library-muted">
                   {t('library:libraryDetail.r', {
                     ATTACHED_BY_LABEL: ATTACHED_BY_LABEL[link.attachedBy],
                     revisionAtAttach: link.revisionAtAttach
@@ -350,7 +350,7 @@ export function LibraryDetail({
         )}
       </div>
 
-      <dl className="nexus-library-info">
+      <dl className="ostler-library-info">
         {item.file && (
           <>
             <dt>{t('library:libraryDetail.file')}</dt>
@@ -397,7 +397,7 @@ export function LibraryDetail({
         <dd title={item.updatedAt}>{relativeTime(item.updatedAt)}</dd>
       </dl>
 
-      <div className="nexus-library-actions">
+      <div className="ostler-library-actions">
         {canEdit && (
           <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>
             {t('library:libraryDetail.edit')}
@@ -426,7 +426,7 @@ export function LibraryDetail({
           variant="ghost"
           size="sm"
           icon={Trash2}
-          className="nexus-library-danger"
+          className="ostler-library-danger"
           disabled={busy}
           onClick={async () => {
             const ok = await confirm({

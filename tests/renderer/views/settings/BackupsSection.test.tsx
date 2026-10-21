@@ -2,10 +2,10 @@
 import type { ReactElement } from 'react'
 import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { type BackupEntry } from '@shared/nexus-api'
+import { type BackupEntry } from '@shared/ostler-api'
 import { BackupsSection } from '@renderer/views/settings/BackupsSection'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 const render = (ui: ReactElement) =>
   rtlRender(
@@ -26,7 +26,7 @@ const BACKUP: BackupEntry = {
 
 describe('BackupsSection', () => {
   it('lists backups with their kind and size, and says what is not included', async () => {
-    installNexusApi({ listBackups: async () => ({ ok: true, value: [BACKUP] }) })
+    installOstlerApi({ listBackups: async () => ({ ok: true, value: [BACKUP] }) })
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     expect(await screen.findByText('Manual')).toBeInTheDocument()
@@ -37,7 +37,7 @@ describe('BackupsSection', () => {
 
   it('restores only after the confirmation', async () => {
     const restoreBackup = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    installNexusApi({
+    installOstlerApi({
       listBackups: async () => ({ ok: true, value: [BACKUP] }),
       restoreBackup
     })
@@ -47,7 +47,7 @@ describe('BackupsSection', () => {
     let dialog = await screen.findByRole('alertdialog', { name: /^Restore the backup from/ })
     expect(restoreBackup).not.toHaveBeenCalled()
     expect(
-      within(dialog).getByText('Nexus will restart. Your current data is saved first.')
+      within(dialog).getByText('Ostler will restart. Your current data is saved first.')
     ).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -62,7 +62,7 @@ describe('BackupsSection', () => {
 
   it('deletes only after the confirmation', async () => {
     const deleteBackup = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    installNexusApi({
+    installOstlerApi({
       listBackups: async () => ({ ok: true, value: [BACKUP] }),
       deleteBackup
     })
@@ -82,7 +82,7 @@ describe('BackupsSection', () => {
       .mockResolvedValueOnce({ ok: true, value: [] })
       .mockResolvedValue({ ok: true, value: [BACKUP] })
     const createBackup = vi.fn(async () => ({ ok: true as const, value: BACKUP }))
-    installNexusApi({ listBackups, createBackup })
+    installOstlerApi({ listBackups, createBackup })
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
 
     expect(await screen.findByText('No backups yet.')).toBeInTheDocument()
@@ -94,10 +94,10 @@ describe('BackupsSection', () => {
   })
 
   it('cannot restore a backup from a newer version', async () => {
-    installNexusApi({
+    installOstlerApi({
       listBackups: async () => ({
         ok: true,
-        value: [{ ...BACKUP, restoreBlockedReason: 'Written by a newer version of Nexus.' }]
+        value: [{ ...BACKUP, restoreBlockedReason: 'Written by a newer version of Ostler.' }]
       })
     })
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={vi.fn()} />)
@@ -110,7 +110,7 @@ describe('BackupsSection', () => {
   })
 
   it('saves the automatic-backup switch and the keep count', async () => {
-    installNexusApi({ listBackups: async () => ({ ok: true, value: [] }) })
+    installOstlerApi({ listBackups: async () => ({ ok: true, value: [] }) })
     const saveConfig = vi.fn().mockResolvedValue(undefined)
     render(<BackupsSection config={RENDERER_DEFAULT_CONFIG} saveConfig={saveConfig} />)
     await screen.findByText('No backups yet.')

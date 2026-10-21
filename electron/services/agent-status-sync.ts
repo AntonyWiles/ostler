@@ -1,4 +1,4 @@
-import type { PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItemStatus } from '@shared/ostler-api'
 import type { PlanningService } from './planning-service'
 
 /**

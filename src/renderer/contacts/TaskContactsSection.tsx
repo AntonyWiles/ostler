@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import {
   TASK_CONTACT_ROLES,
   contactRoleLabel,
@@ -34,14 +34,14 @@ export function TaskContactsSection({ item }: { item: PlanningWorkItem }) {
   const closed = Boolean(item.archivedAt) || Boolean(item.deletedAt)
 
   const reload = useCallback(async () => {
-    if (typeof window.nexusAPI.taskContacts !== 'function') return setLinks([])
-    const result = await window.nexusAPI.taskContacts(item.projectId, item.id)
+    if (typeof window.ostlerAPI.taskContacts !== 'function') return setLinks([])
+    const result = await window.ostlerAPI.taskContacts(item.projectId, item.id)
     setLinks(result.ok ? result.value : [])
   }, [item.projectId, item.id])
 
   useEffect(() => {
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (
         update.field === 'contacts' ||
         (update.field === 'planning' && update.projectId === item.projectId)
@@ -64,7 +64,7 @@ export function TaskContactsSection({ item }: { item: PlanningWorkItem }) {
 
   const add = async () => {
     if (!contactId) return
-    const result = await window.nexusAPI.linkTaskContact(item.projectId, item.id, contactId, role)
+    const result = await window.ostlerAPI.linkTaskContact(item.projectId, item.id, contactId, role)
     if (!result.ok) return fail(t('tasks:taskContacts.couldNotAdd'), result.error)
     setContactId(null)
     setAdding(false)
@@ -72,18 +72,18 @@ export function TaskContactsSection({ item }: { item: PlanningWorkItem }) {
   }
 
   const create = async (name: string) => {
-    const result = await window.nexusAPI.createContact({ name })
+    const result = await window.ostlerAPI.createContact({ name })
     if (!result.ok) return fail(t('tasks:taskContacts.couldNotCreate'), result.error)
     await reloadContacts()
     setContactId(result.value.id)
   }
 
   const remove = async (link: TaskContact) => {
-    const result = await window.nexusAPI.unlinkTaskContact(item.projectId, item.id, link.id)
+    const result = await window.ostlerAPI.unlinkTaskContact(item.projectId, item.id, link.id)
     if (!result.ok) return fail(t('tasks:taskContacts.couldNotRemove'), result.error)
     void reload()
     toastUndo(t('tasks:taskContacts.removed', { name: link.contact.name }), () =>
-      window.nexusAPI.relinkTaskContact(item.projectId, item.id, result.value).then(() => reload())
+      window.ostlerAPI.relinkTaskContact(item.projectId, item.id, result.value).then(() => reload())
     )
   }
 

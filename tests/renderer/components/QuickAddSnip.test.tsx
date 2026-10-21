@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SnipPreview } from '@shared/snip'
 import { QuickAddProvider, useQuickAdd } from '@renderer/components/quick-add/QuickAddProvider'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 /**
@@ -16,8 +16,8 @@ import { makeWorkItem } from '../fixtures/planning-records'
 
 const project = { id: 'p1', name: 'Website', enabled: true, path: null }
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
 }))
 
 const SNIP: SnipPreview = {
@@ -55,7 +55,7 @@ beforeEach(() => localStorage.clear())
 
 describe('quick add with a snip', () => {
   it('shows the picture as a thumbnail, with an empty title', async () => {
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] })
     })
     renderWithSnip()
@@ -81,7 +81,7 @@ describe('quick add with a snip', () => {
       return { ok: true as const, value: {} as never }
     })
     const discardSnip = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
       createPlanningWorkItem: createPlanningWorkItem as never,
       saveSnipToTask,
@@ -101,7 +101,7 @@ describe('quick add with a snip', () => {
     const createPlanningWorkItem = vi.fn()
     const saveSnipToTask = vi.fn()
     const discardSnip = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
       createPlanningWorkItem,
       saveSnipToTask,

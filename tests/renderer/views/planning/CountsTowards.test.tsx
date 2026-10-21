@@ -8,7 +8,7 @@ import type {
   GoalMeasure,
   PersonalGoalView,
   PlanningGoal
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { renderPlanningWorkspace } from '../../fixtures/planning-workspace'
 

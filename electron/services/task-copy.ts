@@ -1,4 +1,4 @@
-import type { CreatePlanningWorkItemInput, PlanningWorkItem } from '@shared/nexus-api'
+import type { CreatePlanningWorkItemInput, PlanningWorkItem } from '@shared/ostler-api'
 
 export interface TaskCopyOptions {
   /** The copy's title: Copy task marks it "(copy)", a new round keeps it. */

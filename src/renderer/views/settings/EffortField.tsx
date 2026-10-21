@@ -4,8 +4,8 @@ import type {
   AIEffortLevel,
   AIEffortSetting,
   AIModelEffortSupport
-} from '@shared/nexus-api'
-import { AI_EFFORT_LEVELS } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { AI_EFFORT_LEVELS } from '@shared/ostler-api'
 import { Button, Select } from '../../ui'
 import { t } from '@shared/i18n'
 
@@ -36,14 +36,14 @@ export interface EffortFieldProps {
   model: string
   /** Names the provider and address, so a cached answer is never reused for another. */
   cacheKey: string
-  /** Which connection to ask about; left out, the saved Nexus AI settings. */
+  /** Which connection to ask about; left out, the saved Ostler AI settings. */
   draft?: AIConnectionDraft
   effort: AIEffortSetting
   onChange(effort: AIEffortSetting): void
 }
 
 /**
- * An "Effort" choice, for Nexus AI and the built-in agent alike. The levels
+ * An "Effort" choice, for Ostler AI and the built-in agent alike. The levels
  * come from the model's provider (`getAIModelEffortSupport`); a level it did
  * not name is greyed out, and the whole field is when the model has none.
  */
@@ -64,7 +64,7 @@ export function EffortField({ model, cacheKey, draft, effort, onChange }: Effort
     if (cached || !model.trim()) return
     let cancelled = false
     const request = JSON.parse(draftJson) as AIConnectionDraft | null
-    void window.nexusAPI.getAIModelEffortSupport(request ?? undefined).then((result) => {
+    void window.ostlerAPI.getAIModelEffortSupport(request ?? undefined).then((result) => {
       if (cancelled) return
       if (result.ok) {
         effortSupportCache.set(key, result.value)

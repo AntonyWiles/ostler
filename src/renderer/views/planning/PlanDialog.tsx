@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { HarnessPlan, HarnessPlanStatus, SessionPlanView } from '@shared/nexus-api'
+import type { HarnessPlan, HarnessPlanStatus, SessionPlanView } from '@shared/ostler-api'
 import { MAX_PLAN_CHANGES_NOTE_LENGTH } from '@shared/plan-first'
 import { Button, Dialog, InlineAlert, Skeleton, TextArea, useConfirm } from '../../ui'
 import { formatRelativeTime } from '@shared/format'
@@ -92,7 +92,7 @@ export function PlanDialog({
   const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getHarnessSessionPlan(projectId, sessionId)
+    const result = await window.ostlerAPI.getHarnessSessionPlan(projectId, sessionId)
     if (result.ok) setView(result.value)
     else setLoadError(result.error)
   }, [projectId, sessionId])
@@ -109,7 +109,7 @@ export function PlanDialog({
   useEffect(() => {
     if (!pending) return
     let live = true
-    void window.nexusAPI.getHarnessSessionDiff(projectId, sessionId).then((result) => {
+    void window.ostlerAPI.getHarnessSessionDiff(projectId, sessionId).then((result) => {
       if (live && result.ok) {
         const files = new Set([
           ...result.value.files.map((file) => file.path),
@@ -138,7 +138,7 @@ export function PlanDialog({
   const approve = async () => {
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.approveHarnessPlan(projectId, sessionId)
+    const result = await window.ostlerAPI.approveHarnessPlan(projectId, sessionId)
     setBusy(false)
     if (!result.ok) return setError(result.error)
     await decided(result.value, 'approved')
@@ -148,7 +148,7 @@ export function PlanDialog({
     if (!note.trim()) return
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.requestHarnessPlanChanges(projectId, sessionId, note)
+    const result = await window.ostlerAPI.requestHarnessPlanChanges(projectId, sessionId, note)
     setBusy(false)
     if (!result.ok) return setError(result.error)
     await decided(result.value, 'changes-requested')
@@ -165,7 +165,7 @@ export function PlanDialog({
     if (!ok) return
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.stopHarnessSession(projectId, sessionId)
+    const result = await window.ostlerAPI.stopHarnessSession(projectId, sessionId)
     setBusy(false)
     if (!result.ok) return setError(result.error)
     onDecided?.()

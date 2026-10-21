@@ -1,4 +1,4 @@
-import type { GithubLink } from '@shared/nexus-api'
+import type { GithubLink } from '@shared/ostler-api'
 import { githubLinkName } from '@shared/github/github-reference'
 import {
   CircleCheck,

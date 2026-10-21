@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { KIND_LABEL, libraryFileUrl } from '../project-detail/library/libraryUi'
 import { useWorkItemAttachments } from './useWorkItemAttachments'
 import { IconButton } from '../../ui'

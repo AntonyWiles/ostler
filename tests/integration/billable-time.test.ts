@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { TimeEntry, WatchedProject } from '../../src/shared/nexus-api'
+import type { TimeEntry, WatchedProject } from '../../src/shared/ostler-api'
 import type {
   Billing,
   BillingSettings,
@@ -43,7 +43,7 @@ describe('billable time over the automation API (N6.4)', () => {
   let taskId: string
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-billing-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-billing-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

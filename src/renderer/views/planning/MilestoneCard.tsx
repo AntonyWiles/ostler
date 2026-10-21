@@ -5,7 +5,7 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   PlanningReadinessReport
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { buildReadinessReport } from '@shared/planning-readiness'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'

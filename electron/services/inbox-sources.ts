@@ -7,7 +7,7 @@ import type {
   NeedsYouReviewer,
   PlanningScheduledQueueOutcome,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { describeRecurrence, normalizeRule } from '@shared/recurrence'
 import { shiftIsoDate, toIsoDate } from '@shared/dates'
 import type { AgentAttention } from './home-service'

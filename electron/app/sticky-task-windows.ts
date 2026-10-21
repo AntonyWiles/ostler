@@ -15,7 +15,7 @@ import { boundsOnScreen } from '../window-state'
  * place). A pinned task stays pinned until the person unpins it or closes its
  * window, and every pinned task reopens at start, as a sticky note stays on a
  * monitor. Every window is made by `deps.create`, which goes through
- * `createNexusWindow` like the main window.
+ * `createOstlerWindow` like the main window.
  */
 
 /** What this needs of a window: Electron's `BrowserWindow`, or a test's fake. */
@@ -100,7 +100,7 @@ export class StickyTaskWindows<W extends StickyWindowLike> {
   pin(ref: StickyTaskRef, unpinOldest = false): StickyPinResult {
     if (!isStickyTaskRef(ref.projectId, ref.taskId)) throw new Error('Pin one task')
     if (!this.deps.projectExists(ref.projectId)) {
-      throw new Error('That project is not in Nexus any more')
+      throw new Error('That project is not in Ostler any more')
     }
     const key = stickyTaskKey(ref)
     const already = this.windows.get(key)

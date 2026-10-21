@@ -12,7 +12,7 @@ import { t } from '@shared/i18n'
  * folder and one entry per task copy (simplify pass §7). The registry loads
  * it lazily, so Monaco loads only here. `?rootLabel=&rootPath=` opens a
  * specific copy (from Agents or a task's review); `?file=&line=` opens a file
- * in the project folder at a line (from Ask Nexus's sources, N8.3a).
+ * in the project folder at a line (from Ask Ostler's sources, N8.3a).
  */
 export function FilesTab({ project, ws }: ProjectViewProps) {
   const projectId = project.id
@@ -77,8 +77,8 @@ export function FilesTab({ project, ws }: ProjectViewProps) {
   }, [requestedFile, requestedLine])
 
   return (
-    <div className="nexus-project-detail-grid nexus-project-detail-grid--code">
-      <div className="nexus-project-detail-column">
+    <div className="ostler-project-detail-grid ostler-project-detail-grid--code">
+      <div className="ostler-project-detail-column">
         <CodePanel
           projectId={projectId}
           roots={roots}

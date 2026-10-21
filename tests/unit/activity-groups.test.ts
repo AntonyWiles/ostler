@@ -8,7 +8,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { groupActivity } from '../../src/shared/activity-groups'
-import type { ActivityEntry } from '../../src/shared/nexus-api'
+import type { ActivityEntry } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 function entry(id: string, workItemId: string, at: number, extra: Partial<ActivityEntry> = {}) {
@@ -87,7 +87,7 @@ describe('a project made from a template', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-groups-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-groups-'))
     const databasePath = await createMigratedDatabase(tempDir)
     const store = new ConfigStore(path.join(tempDir, 'config.json'))
     planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))

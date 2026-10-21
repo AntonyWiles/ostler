@@ -7,7 +7,7 @@ import type {
   TimeBlocksQuery,
   UpdateTimeBlockInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate, isoDaysBetween } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import {

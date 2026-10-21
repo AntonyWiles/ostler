@@ -1,13 +1,13 @@
 #!/bin/sh
 # Prepares a fresh Linux machine (Ubuntu/Debian: a cloud session or a
-# container) to build and test Nexus: the system packages Electron and the headless
+# container) to build and test Ostler: the system packages Electron and the headless
 # runner need, the npm dependencies, the Electron binary, and a build.
 # Safe to run again; it skips what is already done.
 #
 #   sh scripts/linux-setup.sh          # npm install (keeps a cached tree)
 #   sh scripts/linux-setup.sh --ci     # npm ci (a clean, exact tree)
 #
-# Linux is for development and testing only: Nexus ships for Windows, and its
+# Linux is for development and testing only: Ostler ships for Windows, and its
 # Windows-only parts (the Low-integrity sandbox, embedded agent sessions, the
 # taskbar and installer) are skipped by the tests here, not emulated.
 set -eu

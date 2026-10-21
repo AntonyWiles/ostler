@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { PROJECT_ICONS, type ProjectIcon } from '@shared/project-icons'
 import { Select } from '@renderer/ui'
 import { projectSelectOptions } from '@renderer/components/areas/project-options'
@@ -11,7 +11,7 @@ import { ProjectIconPicker } from '@renderer/components/ProjectIconPicker'
 import { ProjectMark } from '@renderer/components/ProjectMark'
 import { PROJECT_ICON_GLYPHS } from '@renderer/components/project-icon-glyphs'
 import { PortfolioView } from '@renderer/views/planning/PortfolioView'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const areas = [
   { id: 'home', name: 'Home' },
@@ -137,7 +137,7 @@ function renderer(id: string, name: string, areaId: string | null): RendererProj
 describe("Home's project cards (N5.1)", () => {
   it('group under area headings in the sidebar grouping', async () => {
     const empty = async () => ({ ok: true as const, value: [] as never })
-    installNexusApi({
+    installOstlerApi({
       getPlanningWorkItems: empty,
       getPlanningMilestones: empty,
       getPlanningProjectMetrics: async () => ({

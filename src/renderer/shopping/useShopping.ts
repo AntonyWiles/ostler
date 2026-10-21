@@ -15,7 +15,7 @@ export function useShopping(projectId: string): {
   const [items, setItems] = useState<ShoppingItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const reload = useCallback(async () => {
-    const result = await window.nexusAPI.listShopping(projectId)
+    const result = await window.ostlerAPI.listShopping(projectId)
     if (result.ok) {
       setItems(result.value)
       setError(null)
@@ -23,7 +23,7 @@ export function useShopping(projectId: string): {
   }, [projectId])
   useEffect(() => {
     void reload()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
   }, [reload])

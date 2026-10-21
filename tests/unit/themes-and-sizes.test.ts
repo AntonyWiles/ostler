@@ -48,8 +48,8 @@ describe('Windows high contrast (forced colours)', () => {
 
   it('outlines the Library banner and filter you picked', () => {
     const base = forced('styles/base.css')
-    expect(base).toContain('.nexus-library-banner.selected')
-    expect(base).toContain('.nexus-library-rail-item.active')
+    expect(base).toContain('.ostler-library-banner.selected')
+    expect(base).toContain('.ostler-library-rail-item.active')
   })
 
   it('keeps days off and hours outside the working day apart', () => {
@@ -124,7 +124,7 @@ describe('Windows high contrast (forced colours)', () => {
   })
 
   it("keeps a project's and a calendar's own colour marks", () => {
-    expect(rule(forced('views/home/BriefingCard.css'), '.nexus-briefing__dot')).toMatch(
+    expect(rule(forced('views/home/BriefingCard.css'), '.ostler-briefing__dot')).toMatch(
       /forced-color-adjust:\s*none/
     )
     expect(
@@ -139,10 +139,10 @@ describe('A 900 px window', () => {
       css('views/project-detail/library/LibraryPanel.css'),
       /project-detail\s*\(max-width:\s*900px\)/
     )
-    expect(rule(narrow, '.nexus-library')).toMatch(/grid-template-columns:[^;]*minmax\(0, 1fr\);/)
-    expect(rule(narrow, '.nexus-library-detail')).toContain('grid-column: 1 / -1')
+    expect(rule(narrow, '.ostler-library')).toMatch(/grid-template-columns:[^;]*minmax\(0, 1fr\);/)
+    expect(rule(narrow, '.ostler-library-detail')).toContain('grid-column: 1 / -1')
     // Two columns: the editor may not reach for a third.
-    expect(rule(narrow, '.nexus-library-editor')).toContain('grid-column: 2 / -1')
+    expect(rule(narrow, '.ostler-library-editor')).toContain('grid-column: 2 / -1')
   })
 
   it('moves the Someday tray under the grid below 1000 px', () => {

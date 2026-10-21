@@ -52,7 +52,7 @@ describe('resolveAgentModel (D42: the run, else the project, else Settings)', ()
     })
   })
 
-  it('falls back to the Nexus AI model and effort on "Same as Nexus AI"', () => {
+  it('falls back to the Ostler AI model and effort on "Same as Ostler AI"', () => {
     expect(resolveAgentModel(settings(), undefined)).toEqual({
       provider: 'anthropic',
       model: 'claude-sonnet-5-5',
@@ -94,7 +94,7 @@ describe('agentRunModelChoices', () => {
 })
 
 describe('agentEffortConnection', () => {
-  it('passes the Nexus AI address only for a custom provider or the Nexus AI provider', () => {
+  it('passes the Ostler AI address only for a custom provider or the Ostler AI provider', () => {
     const base = settings()
     const config = { ...base, ai: { ...base.ai, baseUrl: 'https://example.test/v1' } }
     expect(agentEffortConnection(config, 'openai', 'gpt-5')).toEqual({

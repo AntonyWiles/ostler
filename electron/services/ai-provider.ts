@@ -6,7 +6,7 @@ import {
   type AIEffortLevel,
   type AIModelEffortSupport,
   type AIProvider
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { logAiCall } from './ai-call-logger'
 import { t } from '@shared/i18n'
 
@@ -169,7 +169,7 @@ export interface AIProviderInterface {
 }
 
 /**
- * The emergency-stop switch for every model request Nexus makes. Every
+ * The emergency-stop switch for every model request Ostler makes. Every
  * provider call goes through `aiFetch`, which listens to the current
  * controller, so aborting it cancels requests that are waiting for a response
  * and streams that are mid-reply alike. It is replaced straight after firing so
@@ -335,7 +335,7 @@ function isOpenCodeBaseUrl(baseUrl: string): boolean {
  * its id; everything else shares one stable per-process id so the request is
  * still accepted.
  */
-const processOpenCodeSessionId = `nexus-${randomUUID()}`
+const processOpenCodeSessionId = `ostler-${randomUUID()}`
 
 export function openCodeSessionHeaders(
   baseUrl: string,

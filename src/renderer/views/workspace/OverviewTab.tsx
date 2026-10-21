@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { GitProjectState } from '@shared/nexus-api'
+import type { GitProjectState } from '@shared/ostler-api'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { projectPath, settingsPath } from '../../navigation/paths'
 import { OverviewStats } from '../planning/OverviewStats'
@@ -14,7 +14,7 @@ import { ProjectBriefCard } from '../project-detail/ProjectBriefCard'
 import { BudgetCard } from '../../costs/BudgetCard'
 import { FolderOverview } from '../project-detail/FolderOverview'
 import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { InlineAlert, Section, Skeleton, Spinner } from '../../ui'
 import { lazyNamed } from '../../lib/lazy-named'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
@@ -32,7 +32,7 @@ const ProjectNotesChat = lazyNamed(
   'ProjectNotesChat'
 )
 
-const AI_TIP_KEY = 'nexus.tip.setUpAi.dismissed'
+const AI_TIP_KEY = 'ostler.tip.setUpAi.dismissed'
 
 function readAiTipDismissed(): boolean {
   try {
@@ -50,7 +50,7 @@ function readAiTipDismissed(): boolean {
  */
 export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   const navigate = useNavigate()
-  const { refreshProjects } = useNexus()
+  const { refreshProjects } = useOstler()
   const [configuring, setConfiguring] = useState(false)
   const [aiTipDismissed, setAiTipDismissed] = useState(readAiTipDismissed)
   const dismissAiTip = () => {
@@ -67,7 +67,7 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   // A load that failed says so above the view instead.
   if (!ws.loaded && !ws.error) {
     return (
-      <div className="nexus-workspace-loading">
+      <div className="ostler-workspace-loading">
         <Spinner label={t('navigation:projectWorkspace.loading')} />
       </div>
     )
@@ -168,11 +168,11 @@ function useGitState(projectId: string, hasFolder: boolean): GitProjectState | n
     setGitState(null)
     const loadGit = async () => {
       if (!hasFolder) return
-      const result = await window.nexusAPI.getGitState(projectId)
+      const result = await window.ostlerAPI.getGitState(projectId)
       if (active && result.ok) setGitState(result.value)
     }
     void loadGit()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.projectId === projectId && update.field === 'git') void loadGit()
     })
     return () => {

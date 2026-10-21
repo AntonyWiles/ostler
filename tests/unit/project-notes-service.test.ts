@@ -3,7 +3,7 @@ import os from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ProjectNotesService } from '../../electron/services/project-notes-service'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 
 const tempDirs: string[] = []
 
@@ -27,8 +27,8 @@ function project(): WatchedProject {
 }
 
 describe('ProjectNotesService', () => {
-  it('appends approved status notes beneath Nexus user data, never the watched project', () => {
-    const dataDir = fs.mkdtempSync(join(os.tmpdir(), 'nexus-notes-'))
+  it('appends approved status notes beneath Ostler user data, never the watched project', () => {
+    const dataDir = fs.mkdtempSync(join(os.tmpdir(), 'ostler-notes-'))
     tempDirs.push(dataDir)
     const result = new ProjectNotesService(dataDir).saveStatusNote(
       project(),
@@ -44,7 +44,7 @@ describe('ProjectNotesService', () => {
   })
 
   it('rejects an empty status note', () => {
-    const dataDir = fs.mkdtempSync(join(os.tmpdir(), 'nexus-notes-'))
+    const dataDir = fs.mkdtempSync(join(os.tmpdir(), 'ostler-notes-'))
     tempDirs.push(dataDir)
     expect(() => new ProjectNotesService(dataDir).saveStatusNote(project(), '   ')).toThrow(
       'cannot be empty'
@@ -52,7 +52,7 @@ describe('ProjectNotesService', () => {
   })
 
   it('rejects project identifiers that could select a different storage location', () => {
-    const dataDir = fs.mkdtempSync(join(os.tmpdir(), 'nexus-notes-'))
+    const dataDir = fs.mkdtempSync(join(os.tmpdir(), 'ostler-notes-'))
     tempDirs.push(dataDir)
     const unsafeProject = { ...project(), id: '../harness' }
 

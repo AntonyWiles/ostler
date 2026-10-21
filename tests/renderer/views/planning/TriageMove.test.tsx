@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RendererProject, TriageMoveResult } from '@shared/nexus-api'
+import type { RendererProject, TriageMoveResult } from '@shared/ostler-api'
 import { TriageDialogs } from '@renderer/views/planning/triage/TriageDialogs'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 function project(id: string, name: string, triageCaptures: boolean): RendererProject {
   return {
@@ -31,8 +31,8 @@ const projects = [
   project('p3', 'Office', true)
 ]
 
-vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/context/NexusContext')>()),
+vi.mock('@renderer/context/OstlerContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/context/OstlerContext')>()),
   useProjectList: () => projects
 }))
 
@@ -51,7 +51,7 @@ function renderMove(landsInTriage: boolean) {
   }
   const moveTriagedWorkItem = vi.fn(async () => ({ ok: true as const, value: move }))
   const undoTriageMove = vi.fn(async () => ({ ok: true as const, value: ITEM }))
-  installNexusApi({ moveTriagedWorkItem, undoTriageMove })
+  installOstlerApi({ moveTriagedWorkItem, undoTriageMove })
   render(
     <ToastProvider>
       <TriageDialogs

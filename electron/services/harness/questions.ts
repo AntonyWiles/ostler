@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import type { HarnessQuestion, WatchedProject } from '@shared/nexus-api'
+import type { HarnessQuestion, WatchedProject } from '@shared/ostler-api'
 import type { HarnessContext } from './context'
 import { requireSession, type StoredQuestion } from './types'
 

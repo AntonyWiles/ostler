@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { YearInReview } from '@shared/nexus-api'
+import type { YearInReview } from '@shared/ostler-api'
 import type { YearInReviewPrintRoute } from '@shared/print-route'
 import { formatIsoDate } from '@shared/dates'
 import { formatDate, formatDateTime } from '@shared/format'
@@ -29,7 +29,7 @@ export function YearInReviewPrintPage({ route }: { route: YearInReviewPrintRoute
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    void window.nexusAPI
+    void window.ostlerAPI
       .getYearInReview({ year: route.year, weekStart: route.weekStart })
       .then((result) => {
         if (result.ok) setData(result.value)

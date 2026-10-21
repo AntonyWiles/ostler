@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
-import type { LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
+import type { LinkedFromEntry, LinkTargetKind } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { itemPath, taskPath } from '../navigation/paths'
 import { FileText, Icon, ListChecks, MessageSquare, Scale, type LucideIcon } from '../ui/icons'
@@ -64,7 +64,7 @@ function LinkedFromList({
 
   useEffect(() => {
     let live = true
-    void window.nexusAPI.getLinkedFrom(kind, id).then((result) => {
+    void window.ostlerAPI.getLinkedFrom(kind, id).then((result) => {
       if (!live) return
       // A list that cannot be read shows nothing rather than an error under every item.
       setEntries(result.ok ? result.value : [])

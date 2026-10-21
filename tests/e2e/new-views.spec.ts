@@ -5,12 +5,12 @@ import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
 import { createRequire } from 'module'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 
 /**
  * The newer views, each driven end to end the way a person meets them: To
- * triage, Goals, countdowns, the Shopping list and the weekly review. Nexus
+ * triage, Goals, countdowns, the Shopping list and the weekly review. Ostler
  * runs off screen on a scratch data folder.
  */
 
@@ -56,9 +56,9 @@ function project(id: string, name: string, extra: Partial<WatchedProject> = {}):
   }
 }
 
-/** Starts Nexus off screen on a scratch data folder, past the welcome, showing Essentials. */
+/** Starts Ostler off screen on a scratch data folder, past the welcome, showing Essentials. */
 async function launch(projects: WatchedProject[]): Promise<void> {
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-views-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-views-'))
   const port = await reservePort()
   const automationPort = await reservePort()
   fs.writeFileSync(
@@ -81,15 +81,15 @@ async function launch(projects: WatchedProject[]): Promise<void> {
   )
   const environment = { ...process.env }
   delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.NEXUS_ON_SCREEN
+  delete environment.OSTLER_ON_SCREEN
   app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: electronArgs(root),
     env: {
       ...environment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: dataDir,
-      NEXUS_OFF_SCREEN: '1',
+      OSTLER_USER_DATA: dataDir,
+      OSTLER_OFF_SCREEN: '1',
       ELECTRON_DISABLE_GPU: '1'
     }
   })
@@ -106,8 +106,8 @@ async function launch(projects: WatchedProject[]): Promise<void> {
 function taskTitles(projectId: string, scope: 'planned' | 'triage' = 'planned'): Promise<string[]> {
   return window.evaluate(
     async ({ id, scope }) => {
-      const nexus = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-      const items = await nexus.getPlanningWorkItems(id, scope === 'triage' ? 'triage' : undefined)
+      const ostler = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const items = await ostler.getPlanningWorkItems(id, scope === 'triage' ? 'triage' : undefined)
       if (!items.ok) throw new Error(items.error)
       return items.value.map((item) => item.title)
     },
@@ -209,8 +209,8 @@ test('To triage: two quick captures, one accepted by keyboard, one moved and mov
 
   // The accepted one is on House's board, in the Backlog; the other still waits.
   const planned = await window.evaluate(async (id) => {
-    const nexus = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-    const items = await nexus.getPlanningWorkItems(id)
+    const ostler = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+    const items = await ostler.getPlanningWorkItems(id)
     if (!items.ok) throw new Error(items.error)
     return items.value.map((item) => ({ title: item.title, status: item.status }))
   }, 'triage-house')
@@ -226,12 +226,12 @@ test('Goals: a goal of my own with a unit, summing the project goals that count 
   // Two project goals in members, each with a check-in.
   await window.evaluate(
     async ({ start, target, today }) => {
-      const nexus = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const ostler = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       for (const [projectId, title, goal, value] of [
         ['goals-choir', 'Grow the choir', 40, 12],
         ['goals-band', 'Grow the band', 20, 5]
       ] as const) {
-        const made = await nexus.createPlanningGoal(projectId, {
+        const made = await ostler.createPlanningGoal(projectId, {
           title,
           measure: {
             unit: 'members',
@@ -243,7 +243,7 @@ test('Goals: a goal of my own with a unit, summing the project goals that count 
           }
         })
         if (!made.ok) throw new Error(made.error)
-        const checked = await nexus.recordGoalCheckIn(made.value.id, { date: today, value })
+        const checked = await ostler.recordGoalCheckIn(made.value.id, { date: today, value })
         if (!checked.ok) throw new Error(checked.error)
       }
     },
@@ -307,8 +307,8 @@ test('Countdowns: a pinned task with a due date counts down on Home', async () =
   test.setTimeout(90_000)
   await launch([project('countdown-kitchen', 'Kitchen')])
   await window.evaluate(async (due) => {
-    const nexus = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-    const made = await nexus.createPlanningWorkItem('countdown-kitchen', {
+    const ostler = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+    const made = await ostler.createPlanningWorkItem('countdown-kitchen', {
       title: 'Fit the worktop',
       status: 'ready',
       targetDate: due
@@ -355,8 +355,8 @@ test('Shopping list: two items with prices, one bought, and the Budget card foll
   await launch([project('shopping-bathroom', 'Bathroom')])
   // A budget of £200, in pounds.
   await window.evaluate(async () => {
-    const nexus = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-    const set = await nexus.setBudget('shopping-bathroom', { amount: 20000, currency: 'GBP' })
+    const ostler = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+    const set = await ostler.setBudget('shopping-bathroom', { amount: 20000, currency: 'GBP' })
     if (!set.ok) throw new Error(set.error)
   })
   await openProject('Bathroom')
@@ -412,12 +412,12 @@ test('Weekly review: opened from Home, stepped through and finished', async () =
   await launch([project('review-studio', 'Studio')])
   await window.evaluate(
     async ({ overdue, soon }) => {
-      const nexus = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+      const ostler = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
       for (const [title, targetDate] of [
         ['Send the invoice', overdue],
         ['Book the van', soon]
       ]) {
-        const made = await nexus.createPlanningWorkItem('review-studio', {
+        const made = await ostler.createPlanningWorkItem('review-studio', {
           title,
           status: 'ready',
           targetDate
@@ -486,8 +486,8 @@ test('Weekly review: opened from Home, stepped through and finished', async () =
 
   // The record holds what each step showed and changed; the skipped step is left out.
   const record = await window.evaluate(async () => {
-    const nexus = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
-    const last = await nexus.getLastWeeklyReview()
+    const ostler = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+    const last = await ostler.getLastWeeklyReview()
     if (!last.ok) throw new Error(last.error)
     return last.value
   })

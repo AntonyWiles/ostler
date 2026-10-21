@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { GithubIssueQuery, GithubLink, WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { GithubIssueQuery, GithubLink, WatchedProject } from '@shared/ostler-api'
 import { toRendererConfig } from '@shared/renderer-config'
 import { formatGithubRepository, parseGithubRepository } from '@shared/github/github-reference'
 import { projectFolder } from '@shared/project-folder'
@@ -19,7 +19,7 @@ export interface GithubHandlerDependencies {
   getProject(projectId: string): WatchedProject
 }
 
-/** The longest token Nexus keeps; GitHub's are far shorter. */
+/** The longest token Ostler keeps; GitHub's are far shorter. */
 const MAX_TOKEN_LENGTH = 512
 
 /**

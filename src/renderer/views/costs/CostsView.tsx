@@ -142,15 +142,15 @@ export function CostsView({ project, ws }: ProjectViewProps) {
       amount: minor
     }
     if (editing === 'new') {
-      const result = await window.nexusAPI.createCost(project.id, input)
+      const result = await window.ostlerAPI.createCost(project.id, input)
       if (!result.ok) return setDraftError(result.error)
       await refresh()
       stopEditing(result.value.id)
       toastUndo(t('projects:costs.added'), () =>
-        window.nexusAPI.deleteCost(project.id, result.value.id).then(() => refresh())
+        window.ostlerAPI.deleteCost(project.id, result.value.id).then(() => refresh())
       )
     } else if (editing) {
-      const result = await window.nexusAPI.updateCost(project.id, editing, input)
+      const result = await window.ostlerAPI.updateCost(project.id, editing, input)
       if (!result.ok) return setDraftError(result.error)
       await refresh()
       stopEditing(editing)
@@ -162,19 +162,19 @@ export function CostsView({ project, ws }: ProjectViewProps) {
   }
 
   const remove = async (cost: Cost) => {
-    const result = await window.nexusAPI.deleteCost(project.id, cost.id)
+    const result = await window.ostlerAPI.deleteCost(project.id, cost.id)
     if (!result.ok) {
       toast({ title: t('projects:costs.couldNotDelete'), body: result.error, tone: 'danger' })
       return
     }
     await refresh()
     toastUndo(t('projects:costs.deleted'), () =>
-      window.nexusAPI.restoreCost(project.id, result.value).then(() => refresh())
+      window.ostlerAPI.restoreCost(project.id, result.value).then(() => refresh())
     )
   }
 
   const exportCsv = async () => {
-    const result = await window.nexusAPI.exportCostsCsv(project.id, query)
+    const result = await window.ostlerAPI.exportCostsCsv(project.id, query)
     if (!result.ok) {
       toast({ title: t('projects:costs.couldNotExport'), body: result.error, tone: 'danger' })
       return

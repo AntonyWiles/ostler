@@ -4,10 +4,10 @@ import {
   validateRunAgainChoice,
   type EffortSupportCheck
 } from '../../electron/services/agent-run-model'
-import type { NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import type { OstlerConfig, WatchedProject } from '../../src/shared/ostler-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 
-const config: NexusConfig = {
+const config: OstlerConfig = {
   ...DEFAULT_CONFIG,
   ai: { ...DEFAULT_CONFIG.ai, provider: 'anthropic', model: 'claude-sonnet-5-5', effort: '' }
 }

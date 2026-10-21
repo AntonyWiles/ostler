@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as os from 'os'
 import { ConfigStore } from '../../electron/config-store'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { isEncryptionAvailable } from '../../electron/safe-storage'
 
 describe('config-store.ts', () => {
@@ -11,7 +11,7 @@ describe('config-store.ts', () => {
   let configFilePath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-config-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-test-config-'))
     configFilePath = path.join(tempDir, 'config.json')
   })
 
@@ -209,7 +209,7 @@ describe('config-store.ts', () => {
             id: 'p1',
             name: 'Project',
             path: null,
-            automationToken: 'nexus-secure:v1:BBBB'
+            automationToken: 'ostler-secure:v1:BBBB'
           }
         ]
       })

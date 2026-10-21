@@ -2,7 +2,7 @@ import { app, dialog, type BrowserWindow } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BRAND } from '@shared/brand'
-import { IPC_CHANNELS, assertValidDesktopUpdate } from '@shared/nexus-api'
+import { IPC_CHANNELS, assertValidDesktopUpdate } from '@shared/ostler-api'
 import type {
   EventQuery,
   ExportOptions,
@@ -11,7 +11,7 @@ import type {
   SaveProjectTemplateInput,
   RendererProjectUpdate,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import type { EventDatabase } from '../services/event-database'
 import type { FileWatcherService } from '../services/file-watcher'
@@ -290,7 +290,7 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     if (!mainWindow) throw new Error('Main window is not available')
     const saveResult = await dialog.showSaveDialog(mainWindow, {
       title: t('errors:projectHandlers.exportEvents'),
-      defaultPath: `nexus-events-${Date.now()}.${options.format}`,
+      defaultPath: `ostler-events-${Date.now()}.${options.format}`,
       filters: [
         options.format === 'json'
           ? { name: 'JSON', extensions: ['json'] }

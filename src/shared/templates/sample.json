@@ -1,5 +1,5 @@
 {
-  "format": "nexus-project-package",
+  "format": "ostler-project-package",
   "version": 1,
   "template": {
     "description": "A weekend away with three friends. Read the tasks from top to bottom: the first ones use the basics, the later ones show more.",
@@ -303,8 +303,8 @@
     },
     {
       "ref": "s6",
-      "title": "Set up Nexus AI (optional)",
-      "description": "Nexus works fully without AI. If you would like help writing tasks and summaries, open Settings › AI and choose a provider. Remove this task if you don't want it.",
+      "title": "Set up Ostler AI (optional)",
+      "description": "Ostler works fully without AI. If you would like help writing tasks and summaries, open Settings › AI and choose a provider. Remove this task if you don't want it.",
       "status": "backlog",
       "priority": "low",
       "labels": ["Standard"]

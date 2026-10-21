@@ -2,10 +2,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { ItemLinkInfo, ItemLinkRef } from '@shared/nexus-api'
+import type { ItemLinkInfo, ItemLinkRef } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { Markdown, markdownUrlTransform } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const S = BRAND.urlScheme
 const P = '0f8fad5b-d9cb-469f-a165-70867728950e'
@@ -42,13 +42,13 @@ function fakeTitles(titles: Record<string, string | null>) {
         : { ...ref, exists: false, title: null }
     )
   }))
-  installNexusApi({ resolveItemLinks: resolve })
+  installOstlerApi({ resolveItemLinks: resolve })
   return resolve
 }
 
 describe('Markdown (N4.4a)', () => {
   it('keeps sanitising: scripts, javascript: and other schemes stay inert', () => {
-    installNexusApi()
+    installOstlerApi()
     const { container } = renderMarkdown(
       [
         '<script>window.hacked = true</script>',

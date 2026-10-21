@@ -4,7 +4,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemBatchRow,
   PlanningWorkItemBatchRowError
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   isRef,
   packageCreationOrder,

@@ -5,7 +5,7 @@ import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { LibraryService } from '../../electron/services/library-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 import {
   extractItemLinks,
@@ -55,7 +55,7 @@ describe('the link index (N4.4a)', () => {
   let library: LibraryService
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-item-links-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-item-links-'))
     dbPath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(dbPath, () => [P1, P2])
     library = new LibraryService(dbPath, tempDir)
@@ -164,11 +164,11 @@ describe('the link index (N4.4a)', () => {
 
 describe('migration 33 (N4.4a)', () => {
   it('fills the index from the texts that exist already', async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-item-links-mig-'))
-    const dbPath = path.join(tempDir, 'nexus.db')
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-item-links-mig-'))
+    const dbPath = path.join(tempDir, 'ostler.db')
     const backupDir = path.join(tempDir, 'backups')
     try {
-      await migrateNexusDatabase(
+      await migrateOstlerDatabase(
         dbPath,
         { backupDir, appVersion: 'test' },
         MIGRATIONS.filter((migration) => migration.version <= 32)
@@ -188,7 +188,7 @@ describe('migration 33 (N4.4a)', () => {
         .run(P1, link(ref(target)))
       before.close()
 
-      await migrateNexusDatabase(dbPath, { backupDir, appVersion: 'test' })
+      await migrateOstlerDatabase(dbPath, { backupDir, appVersion: 'test' })
 
       const db = new Database(dbPath)
       try {

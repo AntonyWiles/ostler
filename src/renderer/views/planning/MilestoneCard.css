@@ -97,15 +97,15 @@
   font-size: var(--text-body-sm);
 }
 
-.milestone-card__checks [data-state='pass'] > .nexus-icon {
+.milestone-card__checks [data-state='pass'] > .ostler-icon {
   color: var(--color-success);
 }
 
-.milestone-card__checks [data-state='warning'] > .nexus-icon {
+.milestone-card__checks [data-state='warning'] > .ostler-icon {
   color: var(--color-warning);
 }
 
-.milestone-card__checks [data-state='fail'] > .nexus-icon {
+.milestone-card__checks [data-state='fail'] > .ostler-icon {
   color: var(--color-danger);
 }
 

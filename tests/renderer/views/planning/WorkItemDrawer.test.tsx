@@ -8,14 +8,14 @@ import { usePlanningWorkspace, type PlanningWorkspace } from '@renderer/hooks/us
 import { TYPING_PAUSE_MS } from '@renderer/hooks/planning/drawer-saves'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider } from '@renderer/ui'
-import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/nexus-api'
+import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/ostler-api'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import {
   emptyPlanningReads,
   renderPlanningWorkspace,
   withWorkspace
 } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { flushPendingEdits } from '@renderer/shell/flush-on-quit'
@@ -187,7 +187,7 @@ async function renderLiveDrawer(
     return { ok: true, value: saved }
   }
   const update = vi.fn(options.updatePlanningWorkItem ?? storeAnswer)
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     getPlanningWorkItems: async () => ({ ok: true, value: store }),
     // The drawer's activity feed, with nothing in it yet.

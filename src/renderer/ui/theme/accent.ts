@@ -1,14 +1,14 @@
-import { WINDOW_BACKGROUND, type ResolvedTheme } from '@shared/nexus-api'
+import { WINDOW_BACKGROUND, type ResolvedTheme } from '@shared/ostler-api'
 
 /**
- * Windows' accent colour, made safe to use as the Nexus accent (P2.1).
+ * Windows' accent colour, made safe to use as the Ostler accent (P2.1).
  *
  * The accent is a fill with white text on it, so white must reach 4.5:1
  * (WCAG AA). In the dark theme the fill must also stand out from the page
  * (3:1 against --color-bg). The colour is darkened or lightened in small
  * steps until both hold. A colour that would need to move further than
  * MAX_LIGHTNESS_SHIFT is no longer recognisably the user's colour, so it falls
- * back to the Nexus accent (null).
+ * back to the Ostler accent (null).
  */
 
 export interface AccentTokens {
@@ -116,7 +116,7 @@ function usable(color: string, theme: ResolvedTheme): boolean {
 }
 
 /**
- * The accent tokens for `hex` in `theme`, or null to keep the Nexus accent.
+ * The accent tokens for `hex` in `theme`, or null to keep the Ostler accent.
  * Pure: the same input always gives the same result.
  */
 export function accentTokens(hex: string | null, theme: ResolvedTheme): AccentTokens | null {

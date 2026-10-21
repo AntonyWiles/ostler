@@ -13,7 +13,7 @@ import {
   MAX_ESTIMATE,
   type PlanningWorkItemBatchRowError,
   type RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { dependencyCandidates } from '@shared/planning/dependencies'
 import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
@@ -31,7 +31,7 @@ import {
 } from '@shared/plan-grid'
 import { t } from '@shared/i18n'
 import { SCORE_STEPS, type ScoreField } from '@shared/planning/idea-scores'
-import { useProjectEstimateUnit } from '../../context/NexusContext'
+import { useProjectEstimateUnit } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { shortcut, useShortcuts } from '../../navigation/shortcuts'

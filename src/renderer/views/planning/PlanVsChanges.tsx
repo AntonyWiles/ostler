@@ -1,4 +1,4 @@
-import type { HarnessPlan } from '@shared/nexus-api'
+import type { HarnessPlan } from '@shared/ostler-api'
 import { comparePlanFiles } from '@shared/plan-first'
 import { InlineAlert } from '../../ui'
 import { t } from '@shared/i18n'

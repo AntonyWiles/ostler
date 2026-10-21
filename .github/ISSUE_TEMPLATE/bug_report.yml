@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Nexus does not work as it should.
+description: Something in Ostler does not work as it should.
 labels: [bug]
 body:
   - type: markdown
@@ -18,7 +18,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: The shortest steps that show the problem, starting from opening Nexus.
+      description: The shortest steps that show the problem, starting from opening Ostler.
       placeholder: |
         1. Open a project's Board
         2. Drag a task to Done
@@ -30,7 +30,7 @@ body:
     attributes:
       label: Diagnostics
       description: >-
-        In Nexus, choose Help › Copy diagnostics (or Settings › About › Copy diagnostics) and paste
+        In Ostler, choose Help › Copy diagnostics (or Settings › About › Copy diagnostics) and paste
         the result here. Names, keys and tokens are removed and project names are never included,
         but read it before you post.
       render: text
@@ -39,7 +39,7 @@ body:
   - type: dropdown
     id: install
     attributes:
-      label: How do you run Nexus?
+      label: How do you run Ostler?
       options:
         - Installed (Setup .exe)
         - Portable .exe

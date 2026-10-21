@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { BackupEntry } from '@shared/nexus-api'
+import type { BackupEntry } from '@shared/ostler-api'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { Button, Dialog, InlineAlert, useConfirm, VisuallyHidden } from '../../ui'
 import { formatDateTime, formatFileSize } from '@shared/format'
@@ -29,7 +29,7 @@ interface BackupSecondPlaceProps {
  */
 export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
   // Read again when main pushes `home`: a copy finished or failed.
-  const feed = useHomeFeed(() => window.nexusAPI.getBackupCopyStatus())
+  const feed = useHomeFeed(() => window.ostlerAPI.getBackupCopyStatus())
   const status = feed.value
   const setStatus = feed.setValue
   const [busy, setBusy] = useState(false)
@@ -45,7 +45,7 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
     setBusy(true)
     onMessage(null)
     try {
-      const result = await window.nexusAPI.chooseBackupCopyFolder()
+      const result = await window.ostlerAPI.chooseBackupCopyFolder()
       if (!result.ok) onMessage({ text: result.error, isError: true })
       else if (result.value) setStatus(result.value)
     } finally {
@@ -57,7 +57,7 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
     setBusy(true)
     onMessage(null)
     try {
-      const result = await window.nexusAPI.stopBackupCopy()
+      const result = await window.ostlerAPI.stopBackupCopy()
       if (result.ok) {
         setStatus(result.value)
         onMessage({ text: t('settings:backupsSection.stoppedCopying'), isError: false })
@@ -70,7 +70,7 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
   const openList = async () => {
     setBackups(null)
     setListOpen(true)
-    const result = await window.nexusAPI.listSecondPlaceBackups()
+    const result = await window.ostlerAPI.listSecondPlaceBackups()
     if (result.ok) setBackups(result.value)
     else {
       setBackups([])
@@ -88,7 +88,7 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
     if (!ok) return
     setBusy(true)
     try {
-      const result = await window.nexusAPI.restoreFromSecondPlace(id)
+      const result = await window.ostlerAPI.restoreFromSecondPlace(id)
       onMessage(
         result.ok
           ? { text: t('settings:backupsSection.restoringRestarting'), isError: false }
@@ -103,11 +103,11 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
   const target = status?.target ?? ''
 
   return (
-    <div className="nexus-backup-second-place">
-      <h4 className="nexus-backup-second-place-heading">
+    <div className="ostler-backup-second-place">
+      <h4 className="ostler-backup-second-place-heading">
         {t('settings:backupsSection.secondPlace')}
       </h4>
-      <p className="nexus-settings-hint">{t('settings:backupsSection.secondPlaceHint')}</p>
+      <p className="ostler-settings-hint">{t('settings:backupsSection.secondPlaceHint')}</p>
       {status?.folder && (
         <>
           {status.copyFailedAt !== null ? (
@@ -115,7 +115,7 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
               {t('settings:backupsSection.copyFailed', { folder: target })}
             </InlineAlert>
           ) : (
-            <p className="nexus-settings-text">
+            <p className="ostler-settings-text">
               {status.lastCopiedAt !== null
                 ? t('settings:backupsSection.lastCopied', {
                     when: lastCopiedText(status.lastCopiedAt),
@@ -125,13 +125,13 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
             </p>
           )}
           {status.syncedBy && (
-            <p className="nexus-settings-hint">
+            <p className="ostler-settings-hint">
               {t('settings:backupsSection.syncedBy', { service: status.syncedBy })}
             </p>
           )}
         </>
       )}
-      <div className="nexus-backup-second-place-actions">
+      <div className="ostler-backup-second-place-actions">
         <Button disabled={busy || status === null} onClick={() => void choose()}>
           {status?.folder
             ? t('settings:backupsSection.chooseAnother')
@@ -163,11 +163,13 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
         }
       >
         {backups === null ? (
-          <p className="nexus-settings-hint">{t('settings:backupsSection.loadingBackups')}</p>
+          <p className="ostler-settings-hint">{t('settings:backupsSection.loadingBackups')}</p>
         ) : backups.length === 0 ? (
-          <p className="nexus-settings-hint">{t('settings:backupsSection.noSecondPlaceBackups')}</p>
+          <p className="ostler-settings-hint">
+            {t('settings:backupsSection.noSecondPlaceBackups')}
+          </p>
         ) : (
-          <table className="nexus-settings-table">
+          <table className="ostler-settings-table">
             <thead>
               <tr>
                 <th scope="col">{t('settings:backupsSection.date')}</th>
@@ -187,7 +189,7 @@ export function BackupSecondPlace({ onMessage }: BackupSecondPlaceProps) {
                   <tr key={backup.id}>
                     <td>{date}</td>
                     <td>{formatFileSize(backup.sizeBytes)}</td>
-                    <td className="nexus-settings-table-actions">
+                    <td className="ostler-settings-table-actions">
                       <Button
                         size="sm"
                         disabled={busy || backup.restoreBlockedReason !== null}

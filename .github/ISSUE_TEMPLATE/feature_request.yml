@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something Nexus could do, or do better.
+description: Suggest something Ostler could do, or do better.
 labels: [enhancement]
 body:
   - type: textarea
@@ -14,7 +14,7 @@ body:
     id: idea
     attributes:
       label: What would help?
-      description: How you imagine Nexus could do it. Rough is fine.
+      description: How you imagine Ostler could do it. Rough is fine.
     validations:
       required: true
   - type: textarea
@@ -25,11 +25,11 @@ body:
   - type: dropdown
     id: area
     attributes:
-      label: Which part of Nexus?
+      label: Which part of Ostler?
       options:
         - Planning (tasks, views, milestones, Home and Inbox)
         - Software projects (folders, files, Git)
-        - Nexus AI
+        - Ostler AI
         - AI coding agents
         - Settings, install or updates
         - Something else

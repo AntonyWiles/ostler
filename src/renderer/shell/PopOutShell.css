@@ -4,14 +4,14 @@
  * the view fills the rest.
  */
 
-.nexus-popout-titlebar {
+.ostler-popout-titlebar {
   width: env(titlebar-area-width, 100%);
 }
 
-.nexus-popout-titlebar .nexus-titlebar-title {
+.ostler-popout-titlebar .ostler-titlebar-title {
   flex: 1;
 }
 
-.nexus-popout .nexus-content {
+.ostler-popout .ostler-content {
   min-height: 0;
 }

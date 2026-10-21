@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { AppCommand } from '@shared/nexus-api'
+import type { AppCommand } from '@shared/ostler-api'
 import { runShortcut, type ShortcutScope } from '../navigation/shortcuts'
 
 /**
@@ -53,5 +53,5 @@ export function useAppCommands(handlers: AppCommandHandlers, scope: ShortcutScop
 
 /** Listens for commands from main for the life of the shell. */
 export function useAppCommandChannel(): void {
-  useEffect(() => window.nexusAPI.onAppCommand?.((command) => void runAppCommand(command)), [])
+  useEffect(() => window.ostlerAPI.onAppCommand?.((command) => void runAppCommand(command)), [])
 }

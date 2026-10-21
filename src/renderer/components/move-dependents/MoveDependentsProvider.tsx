@@ -63,7 +63,7 @@ export function MoveDependentsProvider({ children }: { children: ReactNode }) {
       // A first day moving later can push a start-to-start link (N7.2a).
       const later = moves.filter((move) => moveDays(move) > 0 || startMoveDays(move) > 0)
       if (later.length === 0) return
-      const result = await window.nexusAPI.previewMoveDependents(later)
+      const result = await window.ostlerAPI.previewMoveDependents(later)
       if (!result.ok || result.value.entries.length === 0) return
       const plan = result.value
       toast({
@@ -82,7 +82,7 @@ export function MoveDependentsProvider({ children }: { children: ReactNode }) {
   const api = useMemo<MoveDependentsApi>(() => ({ offer }), [offer])
 
   const apply = async ({ plan, onChanged }: Pending) => {
-    const result = await window.nexusAPI.applyReschedule(
+    const result = await window.ostlerAPI.applyReschedule(
       plan.entries.map(({ id, fromDue, toDue, fromStart, toStart }) => ({
         id,
         fromDue,
@@ -101,7 +101,7 @@ export function MoveDependentsProvider({ children }: { children: ReactNode }) {
     toastUndo(
       t('tasks:moveDependents.moved', { count: changed.length }),
       async () => {
-        const undone = await window.nexusAPI.applyReschedule(undoChanges(changed))
+        const undone = await window.ostlerAPI.applyReschedule(undoChanges(changed))
         if (!undone.ok)
           toast({
             title: t('tasks:moveDependents.couldntUndo'),

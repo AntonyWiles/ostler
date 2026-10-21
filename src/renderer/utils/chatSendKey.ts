@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import type { RendererConfig } from '@shared/nexus-api'
+import type { RendererConfig } from '@shared/ostler-api'
 
 /**
  * Determines whether a keydown event on an AI chat textarea should send the

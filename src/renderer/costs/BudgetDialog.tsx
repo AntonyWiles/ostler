@@ -44,7 +44,7 @@ export function BudgetDialog({
 
   useEffect(() => {
     let active = true
-    void window.nexusAPI.getBudget(projectId).then((result) => {
+    void window.ostlerAPI.getBudget(projectId).then((result) => {
       if (!active) return
       if (!result.ok) {
         setError(result.error)
@@ -70,7 +70,7 @@ export function BudgetDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.setBudget(projectId, { amount: minor, currency })
+    const result = await window.ostlerAPI.setBudget(projectId, { amount: minor, currency })
     setBusy(false)
     if (!result.ok) {
       setError(result.error)

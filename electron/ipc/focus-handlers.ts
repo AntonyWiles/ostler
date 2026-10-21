@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import type { FocusService } from '../services/focus-service'
 import { handleIpc } from './handle-ipc'

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) => key,
   decryptApiKey: (value: string) => value,
   sealSecret: (token: string) => token,
@@ -18,7 +18,7 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { agentSources, reviewsNeedingYou } from '../../electron/services/inbox-sources'
 import { parseReportExtras } from '../../src/shared/agent-report-extras'
-import type { HarnessSession, WatchedProject } from '../../src/shared/nexus-api'
+import type { HarnessSession, WatchedProject } from '../../src/shared/ostler-api'
 import {
   countFindings,
   openFindings,
@@ -41,7 +41,7 @@ describe('Review agent work before me (N9.5b)', () => {
   describe('the config migration', () => {
     let tempDir: string
     beforeEach(() => {
-      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-review-before-me-'))
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-review-before-me-'))
     })
     afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
@@ -199,7 +199,7 @@ describe('Review agent work before me (N9.5b)', () => {
     let switchOn: boolean
 
     beforeEach(async () => {
-      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reviewer-notes-'))
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-notes-'))
       const projectDir = path.join(tempDir, 'project')
       fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
       fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), ORIGINAL)

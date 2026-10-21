@@ -9,7 +9,7 @@ import type {
   CalendarOccurrence,
   OutsideCalendar,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -51,7 +51,7 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
 
   beforeEach(async () => {
     notified = 0
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-calendars-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-calendars-'))
     const databasePath = await createMigratedDatabase(root)
     calendars = new OutsideCalendarService(databasePath, {
       readFile: () => {

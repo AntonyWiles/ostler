@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { ImportBatch, ImportSource } from '@shared/nexus-api'
+import type { ImportBatch, ImportSource } from '@shared/ostler-api'
 
 interface ImportBatchRow {
   id: string

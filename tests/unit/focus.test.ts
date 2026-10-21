@@ -7,9 +7,9 @@ import {
   DEFAULT_FOCUS_SETTINGS,
   type FocusChange,
   type FocusSettings,
-  type NexusConfig,
+  type OstlerConfig,
   type WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 
 const shown: { title: string; body: string }[] = []
 vi.mock('electron', () => ({
@@ -45,7 +45,7 @@ function project(id: string, name: string): WatchedProject {
 describe('focus settings (N3.5)', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-focus-config-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-focus-config-'))
   })
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
@@ -122,7 +122,7 @@ describe('FocusService (N3.5)', () => {
   let focus: InstanceType<typeof FocusService>
 
   beforeEach(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-focus-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-focus-'))
     planning = new PlanningService(await createMigratedDatabase(dir), () => ['p1', 'p2'])
     now = new Date(2026, 9, 17, 9, 0).getTime()
     scheduled = null
@@ -307,7 +307,7 @@ describe('FocusService (N3.5)', () => {
     expect(focus.stop()).toBeNull()
   })
 
-  it('closing Nexus ends the focus and leaves the timer to R2.3', () => {
+  it('closing Ostler ends the focus and leaves the timer to R2.3', () => {
     const write = task('Write')
     const { timer } = focus.start('p1', write.id, 25)
     focus.dispose()
@@ -322,7 +322,7 @@ describe('FocusService (N3.5)', () => {
       ...DEFAULT_CONFIG,
       projects,
       notifications: { ...DEFAULT_CONFIG.notifications }
-    } as NexusConfig
+    } as OstlerConfig
     const notifications = new NotificationService(
       () => config,
       {
@@ -380,7 +380,7 @@ describe('the tray during focus (N3.5)', () => {
         focus: { ...base, phase: 'focus' },
         unread: 2,
         now: 13 * MINUTE,
-        name: 'Nexus'
+        name: 'Ostler'
       })
     ).toBe('Focus: 12 min left on Write the proposal')
     expect(
@@ -388,10 +388,10 @@ describe('the tray during focus (N3.5)', () => {
         focus: { ...base, phase: 'break', breakEndsAt: 30 * MINUTE },
         unread: 0,
         now: 26 * MINUTE,
-        name: 'Nexus'
+        name: 'Ostler'
       })
     ).toBe('Break: 4 min left')
-    expect(trayTooltip({ focus: null, unread: 0, now: 0, name: 'Nexus' })).toBe('Nexus')
+    expect(trayTooltip({ focus: null, unread: 0, now: 0, name: 'Ostler' })).toBe('Ostler')
   })
 
   it('offers Stop focus first, before Stop timer', () => {

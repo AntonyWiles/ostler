@@ -5,12 +5,12 @@ import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CreatePinInput,
-  NexusAPI,
+  OstlerAPI,
   Pin,
   PinView,
   PlanningWorkItem,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { PinsProvider, usePins, type PinTarget } from '@renderer/pins/PinsProvider'
 import { PinnedSection } from '@renderer/pins/PinnedSection'
 import { OverviewShortcuts } from '@renderer/pins/OverviewShortcuts'
@@ -18,7 +18,7 @@ import { CommandPalette } from '@renderer/components/CommandPalette'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import { ConfirmProvider, Menu, ToastProvider } from '@renderer/ui'
 import { renderPlanningWorkspace } from '../fixtures/planning-workspace'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const P1 = 'p1'
 
@@ -40,9 +40,9 @@ const projects: RendererProject[] = [
   } as RendererProject
 ]
 
-vi.mock('@renderer/context/NexusContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/context/NexusContext')>()),
-  useNexus: () => ({ projects, areas: [], refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/context/OstlerContext')>()),
+  useOstler: () => ({ projects, areas: [], refreshProjects: async () => {} })
 }))
 
 function pinView(overrides: Partial<PinView>): PinView {
@@ -149,7 +149,7 @@ describe('pinning from menus (N5.2a)', () => {
     ['project-view', 'board']
   ] as const)('pins a %s to the sidebar and to the Overview', async (kind, targetId) => {
     const api = pinsApi()
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<MenuOf target={{ kind, targetId, projectId: P1, title: 'Thing' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Item actions' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Pin to sidebar' }))
@@ -176,7 +176,7 @@ describe('pinning from menus (N5.2a)', () => {
   it("offers Unpin once pinned, with undo, from a task card's menu", async () => {
     const base = await renderPlanningWorkspace()
     const api = pinsApi([pinView({ targetId: 'wi-1', title: 'Persist agent transcripts' })])
-    installNexusApi({ ...(api as Partial<NexusAPI>) })
+    installOstlerApi({ ...(api as Partial<OstlerAPI>) })
     const item = {
       ...base.workItems[0],
       id: 'wi-1',
@@ -212,7 +212,7 @@ describe('the Pinned section (N5.2a)', () => {
 
   it('shows nothing until something is pinned', async () => {
     const api = pinsApi()
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<PinnedSection projects={projects} collapsed={false} />)
     await waitFor(() => expect(api.listPins).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: 'Pinned' })).toBeNull()
@@ -220,7 +220,7 @@ describe('the Pinned section (N5.2a)', () => {
 
   it('lists pins with current titles, says Gone with Unpin, and folds', async () => {
     const api = pinsApi(three)
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<PinnedSection projects={projects} collapsed={false} />)
     const region = await screen.findByRole('region', { name: 'Pinned' })
     const buttons = within(region)
@@ -237,7 +237,7 @@ describe('the Pinned section (N5.2a)', () => {
 
   it('moves a pin with Alt+arrow keys, its menu and by dragging', async () => {
     const api = pinsApi(three)
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<PinnedSection projects={projects} collapsed={false} />)
     const first = await screen.findByRole('button', { name: 'Fix the header, Shop' })
     fireEvent.keyDown(first, { key: 'ArrowDown', altKey: true })
@@ -281,7 +281,7 @@ describe('the Pinned section (N5.2a)', () => {
         libraryKind: 'document'
       })
     ])
-    installNexusApi(api as Partial<NexusAPI>)
+    installOstlerApi(api as Partial<OstlerAPI>)
     renderWithPins(<PinnedSection projects={projects} collapsed={false} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Fix the header, Shop' }))
@@ -324,7 +324,7 @@ describe("the Overview's Shortcuts (N5.2a)", () => {
         value: { id: 'new-link', title: 'Shop admin' }
       }))
     }
-    installNexusApi(api as unknown as Partial<NexusAPI>)
+    installOstlerApi(api as unknown as Partial<OstlerAPI>)
     renderWithPins(<OverviewShortcuts project={projects[0]} />, '/projects/p1/overview')
     const region = await screen.findByRole('region', { name: 'Shortcuts' })
     await within(region).findByRole('button', { name: 'Board' })
@@ -368,7 +368,7 @@ describe("the Overview's Shortcuts (N5.2a)", () => {
       listSavedViews: vi.fn(async () => ({ ok: true as const, value: [] })),
       search: vi.fn(async () => ({ ok: true as const, value: [] }))
     }
-    installNexusApi(api as unknown as Partial<NexusAPI>)
+    installOstlerApi(api as unknown as Partial<OstlerAPI>)
     renderWithPins(<OverviewShortcuts project={projects[0]} />, '/projects/p1/overview')
     fireEvent.click(await screen.findByRole('button', { name: 'Add a shortcut' }))
     const dialog = await screen.findByRole('dialog', { name: 'Add a shortcut' })
@@ -394,7 +394,7 @@ describe('pins in the command palette (N5.2a)', () => {
       listSavedViews: vi.fn(async () => ({ ok: true as const, value: [] })),
       search: vi.fn(async () => ({ ok: true as const, value: [] }))
     }
-    installNexusApi(api as unknown as Partial<NexusAPI>)
+    installOstlerApi(api as unknown as Partial<OstlerAPI>)
     renderWithPins(<CommandPalette open onOpenChange={() => {}} onNewProject={() => {}} />)
     await waitFor(() => expect(api.listPins).toHaveBeenCalled())
     const search = screen.getByRole('combobox', { name: 'Command palette search' })
@@ -428,7 +428,7 @@ describe('pins in the command palette (N5.2a)', () => {
         ]
       }))
     }
-    installNexusApi(api as unknown as Partial<NexusAPI>)
+    installOstlerApi(api as unknown as Partial<OstlerAPI>)
     renderWithPins(<CommandPalette open onOpenChange={() => {}} onNewProject={() => {}} />)
     const search = screen.getByRole('combobox', { name: 'Command palette search' })
     fireEvent.change(search, { target: { value: 'pin' } })

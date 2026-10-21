@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { HarnessTaskRejection } from '@shared/nexus-api'
+import type { HarnessTaskRejection } from '@shared/ostler-api'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { Button, Radio, RadioGroup, TextArea } from '../../ui'
 import { useAgentModelSettings } from '../../hooks/planning/useAgentModelSettings'
@@ -17,7 +17,7 @@ const DISPOSITIONS: HarnessTaskRejection['disposition'][] = ['retry', 'rework', 
  * work, discard threw the branch away silently and the task went back to the
  * queue with no record of what was wrong -- so the next agent repeated it. This
  * asks for the two things only a human can supply: why, and what should happen
- * to the task now. Nexus routes it accordingly and never decides that itself.
+ * to the task now. Ostler routes it accordingly and never decides that itself.
  *
  * Sending it back to the queue also chooses the next run's model (D42): opened
  * as "Run again with…" (`runAgain`), that is the only way the form offers.

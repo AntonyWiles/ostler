@@ -22,7 +22,7 @@ import {
 import { IconButton, ToastProvider } from '@renderer/ui'
 import { X } from '@renderer/ui/icons'
 import { gettingStarted } from '@shared/getting-started'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 function renderHelp(path: string) {
   render(
@@ -111,7 +111,7 @@ describe('the user guide (P8.1)', () => {
     expect(resolveGuideLink('file:///C:/secret')).toBeNull()
 
     const opened: string[] = []
-    installNexusApi({
+    installOstlerApi({
       openExternalLink: async (url) => {
         opened.push(url)
         return { ok: true, value: undefined }
@@ -207,7 +207,7 @@ describe('the getting-started card (P8.1)', () => {
 
   it('shows what main says is done, and hides when dismissed', async () => {
     let current = state()
-    installNexusApi({
+    installOstlerApi({
       getGettingStarted: async () => ({ ok: true, value: current }),
       dismissGettingStarted: async () => {
         current = state({
@@ -237,7 +237,7 @@ describe('the getting-started card (P8.1)', () => {
 
   it('is not shown once every step is done', async () => {
     const read = vi.fn()
-    installNexusApi({
+    installOstlerApi({
       getGettingStarted: async () => (
         read(),
         {
@@ -262,9 +262,9 @@ describe('the getting-started card (P8.1)', () => {
 describe("What's new after an update (P8.1)", () => {
   async function renderProvider(lastSeenVersion: string, firstRunCompleted = true) {
     const { HelpProvider } = await import('@renderer/help/HelpProvider')
-    const { RENDERER_DEFAULT_CONFIG } = await import('../../fixtures/nexus-api')
+    const { RENDERER_DEFAULT_CONFIG } = await import('../../fixtures/ostler-api')
     const updates: unknown[] = []
-    installNexusApi({
+    installOstlerApi({
       getAppVersion: async () => ({ ok: true, value: '9.9.9' }),
       getConfig: async () => ({
         ok: true,
@@ -292,7 +292,7 @@ describe("What's new after an update (P8.1)", () => {
 
   it('opens once when the version changed, and records it', async () => {
     const updates = await renderProvider('0.1.0')
-    expect(await screen.findByRole('dialog', { name: "What's new in Nexus" })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: "What's new in Ostler" })).toBeTruthy()
     expect(updates).toEqual([{ ui: { lastSeenVersion: '9.9.9' } }])
   })
 

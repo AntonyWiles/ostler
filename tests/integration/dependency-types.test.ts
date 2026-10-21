@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
-import type { PlanningWorkItem, WatchedProject } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem, WatchedProject } from '../../src/shared/ostler-api'
 import type { DependentMovePlan } from '../../src/shared/planning/move-dependents'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
@@ -38,7 +38,7 @@ describe('waits-on types and lag on the automation API (N7.2a)', () => {
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-automation-dependency-types-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-dependency-types-'))
     projects = [watched('home-project', 'token-one')]
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))

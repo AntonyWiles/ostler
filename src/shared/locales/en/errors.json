@@ -160,11 +160,11 @@
   "importService": {
     "chooseFile": "Choose a file",
     "fileLargerThan50": "That file is larger than 50 MB, the most an import can read",
-    "jsonFileNeitherTrello": "This JSON file is neither a Trello board export nor a {{brand}} project. Choose another file.",
+    "jsonFileNeitherTrello": "This JSON file is neither a Trello board export nor an {{brand}} project. Choose another file.",
     "chooseProjectExportFolder": "Choose a project export folder",
     "folderHasNoProject": "That folder has no project.json. Choose a folder exported from {{brand}}.",
     "projectJsonNotFile": "project.json is not a file {{brand}} can read",
-    "projectJsonNotNexus": "project.json is not a {{brand}} project",
+    "projectJsonNotOstler": "project.json is not an {{brand}} project",
     "fileNoLongerOpen": "That file is no longer open. Choose it again.",
     "largerThanLibraryTakes": "{{file}} is larger than the Library takes (25 MB)",
     "csvLargerThan50": "The CSV is larger than 50 MB, the most an import can read",
@@ -349,7 +349,7 @@
     "defaultViewKeepsName": "The default view keeps its name",
     "nothingRestore": "Nothing to restore"
   },
-  "askNexus": {
+  "askOstler": {
     "askSomething": "Type a question to ask.",
     "tooLong": "That question is too long. Keep it under 2,000 characters.",
     "stopped": "Stopped."
@@ -384,7 +384,7 @@
   "taskReviewService": {
     "taskReviewAlreadyRunning": "A task review is already running for this task",
     "reviewHasNoProposal": "This review has no proposal to accept",
-    "nexusCouldNotGenerate": "{{brand}} could not generate a task review."
+    "ostlerCouldNotGenerate": "{{brand}} could not generate a task review."
   },
   "queueExit": {
     "agentRunning": "An agent is working on \"{{title}}\". Stop or finish the agent run before you move it."
@@ -400,7 +400,7 @@
     "planSplitWritesTasks": "Plan and split writes tasks for coding agents, so it is for software projects. Use \"Break down with AI\" instead.",
     "selectLeastOneLibrary": "Select at least one library item",
     "goalProposalHadNo": "The goal proposal had no title.",
-    "tellNexusWhatShould": "Tell {{brand}} what should change first",
+    "tellOstlerWhatShould": "Tell {{brand}} what should change first",
     "aiReturnedNoRevised": "AI returned no revised content",
     "projectBriefWasNot": "The project brief was not valid JSON.",
     "projectBriefHadNo": "The project brief had no headline or summary.",
@@ -503,7 +503,7 @@
     "couldNotRemoveAgent": "Could not remove the agent workspace: {{message}}"
   },
   "projectArchive": {
-    "notProjectFile": "This is not a {{brand}} project file. Choose a file exported from {{brand}}.",
+    "notProjectFile": "This is not an {{brand}} project file. Choose a file exported from {{brand}}.",
     "damaged": "This project file is damaged and can't be read. Export it again.",
     "noProjectJson": "This file has no project.json. Choose a file exported from {{brand}}.",
     "tooManyEntries": "This project file holds more than {{max}} files, more than an import takes.",
@@ -517,7 +517,7 @@
     "encrypted": "This project file was refused: “{{name}}” is encrypted.",
     "unsupported": "This project file was refused: “{{name}}” is packed in a way {{brand}} doesn't read.",
     "duplicate": "This project file was refused: it holds “{{name}}” twice.",
-    "notPartOfProject": "This project file was refused: “{{name}}” is not part of a {{brand}} project."
+    "notPartOfProject": "This project file was refused: “{{name}}” is not part of an {{brand}} project."
   },
   "protectedFile": {
     "wrongPassword": "This password does not open the file, or the file is damaged.",

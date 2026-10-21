@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api/ipc-types'
+import { IPC_CHANNELS } from '@shared/ostler-api/ipc-types'
 import { clipboardKey, type ClipboardKeyPress } from '@shared/off-screen-clipboard'
 
 type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>
@@ -86,13 +86,13 @@ function pasteText(text: string): void {
 }
 
 /**
- * Off screen, the copy, cut and paste keys in this page use Nexus's own
+ * Off screen, the copy, cut and paste keys in this page use Ostler's own
  * clipboard (main's `copyText`), never the Windows one: the key's default
  * (Chromium's copy or paste) is prevented, and the same is done here, as
  * Chromium would do it, through main. Copying nothing leaves the clipboard as
  * it was. Installed by the preload only when main passes `OFF_SCREEN_ARGUMENT`.
  */
-export function keepClipboardKeysInNexus(invoke: Invoke): void {
+export function keepClipboardKeysInOstler(invoke: Invoke): void {
   page.addEventListener(
     'keydown',
     (event) => {

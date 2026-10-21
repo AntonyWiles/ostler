@@ -14,7 +14,7 @@ const WARM_TIMEOUT_MS = 2_000
 export function onFirstScreen(): void {
   if (done) return
   done = true
-  void window.nexusAPI?.reportFirstScreen?.()
+  void window.ostlerAPI?.reportFirstScreen?.()
   const warm = () => {
     for (const view of [...PROJECT_VIEWS, ...GLOBAL_VIEWS]) {
       if ('preload' in view) void view.preload().catch(() => undefined)

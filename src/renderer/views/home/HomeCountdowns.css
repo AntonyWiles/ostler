@@ -1,6 +1,6 @@
 /* Home's countdowns (N5.2b): up to three cards in a row, wrapping on a narrow window. */
 
-.nexus-home-countdowns__list {
+.ostler-home-countdowns__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--space-200);
@@ -9,7 +9,7 @@
   list-style: none;
 }
 
-.nexus-home-countdown {
+.ostler-home-countdown {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
@@ -19,7 +19,7 @@
   background: var(--color-surface-raised);
 }
 
-.nexus-home-countdown__open {
+.ostler-home-countdown__open {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -33,13 +33,13 @@
   cursor: pointer;
 }
 
-.nexus-home-countdown__open:focus-visible {
+.ostler-home-countdown__open:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
   border-radius: var(--radius-md);
 }
 
-.nexus-home-countdown__words {
+.ostler-home-countdown__words {
   display: flex;
   align-items: center;
   gap: var(--space-100);
@@ -47,11 +47,11 @@
   font-weight: var(--weight-semibold);
 }
 
-.nexus-home-countdown__date {
+.ostler-home-countdown__date {
   color: var(--color-text-muted);
   font-size: var(--text-body-sm);
 }
 
-.nexus-home-countdown > .ui-button {
+.ostler-home-countdown > .ui-button {
   align-self: flex-start;
 }

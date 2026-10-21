@@ -1,7 +1,7 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 
 /**
- * The longest Nexus waits, on quit, for the window to save edits typed in the
+ * The longest Ostler waits, on quit, for the window to save edits typed in the
  * last second (R1.5, D30). Saves are local and take milliseconds; a window
  * that does not answer in time is not waited for any longer.
  */

@@ -13,7 +13,7 @@ export function CopyDiagnosticsButton() {
         variant="secondary"
         icon={Copy}
         onClick={async () => {
-          const result = await window.nexusAPI.copyDiagnostics()
+          const result = await window.ostlerAPI.copyDiagnostics()
           setStatus(result.ok ? 'copied' : 'failed')
           setTimeout(() => setStatus('idle'), 2500)
         }}
@@ -23,7 +23,7 @@ export function CopyDiagnosticsButton() {
           : t('settings:copyDiagnosticsButton.copyDiagnostics')}
       </Button>
       {status === 'failed' && (
-        <span role="alert" className="nexus-error-boundary-note">
+        <span role="alert" className="ostler-error-boundary-note">
           {t('settings:copyDiagnosticsButton.diagnosticsCouldNotCopied')}
         </span>
       )}

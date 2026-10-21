@@ -3,7 +3,7 @@ import type {
   ProjectHistory,
   ProjectHistoryEntry,
   ProjectHistoryEntryKind
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import {
   Button,
@@ -42,7 +42,7 @@ export function HistoryTab({ project, ws }: ProjectViewProps) {
   const [kind, setKind] = useState<KindFilter>('all')
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getProjectHistory(projectId, {
+    const result = await window.ostlerAPI.getProjectHistory(projectId, {
       search: search.trim() || undefined,
       kind: kind === 'all' ? undefined : (kind as ProjectHistoryEntryKind)
     })
@@ -72,7 +72,7 @@ export function HistoryTab({ project, ws }: ProjectViewProps) {
 
   const undo = (entry: ProjectHistoryEntry) =>
     act(async () => {
-      const result = await window.nexusAPI.undoHistoryEntries(projectId, [entry.id])
+      const result = await window.ostlerAPI.undoHistoryEntries(projectId, [entry.id])
       if (!result.ok) {
         setError(result.error)
         return false
@@ -97,7 +97,7 @@ export function HistoryTab({ project, ws }: ProjectViewProps) {
         cancelLabel: t('projects:historyTab.leaveIt')
       })
       if (!both) return false
-      const again = await window.nexusAPI.undoHistoryEntries(projectId, [
+      const again = await window.ostlerAPI.undoHistoryEntries(projectId, [
         entry.id,
         ...later.map((candidate) => candidate.id)
       ])
@@ -123,7 +123,7 @@ export function HistoryTab({ project, ws }: ProjectViewProps) {
         confirmLabel: t('projects:historyTab.restore')
       })
       if (!ok) return false
-      const result = await window.nexusAPI.restoreHistoryEntry(projectId, entry.id)
+      const result = await window.ostlerAPI.restoreHistoryEntry(projectId, entry.id)
       if (!result.ok) {
         setError(result.error)
         return false
@@ -134,7 +134,7 @@ export function HistoryTab({ project, ws }: ProjectViewProps) {
 
   const bringBack = (sessionId: string, title: string) =>
     act(async () => {
-      const result = await window.nexusAPI.bringBackHarnessTaskWork(projectId, sessionId)
+      const result = await window.ostlerAPI.bringBackHarnessTaskWork(projectId, sessionId)
       if (!result.ok) {
         setError(result.error)
         return false

@@ -11,8 +11,8 @@ import {
   assistantMessageTokens,
   type OpenCodeRunnerDeps
 } from '../../electron/services/opencode-runner-service'
-import type { AgentRunRecord, NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import type { AgentRunRecord, OstlerConfig, WatchedProject } from '../../src/shared/ostler-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 // The Low-IL launcher is faked below, so the Windows-only platform gate is the
@@ -54,11 +54,11 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
   let database: EventDatabase
   let harnessService: HarnessService
   let project: WatchedProject
-  let config: NexusConfig
+  let config: OstlerConfig
   let nextPort = 42100
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-run-records-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-run-records-'))
     projectDir = path.join(tempDir, 'project')
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'app.ts'), 'original\n')
@@ -130,9 +130,9 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     const env = launch.mock.calls[0][3].environment
     const headers = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+      Authorization: `Bearer ${env.OSTLER_BRIDGE_SECRET}`
     }
-    const bridgeUrl = `http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`
+    const bridgeUrl = `http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}`
     const bridge = (route: string, body: Record<string, unknown>) =>
       fetch(`${bridgeUrl}/${route}`, {
         method: 'POST',
@@ -285,7 +285,7 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     const run = await startRun()
     await run.runner.stop(run.session.id)
     database.close()
-    database = new EventDatabase(path.join(tempDir, 'nexus.db'))
+    database = new EventDatabase(path.join(tempDir, 'ostler.db'))
     const reopened = new HarnessService(path.join(tempDir, 'data'), database)
     expect((await reopened.getRunHistory(project)).runs.map((entry) => entry.sessionId)).toEqual([
       run.session.id
@@ -293,7 +293,7 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
 
     // A run that ended before the history existed is recorded once, at start-up.
     expect(reopened.backfillRunHistory(project)).toBe(0)
-    const raw = new Database(path.join(tempDir, 'nexus.db'))
+    const raw = new Database(path.join(tempDir, 'ostler.db'))
     raw.prepare('DELETE FROM agent_runs').run()
     raw.close()
     expect(reopened.backfillRunHistory(project)).toBe(1)

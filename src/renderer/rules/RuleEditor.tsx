@@ -14,7 +14,7 @@ import {
   type PlanningRuleTrigger,
   type PlanningRuleTriggerKind,
   type PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { RULE_PRIORITIES, RULE_STATUSES } from '@shared/planning/rules'
 import { taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
 import { Button, IconButton, Select, TextArea, TextField } from '../ui'
@@ -500,7 +500,7 @@ export function RuleEditor({
       <fieldset className="project-rules__part">
         <legend>{t('projects:rules.ifLegend')}</legend>
         {draft.conditions.length === 0 && (
-          <p className="nexus-project-settings-muted">{t('projects:rules.noConditions')}</p>
+          <p className="ostler-project-settings-muted">{t('projects:rules.noConditions')}</p>
         )}
         <ol className="project-rules__list">
           {draft.conditions.map((condition, index) => (

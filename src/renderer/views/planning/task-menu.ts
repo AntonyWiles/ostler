@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { MenuEntry, MenuItem } from '../../ui'
 import { STATUS_ICONS } from '../../ui'
@@ -101,7 +101,7 @@ export function taskMenuItems(
       icon: PanelRightOpen,
       onSelect: () => ws.openWorkItem(item)
     },
-    // The timer (R2.3): one across Nexus, so starting here stops any other.
+    // The timer (R2.3): one across Ostler, so starting here stops any other.
     ...(timer && !item.archivedAt && !item.deletedAt
       ? [
           timer.running?.workItemId === item.id

@@ -10,7 +10,7 @@ import {
   taskTemplateBodyFrom
 } from '../../src/shared/task-templates'
 import { createMigratedDatabase } from '../helpers/database'
-import type { PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 
 const body = (extra: Record<string, unknown> = {}) => ({ title: 'Invoice run', ...extra })
 
@@ -118,7 +118,7 @@ describe('TaskTemplates', () => {
   const today = '2026-10-15'
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-task-templates-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-templates-'))
     service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
   })
 

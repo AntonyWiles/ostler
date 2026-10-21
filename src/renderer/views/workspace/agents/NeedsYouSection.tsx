@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { HarnessSession, HarnessTask } from '@shared/nexus-api'
+import type { HarnessSession, HarnessTask } from '@shared/ostler-api'
 import { runCanRunAgain, sessionOwnsTask } from '@shared/agent-run-state'
 import { DiffStat } from '../../../components/DiffPatch'
 import { Badge, Button } from '../../../ui'
@@ -217,7 +217,7 @@ function ReviewRow({
           onReject={(reason, disposition, runAgainWith) =>
             void runHarnessAction(async () => {
               const drafts = session.reviewDrafts
-              const result = await window.nexusAPI.sendBackHarnessTaskWork(
+              const result = await window.ostlerAPI.sendBackHarnessTaskWork(
                 projectId,
                 session.id,
                 reason,

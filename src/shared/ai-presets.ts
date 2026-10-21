@@ -1,4 +1,4 @@
-import type { AIProvider } from './nexus-api/ai-types'
+import type { AIProvider } from './ostler-api/ai-types'
 import { t } from './i18n'
 
 /**
@@ -25,7 +25,7 @@ export interface AiPreset {
   label: string
   /** "On this PC" (free, nothing leaves the computer), "Cloud", or "Other". */
   kind: AiPresetKind
-  /** The wire protocol Nexus speaks to it. */
+  /** The wire protocol Ostler speaks to it. */
   provider: AIProvider
   /** The address used when the person does not type one; '' for Other. */
   defaultBaseUrl: string

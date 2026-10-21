@@ -7,13 +7,13 @@ import type {
   MyDayLeftOver,
   NeedsYouEntry,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { withoutMyDay } from '@shared/planning/my-day'
 import { daysFromToday, formatIsoDate, formatIsoDateShort } from '@shared/dates'
 import { taskStatusLabel } from '@shared/task-labels'
 import { visibleStatuses } from '@shared/board-columns'
 import { useAllProjectColumns } from '../../context/ColumnsContext'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { useRenderedMark } from '../../lib/perf-marks'
@@ -91,7 +91,7 @@ import { formatDate } from '@shared/format'
  * call and pushes `home` when any of it may have changed.
  */
 export function HomeView() {
-  const { projects, areas, loading, refreshProjects } = useNexus()
+  const { projects, areas, loading, refreshProjects } = useOstler()
   const navigate = useNavigate()
   const openSampleProject = useOpenSampleProject()
   const [creatingProject, setCreatingProject] = useState(false)
@@ -107,11 +107,11 @@ export function HomeView() {
   const openInNewWindow = useOpenInNewWindow()
   // Show my progress (N3.6): while it is off, Home asks for nothing more.
   const showProgress = useShowProgress()
-  const work = useHomeFeed(() => window.nexusAPI.getMyWork(today), [today])
-  const needs = useHomeFeed(() => window.nexusAPI.getNeedsYou())
+  const work = useHomeFeed(() => window.ostlerAPI.getMyWork(today), [today])
+  const needs = useHomeFeed(() => window.ostlerAPI.getNeedsYou())
   // Wrapped, so "not read yet" (null) differs from "no review yet" (record: null).
   const lastReview = useHomeFeed(async () => {
-    const result = await window.nexusAPI.getLastWeeklyReview()
+    const result = await window.ostlerAPI.getLastWeeklyReview()
     return result.ok ? { ok: true as const, value: { record: result.value } } : result
   })
   const name = people.me?.name.split(/\s+/)[0]
@@ -144,8 +144,8 @@ export function HomeView() {
   )
 
   return (
-    <div className="nexus-home">
-      <header className="nexus-home-header">
+    <div className="ostler-home">
+      <header className="ostler-home-header">
         <div>
           <h1>{name ? `${greeting(new Date())}, ${name}` : greeting(new Date())}</h1>
           <p>
@@ -157,8 +157,8 @@ export function HomeView() {
           </p>
         </div>
         {!empty && (
-          <div className="nexus-home-header-actions">
-            <span className="nexus-home-last-review">
+          <div className="ostler-home-header-actions">
+            <span className="ostler-home-last-review">
               {lastReview.value === null
                 ? ''
                 : lastReview.value.record
@@ -253,7 +253,7 @@ export function HomeView() {
             </Section>
           )}
 
-          <div className="nexus-home-columns">
+          <div className="ostler-home-columns">
             <Section
               title={t('views:homeView.today')}
               actions={
@@ -272,7 +272,7 @@ export function HomeView() {
               {work.value === null ? (
                 <Skeleton lines={3} />
               ) : work.value.today.length === 0 && todayItems.length === 0 ? (
-                <p className="nexus-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
+                <p className="ostler-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
               ) : (
                 <TodayRows
                   tasks={withoutMyDay(work.value.today, myDay)}
@@ -290,7 +290,7 @@ export function HomeView() {
               {work.value === null ? (
                 <Skeleton lines={3} />
               ) : work.value.upcoming.length === 0 ? (
-                <p className="nexus-home-quiet">{t('views:homeView.nothingDueNext7')}</p>
+                <p className="ostler-home-quiet">{t('views:homeView.nothingDueNext7')}</p>
               ) : (
                 <UpcomingDays
                   days={work.value.upcoming}
@@ -307,7 +307,7 @@ export function HomeView() {
             {needs.value === null ? (
               <Skeleton lines={3} />
             ) : needs.value.length === 0 ? (
-              <p className="nexus-home-quiet">{t('views:homeView.nothingWaiting')}</p>
+              <p className="ostler-home-quiet">{t('views:homeView.nothingWaiting')}</p>
             ) : (
               <NeedsYouRows entries={needs.value} projects={projects} onOpenPlan={setOpenPlan} />
             )}
@@ -382,7 +382,7 @@ function dayName(date: string): string {
 
 function needsYouItem(
   entry: NeedsYouEntry,
-  projects: ReturnType<typeof useNexus>['projects'],
+  projects: ReturnType<typeof useOstler>['projects'],
   openPlan: (plan: { projectId: string; sessionId: string }) => void
 ): NeedsYouItem {
   const project = projects.find((candidate) => candidate.id === entry.projectId)
@@ -463,7 +463,7 @@ function UpcomingDays({
         const itemCount = counts[index * 2 + 1]
         if (taskCount + itemCount === 0) return null
         return (
-          <section key={day.date} className="nexus-home-day" aria-label={dayName(day.date)}>
+          <section key={day.date} className="ostler-home-day" aria-label={dayName(day.date)}>
             <h3>{dayName(day.date)}</h3>
             <TaskRows
               tasks={day.tasks.slice(0, taskCount)}
@@ -490,7 +490,7 @@ function NeedsYouRows({
   onOpenPlan
 }: {
   entries: NeedsYouEntry[]
-  projects: ReturnType<typeof useNexus>['projects']
+  projects: ReturnType<typeof useOstler>['projects']
   onOpenPlan: (plan: { projectId: string; sessionId: string }) => void
 }) {
   const [all, setAll] = useState(false)
@@ -553,7 +553,7 @@ function TaskRows({
   const noticeRepeat = useRepeatNotice(async () => {})
 
   const setStatus = async (task: HomeTask, status: PlanningWorkItemStatus) => {
-    const result = await window.nexusAPI.updatePlanningWorkItem(task.id, { status })
+    const result = await window.ostlerAPI.updatePlanningWorkItem(task.id, { status })
     if (!result.ok) {
       toast({
         title: t('views:homeView.couldntChange', { taskTitle: task.title }),
@@ -567,7 +567,7 @@ function TaskRows({
   }
 
   return (
-    <ul className="nexus-home-tasks" aria-label={t('views:homeView.tasks')}>
+    <ul className="ostler-home-tasks" aria-label={t('views:homeView.tasks')}>
       {tasks.map((task) => {
         const assignee = task.assigneeId ? people.byId.get(task.assigneeId) : undefined
         const columns = byProject[task.projectId]
@@ -576,14 +576,14 @@ function TaskRows({
           ? relativeDateText(task.targetDate) || formatIsoDateShort(task.targetDate)
           : null
         return (
-          <li key={task.id} className="nexus-home-task">
+          <li key={task.id} className="ostler-home-task">
             <Menu
               label={t('views:homeView.status')}
               renderTrigger={(trigger) => (
                 <IconButton
                   {...trigger}
                   size="sm"
-                  className={`nexus-home-task__status ui-status-badge--${task.status}`}
+                  className={`ostler-home-task__status ui-status-badge--${task.status}`}
                   icon={STATUS_ICONS[task.status]}
                   disabled={task.linked}
                   label={
@@ -604,13 +604,13 @@ function TaskRows({
                 onSelect: () => void setStatus(task, status)
               }))}
             />
-            <Link className="nexus-home-task__title" to={taskPath(task.projectId, task.id)}>
+            <Link className="ostler-home-task__title" to={taskPath(task.projectId, task.id)}>
               {task.title}
             </Link>
-            <span className="nexus-home-task__meta">
-              <span className="nexus-home-task__project">
+            <span className="ostler-home-task__meta">
+              <span className="ostler-home-task__project">
                 <span
-                  className="nexus-home-task__dot"
+                  className="ostler-home-task__dot"
                   style={{ background: task.projectColor }}
                   aria-hidden="true"
                 />
@@ -634,7 +634,7 @@ function TaskRows({
                   color={assignee.color}
                 />
               ) : (
-                <span className="nexus-home-task__nobody">{t('views:homeView.unassigned')}</span>
+                <span className="ostler-home-task__nobody">{t('views:homeView.unassigned')}</span>
               )}
               {!myDayIds.has(task.id) && (
                 <IconButton
@@ -673,20 +673,20 @@ function LeftOverNotice({
     setBusy(true)
     const added: string[] = []
     for (const task of leftOver.tasks) {
-      const result = await window.nexusAPI.addToMyDay(task.id, { date: today })
+      const result = await window.ostlerAPI.addToMyDay(task.id, { date: today })
       if (result.ok && !result.value.already) added.push(task.id)
     }
     setBusy(false)
     onChanged()
     toastUndo(t('views:myDay.addedToToday', { count: added.length }), async () => {
-      for (const id of added) await window.nexusAPI.removeFromMyDay(id, today)
+      for (const id of added) await window.ostlerAPI.removeFromMyDay(id, today)
       onChanged()
     })
   }
 
   const letGo = async () => {
     setBusy(true)
-    const result = await window.nexusAPI.letGoMyDay(
+    const result = await window.ostlerAPI.letGoMyDay(
       leftOver.date,
       leftOver.tasks.map((task) => task.id)
     )
@@ -704,7 +704,7 @@ function LeftOverNotice({
       tone="info"
       title={t('views:myDay.leftOver', { count, day: listDayName(leftOver.date, today) })}
     >
-      <div className="nexus-my-day-left">
+      <div className="ostler-my-day-left">
         <span>{t('views:myDay.leftOverHint')}</span>
         <Button size="sm" variant="primary" disabled={busy} onClick={() => void addToToday()}>
           {t('views:myDay.addToToday')}

@@ -4,7 +4,7 @@ import type { PopOutWindowState } from '../../src/shared/pop-out'
 
 /**
  * Pop out a view (N5.8a): a pop-out is made by the same function as the main
- * window, so with the off-screen switch on (NEXUS_OFF_SCREEN=1, as every
+ * window, so with the off-screen switch on (OSTLER_OFF_SCREEN=1, as every
  * e2e and agent run sets it) it is created hidden, off the taskbar and muted,
  * shown only left of every display without focus, and never on top. That
  * holds for one opened from a menu and for one reopened at start. Each test
@@ -139,7 +139,7 @@ nodeRequire.cache[electronId] = {
 const APPEARANCE = {
   theme: 'light',
   density: 'comfortable',
-  accent: 'nexus',
+  accent: 'ostler',
   windowsAccent: null,
   systemDark: false
 } as const
@@ -147,16 +147,16 @@ const APPEARANCE = {
 async function load(offScreenOn: boolean) {
   vi.resetModules()
   fake.state.windows.length = 0
-  if (offScreenOn) process.env['NEXUS_OFF_SCREEN'] = '1'
-  else delete process.env['NEXUS_OFF_SCREEN']
-  delete process.env['NEXUS_ON_SCREEN']
+  if (offScreenOn) process.env['OSTLER_OFF_SCREEN'] = '1'
+  else delete process.env['OSTLER_OFF_SCREEN']
+  delete process.env['OSTLER_ON_SCREEN']
   const window = await import('../../electron/app/window')
   const popOuts = await import('../../electron/app/pop-out-windows')
   return { ...window, ...popOuts }
 }
 
 afterEach(() => {
-  delete process.env['NEXUS_OFF_SCREEN']
+  delete process.env['OSTLER_OFF_SCREEN']
 })
 
 type Fake = InstanceType<typeof fake.FakeWindow>

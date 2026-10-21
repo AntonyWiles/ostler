@@ -20,7 +20,7 @@ import { createMigratedDatabase } from '../helpers/database'
 const TODAY = '2026-10-18'
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -55,7 +55,7 @@ let people: PeopleService
 let service: ProjectPackageService
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-baselines-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-baselines-'))
   const databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))

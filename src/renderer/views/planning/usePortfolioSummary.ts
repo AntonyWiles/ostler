@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import type {
-  NexusAPI,
+  OstlerAPI,
   PlanningReadinessReport,
   PlanningWorkItemMetrics,
   RendererProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { buildReadinessReport } from '@shared/planning-readiness'
 import { t } from '@shared/i18n'
 import {
@@ -22,10 +22,10 @@ export const PORTFOLIO_REUSE_MS = 5 * 60_000
  * about a second on a big dataset, and whatever was opened next from Home
  * waited behind it. An entry goes when main says its project changed (or
  * something Home shows changed anywhere), and after `PORTFOLIO_REUSE_MS`.
- * Kept per `window.nexusAPI`, so a new one (a test's) starts empty.
+ * Kept per `window.ostlerAPI`, so a new one (a test's) starts empty.
  */
 const reuse: {
-  api: NexusAPI | null
+  api: OstlerAPI | null
   entries: Map<string, { input: PortfolioProjectInput; at: number }>
   /** Bumped by every change that drops entries, so a load in flight is not kept. */
   generation: number
@@ -33,7 +33,7 @@ const reuse: {
   listeners: Set<() => void>
 } = { api: null, entries: new Map(), generation: 0, listeners: new Set() }
 
-function reuseFor(api: NexusAPI): typeof reuse {
+function reuseFor(api: OstlerAPI): typeof reuse {
   if (reuse.api === api) return reuse
   reuse.api = api
   reuse.entries.clear()
@@ -64,11 +64,11 @@ export function forgetPortfolioSummaries(): void {
 /** One project's summary input: five calls, the task metrics in one (P9.1). */
 async function loadProject(project: RendererProject): Promise<PortfolioProjectInput> {
   const [itemsRes, milestonesRes, metricsRes, harnessRes, itemMetricsRes] = await Promise.all([
-    window.nexusAPI.getPlanningWorkItems(project.id),
-    window.nexusAPI.getPlanningMilestones(project.id),
-    window.nexusAPI.getPlanningProjectMetrics(project.id),
-    window.nexusAPI.getHarnessState(project.id),
-    window.nexusAPI.getPlanningProjectWorkItemMetrics(project.id)
+    window.ostlerAPI.getPlanningWorkItems(project.id),
+    window.ostlerAPI.getPlanningMilestones(project.id),
+    window.ostlerAPI.getPlanningProjectMetrics(project.id),
+    window.ostlerAPI.getHarnessState(project.id),
+    window.ostlerAPI.getPlanningProjectWorkItemMetrics(project.id)
   ])
   if (!itemsRes.ok || !milestonesRes.ok || !metricsRes.ok)
     throw new Error(t('tasks:portfolioView.couldntLoadProject', { project: project.name }))
@@ -117,7 +117,7 @@ export function usePortfolioSummary(projects: RendererProject[]): {
   // (useHomeFeed); otherwise the counts stay at whatever they were on first load.
   const [version, setVersion] = useState(0)
   useEffect(() => {
-    const shared = reuseFor(window.nexusAPI)
+    const shared = reuseFor(window.ostlerAPI)
     const listener = () => setVersion((v) => v + 1)
     shared.listeners.add(listener)
     return () => {
@@ -126,7 +126,7 @@ export function usePortfolioSummary(projects: RendererProject[]): {
   }, [])
   useEffect(() => {
     let cancelled = false
-    const shared = reuseFor(window.nexusAPI)
+    const shared = reuseFor(window.ostlerAPI)
     async function load() {
       const inputs: PortfolioProjectInput[] = []
       for (const project of projects) {

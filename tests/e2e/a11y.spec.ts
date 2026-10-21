@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import * as fs from 'fs'
 import * as path from 'path'
 import { randomBytes } from 'node:crypto'
-import type { NexusAPI, WatchedProject } from '../../src/shared/nexus-api'
+import type { OstlerAPI, WatchedProject } from '../../src/shared/ostler-api'
 import {
   audit,
   closeAudit,
@@ -160,7 +160,7 @@ for (const mode of MODES) {
     )
     await openPath(page, '/settings/ai')
     findings.push(
-      ...(await auditDialog(page, 'Set up Nexus AI', 'AI setup', async () => {
+      ...(await auditDialog(page, 'Set up Ostler AI', 'AI setup', async () => {
         await page.getByRole('button', { name: 'Set up AI' }).click()
       }))
     )
@@ -172,7 +172,7 @@ for (const mode of MODES) {
     test.setTimeout(120_000)
     const page = await start(mode, { fresh: true })
     const findings: Finding[] = []
-    await expect(page.getByRole('heading', { name: 'Welcome to Nexus' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Welcome to Ostler' })).toBeVisible()
     findings.push(...(await audit(page, 'welcome › about you')))
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'How do you want to start?' })).toBeVisible()
@@ -364,7 +364,7 @@ for (const mode of MODES) {
   })
 }
 
-/** A project that lives only in Nexus, with an automation token the suite knows. */
+/** A project that lives only in Ostler, with an automation token the suite knows. */
 function tokenProject(token: string): WatchedProject {
   return {
     id: 'a11y-token-project',
@@ -390,7 +390,7 @@ function tokenProject(token: string): WatchedProject {
  */
 async function seedNextPass(page: Page, projectId: string) {
   return page.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const must = async <T>(
       result: Promise<{ ok: true; value: T } | { ok: false; error: string }>
     ) => {

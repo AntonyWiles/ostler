@@ -9,7 +9,7 @@ import {
   type IcsTimeZone,
   type ZoneContext
 } from '../calendar/ics-time'
-import { MAX_EVENT_DESCRIPTION, type CalendarEventRecord } from '../nexus-api/calendar-types'
+import { MAX_EVENT_DESCRIPTION, type CalendarEventRecord } from '../ostler-api/calendar-types'
 
 /*
  * Reading a calendar file (N3.2): a small iCalendar (RFC 5545) reader of our

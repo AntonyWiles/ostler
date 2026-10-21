@@ -5,7 +5,7 @@ import type {
   HarnessReportPictureLeftOut,
   HarnessReportPictureRequest,
   HarnessTaskReport
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   MAX_REPORT_PICTURE_BYTES,
   MAX_REPORT_PICTURES,

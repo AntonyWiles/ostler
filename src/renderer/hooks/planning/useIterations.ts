@@ -6,7 +6,7 @@ import type {
   PlanningIterationDeletion,
   PlanningIterationFinish,
   UpdatePlanningIterationInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { sortIterations } from '@shared/planning/iterations'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
@@ -29,7 +29,7 @@ export function useIterations(projectId: string, runner: PlanningRunner, records
 
   const createIteration = async (input: CreatePlanningIterationInput) =>
     (await runBusy(t('tasks:iterations.couldntSave'), async () => {
-      const result = await window.nexusAPI.createPlanningIteration(projectId, input)
+      const result = await window.ostlerAPI.createPlanningIteration(projectId, input)
       assertResult(result)
       put(result.value)
       return result.value
@@ -42,7 +42,7 @@ export function useIterations(projectId: string, runner: PlanningRunner, records
     (await runBusy(
       t('tasks:iterations.couldntSave'),
       async () => {
-        const result = await window.nexusAPI.updatePlanningIteration(iteration.id, updates)
+        const result = await window.ostlerAPI.updatePlanningIteration(iteration.id, updates)
         assertResult(result)
         put(result.value)
         return result.value
@@ -54,7 +54,7 @@ export function useIterations(projectId: string, runner: PlanningRunner, records
     (await runBusy(
       t('tasks:iterations.couldntStart'),
       async () => {
-        const result = await window.nexusAPI.startPlanningIteration(iteration.id)
+        const result = await window.ostlerAPI.startPlanningIteration(iteration.id)
         assertResult(result)
         put(result.value)
         return result.value
@@ -69,7 +69,7 @@ export function useIterations(projectId: string, runner: PlanningRunner, records
     (await runBusy(
       t('tasks:iterations.couldntFinish'),
       async () => {
-        const result = await window.nexusAPI.finishPlanningIteration(iteration.id, carryOver)
+        const result = await window.ostlerAPI.finishPlanningIteration(iteration.id, carryOver)
         assertResult(result)
         put(result.value.iteration)
         await records.loadPlanning()
@@ -84,7 +84,7 @@ export function useIterations(projectId: string, runner: PlanningRunner, records
     (await runBusy(
       t('tasks:iterations.couldntDelete'),
       async () => {
-        const result = await window.nexusAPI.deletePlanningIteration(iteration.id)
+        const result = await window.ostlerAPI.deletePlanningIteration(iteration.id)
         assertResult(result)
         setIterations((current) => current.filter((other) => other.id !== iteration.id))
         await records.loadPlanning()
@@ -95,7 +95,7 @@ export function useIterations(projectId: string, runner: PlanningRunner, records
 
   const restoreIteration = async (deletion: PlanningIterationDeletion) =>
     (await runBusy(t('tasks:iterations.couldntRestore'), async () => {
-      const result = await window.nexusAPI.restorePlanningIteration(deletion)
+      const result = await window.ostlerAPI.restorePlanningIteration(deletion)
       assertResult(result)
       put(result.value)
       await records.loadPlanning()

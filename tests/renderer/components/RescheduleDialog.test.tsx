@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RescheduleQuery } from '@shared/nexus-api'
+import type { RescheduleQuery } from '@shared/ostler-api'
 import type {
   RescheduleChange,
   ReschedulePlan,
@@ -10,10 +10,10 @@ import type {
 import { RescheduleDialog } from '@renderer/components/reschedule/RescheduleDialog'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({
     projects: [{ id: 'p1', name: 'Website', color: '#3b82f6', enabled: true }],
     loading: false
   })
@@ -66,7 +66,7 @@ function setup() {
     ok: true as const,
     value: { changed: changes, skipped: [] } satisfies RescheduleResult
   }))
-  installNexusApi({ previewReschedule, applyReschedule })
+  installOstlerApi({ previewReschedule, applyReschedule })
   const onClose = vi.fn()
   const onChanged = vi.fn()
   render(

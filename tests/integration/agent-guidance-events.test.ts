@@ -8,7 +8,7 @@ import { HarnessHttpServer } from '../../electron/services/harness-http-server'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { AgentEventStream, MAX_CONCURRENT_EVENT_WAITS } from '../../electron/services/agent-events'
 import { RunGuidanceService } from '../../electron/services/run-guidance'
-import type { AgentEvent, HarnessGuidance, WatchedProject } from '../../src/shared/nexus-api'
+import type { AgentEvent, HarnessGuidance, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -34,7 +34,7 @@ describe('guidance and agent events over HTTP', () => {
   let automationServer: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-guidance-events-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-guidance-events-'))
     const projectPath = path.join(root, 'project')
     await initProjectRepository(projectPath)
     project = {

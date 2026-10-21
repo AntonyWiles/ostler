@@ -40,10 +40,10 @@ interface ProjectColorPickerProps {
  */
 export function ProjectColorPicker({ colors, value, onChange, name }: ProjectColorPickerProps) {
   return (
-    <fieldset className="nexus-newproject-colors">
+    <fieldset className="ostler-newproject-colors">
       <legend>{t('projects:projectColorPicker.colour')}</legend>
       {colors.map((option) => (
-        <label key={option} className="nexus-newproject-color">
+        <label key={option} className="ostler-newproject-color">
           <input
             type="radio"
             name={name}

@@ -22,9 +22,10 @@ import type {
   PlanningFieldFills,
   TaskTemplateBody,
   PinKind
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
-import { MAX_GITHUB_LINKS_PER_TASK } from '@shared/nexus-api'
+import { LEGACY_NAMES } from '@shared/legacy-names'
+import { MAX_GITHUB_LINKS_PER_TASK } from '@shared/ostler-api'
 import { parseGithubReference } from '@shared/github/github-reference'
 import { todayIsoDate } from '@shared/dates'
 import {
@@ -463,11 +464,11 @@ export class ProjectPackageService {
         { number: withTimeEntries ? task.number : null }
       )
       taskIds.set(task.ref, item.id)
-      // Values Nexus AI filled (N8.4) stay marked as its, with the text they came from.
+      // Values Ostler AI filled (N8.4) stay marked as its, with the text they came from.
       const aiFills: PlanningFieldFills = {}
       for (const [fieldRef, fill] of Object.entries(task.aiFills ?? {})) {
         const field = fieldIds.get(fieldRef)
-        if (field) aiFills[field.id] = { filledBy: 'nexus-ai', sourceHash: fill.sourceHash }
+        if (field) aiFills[field.id] = { filledBy: 'ostler-ai', sourceHash: fill.sourceHash }
       }
       if (Object.keys(aiFills).length > 0) planning.markFieldFills(item.id, aiFills)
       for (const entry of task.checklist) {
@@ -888,7 +889,7 @@ export class ProjectPackageService {
   }
 
   /**
-   * A full export (P6.1, one file since D29): `<name>.nexus-project`, a zip
+   * A full export (P6.1, one file since D29): `<name>.ostler-project`, a zip
    * holding `project.json` (the package, kind `export`) and `library/` (the
    * original files), the layout an export folder had. Nothing is written
    * anywhere but `filePath`.
@@ -943,7 +944,7 @@ export class ProjectPackageService {
     projectId: string,
     options: { comments?: boolean; password?: string } = {}
   ): string {
-    const filePath = path.join(this.temporaryExportFolder(), `${uuidv4()}.nexus-project`)
+    const filePath = path.join(this.temporaryExportFolder(), `${uuidv4()}.ostler-project`)
     this.exportProjectFile(projectId, filePath, options)
     return filePath
   }
@@ -1194,14 +1195,14 @@ export class ProjectPackageService {
       const roundSourceRef =
         !template && item.roundSourceId ? taskRefs.get(item.roundSourceId) : undefined
       const withRound = roundSourceRef ? { ...withType, roundSourceRef } : withType
-      // Which of those values Nexus AI filled (N8.4), with the text they came from.
+      // Which of those values Ostler AI filled (N8.4), with the text they came from.
       const aiFills: NonNullable<PackageTask['aiFills']> = {}
       for (const [fieldId, fill] of Object.entries(item.fieldFills ?? {})) {
         const ref = fieldRefs.get(fieldId)
         if (
           ref &&
           fieldValues?.[ref] !== undefined &&
-          fill.filledBy === 'nexus-ai' &&
+          fill.filledBy === 'ostler-ai' &&
           fill.sourceHash
         )
           aiFills[ref] = { sourceHash: fill.sourceHash }
@@ -1574,13 +1575,13 @@ export class ProjectPackageService {
     const hasColumns = Object.keys(columns.names).length > 0 || columns.hidden.length > 0
 
     // The ids links in texts name (N4.4a), only when some text holds a link.
-    const scheme = `${BRAND.urlScheme}://`
+    const schemes = [`${BRAND.urlScheme}://`, `${LEGACY_NAMES.urlScheme}://`]
     const linked = [
       ...tasks.map((task) => task.description),
       ...comments.map((comment) => comment.body),
       ...decisions.flatMap((d) => [d.context, d.decision, d.alternatives, d.consequences]),
       ...library.flatMap((item) => [item.summary, item.body])
-    ].some((text) => text.includes(scheme))
+    ].some((text) => schemes.some((scheme) => text.includes(scheme)))
     const milestoneIdList = keptMilestones.map((milestone) => milestone.id)
     const linkIds: PackageLinkIds | null = linked
       ? {

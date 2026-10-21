@@ -1,7 +1,7 @@
-import type { WorkspaceSetupRecord } from './nexus-api/harness-types'
+import type { WorkspaceSetupRecord } from './ostler-api/harness-types'
 
 /**
- * Workspace setup: the one command Nexus runs in a new agent workspace before
+ * Workspace setup: the one command Ostler runs in a new agent workspace before
  * the agent starts (usually a dependency install). This module is the single
  * source for what runs: the main process resolves it for real sessions, and
  * the Project settings preview calls the same function for the detected
@@ -45,7 +45,7 @@ function isYarnBerry(inputs: SetupInputs): boolean {
 
 /**
  * Detection, first matching row wins. Order matters only when a project has
- * several candidates: the earlier row names the one Nexus uses. Two rows
+ * several candidates: the earlier row names the one Ostler uses. Two rows
  * share `yarn.lock` and split it by Yarn generation: Berry's flag is
  * `--immutable`, Classic's is `--frozen-lockfile`, and each row returns null
  * for the other generation. .NET restores the solution at the root, or the
@@ -131,20 +131,20 @@ export function describeWorkspaceSetup(record: WorkspaceSetupRecord | undefined)
   if (!record) return null
   switch (record.status) {
     case 'succeeded':
-      return `Nexus ran \`${record.command ?? 'the setup command'}\` in this workspace before you started; dependencies are installed.`
+      return `Ostler ran \`${record.command ?? 'the setup command'}\` in this workspace before you started; dependencies are installed.`
     case 'skipped':
       if (record.skipReason === 'off') {
-        return 'Setup is off for this project; Nexus did not install anything in this workspace.'
+        return 'Setup is off for this project; Ostler did not install anything in this workspace.'
       }
       if (record.skipReason === 'no-lockfile') {
-        return 'No setup ran: this project has no lockfile Nexus recognises, so nothing was installed.'
+        return 'No setup ran: this project has no lockfile Ostler recognises, so nothing was installed.'
       }
       return 'No setup ran for this workspace.'
     case 'running':
-      return 'Nexus is still preparing this workspace. Wait until its setup status leaves "running".'
+      return 'Ostler is still preparing this workspace. Wait until its setup status leaves "running".'
     case 'failed':
-      return `Nexus could not prepare this workspace: ${record.failure ?? 'setup failed'}.`
+      return `Ostler could not prepare this workspace: ${record.failure ?? 'setup failed'}.`
     case 'cancelled':
-      return 'Nexus stopped preparing this workspace before it finished.'
+      return 'Ostler stopped preparing this workspace before it finished.'
   }
 }

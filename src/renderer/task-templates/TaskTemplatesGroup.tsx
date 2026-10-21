@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MAX_TASK_TEMPLATE_NAME_LENGTH, type TaskTemplate } from '@shared/nexus-api'
+import { MAX_TASK_TEMPLATE_NAME_LENGTH, type TaskTemplate } from '@shared/ostler-api'
 import { formatDate } from '@shared/format'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { Button, Checkbox, Dialog, EmptyState, Select, TextField, useToast } from '../ui'
 import { useFeatures } from '../navigation/features'
 import { EMPTY_PLAYBOOK_AGENT, PlaybookAgentFields } from './PlaybookAgentFields'
@@ -21,14 +21,14 @@ const EVERY = ''
  * any template a playbook or stops it being one.
  */
 export function TaskTemplatesGroup() {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const features = useFeatures()
   const { toast, toastUndo } = useToast()
   const [templates, setTemplates] = useState<TaskTemplate[]>([])
   const [editing, setEditing] = useState<TaskTemplate | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getAllTaskTemplates()
+    const result = await window.ostlerAPI.getAllTaskTemplates()
     if (result.ok) setTemplates(result.value)
   }, [])
 
@@ -42,7 +42,7 @@ export function TaskTemplatesGroup() {
       : (projects.find((project) => project.id === template.projectId)?.name ?? '')
 
   const remove = async (template: TaskTemplate) => {
-    const result = await window.nexusAPI.deleteTaskTemplate(template.id)
+    const result = await window.ostlerAPI.deleteTaskTemplate(template.id)
     if (!result.ok) {
       toast({
         title: t('settings:taskTemplatesGroup.couldntDelete', { name: template.name }),
@@ -53,7 +53,7 @@ export function TaskTemplatesGroup() {
     }
     await load()
     toastUndo(t('settings:taskTemplatesGroup.deleted', { name: template.name }), async () => {
-      await window.nexusAPI.restoreTaskTemplate(result.value)
+      await window.ostlerAPI.restoreTaskTemplate(result.value)
       await load()
     })
   }
@@ -61,19 +61,19 @@ export function TaskTemplatesGroup() {
   const playbooks = templates.filter((template) => template.playbook)
   const ordinary = templates.filter((template) => !template.playbook)
   const list = (shown: TaskTemplate[], label: string) => (
-    <ul className="nexus-settings-project-list" aria-label={label}>
+    <ul className="ostler-settings-project-list" aria-label={label}>
       {shown.map((template) => (
-        <li key={template.id} className="nexus-settings-project">
-          <div className="nexus-settings-project-text">
-            <span className="nexus-settings-project-name">{template.name}</span>
-            <span className="nexus-settings-project-folder">
+        <li key={template.id} className="ostler-settings-project">
+          <div className="ostler-settings-project-text">
+            <span className="ostler-settings-project-name">{template.name}</span>
+            <span className="ostler-settings-project-folder">
               {t('settings:taskTemplatesGroup.meta', {
                 scope: scopeName(template),
                 date: formatDate(template.updatedAt)
               })}
             </span>
           </div>
-          <div className="nexus-settings-project-actions">
+          <div className="ostler-settings-project-actions">
             <Button
               size="sm"
               variant="ghost"
@@ -112,11 +112,11 @@ export function TaskTemplatesGroup() {
       ) : features.agents ? (
         <>
           <h3 className="dialog-section__title">{t('settings:taskTemplatesGroup.playbooks')}</h3>
-          <p className="nexus-settings-project-folder">
+          <p className="ostler-settings-project-folder">
             {t('settings:taskTemplatesGroup.playbooksDescription')}
           </p>
           {playbooks.length === 0 ? (
-            <p className="nexus-settings-project-folder">{t('agents:playbooks.noneHint')}</p>
+            <p className="ostler-settings-project-folder">{t('agents:playbooks.noneHint')}</p>
           ) : (
             list(playbooks, t('settings:taskTemplatesGroup.playbooks'))
           )}
@@ -160,7 +160,7 @@ function EditTaskTemplateDialog({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const [name, setName] = useState(template.name)
   const [scope, setScope] = useState(template.projectId ?? EVERY)
   const [playbook, setPlaybook] = useState(template.playbook)
@@ -169,7 +169,7 @@ function EditTaskTemplateDialog({
   const modelSettings = usePlaybookModelSettings(scope === EVERY ? null : scope)
 
   const save = async () => {
-    const result = await window.nexusAPI.updateTaskTemplate(template.id, {
+    const result = await window.ostlerAPI.updateTaskTemplate(template.id, {
       name,
       projectId: scope === EVERY ? null : scope,
       ...(agents ? { playbook, ...(playbook ? { body: { ...template.body, agent } } : {}) } : {})

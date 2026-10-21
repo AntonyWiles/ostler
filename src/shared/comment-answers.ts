@@ -2,9 +2,9 @@
  * An agent's answers to the line comments its task was sent back with
  * (N9.2b): done, or not done and why, for each comment by id. Pure code,
  * shared by both agent paths (the embedded plugin and the harness API), the
- * report as Nexus stores it, the automation API and Review changes.
+ * report as Ostler stores it, the automation API and Review changes.
  *
- * An answer is the agent's claim, never a fact Nexus checked: the person
+ * An answer is the agent's claim, never a fact Ostler checked: the person
  * judges it beside the excerpt and the new diff.
  */
 import type {
@@ -12,7 +12,7 @@ import type {
   HarnessSentReviewComment,
   HarnessTaskReport,
   HarnessTaskRejection
-} from './nexus-api/harness-types'
+} from './ostler-api/harness-types'
 import { findDiffFile, linesInRange, type ParsedDiff } from './diff/unified-diff'
 
 export const MAX_COMMENT_ANSWER_NOTE_LENGTH = 1000

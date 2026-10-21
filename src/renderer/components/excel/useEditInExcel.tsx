@@ -4,7 +4,7 @@ import type {
   CsvUpdateApplyRequest,
   EditInExcelFile,
   TaskCsvExportRequest
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { useToast } from '../../ui'
 import { EditInExcelPanel } from './EditInExcelPanel'
 import { BringBackDialog } from './BringBackDialog'
@@ -27,7 +27,7 @@ export function useEditInExcel(
   const [applying, setApplying] = useState(false)
 
   const start = async (request: TaskCsvExportRequest) => {
-    const result = await window.nexusAPI.editInExcel(projectId, request)
+    const result = await window.ostlerAPI.editInExcel(projectId, request)
     if (!result.ok)
       toast({ title: t('data:editInExcel.couldntOpen'), body: result.error, tone: 'danger' })
     else if (result.value) setFile(result.value)
@@ -36,7 +36,7 @@ export function useEditInExcel(
   const bringBack = async (editId: string | null) => {
     setReading(true)
     try {
-      const result = await window.nexusAPI.previewBringBack(projectId, editId)
+      const result = await window.ostlerAPI.previewBringBack(projectId, editId)
       if (!result.ok)
         toast({ title: t('data:editInExcel.couldntRead'), body: result.error, tone: 'danger' })
       else if (result.value) setPreview(result.value)
@@ -46,7 +46,7 @@ export function useEditInExcel(
   }
 
   const closePreview = () => {
-    if (preview) void window.nexusAPI.forgetImportFile(preview.fileId)
+    if (preview) void window.ostlerAPI.forgetImportFile(preview.fileId)
     setPreview(null)
   }
 
@@ -54,7 +54,7 @@ export function useEditInExcel(
     if (!preview) return
     setApplying(true)
     try {
-      const result = await window.nexusAPI.applyBringBack(projectId, preview.fileId, request)
+      const result = await window.ostlerAPI.applyBringBack(projectId, preview.fileId, request)
       if (!result.ok) {
         toast({ title: t('data:editInExcel.couldntApply'), body: result.error, tone: 'danger' })
         return
@@ -71,7 +71,7 @@ export function useEditInExcel(
       toastUndo(
         t('data:editInExcel.changedToast', { count: changed.length }),
         async () => {
-          const undone = await window.nexusAPI.restoreTaskValues(projectId, undo)
+          const undone = await window.ostlerAPI.restoreTaskValues(projectId, undo)
           if (!undone.ok)
             toast({
               title: t('data:editInExcel.couldntUndo'),

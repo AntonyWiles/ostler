@@ -1,5 +1,5 @@
 /**
- * A strict enough well-formedness check for the XML Nexus writes (N7.6's
+ * A strict enough well-formedness check for the XML Ostler writes (N7.6's
  * PowerPoint parts), with no parser dependency: one root element, every tag
  * closed in order, attributes quoted and unique, and only the five XML
  * entities or numeric references. Returns the problem, or null.

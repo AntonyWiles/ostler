@@ -76,7 +76,7 @@ export interface CalendarGridProps<T extends CalendarSpan> {
   className?: string
 }
 
-const DRAG_TYPE = 'application/x-nexus-calendar-item'
+const DRAG_TYPE = 'application/x-ostler-calendar-item'
 
 function longDate(date: string): string {
   return formatIsoDate(date, {

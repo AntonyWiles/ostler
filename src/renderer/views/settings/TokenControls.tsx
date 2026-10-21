@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ProjectTokenKind } from '@shared/nexus-api'
+import type { ProjectTokenKind } from '@shared/ostler-api'
 import { Button } from '../../ui'
 import { t } from '@shared/i18n'
 
@@ -27,7 +27,7 @@ export function TokenControls({
 
   return (
     <>
-      <code className="nexus-settings-token" aria-label={label}>
+      <code className="ostler-settings-token" aria-label={label}>
         {revealed ?? '••••••••••••'}
       </code>
       <Button
@@ -40,7 +40,7 @@ export function TokenControls({
         }
         onClick={async () => {
           if (revealed) return setRevealed(null)
-          const result = await window.nexusAPI.revealProjectToken(projectId, kind)
+          const result = await window.ostlerAPI.revealProjectToken(projectId, kind)
           if (result.ok) setRevealed(result.value)
           else setError(result.error)
         }}
@@ -55,7 +55,7 @@ export function TokenControls({
           lowerCase: label.toLowerCase()
         })}
         onClick={async () => {
-          const result = await window.nexusAPI.copyProjectConnection(projectId, kind)
+          const result = await window.ostlerAPI.copyProjectConnection(projectId, kind)
           if (!result.ok) return setError(result.error)
           setCopied(true)
           setTimeout(() => setCopied(false), 2000)

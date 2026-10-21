@@ -1,4 +1,4 @@
-import type { NavigateRequest } from './nexus-api'
+import type { NavigateRequest } from './ostler-api'
 
 /**
  * Deep links (P8.2): `<BRAND.urlScheme>://inbox`, `…://quick-add`,
@@ -19,7 +19,7 @@ import type { NavigateRequest } from './nexus-api'
 /** Data-model ids are UUID `TEXT`. */
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Longer than any link Nexus makes; anything longer is not one of ours. */
+/** Longer than any link Ostler makes; anything longer is not one of ours. */
 const MAX_LINK_LENGTH = 200
 
 export function isEntityId(value: string): boolean {

@@ -4,7 +4,7 @@ import type {
   MilestoneBurnUp,
   ProjectReport,
   ReportTypeSeries
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { TaskTypeIcon } from '../../../task-types/TaskTypeIcon'
 import { isStatusHidden } from '@shared/board-columns'
 import { useStatusWords } from '../../../context/ColumnsContext'

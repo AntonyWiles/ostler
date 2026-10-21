@@ -1,5 +1,5 @@
 /*
- * `npm run scratch:project -- <name>`: creates C:\temp\nexus-roadmap\projects\<name>
+ * `npm run scratch:project -- <name>`: creates C:\temp\ostler-roadmap\projects\<name>
  * as a Git repository with a README and one commit, for testing folder and
  * agent features without touching a real project. Refuses an existing
  * non-empty folder.
@@ -30,15 +30,15 @@ function main() {
   fs.mkdirSync(directory, { recursive: true })
   fs.writeFileSync(
     path.join(directory, 'README.md'),
-    `# ${name}\n\nA scratch project for testing Nexus. Safe to delete.\n`
+    `# ${name}\n\nA scratch project for testing Ostler. Safe to delete.\n`
   )
   git(directory, ['init', '--quiet', '--initial-branch=main'])
   git(directory, ['add', 'README.md'])
   git(directory, [
     '-c',
-    'user.name=Nexus Scratch',
+    'user.name=Ostler Scratch',
     '-c',
-    'user.email=scratch@nexus.invalid',
+    'user.email=scratch@ostler.invalid',
     'commit',
     '--quiet',
     '--no-gpg-sign',

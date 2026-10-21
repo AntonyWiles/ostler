@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
 import { formatIsoDate, isIsoDate, todayIsoDate } from '@shared/dates'
 import {
   currentRoundStart,
@@ -63,7 +63,7 @@ export function RepeatRoundDialog({
       return
     }
     let current = true
-    void window.nexusAPI.previewMilestoneRound(milestone.id, input).then((result) => {
+    void window.ostlerAPI.previewMilestoneRound(milestone.id, input).then((result) => {
       if (!current) return
       setPreview(result.ok ? result.value : null)
       setError(result.ok ? null : result.error)
@@ -80,7 +80,7 @@ export function RepeatRoundDialog({
       return
     }
     setBusy(true)
-    const result = await window.nexusAPI.setMilestoneRepeat(milestone.id, input)
+    const result = await window.ostlerAPI.setMilestoneRepeat(milestone.id, input)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)

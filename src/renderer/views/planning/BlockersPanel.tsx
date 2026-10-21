@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PlanningBlockerWithWorkItem } from '@shared/nexus-api'
+import type { PlanningBlockerWithWorkItem } from '@shared/ostler-api'
 import { assertResult } from '../../utils/unwrap-result'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Badge, Button, Card, InlineAlert } from '../../ui'
@@ -17,7 +17,7 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
   const load = useCallback(async () => {
     if (!projectId) return
     try {
-      const result = await window.nexusAPI.listOpenBlockers(projectId)
+      const result = await window.ostlerAPI.listOpenBlockers(projectId)
       if (result.ok) setBlockers(result.value)
     } catch {
       // Best-effort; the panel simply stays at its last known state.
@@ -29,7 +29,7 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
   // as the rest of the Overview instead of polling.
   useEffect(() => {
     void load()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.projectId === projectId && update.field === 'planning') void load()
     })
   }, [load, projectId])
@@ -38,7 +38,7 @@ export function BlockersPanel({ ws, projectId }: { ws: PlanningWorkspace; projec
     setBusyId(blockerId)
     setError(null)
     try {
-      const result = await window.nexusAPI.resolveBlocker(blockerId, choice, '')
+      const result = await window.ostlerAPI.resolveBlocker(blockerId, choice, '')
       assertResult(result)
       setBlockers((current) => current.filter((blocker) => blocker.id !== blockerId))
     } catch (resolveError) {

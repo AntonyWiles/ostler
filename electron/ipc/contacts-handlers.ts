@@ -1,8 +1,8 @@
 import { dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { mailtoHref, telHref, websiteHref } from '@shared/contacts'
 import { readVCards, VCARD_LIMITS, VCardError } from '@shared/vcard'
 import { Refusal } from '@shared/refusal'
@@ -31,7 +31,7 @@ export function registerContactsHandlers({
   notifyContactsChanged(): void
 }): void {
   const contacts = planningService.contacts
-  /** The task, checked to be in a project Nexus knows. */
+  /** The task, checked to be in a project Ostler knows. */
   const task = (projectId: string, workItemId: string) => {
     const project = getProject(projectId)
     const item = planningService.getWorkItem(workItemId)

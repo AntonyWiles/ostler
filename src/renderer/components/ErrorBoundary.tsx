@@ -51,26 +51,26 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const { error, attempt } = this.state
     if (!error)
       return (
-        <div key={attempt} className="nexus-error-boundary-content">
+        <div key={attempt} className="ostler-error-boundary-content">
           {this.props.children}
         </div>
       )
     return (
       <section
-        className="nexus-error-boundary"
+        className="ostler-error-boundary"
         role="alert"
-        aria-labelledby="nexus-error-boundary-title"
+        aria-labelledby="ostler-error-boundary-title"
       >
-        <h2 id="nexus-error-boundary-title">
+        <h2 id="ostler-error-boundary-title">
           {this.props.scope === 'view'
             ? t('common:errorBoundary.somethingWentWrongView')
             : t('common:errorBoundary.somethingWentWrong')}
         </h2>
-        <p className="nexus-error-boundary-message">{error.message}</p>
-        <p className="nexus-error-boundary-note">
+        <p className="ostler-error-boundary-message">{error.message}</p>
+        <p className="ostler-error-boundary-note">
           {t('common:errorBoundary.detailsLogCopyDiagnostics')}
         </p>
-        <div className="nexus-error-boundary-actions">
+        <div className="ostler-error-boundary-actions">
           <Button variant="primary" onClick={this.reload}>
             {this.props.scope === 'view'
               ? t('common:errorBoundary.reloadView')

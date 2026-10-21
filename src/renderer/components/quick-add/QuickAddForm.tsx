@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { todayIsoDate } from '@shared/dates'
 import { captureAssigneeId, parseQuickAdd, type QuickAddToken } from '@shared/quick-add'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useFeatures } from '../../navigation/features'
 import { TasksFromTextButton } from '../tasks-from-text/TasksFromTextDialog'
@@ -17,7 +17,7 @@ import './QuickAdd.css'
 import { t } from '@shared/i18n'
 import { projectSelectOptions } from '../areas/project-options'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
-import type { PlanningTaskType } from '@shared/nexus-api'
+import type { PlanningTaskType } from '@shared/ostler-api'
 import type { SnipPreview } from '@shared/snip'
 
 const TOKEN_WORDS: Record<QuickAddToken['kind'], string> = {
@@ -58,7 +58,7 @@ export interface QuickAddFormProps {
   onCancel?: () => void
 }
 
-const LAST_PROJECT_KEY = 'nexus.quickAdd.project'
+const LAST_PROJECT_KEY = 'ostler.quickAdd.project'
 
 function readLastProject(): string | null {
   try {
@@ -93,7 +93,7 @@ export function QuickAddForm({
   const [snip, setSnip] = useState<SnipPreview | null>(givenSnip)
   const [markingUp, setMarkingUp] = useState(false)
   useEffect(() => setSnip(givenSnip), [givenSnip])
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const people = usePeople()
   const features = useFeatures()
   const navigate = useNavigate()
@@ -166,15 +166,15 @@ export function QuickAddForm({
   useEffect(() => {
     if (!projectId) return
     let cancelled = false
-    void window.nexusAPI.getPlanningLabels(projectId).then((result) => {
+    void window.ostlerAPI.getPlanningLabels(projectId).then((result) => {
       if (!cancelled && result.ok) setLabels(result.value.map((label) => label.name))
     })
     // A type belongs to its project: another project starts with none picked.
     setTypeId('')
     setTemplateFromType(false)
     setTaskTypes([])
-    if (typeof window.nexusAPI.getPlanningTaskTypes === 'function')
-      void window.nexusAPI.getPlanningTaskTypes(projectId).then((result) => {
+    if (typeof window.ostlerAPI.getPlanningTaskTypes === 'function')
+      void window.ostlerAPI.getPlanningTaskTypes(projectId).then((result) => {
         if (!cancelled && result.ok) setTaskTypes(result.value)
       })
     return () => {
@@ -204,7 +204,7 @@ export function QuickAddForm({
     // With a task template (N2.1), the line's words fill only what they
     // name: a date or #label typed in the line wins over the template's.
     const result = template
-      ? await window.nexusAPI.useTaskTemplate(projectId, template.id, {
+      ? await window.ostlerAPI.useTaskTemplate(projectId, template.id, {
           ...(parsed.title ? { title: parsed.title } : {}),
           ...(parsed.labels.length > 0 ? { labels: parsed.labels } : {}),
           ...(parsed.priority ? { priority: parsed.priority } : {}),
@@ -212,7 +212,7 @@ export function QuickAddForm({
           ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {}),
           ...(typeId ? { typeId } : {})
         })
-      : await window.nexusAPI.createPlanningWorkItem(projectId, {
+      : await window.ostlerAPI.createPlanningWorkItem(projectId, {
           title: parsed.title,
           labels: parsed.labels,
           ...(parsed.priority ? { priority: parsed.priority } : {}),
@@ -232,7 +232,7 @@ export function QuickAddForm({
     const task = 'workItem' in result.value ? result.value.workItem : result.value
     // The snip is written to disk only now, with its task (N4.2a).
     if (snip) {
-      const saved = await window.nexusAPI.saveSnipToTask(task.projectId, task.id, snip.snipId)
+      const saved = await window.ostlerAPI.saveSnipToTask(task.projectId, task.id, snip.snipId)
       if (!saved.ok)
         toast({
           title: t('tasks:quickAddForm.couldntSaveSnip', { error: saved.error }),
@@ -301,12 +301,12 @@ export function QuickAddForm({
             title={t('library:markup.snipTitle')}
             saveLabel={t('library:markup.useThisPicture')}
             load={async () => {
-              const picture = await window.nexusAPI.getSnipFullPicture(snip.snipId)
+              const picture = await window.ostlerAPI.getSnipFullPicture(snip.snipId)
               if (!picture.ok) throw new Error(picture.error)
               return picture.value
             }}
             onSave={async (png) => {
-              const replaced = await window.nexusAPI.replaceSnip(snip.snipId, png)
+              const replaced = await window.ostlerAPI.replaceSnip(snip.snipId, png)
               if (!replaced.ok) return t('library:markup.couldntSave', { error: replaced.error })
               setSnip(replaced.value)
               setMarkingUp(false)

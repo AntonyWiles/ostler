@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) => key,
   decryptApiKey: (value: string) => value,
   sealSecret: (token: string) => token,
@@ -23,8 +23,8 @@ import { queueWorkItemForHarness } from '../../electron/services/task-intake'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { HomeService, plansWaiting } from '../../electron/services/home-service'
 import { agentSources } from '../../electron/services/inbox-sources'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
-import type { HarnessTask, WatchedProject } from '../../src/shared/nexus-api'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
+import type { HarnessTask, WatchedProject } from '../../src/shared/ostler-api'
 import {
   PLAN_FIRST_AVAILABLE,
   comparePlanFiles,
@@ -77,14 +77,14 @@ describe('migration 41 and config migration 30', () => {
   let tempDir: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-plan-migration-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-migration-'))
   })
   afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
   it('gives existing tasks "default" and adds task_plans, keeping their rows', async () => {
-    const file = path.join(tempDir, 'nexus.db')
+    const file = path.join(tempDir, 'ostler.db')
     const options = { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' }
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       file,
       options,
       MIGRATIONS.filter((migration) => migration.version <= 40)
@@ -96,7 +96,7 @@ describe('migration 41 and config migration 30', () => {
       )
       .run()
     before.close()
-    const result = await migrateNexusDatabase(file, options, MIGRATIONS)
+    const result = await migrateOstlerDatabase(file, options, MIGRATIONS)
     expect(result.from).toBe(40)
     expect(result.to).toBeGreaterThanOrEqual(41)
     const db = new Database(file)
@@ -195,7 +195,7 @@ describe('queuing a task sets its plan first', () => {
   }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-plan-queue-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-queue-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
     tasks = []
   })
@@ -265,7 +265,7 @@ describe('plans kept with tasks, and where they wait', { timeout: 30_000 }, () =
   let workItemId: string
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-plan-kept-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-kept-'))
     projectDir = path.join(tempDir, 'project')
     fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'original\n')

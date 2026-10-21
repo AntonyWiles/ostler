@@ -1,9 +1,9 @@
 /*
- * `npm run seed:scale -- <scratch-name>` (P9.1): builds Nexus, then runs it in
+ * `npm run seed:scale -- <scratch-name>` (P9.1): builds Ostler, then runs it in
  * its development-only seeding mode against the scratch data folder
- * C:\temp\nexus-roadmap\<scratch-name>, which must not exist yet (or pass
+ * C:\temp\ostler-roadmap\<scratch-name>, which must not exist yet (or pass
  * `--fresh` to delete it first, only ever inside the scratch root). The five
- * scratch Git folders go in C:\temp\nexus-roadmap\projects\<scratch-name>.
+ * scratch Git folders go in C:\temp\ostler-roadmap\projects\<scratch-name>.
  */
 const fs = require('node:fs')
 const path = require('node:path')
@@ -49,14 +49,14 @@ function main() {
 
   if (!skipBuild) run('npx', ['electron-vite', 'build'], process.env)
   const electron = require('electron')
-  const env = { ...process.env, NEXUS_USER_DATA: dataDirectory, NEXUS_SEED_SCALE: projectsParent }
+  const env = { ...process.env, OSTLER_USER_DATA: dataDirectory, OSTLER_SEED_SCALE: projectsParent }
   delete env.ELECTRON_RUN_AS_NODE
   const result = spawnSync(electron, [path.resolve(__dirname, '..')], { stdio: 'inherit', env })
   if (result.status !== 0) {
     process.stderr.write('seed:scale: seeding failed\n')
     return result.status ?? 1
   }
-  process.stdout.write(`seed:scale: done. NEXUS_USER_DATA=${dataDirectory}\n`)
+  process.stdout.write(`seed:scale: done. OSTLER_USER_DATA=${dataDirectory}\n`)
   return 0
 }
 

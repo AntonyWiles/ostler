@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RECYCLE_BIN_RETENTION_DAYS, type PlanningWorkItem } from '@shared/nexus-api'
+import { RECYCLE_BIN_RETENTION_DAYS, type PlanningWorkItem } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import {
   Badge,
@@ -64,7 +64,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
 
   const load = useCallback(async () => {
     if (!ws.projectId) return
-    const result = await window.nexusAPI.getPlanningWorkItems(
+    const result = await window.ostlerAPI.getPlanningWorkItems(
       ws.projectId,
       isBin ? 'deleted' : 'archived'
     )
@@ -95,7 +95,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
   // Housekeeping can move items while this view is open.
   useEffect(
     () =>
-      window.nexusAPI.onProjectStateChange((update) => {
+      window.ostlerAPI.onProjectStateChange((update) => {
         if (update.projectId === ws.projectId && update.field === 'planning') void load()
       }),
     [ws.projectId, load]
@@ -136,8 +136,8 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
   const restore = async (targets: PlanningWorkItem[]) => {
     const done = await run(targets, (item) =>
       isBin
-        ? window.nexusAPI.restorePlanningWorkItem(item.id)
-        : window.nexusAPI.unarchivePlanningWorkItem(item.id)
+        ? window.ostlerAPI.restorePlanningWorkItem(item.id)
+        : window.ostlerAPI.unarchivePlanningWorkItem(item.id)
     )
     if (done.length === 0) return
     // The recycle bin restores; the Archive brings back what was set aside.
@@ -152,27 +152,27 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
       async () => {
         for (const item of done)
           await (isBin
-            ? window.nexusAPI.deletePlanningWorkItem(item.id)
+            ? window.ostlerAPI.deletePlanningWorkItem(item.id)
             : item.resolution === 'wont-do'
               ? // Undoing a reopen closes it again, with its reason.
-                window.nexusAPI.closePlanningWorkItemAsWontDo(item.id, {
+                window.ostlerAPI.closePlanningWorkItemAsWontDo(item.id, {
                   reason: item.resolutionReason ?? ''
                 })
-              : window.nexusAPI.archivePlanningWorkItem(item.id))
+              : window.ostlerAPI.archivePlanningWorkItem(item.id))
         await after()
       }
     )
   }
 
   const moveToBin = async (targets: PlanningWorkItem[]) => {
-    const done = await run(targets, (item) => window.nexusAPI.deletePlanningWorkItem(item.id))
+    const done = await run(targets, (item) => window.ostlerAPI.deletePlanningWorkItem(item.id))
     if (done.length === 0) return
     toastUndo(
       done.length === 1
         ? t('tasks:archiveView.movedRecycleBin', { title: done[0].title })
         : t('tasks:archiveView.movedTasksRecycleBin', { count: done.length }),
       async () => {
-        for (const item of done) await window.nexusAPI.restorePlanningWorkItem(item.id)
+        for (const item of done) await window.ostlerAPI.restorePlanningWorkItem(item.id)
         await after()
       }
     )
@@ -192,7 +192,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
       cancelLabel: t('tasks:archiveView.keep'),
       tone: 'danger'
     })
-    if (ok) await run(targets, (item) => window.nexusAPI.deletePlanningWorkItemForever(item.id))
+    if (ok) await run(targets, (item) => window.ostlerAPI.deletePlanningWorkItemForever(item.id))
   }
 
   const needle = query.trim().toLowerCase()

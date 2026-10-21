@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlanningActor, Result, WatchedProject } from '../../src/shared/nexus-api'
+import type { PlanningActor, Result, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
@@ -20,7 +20,7 @@ const { registerPlanningHandlers } = await import('../../electron/ipc/planning-h
 const { runWorkItemHousekeeping } = await import('../../electron/services/work-item-housekeeping')
 const { syncAgentWorkItemStatus } = await import('../../electron/services/agent-status-sync')
 const { classifyHarnessEvent } = await import('../../electron/services/planning-activity')
-const { IPC_CHANNELS } = await import('../../src/shared/nexus-api')
+const { IPC_CHANNELS } = await import('../../src/shared/ostler-api')
 
 const HUMAN: PlanningActor = { kind: 'human' }
 const PROJECT = 'project-one'
@@ -33,7 +33,7 @@ describe('P5.2 comments and activity', () => {
   let raw: Database.Database
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-activity-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-activity-'))
     databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => [PROJECT, 'project-two'])
     people = new PeopleService(databasePath)
@@ -180,7 +180,7 @@ describe('P5.2 comments and activity', () => {
         metadata: '{"draftId":"draft-7"}'
       })
       expect(planning.listActivity(PROJECT, created.id).entries[0].summary).toBe(
-        'Someone created the task from a Nexus AI suggestion'
+        'Someone created the task from an Ostler AI suggestion'
       )
     })
 
@@ -303,8 +303,8 @@ describe('P5.2 comments and activity', () => {
       expect(result.archived).toBe(1)
       expect(changes(item.id).at(-1)).toMatchObject({ field: 'archived', actor_kind: 'system' })
       expect(planning.listActivity(PROJECT, item.id).entries[0]).toMatchObject({
-        actor: { kind: 'system', name: 'Nexus' },
-        summary: 'Nexus archived the task'
+        actor: { kind: 'system', name: 'Ostler' },
+        summary: 'Ostler archived the task'
       })
     })
   })

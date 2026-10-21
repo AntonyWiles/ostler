@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { OverviewTab } from '@renderer/views/workspace/OverviewTab'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { AIProjectBrief, PlanningWorkItem, RendererProject } from '@shared/nexus-api'
-import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import type { AIProjectBrief, PlanningWorkItem, RendererProject } from '@shared/ostler-api'
+import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 import { overdueOnlyReport } from '../../fixtures/report'
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [], refreshProjects: async () => {} })
 }))
 
 const project = {

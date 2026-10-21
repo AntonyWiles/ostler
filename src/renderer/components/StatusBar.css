@@ -1,7 +1,7 @@
-/* The app's footer. Colours and sizes from tokens.css; nexus-theme.css sets
+/* The app's footer. Colours and sizes from tokens.css; ostler-theme.css sets
    the surface, border and height. */
 
-.nexus-statusbar {
+.ostler-statusbar {
   display: flex;
   align-items: center;
   justify-content: space-between;

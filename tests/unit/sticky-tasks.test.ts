@@ -106,9 +106,9 @@ describe('pinning and unpinning (N5.8b)', () => {
     expect(created[0].revealed).toBe(1)
   })
 
-  it('refuses a project that is not in Nexus and ids that are not ids', () => {
+  it('refuses a project that is not in Ostler and ids that are not ids', () => {
     const { stickies } = setup()
-    expect(() => stickies.pin(ref('t1', 'gone'))).toThrow(/not in Nexus/)
+    expect(() => stickies.pin(ref('t1', 'gone'))).toThrow(/not in Ostler/)
     expect(() => stickies.pin(ref('../t1'))).toThrow()
   })
 
@@ -212,7 +212,7 @@ describe('reopening at start (N5.8b)', () => {
 describe('config migration 38 (N5.8b)', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-sticky-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sticky-'))
   })
   afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true })

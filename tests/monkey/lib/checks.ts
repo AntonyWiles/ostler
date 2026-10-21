@@ -41,7 +41,7 @@ export interface ScreenState {
 export async function readScreenState(page: Page): Promise<ScreenState> {
   return page.evaluate(() => {
     const text = (document.body?.innerText ?? '').slice(0, 200_000)
-    const boundary = document.querySelector('.nexus-error-boundary')
+    const boundary = document.querySelector('.ostler-error-boundary')
     const titles = (selector: string) =>
       Array.from(document.querySelectorAll(selector))
         .map((element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200))
@@ -132,7 +132,7 @@ export function screenFindings(state: ScreenState, screen: string): FindingInput
       severity: 'S3',
       title: `Error message: ${title}`,
       details:
-        'A danger toast appeared after this action. Check whether the action was wrong or Nexus was.',
+        'A danger toast appeared after this action. Check whether the action was wrong or Ostler was.',
       where: screen,
       key: `toast|${normalise(title)}`
     })

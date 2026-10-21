@@ -15,24 +15,24 @@ export function sendToWindow(
   win.webContents.send(channel, payload)
 }
 
-// ─── Every Nexus window (N5.8a) ──────────────────────────────────────────────
+// ─── Every Ostler window (N5.8a) ──────────────────────────────────────────────
 
 /** The main window and every pop-out: the windows a change event reaches. */
-const nexusWindows = new Set<BrowserWindow>()
+const ostlerWindows = new Set<BrowserWindow>()
 
 /** Adds a window to the broadcast until it closes. */
-export function registerNexusWindow(win: BrowserWindow): void {
-  nexusWindows.add(win)
-  win.on('closed', () => nexusWindows.delete(win))
+export function registerOstlerWindow(win: BrowserWindow): void {
+  ostlerWindows.add(win)
+  win.on('closed', () => ostlerWindows.delete(win))
 }
 
-/** The Nexus windows still open, the main window first. */
-export function openNexusWindows(): BrowserWindow[] {
-  return [...nexusWindows].filter((win) => !win.isDestroyed())
+/** The Ostler windows still open, the main window first. */
+export function openOstlerWindows(): BrowserWindow[] {
+  return [...ostlerWindows].filter((win) => !win.isDestroyed())
 }
 
 /**
- * Sends a change event to every Nexus window, so a pop-out shows a change made
+ * Sends a change event to every Ostler window, so a pop-out shows a change made
  * anywhere at once. Replies meant for one window (an AI stream, a navigation
  * request) use `sendToWindow` instead.
  */
@@ -41,7 +41,7 @@ export function broadcastToWindows(
   payload: unknown,
   except: BrowserWindow | null = null
 ): void {
-  for (const win of openNexusWindows()) if (win !== except) sendToWindow(win, channel, payload)
+  for (const win of openOstlerWindows()) if (win !== except) sendToWindow(win, channel, payload)
 }
 
 /**
@@ -56,7 +56,7 @@ export function createOtherWindowsNotifier(
   let pending: { projectId: string; asker: BrowserWindow }[] = []
   return (projectId) => {
     const asker = askingWindow()
-    if (!asker || openNexusWindows().length < 2) return
+    if (!asker || openOstlerWindows().length < 2) return
     if (pending.some((entry) => entry.projectId === projectId && entry.asker === asker)) return
     pending.push({ projectId, asker })
     if (pending.length > 1) return
@@ -80,9 +80,9 @@ export function runAsking<T>(sender: WebContents | undefined, run: () => T): T {
   return sender ? asking.run(sender, run) : run()
 }
 
-/** The Nexus window whose IPC call is being handled, or null outside one. */
+/** The Ostler window whose IPC call is being handled, or null outside one. */
 export function askingWindow(): BrowserWindow | null {
   const sender = asking.getStore()
   if (!sender) return null
-  return openNexusWindows().find((win) => win.webContents === sender) ?? null
+  return openOstlerWindows().find((win) => win.webContents === sender) ?? null
 }

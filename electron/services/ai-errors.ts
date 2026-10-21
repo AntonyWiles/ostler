@@ -1,5 +1,5 @@
 import { isLoopbackUrl, presetForSettings } from '@shared/ai-presets'
-import type { AIProvider } from '@shared/nexus-api'
+import type { AIProvider } from '@shared/ostler-api'
 import { withErrorDetails } from '@shared/error-details'
 import { t } from '@shared/i18n'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { HarnessProjectState, WatchedProject } from '../../src/shared/nexus-api'
+import type { HarnessProjectState, WatchedProject } from '../../src/shared/ostler-api'
 import {
   ProjectFolderService,
   describeOpenAgentWork

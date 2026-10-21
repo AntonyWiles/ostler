@@ -1,4 +1,4 @@
-import type { PlanningColumnSettings, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningColumnSettings, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { isStatusHidden } from '@shared/board-columns'
 import { TASK_STATUSES, TASK_STATUS_HINTS, taskStatusLabel } from '@shared/task-labels'
 

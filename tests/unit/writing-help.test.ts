@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 const chat = vi.fn()
@@ -19,7 +19,7 @@ const { PlanningService } = await import('../../electron/services/planning-servi
 const { PeopleService } = await import('../../electron/services/people-service')
 const { addSummaryComment, summaryComments } =
   await import('../../electron/ipc/writing-help-handlers')
-const { buildImproveWritingUserPrompt } = await import('../../src/shared/nexus-ai-prompts')
+const { buildImproveWritingUserPrompt } = await import('../../src/shared/ostler-ai-prompts')
 const {
   diffWords,
   findLinks,
@@ -32,7 +32,7 @@ const {
 
 const PROJECT = 'project-one'
 
-function configured(): NexusConfig {
+function configured(): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [
     {
@@ -73,7 +73,7 @@ let people: InstanceType<typeof PeopleService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-writing-help-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-writing-help-'))
   const dbPath = await createMigratedDatabase(tempDir)
   library = new LibraryService(dbPath, tempDir)
   planning = new PlanningService(dbPath, () => [PROJECT])
@@ -241,10 +241,10 @@ describe('Summarise comments', () => {
     ).rejects.toThrow(/at least 8/)
   })
 
-  it('saves an added summary as a comment by Nexus AI', () => {
+  it('saves an added summary as a comment by Ostler AI', () => {
     const task = taskWithComments(8)
     const comment = addSummaryComment(planning, task.id, '  Summary text  ')
-    expect(comment).toMatchObject({ authorKind: 'nexus-ai', body: 'Summary text' })
+    expect(comment).toMatchObject({ authorKind: 'ostler-ai', body: 'Summary text' })
     planning.deleteComment(comment.id, { kind: 'human' })
     expect(planning.listComments(task.id).some((c) => c.id === comment.id)).toBe(false)
   })

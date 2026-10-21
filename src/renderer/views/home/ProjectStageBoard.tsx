@@ -1,6 +1,6 @@
 import { useState, type DragEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { groupProjectsByArea, type ProjectArea } from '@shared/project-areas'
 import {
   normalizeProjectStage,
@@ -14,7 +14,7 @@ import { Button, Card, Dialog, Menu, ProgressBar, TextField, useAnnounce, useToa
 import { projectPath } from '../../navigation/paths'
 import { ProjectMark } from '../../components/ProjectMark'
 import { defaultStageName, projectStageName } from '../../components/project-stage-name'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import type { PortfolioProjectSummary, PortfolioSummary } from '../planning/portfolio-aggregation'
 import './ProjectStageBoard.css'
 import { StatusUpdateChip } from '../../components/status-updates/StatusUpdateChip'
@@ -29,11 +29,11 @@ export const DONE_VISIBLE = 5
  * card menu all come here.
  */
 export function useMoveProjectStage(names: ProjectStageNames) {
-  const { projects, refreshProjects } = useNexus()
+  const { projects, refreshProjects } = useOstler()
   const { toastUndo, toast } = useToast()
   const announce = useAnnounce()
   const save = async (projectId: string, stage: ProjectStage) => {
-    const result = await window.nexusAPI.updateProject(projectId, { stage })
+    const result = await window.ostlerAPI.updateProject(projectId, { stage })
     await refreshProjects()
     return result
   }

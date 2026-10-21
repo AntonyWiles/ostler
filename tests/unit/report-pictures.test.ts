@@ -24,10 +24,10 @@ let copy: string
 let projectDir: string
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-report-pictures-'))
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-report-pictures-'))
   copy = path.join(root, 'copy')
   projectDir = path.join(root, 'harness', 'project')
-  fs.mkdirSync(path.join(copy, '.nexus-pictures'), { recursive: true })
+  fs.mkdirSync(path.join(copy, '.ostler-pictures'), { recursive: true })
   fs.mkdirSync(projectDir, { recursive: true })
 })
 
@@ -53,18 +53,18 @@ describe('imageTypeOf', () => {
 
 describe('copyReportPictures', () => {
   it('copies images from inside the copy, named by number and real type', () => {
-    write('.nexus-pictures/Home screen.png', PNG)
+    write('.ostler-pictures/Home screen.png', PNG)
     // The name says PNG; the bytes say JPEG, and the bytes win.
     write('shots/after.png', JPEG)
     const { pictures, leftOut } = copyReportPictures(copy, projectDir, SESSION, [
-      { path: '.nexus-pictures/Home screen.png', caption: 'Home' },
+      { path: '.ostler-pictures/Home screen.png', caption: 'Home' },
       { path: 'shots\\after.png' }
     ])
     expect(leftOut).toEqual([])
     expect(pictures).toEqual([
       {
         name: '1-Home-screen.png',
-        path: '.nexus-pictures/Home screen.png',
+        path: '.ostler-pictures/Home screen.png',
         caption: 'Home',
         size: PNG.length
       },

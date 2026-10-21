@@ -1,4 +1,4 @@
-import type { HarnessProjectState, NexusConfig, WatchedProject } from '@shared/nexus-api'
+import type { HarnessProjectState, OstlerConfig, WatchedProject } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { projectFolder } from '@shared/project-folder'
 import { describeOpenAgentWork } from './project-folder-service'
@@ -32,7 +32,7 @@ export function assertAgentsCanTurnOff(
  * project's and returns what it showed.
  */
 export function showAgentColumnsWhereNeeded(
-  config: Pick<NexusConfig, 'harness' | 'projects'>,
+  config: Pick<OstlerConfig, 'harness' | 'projects'>,
   show: (projectId: string) => readonly string[],
   only?: string
 ): void {
@@ -49,7 +49,7 @@ export function showAgentColumnsWhereNeeded(
 }
 
 /** The ports main listens on for a config: each server only while its switch is on. */
-export function httpServerPorts(config: Pick<NexusConfig, 'harness' | 'automationApi'>): {
+export function httpServerPorts(config: Pick<OstlerConfig, 'harness' | 'automationApi'>): {
   harness: number | null
   automation: number | null
 } {
@@ -68,8 +68,8 @@ interface Listener {
 
 /** Starts, restarts or stops the two HTTP servers to match `config`. */
 export function syncHttpServers(
-  previous: Pick<NexusConfig, 'harness' | 'automationApi'> | null,
-  config: Pick<NexusConfig, 'harness' | 'automationApi'>,
+  previous: Pick<OstlerConfig, 'harness' | 'automationApi'> | null,
+  config: Pick<OstlerConfig, 'harness' | 'automationApi'>,
   servers: { harness: Listener; automation: Listener }
 ): void {
   const before = previous ? httpServerPorts(previous) : { harness: null, automation: null }

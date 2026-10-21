@@ -66,7 +66,7 @@ export interface PopOutWindowState {
   maximized: boolean
   /** Reopen at start, ticked in its title bar menu. */
   reopenAtStart: boolean
-  /** It was open when Nexus last quit. */
+  /** It was open when Ostler last quit. */
   openAtQuit: boolean
 }
 

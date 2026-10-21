@@ -71,7 +71,7 @@ export function followingRoundStart(rule: RecurrenceRule, start: string): string
 
 /**
  * The round to make now, if any: the latest start on the schedule from
- * `nextStart` that is on or before `today`. A Nexus closed through several
+ * `nextStart` that is on or before `today`. An Ostler closed through several
  * start dates makes only the latest one; null when none is due.
  */
 export function latestDueRoundStart(

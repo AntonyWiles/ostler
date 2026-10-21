@@ -1,4 +1,4 @@
-import type { LibraryAiAccess, LibraryItem, LibraryItemKind } from '@shared/nexus-api'
+import type { LibraryAiAccess, LibraryItem, LibraryItemKind } from '@shared/ostler-api'
 import type { BadgeTone } from '../../../ui'
 import { t } from '@shared/i18n'
 import { formatRelativeTime } from '@shared/format'
@@ -111,7 +111,7 @@ export const ACCESS_TONE: Record<LibraryAiAccess, BadgeTone> = {
   'human-only': 'warning'
 }
 
-/** Briefs, guides and notes are written in Nexus; everything else is captured. */
+/** Briefs, guides and notes are written in Ostler; everything else is captured. */
 export function isWrittenKind(kind: LibraryItemKind): kind is 'brief' | 'guide' | 'note' {
   return kind === 'brief' || kind === 'guide' || kind === 'note'
 }
@@ -121,7 +121,7 @@ export function isWrittenKind(kind: LibraryItemKind): kind is 'brief' | 'guide' 
  * revision busts the cache after a re-import or restore.
  */
 export function libraryFileUrl(item: LibraryItem, which: 'file' | 'thumb'): string {
-  return `nexus-library://${encodeURIComponent(item.projectId)}/${encodeURIComponent(item.id)}/${which}?r=${item.revision}`
+  return `ostler-library://${encodeURIComponent(item.projectId)}/${encodeURIComponent(item.id)}/${which}?r=${item.revision}`
 }
 
 /** "just now", "5 minutes ago", "yesterday", or the date beyond a week. */

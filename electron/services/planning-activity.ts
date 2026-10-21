@@ -15,13 +15,13 @@ import type {
   PlanningComment,
   PlanningWorkItem,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   ACTOR_KINDS,
   DEFAULT_ACTIVITY_LIMIT,
   MAX_ACTIVITY_LIMIT,
   MAX_COMMENT_LENGTH
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   summarizeActivity,
   type ActivityRecord,
@@ -107,7 +107,7 @@ interface Candidate {
 
 const COMMENT_AUTHOR_KINDS: readonly CommentAuthorKind[] = [
   'human',
-  'nexus-ai',
+  'ostler-ai',
   'automation',
   'rule'
 ]
@@ -920,7 +920,7 @@ export class PlanningActivity {
         return (personId && this.people.get(personId)?.name) || 'Someone'
       case 'agent':
         return agentName ?? t('errors:planningActivity.agent')
-      case 'nexus-ai':
+      case 'ostler-ai':
         return BRAND.aiName
       case 'automation':
         return t('errors:planningActivity.automationApi')

@@ -18,7 +18,7 @@ import {
   syncedService,
   type SecondPlaceCopy
 } from '../../electron/services/backup-second-place'
-import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from '../../src/shared/nexus-api'
+import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 /** A finished backup folder with a manifest, as listing and retention see it. */
@@ -28,7 +28,7 @@ function fakeBackup(root: string, id: string, reason: string, createdAt: number,
   fs.writeFileSync(
     path.join(folder, 'manifest.json'),
     JSON.stringify({
-      format: 'nexus-backup',
+      format: 'ostler-backup',
       formatVersion: 1,
       appVersion: 'test',
       schemaVersion: 1,
@@ -72,7 +72,7 @@ describe('backups in a second place', () => {
     fs.promises.cp(source, target, { recursive: true })
 
   beforeEach(async () => {
-    temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-second-place-'))
+    temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-second-place-'))
     dataDir = path.join(temp, 'data')
     secondPlace = path.join(temp, 'usb')
     fs.mkdirSync(dataDir)
@@ -92,14 +92,14 @@ describe('backups in a second place', () => {
   })
 
   it.each(['manual', 'scheduled', 'pre-restore'] as const)(
-    'copies a %s backup to <folder>\\Nexus backups\\<id> once it is written',
+    'copies a %s backup to <folder>\\Ostler backups\\<id> once it is written',
     async (reason) => {
       const entry = await service.createBackup(reason)
       await service.whenCopied()
 
-      const copied = path.join(secondPlace, 'Nexus backups', entry.id)
+      const copied = path.join(secondPlace, 'Ostler backups', entry.id)
       expect(fs.readdirSync(copied).sort()).toEqual(
-        ['config.json', COPY_MARKER_FILE, 'manifest.json', 'nexus.db'].sort()
+        ['config.json', COPY_MARKER_FILE, 'manifest.json', 'ostler.db'].sort()
       )
       expect(listSecondPlace(secondPlace).map((backup) => backup.id)).toEqual([entry.id])
       expect(settings.lastCopiedAt).toBe(1_000)
@@ -130,7 +130,7 @@ describe('backups in a second place', () => {
   it('leaves no half copy behind when copying fails part-way', async () => {
     copy = async (source, target) => {
       fs.mkdirSync(target, { recursive: true })
-      fs.writeFileSync(path.join(target, 'nexus.db'), 'half')
+      fs.writeFileSync(path.join(target, 'ostler.db'), 'half')
       throw new Error('disk full')
     }
     const entry = await service.createBackup('manual')
@@ -155,7 +155,7 @@ describe('backups in a second place', () => {
       expect(item).toMatchObject({
         key: 'backupcopy:1000',
         kind: 'backupCopy',
-        title: `Backups could not be copied to ${path.join(secondPlace, 'Nexus backups')}`,
+        title: `Backups could not be copied to ${path.join(secondPlace, 'Ostler backups')}`,
         projectId: null,
         taskId: null
       })
@@ -187,7 +187,7 @@ describe('backups in a second place', () => {
   it('keeps the same scheduled backups as the main folder, and only its own copies', async () => {
     settings = { ...settings, keep: 2 }
     const target = secondPlaceDirectory(secondPlace)
-    // Older copies Nexus made, and things it did not.
+    // Older copies Ostler made, and things it did not.
     fakeBackup(target, '20260101-000000-000-scheduled', 'scheduled', 1, true)
     fakeBackup(target, '20260102-000000-000-scheduled', 'scheduled', 2, true)
     fakeBackup(target, '20260103-000000-000-manual', 'manual', 3, true)
@@ -254,7 +254,7 @@ describe('backups in a second place', () => {
     expect(outcome?.restoredBackupId).toBe(entry.id)
   })
 
-  it('refuses to restore an id that is not a backup Nexus copied there', async () => {
+  it('refuses to restore an id that is not a backup Ostler copied there', async () => {
     fakeBackup(secondPlaceDirectory(secondPlace), 'theirs-manual', 'manual', 1)
     await expect(service.restoreFromSecondPlace('theirs-manual')).rejects.toThrow()
     await expect(service.restoreFromSecondPlace('..\\escape')).rejects.toThrow()
@@ -276,7 +276,7 @@ describe('choosing the second place', () => {
   let temp: string
 
   beforeEach(() => {
-    temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-second-place-check-'))
+    temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-second-place-check-'))
   })
 
   afterEach(() => {
@@ -314,20 +314,20 @@ describe('choosing the second place', () => {
     } finally {
       fs.chmodSync(folder, 0o777)
     }
-    // A folder Nexus can write to passes, and the test file is gone again.
+    // A folder Ostler can write to passes, and the test file is gone again.
     expect(secondPlaceProblem(folder, path.join(temp, 'data'))).toBeNull()
     expect(fs.readdirSync(folder)).toEqual([])
   })
 
   it.each([
     ['C:\\Users\\sam\\OneDrive\\Backups', 'OneDrive'],
-    ['C:\\Users\\sam\\OneDrive - Contoso\\Nexus', 'OneDrive'],
-    ['D:\\Sync\\Dropbox\\Nexus', 'Dropbox'],
-    ['C:\\Users\\sam\\Dropbox (Personal)\\Nexus', 'Dropbox'],
-    ['G:\\My Drive\\Nexus', 'Google Drive'],
-    ['C:\\Users\\sam\\Google Drive\\Nexus', 'Google Drive'],
-    ['E:\\Nexus backups', null],
-    ['\\\\server\\share\\Nexus', null]
+    ['C:\\Users\\sam\\OneDrive - Contoso\\Ostler', 'OneDrive'],
+    ['D:\\Sync\\Dropbox\\Ostler', 'Dropbox'],
+    ['C:\\Users\\sam\\Dropbox (Personal)\\Ostler', 'Dropbox'],
+    ['G:\\My Drive\\Ostler', 'Google Drive'],
+    ['C:\\Users\\sam\\Google Drive\\Ostler', 'Google Drive'],
+    ['E:\\Ostler backups', null],
+    ['\\\\server\\share\\Ostler', null]
   ])('spots %s as %s', (folder, service) => {
     expect(syncedService(folder, {})).toBe(service)
   })

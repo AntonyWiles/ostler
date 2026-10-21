@@ -12,7 +12,7 @@ import { APP_LANGUAGE } from './src/shared/app-language'
  */
 function brandHtml(): Plugin {
   return {
-    name: 'nexus-brand-html',
+    name: 'ostler-brand-html',
     transformIndexHtml: (html) =>
       html
         .replaceAll('%BRAND_FULL_NAME%', BRAND.fullName)
@@ -21,12 +21,12 @@ function brandHtml(): Plugin {
 }
 
 /**
- * `NEXUS_BUNDLE_REPORT=1 npm run build` (or `npm run build:analyze`) writes
+ * `OSTLER_BUNDLE_REPORT=1 npm run build` (or `npm run build:analyze`) writes
  * the renderer bundle's treemap to `out/bundle-report.html` (P9.1). Off in a
  * normal build.
  */
 function bundleReport(): PluginOption[] {
-  if (process.env['NEXUS_BUNDLE_REPORT'] !== '1') return []
+  if (process.env['OSTLER_BUNDLE_REPORT'] !== '1') return []
   return [
     visualizer({
       filename: resolve('out/bundle-report.html'),

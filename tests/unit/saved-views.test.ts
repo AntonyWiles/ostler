@@ -7,7 +7,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import {
   LATEST_SCHEMA_VERSION,
   MIGRATIONS,
-  migrateNexusDatabase
+  migrateOstlerDatabase
 } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -24,7 +24,7 @@ describe('SavedViewsService', () => {
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-views-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-views-'))
     databasePath = await createMigratedDatabase(tempDir)
     service = new PlanningService(databasePath, () => projectIds)
   })
@@ -165,8 +165,8 @@ describe('board presets to saved views (migrations 6 and 7)', () => {
   let dbPath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-views-migration-'))
-    dbPath = path.join(tempDir, 'nexus.db')
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-views-migration-'))
+    dbPath = path.join(tempDir, 'ostler.db')
   })
 
   afterEach(() => {
@@ -174,7 +174,7 @@ describe('board presets to saved views (migrations 6 and 7)', () => {
   })
 
   const migrate = (upTo?: number) =>
-    migrateNexusDatabase(
+    migrateOstlerDatabase(
       dbPath,
       { backupDir: path.join(tempDir, 'backups'), appVersion: '9.9.9' },
       upTo === undefined ? MIGRATIONS : MIGRATIONS.filter((migration) => migration.version <= upTo)

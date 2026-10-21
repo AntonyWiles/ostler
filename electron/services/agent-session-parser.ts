@@ -1,4 +1,4 @@
-import type { WatchedProject } from '@shared/nexus-api'
+import type { WatchedProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import {
   basenameAny,
@@ -199,7 +199,7 @@ export function parseAgentSession(
     const detail =
       projectMatch.status === 'ambiguous'
         ? `project identity is ambiguous (${projectMatch.candidates.map((candidate) => candidate.name).join(', ')})`
-        : `no registered Nexus project matches ${projectName}`
+        : `no registered Ostler project matches ${projectName}`
     throw new AgentSessionFormatError('PROJECT_MATCH_FAILED', detail)
   }
   const messages = records.flatMap((record) =>

@@ -93,7 +93,7 @@ export interface DismissableBackdropProps {
 /**
  * Escape-to-close, click-outside-to-close and focus restoration for an overlay.
  *
- * Nexus had fifteen modal backdrops and exactly one of them closed on Escape,
+ * Ostler had fifteen modal backdrops and exactly one of them closed on Escape,
  * so every overlay was a mouse round-trip to a Cancel button that was sometimes
  * scrolled out of view. This centralises the behaviour rather than repeating a
  * keydown effect in fifteen components.

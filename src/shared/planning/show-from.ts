@@ -1,4 +1,4 @@
-import type { PlanningWorkItem } from '../nexus-api'
+import type { PlanningWorkItem } from '../ostler-api'
 import { formatIsoDate } from '../dates'
 import { t } from '../i18n'
 

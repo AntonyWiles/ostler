@@ -11,7 +11,7 @@ import { csvRecord } from './task-csv'
  * amount a plain decimal with a dot in the project's currency, so a
  * spreadsheet can sum them; an entry's amount is for reading only (the
  * report's totals round once, at the end). Billed is the day its billing was
- * marked, empty when unbilled. UTF-8 with a BOM, CRLF, as every Nexus CSV.
+ * marked, empty when unbilled. UTF-8 with a BOM, CRLF, as every Ostler CSV.
  * The one writer, for the app's Export CSV and `GET /time-report?format=csv`.
  */
 

@@ -1,4 +1,4 @@
-.nexus-line-tasks {
+.ostler-line-tasks {
   display: flex;
   flex-direction: column;
   gap: var(--space-200);
@@ -7,7 +7,7 @@
   list-style: none;
 }
 
-.nexus-line-tasks__row {
+.ostler-line-tasks__row {
   display: flex;
   flex-direction: column;
   gap: var(--space-100);
@@ -16,20 +16,20 @@
   border-radius: var(--radius-md);
 }
 
-.nexus-line-tasks__title {
+.ostler-line-tasks__title {
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
 
-.nexus-line-tasks__fields {
+.ostler-line-tasks__fields {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-100);
 }
 
-.nexus-line-tasks__more,
-.nexus-line-tasks-empty {
+.ostler-line-tasks__more,
+.ostler-line-tasks-empty {
   color: var(--color-text-muted);
   font-size: var(--text-body-sm);
 }

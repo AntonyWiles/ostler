@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { InboxSnooze, PlanningReminder, PlanningWorkItem } from '@shared/nexus-api'
+import type { InboxSnooze, PlanningReminder, PlanningWorkItem } from '@shared/ostler-api'
 import { formatTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { Button, InlineAlert, Menu, useToast } from '../../ui'
@@ -28,7 +28,7 @@ export function ReminderNudgeBar({
   const [nudging, setNudging] = useState<PlanningReminder | null>(null)
 
   const load = async () => {
-    const result = await window.nexusAPI.getPlanningReminders(item.id)
+    const result = await window.ostlerAPI.getPlanningReminders(item.id)
     setNudging(result.ok ? (result.value.find(isNudging) ?? null) : null)
   }
 
@@ -40,7 +40,7 @@ export function ReminderNudgeBar({
   const time = formatTime(nudging.remindAt)
 
   const snooze = async (until: InboxSnooze) => {
-    const result = await window.nexusAPI.snoozeInboxReminder(`reminder:${nudging.id}`, until)
+    const result = await window.ostlerAPI.snoozeInboxReminder(`reminder:${nudging.id}`, until)
     if (!result.ok) {
       toast({ title: t('tasks:keepReminding.couldntSnooze'), body: result.error, tone: 'danger' })
       return
@@ -56,7 +56,7 @@ export function ReminderNudgeBar({
   }
 
   const stop = async () => {
-    const result = await window.nexusAPI.stopPlanningReminder(item.id, nudging.id)
+    const result = await window.ostlerAPI.stopPlanningReminder(item.id, nudging.id)
     if (!result.ok) {
       toast({ title: t('tasks:keepReminding.couldntStop'), body: result.error, tone: 'danger' })
       return

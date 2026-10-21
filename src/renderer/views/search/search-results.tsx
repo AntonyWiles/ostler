@@ -4,7 +4,7 @@ import type {
   SearchEntityType,
   SearchResult,
   SearchSnippetPart
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { contactsPath, itemPath, projectPath, taskPath } from '../../navigation/paths'
 import {
   BookUser,

@@ -225,11 +225,11 @@ export function updateFreshness(
 /** Two weeks: how far back Draft from activity reads when there is no update yet. */
 export const STATUS_DRAFT_WINDOW_MS = 14 * DAY_MS
 
-/** At most this many activity entries go to Nexus AI for a draft (the latest). */
+/** At most this many activity entries go to Ostler AI for a draft (the latest). */
 export const STATUS_DRAFT_MAX_ENTRIES = 150
 
 /**
- * Nexus AI's answer to Draft from activity: `{ health, note }` as JSON,
+ * Ostler AI's answer to Draft from activity: `{ health, note }` as JSON,
  * possibly fenced. A health it does not know reads as null (the person picks);
  * a note is cut to the limit. Null when there is no usable note.
  */

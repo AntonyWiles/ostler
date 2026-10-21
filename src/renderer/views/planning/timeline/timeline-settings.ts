@@ -29,7 +29,7 @@ export interface StoredTimelineSettings {
   projects: Record<string, TimelineViewSettings>
 }
 
-export const TIMELINE_SETTINGS_KEY = 'nexus.viewSettings.timeline'
+export const TIMELINE_SETTINGS_KEY = 'ostler.viewSettings.timeline'
 
 export function defaultTimelineSettings(): TimelineViewSettings {
   return {

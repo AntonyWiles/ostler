@@ -73,7 +73,7 @@ describe('the scale dataset plan (P9.1)', () => {
     }
   })
 
-  it('writes the outside calendar as .ics text Nexus reads, the stand-up repeating', () => {
+  it('writes the outside calendar as .ics text Ostler reads, the stand-up repeating', () => {
     const text = calendarText(plan.extras.calendarEvents, '2026-10-19')
     const read = readIcsCalendar(text, { timeZone: 'Europe/London' })
     expect(read.events).toHaveLength(SCALE.calendarEvents)

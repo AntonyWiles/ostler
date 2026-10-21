@@ -4,7 +4,7 @@ import type {
   PlanningWorkItem,
   Person,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { isIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import {

@@ -1,18 +1,18 @@
 import { renderHook, waitFor } from '@testing-library/react'
-import type { NexusAPI } from '@shared/nexus-api'
+import type { OstlerAPI } from '@shared/ostler-api'
 import { usePlanningWorkspace, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import { installNexusApi } from './nexus-api'
+import { installOstlerApi } from './ostler-api'
 import { fakeSavedViews } from './saved-views'
 
 export interface RenderPlanningWorkspaceOptions {
   projectId?: string
   /** API methods to replace, on top of the empty planning reads below. */
-  api?: Partial<NexusAPI>
+  api?: Partial<OstlerAPI>
   navigate?: (path: string) => void
 }
 
 /** Every read the workspace makes on load, answering with an empty project. */
-export function emptyPlanningReads(): Partial<NexusAPI> {
+export function emptyPlanningReads(): Partial<OstlerAPI> {
   return {
     getPlanningGoals: async () => ({ ok: true, value: [] }),
     getPlanningMilestones: async () => ({ ok: true, value: [] }),
@@ -41,7 +41,7 @@ export async function renderPlanningWorkspace(
   options: RenderPlanningWorkspaceOptions = {}
 ): Promise<PlanningWorkspace> {
   const { projectId = 'p1', api = {}, navigate = () => {} } = options
-  installNexusApi({ ...emptyPlanningReads(), ...api })
+  installOstlerApi({ ...emptyPlanningReads(), ...api })
   const { result } = renderHook(() => usePlanningWorkspace(projectId, navigate))
   await waitFor(() => {
     if (result.current.loading) throw new Error('planning workspace is still loading')

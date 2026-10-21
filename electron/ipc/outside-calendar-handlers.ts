@@ -1,14 +1,14 @@
 import { dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   AddCalendarFileInput,
   AddCalendarLinkInput,
   CalendarEventsQuery,
   ChosenCalendarFile,
   UpdateCalendarInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { IcsReadError, MAX_CALENDAR_BYTES } from '@shared/import/ics-read'
 import type { OutsideCalendarService } from '../services/outside-calendar-service'
 import { handleIpc } from './handle-ipc'

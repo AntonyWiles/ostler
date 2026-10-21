@@ -2,10 +2,10 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { CommandPalette } from '@renderer/components/CommandPalette'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const projects = ['alpha', 'beta'].map(
   (id) =>
@@ -24,8 +24,8 @@ const projects = ['alpha', 'beta'].map(
     }) as unknown as RendererProject
 )
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects })
 }))
 
 // Every project's views: the bulk of what the palette lists.
@@ -40,7 +40,7 @@ describe('the command palette while closed', () => {
   Element.prototype.scrollIntoView = vi.fn()
 
   it('builds its list only once it opens, not on every project and view switch', () => {
-    installNexusApi({
+    installOstlerApi({
       search: async () => ({ ok: true, value: [] }),
       listSavedViews: async () => ({ ok: true, value: [] })
     })

@@ -11,7 +11,7 @@ import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const before: TaskFilter = {
   match: 'all',
@@ -94,8 +94,8 @@ async function describeIt(words: string) {
 }
 
 describe('Describe it', () => {
-  it('is hidden while Nexus AI is not set up', () => {
-    installNexusApi()
+  it('is hidden while Ostler AI is not set up', () => {
+    installOstlerApi()
     renderBar(false)
     expect(screen.queryByRole('button', { name: 'Describe it' })).toBeNull()
   })
@@ -112,7 +112,7 @@ describe('Describe it', () => {
       },
       notes: [{ kind: 'unknownName', field: 'labels', name: 'urgent' }]
     }
-    const api = installNexusApi({
+    const api = installOstlerApi({
       filterFromWords: vi.fn(async () => ({ ok: true as const, value: result }))
     })
     renderBar(true)
@@ -136,7 +136,7 @@ describe('Describe it', () => {
   })
 
   it('changes nothing and says so when no filter comes back', async () => {
-    installNexusApi({
+    installOstlerApi({
       filterFromWords: vi.fn(async () => ({
         ok: true as const,
         value: { model: 'test-model', filter: EMPTY_TASK_FILTER, notes: [] }

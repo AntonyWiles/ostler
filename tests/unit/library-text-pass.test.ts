@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { LibraryTextProgress } from '../../src/shared/nexus-api'
+import type { LibraryTextProgress } from '../../src/shared/ostler-api'
 import {
   LibraryTextPass,
   type LibraryTextPassLibrary

@@ -1,8 +1,8 @@
 /**
- * Planning proposals that Nexus's project chat may suggest.
+ * Planning proposals that Ostler's project chat may suggest.
  *
  * The chat model never creates anything. It can only write a fenced
- * `nexus-proposal` block into its reply; the renderer turns each valid block
+ * `ostler-proposal` block into its reply; the renderer turns each valid block
  * into a card, and a record exists only after the human presses Add. That keeps
  * the chat reporting-only (see AGENTS.md) while still letting it offer to
  * capture goals, milestones and tasks.
@@ -21,15 +21,15 @@ import type {
   CreatePlanningMilestoneInput,
   CreatePlanningWorkItemInput,
   PlanningPriority
-} from './nexus-api/planning-types'
+} from './ostler-api/planning-types'
 
-export const PROPOSAL_FENCE_TAG = 'nexus-proposal'
+export const PROPOSAL_FENCE_TAG = 'ostler-proposal'
 /**
- * The notes chat asks Nexus for project files in a block with this tag
+ * The notes chat asks Ostler for project files in a block with this tag
  * (`project-files.ts`). Main reads them and continues the reply; the block is
  * hidden like a proposal, and never becomes anything else.
  */
-export const READ_FENCE_TAG = 'nexus-read'
+export const READ_FENCE_TAG = 'ostler-read'
 export const MAX_PROPOSALS_PER_MESSAGE = 5
 
 const PRIORITIES: readonly PlanningPriority[] = ['low', 'medium', 'high', 'critical']
@@ -58,7 +58,7 @@ const HIDDEN_TAGS = `(?:${PROPOSAL_FENCE_TAG}|${READ_FENCE_TAG})`
 const HIDDEN_BLOCK = new RegExp('```' + HIDDEN_TAGS + '[^\\S\\n]*\\n[\\s\\S]*?```', 'g')
 // A block still being streamed: opened, never closed.
 const UNTERMINATED_BLOCK = new RegExp('```' + HIDDEN_TAGS + '[\\s\\S]*$')
-// "```nexus-prop" at the very end of a stream, before the tag is fully written.
+// "```ostler-prop" at the very end of a stream, before the tag is fully written.
 const PARTIAL_OPENER = new RegExp(
   '```(?:' +
     [

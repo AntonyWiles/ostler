@@ -8,21 +8,21 @@ import type {
   TimeBlock,
   TimeBlocksQuery,
   UpdateTimeBlockInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { CalendarView } from '@renderer/views/planning/calendar/CalendarView'
 import { BlockTimeDialog } from '@renderer/components/time-blocks/BlockTimeDialog'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { CalendarsProvider } from '@renderer/context/CalendarsContext'
-import { NexusProvider } from '@renderer/context/NexusContext'
+import { OstlerProvider } from '@renderer/context/OstlerContext'
 import { TimerProvider } from '@renderer/time/TimerProvider'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { layoutHourItems, minutesOnDay } from '@renderer/ui/hour-layout'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { fakeSavedViews } from '../../fixtures/saved-views'
 
 // jsdom has no PointerEvent; a MouseEvent carries the clientY a resize reads.
@@ -91,7 +91,7 @@ function setup(blocks: TimeBlock[] = []) {
       stopped: null
     } as never
   }))
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     ...saved.api,
     getPlanningWorkItems: async () => ({
@@ -111,7 +111,7 @@ function setup(blocks: TimeBlock[] = []) {
   })
   render(
     <MemoryRouter initialEntries={['/projects/p1/calendar']}>
-      <NexusProvider>
+      <OstlerProvider>
         <ToastProvider>
           <ConfirmProvider>
             <TimerProvider>
@@ -127,7 +127,7 @@ function setup(blocks: TimeBlock[] = []) {
             </TimerProvider>
           </ConfirmProvider>
         </ToastProvider>
-      </NexusProvider>
+      </OstlerProvider>
     </MemoryRouter>
   )
   return {
@@ -204,7 +204,7 @@ describe('time blocks in the Calendar (N3.4a)', () => {
     })
     const item = button.closest<HTMLElement>('[data-block-id]')!
     expect(item.closest('[data-hours-date]')).toHaveAttribute('data-hours-date', '2026-10-08')
-    const data = transfer({ 'application/x-nexus-time-block': 'b1' })
+    const data = transfer({ 'application/x-ostler-time-block': 'b1' })
     fireEvent.dragStart(item, { dataTransfer: data })
     fireEvent.dragOver(hourCell('2026-10-09', 13), { dataTransfer: data })
     expect(screen.getByText('Move to 13:00')).toBeInTheDocument()
@@ -282,7 +282,7 @@ describe('Block time… (N3.4a)', () => {
   afterEach(() => __resetDismissableStackForTests())
 
   it('blocks time by keyboard: a date, a start and the estimate as the length', async () => {
-    installNexusApi({ getDaysOff: async () => ({ ok: true, value: [] }) })
+    installOstlerApi({ getDaysOff: async () => ({ ok: true, value: [] }) })
     const onCreate = vi.fn(async () => true)
     const onClose = vi.fn()
     render(
@@ -309,7 +309,7 @@ describe('Block time… (N3.4a)', () => {
   })
 
   it('refuses a start off the quarter hour', () => {
-    installNexusApi({ getDaysOff: async () => ({ ok: true, value: [] }) })
+    installOstlerApi({ getDaysOff: async () => ({ ok: true, value: [] }) })
     render(
       <BlockTimeDialog
         item={makeWorkItem('a', { title: 'Write the proposal' })}

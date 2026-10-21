@@ -8,7 +8,7 @@ import {
 } from '../navigation/registry'
 import { settingsPath } from '../navigation/paths'
 import { useFeatures, viewContext } from '../navigation/features'
-import type { RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { Icon, InlineAlert, Spinner } from '../ui'
 import { CircleCheck } from '../ui/icons'
 import { SettingsProvider, type SettingsApi } from './settings/settings-form'
@@ -66,7 +66,7 @@ export function SettingsView() {
   const saveQueue = useRef(Promise.resolve())
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getConfig()
+    const result = await window.ostlerAPI.getConfig()
     if (result.ok) setConfig(result.value)
     else setError(result.error)
   }, [])
@@ -75,7 +75,7 @@ export function SettingsView() {
     void load()
     // Another window or main itself may change a setting (the agents switch
     // from the automation API, a project's order): stay current.
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'config') void load()
     })
   }, [load])
@@ -98,7 +98,7 @@ export function SettingsView() {
     (updates: RendererConfigUpdate) => {
       // One at a time, in order, so a fast series of changes lands as made.
       const save = async () => {
-        const result = await window.nexusAPI.updateConfig(updates)
+        const result = await window.ostlerAPI.updateConfig(updates)
         if (result.ok) {
           setConfig(result.value)
           markSaved()
@@ -120,7 +120,7 @@ export function SettingsView() {
 
   if (!config) {
     return (
-      <div className="nexus-settings-loading">
+      <div className="ostler-settings-loading">
         <Spinner label={t('settings:settingsView.loadingSettings')} />
       </div>
     )
@@ -130,15 +130,15 @@ export function SettingsView() {
   const activeEntry = sections.find((entry) => entry.id === active)
 
   return (
-    <div className="nexus-settings">
-      <nav className="nexus-settings-nav" aria-label={t('settings:settingsView.settingsSections')}>
-        <h1 className="nexus-settings-nav-title">{t('settings:settingsView.settings')}</h1>
+    <div className="ostler-settings">
+      <nav className="ostler-settings-nav" aria-label={t('settings:settingsView.settingsSections')}>
+        <h1 className="ostler-settings-nav-title">{t('settings:settingsView.settings')}</h1>
         <ul>
           {sections.map((entry) => (
             <li key={entry.id}>
               <a
                 href={`#${settingsPath(entry.id)}`}
-                className="nexus-settings-nav-link"
+                className="ostler-settings-nav-link"
                 aria-current={entry.id === active ? 'page' : undefined}
                 onClick={(event) => {
                   event.preventDefault()
@@ -154,12 +154,12 @@ export function SettingsView() {
 
       {/* A region, not a second <main>: the shell's content area is the one
           main landmark (P9.2). */}
-      <section className="nexus-settings-main" aria-labelledby="nexus-settings-heading">
-        <header className="nexus-settings-header">
-          <h2 id="nexus-settings-heading" className="nexus-settings-heading">
+      <section className="ostler-settings-main" aria-labelledby="ostler-settings-heading">
+        <header className="ostler-settings-header">
+          <h2 id="ostler-settings-heading" className="ostler-settings-heading">
             {activeEntry?.label}
           </h2>
-          <span className="nexus-settings-saved" role="status">
+          <span className="ostler-settings-saved" role="status">
             {saved && (
               <>
                 <Icon icon={CircleCheck} /> {t('settings:settingsView.saved')}
@@ -177,7 +177,7 @@ export function SettingsView() {
           </InlineAlert>
         )}
         <SettingsProvider value={api}>
-          <div className="nexus-settings-body">{SECTION_CONTENT[active]()}</div>
+          <div className="ostler-settings-body">{SECTION_CONTENT[active]()}</div>
         </SettingsProvider>
       </section>
     </div>

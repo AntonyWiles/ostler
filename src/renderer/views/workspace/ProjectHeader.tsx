@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { GitProjectState, RendererProject } from '@shared/nexus-api'
+import type { GitProjectState, RendererProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import type { MenuEntry } from '../../ui'
 import { Button, Chip, Menu, Tooltip } from '../../ui'
 import { Folder, GitBranch, Icon, Plus } from '../../ui/icons'
 import { renameProject } from '../../components/ProjectActions'
 import { projectNameHint } from '../../components/project-name-hint'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { shortcut } from '../../navigation/shortcuts'
 import { t } from '@shared/i18n'
 import { ProjectMark } from '../../components/ProjectMark'
@@ -28,18 +28,18 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
   const gitState = useGitState(project.id, folder !== null)
 
   return (
-    <header className="nexus-workspace-header" data-tour="project-header">
+    <header className="ostler-workspace-header" data-tour="project-header">
       <ProjectMark
         project={{ color: project.color || 'var(--color-accent)', icon: project.icon }}
-        className="nexus-workspace-dot"
+        className="ostler-workspace-dot"
       />
       <InlineName project={project} onRenamed={onRenamed} />
       {folder !== null && (
         <Tooltip content={folder}>
-          <span className="nexus-workspace-folder" tabIndex={0}>
+          <span className="ostler-workspace-folder" tabIndex={0}>
             <Chip>
               <Icon icon={Folder} />
-              <span className="nexus-workspace-folder-path">{folderName(folder)}</span>
+              <span className="ostler-workspace-folder-path">{folderName(folder)}</span>
               {gitState?.isGitRepo && (
                 <>
                   <Icon icon={GitBranch} label={t('navigation:projectHeader.branch')} />
@@ -50,7 +50,7 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
           </span>
         </Tooltip>
       )}
-      <span className="nexus-workspace-header-spacer" />
+      <span className="ostler-workspace-header-spacer" />
       <Tooltip
         content={t('navigation:projectHeader.quickAddPress')}
         shortcut={shortcut('new-task').keys}
@@ -79,7 +79,7 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(project.name)
   const [error, setError] = useState<string | null>(null)
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const warning = editing ? projectNameHint(draft, projects, { exceptId: project.id }) : undefined
   const inputRef = useRef<HTMLInputElement | null>(null)
 
@@ -104,10 +104,10 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
 
   if (editing) {
     return (
-      <span className="nexus-workspace-name-edit">
+      <span className="ostler-workspace-name-edit">
         <input
           ref={inputRef}
-          className="nexus-workspace-name-input"
+          className="ostler-workspace-name-input"
           aria-label={t('navigation:projectHeader.projectName')}
           aria-invalid={error ? true : undefined}
           aria-describedby={!error && warning ? `${project.id}-name-warning` : undefined}
@@ -132,12 +132,12 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
           }}
         />
         {error ? (
-          <span className="nexus-workspace-name-error" role="alert">
+          <span className="ostler-workspace-name-error" role="alert">
             {error}
           </span>
         ) : (
           warning && (
-            <span id={`${project.id}-name-warning`} className="nexus-workspace-name-warning">
+            <span id={`${project.id}-name-warning`} className="ostler-workspace-name-warning">
               {warning}
             </span>
           )
@@ -147,11 +147,11 @@ function InlineName({ project, onRenamed }: { project: RendererProject; onRename
   }
 
   return (
-    <h1 className="nexus-workspace-name">
+    <h1 className="ostler-workspace-name">
       <Tooltip content={t('navigation:projectHeader.rename')}>
         <button
           type="button"
-          className="nexus-workspace-name-button"
+          className="ostler-workspace-name-button"
           onClick={() => setEditing(true)}
         >
           {project.name}
@@ -169,11 +169,11 @@ function useGitState(projectId: string, hasFolder: boolean): GitProjectState | n
     if (!hasFolder) return
     let active = true
     const load = async () => {
-      const result = await window.nexusAPI.getGitState(projectId)
+      const result = await window.ostlerAPI.getGitState(projectId)
       if (active && result.ok) setState(result.value)
     }
     void load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.projectId === projectId && update.field === 'git') void load()
     })
     return () => {

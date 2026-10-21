@@ -25,7 +25,7 @@ describe('DaysOffService (N3.2)', () => {
   let samId: string
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-days-off-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-days-off-'))
     const databasePath = await createMigratedDatabase(root)
     people = new PeopleService(databasePath)
     samId = people.create({ name: 'Sam' }).id

@@ -7,8 +7,8 @@ import type {
   WeeklyReviewMilestone,
   WeeklyReviewStepId,
   WeeklyReviewTask
-} from '@shared/nexus-api'
-import { WEEKLY_REVIEW_STEPS } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { WEEKLY_REVIEW_STEPS } from '@shared/ostler-api'
 import { formatIsoDate, formatIsoDateShort } from '@shared/dates'
 import { daysWaited } from '@shared/planning/weekly-review'
 import { t } from '@shared/i18n'
@@ -20,7 +20,7 @@ import { relativeTimeText } from '../../ui/date-text'
 import { ArrowLeft, ArrowRight, CalendarClock, Check, SkipForward } from '../../ui/icons'
 import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
 import { ProjectMark } from '../../components/ProjectMark'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import {
   allDismissed,
   clearProgress,
@@ -68,7 +68,7 @@ export function WeeklyReviewView() {
   const navigate = useNavigate()
   const today = useToday()
   const { toast, toastUndo } = useToast()
-  const feed = useHomeFeed(() => window.nexusAPI.getWeeklyReview(today), [today])
+  const feed = useHomeFeed(() => window.ostlerAPI.getWeeklyReview(today), [today])
   const [progress, setProgressState] = useState<ReviewProgress>(() => readProgress())
   const [rescheduling, setRescheduling] = useState(false)
   const [finishing, setFinishing] = useState(false)
@@ -126,16 +126,16 @@ export function WeeklyReviewView() {
 
   const someday = (task: HomeTask, value: boolean) =>
     act(
-      () => window.nexusAPI.updatePlanningWorkItem(task.id, { someday: value }),
+      () => window.ostlerAPI.updatePlanningWorkItem(task.id, { someday: value }),
       t(value ? 'tasks:someday.moved' : 'tasks:someday.broughtBack', { title: task.title }),
-      () => window.nexusAPI.updatePlanningWorkItem(task.id, { someday: !value })
+      () => window.ostlerAPI.updatePlanningWorkItem(task.id, { someday: !value })
     )
 
   const wontDo = (task: HomeTask) =>
     act(
-      () => window.nexusAPI.closePlanningWorkItemAsWontDo(task.id, {}),
+      () => window.ostlerAPI.closePlanningWorkItemAsWontDo(task.id, {}),
       t('tasks:wontDo.closed', { title: task.title }),
-      () => window.nexusAPI.unarchivePlanningWorkItem(task.id)
+      () => window.ostlerAPI.unarchivePlanningWorkItem(task.id)
     )
 
   /** Still on and Keep: leaves it off this review only. */
@@ -160,7 +160,7 @@ export function WeeklyReviewView() {
   const finish = async () => {
     if (!review) return
     setFinishing(true)
-    const result = await window.nexusAPI.finishWeeklyReview(reviewCounts(progress, review))
+    const result = await window.ostlerAPI.finishWeeklyReview(reviewCounts(progress, review))
     setFinishing(false)
     if (!result.ok) {
       toast({ title: t('views:weeklyReview.couldntFinish'), body: result.error, tone: 'danger' })
@@ -179,7 +179,7 @@ export function WeeklyReviewView() {
   const count = review ? stepCount(review, step, dismissed) : null
 
   return (
-    <div className="nexus-weekly-review">
+    <div className="ostler-weekly-review">
       <PageHeader
         title={t('navigation:globalViews.weeklyReview.label')}
         subtitle={t('views:weeklyReview.stepOf', {
@@ -187,7 +187,7 @@ export function WeeklyReviewView() {
           total: WEEKLY_REVIEW_STEPS.length
         })}
       />
-      <ol className="nexus-weekly-review-steps" aria-label={t('views:weeklyReview.steps')}>
+      <ol className="ostler-weekly-review-steps" aria-label={t('views:weeklyReview.steps')}>
         {WEEKLY_REVIEW_STEPS.map((id, index) => (
           <li
             key={id}
@@ -199,13 +199,13 @@ export function WeeklyReviewView() {
         ))}
       </ol>
 
-      <section className="nexus-weekly-review-step" aria-labelledby="weekly-review-step-title">
+      <section className="ostler-weekly-review-step" aria-labelledby="weekly-review-step-title">
         <h2 id="weekly-review-step-title">
           {count === null
             ? t(STEP_TITLE[step])
             : t('views:weeklyReview.titleWithCount', { title: t(STEP_TITLE[step]), count })}
         </h2>
-        <p className="nexus-weekly-review-describe">{t(STEP_DESCRIPTION[step])}</p>
+        <p className="ostler-weekly-review-describe">{t(STEP_DESCRIPTION[step])}</p>
         {feed.error && <InlineAlert tone="danger">{feed.error}</InlineAlert>}
         {!review ? (
           <Skeleton lines={4} />
@@ -228,7 +228,7 @@ export function WeeklyReviewView() {
         )}
       </section>
 
-      <footer className="nexus-weekly-review-footer">
+      <footer className="ostler-weekly-review-footer">
         <Button
           icon={ArrowLeft}
           disabled={progress.step === 0}
@@ -236,7 +236,7 @@ export function WeeklyReviewView() {
         >
           {t('views:weeklyReview.back')}
         </Button>
-        <div className="nexus-weekly-review-forward">
+        <div className="ostler-weekly-review-forward">
           {!last && (
             <Button icon={SkipForward} onClick={() => go(progress.step + 1, true)}>
               {t('views:weeklyReview.skip')}
@@ -294,7 +294,9 @@ function StepBody({
 }) {
   const now = Date.now()
   const tasks = (list: WeeklyReviewTask[]) => list.filter((task) => !dismissed.has(task.id))
-  const nothing = <p className="nexus-weekly-review-empty">{t('views:weeklyReview.nothingHere')}</p>
+  const nothing = (
+    <p className="ostler-weekly-review-empty">{t('views:weeklyReview.nothingHere')}</p>
+  )
   const openButton = (task: HomeTask) => (
     <Button size="sm" onClick={() => actions.open(task)}>
       {t('views:weeklyReview.open')}
@@ -314,7 +316,7 @@ function StepBody({
   switch (step) {
     case 'inbox':
       return (
-        <div className="nexus-weekly-review-inbox">
+        <div className="ostler-weekly-review-inbox">
           <p>
             {review.inboxCount === 0
               ? t('views:weeklyReview.nothingHere')
@@ -328,7 +330,7 @@ function StepBody({
       if (list.length === 0) return nothing
       return (
         <>
-          <div className="nexus-weekly-review-step-actions">
+          <div className="ostler-weekly-review-step-actions">
             <Button size="sm" icon={CalendarClock} onClick={actions.reschedule}>
               {t('views:reschedule.open')}
             </Button>
@@ -421,11 +423,11 @@ function StepBody({
     case 'upcoming':
       if (review.upcoming.length === 0) return nothing
       return (
-        <div className="nexus-weekly-review-days">
+        <div className="ostler-weekly-review-days">
           {review.upcoming.map((day) => (
             <section key={day.date} aria-label={dayName(day.date, today)}>
               <h3>{dayName(day.date, today)}</h3>
-              <ul className="nexus-weekly-review-list">
+              <ul className="ostler-weekly-review-list">
                 {day.milestones.map((milestone) => (
                   <MilestoneRow
                     key={milestone.milestoneId}
@@ -444,7 +446,7 @@ function StepBody({
     case 'milestones':
       if (review.milestones.length === 0) return nothing
       return (
-        <ul className="nexus-weekly-review-list">
+        <ul className="ostler-weekly-review-list">
           {review.milestones.map((milestone) => (
             <MilestoneRow
               key={milestone.milestoneId}
@@ -464,9 +466,9 @@ function dayName(date: string, today: string): string {
 
 /** The project's colour and icon (N5.1), as the Inbox shows it. */
 function Mark({ projectId, color }: { projectId: string; color: string }) {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const project = projects.find((entry) => entry.id === projectId) ?? { color }
-  return <ProjectMark project={project} className="nexus-weekly-review-mark" />
+  return <ProjectMark project={project} className="ostler-weekly-review-mark" />
 }
 
 function TaskList({
@@ -479,7 +481,7 @@ function TaskList({
   actions: (task: WeeklyReviewTask) => ReactNode
 }) {
   return (
-    <ul className="nexus-weekly-review-list">
+    <ul className="ostler-weekly-review-list">
       {tasks.map((task) => (
         <Row key={task.id} task={task} meta={meta(task)} actions={actions(task)} />
       ))}
@@ -489,16 +491,16 @@ function TaskList({
 
 function Row({ task, meta, actions }: { task: HomeTask; meta: string | null; actions: ReactNode }) {
   return (
-    <li className="nexus-weekly-review-row">
+    <li className="ostler-weekly-review-row">
       <Mark projectId={task.projectId} color={task.projectColor} />
-      <span className="nexus-weekly-review-text">
-        <span className="nexus-weekly-review-title">{task.title}</span>
-        <span className="nexus-weekly-review-meta">
+      <span className="ostler-weekly-review-text">
+        <span className="ostler-weekly-review-title">{task.title}</span>
+        <span className="ostler-weekly-review-meta">
           {meta ? `${task.projectName} · ${meta}` : task.projectName}
         </span>
       </span>
       <span
-        className="nexus-weekly-review-actions"
+        className="ostler-weekly-review-actions"
         role="group"
         aria-label={t('views:weeklyReview.actionsFor', { title: task.title })}
       >
@@ -517,15 +519,15 @@ function MilestoneRow({
 }) {
   const meta = [milestone.projectName, milestone.reason].filter(Boolean).join(' · ')
   return (
-    <li className="nexus-weekly-review-row">
+    <li className="ostler-weekly-review-row">
       <Mark projectId={milestone.projectId} color={milestone.projectColor} />
-      <span className="nexus-weekly-review-text">
-        <span className="nexus-weekly-review-title">
+      <span className="ostler-weekly-review-text">
+        <span className="ostler-weekly-review-title">
           {t('views:weeklyReview.milestone', { name: milestone.name })}
         </span>
-        <span className="nexus-weekly-review-meta">{meta}</span>
+        <span className="ostler-weekly-review-meta">{meta}</span>
       </span>
-      <span className="nexus-weekly-review-actions">
+      <span className="ostler-weekly-review-actions">
         <Button
           size="sm"
           aria-label={t('views:weeklyReview.openMilestone', { name: milestone.name })}

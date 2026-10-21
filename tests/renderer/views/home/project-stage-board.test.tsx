@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlanningMilestone, RendererProject } from '@shared/nexus-api'
+import type { PlanningMilestone, RendererProject } from '@shared/ostler-api'
 import type { ProjectStage, ProjectStageNames } from '@shared/project-stages'
 import { ToastProvider } from '@renderer/ui'
 import {
@@ -12,13 +12,13 @@ import {
   ProjectsLayoutSwitch,
   useProjectsLayout
 } from '@renderer/views/home/HomeProjects'
-import { RENDERER_DEFAULT_CONFIG, installNexusApi } from '../../fixtures/nexus-api'
+import { RENDERER_DEFAULT_CONFIG, installOstlerApi } from '../../fixtures/ostler-api'
 
 let current: RendererProject[] = []
 let rerender: (() => void) | null = null
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({
     projects: current,
     refreshProjects: async () => rerender?.()
   })
@@ -51,7 +51,7 @@ function project(
 let stageNames: ProjectStageNames
 
 function install() {
-  installNexusApi({
+  installOstlerApi({
     getPlanningWorkItems: async (projectId: string) => ({
       ok: true as const,
       value: (projectId === 'a'
@@ -182,7 +182,7 @@ describe("Home's board of projects (N5.3)", () => {
     await waitFor(() =>
       expect(within(column('Done')).getByRole('article', { name: 'Garden' })).toBeInTheDocument()
     )
-    expect(window.nexusAPI.updateProject).toHaveBeenCalledWith('a', { stage: 'done' })
+    expect(window.ostlerAPI.updateProject).toHaveBeenCalledWith('a', { stage: 'done' })
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() =>
       expect(within(column('Active')).getByRole('article', { name: 'Garden' })).toBeInTheDocument()
@@ -226,7 +226,7 @@ describe("Home's board of projects (N5.3)", () => {
     fireEvent.change(field, { target: { value: 'Summer break' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('region', { name: 'Summer break column' })).toBeInTheDocument()
-    expect(window.nexusAPI.updateConfig).toHaveBeenCalledWith({
+    expect(window.ostlerAPI.updateConfig).toHaveBeenCalledWith({
       ui: {
         projectStageNames: { planning: '', active: '', 'on-hold': 'Summer break', done: '' }
       }

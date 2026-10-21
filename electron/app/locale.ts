@@ -2,14 +2,14 @@ import { app, BrowserWindow } from 'electron'
 import * as fs from 'fs'
 import { join } from 'path'
 import { applyLocale, bundledLanguages, PSEUDO_LANGUAGE, resolveLocale } from '@shared/i18n'
-import { IPC_CHANNELS, LANGUAGE_SYSTEM, type LocaleInfo } from '@shared/nexus-api'
+import { IPC_CHANNELS, LANGUAGE_SYSTEM, type LocaleInfo } from '@shared/ostler-api'
 
 /**
  * Main's side of the interface language (P11.1): resolves `ui.language`
  * against Windows' preferred languages, applies it to main's own strings
  * (menus, the tray, notifications and dialogs), and tells every window when it
  * changes, so the renderer re-renders without a restart. The pseudo-locale is
- * offered only when Nexus is not packaged: development runs and the tests.
+ * offered only when Ostler is not packaged: development runs and the tests.
  */
 
 let current: LocaleInfo | null = null

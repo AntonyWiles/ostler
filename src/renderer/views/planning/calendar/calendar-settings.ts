@@ -23,7 +23,7 @@ export interface StoredCalendarSettings {
 /** Every mode a saved view may hold; anything else falls back to Month. */
 export const CALENDAR_MODES: readonly CalendarMode[] = ['month', 'week', 'year', 'agenda']
 
-export const CALENDAR_SETTINGS_KEY = 'nexus.viewSettings.calendar'
+export const CALENDAR_SETTINGS_KEY = 'ostler.viewSettings.calendar'
 
 export function defaultCalendarSettings(): CalendarViewSettings {
   return { mode: 'month', unscheduledOpen: false, showCalendars: true }

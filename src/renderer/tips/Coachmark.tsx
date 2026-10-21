@@ -86,7 +86,7 @@ function isCovered(element: Element): boolean {
   const box = element.getBoundingClientRect()
   if (box.width === 0 || box.height === 0 || !document.elementsFromPoint) return false
   const hits = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-  const top = hits.find((hit) => !hit.closest('.nexus-coachmark'))
+  const top = hits.find((hit) => !hit.closest('.ostler-coachmark'))
   return !!top && top !== element && !element.contains(top) && !top.contains(element)
 }
 
@@ -238,7 +238,9 @@ export function Coachmark({
 
   return (
     <Portal>
-      {!targetMarked && !targetCovered && <div className="nexus-coachmark-ring" style={ring} aria-hidden="true" />}
+      {!targetMarked && !targetCovered && (
+        <div className="ostler-coachmark-ring" style={ring} aria-hidden="true" />
+      )}
       {marks.length > 0 && position && (
         <TipHighlights
           tip={{ top: position.top, left: position.left, width: size.width, height: size.height }}
@@ -251,39 +253,39 @@ export function Coachmark({
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         tabIndex={-1}
-        className={cx('nexus-coachmark', position && `nexus-coachmark--${position.side}`)}
+        className={cx('ostler-coachmark', position && `ostler-coachmark--${position.side}`)}
         style={style}
         onKeyDown={onKeyDown}
         data-testid="coachmark"
       >
-        <span className="nexus-coachmark__arrow" aria-hidden="true" />
-        <div className="nexus-coachmark__head">
-          <span className="nexus-coachmark__eyebrow">
-            <Icon icon={Lightbulb} className="nexus-coachmark__eyebrow-icon" />
+        <span className="ostler-coachmark__arrow" aria-hidden="true" />
+        <div className="ostler-coachmark__head">
+          <span className="ostler-coachmark__eyebrow">
+            <Icon icon={Lightbulb} className="ostler-coachmark__eyebrow-icon" />
             {eyebrow}
             {stepper && (
-              <span className="nexus-coachmark__count">
+              <span className="ostler-coachmark__count">
                 {t('onboarding:tips.stepOf', { step: stepper.index + 1, count: stepper.count })}
               </span>
             )}
           </span>
           <IconButton icon={X} size="sm" label={closeLabel} onClick={onClose} />
         </div>
-        <h2 id={titleId} className="nexus-coachmark__title">
+        <h2 id={titleId} className="ostler-coachmark__title">
           {title}
         </h2>
-        <p id={bodyId} className="nexus-coachmark__body">
+        <p id={bodyId} className="ostler-coachmark__body">
           {body}
         </p>
         {stepper ? (
           <div
             className={cx(
-              'nexus-coachmark__stepper',
-              stepper.count > LONG_TOUR && 'nexus-coachmark__stepper--long'
+              'ostler-coachmark__stepper',
+              stepper.count > LONG_TOUR && 'ostler-coachmark__stepper--long'
             )}
           >
             <div
-              className="nexus-coachmark__dots"
+              className="ostler-coachmark__dots"
               role="group"
               aria-label={t('onboarding:tips.steps')}
             >
@@ -291,14 +293,14 @@ export function Coachmark({
                 <button
                   key={index}
                   type="button"
-                  className={cx('nexus-coachmark__dot', index === stepper.index && 'is-current')}
+                  className={cx('ostler-coachmark__dot', index === stepper.index && 'is-current')}
                   aria-label={t('onboarding:tips.goToStep', { step: index + 1 })}
                   aria-current={index === stepper.index ? 'step' : undefined}
                   onClick={() => stepper.onGoTo(index)}
                 />
               ))}
             </div>
-            <div className="nexus-coachmark__nav">
+            <div className="ostler-coachmark__nav">
               {stepper.index > 0 && (
                 <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={stepper.onBack}>
                   {t('onboarding:tips.back')}
@@ -316,9 +318,9 @@ export function Coachmark({
             </div>
           </div>
         ) : (
-          actions && <div className="nexus-coachmark__actions">{actions}</div>
+          actions && <div className="ostler-coachmark__actions">{actions}</div>
         )}
-        {footer && <div className="nexus-coachmark__footer">{footer}</div>}
+        {footer && <div className="ostler-coachmark__footer">{footer}</div>}
       </div>
     </Portal>
   )

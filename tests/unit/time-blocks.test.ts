@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TimeBlock, WatchedProject } from '../../src/shared/nexus-api'
+import type { TimeBlock, WatchedProject } from '../../src/shared/ostler-api'
 import {
   blockInstants,
   clockTime,
@@ -92,7 +92,7 @@ describe('TimeBlockService (N3.4a)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 16, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-time-blocks-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-time-blocks-'))
     const databasePath = await createMigratedDatabase(tempDir)
     projects = [project('p1', 'Website'), project('p2', 'Garden', 'points')]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))

@@ -1,8 +1,8 @@
-.nexus-error-boundary-content {
+.ostler-error-boundary-content {
   display: contents;
 }
 
-.nexus-error-boundary {
+.ostler-error-boundary {
   max-width: 35rem;
   margin: var(--space-400) auto;
   padding: var(--space-400);
@@ -11,16 +11,16 @@
   gap: var(--space-200);
 }
 
-.nexus-error-boundary-message {
+.ostler-error-boundary-message {
   font-family: var(--font-mono);
   overflow-wrap: anywhere;
 }
 
-.nexus-error-boundary-note {
+.ostler-error-boundary-note {
   color: var(--color-text-secondary);
 }
 
-.nexus-error-boundary-actions {
+.ostler-error-boundary-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

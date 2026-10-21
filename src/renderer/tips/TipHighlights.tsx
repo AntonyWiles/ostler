@@ -70,23 +70,23 @@ export function TipHighlights({ tip, marks }: { tip: Rect; marks: readonly Highl
       {marks.map((mark, index) => (
         <div key={`marks-${index}`} aria-hidden="true">
           <div
-            className="nexus-tip-highlight"
+            className="ostler-tip-highlight"
             style={{ ...ringStyle(mark.from), zIndex: mark.layer }}
           />
           {mark.to && (
             <>
               <div
-                className="nexus-tip-highlight is-drop"
+                className="ostler-tip-highlight is-drop"
                 style={{ ...ringStyle(mark.to), zIndex: mark.layer }}
               />
               <div
-                className="nexus-tip-ghost"
+                className="ostler-tip-ghost"
                 style={{ ...ghostStyle(mark.from, mark.to), zIndex: mark.layer }}
               />
             </>
           )}
           <span
-            className="nexus-tip-label"
+            className="ostler-tip-label"
             style={{ ...labelStyle(spots[index], widths[index]), zIndex: mark.layer }}
           >
             {mark.label}

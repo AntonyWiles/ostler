@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { AIPlanTaskNode, PlanningPriority } from '@shared/nexus-api'
+import type { AIPlanTaskNode, PlanningPriority } from '@shared/ostler-api'
 import { agentPlanTaskDescription, doneWhenSection } from '@shared/agent-plan-briefing'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { ProposedAttachments } from '../../components/ProposedAttachments'

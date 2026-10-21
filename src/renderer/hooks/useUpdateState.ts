@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { UpdateState } from '@shared/nexus-api'
+import type { UpdateState } from '@shared/ostler-api'
 
 /**
  * Where updating stands (P10.1), kept current from main's pushes. Null until
@@ -15,12 +15,12 @@ export function useUpdateState(): {
 
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI.getUpdateState().then((result) => {
+    void window.ostlerAPI.getUpdateState().then((result) => {
       if (cancelled) return
       if (result.ok) setState(result.value)
       else setError(result.error)
     })
-    const unsubscribe = window.nexusAPI.onUpdateState((next) => {
+    const unsubscribe = window.ostlerAPI.onUpdateState((next) => {
       setState(next)
       setError(null)
     })

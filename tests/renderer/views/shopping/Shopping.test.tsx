@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { NexusAPI, PlanningWorkItem, RendererProject } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem, RendererProject } from '@shared/ostler-api'
 import { summarizeCosts, type Cost } from '@shared/money'
 import { orderKeyBetween } from '@shared/planning/order-key'
 import { stillToBuy, type ShoppingInput, type ShoppingItem } from '@shared/shopping'
@@ -15,7 +15,7 @@ import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type { ProjectViewProps } from '@renderer/navigation/view-props'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { AnnouncerProvider, ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'p1',
@@ -76,7 +76,7 @@ function fakeShopping(initial: Array<Partial<ShoppingItem> & { name: string }>) 
     if (index < 0) return null
     return orderKeyBetween(others[index - 1]?.orderKey ?? null, others[index]?.orderKey ?? null)
   }
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     getMoneySummary: async () => ({
       ok: true,
       value: { ...summarizeCosts(costs, 100_000, 'GBP'), stillToBuy: stillToBuy(items) }
@@ -186,7 +186,7 @@ describe('the Shopping list (N6.3b)', () => {
       { name: 'Paint', estimate: 3000, workItemId: 't1' },
       { name: 'Brackets', contactId: 'k1', supplierName: 'Jones Hardware', estimate: 1200 }
     ])
-    installNexusApi(shop.api)
+    installOstlerApi(shop.api)
   })
 
   it('groups items by supplier, with No supplier last, and shows the estimate still to buy', async () => {
@@ -297,7 +297,7 @@ describe('the Shopping list (N6.3b)', () => {
 
 describe('the Budget card with a shopping list (N6.3b)', () => {
   it('shows what is still to buy apart from planned costs', async () => {
-    installNexusApi(
+    installOstlerApi(
       fakeShopping([
         { name: 'Worktop', estimate: 20_000 },
         { name: 'Taps', estimate: 3000 }
@@ -323,7 +323,7 @@ describe('the Shopping list print page (N6.3b)', () => {
       },
       { name: 'Sink', estimate: 12_000 }
     ])
-    installNexusApi({
+    installOstlerApi({
       ...shop.api,
       getConfig: async () =>
         ({ ok: true, value: { projects: [{ id: 'p1', name: 'Kitchen' }] } }) as never

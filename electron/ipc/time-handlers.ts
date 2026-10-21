@@ -1,13 +1,13 @@
 import { dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreateTimeEntryInput,
   TimeEntry,
   TimeEntryQuery,
   UpdateTimeEntryInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import { buildTimeEntriesCsv } from '../services/export-service'

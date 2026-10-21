@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Person } from '@shared/nexus-api'
+import type { Person } from '@shared/ostler-api'
 import { formatList } from '@shared/format'
 import { nextInRotation } from '@shared/recurrence'
 import { Combobox, IconButton, Switch } from '../../ui'

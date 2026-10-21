@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ProjectTemplateSummary } from '@shared/nexus-api'
+import type { ProjectTemplateSummary } from '@shared/ostler-api'
 import { templateContents } from '../../../components/TemplatePicker'
 import { TEMPLATE_ICON_GLYPHS } from '../../../components/template-icons'
 import { Button, Dialog, EmptyState, Icon, TextField, useToast } from '../../../ui'
@@ -18,7 +18,7 @@ export function TemplatesGroup() {
   const [renaming, setRenaming] = useState<ProjectTemplateSummary | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.listProjectTemplates()
+    const result = await window.ostlerAPI.listProjectTemplates()
     if (result.ok) setTemplates(result.value.filter((template) => template.source === 'saved'))
   }, [])
 
@@ -27,7 +27,7 @@ export function TemplatesGroup() {
   }, [load])
 
   const remove = async (template: ProjectTemplateSummary) => {
-    const result = await window.nexusAPI.deleteProjectTemplate(template.id)
+    const result = await window.ostlerAPI.deleteProjectTemplate(template.id)
     if (!result.ok) {
       toast({
         title: t('settings:templatesGroup.couldntDelete', { templateName: template.name }),
@@ -40,14 +40,14 @@ export function TemplatesGroup() {
     toastUndo(
       t('settings:templatesGroup.deletedTemplate', { templateName: template.name }),
       async () => {
-        await window.nexusAPI.restoreProjectTemplate(template.id, result.value)
+        await window.ostlerAPI.restoreProjectTemplate(template.id, result.value)
         await load()
       }
     )
   }
 
   const importFile = async () => {
-    const result = await window.nexusAPI.importTemplateFile()
+    const result = await window.ostlerAPI.importTemplateFile()
     if (!result.ok) {
       toast({
         title: t('settings:templatesGroup.couldntImportTemplate'),
@@ -64,7 +64,7 @@ export function TemplatesGroup() {
   }
 
   const exportFile = async (template: ProjectTemplateSummary) => {
-    const result = await window.nexusAPI.exportProjectTemplateFile(template.id)
+    const result = await window.ostlerAPI.exportProjectTemplateFile(template.id)
     if (!result.ok) {
       toast({
         title: t('settings:templatesGroup.couldntExport', { templateName: template.name }),
@@ -98,20 +98,20 @@ export function TemplatesGroup() {
         />
       ) : (
         <ul
-          className="nexus-settings-project-list"
+          className="ostler-settings-project-list"
           aria-label={t('settings:templatesGroup.templates')}
         >
           {templates.map((template) => (
-            <li key={template.id} className="nexus-settings-project">
+            <li key={template.id} className="ostler-settings-project">
               <Icon icon={TEMPLATE_ICON_GLYPHS[template.icon]} />
-              <div className="nexus-settings-project-text">
-                <span className="nexus-settings-project-name">{template.name}</span>
-                <span className="nexus-settings-project-folder">
+              <div className="ostler-settings-project-text">
+                <span className="ostler-settings-project-name">{template.name}</span>
+                <span className="ostler-settings-project-folder">
                   {templateContents(template)}
                   {template.description ? ` · ${template.description}` : ''}
                 </span>
               </div>
-              <div className="nexus-settings-project-actions">
+              <div className="ostler-settings-project-actions">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -166,7 +166,7 @@ function RenameTemplateDialog({
   const [error, setError] = useState<string | null>(null)
 
   const save = async () => {
-    const result = await window.nexusAPI.renameProjectTemplate(template.id, name)
+    const result = await window.ostlerAPI.renameProjectTemplate(template.id, name)
     if (!result.ok) {
       setError(result.error)
       return

@@ -1,11 +1,12 @@
 import { isScore } from './planning/idea-scores'
+import { LEGACY_NAMES } from './legacy-names'
 import {
   dependencyLinksOf,
   isPlainDependencyLink,
   normalisedDependencyLink,
   type DependencyLinkSource
 } from './planning/dependency-links'
-import type { Result } from './nexus-api/common-types'
+import type { Result } from './ostler-api/common-types'
 import {
   CONTACT_LIMITS,
   TASK_CONTACT_ROLES,
@@ -42,14 +43,14 @@ import {
   type PlanningPriority,
   type PlanningResolution,
   type PlanningWorkItemStatus
-} from './nexus-api/planning-types'
-import type { EstimateUnit } from './nexus-api/people-types'
-import type { LibraryAiAccess } from './nexus-api/library-types'
+} from './ostler-api/planning-types'
+import type { EstimateUnit } from './ostler-api/people-types'
+import type { LibraryAiAccess } from './ostler-api/library-types'
 import {
   MAX_TIME_ENTRY_SECONDS,
   MAX_TIME_NOTE_LENGTH,
   type TimeEntrySource
-} from './nexus-api/time-types'
+} from './ostler-api/time-types'
 import {
   MAX_FIELD_NAME_LENGTH,
   MAX_FIELD_OPTION_LENGTH,
@@ -59,7 +60,7 @@ import {
   MAX_PROJECT_FIELDS,
   PLANNING_FIELD_TYPES,
   type PlanningFieldType
-} from './nexus-api/field-types'
+} from './ostler-api/field-types'
 import { isIsoDate } from './dates'
 import {
   isRelativeDate,
@@ -90,11 +91,11 @@ import {
   type PlanningRuleAction,
   type PlanningRuleCondition,
   type PlanningRuleTrigger
-} from './nexus-api/rule-types'
+} from './ostler-api/rule-types'
 import { githubLinkUrl, parseGithubReference } from './github/github-reference'
 import { isLinkKind } from './planning/links'
 import { isEntityId } from './deep-link'
-import { MAX_TASK_TEMPLATES, type TaskTemplateBody } from './nexus-api/task-template-types'
+import { MAX_TASK_TEMPLATES, type TaskTemplateBody } from './ostler-api/task-template-types'
 import { parseTaskTemplateBody, parseTaskTemplateName } from './task-templates'
 import { parseTaskPrefix } from './task-key'
 
@@ -107,7 +108,12 @@ import { parseTaskPrefix } from './task-key'
  * package is used: `+14d`, `-3d`, `+2w`.
  */
 
-export const PROJECT_PACKAGE_FORMAT = 'nexus-project-package'
+export const PROJECT_PACKAGE_FORMAT = 'ostler-project-package'
+
+/** True for a package's `format`, including one exported before the rename (legacy-names.ts). */
+export function isProjectPackageFormat(format: unknown): boolean {
+  return format === PROJECT_PACKAGE_FORMAT || format === LEGACY_NAMES.projectPackageFormat
+}
 export const PROJECT_PACKAGE_VERSION = 1
 export const MAX_PACKAGE_TASKS = 2000
 /** Of JSON text, the whole package. */
@@ -311,7 +317,7 @@ export interface PackageTask {
   /** Custom field values by field ref (R2.2); left out when the task has none. */
   fieldValues?: Record<string, PackageFieldValue>
   /**
-   * The values Nexus AI filled (N8.4), by field ref, with the hash of the
+   * The values Ostler AI filled (N8.4), by field ref, with the hash of the
    * task text each was filled from; left out when none. The rest are the
    * person's.
    */
@@ -1823,7 +1829,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'baselines'
     ]
   )
-  if (root.format !== PROJECT_PACKAGE_FORMAT)
+  if (!isProjectPackageFormat(root.format))
     fail(t('data:projectPackage.packageFormatMust', { PROJECT_PACKAGE_FORMAT }))
   if (root.version !== PROJECT_PACKAGE_VERSION)
     fail(

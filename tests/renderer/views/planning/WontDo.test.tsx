@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/nexus-api'
+import type { PlanningWorkItem, UpdatePlanningWorkItemInput } from '@shared/ostler-api'
 import { usePlanningWorkspace, type PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { WontDoDialog, type WontDoDialogWorkspace } from '@renderer/views/planning/WontDoDialog'
 import { ArchiveView } from '@renderer/views/planning/ArchiveView'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads, renderPlanningWorkspace } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 function dialogWorkspace(
   workItems: PlanningWorkItem[],
@@ -130,7 +130,7 @@ describe('Archive rows follow the drawer', () => {
         value: { ...shipped, id, ...patch } as PlanningWorkItem
       })
     )
-    installNexusApi({
+    installOstlerApi({
       ...emptyPlanningReads(),
       getPlanningWorkItems: async (_projectId, scope) => ({
         ok: true,

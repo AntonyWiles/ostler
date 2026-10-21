@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 let shouldThrow = true
 
@@ -19,7 +19,7 @@ describe('ErrorBoundary', () => {
     shouldThrow = true
     logRendererError = vi.fn().mockResolvedValue({ ok: true, value: undefined })
     copyDiagnostics = vi.fn().mockResolvedValue({ ok: true, value: undefined })
-    installNexusApi({ logRendererError, copyDiagnostics })
+    installOstlerApi({ logRendererError, copyDiagnostics })
     // React reports the caught error to the console; that noise is expected here.
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })

@@ -9,7 +9,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import { summedCheckIns, type GoalMeasure } from '../../src/shared/goal-measures'
 import { personalGoalProgress, sortPersonalGoals } from '../../src/shared/personal-goals'
@@ -35,7 +35,7 @@ let service: ProjectPackageService
 
 function packageOf(name: string): ProjectPackage {
   const result = validateProjectPackage({
-    format: 'nexus-project-package',
+    format: 'ostler-project-package',
     version: 1,
     project: { name },
     people: [],
@@ -62,7 +62,7 @@ function checkIn(goalId: string, date: string, value: number) {
 }
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-personal-goals-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-personal-goals-'))
   databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -121,11 +121,11 @@ describe('the personal goals migration (N5.6b)', () => {
   })
 
   it('keeps every pin, its order and its countdown when it rebuilds the pins table', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-personal-goals-pins-'))
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-personal-goals-pins-'))
     try {
-      const dbPath = path.join(dir, 'nexus.db')
+      const dbPath = path.join(dir, 'ostler.db')
       const options = { backupDir: path.join(dir, 'backups'), appVersion: 'test' }
-      await migrateNexusDatabase(
+      await migrateOstlerDatabase(
         dbPath,
         options,
         MIGRATIONS.filter((m) => m.version <= 49)
@@ -138,7 +138,7 @@ describe('the personal goals migration (N5.6b)', () => {
         )
         .run()
       before.close()
-      await migrateNexusDatabase(dbPath, options)
+      await migrateOstlerDatabase(dbPath, options)
       const after = new Database(dbPath)
       try {
         expect(after.prepare('SELECT * FROM pins').all()).toEqual([

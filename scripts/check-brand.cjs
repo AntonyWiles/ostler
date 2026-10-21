@@ -47,9 +47,9 @@ function checkBrand(packageJson, brandSource, installerNsh = null) {
     ]
   ]
   if (installerNsh !== null) {
-    const folder = /!define NEXUS_DATA_FOLDER "([^"]*)"/.exec(installerNsh)?.[1]
+    const folder = /!define OSTLER_DATA_FOLDER "([^"]*)"/.exec(installerNsh)?.[1]
     expected.push([
-      'build/installer.nsh NEXUS_DATA_FOLDER',
+      'build/installer.nsh OSTLER_DATA_FOLDER',
       folder,
       brandValue(brandSource, 'dataFolderName')
     ])

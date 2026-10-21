@@ -91,7 +91,9 @@
     "couldNotBackUp": "{{brand}} could not back up your data",
     "dataNeedsUpdateBacks": "Your data needs an update, and {{brand}} backs it up first. That backup failed, so nothing was changed.\n\n{{message}}",
     "couldNotUpdateData": "{{brand}} could not update your data",
-    "updateRolledBack": "The update was rolled back, so your data is as it was.\n\n{{message}}"
+    "updateRolledBack": "The update was rolled back, so your data is as it was.\n\n{{message}}",
+    "couldNotMoveData": "{{brand}} could not move your data",
+    "closeOldAppFirst": "Nexus Dashboard is now called {{brand}}, and your data moves to its new folder the first time {{brand}} starts. The move could not finish, so nothing was changed and your data is still in {{from}}.\n\nClose Nexus Dashboard if it is open, then start {{brand}} again.\n\n{{message}}"
   },
   "window": {
     "hitProblemReloadedWindow": "{{brand}} hit a problem and reloaded its window. Nothing you saved was lost."

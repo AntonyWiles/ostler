@@ -2,7 +2,7 @@
 import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useBoardKeyboardNav, type BoardColumn } from '@renderer/hooks/useBoardKeyboardNav'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 
 function item(id: string, status: PlanningWorkItemStatus): PlanningWorkItem {
   return { id, status, title: `Item ${id}` } as unknown as PlanningWorkItem

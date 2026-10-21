@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { HomeProgressQuery, YearInReviewQuery } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { HomeProgressQuery, YearInReviewQuery } from '@shared/ostler-api'
 import type { ProgressService } from '../services/progress-service'
 import { handleIpc } from './handle-ipc'
 

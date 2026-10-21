@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { MAX_RESOLUTION_REASON_LENGTH, type PlanningWorkItem } from '@shared/nexus-api'
+import { MAX_RESOLUTION_REASON_LENGTH, type PlanningWorkItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, Dialog, Select, TextArea, useToast } from '../../../ui'
-import { useProjectList } from '../../../context/NexusContext'
+import { useProjectList } from '../../../context/OstlerContext'
 import { markTriagedDuplicate } from './triage-actions'
 
 /** The decisions that ask something first: a reason, the original, or the project. */
@@ -58,7 +58,7 @@ export function TriageDialogs({
   const { item, kind, index } = dialog
   const failed = (message: string) =>
     toast({ title: t('tasks:triage.couldntDecide'), body: message, tone: 'danger' })
-  const backToTriage = () => window.nexusAPI.updatePlanningWorkItem(item.id, { inTriage: true })
+  const backToTriage = () => window.ostlerAPI.updatePlanningWorkItem(item.id, { inTriage: true })
 
   const originals = workItems.filter((candidate) => candidate.id !== item.id)
   const otherProjects = projects.filter((project) => project.id !== projectId && project.enabled)
@@ -76,12 +76,12 @@ export function TriageDialogs({
     setBusy(true)
     try {
       if (kind === 'wontDo') {
-        const result = await window.nexusAPI.closePlanningWorkItemAsWontDo(item.id, {
+        const result = await window.ostlerAPI.closePlanningWorkItemAsWontDo(item.id, {
           reason: reason.trim()
         })
         if (!result.ok) return failed(result.error)
         toastUndo(t('tasks:triage.closed', { title: item.title }), async () => {
-          await window.nexusAPI.unarchivePlanningWorkItem(item.id)
+          await window.ostlerAPI.unarchivePlanningWorkItem(item.id)
           await backToTriage()
         })
       } else if (kind === 'duplicate') {
@@ -90,7 +90,7 @@ export function TriageDialogs({
         if (error) return failed(error)
       } else {
         if (!choice) return
-        const result = await window.nexusAPI.moveTriagedWorkItem(projectId, item.id, choice)
+        const result = await window.ostlerAPI.moveTriagedWorkItem(projectId, item.id, choice)
         if (!result.ok) return failed(result.error)
         const move = result.value
         const to = projects.find((project) => project.id === choice)
@@ -99,7 +99,7 @@ export function TriageDialogs({
             title: item.title,
             project: to?.name ?? ''
           }),
-          () => window.nexusAPI.undoTriageMove(projectId, move)
+          () => window.ostlerAPI.undoTriageMove(projectId, move)
         )
       }
       onClose()

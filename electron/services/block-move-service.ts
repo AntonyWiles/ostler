@@ -11,7 +11,7 @@ import type {
   PlanMoment,
   TimeBlock,
   WorkingHours
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { compareIsoDates, isIsoDate, shiftIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import {

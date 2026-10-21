@@ -17,7 +17,7 @@ import {
   taskTimelineBar
 } from '@shared/planning/timeline'
 import { buildTimelineRows } from '@renderer/views/planning/timeline/timeline-rows'
-import type { PlanningMilestone, Person } from '@shared/nexus-api'
+import type { PlanningMilestone, Person } from '@shared/ostler-api'
 import { makeWorkItem } from '../renderer/fixtures/planning-records'
 
 const ORIGINAL_TZ = process.env.TZ

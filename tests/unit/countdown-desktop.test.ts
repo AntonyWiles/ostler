@@ -8,7 +8,7 @@ import {
 } from '../../electron/app/desktop/countdowns'
 import { parseDeepLink } from '../../src/shared/deep-link'
 import { myWorkingDays } from '../../src/shared/planning/working-days'
-import type { PinView } from '../../src/shared/nexus-api'
+import type { PinView } from '../../src/shared/ostler-api'
 
 const P1 = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const TASK = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
@@ -41,10 +41,10 @@ const launch: CountdownEntry = {
 }
 
 const base = {
-  program: 'C:/Program Files/Nexus/Nexus.exe',
+  program: 'C:/Program Files/Ostler/Ostler.exe',
   baseArgs: [],
-  scheme: 'nexus-dashboard',
-  iconPath: 'C:/Program Files/Nexus/resources/icons/icon.ico',
+  scheme: 'ostler',
+  iconPath: 'C:/Program Files/Ostler/resources/icons/icon.ico',
   recentProjects: []
 }
 
@@ -111,15 +111,15 @@ describe('the tray menu with countdowns (N5.2b)', () => {
 })
 
 describe('the jump list with countdowns (N5.2b)', () => {
-  it('adds a Countdowns category whose entries start Nexus on the item link', () => {
+  it('adds a Countdowns category whose entries start Ostler on the item link', () => {
     const list = buildJumpList({ ...base, countdowns: [launch] })
     expect(list).toHaveLength(2)
     expect(list[1]).toMatchObject({ type: 'custom', name: 'Countdowns' })
     const [entry] = list[1].items ?? []
     expect(entry).toMatchObject({ title: launch.label })
     const args = (entry as { args: string }).args
-    // The same link opens the item whether Nexus is running (second-instance) or not (argv).
-    const parsed = parseDeepLink(args, 'nexus-dashboard', () => true)
+    // The same link opens the item whether Ostler is running (second-instance) or not (argv).
+    const parsed = parseDeepLink(args, 'ostler', () => true)
     expect(parsed).toEqual({ ok: true, request: launch.request })
   })
 

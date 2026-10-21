@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { renderPlanningWorkspace } from '../fixtures/planning-workspace'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { planningScenario, SCENARIO_EXPECTED } from '../fixtures/planning-records'
 import { fakeSavedViews } from '../fixtures/saved-views'
 import type { TaskFilterField } from '@shared/task-filter'
@@ -110,7 +110,7 @@ describe('planning workspace rules', () => {
 describe('planning workspace filtering and sorting', () => {
   function renderScenario() {
     const { items, harness } = planningScenario()
-    installNexusApi({
+    installOstlerApi({
       getPlanningGoals: async () => ({ ok: true, value: [] }),
       getPlanningMilestones: async () => ({
         ok: true,

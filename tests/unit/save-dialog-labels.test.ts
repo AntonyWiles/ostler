@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IPC_CHANNELS, type WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS, type WatchedProject } from '@shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 /**
@@ -45,7 +45,7 @@ let planning: InstanceType<typeof PlanningService>
 beforeEach(async () => {
   handlers.clear()
   saveDialogs.length = 0
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-save-dialog-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-save-dialog-'))
   planning = new PlanningService(await createMigratedDatabase(tempDir), () => [PROJECT])
   registerImportHandlers({
     importService: {} as never,

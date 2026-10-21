@@ -13,7 +13,7 @@ import {
   withExcerpts
 } from '../../src/shared/review-comments'
 import { sendBackNote, withSendBackNotes } from '../../electron/services/harness/task-queue'
-import type { HarnessTaskRejection } from '../../src/shared/nexus-api'
+import type { HarnessTaskRejection } from '../../src/shared/ostler-api'
 
 const PATCH = [
   'diff --git a/src/app.ts b/src/app.ts',

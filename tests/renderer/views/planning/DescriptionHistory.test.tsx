@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { PlanningDescriptionVersion } from '@shared/nexus-api'
+import type { PlanningDescriptionVersion } from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { DescriptionHistory } from '@renderer/views/planning/DescriptionHistory'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const ok = <T,>(value: T) => ({ ok: true as const, value })
 
@@ -29,7 +29,7 @@ function renderHistory(
   versions: PlanningDescriptionVersion[],
   onRestore = vi.fn(async () => ({ ok: true as const, undo: vi.fn(async () => true) }))
 ) {
-  installNexusApi({ getPlanningDescriptionVersions: async () => ok(versions) })
+  installOstlerApi({ getPlanningDescriptionVersions: async () => ok(versions) })
   render(
     <ToastProvider>
       <DescriptionHistory
@@ -46,7 +46,7 @@ function renderHistory(
 describe('DescriptionHistory (N2.6)', () => {
   it('shows no History button while there is no earlier version', async () => {
     renderHistory([])
-    await waitFor(() => expect(window.nexusAPI).toBeDefined())
+    await waitFor(() => expect(window.ostlerAPI).toBeDefined())
     expect(screen.queryByRole('button', { name: /history/i })).toBeNull()
   })
 

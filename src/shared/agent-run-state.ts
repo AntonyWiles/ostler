@@ -1,4 +1,4 @@
-import type { HarnessProjectState, HarnessSession, HarnessTask } from './nexus-api'
+import type { HarnessProjectState, HarnessSession, HarnessTask } from './ostler-api'
 import { t } from './i18n'
 
 /**

@@ -1,4 +1,4 @@
-import type { GithubLinkKind, GithubLinkState } from '@shared/nexus-api'
+import type { GithubLinkKind, GithubLinkState } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import { formatTime } from '@shared/format'
@@ -7,7 +7,7 @@ import { formatTime } from '@shared/format'
  * The GitHub REST API, read only (R4.4, D40). Only `api.github.com`, only
  * GET, and only what a person asked for: an issue or pull request's title
  * and state, a repository's issues and its milestones. What is sent is the
- * repository and number in the address, Nexus's name as the user agent, and
+ * repository and number in the address, Ostler's name as the user agent, and
  * the person's token when they saved one. Main passes Electron's `net.fetch`,
  * so system proxy settings apply as they do to update checks; tests pass
  * recorded responses.
@@ -31,7 +31,7 @@ export interface GithubClientDependencies {
   timeoutMs?: number
 }
 
-/** An issue or pull request as Nexus keeps it. */
+/** An issue or pull request as Ostler keeps it. */
 export interface GithubIssueSummary {
   number: number
   kind: GithubLinkKind
@@ -201,7 +201,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** An issue or pull request's state as Nexus shows it. */
+/** An issue or pull request's state as Ostler shows it. */
 function toIssue(value: unknown): GithubIssueSummary {
   if (!isRecord(value) || typeof value.number !== 'number')
     throw new GithubError(t('errors:github.unexpectedAnswer'), null)

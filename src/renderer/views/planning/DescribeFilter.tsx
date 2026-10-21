@@ -26,9 +26,9 @@ export function describeFilterNote(note: FilterWordsNote): string {
 
 /**
  * Describe it (N8.1): a one-line box in the filter bar. Make filter sends the
- * words to Nexus AI and puts the filter it returns in the bar, replacing the
+ * words to Ostler AI and puts the filter it returns in the bar, replacing the
  * one there, with undo. The box keeps the words, so the person can rephrase.
- * Hidden while Nexus AI is not set up.
+ * Hidden while Ostler AI is not set up.
  */
 export function DescribeFilter({
   projectId,
@@ -55,7 +55,7 @@ export function DescribeFilter({
     setBusy(true)
     setError(null)
     setNotes([])
-    const result = await window.nexusAPI.filterFromWords(projectId, {
+    const result = await window.ostlerAPI.filterFromWords(projectId, {
       text,
       today: todayIsoDate(),
       weekStart: localeWeekStart()

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { CreatePlanningRuleInput, PlanningRule, PlanningWorkItem } from '@shared/nexus-api'
+import type { CreatePlanningRuleInput, PlanningRule, PlanningWorkItem } from '@shared/ostler-api'
 import { ProjectRulesManager } from '@renderer/rules/ProjectRulesManager'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 function rule(overrides: Partial<PlanningRule>): PlanningRule {
   return {
@@ -52,7 +52,7 @@ function setup(initial: PlanningRule[]) {
       effects: [{ action: { kind: 'notifyMe' as const, message: '' }, outcome: 'change' as const }]
     }
   }))
-  installNexusApi({
+  installOstlerApi({
     getPlanningRules: async () => ({ ok: true, value: rules }),
     getPlanningMilestones: async () => ({ ok: true, value: [] }),
     getPlanningLabels: async () => ({

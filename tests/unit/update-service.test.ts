@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings, type UpdateState } from '@shared/nexus-api'
+import { DEFAULT_UPDATE_SETTINGS, type UpdateSettings, type UpdateState } from '@shared/ostler-api'
 import {
   UpdateService,
   releaseNotesText,

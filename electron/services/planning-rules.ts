@@ -12,8 +12,8 @@ import type {
   PlanningRuleTrigger,
   PlanningWorkItem,
   UpdatePlanningRuleInput
-} from '@shared/nexus-api'
-import { MAX_RULES_PER_PROJECT } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { MAX_RULES_PER_PROJECT } from '@shared/ostler-api'
 import {
   matchingRules,
   parseEnabled,

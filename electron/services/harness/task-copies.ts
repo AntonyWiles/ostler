@@ -1,4 +1,5 @@
 import * as fs from 'fs'
+import { isOwnTaskBranch, TASK_BRANCH_PREFIX, taskBranchSlug } from '@shared/legacy-names'
 import * as path from 'path'
 import simpleGit, { type SimpleGit } from 'simple-git'
 import type {
@@ -7,7 +8,7 @@ import type {
   HarnessWorkspace,
   WatchedProject,
   WorkspaceSetupRecord
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { requireProjectFolder } from '@shared/project-folder'
 import { Refusal } from '@shared/refusal'
 import { REPORT_PICTURES_FOLDER } from '@shared/agent-report-extras'
@@ -28,7 +29,7 @@ import { stopWorkspaceProcesses } from './workspace-processes'
 /**
  * Agent copies (simplify pass §2): each task gets its own copy of the project,
  * a Git worktree of the person's own repository at
- * `<dataDir>/worktrees/<project-id>/<task-slug>` on a `nexus/<task-slug>`
+ * `<dataDir>/worktrees/<project-id>/<task-slug>` on an `ostler/<task-slug>`
  * version. Worktrees share the repository's history, so a copy holds only the
  * project's files.
  *
@@ -38,11 +39,17 @@ import { stopWorkspaceProcesses } from './workspace-processes'
  */
 
 /**
- * Nexus-owned runtime directories are never agent deliverables. The pictures
- * folder is where an agent saves screenshots for its report (N9.1): Nexus
- * copies them out, and they never reach the project.
+ * Ostler-owned runtime directories are never agent deliverables. The pictures
+ * folder is where an agent saves screenshots for its report (N9.1): Ostler
+ * copies them out, and they never reach the project. A copy made before the
+ * rename may still hold `.nexus-opencode-home`: kept out the same way.
  */
-export const NEXUS_SCRATCH_PATHS = ['.opencode', '.nexus-opencode-home', REPORT_PICTURES_FOLDER]
+export const OSTLER_SCRATCH_PATHS = [
+  '.opencode',
+  '.ostler-opencode-home',
+  '.nexus-opencode-home',
+  REPORT_PICTURES_FOLDER
+]
 
 /** Files whose change means a copy's dependencies must be installed again. */
 const DEPENDENCY_FILES =
@@ -93,7 +100,7 @@ function gitDirOf(worktreePath: string): string | null {
  * linked worktree reads `info/exclude` from the shared repository, so this is
  * written there once and covers every copy.
  */
-export async function excludeNexusScratchPaths(worktreePath: string): Promise<void> {
+export async function excludeOstlerScratchPaths(worktreePath: string): Promise<void> {
   let excludePath: string
   try {
     const common = (await simpleGit(worktreePath).raw(['rev-parse', '--git-common-dir'])).trim()
@@ -104,10 +111,10 @@ export async function excludeNexusScratchPaths(worktreePath: string): Promise<vo
     excludePath = path.join(gitDir, 'info', 'exclude')
   }
   const existing = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : ''
-  const missing = NEXUS_SCRATCH_PATHS.filter((entry) => !existing.includes(entry))
+  const missing = OSTLER_SCRATCH_PATHS.filter((entry) => !existing.includes(entry))
   if (missing.length) {
     fs.mkdirSync(path.dirname(excludePath), { recursive: true })
-    fs.appendFileSync(excludePath, `\n# Nexus runtime scratch\n${missing.join('\n')}\n`, 'utf8')
+    fs.appendFileSync(excludePath, `\n# Ostler runtime scratch\n${missing.join('\n')}\n`, 'utf8')
   }
 }
 
@@ -148,7 +155,7 @@ function saveCopy(
 
 /**
  * Makes a task's copy (§2.1): the person's edits saved first, then a worktree
- * on `nexus/<task-slug>` from the folder's current version, the scratch
+ * on `ostler/<task-slug>` from the folder's current version, the scratch
  * folders excluded, the Low-integrity label, and workspace setup. The task
  * shows "Getting ready" until all of that has finished. Resolves with the
  * finished copy; a failure is recorded on the copy, never thrown, except when
@@ -186,7 +193,7 @@ async function prepare(
   const worktreePath = copyPathFor(ctx, project.id, slug)
   // A reviewer's copy (N9.5a) has no version of its own: nothing in it is applied.
   const review = task.reviewOf
-  const branchName = review ? '' : `nexus/${slug}`
+  const branchName = review ? '' : `${TASK_BRANCH_PREFIX}${slug}`
   const now = new Date().toISOString()
   const preparing: HarnessTaskCopy = {
     state: 'preparing',
@@ -231,7 +238,7 @@ async function prepare(
         ? ['worktree', 'add', '--detach', worktreePath, review.headCommit]
         : ['worktree', 'add', worktreePath, '-B', branchName, from?.commit ?? commit]
     )
-    await excludeNexusScratchPaths(worktreePath)
+    await excludeOstlerScratchPaths(worktreePath)
   } catch (error) {
     return fail(
       t('errors:gitWorktree.couldNotCreateAgent', {
@@ -357,7 +364,7 @@ export async function refreshCopyForStart(
 }
 
 /**
- * Deletes a copy's folder and, unless kept, its `nexus/*` version. Work in it
+ * Deletes a copy's folder and, unless kept, its `ostler/*` version. Work in it
  * is safe only once it is applied or kept as discarded work, so callers do
  * that first.
  */
@@ -411,7 +418,7 @@ export interface SessionLeftoverCommit {
 
 /**
  * Saves whatever an agent left unsaved in its copy, on the copy's own
- * `nexus/*` version. It never touches the person's folder, and it is not an
+ * `ostler/*` version. It never touches the person's folder, and it is not an
  * apply: the person still decides whether the work lands.
  */
 export async function commitCopyLeftovers(
@@ -450,7 +457,7 @@ async function identityFor(git: SimpleGit): Promise<string[]> {
   } catch {
     // Unset.
   }
-  return ['-c', 'user.name=Nexus', '-c', 'user.email=nexus@localhost']
+  return ['-c', 'user.name=Ostler', '-c', 'user.email=ostler@localhost']
 }
 
 /** The commit the folder is on now, the point a copy's changes are measured from. */
@@ -629,9 +636,9 @@ export async function recordSessionWork(
   }
 }
 
-/** True for a version Nexus made for a task copy. */
-export function isNexusTaskBranch(branchName: string | null): boolean {
-  return !!branchName && branchName.startsWith('nexus/')
+/** True for a version Ostler made for a task copy. */
+export function isOstlerTaskBranch(branchName: string | null): boolean {
+  return isOwnTaskBranch(branchName)
 }
 
 /** Bytes used by every agent copy of every project, for Settings › Data. */
@@ -691,7 +698,7 @@ export async function ensureCopies(
   const wanted = queued.slice(0, limit)
   for (const task of wanted) {
     if (!task.copy && held.has(copyPathFor(ctx, project.id, taskSlug(task)))) continue
-    // A copy left "preparing" when Nexus quit is made again.
+    // A copy left "preparing" when Ostler quit is made again.
     const interrupted = task.copy?.state === 'preparing' && !ctx.preparingCopies.has(task.id)
     if (task.copy && !interrupted) continue
     if (ctx.preparingCopies.has(task.id)) continue
@@ -718,7 +725,7 @@ export async function tidyCopies(ctx: HarnessContext, project: WatchedProject): 
         const tip = (await git.raw(['rev-parse', copy.branchName])).trim()
         await git.raw([
           'update-ref',
-          `refs/nexus/discarded/${copy.branchName.replace(/^nexus\//, '')}`,
+          `refs/ostler/discarded/${taskBranchSlug(copy.branchName)}`,
           tip
         ])
       }

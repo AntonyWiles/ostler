@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ImportBatch, ImportSource } from '@shared/nexus-api'
-import { useNexus } from '../../../context/NexusContext'
+import type { ImportBatch, ImportSource } from '@shared/ostler-api'
+import { useOstler } from '../../../context/OstlerContext'
 import { useImportDialog } from '../../../components/import/useImportDialog'
 import { useUndoImport } from '../../../hooks/useUndoImport'
 import { absoluteTimeText, relativeTimeText } from '../../../ui/date-text'
@@ -29,12 +29,12 @@ const SOURCES: Record<ImportSource, string> = {
  * one, and the history of imports, each with Undo import until it is undone.
  */
 export function ImportGroup() {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const [batches, setBatches] = useState<ImportBatch[] | null>(null)
   const undoImport = useUndoImport()
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.listImportBatches()
+    const result = await window.ostlerAPI.listImportBatches()
     if (result.ok) setBatches(result.value)
   }, [])
   const importer = useImportDialog({ onImported: () => void load() })
@@ -63,19 +63,19 @@ export function ImportGroup() {
         />
       ) : (
         <ul
-          className="nexus-settings-project-list"
+          className="ostler-settings-project-list"
           aria-label={t('settings:importGroup.importHistory')}
         >
           {(batches ?? []).map((batch) => (
-            <li key={batch.id} className="nexus-settings-project">
-              <div className="nexus-settings-project-text">
-                <span className="nexus-settings-project-name">
+            <li key={batch.id} className="ostler-settings-project">
+              <div className="ostler-settings-project-text">
+                <span className="ostler-settings-project-name">
                   {t('settings:importGroup.tasksInto', {
                     count: batch.itemCount,
                     projectName: projectName(batch.projectId)
                   })}
                 </span>
-                <span className="nexus-settings-project-folder">
+                <span className="ostler-settings-project-folder">
                   {`${SOURCES[batch.source]} · ${batch.fileName} · `}
                   <time
                     dateTime={new Date(batch.createdAt).toISOString()}
@@ -86,7 +86,7 @@ export function ImportGroup() {
                   {batch.undoneAt !== null ? t('settings:importGroup.undone') : ''}
                 </span>
               </div>
-              <div className="nexus-settings-project-actions">
+              <div className="ostler-settings-project-actions">
                 {batch.undoneAt === null && batch.itemCount > 0 && (
                   <Button
                     size="sm"

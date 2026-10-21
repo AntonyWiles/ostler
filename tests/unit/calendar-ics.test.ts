@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PlanningMilestone, PlanningWorkItem } from '../../src/shared/nexus-api'
+import type { PlanningMilestone, PlanningWorkItem } from '../../src/shared/ostler-api'
 import { BRAND } from '../../src/shared/brand'
 import { deepLinkFor } from '../../src/shared/deep-link'
 import {

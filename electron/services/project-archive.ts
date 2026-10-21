@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { Inflate, Zip, ZipDeflate, ZipPassThrough } from 'fflate'
-import { LIBRARY_MAX_FILE_BYTES } from '@shared/nexus-api'
+import { LIBRARY_MAX_FILE_BYTES } from '@shared/ostler-api'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
 import { t } from '@shared/i18n'
 
@@ -19,7 +19,7 @@ import { t } from '@shared/i18n'
  * removed again if anything fails.
  */
 
-export const PROJECT_FILE_EXTENSION = '.nexus-project'
+export const PROJECT_FILE_EXTENSION = '.ostler-project'
 
 export interface ArchiveLimits {
   maxEntries: number

@@ -43,7 +43,7 @@ export function assertPathWithinSlot(
 ): void {
   if (!isPathWithinSlot(slotPath, targetPath)) {
     throw new Error(
-      `Nexus defense-in-depth: ${toolName} execution outside workspace slot is blocked (${targetPath})`
+      `Ostler defense-in-depth: ${toolName} execution outside workspace slot is blocked (${targetPath})`
     )
   }
 }

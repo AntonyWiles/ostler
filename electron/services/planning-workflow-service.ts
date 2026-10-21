@@ -4,7 +4,7 @@ import type {
   PlanningActor,
   PlanningWorkItem,
   PlanningWorkItemStatus
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningService } from './planning-service'
 import { agentPlanTaskDescription } from '@shared/agent-plan-briefing'
 import { unmetDependencyIds } from '@shared/planning/dependencies'

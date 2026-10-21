@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   ActivityEntry,
   ActivityPage,
-  NexusAPI,
+  OstlerAPI,
   PlanningComment,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { ToastProvider } from '@renderer/ui'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
@@ -19,7 +19,7 @@ import {
 } from '@renderer/views/planning/ActivityList'
 import { TaskActivitySection } from '@renderer/views/planning/TaskActivitySection'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 
@@ -50,8 +50,8 @@ const entry = (overrides: Partial<ActivityEntry>): ActivityEntry => ({
   ...overrides
 })
 
-function withConfig(sendMessageOn: 'enter' | 'ctrlEnter', overrides: Partial<NexusAPI> = {}) {
-  return installNexusApi({
+function withConfig(sendMessageOn: 'enter' | 'ctrlEnter', overrides: Partial<OstlerAPI> = {}) {
+  return installOstlerApi({
     getConfig: async () => ({
       ok: true,
       value: { ...RENDERER_DEFAULT_CONFIG, ui: { ...RENDERER_DEFAULT_CONFIG.ui, sendMessageOn } }
@@ -123,12 +123,12 @@ describe('CommentBody', () => {
 })
 
 describe('ActivityActorMark', () => {
-  it('shows an icon for an agent, Nexus AI, automation and Nexus, named for screen readers', () => {
+  it('shows an icon for an agent, Ostler AI, automation and Ostler, named for screen readers', () => {
     for (const [kind, name] of [
       ['agent', 'Built-in agent'],
-      ['nexus-ai', 'Nexus AI'],
+      ['ostler-ai', 'Ostler AI'],
       ['automation', 'Automation API'],
-      ['system', 'Nexus']
+      ['system', 'Ostler']
     ] as const) {
       const { unmount } = render(
         <StaticPeopleProvider people={[]}>
@@ -144,7 +144,7 @@ describe('ActivityActorMark', () => {
 describe('TaskActivitySection', () => {
   const item = makeWorkItem('w1', { projectId: 'p1', title: 'Write docs' }) as PlanningWorkItem
   let pages: ActivityPage
-  let api: NexusAPI
+  let api: OstlerAPI
 
   beforeEach(() => {
     pages = {

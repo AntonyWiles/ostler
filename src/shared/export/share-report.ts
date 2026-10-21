@@ -7,7 +7,7 @@ import type {
   ReportKeyNumbers,
   ShareReportOptions,
   StatusUpdate
-} from '../nexus-api'
+} from '../ostler-api'
 import { statusUpdateHealthLabel } from '../status-updates'
 import { BRAND } from '../brand'
 import { formatIsoDate } from '../dates'
@@ -18,7 +18,7 @@ import { currentLanguage, t } from '../i18n'
 /*
  * A project as one self-contained web page (R4.1, D37): "Share as a web
  * page…" and `GET /export?format=html`. The person sends the file wherever
- * they like; Nexus uploads nothing.
+ * they like; Ostler uploads nothing.
  *
  * The page stands alone and stays small: its own CSS, no script, no network
  * request (a Content Security Policy says so too), no Library files or

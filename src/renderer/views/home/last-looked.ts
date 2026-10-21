@@ -4,7 +4,7 @@
  * localStorage, not a setting (decision N2): when storage is unavailable,
  * Home simply shows no card.
  */
-const KEY = 'nexus.home.lastLooked'
+const KEY = 'ostler.home.lastLooked'
 
 /** How long away before Home shows Since you were last here: eight hours. */
 export const BRIEFING_AWAY_MS = 8 * 60 * 60 * 1000

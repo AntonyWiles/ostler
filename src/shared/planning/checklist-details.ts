@@ -1,6 +1,6 @@
 import { daysFromToday, formatIsoDate, formatIsoDateShort } from '../dates'
 import { t } from '../i18n'
-import type { PlanningChecklistDetail, PlanningWorkItem } from '../nexus-api/planning-types'
+import type { PlanningChecklistDetail, PlanningWorkItem } from '../ostler-api/planning-types'
 
 /**
  * A checklist item's date as its chip says it (N2.2): "Today", "Tomorrow",

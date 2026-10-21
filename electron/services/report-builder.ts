@@ -22,7 +22,7 @@ import type {
   PlanningIteration,
   PlanningTaskType,
   ReportTypeSeries
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { TASK_STATUSES } from '@shared/task-labels'
 import { formatList, formatNumber } from '@shared/format'
 import { t } from '@shared/i18n'
@@ -35,7 +35,7 @@ import { iterationBurndown } from '@shared/planning/iterations'
 
 /*
  * The project dashboard's numbers (P6.2), from the same per-task metrics the
- * rest of Nexus uses (planning-metrics.ts). Pure: the caller passes the
+ * rest of Ostler uses (planning-metrics.ts). Pure: the caller passes the
  * project's kept tasks (live and archived, never the recycle bin) with the
  * statuses the app shows, their status history and the clock, so the
  * Overview and `GET /reports` get the same answer from the same input.
@@ -91,7 +91,7 @@ export interface ReportInput {
   taskTypes?: ReadonlyArray<Pick<PlanningTaskType, 'id' | 'name' | 'icon' | 'color'>>
 }
 
-/** `YYYY-MM-DD` in local time, as every date in Nexus is. */
+/** `YYYY-MM-DD` in local time, as every date in Ostler is. */
 export function localIsoDate(ms: number): string {
   return toIsoDate(new Date(ms))
 }

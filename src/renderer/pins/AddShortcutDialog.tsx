@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import type { PinKind, RendererProject, SavedView, SearchResult } from '@shared/nexus-api'
+import type { PinKind, RendererProject, SavedView, SearchResult } from '@shared/ostler-api'
 import { useFeatures, viewContext } from '../navigation/features'
 import { allProjectViews } from '../navigation/registry'
 import { Button, Dialog, InlineAlert, SearchField, SegmentedControl, TextField } from '../ui'
@@ -56,7 +56,7 @@ export function AddShortcutDialog({
 
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI.listSavedViews(project.id).then((result) => {
+    void window.ostlerAPI.listSavedViews(project.id).then((result) => {
       if (!cancelled && result.ok) setSavedViews(result.value.filter((view) => !view.isDefault))
     })
     return () => {
@@ -72,7 +72,7 @@ export function AddShortcutDialog({
     }
     let cancelled = false
     const timer = setTimeout(() => {
-      void window.nexusAPI
+      void window.ostlerAPI
         .search(trimmed, {
           projectId: project.id,
           types: ['task', 'milestone', 'decision', 'library'],
@@ -141,7 +141,7 @@ export function AddShortcutDialog({
     if (!url) return setError(t('common:pins.enterHttpsAddress'))
     setBusy(true)
     setError(null)
-    const created = await window.nexusAPI.createLibraryItem(project.id, {
+    const created = await window.ostlerAPI.createLibraryItem(project.id, {
       kind: 'link',
       title,
       url,

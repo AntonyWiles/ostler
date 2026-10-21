@@ -7,25 +7,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // key survives a config upgrade byte for byte and still decrypts.
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
-  isEncryptedSecret: (value: string) => value.startsWith('nexus-secure:v1:'),
+  isEncryptedSecret: (value: string) => value.startsWith('ostler-secure:v1:'),
   encryptApiKey: (key: string) =>
-    key ? `nexus-secure:v1:${Buffer.from(key).toString('base64')}` : key,
+    key ? `ostler-secure:v1:${Buffer.from(key).toString('base64')}` : key,
   decryptApiKey: (value: string) => {
-    if (!value.startsWith('nexus-secure:v1:')) throw new Error('not encrypted')
-    return Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
+    if (!value.startsWith('ostler-secure:v1:')) throw new Error('not encrypted')
+    return Buffer.from(value.slice('ostler-secure:v1:'.length), 'base64').toString('utf-8')
   },
   sealSecret: (token: string) =>
-    token ? `nexus-secure:v1:${Buffer.from(token).toString('base64')}` : token,
+    token ? `ostler-secure:v1:${Buffer.from(token).toString('base64')}` : token,
   openSecret: (value: string) =>
-    value.startsWith('nexus-secure:v1:')
-      ? Buffer.from(value.slice('nexus-secure:v1:'.length), 'base64').toString('utf-8')
+    value.startsWith('ostler-secure:v1:')
+      ? Buffer.from(value.slice('ostler-secure:v1:'.length), 'base64').toString('utf-8')
       : value
 }))
 
 import { CONFIG_MIGRATIONS, ConfigStore, LATEST_CONFIG_VERSION } from '../../electron/config-store'
-import { DEFAULT_BACKUP_SETTINGS, assertValidDesktopUpdate } from '../../src/shared/nexus-api'
+import { DEFAULT_BACKUP_SETTINGS, assertValidDesktopUpdate } from '../../src/shared/ostler-api'
 
-const ENCRYPTED_KEY = `nexus-secure:v1:${Buffer.from('sk-secret').toString('base64')}`
+const ENCRYPTED_KEY = `ostler-secure:v1:${Buffer.from('sk-secret').toString('base64')}`
 
 describe('config migrations', () => {
   let tempDir: string
@@ -33,7 +33,7 @@ describe('config migrations', () => {
   let backupDir: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-config-migrations-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-config-migrations-'))
     configPath = path.join(tempDir, 'config.json')
     backupDir = path.join(tempDir, 'backups')
   })
@@ -131,18 +131,18 @@ describe('config migrations', () => {
   })
 
   describe('appearance (version 3)', () => {
-    it('gives a new install the System theme, Comfortable density and the Nexus accent', () => {
+    it('gives a new install the System theme, Comfortable density and the Ostler accent', () => {
       const store = new ConfigStore(configPath)
 
       expect(store.get().ui).toMatchObject({
         theme: 'system',
         density: 'comfortable',
-        accent: 'nexus'
+        accent: 'ostler'
       })
       expect(onDisk().ui).toMatchObject({
         theme: 'system',
         density: 'comfortable',
-        accent: 'nexus'
+        accent: 'ostler'
       })
     })
 
@@ -154,7 +154,7 @@ describe('config migrations', () => {
       expect(store.get().ui).toMatchObject({
         theme: 'dark',
         density: 'comfortable',
-        accent: 'nexus'
+        accent: 'ostler'
       })
       expect(onDisk().ui.theme).toBe('dark')
     })
@@ -404,7 +404,7 @@ describe('config migrations', () => {
     })
   })
 
-  describe('Nexus AI reads project files (version 20)', () => {
+  describe('Ostler AI reads project files (version 20)', () => {
     const files = CONFIG_MIGRATIONS.find((migration) => migration.version === 20)!
 
     it('drops the per-project switch and sets a 100,000-token context', () => {
@@ -424,7 +424,7 @@ describe('config migrations', () => {
   describe('agent experience (version 9)', () => {
     const conventions = CONFIG_MIGRATIONS.find((migration) => migration.version === 9)!
 
-    it("keeps the built-in agent on Nexus AI's model, one at a time, starting nothing by itself", () => {
+    it("keeps the built-in agent on Ostler AI's model, one at a time, starting nothing by itself", () => {
       const raw: Record<string, unknown> = { harness: { enabled: true, agentModel: 'kept' } }
       conventions.up(raw, { newInstall: false })
       expect(raw.harness).toEqual({
@@ -532,7 +532,7 @@ describe('config migrations', () => {
   describe('desktop (version 11)', () => {
     const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 11)!
 
-    it("starts every config with Nexus's title bar and background mode, sign-in and the key off", () => {
+    it("starts every config with Ostler's title bar and background mode, sign-in and the key off", () => {
       const store = new ConfigStore(configPath)
       expect(store.get().desktop).toEqual({
         nativeTitleBar: false,
@@ -855,7 +855,7 @@ describe('config migrations', () => {
 
   describe('encrypted project tokens (version 19)', () => {
     const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 19)!
-    const sealed = (token: string) => `nexus-secure:v1:${Buffer.from(token).toString('base64')}`
+    const sealed = (token: string) => `ostler-secure:v1:${Buffer.from(token).toString('base64')}`
 
     it('encrypts plain tokens, once', () => {
       const raw: Record<string, unknown> = {

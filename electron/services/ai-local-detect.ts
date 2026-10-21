@@ -1,5 +1,5 @@
 import { aiPreset } from '@shared/ai-presets'
-import type { AIModelInfo, LocalAiDetection } from '@shared/nexus-api'
+import type { AIModelInfo, LocalAiDetection } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 
 /**

@@ -2,12 +2,12 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { HomeProgress, RendererProject } from '@shared/nexus-api'
+import type { HomeProgress, RendererProject } from '@shared/ostler-api'
 import { HomeView } from '@renderer/views/home/HomeView'
 import { ProgressCard, progressSentence } from '@renderer/views/home/ProgressCard'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 const project = {
   id: 'web',
@@ -23,8 +23,8 @@ const project = {
   hasAutomationToken: false
 } as RendererProject
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [project], areas: [], loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [project], areas: [], loading: false })
 }))
 vi.mock('@renderer/views/planning/PortfolioView', () => ({ PortfolioView: () => null }))
 
@@ -45,7 +45,7 @@ const progress: HomeProgress = {
 
 function homeApi(showProgress: boolean) {
   const getHomeProgress = vi.fn(async () => ({ ok: true as const, value: progress }))
-  installNexusApi({
+  installOstlerApi({
     getConfig: async () => ({
       ok: true,
       value: { ...RENDERER_DEFAULT_CONFIG, ui: { ...RENDERER_DEFAULT_CONFIG.ui, showProgress } }
@@ -92,7 +92,7 @@ describe('the progress card (N3.6)', () => {
   })
 
   it("names each bar's number for screen readers", async () => {
-    installNexusApi({ getHomeProgress: async () => ({ ok: true, value: progress }) })
+    installOstlerApi({ getHomeProgress: async () => ({ ok: true, value: progress }) })
     render(
       <ToastProvider>
         <ProgressCard today="2026-10-17" />

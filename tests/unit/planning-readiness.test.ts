@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildReadinessReport, type ReadinessEvidence } from '../../src/shared/planning-readiness'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 
 const item = (
   id: string,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { AgentRunRecord } from '../../src/shared/nexus-api'
+import type { AgentRunRecord } from '../../src/shared/ostler-api'
 import {
   agentLimitUsage,
   buildRunHistory,

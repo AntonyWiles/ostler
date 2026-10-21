@@ -1,5 +1,5 @@
 /* The sidebar's Pinned section (N5.2a): an area-like heading over a list of pins. */
-.nexus-sidebar-pinned {
+.ostler-sidebar-pinned {
   display: flex;
   flex-direction: column;
   padding: var(--space-100) var(--space-200) 0;

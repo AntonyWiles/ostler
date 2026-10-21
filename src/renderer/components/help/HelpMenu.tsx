@@ -71,13 +71,13 @@ export function HelpMenu({ collapsed }: { collapsed: boolean }) {
           <button
             {...trigger}
             type="button"
-            className="nexus-sidebar-link nexus-sidebar-help"
+            className="ostler-sidebar-link ostler-sidebar-help"
             data-tour="help"
             aria-label={collapsed ? t('navigation:helpMenu.help') : undefined}
           >
             <Icon icon={CircleHelp} />
             {!collapsed && (
-              <span className="nexus-sidebar-label">{t('navigation:helpMenu.help')}</span>
+              <span className="ostler-sidebar-label">{t('navigation:helpMenu.help')}</span>
             )}
           </button>
         </Tooltip>

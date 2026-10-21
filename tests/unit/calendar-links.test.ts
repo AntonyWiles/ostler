@@ -9,7 +9,7 @@ import {
   type CalendarLinkConditions,
   type CalendarLinkResult
 } from '../../electron/services/calendar-link-fetch'
-import { MIGRATIONS, migrateNexusDatabase } from '../../electron/services/database/migrations'
+import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 
 const LINK = 'https://calendar.example.test/ical/me/private-Pangolin42Secret/basic.ics'
@@ -32,9 +32,9 @@ const ics = (title: string, count = 1) =>
 
 /** A stand-in for safeStorage: reversible, and never the plain text. */
 const seal = (link: string) =>
-  `nexus-secure:v1:${Buffer.from([...link].reverse().join('')).toString('base64')}`
+  `ostler-secure:v1:${Buffer.from([...link].reverse().join('')).toString('base64')}`
 const open = (secret: string) =>
-  [...Buffer.from(secret.slice('nexus-secure:v1:'.length), 'base64').toString()].reverse().join('')
+  [...Buffer.from(secret.slice('ostler-secure:v1:'.length), 'base64').toString()].reverse().join('')
 
 describe('calendar links (N3.3b)', () => {
   let root: string
@@ -60,7 +60,7 @@ describe('calendar links (N3.3b)', () => {
 
   beforeEach(async () => {
     now = Date.parse('2026-10-17T09:00:00Z')
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-calendar-links-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-calendar-links-'))
     databasePath = await createMigratedDatabase(root)
     fetchLink = vi.fn(async () => ({
       notModified: false as const,
@@ -82,12 +82,12 @@ describe('calendar links (N3.3b)', () => {
   it('migration 47 adds the link columns to outside calendars', async () => {
     const file = path.join(root, 'old.db')
     const options = { backupDir: path.join(root, 'backups-old'), appVersion: 'test' }
-    await migrateNexusDatabase(
+    await migrateOstlerDatabase(
       file,
       options,
       MIGRATIONS.filter((migration) => migration.version <= 46)
     )
-    const result = await migrateNexusDatabase(file, options, MIGRATIONS)
+    const result = await migrateOstlerDatabase(file, options, MIGRATIONS)
     expect(result.from).toBe(46)
     expect(result.to).toBeGreaterThanOrEqual(47)
     const db = new Database(file)
@@ -125,7 +125,7 @@ describe('calendar links (N3.3b)', () => {
     expect(titles()).toEqual(['Pangolin meeting'])
     for (const shown of [added, service.get(added.id), service.list()])
       expect(JSON.stringify(shown)).not.toContain('Pangolin42Secret')
-    expect(JSON.stringify(service.list())).not.toContain('nexus-secure')
+    expect(JSON.stringify(service.list())).not.toContain('ostler-secure')
 
     service.close()
     const db = new Database(databasePath)
@@ -134,7 +134,7 @@ describe('calendar links (N3.3b)', () => {
     }
     db.pragma('wal_checkpoint(TRUNCATE)')
     db.close()
-    expect(row.link_secret.startsWith('nexus-secure:v1:')).toBe(true)
+    expect(row.link_secret.startsWith('ostler-secure:v1:')).toBe(true)
     expect(open(row.link_secret)).toBe(LINK)
     for (const name of fs.readdirSync(root)) {
       const full = path.join(root, name)
@@ -240,7 +240,7 @@ describe('calendar links (N3.3b)', () => {
     service.close()
     service = make({
       openLink: () => {
-        throw new Error('Stored API key is not a valid Nexus encrypted credential.')
+        throw new Error('Stored API key is not a valid Ostler encrypted credential.')
       }
     })
     const calls = fetchLink.mock.calls.length

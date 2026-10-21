@@ -4,7 +4,7 @@ import {
   LIBRARY_MAX_UNZIPPED_BYTES,
   LIBRARY_MAX_ZIP_ENTRIES,
   LIBRARY_SECTION_BREAK
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { OfficeTextError, readOfficeText } from '../../electron/services/office-text'
 import { readFileText } from '../../electron/services/library-file-text'
 import { firstMatchOffset, locationAt } from '../../electron/services/library-text-location'

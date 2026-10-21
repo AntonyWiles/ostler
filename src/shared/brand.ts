@@ -7,21 +7,23 @@
  * publisher in `author` and the GitHub release feed in `build.publish`) and
  * the uninstaller's data folder (`build/installer.nsh`) in step with this file.
  *
- * Internal identifiers never change with the brand: `nexus:*` IPC channels,
- * `nexus_*` agent tools, `NEXUS_USER_DATA`, `nexus/session/*` branches and the
- * `nexus-library:` scheme.
+ * The product was called Nexus Dashboard until October 2026. What that name
+ * left on disk (the data folder, `nexus.db`, `nexus/*` versions and
+ * `refs/nexus/`, sealed secrets, links and project files) is listed in
+ * `legacy-names.ts`, read there and moved to these names; never write the old
+ * ones. Changing a value here again means another such migration.
  */
 export const BRAND = {
-  name: 'Nexus', // shown in the UI
-  fullName: 'Nexus Dashboard', // window title, installer, About
-  publisher: 'Nexus Dashboard', // the installer's publisher, in Windows' installed apps list
-  aiName: 'Nexus AI',
-  sampleProjectName: 'Welcome to Nexus', // the built-in sample project (P5.8)
-  appUserModelId: 'com.nexus.dashboard', // Windows notifications identity: never change casually
-  dataFolderName: 'nexus-dashboard', // under %APPDATA%: never change, or every user's data moves
-  // Deep links (P8.2): nexus-dashboard://inbox. Registered with Windows, so
+  name: 'Ostler', // shown in the UI
+  fullName: 'Ostler', // window title, installer, About
+  publisher: 'Ostler', // the installer's publisher, in Windows' installed apps list
+  aiName: 'Ostler AI',
+  sampleProjectName: 'Welcome to Ostler', // the built-in sample project (P5.8)
+  appUserModelId: 'com.ostler.app', // Windows notifications identity: never change casually
+  dataFolderName: 'ostler', // under %APPDATA%: never change, or every user's data moves
+  // Deep links (P8.2): ostler://inbox. Registered with Windows, so
   // changing it breaks every link and jump-list entry already handed out.
-  urlScheme: 'nexus-dashboard',
+  urlScheme: 'ostler',
   repositoryUrl: 'https://github.com/AntonyWiles/ostler',
   issuesUrl: 'https://github.com/AntonyWiles/ostler/issues'
 } as const

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import type { TimeEntry, TimerState } from '@shared/nexus-api'
+import type { TimeEntry, TimerState } from '@shared/ostler-api'
 import { formatDateTime, formatTime } from '@shared/format'
 import { formatHours } from '@shared/time/duration'
 import { Button, Dialog, useToast } from '../ui'
@@ -19,8 +19,8 @@ import { t } from '@shared/i18n'
  * shows the same toast with Undo. The state comes from main and is read again
  * whenever main says time changed, from any surface (the tray, the API).
  *
- * When Nexus starts and finds a timer that was running when it closed, this
- * asks whether to keep it running or stop it at the time Nexus closed.
+ * When Ostler starts and finds a timer that was running when it closed, this
+ * asks whether to keep it running or stop it at the time Ostler closed.
  */
 export interface TimerApi {
   running: TimeEntry | null
@@ -58,18 +58,18 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const [answering, setAnswering] = useState(false)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getTimer()
+    const result = await window.ostlerAPI.getTimer()
     if (result.ok) setState(result.value)
   }, [])
 
   useEffect(() => {
     void load()
-    return window.nexusAPI.onTimeChange(() => void load())
+    return window.ostlerAPI.onTimeChange(() => void load())
   }, [load])
 
   const start = useCallback(
     async (projectId: string, workItemId: string) => {
-      const result = await window.nexusAPI.startTimer(projectId, workItemId)
+      const result = await window.ostlerAPI.startTimer(projectId, workItemId)
       if (!result.ok) {
         toast({ title: t('tasks:time.couldNotStart'), body: result.error, tone: 'danger' })
         return false
@@ -83,7 +83,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
               stopped: stopped.workItemTitle
             })
           : t('tasks:time.startedTimer', { task: started.workItemTitle }),
-        () => window.nexusAPI.undoTimerStart(started.id, stopped?.id ?? null).then(() => load())
+        () => window.ostlerAPI.undoTimerStart(started.id, stopped?.id ?? null).then(() => load())
       )
       return true
     },
@@ -91,7 +91,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   )
 
   const stop = useCallback(async () => {
-    const result = await window.nexusAPI.stopTimer()
+    const result = await window.ostlerAPI.stopTimer()
     if (!result.ok) {
       toast({ title: t('tasks:time.couldNotStop'), body: result.error, tone: 'danger' })
       return
@@ -110,7 +110,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const answer = async (choice: 'keep' | 'stop') => {
     setAnswering(true)
     try {
-      const result = await window.nexusAPI.resolveInterruptedTimer(choice)
+      const result = await window.ostlerAPI.resolveInterruptedTimer(choice)
       if (result.ok) setState(result.value)
     } finally {
       setAnswering(false)

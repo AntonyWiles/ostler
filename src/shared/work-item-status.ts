@@ -1,4 +1,4 @@
-import type { HarnessProjectState, PlanningWorkItem, PlanningWorkItemStatus } from './nexus-api'
+import type { HarnessProjectState, PlanningWorkItem, PlanningWorkItemStatus } from './ostler-api'
 import { t } from './i18n'
 import { agentRunState, sessionOwnsTask, type AgentRunState } from './agent-run-state'
 

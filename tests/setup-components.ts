@@ -14,19 +14,19 @@ import { loadLazyComponents } from '@renderer/lib/lazy-named'
 applyLocale({ language: 'en', formatLocale: 'en-NZ' })
 
 // Nor of the environment it was started from: `offScreen` (electron/app/off-screen.ts)
-// is read from NEXUS_OFF_SCREEN and NEXUS_ON_SCREEN when its module loads, so a run
-// started with NEXUS_OFF_SCREEN=1 (as e2e runs are) held back the notifications the
+// is read from OSTLER_OFF_SCREEN and OSTLER_ON_SCREEN when its module loads, so a run
+// started with OSTLER_OFF_SCREEN=1 (as e2e runs are) held back the notifications the
 // notification tests expect to see. Every test starts on screen; one about off-screen
 // behaviour sets the variable itself, and a test that starts Electron passes it on.
-delete process.env['NEXUS_OFF_SCREEN']
-delete process.env['NEXUS_ON_SCREEN']
+delete process.env['OSTLER_OFF_SCREEN']
+delete process.env['OSTLER_ON_SCREEN']
 
 // Git refuses to commit without an identity, which a CI runner doesn't have.
 // Give it a global one only then: GIT_AUTHOR_* would override the identities
 // tests set in their own repositories.
 if (spawnSync('git', ['config', 'user.email'], { encoding: 'utf8' }).stdout.trim() === '') {
-  const config = join(mkdtempSync(join(tmpdir(), 'nexus-git-')), 'gitconfig')
-  writeFileSync(config, '[user]\n\tname = Nexus Tests\n\temail = tests@nexus.invalid\n')
+  const config = join(mkdtempSync(join(tmpdir(), 'ostler-git-')), 'gitconfig')
+  writeFileSync(config, '[user]\n\tname = Ostler Tests\n\temail = tests@ostler.invalid\n')
   process.env.GIT_CONFIG_GLOBAL = config
 }
 

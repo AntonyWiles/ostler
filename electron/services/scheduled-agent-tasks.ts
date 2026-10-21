@@ -4,7 +4,7 @@ import type {
   PlanningScheduledQueueOutcome,
   PlanningWorkItem,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { projectFolder } from '@shared/project-folder'
 import { t } from '@shared/i18n'
@@ -40,7 +40,7 @@ export interface ScheduledQueueResult {
  * each open occurrence of a repeat that goes to agents, whose start date (or
  * due date) is today or earlier, is queued for agents once, through the same
  * path as queuing from the Board. The outcome is recorded on the occurrence
- * in the database, so a restart or days missed while Nexus was closed catch
+ * in the database, so a restart or days missed while Ostler was closed catch
  * it up once and never queue it twice. When it cannot be queued (agents off,
  * no linked folder, already queued or running, or refused) the occurrence
  * stays an ordinary task the person can queue, and the Inbox says why. It is

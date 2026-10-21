@@ -1,6 +1,6 @@
 import { BRAND } from './brand'
 import { extractItemLinks } from './item-links'
-import type { LibraryItem, PlanningPriority } from './nexus-api'
+import type { LibraryItem, PlanningPriority } from './ostler-api'
 import { captureAssigneeId, parseQuickAdd, quickAddMeId, type QuickAddContext } from './quick-add'
 
 /**
@@ -125,7 +125,7 @@ function escapeLinkText(words: string): string {
 /**
  * The note with each named line turned into a link to its task, keeping the
  * line's indentation, list marker, check box and words:
- * `- [Call the venue](nexus-dashboard://task/<p>/<t>)`. Line breaks stay as
+ * `- [Call the venue](ostler://task/<p>/<t>)`. Line breaks stay as
  * they were.
  */
 export function rewriteLinesAsLinks(body: string, links: { line: number; url: string }[]): string {

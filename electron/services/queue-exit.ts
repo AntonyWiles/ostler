@@ -3,7 +3,7 @@ import type {
   PlanningWorkItem,
   UpdatePlanningWorkItemInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 import { isHiddenNow } from '@shared/planning/show-from'

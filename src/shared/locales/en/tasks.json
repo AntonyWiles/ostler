@@ -1003,7 +1003,7 @@
     "suggestsWithConfidence": "Suggests <strong>{{verification}}</strong> with {{confidence}} confidence."
   },
   "useWorkItemAttachments": {
-    "nexusAi": "{{aiName}}"
+    "ostlerAi": "{{aiName}}"
   },
   "useAgentQueue": {
     "couldntQueueTaskTry": "Couldn't queue task. Try again.",
@@ -1230,7 +1230,7 @@
     "failed": "Failed",
     "needsRework": "Needs rework",
     "and": "{{who}} {{addText}} and {{removeText}}",
-    "createdTaskSuggestion": "{{who}} created the task from a {{aiName}} suggestion",
+    "createdTaskSuggestion": "{{who}} created the task from an {{aiName}} suggestion",
     "createdTaskTemplate": "{{who}} created the task from template {{quoted}}",
     "createdTaskPlaybook": "{{who}} created the task from playbook {{quoted}}",
     "createdTask": "{{who}} created the task",
@@ -1660,8 +1660,8 @@
   "activityGroups": {
     "addedFromTemplate_one": "{{who}} added {{count}} task from the {{name}} template",
     "addedFromTemplate_other": "{{who}} added {{count}} tasks from the {{name}} template",
-    "addedFromSuggestion_one": "{{who}} added {{count}} task from a {{aiName}} suggestion",
-    "addedFromSuggestion_other": "{{who}} added {{count}} tasks from a {{aiName}} suggestion",
+    "addedFromSuggestion_one": "{{who}} added {{count}} task from an {{aiName}} suggestion",
+    "addedFromSuggestion_other": "{{who}} added {{count}} tasks from an {{aiName}} suggestion",
     "importedFrom_one": "{{who}} imported {{count}} task from {{fileName}}",
     "importedFrom_other": "{{who}} imported {{count}} tasks from {{fileName}}",
     "addedTasks_one": "{{who}} added {{count}} task",

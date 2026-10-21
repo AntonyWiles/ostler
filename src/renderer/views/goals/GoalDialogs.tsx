@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import type { LinkableProjectGoal, PersonalGoalView } from '@shared/nexus-api'
+import type { LinkableProjectGoal, PersonalGoalView } from '@shared/ostler-api'
 import { linkMismatch } from '@shared/goal-measures'
 import { groupProjectsByArea } from '@shared/project-areas'
 import { t } from '@shared/i18n'
-import { useAreas, useProjectList } from '../../context/NexusContext'
+import { useAreas, useProjectList } from '../../context/OstlerContext'
 import {
   Button,
   Dialog,

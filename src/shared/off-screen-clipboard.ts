@@ -1,11 +1,11 @@
 /**
- * Off screen (`offScreen` in `electron/app/off-screen.ts`) Nexus copies into a
+ * Off screen (`offScreen` in `electron/app/off-screen.ts`) Ostler copies into a
  * clipboard of its own, in main's memory, and never touches the Windows one.
  * It lives on main's `globalThis` under this registered symbol's key, so a test
  * reads it with `electronApp.evaluate` (which runs beside main's bundle, not in
- * it) and the monkey reports it as what Nexus last copied.
+ * it) and the monkey reports it as what Ostler last copied.
  */
-export const OFF_SCREEN_CLIPBOARD_KEY = 'nexus.offScreenClipboard'
+export const OFF_SCREEN_CLIPBOARD_KEY = 'ostler.offScreenClipboard'
 
 /** The slot on main's `globalThis`: the text last copied off screen. */
 export interface OffScreenClipboard {
@@ -14,9 +14,9 @@ export interface OffScreenClipboard {
 
 /**
  * Main passes this to every page it opens off screen (additionalArguments),
- * so the preload handles the copy, cut and paste keys with Nexus's own clipboard.
+ * so the preload handles the copy, cut and paste keys with Ostler's own clipboard.
  */
-export const OFF_SCREEN_ARGUMENT = '--nexus-off-screen'
+export const OFF_SCREEN_ARGUMENT = '--ostler-off-screen'
 
 export type ClipboardKey = 'copy' | 'cut' | 'paste'
 

@@ -6,7 +6,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { markAsDuplicate } from '../../electron/services/planning-deletion'
 import { PeopleService } from '../../electron/services/people-service'
 import { createMigratedDatabase } from '../helpers/database'
-import type { PlanningWorkItem, WatchedProject } from '@shared/nexus-api'
+import type { PlanningWorkItem, WatchedProject } from '@shared/ostler-api'
 
 const human = { kind: 'human' as const }
 const project = { id: 'p1', name: 'One' } as WatchedProject
@@ -19,7 +19,7 @@ describe('Links between tasks (N2.4)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-task-links-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-links-'))
     databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => ['p1', 'p2'])
   })

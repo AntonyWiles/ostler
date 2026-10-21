@@ -18,18 +18,18 @@ import type {
   PlanningWorkItemStatus,
   TrelloImportOptions,
   TrelloImportPreview
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { CSV_FIELDS, CSV_FIELD_LABELS } from '@shared/import/csv-import'
 import { CSV_PRESETS, csvPreset } from '@shared/import/csv-presets'
 import {
   PLANNING_FIELD_TYPES,
   type CsvFieldTarget,
   type PlanningFieldType
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { fieldTypeLabel } from '@shared/planning/custom-fields'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { useStatusWords, type StatusWords } from '../../context/ColumnsContext'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import {
   Button,
   Checkbox,
@@ -153,7 +153,7 @@ const STEP_LABELS: Record<Step, string> = {
  * Import (P6.1), a guided dialog: pick a file (main reads it), map its
  * columns and values, check a preview of the first 50 rows with every
  * row's problems counted, then import in one step that can be undone.
- * CSV and Trello land in a project or a new one; a Nexus project file (or
+ * CSV and Trello land in a project or a new one; an Ostler project file (or
  * an export folder from an earlier version) always becomes a new project.
  */
 export function ImportDialog({
@@ -165,7 +165,7 @@ export function ImportDialog({
   onClose: () => void
   onImported: (result: ImportResult) => void
 }) {
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const [file, setFile] = useState<ImportFileInfo | null>(null)
   const [step, setStep] = useState<Step>('file')
   const [destination, setDestination] = useState(
@@ -205,7 +205,7 @@ export function ImportDialog({
   // Main holds the file until the import runs; closing lets it go.
   useEffect(
     () => () => {
-      if (fileId && !imported.current) void window.nexusAPI.forgetImportFile(fileId)
+      if (fileId && !imported.current) void window.ostlerAPI.forgetImportFile(fileId)
     },
     [fileId]
   )
@@ -224,10 +224,10 @@ export function ImportDialog({
       void (async () => {
         const result =
           file?.kind === 'csv'
-            ? await window.nexusAPI.previewCsvImport(fileId, csvOptions, projectId)
+            ? await window.ostlerAPI.previewCsvImport(fileId, csvOptions, projectId)
             : file?.kind === 'github'
-              ? await window.nexusAPI.previewGithubImport(fileId, projectId)
-              : await window.nexusAPI.previewTrelloImport(fileId, trelloOptions, projectId)
+              ? await window.ostlerAPI.previewGithubImport(fileId, projectId)
+              : await window.ostlerAPI.previewTrelloImport(fileId, trelloOptions, projectId)
         if (cancelled) return
         setPreviewing(false)
         if (!result.ok) {
@@ -248,13 +248,13 @@ export function ImportDialog({
 
   const choose = async (mode: 'file' | 'folder') => {
     setError(null)
-    const result = await window.nexusAPI.pickImportFile(mode)
+    const result = await window.ostlerAPI.pickImportFile(mode)
     if (!result.ok) {
       setError(result.error)
       return
     }
     if (!result.value) return
-    if (fileId) void window.nexusAPI.forgetImportFile(fileId)
+    if (fileId) void window.ostlerAPI.forgetImportFile(fileId)
     setGithubMode(false)
     setGithubPreview(null)
     setFile(result.value)
@@ -271,7 +271,7 @@ export function ImportDialog({
     if (!file?.locked) return
     setUnlocking(true)
     setError(null)
-    const result = await window.nexusAPI.unlockImportFile(file.fileId, filePassword)
+    const result = await window.ostlerAPI.unlockImportFile(file.fileId, filePassword)
     setUnlocking(false)
     setFilePassword('')
     if (!result.ok) return setError(result.error)
@@ -282,7 +282,7 @@ export function ImportDialog({
 
   const chooseGithub = () => {
     setError(null)
-    if (fileId) void window.nexusAPI.forgetImportFile(fileId)
+    if (fileId) void window.ostlerAPI.forgetImportFile(fileId)
     setFile(null)
     setGithubPreview(null)
     setGithubMode(true)
@@ -303,10 +303,10 @@ export function ImportDialog({
         .filter(Boolean),
       milestone: githubQuery.milestone.trim()
     }
-    const result = await window.nexusAPI.loadGithubIssues(query)
+    const result = await window.ostlerAPI.loadGithubIssues(query)
     setLoadingIssues(false)
     if (!result.ok) return setError(result.error)
-    if (fileId) void window.nexusAPI.forgetImportFile(fileId)
+    if (fileId) void window.ostlerAPI.forgetImportFile(fileId)
     setGithubPreview(null)
     setFile(result.value)
     propose(result.value.fileName.split('/').pop() ?? result.value.fileName)
@@ -356,7 +356,7 @@ export function ImportDialog({
     const importTarget: ImportTarget = intoNew
       ? { kind: 'new', name: projectName.trim() || undefined }
       : { kind: 'project', projectId: destination }
-    const result = await window.nexusAPI.runImport(file.fileId, request, importTarget)
+    const result = await window.ostlerAPI.runImport(file.fileId, request, importTarget)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)
@@ -541,7 +541,7 @@ function FileStep({
   github: boolean
   onGithub: () => void
 }) {
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   return (
     <>
       <p>{t('data:importDialog.bringSpreadsheetSavedCsv')}</p>

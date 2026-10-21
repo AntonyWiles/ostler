@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 /**
  * Saving on quit (R1.5, D30). Text saves after a short pause, so an edit typed
- * in the last second has not been sent when Nexus quits. Main asks the window
+ * in the last second has not been sent when Ostler quits. Main asks the window
  * to save before its services stop; every component with edits waiting for
  * their pause registers here while it is mounted, and the shell answers main
  * once they are all saved (or failed: a failure is not waited on twice).
@@ -33,8 +33,8 @@ export function useFlushOnQuit(flush: Flush): void {
 export function useFlushOnQuitChannel(): void {
   useEffect(
     () =>
-      window.nexusAPI.onFlushEdits?.((requestId) => {
-        void flushPendingEdits().then(() => window.nexusAPI.editsFlushed(requestId))
+      window.ostlerAPI.onFlushEdits?.((requestId) => {
+        void flushPendingEdits().then(() => window.ostlerAPI.editsFlushed(requestId))
       }),
     []
   )

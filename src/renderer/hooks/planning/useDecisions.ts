@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
 import { useConfirm } from '../../ui'
-import type { PlanningDecision } from '@shared/nexus-api'
+import type { PlanningDecision } from '@shared/ostler-api'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningCreateForm } from './usePlanningCreateForm'
@@ -61,7 +61,7 @@ export function useDecisions(
     event.preventDefault()
     if (!editingDecision) return
     await runBusy(t('tasks:useDecisions.couldntSaveDecisionTry'), async () => {
-      const result = await window.nexusAPI.updatePlanningDecision(editingDecision.id, {
+      const result = await window.ostlerAPI.updatePlanningDecision(editingDecision.id, {
         title: editDecisionTitle,
         context: editDecisionContext,
         decision: editDecisionBody,
@@ -85,7 +85,7 @@ export function useDecisions(
     })
     if (!ok) return
     await runBusy(t('tasks:useDecisions.couldntDeleteDecisionTry'), async () => {
-      const result = await window.nexusAPI.deletePlanningDecision(decision.id)
+      const result = await window.ostlerAPI.deletePlanningDecision(decision.id)
       assertResult(result)
       setDecisions((current) => current.filter((d) => d.id !== decision.id))
       if (editingDecision?.id === decision.id) setEditingDecision(null)

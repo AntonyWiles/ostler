@@ -9,8 +9,8 @@ import type {
   RoundComparison,
   RoundComparisonCell,
   RoundComparisonRound
-} from '@shared/nexus-api'
-import { installNexusApi } from '../../fixtures/nexus-api'
+} from '@shared/ostler-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { renderPlanningWorkspace } from '../../fixtures/planning-workspace'
 
 const DAY = 86_400_000
@@ -71,7 +71,7 @@ function open(value: RoundComparison) {
   const getRoundComparison = vi.fn(async () => ({ ok: true as const, value }))
   const exportRoundComparisonCsv = vi.fn(async () => ({ ok: true as const, value: null }))
   const printRoundComparison = vi.fn(async () => ({ ok: true as const, value: null }))
-  installNexusApi({ getRoundComparison, exportRoundComparisonCsv, printRoundComparison })
+  installOstlerApi({ getRoundComparison, exportRoundComparisonCsv, printRoundComparison })
   render(<CompareRoundsDialog projectId="proj-1" milestoneId="ms-2" onClose={() => {}} />)
   return { getRoundComparison, exportRoundComparisonCsv, printRoundComparison }
 }

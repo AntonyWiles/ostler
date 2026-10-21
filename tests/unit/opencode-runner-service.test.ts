@@ -20,8 +20,8 @@ import {
   isPathWithinSlot,
   assertPathWithinSlot
 } from '../../electron/services/opencode/slot-path-check'
-import type { HarnessSession, NexusConfig, WatchedProject } from '../../src/shared/nexus-api'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+import type { HarnessSession, OstlerConfig, WatchedProject } from '../../src/shared/ostler-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 // The Low-IL launcher is faked below, so the Windows-only platform gate is the
@@ -98,10 +98,10 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
   let database: EventDatabase
   let harnessService: HarnessService
   let project: WatchedProject
-  let config: NexusConfig
+  let config: OstlerConfig
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-opencode-runner-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-opencode-runner-'))
     projectDir = path.join(tempDir, 'project')
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'app.ts'), 'original\n')
@@ -136,9 +136,9 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
 
   describe('defense-in-depth path validation', () => {
     it('allows paths within the slot directory', () => {
-      const slot = 'C:\\nexus\\slots\\slot-1'
-      expect(isPathWithinSlot(slot, 'C:\\nexus\\slots\\slot-1\\file.ts')).toBe(true)
-      expect(isPathWithinSlot(slot, 'C:\\nexus\\slots\\slot-1\\src\\sub\\file.ts')).toBe(true)
+      const slot = 'C:\\ostler\\slots\\slot-1'
+      expect(isPathWithinSlot(slot, 'C:\\ostler\\slots\\slot-1\\file.ts')).toBe(true)
+      expect(isPathWithinSlot(slot, 'C:\\ostler\\slots\\slot-1\\src\\sub\\file.ts')).toBe(true)
       expect(isPathWithinSlot(slot, 'file.ts')).toBe(true)
       expect(isPathWithinSlot(slot, 'src/sub/file.ts')).toBe(true)
       expect(() => assertPathWithinSlot(slot, 'src/file.ts', 'write')).not.toThrow()
@@ -146,27 +146,27 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
 
     // Backslash paths only separate directories on Windows; elsewhere they are one filename.
     it.runIf(process.platform === 'win32')('blocks paths escaping the slot directory', () => {
-      const slot = 'C:\\nexus\\slots\\slot-1'
-      expect(isPathWithinSlot(slot, 'C:\\nexus\\slots\\slot-2\\file.ts')).toBe(false)
+      const slot = 'C:\\ostler\\slots\\slot-1'
+      expect(isPathWithinSlot(slot, 'C:\\ostler\\slots\\slot-2\\file.ts')).toBe(false)
       expect(isPathWithinSlot(slot, 'C:\\Windows\\System32\\calc.exe')).toBe(false)
       expect(isPathWithinSlot(slot, '..\\..\\secret.txt')).toBe(false)
       expect(isPathWithinSlot(slot, '../../secret.txt')).toBe(false)
       expect(() => assertPathWithinSlot(slot, '../../secret.txt', 'write')).toThrow(
-        /Nexus defense-in-depth: write execution outside workspace slot is blocked/
+        /Ostler defense-in-depth: write execution outside workspace slot is blocked/
       )
     })
 
     it.skipIf(process.platform === 'win32')(
       'blocks POSIX paths escaping the slot directory',
       () => {
-        const slot = '/nexus/slots/slot-1'
-        expect(isPathWithinSlot(slot, '/nexus/slots/slot-1/src/file.ts')).toBe(true)
-        expect(isPathWithinSlot(slot, '/nexus/slots/slot-2/file.ts')).toBe(false)
-        expect(isPathWithinSlot(slot, '/nexus/slots/slot-10/file.ts')).toBe(false)
+        const slot = '/ostler/slots/slot-1'
+        expect(isPathWithinSlot(slot, '/ostler/slots/slot-1/src/file.ts')).toBe(true)
+        expect(isPathWithinSlot(slot, '/ostler/slots/slot-2/file.ts')).toBe(false)
+        expect(isPathWithinSlot(slot, '/ostler/slots/slot-10/file.ts')).toBe(false)
         expect(isPathWithinSlot(slot, '/etc/passwd')).toBe(false)
         expect(isPathWithinSlot(slot, '../../secret.txt')).toBe(false)
         expect(() => assertPathWithinSlot(slot, '../../secret.txt', 'write')).toThrow(
-          /Nexus defense-in-depth: write execution outside workspace slot is blocked/
+          /Ostler defense-in-depth: write execution outside workspace slot is blocked/
         )
       }
     )
@@ -208,7 +208,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     })
   })
 
-  it("takes the agent's own effort with its own model, Nexus AI's otherwise, the project's on an override", () => {
+  it("takes the agent's own effort with its own model, Ostler AI's otherwise, the project's on an override", () => {
     config.ai = { ...config.ai, provider: 'openai', model: 'gpt-global', effort: 'low' }
     config.harness = { ...config.harness, agentProvider: '', agentModel: '', agentEffort: 'max' }
     expect(resolveOpenCodeTarget(config, project).effort).toBe('low')
@@ -262,7 +262,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     })
   })
 
-  it("uses the built-in agent's own model from Settings › Agents, else Nexus AI's", () => {
+  it("uses the built-in agent's own model from Settings › Agents, else Ostler AI's", () => {
     config.ai = { ...config.ai, provider: 'openai', model: 'gpt-global' }
     config.harness = { ...config.harness, agentProvider: '', agentModel: '' }
     expect(resolveOpenCodeTarget(config, project)).toMatchObject({ modelID: 'gpt-global' })
@@ -300,7 +300,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
 
   it('ends an embedded session a force-quit left marked active instead of leaving it working forever', async () => {
     const task = harnessService.addTask(project, 'Fix the bug', 'Do the thing')
-    // Started by a previous Nexus run that died without stopAll: the session
+    // Started by a previous Ostler run that died without stopAll: the session
     // is stored as active, but no runner in this process is tracking it.
     const session = await harnessService.startEmbeddedSessionForTask(project, task.id)
     const stopWorkspaceProcesses = vi.fn().mockResolvedValue([])
@@ -316,7 +316,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const state = harnessService.getState(project)
     expect(state.activeSessions.find((item) => item.id === session.id)?.status).not.toBe('active')
     expect(stopWorkspaceProcesses).toHaveBeenCalledWith(session.workspace!.worktreePath)
-    // Nexus cut it off; the agent did not give up, so the task is not held.
+    // Ostler cut it off; the agent did not give up, so the task is not held.
     expect(state.taskQueue.find((item) => item.id === task.id)?.hold).toBeFalsy()
     // Idempotent: a second startup finds nothing left to recover.
     expect(await runner.recoverInterruptedSessions(project)).toBe(0)
@@ -360,9 +360,9 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     expect(command).toBe('C:\\fake\\opencode.exe')
     expect(args).toEqual(['serve', '--port', '42011', '--hostname', '127.0.0.1'])
     expect(cwd).toBe(session.workspace!.worktreePath)
-    expect(options.environment.NEXUS_BRIDGE_PORT).toBeDefined()
-    expect(options.environment.NEXUS_BRIDGE_SECRET).toBeDefined()
-    expect(options.environment.NEXUS_SESSION_ID).toBe(session.id)
+    expect(options.environment.OSTLER_BRIDGE_PORT).toBeDefined()
+    expect(options.environment.OSTLER_BRIDGE_SECRET).toBeDefined()
+    expect(options.environment.OSTLER_SESSION_ID).toBe(session.id)
 
     const messageRequest = vi
       .mocked(fetchImpl)
@@ -373,7 +373,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const prompt = JSON.parse(String(messageRequest?.[1]?.body)) as {
       parts: Array<{ text: string }>
     }
-    expect(prompt.parts[0].text).toContain('nexus_complete_task')
+    expect(prompt.parts[0].text).toContain('ostler_complete_task')
 
     // The turn-long POST must carry a dispatcher with the header/body timeouts
     // disabled. undici's 300s headersTimeout default otherwise overrides
@@ -387,7 +387,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     // a second copy in the prompt is what they are deliberately not.
     expect(prompt.parts[0].text).toContain('Fix the bug')
     expect(prompt.parts[0].text).toContain(session.workspace!.baseBranch)
-    expect(prompt.parts[0].text).toContain('NEXUS_AGENT_INSTRUCTIONS.md')
+    expect(prompt.parts[0].text).toContain('OSTLER_AGENT_INSTRUCTIONS.md')
 
     // Verify injected plugin and tool files in slot
     const slotPath = session.workspace!.worktreePath
@@ -397,21 +397,21 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       path.basename(slotPath),
       'opencode-home'
     )
-    const pluginPath = path.join(runtimeHome, 'plugins', 'nexus-plugin.js')
-    const toolPath = path.join(runtimeHome, 'config', 'opencode', 'tool', 'nexus_ask_question.ts')
+    const pluginPath = path.join(runtimeHome, 'plugins', 'ostler-plugin.js')
+    const toolPath = path.join(runtimeHome, 'config', 'opencode', 'tool', 'ostler_ask_question.ts')
     const completionToolPath = path.join(
       runtimeHome,
       'config',
       'opencode',
       'tool',
-      'nexus_complete_task.ts'
+      'ostler_complete_task.ts'
     )
     const configPath = path.join(runtimeHome, 'config', 'opencode', 'opencode.json')
     const instructionsPath = path.join(
       runtimeHome,
       'config',
       'opencode',
-      'NEXUS_AGENT_INSTRUCTIONS.md'
+      'OSTLER_AGENT_INSTRUCTIONS.md'
     )
 
     expect(fs.existsSync(pluginPath)).toBe(true)
@@ -424,8 +424,8 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     // rather than being stated once in the opening message and scrolling away
     // behind a long tool transcript.
     const instructions = fs.readFileSync(instructionsPath, 'utf8')
-    expect(instructions).toContain('nexus_complete_task')
-    expect(instructions).toContain('nexus_ask_question')
+    expect(instructions).toContain('ostler_complete_task')
+    expect(instructions).toContain('ostler_ask_question')
     expect(instructions).toContain('Uncommitted changes are never merged')
     expect(instructions).toContain(session.workspace!.baseBranch)
     expect(instructions).toContain(session.workspace!.baseCommit)
@@ -436,10 +436,10 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       instructions?: string[]
     }
     expect(slotConfig.instructions).toEqual([instructionsPath.replace(/\\/g, '/')])
-    expect(fs.existsSync(path.join(slotPath, '.nexus-opencode-home'))).toBe(false)
+    expect(fs.existsSync(path.join(slotPath, '.ostler-opencode-home'))).toBe(false)
     expect(fs.existsSync(path.join(slotPath, '.opencode'))).toBe(false)
     // Legacy plural `tools` directories are not scanned by opencode: writing
-    // there is what silently stripped the agent of nexus_complete_task.
+    // there is what silently stripped the agent of ostler_complete_task.
     expect(fs.existsSync(path.join(runtimeHome, 'tools'))).toBe(false)
     expect(fs.existsSync(path.join(slotPath, '.opencode', 'tools'))).toBe(false)
 
@@ -491,13 +491,13 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       'config',
       'opencode'
     )
-    const conventionsPath = path.join(configDir, 'NEXUS_PROJECT_CONVENTIONS.md')
+    const conventionsPath = path.join(configDir, 'OSTLER_PROJECT_CONVENTIONS.md')
     expect(fs.readFileSync(conventionsPath, 'utf8')).toBe(resolveProjectConventions(project))
     const slotConfig = JSON.parse(
       fs.readFileSync(path.join(configDir, 'opencode.json'), 'utf8')
     ) as Record<string, unknown>
     expect(slotConfig.instructions).toEqual([
-      path.join(configDir, 'NEXUS_AGENT_INSTRUCTIONS.md').replace(/\\/g, '/'),
+      path.join(configDir, 'OSTLER_AGENT_INSTRUCTIONS.md').replace(/\\/g, '/'),
       conventionsPath.replace(/\\/g, '/')
     ])
     // Only `instructions` changed: opencode rejects any unknown top-level key.
@@ -620,10 +620,10 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       .taskQueue.find((item) => item.id === task.id)!
     await runner.start(project, session, claimedTask)
     const env = launch.mock.calls[0][3].environment
-    const base = `http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`
+    const base = `http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}`
     const headers = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+      Authorization: `Bearer ${env.OSTLER_BRIDGE_SECRET}`
     }
     await modelReplied(base, headers, session.id, project.id)
     const completeRes = await fetch(`${base}/complete`, {
@@ -727,11 +727,11 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await runner.start(project, session, claimedTask)
     const env = launch.mock.calls[0][3].environment
     const post = (event: unknown) =>
-      fetch(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}/event`, {
+      fetch(`http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}/event`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+          Authorization: `Bearer ${env.OSTLER_BRIDGE_SECRET}`
         },
         body: JSON.stringify({ sessionId: session.id, projectId: project.id, event })
       })
@@ -814,8 +814,8 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await runner.start(project, session, claimedTask)
 
     const env = launch.mock.calls[0][3].environment
-    const bridgePort = env.NEXUS_BRIDGE_PORT
-    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+    const bridgePort = env.OSTLER_BRIDGE_PORT
+    const bridgeSecret = env.OSTLER_BRIDGE_SECRET
 
     expect(runner.isRunning(session.id)).toBe(true)
 
@@ -891,10 +891,15 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const env = launch.mock.calls[0][3].environment
     const headers = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+      Authorization: `Bearer ${env.OSTLER_BRIDGE_SECRET}`
     }
 
-    await modelReplied(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`, headers, session.id, project.id)
+    await modelReplied(
+      `http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}`,
+      headers,
+      session.id,
+      project.id
+    )
     // A report that names changed files is refused unless the branch shows work.
     const worktree = session.workspace!.worktreePath
     fs.mkdirSync(path.join(worktree, 'docs'), { recursive: true })
@@ -904,7 +909,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await simpleGit(worktree).add('docs/audit.md')
     await simpleGit(worktree).commit('Audit the API surface')
 
-    const completeRes = await fetch(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}/complete`, {
+    const completeRes = await fetch(`http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}/complete`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -918,7 +923,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     })
     expect(completeRes.status).toBe(200)
 
-    await fetch(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}/event`, {
+    await fetch(`http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}/event`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -970,8 +975,8 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await runner.start(project, session, claimedTask)
 
     const env = launch.mock.calls[0][3].environment
-    const bridgePort = env.NEXUS_BRIDGE_PORT
-    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+    const bridgePort = env.OSTLER_BRIDGE_PORT
+    const bridgeSecret = env.OSTLER_BRIDGE_SECRET
 
     // Initiate question via bridge (runs in background because it blocks until answered)
     let askResponse: Response | null = null
@@ -1071,7 +1076,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
 
   it('passes provider API key as environment variable only and never writes it to disk anywhere', async () => {
     const secretApiKey = 'sk-ant-SUPER-SECRET-API-KEY-NEVER-PERSIST-TO-DISK-12345'
-    const customConfig: NexusConfig = {
+    const customConfig: OstlerConfig = {
       ...DEFAULT_CONFIG,
       ai: {
         ...DEFAULT_CONFIG.ai,
@@ -1114,7 +1119,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const launchEnv = launch.mock.calls[0][3].environment
     expect(launchEnv.ANTHROPIC_API_KEY).toBe(secretApiKey)
 
-    // Recursively check all files under tempDir (including slot directory, .opencode, .nexus-opencode-home, dataDir, logs)
+    // Recursively check all files under tempDir (including slot directory, .opencode, .ostler-opencode-home, dataDir, logs)
     function getAllFiles(dir: string): string[] {
       const entries = fs.readdirSync(dir, { withFileTypes: true })
       const files: string[] = []
@@ -1174,8 +1179,8 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await runner.start(project, session, claimedTask)
 
     const env = launch.mock.calls[0][3].environment
-    const bridgePort = env.NEXUS_BRIDGE_PORT
-    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+    const bridgePort = env.OSTLER_BRIDGE_PORT
+    const bridgeSecret = env.OSTLER_BRIDGE_SECRET
 
     expect(runner.isRunning(session.id)).toBe(true)
 
@@ -1300,8 +1305,8 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
         deps: { launch: ReturnType<typeof vi.fn> }
       }
     ).deps.launch
-    const bridgePort = launchMock.mock.calls[0][3].environment.NEXUS_BRIDGE_PORT
-    const bridgeSecret = launchMock.mock.calls[0][3].environment.NEXUS_BRIDGE_SECRET
+    const bridgePort = launchMock.mock.calls[0][3].environment.OSTLER_BRIDGE_PORT
+    const bridgeSecret = launchMock.mock.calls[0][3].environment.OSTLER_BRIDGE_SECRET
 
     const toolCallRes = await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
       method: 'POST',
@@ -1357,8 +1362,8 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await runner.start(project, session, claimedTask)
 
     const env = launch.mock.calls[0][3].environment
-    const bridgePort = env.NEXUS_BRIDGE_PORT
-    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+    const bridgePort = env.OSTLER_BRIDGE_PORT
+    const bridgeSecret = env.OSTLER_BRIDGE_SECRET
 
     // Send message.created event with usage
     await fetch(`http://127.0.0.1:${bridgePort}/event`, {
@@ -1431,8 +1436,8 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await runner.start(project, session, claimedTask)
 
     const env = launch.mock.calls[0][3].environment
-    const bridgePort = env.NEXUS_BRIDGE_PORT
-    const bridgeSecret = env.NEXUS_BRIDGE_SECRET
+    const bridgePort = env.OSTLER_BRIDGE_PORT
+    const bridgeSecret = env.OSTLER_BRIDGE_SECRET
 
     // Send a tool call
     await fetch(`http://127.0.0.1:${bridgePort}/tool-call`, {
@@ -1508,7 +1513,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     )
   })
 
-  it('stopAll() stops every tracked session, e.g. when Nexus itself is shutting down', async () => {
+  it('stopAll() stops every tracked session, e.g. when Ostler itself is shutting down', async () => {
     const taskA = harnessService.addTask(project, 'Task A', 'A')
     const taskB = harnessService.addTask(project, 'Task B', 'B')
     const sessionA = await harnessService.startEmbeddedSessionForTask(project, taskA.id)
@@ -1554,7 +1559,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     expect(state.activeSessions).toEqual([])
     const runs = harnessService.getRecentRuns(project)
     for (const id of [sessionA.id, sessionB.id]) {
-      expect(runs.find((r) => r.sessionId === id)?.detail).toContain('Nexus Dashboard was closed')
+      expect(runs.find((r) => r.sessionId === id)?.detail).toContain('Ostler was closed')
     }
   })
 
@@ -1605,9 +1610,9 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       fetchImpl,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+        Authorization: `Bearer ${env.OSTLER_BRIDGE_SECRET}`
       },
-      bridgeUrl: `http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}`
+      bridgeUrl: `http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}`
     }
   }
 
@@ -1657,15 +1662,15 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
 
     const messages = sentMessages(fetchImpl)
     expect(messages).toHaveLength(2)
-    expect(messages[1]).toContain('Automated message from Nexus')
+    expect(messages[1]).toContain('Automated message from Ostler')
     expect(messages[1]).toContain('Your task has not changed')
-    expect(messages[1]).toContain('nexus_complete_task')
+    expect(messages[1]).toContain('ostler_complete_task')
     expect(
       harnessService.getState(project).activeSessions.find((s) => s.id === session.id)
         ?.embeddedRuntime?.nudgeCount
     ).toBe(1)
 
-    // Budget spent: Nexus gives up rather than arguing with the model forever.
+    // Budget spent: Ostler gives up rather than arguing with the model forever.
     await idle('evt_idle_2')
     expect(runner.isRunning(session.id)).toBe(false)
     expect(killProcess).toHaveBeenCalledWith(5060)
@@ -1699,7 +1704,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       .map(([, init]) => JSON.parse(String(init?.body)) as { parts: Array<{ text: string }> })
     expect(posted).toHaveLength(1)
     expect(posted[0].parts[0].text).toBe(
-      '[Guidance from Jordan, the person you are working for, sent through Nexus]\nSkip the **old** tests.'
+      '[Guidance from Jordan, the person you are working for, sent through Ostler]\nSkip the **old** tests.'
     )
     expect(sent.deliveredAt).not.toBeNull()
     expect(harnessService.getState(project).guidance?.[0].deliveredAt).toBe(sent.deliveredAt)

@@ -12,7 +12,7 @@ import {
   type MonacoThemeData
 } from './monaco-theme-data'
 
-export { MONACO_THEME_NAME, type NexusMonacoTheme } from './monaco-theme-data'
+export { MONACO_THEME_NAME, type OstlerMonacoTheme } from './monaco-theme-data'
 
 /** Reads one theme's tokens from a hidden element carrying its data-theme. */
 function readTokens(theme: 'light' | 'dark'): (token: string) => string {
@@ -33,8 +33,8 @@ interface MonacoLike {
   editor: { defineTheme: (name: string, data: MonacoThemeData) => void }
 }
 
-/** Defines both Nexus themes on a Monaco instance. Safe to call more than once. */
-export function defineNexusMonacoThemes(monaco: MonacoLike): void {
+/** Defines both Ostler themes on a Monaco instance. Safe to call more than once. */
+export function defineOstlerMonacoThemes(monaco: MonacoLike): void {
   for (const theme of ['light', 'dark'] as const) {
     monaco.editor.defineTheme(
       MONACO_THEME_NAME[theme],

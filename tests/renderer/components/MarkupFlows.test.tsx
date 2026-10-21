@@ -2,12 +2,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LibraryItem } from '@shared/nexus-api'
+import type { LibraryItem } from '@shared/ostler-api'
 import type { SnipPreview } from '@shared/snip'
 import { QuickAddProvider, useQuickAdd } from '@renderer/components/quick-add/QuickAddProvider'
 import { MarkUpCopyButton } from '@renderer/components/markup/MarkUpCopyButton'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 import { makeWorkItem } from '../fixtures/planning-records'
 
 /**
@@ -18,8 +18,8 @@ import { makeWorkItem } from '../fixtures/planning-records'
 
 const project = { id: 'p1', name: 'Website', enabled: true, path: null }
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [project], loading: false, refreshProjects: async () => {} })
 }))
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
@@ -91,7 +91,7 @@ describe('Mark up from quick add', () => {
       value: { ...SNIP, thumbnail: 'data:image/png;base64,marked' }
     }))
     const saveSnipToTask = vi.fn(async () => ({ ok: true as const, value: {} as never }))
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
       createPlanningWorkItem: (async (projectId: string, input: { title: string }) => ({
         ok: true as const,
@@ -124,7 +124,7 @@ describe('Mark up from quick add', () => {
 
   it('Cancel in the editor keeps the snip as it was', async () => {
     const replaceSnip = vi.fn()
-    installNexusApi({
+    installOstlerApi({
       getPlanningLabels: async () => ({ ok: true, value: [] }),
       getSnipFullPicture: async () => ({
         ok: true,
@@ -185,7 +185,7 @@ describe('Mark up a copy', () => {
       ok: true as const,
       value: { bytes: Uint8Array.from([1]), mimeType: 'image/png' }
     }))
-    installNexusApi({ getLibraryImage, saveMarkedUpCopy, updateLibraryItem })
+    installOstlerApi({ getLibraryImage, saveMarkedUpCopy, updateLibraryItem })
     const onSaved = vi.fn()
     render(
       <ToastProvider>
@@ -207,7 +207,7 @@ describe('Mark up a copy', () => {
   })
 
   it('is not offered on a picture a canvas cannot open', () => {
-    installNexusApi()
+    installOstlerApi()
     const svg = { ...IMAGE, file: { ...IMAGE.file!, mimeType: 'image/svg+xml' } }
     render(
       <ToastProvider>

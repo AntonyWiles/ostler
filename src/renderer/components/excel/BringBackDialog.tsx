@@ -3,7 +3,7 @@ import type {
   CsvUpdateApplyRequest,
   CsvUpdatePreview,
   CsvUpdateSkipReason
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { Button, Checkbox, Dialog, InlineAlert } from '../../ui'
 import { t } from '@shared/i18n'
 import './EditInExcel.css'

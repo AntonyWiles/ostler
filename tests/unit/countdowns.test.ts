@@ -7,7 +7,7 @@ import { PlanningService } from '../../electron/services/planning-service'
 import {
   LATEST_SCHEMA_VERSION,
   MIGRATIONS,
-  migrateNexusDatabase
+  migrateOstlerDatabase
 } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 import {
@@ -105,7 +105,7 @@ describe('the countdown migration (N5.2b)', () => {
   let tempDir: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-countdown-migration-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-countdown-migration-'))
   })
 
   afterEach(() => {
@@ -113,10 +113,10 @@ describe('the countdown migration (N5.2b)', () => {
   })
 
   it('adds countdown to the pins there are, off', async () => {
-    const dbPath = path.join(tempDir, 'nexus.db')
+    const dbPath = path.join(tempDir, 'ostler.db')
     const options = { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' }
     const before = MIGRATIONS.filter((migration) => migration.version < 49)
-    await migrateNexusDatabase(dbPath, options, before)
+    await migrateOstlerDatabase(dbPath, options, before)
     const db = new Database(dbPath)
     db.prepare(
       `INSERT INTO pins (id, place, project_id, kind, target_id, order_key, created_at)
@@ -124,7 +124,7 @@ describe('the countdown migration (N5.2b)', () => {
     ).run(P1)
     db.close()
 
-    const result = await migrateNexusDatabase(dbPath, options)
+    const result = await migrateOstlerDatabase(dbPath, options)
     expect(result.to).toBe(LATEST_SCHEMA_VERSION)
     const after = new Database(dbPath)
     expect(after.prepare('SELECT countdown FROM pins').all()).toEqual([{ countdown: 0 }])
@@ -138,7 +138,7 @@ describe('countdowns on pins (N5.2b)', () => {
   let daysOff: DayOffSpan[]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-countdowns-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-countdowns-'))
     const dbPath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(dbPath, () => [P1, P2])
     daysOff = []

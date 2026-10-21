@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   AssignedTasksQuery,
   WorkloadTasksQuery,
@@ -7,7 +7,7 @@ import type {
   Briefing,
   BriefingWriteUp,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { parseTaskFilter } from '@shared/task-filter'
 import { shiftIsoDate, todayIsoDate } from '@shared/dates'
 import { localInstant } from '@shared/reminder-settings'
@@ -33,7 +33,7 @@ export interface HomeHandlerDependencies {
   homeService: HomeService
   /** Since you were last here (N1.6). */
   briefingService: BriefingService
-  /** Write it up: Nexus AI's paragraph, through `requireAi`. */
+  /** Write it up: Ostler AI's paragraph, through `requireAi`. */
   writeBriefing(briefing: Briefing): Promise<BriefingWriteUp>
   gettingStartedService: GettingStartedService
   inboxService: InboxService

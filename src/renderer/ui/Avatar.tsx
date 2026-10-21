@@ -16,7 +16,7 @@ export interface AvatarProps {
 
 const PALETTE_SIZE = 6
 
-/** Up to two initials: "Ada Lovelace" → "AL", "nexus" → "N". */
+/** Up to two initials: "Ada Lovelace" → "AL", "ostler" → "N". */
 export const initials = initialsFromName
 
 /** A stable palette slot for a name, so a person keeps their colour. */

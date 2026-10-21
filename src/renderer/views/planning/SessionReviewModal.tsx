@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { HarnessSession, HarnessTask } from '@shared/nexus-api'
+import { HarnessSession, HarnessTask } from '@shared/ostler-api'
 import { CodeWorkspaceRoot } from '../project-detail/types'
 import { ProvenanceBadge } from '../../components/ProvenanceBadge'
 import { LiveTranscriptModal } from './LiveTranscriptModal'
@@ -33,7 +33,7 @@ import {
   type SeverityFilter
 } from './ReviewerFindings'
 import { REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
-import type { HarnessReviewFinding } from '@shared/nexus-api'
+import type { HarnessReviewFinding } from '@shared/ostler-api'
 import { answeredAlertText, CommentAnswersChecklist } from './CommentAnswers'
 import {
   answerTarget,
@@ -114,7 +114,7 @@ export function SessionReviewModal({
         confirmLabel: t('agents:tryIt.closeConfirm')
       })
       if (!stop) return
-      await window.nexusAPI.stopTryRun(id, s.id)
+      await window.ostlerAPI.stopTryRun(id, s.id)
     }
     onClose()
   }
@@ -230,7 +230,7 @@ export function SessionReviewModal({
     let live = true
     void Promise.all(
       given.map(async (entry) => {
-        const result = await window.nexusAPI.getLibraryItem(id, entry.libraryItemId)
+        const result = await window.ostlerAPI.getLibraryItem(id, entry.libraryItemId)
         return [entry.libraryItemId, result.ok ? result.value.revision : null] as const
       })
     ).then((pairs) => {
@@ -305,7 +305,7 @@ export function SessionReviewModal({
   const askReviewer = async () => {
     setAsking(true)
     try {
-      await runHarnessAction(() => window.nexusAPI.startHarnessReview(id, s.id))
+      await runHarnessAction(() => window.ostlerAPI.startHarnessReview(id, s.id))
     } finally {
       setAsking(false)
     }
@@ -848,7 +848,7 @@ export function SessionReviewModal({
               onReject={(reason, disposition, runAgainWith) => {
                 const sent = comments.drafts
                 void runAndClose(async () => {
-                  const result = await window.nexusAPI.sendBackHarnessTaskWork(
+                  const result = await window.ostlerAPI.sendBackHarnessTaskWork(
                     id,
                     s.id,
                     reason,

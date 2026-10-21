@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useShortcuts } from '@renderer/navigation/shortcuts'
 import { runAppCommand, useAppCommands } from '@renderer/shell/app-commands'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 function Shell({ children, newTask }: { children?: React.ReactNode; newTask: () => void }) {
   useShortcuts({ 'new-task': newTask })
@@ -19,7 +19,7 @@ function Project({ newTask, print }: { newTask: () => void; print: () => void })
 
 describe('menu commands (P8.2)', () => {
   it("run a shortcut's handler, the project's over the app's whichever mounted first", () => {
-    installNexusApi()
+    installOstlerApi()
     const appNewTask = vi.fn()
     const projectNewTask = vi.fn()
     const print = vi.fn()

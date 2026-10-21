@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { processesInsideDirectory } from '../../electron/services/harness/workspace-processes'
 
-const slot = 'C:\\Users\\me\\AppData\\Roaming\\nexus-dashboard\\harness\\abc\\workspaces\\slot-1'
+const slot = 'C:\\Users\\me\\AppData\\Roaming\\ostler\\harness\\abc\\workspaces\\slot-1'
 
 describe('processesInsideDirectory', () => {
   it('finds a detached dev server running out of the workspace node_modules', () => {

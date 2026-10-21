@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NexusAPI, PlanningWorkItem } from '@shared/nexus-api'
+import type { OstlerAPI, PlanningWorkItem } from '@shared/ostler-api'
 import type {
   Contact,
   ContactInput,
@@ -16,7 +16,7 @@ import { ContactsView } from '@renderer/views/contacts/ContactsView'
 import { TaskContactsSection } from '@renderer/contacts/TaskContactsSection'
 import { ImportContactsDialog } from '@renderer/contacts/ImportContactsDialog'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const TASK = {
   id: 't1',
@@ -46,7 +46,7 @@ function fakeContacts(initial: Contact[], tasks: Record<string, ContactTask[]> =
   let contacts = [...initial]
   let links: TaskContact[] = []
   let next = 1
-  const api: Partial<NexusAPI> = {
+  const api: Partial<OstlerAPI> = {
     listContacts: async () => ({
       ok: true,
       value: [...contacts].sort((a, b) => a.name.localeCompare(b.name))
@@ -144,7 +144,7 @@ describe('the Contacts view (N6.5)', () => {
         }
       ]
     })
-    installNexusApi(api)
+    installOstlerApi(api)
     wrap(<ContactsView />)
     const list = await screen.findByRole('region', { name: 'Contact list' })
     expect(
@@ -175,7 +175,7 @@ describe('the Contacts view (N6.5)', () => {
 
   it('makes a new contact, edits it with Undo, and deletes after asking, with Undo', async () => {
     const { api, contacts } = fakeContacts([])
-    installNexusApi(api)
+    installOstlerApi(api)
     wrap(<ContactsView />)
     expect(await screen.findByText('No contacts yet')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'New contact' }))
@@ -226,7 +226,7 @@ describe('the Contacts view (N6.5)', () => {
 describe("the drawer's Contacts section (N6.5)", () => {
   it('names a contact with a role, shows Call and Email, and removes it with Undo', async () => {
     const { api, links } = fakeContacts([ROSA, ADAM])
-    installNexusApi(api)
+    installOstlerApi(api)
     wrap(<TaskContactsSection item={TASK} />, '/projects/p1/tasks/t1')
     expect(await screen.findByText(/No contacts named/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add a contact' }))
@@ -260,7 +260,7 @@ describe("the drawer's Contacts section (N6.5)", () => {
 
   it('makes a new contact inline from what was typed', async () => {
     const { api } = fakeContacts([])
-    installNexusApi(api)
+    installOstlerApi(api)
     wrap(<TaskContactsSection item={TASK} />, '/projects/p1/tasks/t1')
     fireEvent.click(await screen.findByRole('button', { name: 'Add a contact' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Contact' }), {
@@ -292,7 +292,7 @@ describe('the import preview (N6.5)', () => {
       ok: true as const,
       value: { created: [ADAM], updated: [ROSA] }
     }))
-    installNexusApi({
+    installOstlerApi({
       readVCardFile: async () => ({
         ok: true,
         value: {

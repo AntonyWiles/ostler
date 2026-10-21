@@ -2,8 +2,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ExecutionQueueSection } from '@renderer/views/planning/ExecutionQueueSection'
-import type { HarnessProjectState, HarnessSession, HarnessTask } from '@shared/nexus-api'
-import { RENDERER_DEFAULT_CONFIG, installNexusApi } from '../../fixtures/nexus-api'
+import type { HarnessProjectState, HarnessSession, HarnessTask } from '@shared/ostler-api'
+import { RENDERER_DEFAULT_CONFIG, installOstlerApi } from '../../fixtures/ostler-api'
 import { ConfirmProvider } from '@renderer/ui'
 
 function task(id: string, title: string, status: HarnessTask['status']): HarnessTask {
@@ -59,7 +59,7 @@ function renderQueue(
     openSessionTranscript?: (sessionId: string) => void
   } = {}
 ) {
-  installNexusApi({
+  installOstlerApi({
     getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
   })
   return render(
@@ -201,14 +201,14 @@ describe('ExecutionQueueSection row actions', () => {
         state: 'failed',
         baseBranch: 'main',
         baseCommit: 'abc',
-        branchName: 'nexus/t9-work-waiting',
+        branchName: 'ostler/t9-work-waiting',
         worktreePath: 'C:/copies/t9',
         hasWork: false,
         preparedAt: '2026-01-01T00:00:00.000Z',
         failure: 'disk full'
       }
     } as HarnessTask
-    installNexusApi({
+    installOstlerApi({
       getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
     })
     render(
@@ -245,7 +245,7 @@ describe('ExecutionQueueSection row actions', () => {
   it('reorders queued runs with named buttons the keyboard can reach', () => {
     const queued = [task('t1', 'First run', 'pending'), task('t2', 'Second run', 'pending')]
     const nudgeHarnessTask = vi.fn()
-    installNexusApi({
+    installOstlerApi({
       getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
     })
     render(
@@ -282,7 +282,7 @@ describe('ExecutionQueueSection row actions', () => {
 
 describe('ExecutionQueueSection run models (D42)', () => {
   function renderWithSettings(tasks: HarnessTask[], sessions: HarnessSession[] = []) {
-    installNexusApi({
+    installOstlerApi({
       getConfig: async () => ({
         ok: true,
         value: {
@@ -363,7 +363,7 @@ describe('ExecutionQueueSection run models (D42)', () => {
 
 describe('ExecutionQueueSection Clear queue', () => {
   it('says the tasks stay in Ready and are queued again while agents are on', async () => {
-    installNexusApi({
+    installOstlerApi({
       getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not configured' })
     })
     const tasks = [task('t1', 'One', 'pending'), task('t2', 'Two', 'pending')]

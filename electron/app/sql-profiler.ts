@@ -5,13 +5,13 @@ import { join } from 'path'
 /**
  * Development-only SQL profiler, for finding the slow queries (P9.1).
  *
- * Off unless the main process starts with `NEXUS_PROFILE_SQL=1`. When on,
+ * Off unless the main process starts with `OSTLER_PROFILE_SQL=1`. When on,
  * every statement any service prepares is timed, and `writeSqlProfile` (on
  * quit) writes the statements by total time to `<dataDir>/logs/sql-profile.json`.
  * `docs/performance.md` says how the slow ones were checked with
  * `EXPLAIN QUERY PLAN`. It never runs in a normal launch.
  */
-const enabled = process.env.NEXUS_PROFILE_SQL === '1'
+const enabled = process.env.OSTLER_PROFILE_SQL === '1'
 
 interface Timing {
   count: number

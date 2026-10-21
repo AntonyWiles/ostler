@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Markdown } from '../../ui/Markdown'
-import type { HarnessGuidance, HarnessSession } from '@shared/nexus-api'
+import type { HarnessGuidance, HarnessSession } from '@shared/ostler-api'
 import { formatRelativeTime } from '@shared/format'
 import { Badge, Button, Dialog, InlineAlert, TextArea, useToast } from '../../ui'
 import { MessageSquare } from '../../ui/icons'
@@ -11,7 +11,7 @@ import './SendGuidance.css'
 const MAX_GUIDANCE_LENGTH = 4000
 
 /**
- * The guidance sent to one run, kept current from the harness state Nexus
+ * The guidance sent to one run, kept current from the harness state Ostler
  * pushes on every change, so a message's delivered state updates while the
  * dialog is open. Loads only while `active`.
  */
@@ -23,10 +23,10 @@ function useRunGuidance(projectId: string, sessionId: string, active: boolean): 
     const pick = (all: HarnessGuidance[] | undefined) => {
       if (current) setGuidance((all ?? []).filter((entry) => entry.sessionId === sessionId))
     }
-    void window.nexusAPI.getHarnessState(projectId).then((result) => {
+    void window.ostlerAPI.getHarnessState(projectId).then((result) => {
       if (result.ok) pick(result.value.guidance)
     })
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.projectId !== projectId || update.field !== 'harness') return
       const state = update.data as { guidance?: HarnessGuidance[] } | null
       if (state) pick(state.guidance)
@@ -108,7 +108,7 @@ function GuidanceDialog({
     if (!text.trim()) return
     setBusy(true)
     setError(null)
-    const result = await window.nexusAPI.sendHarnessGuidance(projectId, session.id, text)
+    const result = await window.ostlerAPI.sendHarnessGuidance(projectId, session.id, text)
     setBusy(false)
     if (!result.ok) {
       setError(result.error)

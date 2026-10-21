@@ -6,7 +6,7 @@ import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { HarnessHttpServer } from '../../electron/services/harness-http-server'
 import { AgentEventStream } from '../../electron/services/agent-events'
-import type { AgentEvent, HarnessPlan, WatchedProject } from '../../src/shared/nexus-api'
+import type { AgentEvent, HarnessPlan, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -39,7 +39,7 @@ describe('plan first over the harness API', () => {
   let server: HarnessHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-plan-first-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-first-http-'))
     const projectPath = path.join(root, 'project')
     await initProjectRepository(projectPath)
     project = {

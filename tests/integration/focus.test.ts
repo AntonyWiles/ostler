@@ -10,7 +10,7 @@ import {
   type FocusState,
   type TimerStart,
   type WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -41,7 +41,7 @@ describe('focus routes (N3.5)', () => {
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-focus-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-focus-http-'))
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
     focus = new FocusService({
       time: planning.time,

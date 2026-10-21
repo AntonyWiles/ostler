@@ -13,7 +13,7 @@ import type {
   PlanningMilestone,
   PlanningWorkItem,
   TimeBlock
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { clockTime, workingMinutes } from '@shared/planning/time-blocks'
 import { dayOffOn } from '@shared/planning/working-days'
 import { useConfig } from '../../../hooks/useConfig'
@@ -771,7 +771,7 @@ export function CalendarView({
       <EmptyState
         icon={CalendarDays}
         title={t('views:calendarView.couldntLoadCalendar')}
-        description={t('views:calendarView.nexusCouldntReadProjects')}
+        description={t('views:calendarView.ostlerCouldntReadProjects')}
         action={
           <Button icon={RefreshCw} onClick={() => void ws.loadPlanning()}>
             {t('views:calendarView.tryAgain')}

@@ -24,7 +24,7 @@ button.ui-item-link:focus-visible {
   outline-offset: var(--focus-ring-offset);
 }
 
-.ui-item-link .nexus-icon {
+.ui-item-link .ostler-icon {
   flex-shrink: 0;
   width: var(--space-300);
   height: var(--space-300);
@@ -95,7 +95,7 @@ button.ui-item-link:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.ui-item-link-picker__option .nexus-icon {
+.ui-item-link-picker__option .ostler-icon {
   flex-shrink: 0;
 }
 

@@ -59,7 +59,7 @@ describe('tips settings', () => {
 describe('config migration 41', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-tips-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-tips-'))
   })
   afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true })

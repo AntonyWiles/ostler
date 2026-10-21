@@ -166,7 +166,7 @@ describe('importing cards (N6.5)', () => {
   let tempDir: string
   let planning: PlanningService
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-vcard-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-vcard-'))
     planning = new PlanningService(await createMigratedDatabase(tempDir), () => [])
   })
   afterEach(() => {

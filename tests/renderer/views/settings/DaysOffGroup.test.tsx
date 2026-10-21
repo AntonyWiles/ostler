@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { DayOff, Person } from '@shared/nexus-api'
+import type { DayOff, Person } from '@shared/ostler-api'
 import { DaysOffGroup } from '@renderer/views/settings/sections/DaysOffGroup'
 import { DaysOffProvider } from '@renderer/context/DaysOffContext'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { SettingsProvider } from '@renderer/views/settings/settings-form'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 const sam: Person = {
   id: 'sam',
@@ -96,7 +96,7 @@ function setup(initial: DayOff[] = []) {
       })
     })
   }
-  installNexusApi(api as never)
+  installOstlerApi(api as never)
   render(
     <ToastProvider>
       <SettingsProvider

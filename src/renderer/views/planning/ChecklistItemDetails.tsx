@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { PlanningChecklistDetail, PlanningChecklistDetailInput } from '@shared/nexus-api'
+import type { PlanningChecklistDetail, PlanningChecklistDetailInput } from '@shared/ostler-api'
 import { checklistDateLabel } from '@shared/planning/checklist-details'
 import { Button, DateField, IconButton, Popover } from '../../ui'
 import { CalendarDays } from '../../ui/icons'

@@ -4,7 +4,7 @@ import type {
   AITaskSplitDraft,
   PlanningWorkItem,
   TaskSplitJob
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { assertResult } from '../../utils/unwrap-result'
 import {
@@ -53,7 +53,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     async (finished: TaskSplitJob) => {
       if (!finished.draftId) return
       try {
-        const result = await window.nexusAPI.getAITaskSplitDraft(
+        const result = await window.ostlerAPI.getAITaskSplitDraft(
           finished.projectId,
           finished.draftId
         )
@@ -78,7 +78,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     if (!goal) return
     let active = true
     void (async () => {
-      const result = await window.nexusAPI.getAITaskSplitJob(goal.projectId, goal.id)
+      const result = await window.ostlerAPI.getAITaskSplitJob(goal.projectId, goal.id)
       if (!active || !result.ok || !result.value) return
       const existing = result.value
       setJob(existing)
@@ -92,7 +92,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
 
   useEffect(() => {
     if (!goal) return undefined
-    return window.nexusAPI.onTaskSplitProgress((incoming) => {
+    return window.ostlerAPI.onTaskSplitProgress((incoming) => {
       if (incoming.projectId !== goal.projectId || incoming.goalId !== goal.id) return
       setJob(incoming)
       if (incoming.status === 'failed') setError(incoming.error)
@@ -121,7 +121,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     setBusy(true)
     setError(null)
     try {
-      const result = await window.nexusAPI.generateAIMasterPlan(goal.projectId, goal.id, sourceIds)
+      const result = await window.ostlerAPI.generateAIMasterPlan(goal.projectId, goal.id, sourceIds)
       assertResult(result)
       setMasterPlan(result.value)
       setSummary(result.value.summary)
@@ -148,7 +148,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
         ...phase,
         included: phaseIncluded.get(phase.code) ?? true
       }))
-      const approveResult = await window.nexusAPI.approveAIMasterPlan(
+      const approveResult = await window.ostlerAPI.approveAIMasterPlan(
         goal.projectId,
         goal.id,
         masterPlan.draftId,
@@ -156,7 +156,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
       )
       assertResult(approveResult)
       // Returns as soon as the job starts; phases arrive over the progress channel.
-      const startResult = await window.nexusAPI.startAITaskSplit(
+      const startResult = await window.ostlerAPI.startAITaskSplit(
         goal.projectId,
         goal.id,
         masterPlan.draftId,
@@ -180,7 +180,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
     if (!job) return
     setError(null)
     try {
-      const result = await window.nexusAPI.retryAITaskSplitPhase(job.jobId, phaseCode)
+      const result = await window.ostlerAPI.retryAITaskSplitPhase(job.jobId, phaseCode)
       assertResult(result)
       setJob(result.value)
     } catch (retryError) {
@@ -195,7 +195,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
   const cancelSplit = async () => {
     if (!job) return
     try {
-      const result = await window.nexusAPI.cancelAITaskSplit(job.jobId)
+      const result = await window.ostlerAPI.cancelAITaskSplit(job.jobId)
       assertResult(result)
       setJob(result.value)
       setStep('master-plan')
@@ -256,7 +256,7 @@ export function AgentPlanWizard({ ws }: { ws: PlanningWorkspace }) {
           attachments: edit.attachments
         }
       })
-      const result = await window.nexusAPI.createAgentPlanTasks(
+      const result = await window.ostlerAPI.createAgentPlanTasks(
         goal.projectId,
         goal.id,
         taskSplit.draftId,
@@ -529,7 +529,7 @@ function stageName(stage: Stage): string {
 
 const STAGE_DESCRIPTION: Record<Stage, string> = {
   get Sources() {
-    return t('ai:agentPlanWizard.chooseWhatNexusAi')
+    return t('ai:agentPlanWizard.chooseWhatOstlerAi')
   },
   get Plan() {
     return t('ai:agentPlanWizard.reviewPlanPhasesBefore')

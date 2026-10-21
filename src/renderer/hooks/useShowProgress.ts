@@ -10,11 +10,11 @@ export function useShowProgress(): boolean {
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const result = await window.nexusAPI.getConfig()
+      const result = await window.ostlerAPI.getConfig()
       if (!cancelled && result.ok) setOn(result.value.ui?.showProgress === true)
     }
     void load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'config') void load()
     })
     return () => {

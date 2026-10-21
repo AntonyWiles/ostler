@@ -1,12 +1,12 @@
 import type { Notification, BrowserWindow } from 'electron'
 import type {
   NavigateRequest,
-  NexusNotification,
+  OstlerNotification,
   NotificationType,
-  NexusConfig
-} from '@shared/nexus-api'
+  OstlerConfig
+} from '@shared/ostler-api'
 import { v4 as uuidv4 } from 'uuid'
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import { inQuietHours } from '@shared/reminder-settings'
 import { sendToWindow } from './send-to-window'
 import { showDesktopNotification } from '../app/off-screen'
@@ -46,7 +46,7 @@ export class NotificationService {
   private readonly clickable = new Set<Notification>()
 
   constructor(
-    private getConfig: () => NexusConfig,
+    private getConfig: () => OstlerConfig,
     private mainWindow: BrowserWindow,
     private now: () => Date = () => new Date()
   ) {}
@@ -102,7 +102,7 @@ export class NotificationService {
     )
 
     // Emit event to renderer via IPC
-    const payload: NexusNotification = {
+    const payload: OstlerNotification = {
       id: uuidv4(),
       type,
       title,

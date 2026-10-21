@@ -1,4 +1,4 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreateSavedViewInput,
   SavedView,
@@ -7,7 +7,7 @@ import type {
   SearchOptions,
   UpdateSavedViewInput,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { PlanningService } from '../services/planning-service'
 import { handleIpc } from './handle-ipc'
 

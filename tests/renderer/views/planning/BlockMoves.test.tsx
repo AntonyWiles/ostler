@@ -9,15 +9,15 @@ import type {
   RendererProject,
   TimeBlock,
   TimeBlocksQuery
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { BlockCard } from '@renderer/components/time-blocks/BlockCard'
 import { useBlockMoveActions } from '@renderer/components/time-blocks/BlockMoves'
-import { NexusProvider } from '@renderer/context/NexusContext'
+import { OstlerProvider } from '@renderer/context/OstlerContext'
 import { TimerProvider } from '@renderer/time/TimerProvider'
 import { MyDaySection } from '@renderer/views/home/MyDaySection'
 import { WeekHours } from '@renderer/views/planning/calendar/WeekHours'
 import { ToastProvider } from '@renderer/ui'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 // Friday 16 October 2026, 11:00: a 09:00 block today has passed.
 const TODAY = '2026-10-16'
@@ -110,16 +110,16 @@ function CardHost({ value }: { value: TimeBlock }) {
 describe('a passed block (N3.4b)', () => {
   it('says it passed and moves to the next free time in one click, with undo', async () => {
     const api = moveApi()
-    installNexusApi({ getProjects: async () => ({ ok: true, value: [project] }), ...api })
+    installOstlerApi({ getProjects: async () => ({ ok: true, value: [project] }), ...api })
     render(
       <MemoryRouter>
-        <NexusProvider>
+        <OstlerProvider>
           <ToastProvider>
             <TimerProvider>
               <CardHost value={block('b1')} />
             </TimerProvider>
           </ToastProvider>
-        </NexusProvider>
+        </OstlerProvider>
       </MemoryRouter>
     )
     const card = await screen.findByRole('dialog', { name: 'Write the proposal' })
@@ -139,16 +139,16 @@ describe('a passed block (N3.4b)', () => {
   })
 
   it('offers no move while the block is still to come or its task is done', async () => {
-    installNexusApi({ getProjects: async () => ({ ok: true, value: [project] }) })
+    installOstlerApi({ getProjects: async () => ({ ok: true, value: [project] }) })
     render(
       <MemoryRouter>
-        <NexusProvider>
+        <OstlerProvider>
           <ToastProvider>
             <TimerProvider>
               <CardHost value={block('b2', { startMinute: 900 })} />
             </TimerProvider>
           </ToastProvider>
-        </NexusProvider>
+        </OstlerProvider>
       </MemoryRouter>
     )
     const card = await screen.findByRole('dialog', { name: 'Write the proposal' })
@@ -171,7 +171,7 @@ function renderMyDay(tasks: MyDayTask[]) {
 describe("Home's passed blocks (N3.4b)", () => {
   it('counts them, shows where each would go, and moves them only on Move them', async () => {
     const api = moveApi()
-    installNexusApi({
+    installOstlerApi({
       getTimeBlocks: async (query: TimeBlocksQuery) => ({
         ok: true,
         value:
@@ -247,7 +247,7 @@ describe('Fill my day (N3.4b)', () => {
       value: { applied: true, blocks: made, previous: [], plan: null }
     }))
     const removeTimeBlocks = vi.fn(async () => ({ ok: true as const, value: made }))
-    installNexusApi({ previewFillDay, applyFillDay, removeTimeBlocks })
+    installOstlerApi({ previewFillDay, applyFillDay, removeTimeBlocks })
     renderMyDay(tasks)
     act(() => screen.getByRole('button', { name: 'Fill my day' }).click())
     const dialog = await screen.findByRole('dialog', { name: 'Fill my day' })
@@ -283,7 +283,7 @@ describe('Fill my day (N3.4b)', () => {
         notPlaced: []
       }
     }))
-    installNexusApi({ previewFillDay })
+    installOstlerApi({ previewFillDay })
     renderMyDay(tasks)
     act(() => screen.getByRole('button', { name: 'Fill my day' }).click())
     const dialog = await screen.findByRole('dialog', { name: 'Fill my day' })
@@ -295,7 +295,7 @@ describe('Fill my day (N3.4b)', () => {
 
   it('shows the plan worked out again when time moved on', async () => {
     const later = { ...fillPlan, now: { date: TODAY, minute: 700 }, pieces: [fillPlan.pieces[0]] }
-    installNexusApi({
+    installOstlerApi({
       previewFillDay: async () => ({ ok: true, value: fillPlan }),
       applyFillDay: async () => ({
         ok: true,
@@ -312,7 +312,7 @@ describe('Fill my day (N3.4b)', () => {
   })
 
   it("draws the preview's blocks faintly on the Week's hours", () => {
-    installNexusApi({})
+    installOstlerApi({})
     render(
       <TimerProvider>
         <WeekHours

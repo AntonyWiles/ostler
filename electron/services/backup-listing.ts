@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import * as path from 'path'
-import type { BackupEntry, BackupManifest, BackupReason } from '@shared/nexus-api'
+import type { BackupEntry, BackupManifest, BackupReason } from '@shared/ostler-api'
 import { LATEST_SCHEMA_VERSION } from './database/migrations'
 
 /**
@@ -19,7 +19,7 @@ export function readManifest(folder: string): BackupManifest | null {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(folder, MANIFEST_FILE), 'utf-8')
     ) as BackupManifest
-    if (manifest.format !== 'nexus-backup' || typeof manifest.schemaVersion !== 'number') {
+    if (manifest.format !== 'ostler-backup' || typeof manifest.schemaVersion !== 'number') {
       return null
     }
     return manifest
@@ -38,13 +38,15 @@ export function toEntry(id: string, manifest: BackupManifest): BackupEntry {
     appVersion: manifest.appVersion,
     schemaVersion: manifest.schemaVersion,
     restoreBlockedReason:
-      manifest.schemaVersion > LATEST_SCHEMA_VERSION ? 'Written by a newer version of Nexus.' : null
+      manifest.schemaVersion > LATEST_SCHEMA_VERSION
+        ? 'Written by a newer version of Ostler.'
+        : null
   }
 }
 
 /**
  * Every readable backup directly inside `root`, newest first. `accept` can
- * narrow it further (the second place lists only the copies Nexus made).
+ * narrow it further (the second place lists only the copies Ostler made).
  */
 export function listBackupsIn(
   root: string,

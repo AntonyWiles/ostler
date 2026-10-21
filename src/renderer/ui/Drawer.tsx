@@ -19,7 +19,7 @@ import { t } from '@shared/i18n'
 export const DRAWER_MIN_WIDTH = 320
 export const DRAWER_DEFAULT_WIDTH = 480
 const KEYBOARD_STEP = 32
-const STORAGE_PREFIX = 'nexus.drawer-width.'
+const STORAGE_PREFIX = 'ostler.drawer-width.'
 
 /** The widest a drawer may be: 90% of the window. */
 function maxWidth(): number {

@@ -1,6 +1,6 @@
 /* Tips and the walkthrough: a small note beside what it explains. Values from tokens.css. */
 
-.nexus-coachmark {
+.ostler-coachmark {
   --tip-arrow: 50%;
   --tip-arrow-size: 12px;
   position: fixed;
@@ -15,16 +15,16 @@
   box-shadow: var(--shadow-lg);
   font-size: var(--text-body);
   line-height: 1.45;
-  animation: nexus-coachmark-in var(--motion-normal) var(--ease-standard);
+  animation: ostler-coachmark-in var(--motion-normal) var(--ease-standard);
 }
 
-.nexus-coachmark:focus-visible {
+.ostler-coachmark:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
 }
 
 /* The arrow: a rotated square sharing the card's border, on the side facing the target. */
-.nexus-coachmark__arrow {
+.ostler-coachmark__arrow {
   position: absolute;
   width: var(--tip-arrow-size);
   height: var(--tip-arrow-size);
@@ -33,7 +33,7 @@
   transform: rotate(45deg);
 }
 
-.nexus-coachmark--bottom .nexus-coachmark__arrow {
+.ostler-coachmark--bottom .ostler-coachmark__arrow {
   top: calc(var(--tip-arrow-size) / -2 - 2px);
   left: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
   border-right: none;
@@ -42,28 +42,28 @@
   border-color: var(--color-accent);
 }
 
-.nexus-coachmark--top .nexus-coachmark__arrow {
+.ostler-coachmark--top .ostler-coachmark__arrow {
   bottom: calc(var(--tip-arrow-size) / -2);
   left: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
   border-left: none;
   border-top: none;
 }
 
-.nexus-coachmark--right .nexus-coachmark__arrow {
+.ostler-coachmark--right .ostler-coachmark__arrow {
   left: calc(var(--tip-arrow-size) / -2);
   top: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
   border-right: none;
   border-top: none;
 }
 
-.nexus-coachmark--left .nexus-coachmark__arrow {
+.ostler-coachmark--left .ostler-coachmark__arrow {
   right: calc(var(--tip-arrow-size) / -2);
   top: calc(var(--tip-arrow) - var(--tip-arrow-size) / 2);
   border-left: none;
   border-bottom: none;
 }
 
-.nexus-coachmark__head {
+.ostler-coachmark__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -71,7 +71,7 @@
   margin-right: calc(var(--space-200) * -1);
 }
 
-.nexus-coachmark__eyebrow {
+.ostler-coachmark__eyebrow {
   display: inline-flex;
   align-items: center;
   gap: var(--space-150);
@@ -82,37 +82,37 @@
   text-transform: uppercase;
 }
 
-.nexus-coachmark__eyebrow-icon {
+.ostler-coachmark__eyebrow-icon {
   width: 14px;
   height: 14px;
 }
 
-.nexus-coachmark__count {
+.ostler-coachmark__count {
   color: var(--color-text-muted);
   font-weight: var(--weight-medium);
   text-transform: none;
   letter-spacing: 0;
 }
 
-.nexus-coachmark__count::before {
+.ostler-coachmark__count::before {
   content: '·';
   margin-right: var(--space-150);
 }
 
-.nexus-coachmark__title {
+.ostler-coachmark__title {
   margin: var(--space-100) 0 var(--space-150);
   font-size: calc(var(--text-body) + 1px);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
 }
 
-.nexus-coachmark__body {
+.ostler-coachmark__body {
   margin: 0;
   color: var(--color-text-secondary);
 }
 
-.nexus-coachmark__stepper,
-.nexus-coachmark__actions {
+.ostler-coachmark__stepper,
+.ostler-coachmark__actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -121,33 +121,33 @@
 }
 
 /* A long tour: the dots on their own row, Back and Next under them. */
-.nexus-coachmark__stepper--long {
+.ostler-coachmark__stepper--long {
   flex-wrap: wrap;
 }
 
-.nexus-coachmark__stepper--long .nexus-coachmark__dots {
+.ostler-coachmark__stepper--long .ostler-coachmark__dots {
   flex-basis: 100%;
 }
 
-.nexus-coachmark__actions {
+.ostler-coachmark__actions {
   justify-content: flex-end;
   flex-wrap: wrap;
 }
 
-.nexus-coachmark__nav {
+.ostler-coachmark__nav {
   display: flex;
   gap: var(--space-150);
   margin-left: auto;
 }
 
-.nexus-coachmark__dots {
+.ostler-coachmark__dots {
   display: flex;
   align-items: center;
   gap: var(--space-050);
 }
 
 /* A dot is a small mark inside a larger hit area, so it stays easy to click. */
-.nexus-coachmark__dot {
+.ostler-coachmark__dot {
   display: grid;
   place-items: center;
   width: 16px;
@@ -159,7 +159,7 @@
   cursor: pointer;
 }
 
-.nexus-coachmark__dot::before {
+.ostler-coachmark__dot::before {
   content: '';
   width: 6px;
   height: 6px;
@@ -170,20 +170,20 @@
     background var(--motion-fast) var(--ease-standard);
 }
 
-.nexus-coachmark__dot:hover::before {
+.ostler-coachmark__dot:hover::before {
   background: var(--color-text-muted);
 }
 
-.nexus-coachmark__dot.is-current::before {
+.ostler-coachmark__dot.is-current::before {
   width: 14px;
   background: var(--color-accent);
 }
 
-.nexus-coachmark__dot:focus-visible {
+.ostler-coachmark__dot:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
 }
 
-.nexus-coachmark__footer {
+.ostler-coachmark__footer {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-100) var(--space-300);
@@ -194,7 +194,7 @@
 }
 
 /* A quiet text button in the footer: "Don't show again", "Turn off tips". */
-.nexus-coachmark__link {
+.ostler-coachmark__link {
   padding: 0;
   border: none;
   background: none;
@@ -205,61 +205,61 @@
   cursor: pointer;
 }
 
-.nexus-coachmark__link:hover {
+.ostler-coachmark__link:hover {
   color: var(--color-text);
 }
 
-.nexus-coachmark__link:focus-visible {
+.ostler-coachmark__link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   border-radius: var(--radius-control);
 }
 
 /* The ring around what the tip explains: it glows softly a few times, then holds. It never takes a click.
    The ring, highlights, ghost and labels get their z-index inline: the layer their control is in. */
-.nexus-coachmark-ring {
+.ostler-coachmark-ring {
   position: fixed;
   border: var(--focus-ring-width) solid var(--color-accent);
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 4px var(--color-accent-subtle);
   pointer-events: none;
   animation:
-    nexus-coachmark-in var(--motion-normal) var(--ease-standard),
-    nexus-tip-breathe 2400ms var(--ease-standard) var(--motion-normal) 3;
+    ostler-coachmark-in var(--motion-normal) var(--ease-standard),
+    ostler-tip-breathe 2400ms var(--ease-standard) var(--motion-normal) 3;
 }
 
 /* What to click: the same ring, with a soft ripple spreading from it now and then. */
-.nexus-tip-highlight {
+.ostler-tip-highlight {
   position: fixed;
   border: var(--focus-ring-width) solid var(--color-accent);
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 4px var(--color-accent-subtle);
   pointer-events: none;
-  animation: nexus-coachmark-in var(--motion-normal) var(--ease-standard);
+  animation: ostler-coachmark-in var(--motion-normal) var(--ease-standard);
 }
 
-.nexus-tip-highlight::after {
+.ostler-tip-highlight::after {
   content: '';
   position: absolute;
   inset: calc(var(--focus-ring-width) * -1);
   border: var(--focus-ring-width) solid var(--color-accent);
   border-radius: inherit;
   opacity: 0;
-  animation: nexus-tip-ripple 2400ms var(--ease-standard) 400ms 4;
+  animation: ostler-tip-ripple 2400ms var(--ease-standard) 400ms 4;
 }
 
 /* Where a drag can go: a dashed outline on a light wash, holding still. */
-.nexus-tip-highlight.is-drop {
+.ostler-tip-highlight.is-drop {
   border-style: dashed;
   background: var(--color-accent-subtle);
   box-shadow: none;
 }
 
-.nexus-tip-highlight.is-drop::after {
+.ostler-tip-highlight.is-drop::after {
   content: none;
 }
 
 /* A faint copy of what to drag, gliding to where it can go and fading, a few times over. */
-.nexus-tip-ghost {
+.ostler-tip-ghost {
   position: fixed;
   border: var(--border-width) dashed var(--color-accent);
   border-radius: var(--radius-md);
@@ -267,11 +267,11 @@
   box-shadow: var(--shadow-sm);
   pointer-events: none;
   opacity: 0;
-  animation: nexus-tip-glide 2600ms var(--ease-standard) 500ms 4;
+  animation: ostler-tip-glide 2600ms var(--ease-standard) 500ms 4;
 }
 
 /* A word or two on the control itself: "Click to open", "Drag to a day". */
-.nexus-tip-label {
+.ostler-tip-label {
   position: fixed;
   pointer-events: none;
   transform: translate(-50%, -50%);
@@ -284,10 +284,10 @@
   font-weight: var(--weight-semibold);
   line-height: 1.5;
   white-space: nowrap;
-  animation: nexus-tip-label-in var(--motion-slow) var(--ease-standard);
+  animation: ostler-tip-label-in var(--motion-slow) var(--ease-standard);
 }
 
-@keyframes nexus-coachmark-in {
+@keyframes ostler-coachmark-in {
   from {
     opacity: 0;
     transform: translateY(2px);
@@ -298,7 +298,7 @@
   }
 }
 
-@keyframes nexus-tip-breathe {
+@keyframes ostler-tip-breathe {
   0%,
   100% {
     box-shadow: 0 0 0 4px var(--color-accent-subtle);
@@ -308,7 +308,7 @@
   }
 }
 
-@keyframes nexus-tip-ripple {
+@keyframes ostler-tip-ripple {
   0% {
     opacity: 0.7;
     transform: scale(1);
@@ -320,7 +320,7 @@
   }
 }
 
-@keyframes nexus-tip-glide {
+@keyframes ostler-tip-glide {
   0% {
     opacity: 0;
     transform: translate(0, 0) scale(0.96);
@@ -339,7 +339,7 @@
   }
 }
 
-@keyframes nexus-tip-label-in {
+@keyframes ostler-tip-label-in {
   from {
     opacity: 0;
     transform: translate(-50%, calc(-50% + 3px));
@@ -352,35 +352,35 @@
 
 /* With reduced motion, rings and labels simply appear, and a drag shows only where it can go. */
 @media (prefers-reduced-motion: reduce) {
-  .nexus-coachmark-ring,
-  .nexus-tip-highlight,
-  .nexus-tip-highlight::after,
-  .nexus-tip-label {
+  .ostler-coachmark-ring,
+  .ostler-tip-highlight,
+  .ostler-tip-highlight::after,
+  .ostler-tip-label {
     animation: none;
   }
-  .nexus-tip-ghost {
+  .ostler-tip-ghost {
     display: none;
   }
 }
 
 @media (forced-colors: active) {
-  .nexus-coachmark,
-  .nexus-coachmark__arrow {
+  .ostler-coachmark,
+  .ostler-coachmark__arrow {
     border-color: CanvasText;
   }
-  .nexus-coachmark-ring,
-  .nexus-tip-highlight,
-  .nexus-tip-highlight::after,
-  .nexus-tip-ghost {
+  .ostler-coachmark-ring,
+  .ostler-tip-highlight,
+  .ostler-tip-highlight::after,
+  .ostler-tip-ghost {
     border-color: Highlight;
   }
-  .nexus-coachmark__dot::before {
+  .ostler-coachmark__dot::before {
     background: CanvasText;
   }
-  .nexus-coachmark__dot.is-current::before {
+  .ostler-coachmark__dot.is-current::before {
     background: Highlight;
   }
-  .nexus-tip-label {
+  .ostler-tip-label {
     border: var(--border-width) solid CanvasText;
     background: Canvas;
     color: CanvasText;

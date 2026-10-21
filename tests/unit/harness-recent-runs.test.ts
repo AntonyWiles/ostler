@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { HarnessSession } from '../../src/shared/nexus-api'
+import type { HarnessSession } from '../../src/shared/ostler-api'
 import { recentAgentRuns } from '../../electron/services/harness/recent-runs'
 
 function session(

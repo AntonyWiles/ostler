@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { LIBRARY_TEXT_READER_VERSION } from '../../src/shared/nexus-api'
+import { LIBRARY_TEXT_READER_VERSION } from '../../src/shared/ostler-api'
 import { LibraryService } from '../../electron/services/library-service'
 import { SearchService } from '../../electron/services/search-service'
 import { createMigratedDatabase } from '../helpers/database'
@@ -24,7 +24,7 @@ let db: Database.Database
 let search: SearchService
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-file-search-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-file-search-'))
   databasePath = await createMigratedDatabase(tempDir)
   library = new LibraryService(databasePath, tempDir)
   db = new Database(databasePath)

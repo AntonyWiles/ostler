@@ -1,4 +1,4 @@
-import type { HarnessSession } from '@shared/nexus-api'
+import type { HarnessSession } from '@shared/ostler-api'
 import type { useConfirm } from '../../../ui'
 import { t } from '@shared/i18n'
 
@@ -29,5 +29,5 @@ export async function stopAgent({
     tone: 'danger'
   })
   if (!ok) return false
-  return runHarnessAction(() => window.nexusAPI.stopHarnessSession(projectId, session.id))
+  return runHarnessAction(() => window.ostlerAPI.stopHarnessSession(projectId, session.id))
 }

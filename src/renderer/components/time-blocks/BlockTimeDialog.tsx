@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { EstimateUnit, PlanningWorkItem } from '@shared/nexus-api'
+import type { EstimateUnit, PlanningWorkItem } from '@shared/ostler-api'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import {
   MINUTES_PER_DAY,
@@ -12,7 +12,7 @@ import {
 import { t } from '@shared/i18n'
 import { useDayOffNote } from '../../hooks/useDayOffNote'
 import { lengthText, useTimeBlockActions } from '../../hooks/useTimeBlocks'
-import { useProjectEstimateUnit } from '../../context/NexusContext'
+import { useProjectEstimateUnit } from '../../context/OstlerContext'
 import { Button, DateField, Dialog, Select, TextField } from '../../ui'
 import './time-blocks.css'
 

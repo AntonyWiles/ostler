@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BRAND } from '@shared/brand'
-import { TITLE_BAR_HEIGHT } from '@shared/nexus-api'
+import { TITLE_BAR_HEIGHT } from '@shared/ostler-api'
 import markUrl from '../../../build/icons/mark.svg?url'
 import { IconButton } from '../ui'
 import { AppMenu } from '../ui/icons'
@@ -18,7 +18,7 @@ export function useCustomTitleBar(): boolean {
   const [custom, setCustom] = useState(false)
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI
+    void window.ostlerAPI
       .getWindowChrome?.()
       .then((result) => {
         if (!cancelled && result?.ok) setCustom(result.value.customTitleBar)
@@ -59,16 +59,16 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
   const openMenu = () => {
     const box = menuButton.current?.getBoundingClientRect()
     if (!box) return
-    void window.nexusAPI.popupAppMenu({ x: box.left, y: box.bottom })
+    void window.ostlerAPI.popupAppMenu({ x: box.left, y: box.bottom })
   }
   const place = [where.project?.name, where.label].filter(Boolean).join(' › ')
   return (
-    <header className="nexus-titlebar">
-      <img className="nexus-titlebar-icon" src={markUrl} alt="" draggable={false} />
+    <header className="ostler-titlebar">
+      <img className="ostler-titlebar-icon" src={markUrl} alt="" draggable={false} />
       {menu && (
         <IconButton
           ref={menuButton}
-          className="nexus-titlebar-menu"
+          className="ostler-titlebar-menu"
           icon={AppMenu}
           label={t('navigation:titleBar.menu')}
           size="sm"
@@ -82,12 +82,12 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
           }}
         />
       )}
-      <p className="nexus-titlebar-title">
+      <p className="ostler-titlebar-title">
         {place ? (
           <>
             {where.project?.icon && <ProjectMark project={where.project} />}
-            <span className="nexus-titlebar-place">{place}</span>
-            <span className="nexus-titlebar-app"> · {BRAND.name}</span>
+            <span className="ostler-titlebar-place">{place}</span>
+            <span className="ostler-titlebar-app"> · {BRAND.name}</span>
           </>
         ) : (
           BRAND.name

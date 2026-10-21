@@ -4,7 +4,7 @@ import {
   toElectronTemplate,
   type MenuTemplateItem
 } from '../../electron/app/desktop/app-menu'
-import { EMPTY_MENU_CONTEXT, type MenuContext } from '../../src/shared/nexus-api'
+import { EMPTY_MENU_CONTEXT, type MenuContext } from '../../src/shared/ostler-api'
 import { SHORTCUTS, menuAccelerator } from '../../src/shared/shortcuts'
 
 const PROJECT_CONTEXT: MenuContext = {

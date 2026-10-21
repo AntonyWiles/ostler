@@ -5,7 +5,7 @@ import type {
   HarnessTaskPlaybook,
   PlanningPriority,
   WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { t } from '@shared/i18n'
 import type { HarnessContext } from './context'

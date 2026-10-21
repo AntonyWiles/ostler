@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { lastWeeklyReviewDue, nextWeeklyReviewDue } from '../../src/shared/reminder-settings'
 import {
   WeeklyReviewReminder,
@@ -11,7 +11,7 @@ import {
 } from '../../electron/services/weekly-review-reminder'
 import { createMigratedDatabase } from '../helpers/database'
 
-type Settings = NexusConfig['notifications']
+type Settings = OstlerConfig['notifications']
 
 // Friday 16 October 2026.
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime()
@@ -26,7 +26,7 @@ describe('weekly review reminder (N1.5)', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-weekly-reminder-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-weekly-reminder-'))
     db = new Database(await createMigratedDatabase(tempDir))
     // Fridays at 16:00.
     settings = { ...DEFAULT_CONFIG.notifications, weeklyReviewDay: 5, weeklyReviewTime: '16:00' }

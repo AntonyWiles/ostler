@@ -12,7 +12,7 @@ import {
 import { FindReplaceDialog } from '@renderer/components/find-replace/FindReplaceDialog'
 import { ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 const TASKS: FindReplaceTask[] = [
   {
@@ -52,7 +52,7 @@ function setup() {
     ok: true as const,
     value: { changed: changes, skipped: [] } satisfies FindReplaceResult
   }))
-  installNexusApi({ previewFindReplace, applyFindReplace, revertFindReplace })
+  installOstlerApi({ previewFindReplace, applyFindReplace, revertFindReplace })
   const onClose = vi.fn()
   const onChanged = vi.fn()
   render(

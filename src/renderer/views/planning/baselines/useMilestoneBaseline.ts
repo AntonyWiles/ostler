@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { PlanningMilestone, PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningMilestone, PlanningWorkItem } from '@shared/ostler-api'
 import { compareBaseline, planItemDates } from '@shared/planning/baselines'
 import { normalizeTimelineSettings } from '../timeline/timeline-settings'
 import { milestoneBaselineWords } from './baseline-words'
@@ -21,7 +21,7 @@ export function useMilestoneBaseline(
     setTimelineChoice(null)
     if (!projectId) return
     let active = true
-    void window.nexusAPI.getDefaultSavedView(projectId, 'timeline').then((result) => {
+    void window.ostlerAPI.getDefaultSavedView(projectId, 'timeline').then((result) => {
       if (active && result.ok && result.value)
         setTimelineChoice(normalizeTimelineSettings(result.value.config.options).compareWith)
     })

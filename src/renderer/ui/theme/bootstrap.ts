@@ -1,4 +1,4 @@
-import { normalizeAppearance, resolveTheme } from '@shared/nexus-api'
+import { normalizeAppearance, resolveTheme } from '@shared/ostler-api'
 import { accentTokens } from './accent'
 import { applyAppearance, systemPrefersDark } from './apply-appearance'
 
@@ -7,7 +7,7 @@ import { applyAppearance, systemPrefersDark } from './apply-appearance'
  * with before React renders, so starting in light never flashes dark.
  * ThemeProvider takes over from here.
  */
-const initial = normalizeAppearance(window.nexusAPI?.initialAppearance ?? undefined)
+const initial = normalizeAppearance(window.ostlerAPI?.initialAppearance ?? undefined)
 const theme = resolveTheme(initial.theme, systemPrefersDark())
 applyAppearance({
   theme,

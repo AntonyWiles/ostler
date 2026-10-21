@@ -1,4 +1,4 @@
-import type { EstimateUnit, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { EstimateUnit, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { formatIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
 

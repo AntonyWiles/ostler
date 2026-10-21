@@ -7,7 +7,7 @@ import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider } from '@renderer/ui'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
-import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 
 function makeWorkItem(id: string, status: PlanningWorkItemStatus): PlanningWorkItem {
   return {
@@ -64,7 +64,7 @@ const withFeatures = (ui: ReactElement, agents = false) => (
 )
 
 const column = (status: PlanningWorkItemStatus) =>
-  document.querySelector(`.nexus-planning-column--${status}`) as HTMLElement
+  document.querySelector(`.ostler-planning-column--${status}`) as HTMLElement
 
 describe('BoardView columns', () => {
   it('heads each column with its status word and a plain count when no WIP limit is set', async () => {

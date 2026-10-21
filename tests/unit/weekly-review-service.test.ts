@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ReportAtRisk, WatchedProject } from '../../src/shared/nexus-api'
+import type { ReportAtRisk, WatchedProject } from '../../src/shared/ostler-api'
 import { weeklyReviewFilters } from '../../src/shared/planning/weekly-review'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
@@ -32,7 +32,7 @@ describe('Weekly review lists (N1.5)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-weekly-review-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-weekly-review-'))
     const databasePath = await createMigratedDatabase(tempDir)
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Off', false)]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))

@@ -1,4 +1,4 @@
-import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningPriority, PlanningWorkItemStatus } from '@shared/ostler-api'
 
 /**
  * What `npm run seed:scale` creates (P9.1): a deterministic plan, so every

@@ -19,7 +19,7 @@ const known = { milestones: [], people: ['Sam Lee'] }
 describe('Trello import', () => {
   it('recognises a board export and refuses anything else', () => {
     expect(isTrelloBoard({ lists: [], cards: [] })).toBe(true)
-    expect(isTrelloBoard({ format: 'nexus-project-package' })).toBe(false)
+    expect(isTrelloBoard({ format: 'ostler-project-package' })).toBe(false)
     expect(() => readTrelloBoard({ name: 'x' })).toThrow(/not a Trello board/)
   })
 

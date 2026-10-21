@@ -8,16 +8,16 @@ import type {
   ProjectTemplateSummary,
   RendererConfigUpdate,
   RendererProject
-} from '@shared/nexus-api'
-import { SAMPLE_TEMPLATE_ID } from '@shared/nexus-api'
+} from '@shared/ostler-api'
+import { SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { FirstRunGate } from '@renderer/welcome/FirstRunGate'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
 const refreshProjects = vi.fn(async () => {})
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], loading: false, refreshProjects })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [], loading: false, refreshProjects })
 }))
 
 const ME: Person = {
@@ -47,7 +47,7 @@ const TEMPLATES: ProjectTemplateSummary[] = [
   {
     id: SAMPLE_TEMPLATE_ID,
     source: 'built-in',
-    name: 'Welcome to Nexus',
+    name: 'Welcome to Ostler',
     description: 'A short tour',
     icon: 'sparkles',
     milestoneCount: 2,
@@ -80,7 +80,7 @@ function setup(firstRunCompleted = false) {
   created = []
   configUpdates = []
   renamed = []
-  installNexusApi({
+  installOstlerApi({
     getConfig: async () => ({
       ok: true,
       value: {
@@ -161,7 +161,7 @@ describe('the first-run welcome (P8.1)', () => {
   it('goes from a name and a theme to the sample project, and lands on its Overview', async () => {
     setup()
     renderGate()
-    expect(await screen.findByRole('heading', { name: 'Welcome to Nexus' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Welcome to Ostler' })).toBeTruthy()
     // Every choice is a native control, so it works from the keyboard.
     expect(screen.getByRole('radio', { name: /Dark/ })).toBeTruthy()
     await introduce()
@@ -173,7 +173,7 @@ describe('the first-run welcome (P8.1)', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
     await screen.findByRole('heading', { name: 'A few optional extras' })
-    expect(created).toMatchObject([{ name: 'Welcome to Nexus', templateId: SAMPLE_TEMPLATE_ID }])
+    expect(created).toMatchObject([{ name: 'Welcome to Ostler', templateId: SAMPLE_TEMPLATE_ID }])
     // Agents are offered only once a folder is linked.
     expect(screen.queryByRole('heading', { name: 'Use AI agents?' })).toBeNull()
 
@@ -235,7 +235,7 @@ describe('the first-run welcome (P8.1)', () => {
   it('creates nothing when skipped, and lands on Home', async () => {
     setup()
     renderGate()
-    await screen.findByRole('heading', { name: 'Welcome to Nexus' })
+    await screen.findByRole('heading', { name: 'Welcome to Ostler' })
     fireEvent.change(screen.getByRole('textbox', { name: 'What should we call you?' }), {
       target: { value: 'Someone else' }
     })

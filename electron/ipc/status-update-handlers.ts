@@ -1,5 +1,5 @@
-import { IPC_CHANNELS } from '@shared/nexus-api'
-import type { StatusUpdate, StatusUpdateDraft, WatchedProject } from '@shared/nexus-api'
+import { IPC_CHANNELS } from '@shared/ostler-api'
+import type { StatusUpdate, StatusUpdateDraft, WatchedProject } from '@shared/ostler-api'
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { PlanningService } from '../services/planning-service'
 import { statusDraftInput } from '../services/status-update-draft'
@@ -8,7 +8,7 @@ import { handleIpc } from './handle-ipc'
 /**
  * Status updates (N5.5): the desktop app posts, edits and deletes as Me
  * through the one service the automation API uses. Every id is checked
- * there; the project must be one Nexus knows and has on.
+ * there; the project must be one Ostler knows and has on.
  */
 export function registerStatusUpdateHandlers({
   planningService,

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import { LibraryService } from '../../electron/services/library-service'
-import type { LinkedFromEntry, WatchedProject } from '../../src/shared/nexus-api'
+import type { LinkedFromEntry, WatchedProject } from '../../src/shared/ostler-api'
 import { BRAND } from '../../src/shared/brand'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
@@ -43,7 +43,7 @@ describe('backlinks over the automation API (N4.4a)', () => {
     `[x](${BRAND.urlScheme}://${kind}/${projectId}/${id})`
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-item-links-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-item-links-http-'))
     const dbPath = await createMigratedDatabase(root)
     planning = new PlanningService(dbPath, () => [project.id, other.id])
     library = new LibraryService(dbPath, root)

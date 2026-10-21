@@ -10,24 +10,24 @@ import { OFF_SCREEN_ARGUMENT } from '@shared/off-screen-clipboard'
 import { appLog } from './logging'
 
 /**
- * A Nexus started by Playwright or another driver (it passes a remote-debugging
- * port, or NEXUS_OFF_SCREEN=1) keeps its windows left of every display and never
+ * An Ostler started by Playwright or another driver (it passes a remote-debugging
+ * port, or OSTLER_OFF_SCREEN=1) keeps its windows left of every display and never
  * takes the focus, so tests and agents never get in the person's way.
- * NEXUS_ON_SCREEN=1 shows them anyway.
+ * OSTLER_ON_SCREEN=1 shows them anyway.
  *
- * This is the one switch: every way Nexus could otherwise put something in
+ * This is the one switch: every way Ostler could otherwise put something in
  * front of the person (a window, a desktop notification, the taskbar, the
  * tray, a system dialog, another app) asks it. `window.ts` re-exports it.
  */
 export const offScreen =
-  process.env['NEXUS_ON_SCREEN'] !== '1' &&
-  (process.env['NEXUS_OFF_SCREEN'] === '1' ||
+  process.env['OSTLER_ON_SCREEN'] !== '1' &&
+  (process.env['OSTLER_OFF_SCREEN'] === '1' ||
     process.argv.some((arg) => arg.startsWith('--remote-debugging-port')))
 
 /**
- * What every page Nexus opens is told about the switch (its
+ * What every page Ostler opens is told about the switch (its
  * additionalArguments): off screen, its preload keeps the copy, cut and paste
- * keys to Nexus's own clipboard (`preload-clipboard.ts`).
+ * keys to Ostler's own clipboard (`preload-clipboard.ts`).
  */
 export function offScreenArguments(): string[] {
   return offScreen ? [OFF_SCREEN_ARGUMENT] : []
@@ -49,7 +49,7 @@ export function showOffScreen(win: BrowserWindow): void {
 }
 
 /**
- * The one way Nexus shows a Windows notification. Off screen none is shown
+ * The one way Ostler shows a Windows notification. Off screen none is shown
  * (it is logged instead) and this returns null; on screen it returns the
  * notification it showed, after `prepare` has wired its events. Only the
  * toast is skipped: callers still record Inbox items, rate limits and the
@@ -87,7 +87,7 @@ function messageBoxOptions(args: unknown[]): MessageBoxOptions {
  * Off screen, Electron's system dialogs and the shell calls that open another
  * app answer as if the person cancelled or it opened, without showing
  * anything: an open or save dialog is cancelled, a message box gets its
- * cancel button, an error box and every link, file or folder Nexus would
+ * cancel button, an error box and every link, file or folder Ostler would
  * open are logged. Installed once, first thing in main, so every caller (and
  * any added later) is covered. A test can still replace any of them with its
  * own answer, as the e2e suite and the monkey do. Nothing changes on screen.

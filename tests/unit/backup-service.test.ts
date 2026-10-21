@@ -14,7 +14,7 @@ import {
   type CopyOperation
 } from '../../electron/services/backup-service'
 import { LATEST_SCHEMA_VERSION } from '../../electron/services/database/migrations'
-import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from '../../src/shared/nexus-api'
+import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 describe('backup-service', () => {
@@ -56,7 +56,7 @@ describe('backup-service', () => {
     fs.writeFileSync(
       path.join(folder, 'manifest.json'),
       JSON.stringify({
-        format: 'nexus-backup',
+        format: 'ostler-backup',
         formatVersion: 1,
         appVersion: 'test',
         schemaVersion: 1,
@@ -70,7 +70,7 @@ describe('backup-service', () => {
   }
 
   beforeEach(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-backups-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-backups-'))
     dbPath = await createMigratedDatabase(dataDir)
     addGoal('original')
     fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ configVersion: 2 }))
@@ -105,7 +105,7 @@ describe('backup-service', () => {
       'config.json',
       'library',
       'manifest.json',
-      'nexus.db'
+      'ostler.db'
     ])
     expect(fs.readFileSync(path.join(folder, 'library', 'p1', 'item1', 'file.txt'), 'utf-8')).toBe(
       'library file'
@@ -123,7 +123,7 @@ describe('backup-service', () => {
     expect(manifest.bytes.database).toBeGreaterThan(0)
     expect(manifest.bytes.library).toBe('library file'.length)
 
-    const saved = new Database(path.join(folder, 'nexus.db'), { readonly: true })
+    const saved = new Database(path.join(folder, 'ostler.db'), { readonly: true })
     try {
       expect(saved.prepare('SELECT title FROM planning_goals').all()).toEqual([
         { title: 'original' }
@@ -210,14 +210,14 @@ describe('backup-service', () => {
     expect(fs.existsSync(path.join(dataDir, 'restore-pending.json'))).toBe(true)
 
     // What a crashed or still-open connection could leave beside the file.
-    fs.writeFileSync(path.join(dataDir, 'nexus.db-wal'), 'stale wal')
-    fs.writeFileSync(path.join(dataDir, 'nexus.db-shm'), 'stale shm')
+    fs.writeFileSync(path.join(dataDir, 'ostler.db-wal'), 'stale wal')
+    fs.writeFileSync(path.join(dataDir, 'ostler.db-shm'), 'stale shm')
 
     const outcome = await applyPendingRestore(dataDir, '1.2.3')
 
     expect(outcome?.restoredBackupId).toBe(backup.id)
-    expect(fs.existsSync(path.join(dataDir, 'nexus.db-wal'))).toBe(false)
-    expect(fs.existsSync(path.join(dataDir, 'nexus.db-shm'))).toBe(false)
+    expect(fs.existsSync(path.join(dataDir, 'ostler.db-wal'))).toBe(false)
+    expect(fs.existsSync(path.join(dataDir, 'ostler.db-shm'))).toBe(false)
     expect(fs.existsSync(path.join(dataDir, 'restore-pending.json'))).toBe(false)
     expect(goalTitles()).toEqual(['original'])
     expect(fs.readFileSync(path.join(dataDir, 'library', 'p1', 'item1', 'file.txt'), 'utf-8')).toBe(
@@ -231,7 +231,7 @@ describe('backup-service', () => {
     // The state it replaced was saved first.
     const preRestore = listBackups(dataDir).find((entry) => entry.reason === 'pre-restore')
     expect(preRestore?.id).toBe(outcome?.preRestoreBackupId)
-    const saved = new Database(path.join(backupsDirectory(dataDir), preRestore!.id, 'nexus.db'), {
+    const saved = new Database(path.join(backupsDirectory(dataDir), preRestore!.id, 'ostler.db'), {
       readonly: true
     })
     try {
@@ -256,7 +256,7 @@ describe('backup-service', () => {
     )
 
     expect(service.list()[0].restoreBlockedReason).toMatch(/newer version/)
-    expect(() => service.scheduleRestore(backup.id)).toThrow(/newer version of Nexus/)
+    expect(() => service.scheduleRestore(backup.id)).toThrow(/newer version of Ostler/)
     expect(relaunch).not.toHaveBeenCalled()
     expect(fs.existsSync(path.join(dataDir, 'restore-pending.json'))).toBe(false)
   })

@@ -29,7 +29,7 @@ let service: ProjectPackageService
 let registerFails = false
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -85,7 +85,7 @@ const PARTY = packageOf({
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-package-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-package-'))
   databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -750,7 +750,7 @@ describe('saved templates', () => {
         { title: `Long ${index}`, description: 'x'.repeat(8000) },
         planning.humanActor()
       )
-    const target = path.join(tempDir, 'big.nexus-project')
+    const target = path.join(tempDir, 'big.ostler-project')
     expect(() => service.exportProjectFile(project.id, target)).toThrow(/1 MB/)
     expect(fs.existsSync(target)).toBe(false)
     // The package the automation API's export returns is checked the same way.
@@ -1329,7 +1329,7 @@ describe('Task types in the project file and templates (N2.7a)', () => {
 })
 
 describe('links in texts (N4.4a)', () => {
-  const scheme = 'nexus-dashboard'
+  const scheme = 'ostler'
   const url = (kind: string, projectId: string, id: string) =>
     `${scheme}://${kind}/${projectId}/${id}`
 

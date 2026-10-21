@@ -5,7 +5,7 @@ import type {
   LibraryAiContextSummary,
   LibraryItem,
   UpdateLibraryItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { useNavigate } from 'react-router-dom'
 import { projectPath, taskPath } from '../../../navigation/paths'
 import { useDismissable } from '../../../hooks/useDismissable'
@@ -48,7 +48,7 @@ type LinkModalState = { item: LibraryItem | null; initialUrl?: string } | null
 /**
  * The Library tab: where a person captures and curates a project's briefs,
  * guides, references, documents, links and notes. Everything goes through the
- * library IPC calls; Nexus's own AI reads what is stored here, coding agents
+ * library IPC calls; Ostler's own AI reads what is stored here, coding agents
  * do not.
  */
 export function LibraryPanel({ projectId, initialItemId, initialNewKind }: LibraryPanelProps) {
@@ -86,8 +86,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
   const reload = useCallback(async () => {
     const [items, summary] = await Promise.all([
-      window.nexusAPI.listLibraryItems(projectId, { includeArchived: true }),
-      window.nexusAPI.getLibraryAiContextSummary(projectId)
+      window.ostlerAPI.listLibraryItems(projectId, { includeArchived: true }),
+      window.ostlerAPI.getLibraryAiContextSummary(projectId)
     ])
     if (items.ok) setAllItems(items.value)
     else setNotice({ text: items.error, error: true })
@@ -101,7 +101,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
   useEffect(
     () =>
-      window.nexusAPI.onProjectStateChange((update) => {
+      window.ostlerAPI.onProjectStateChange((update) => {
         if (update.projectId === projectId && update.field === 'library') void reload()
       }),
     [projectId, reload]
@@ -117,7 +117,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
     }
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void window.nexusAPI
+      void window.ostlerAPI
         .listLibraryItems(projectId, { search: query, includeArchived: true })
         .then((result) => {
           if (cancelled) return
@@ -205,7 +205,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   const open = (item: LibraryItem) => {
     if (isWrittenKind(item.kind)) setEditor({ kind: item.kind, item })
     else if (item.kind === 'link') setLinkModal({ item })
-    else void window.nexusAPI.openLibraryItemExternally(projectId, item.id).then(report)
+    else void window.ostlerAPI.openLibraryItemExternally(projectId, item.id).then(report)
   }
 
   const handleImported = (results: ImportLibraryResult[]) => {
@@ -238,7 +238,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
     setNotice({ text: t('library:libraryPanel.importingFiles', { count: files.length }) })
     try {
       const input = await filesToImportInput(files)
-      const result = await window.nexusAPI.importLibraryFiles(projectId, input)
+      const result = await window.ostlerAPI.importLibraryFiles(projectId, input)
       if (report(result) && result.ok) handleImported(result.value)
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : String(error), error: true })
@@ -246,20 +246,20 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   }
 
   const pickFiles = async () => {
-    const result = await window.nexusAPI.pickLibraryFiles(projectId)
+    const result = await window.ostlerAPI.pickLibraryFiles(projectId)
     if (report(result) && result.ok) handleImported(result.value)
   }
 
   const updateActive = async (updates: UpdateLibraryItemInput) => {
     if (!activeItem) return
-    if (report(await window.nexusAPI.updateLibraryItem(projectId, activeItem.id, updates))) {
+    if (report(await window.ostlerAPI.updateLibraryItem(projectId, activeItem.id, updates))) {
       await reload()
     }
   }
 
   const setPrimary = async (makePrimary: boolean) => {
     if (!activeItem) return
-    const result = await window.nexusAPI.setPrimaryBrief(
+    const result = await window.ostlerAPI.setPrimaryBrief(
       projectId,
       makePrimary ? activeItem.id : null
     )
@@ -269,14 +269,14 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   const archiveActive = async () => {
     if (!activeItem) return
     const result = activeItem.archivedAt
-      ? await window.nexusAPI.unarchiveLibraryItem(projectId, activeItem.id)
-      : await window.nexusAPI.archiveLibraryItem(projectId, activeItem.id)
+      ? await window.ostlerAPI.unarchiveLibraryItem(projectId, activeItem.id)
+      : await window.ostlerAPI.archiveLibraryItem(projectId, activeItem.id)
     if (report(result)) await reload()
   }
 
   const deleteActive = async () => {
     if (!activeItem) return
-    if (report(await window.nexusAPI.deleteLibraryItem(projectId, activeItem.id))) {
+    if (report(await window.ostlerAPI.deleteLibraryItem(projectId, activeItem.id))) {
       setActiveId(null)
       await reload()
     }
@@ -439,7 +439,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   return (
     <div
       ref={rootRef}
-      className="nexus-library"
+      className="ostler-library"
       onDragEnter={(event) => {
         if (hasFiles(event)) setDragging(true)
       }}
@@ -491,14 +491,14 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
       ) : (
         <>
           <section
-            className="nexus-library-centre"
+            className="ostler-library-centre"
             aria-label={t('library:libraryPanel.libraryItems')}
           >
-            <div className="nexus-library-toolbar">
+            <div className="ostler-library-toolbar">
               <SearchField
                 ref={searchRef}
                 label={t('library:libraryPanel.searchLibrary')}
-                className="nexus-library-search"
+                className="ostler-library-search"
                 placeholder={t('library:libraryPanel.searchLibrary2', {
                   keys: shortcut('library-search').keys
                 })}
@@ -546,7 +546,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
             <Tabs
               label={t('library:libraryPanel.librarySections')}
-              className="nexus-library-sections"
+              className="ostler-library-sections"
               items={sectionTabs}
               value={archived ? 'archived' : section}
               onChange={(value) => {
@@ -569,11 +569,11 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
             )}
 
             {selection.ids.length > 0 && (
-              <div className="nexus-library-selection" role="status">
+              <div className="ostler-library-selection" role="status">
                 <strong>
                   {t('library:libraryPanel.selected', { idCount: selection.ids.length })}
                 </strong>
-                <span className="nexus-library-selection-names" title={selectedNames.join(', ')}>
+                <span className="ostler-library-selection-names" title={selectedNames.join(', ')}>
                   {selectedNames.join(', ')}
                 </span>
                 <Button variant="ghost" size="sm" onClick={selection.clear}>
@@ -587,23 +587,23 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
               </div>
             )}
 
-            <div className="nexus-library-scroll">
+            <div className="ostler-library-scroll">
               {primary && (
-                <div className="nexus-library-banner-wrap">
+                <div className="ostler-library-banner-wrap">
                   <Tick item={primary} selection={selection} />
                   <button
                     type="button"
                     data-library-item={primary.id}
-                    className={`nexus-library-banner${primary.id === activeId ? ' active' : ''}${primary.id === focusedId ? ' focused' : ''}${selection.has(primary.id) ? ' selected' : ''}`}
+                    className={`ostler-library-banner${primary.id === activeId ? ' active' : ''}${primary.id === focusedId ? ' focused' : ''}${selection.has(primary.id) ? ' selected' : ''}`}
                     onClick={(event) => activate(primary, event)}
                     onDoubleClick={() => open(primary)}
                   >
-                    <span className="nexus-library-kicker">
+                    <span className="ostler-library-kicker">
                       {t('library:libraryPanel.primaryBrief')}
                     </span>
-                    <span className="nexus-library-banner-title">{primary.title}</span>
+                    <span className="ostler-library-banner-title">{primary.title}</span>
                     {primary.summary && (
-                      <span className="nexus-library-banner-summary">{primary.summary}</span>
+                      <span className="ostler-library-banner-summary">{primary.summary}</span>
                     )}
                   </button>
                 </div>
@@ -618,7 +618,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                     description={t('library:libraryPanel.libraryKeepsBriefsGuides')}
                   />
                 ) : (
-                  <div className="nexus-library-muted nexus-library-nomatch">
+                  <div className="ostler-library-muted ostler-library-nomatch">
                     {t('library:libraryPanel.nothingMatchesTheseFilters')}
                   </div>
                 )
@@ -645,7 +645,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
               onSetPrimary={setPrimary}
               onEdit={() => open(activeItem)}
               onOpen={() =>
-                void window.nexusAPI
+                void window.ostlerAPI
                   .openLibraryItemExternally(projectId, activeItem.id)
                   .then(report)
               }
@@ -654,8 +654,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
               onOpenWorkItem={(workItemId) => navigate(taskPath(projectId, workItemId))}
             />
           ) : (
-            <aside className="nexus-library-detail nexus-library-detail--empty">
-              <span className="nexus-library-muted">
+            <aside className="ostler-library-detail ostler-library-detail--empty">
+              <span className="ostler-library-muted">
                 {t('library:libraryPanel.selectItemSeeDetails')}
               </span>
             </aside>
@@ -698,8 +698,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
       )}
 
       {dragging && (
-        <div className="nexus-library-drop" aria-hidden="true">
-          <div className="nexus-library-drop__card">
+        <div className="ostler-library-drop" aria-hidden="true">
+          <div className="ostler-library-drop__card">
             <Icon icon={Upload} size="lg" />
             <strong>{t('library:libraryPanel.dropAddLibrary')}</strong>
             <span>{t('library:libraryPanel.filesImagesDocumentsCopied')}</span>

@@ -11,7 +11,7 @@ import {
 import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { t } from '@shared/i18n'
 import { normalizeTipsSettings, type TipsSettings } from '@shared/tips'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
 import { isSampleProject } from '../hooks/sample-project'
 import { projectPath, settingsPath } from '../navigation/paths'
@@ -59,14 +59,14 @@ type Showing =
  * invitation to a walkthrough, then, once that is answered, one-off tips the
  * first time each view is open, one at a time and never in a row. Nothing is
  * modal and nothing is dimmed. Every one can be closed for now (X, until
- * Nexus restarts), for good ("Got it", "Don't show again"), or all of them
+ * Ostler restarts), for good ("Got it", "Don't show again"), or all of them
  * turned off (a link on each tip, and Settings › General). The walkthrough
  * can be started again from Help, the command palette and Settings.
  */
 export function TipsProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const openSampleProject = useOpenSampleProject()
   const { toast } = useToast()
   const announce = useAnnounce()
@@ -74,7 +74,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<TipsSettings | null>(null)
   const [showing, setShowing] = useState<Showing | null>(null)
   const [pendingTour, setPendingTour] = useState(false)
-  // "Not now": until Nexus restarts.
+  // "Not now": until Ostler restarts.
   const skipped = useRef(new Set<string>())
   const quietUntil = useRef(0)
 
@@ -87,11 +87,11 @@ export function TipsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const result = await window.nexusAPI.getConfig()
+      const result = await window.ostlerAPI.getConfig()
       if (!cancelled && result.ok) setSettings(normalizeTipsSettings(result.value.ui?.tips))
     }
     void load()
-    const unsubscribe = window.nexusAPI.onProjectStateChange((update) => {
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'config') void load()
     })
     return () => {
@@ -102,7 +102,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
 
   const save = useCallback(async (next: TipsSettings) => {
     setSettings(next)
-    const result = await window.nexusAPI.updateConfig({ ui: { tips: next } })
+    const result = await window.ostlerAPI.updateConfig({ ui: { tips: next } })
     if (result.ok) setSettings(normalizeTipsSettings(result.value.ui?.tips))
   }, [])
 
@@ -336,7 +336,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
         footer={
           <button
             type="button"
-            className="nexus-coachmark__link"
+            className="ostler-coachmark__link"
             onClick={() => {
               dismissForGood(SAMPLE_TOUR_ID)
               close()
@@ -375,7 +375,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
           </Button>
         }
         footer={
-          <button type="button" className="nexus-coachmark__link" onClick={turnOff}>
+          <button type="button" className="ostler-coachmark__link" onClick={turnOff}>
             {t('onboarding:tips.turnOffTips')}
           </button>
         }

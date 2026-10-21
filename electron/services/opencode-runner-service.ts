@@ -39,11 +39,11 @@ import type {
   HarnessTask,
   HarnessReviewOf,
   HarnessTaskReport,
-  NexusConfig,
+  OstlerConfig,
   SessionTranscriptEntry,
   WatchedProject,
   WorkspaceSetupRecord
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { HarnessService } from './harness-service'
 import { GuidanceRefusal } from './harness/guidance'
 import { agentLimitMessage } from '@shared/agent-run-history'
@@ -58,12 +58,12 @@ import {
 } from './ai-provider'
 import { logAiCall } from './ai-call-logger'
 import {
-  generateNexusPluginJs,
-  generateNexusAskQuestionToolTs,
-  generateNexusCompleteTaskToolTs,
-  generateNexusAgentInstructionsMd,
-  generateNexusSubmitPlanToolTs
-} from './opencode/nexus-plugin-template'
+  generateOstlerPluginJs,
+  generateOstlerAskQuestionToolTs,
+  generateOstlerCompleteTaskToolTs,
+  generateOstlerAgentInstructionsMd,
+  generateOstlerSubmitPlanToolTs
+} from './opencode/ostler-plugin-template'
 import { PLAN_FIRST_AVAILABLE, PLAN_FIRST_EMBEDDED_PROMPT } from '@shared/plan-first'
 import { REVIEW_RUN_REFUSAL, REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
 import { PROJECT_CONVENTIONS_FILE, resolveProjectConventions } from './project-conventions'
@@ -88,14 +88,14 @@ import {
  *    `HarnessService.setFilePresence`.
  * 3. Defense-in-depth path validation: hooks `tool.execute.before` to ensure
  *    file tools operate strictly inside the session workspace slot.
- * 4. Question bridge: registers `nexus_ask_question` tool and bridges questions
+ * 4. Question bridge: registers `ostler_ask_question` tool and bridges questions
  *    to `HarnessService.askQuestion` / `answerQuestion`, blocking until human input.
  */
 
 export const OPENCODE_VERSION = '1.18.23'
 
 /** Provider -> the environment variable opencode's own auth resolution reads. Per H0, env-sourced keys are never persisted to opencode's on-disk config. */
-const PROVIDER_ENV_VAR: Partial<Record<NexusConfig['ai']['provider'], string>> = {
+const PROVIDER_ENV_VAR: Partial<Record<OstlerConfig['ai']['provider'], string>> = {
   openai: 'OPENAI_API_KEY',
   anthropic: 'ANTHROPIC_API_KEY',
   google: 'GOOGLE_GENERATIVE_AI_API_KEY'
@@ -103,18 +103,18 @@ const PROVIDER_ENV_VAR: Partial<Record<NexusConfig['ai']['provider'], string>> =
 
 /**
  * providerID synthesized into the slot's opencode.json for a "custom"
- * Nexus AI provider (see writeCustomProviderConfig). Distinct from
+ * Ostler AI provider (see writeCustomProviderConfig). Distinct from
  * opencode's own built-in "opencode-go" identity, which points at
  * opencode's separate hosted zen marketplace and requires its own
- * device-login credential that Nexus never provisions into the sandboxed
+ * device-login credential that Ostler never provisions into the sandboxed
  * slot -- routing a user's actual configured baseUrl/apiKey through it
  * silently fell back to whatever opencode-go's free tier allowed and
  * failed (HTTP 500) on anything else, even though the exact same
- * baseUrl/model/key work fine everywhere else in Nexus (AI Chat, the
+ * baseUrl/model/key work fine everywhere else in Ostler (AI Chat, the
  * connection test, task drafting).
  */
-export const CUSTOM_PROVIDER_ID = 'nexus-custom'
-export const CUSTOM_PROVIDER_API_KEY_ENV = 'NEXUS_CUSTOM_PROVIDER_API_KEY'
+export const CUSTOM_PROVIDER_ID = 'ostler-custom'
+export const CUSTOM_PROVIDER_API_KEY_ENV = 'OSTLER_CUSTOM_PROVIDER_API_KEY'
 
 /**
  * How far a failed embedded run got. `start()` only settles when the whole run
@@ -124,7 +124,7 @@ export const CUSTOM_PROVIDER_API_KEY_ENV = 'NEXUS_CUSTOM_PROVIDER_API_KEY'
  */
 export type EmbeddedRunPhase = 'start' | 'run'
 
-const RUN_PHASE_KEY = '__nexusRunPhase'
+const RUN_PHASE_KEY = '__ostlerRunPhase'
 
 export function markEmbeddedRunPhase(error: unknown, phase: EmbeddedRunPhase): void {
   if (error && typeof error === 'object') {
@@ -149,18 +149,18 @@ export function embeddedFailureNote(error: unknown): string {
 }
 
 export function resolveOpenCodeTarget(
-  config: NexusConfig,
+  config: OstlerConfig,
   project: WatchedProject,
   run?: Partial<AgentRunChoice> | null
 ): {
   providerID: string
   modelID: string
-  provider: NexusConfig['ai']['provider']
+  provider: OstlerConfig['ai']['provider']
   /** The run's effort, in D42's order (`resolveAgentModel`); none is the provider's default. */
   effort?: AIEffortLevel
 } {
   // The run's own choice, then the project's default, then Settings › Agents
-  // (whose "Same as Nexus AI" uses Nexus AI's) -- D42, one rule for every run.
+  // (whose "Same as Ostler AI" uses Ostler AI's) -- D42, one rule for every run.
   const resolved = resolveAgentModel(config, project.autoDispatch, run)
   const provider = resolved.provider
   const model = resolved.model
@@ -218,7 +218,7 @@ function buildCustomProviderConfig(
   return {
     [CUSTOM_PROVIDER_ID]: {
       npm: customProviderNpmPackage(style),
-      name: 'Nexus Custom Provider',
+      name: 'Ostler Custom Provider',
       options: {
         baseURL: baseUrl,
         apiKey: `{env:${CUSTOM_PROVIDER_API_KEY_ENV}}`
@@ -238,7 +238,7 @@ function buildCustomProviderConfig(
  * @ai-sdk/openai-compatible (sent as `reasoning_effort`).
  */
 export function openCodeEffortOptions(
-  target: { provider: NexusConfig['ai']['provider']; modelID: string; effort?: AIEffortLevel },
+  target: { provider: OstlerConfig['ai']['provider']; modelID: string; effort?: AIEffortLevel },
   baseUrl: string
 ): Record<string, unknown> | undefined {
   const { effort } = target
@@ -255,7 +255,7 @@ export function openCodeEffortOptions(
 export function openCodeProviderConfig(
   target: {
     providerID: string
-    provider: NexusConfig['ai']['provider']
+    provider: OstlerConfig['ai']['provider']
     modelID: string
     effort?: AIEffortLevel
   },
@@ -354,7 +354,7 @@ export interface OpenCodeRunnerDeps {
   maxToolCallsPerSession: number
   /**
    * How many times the same tool may be called with identical arguments before
-   * Nexus refuses that one call and tells the agent it is repeating itself.
+   * Ostler refuses that one call and tells the agent it is repeating itself.
    *
    * This is the cheap intervention that was missing between "fine" and "torn
    * down for review": re-reading the same file or retrying the same failing
@@ -363,7 +363,7 @@ export interface OpenCodeRunnerDeps {
    */
   repeatedToolCallLimit: number
   /**
-   * How many times Nexus will nudge an agent that went idle without finishing
+   * How many times Ostler will nudge an agent that went idle without finishing
    * before giving up and recording the session as unfinished.
    *
    * A weak model's characteristic failure is stopping early -- reading a few
@@ -373,14 +373,14 @@ export interface OpenCodeRunnerDeps {
    */
   maxContinuationNudges: number
   /**
-   * How long a `nexus_ask_question` call waits for a human before the tool
+   * How long an `ostler_ask_question` call waits for a human before the tool
    * returns unanswered. Must stay well under `sendMessageTimeoutMs`: a question
    * that outlives the turn kills the whole session with its work uncommitted,
    * and the human's eventual answer arrives to a dead process.
    */
   questionTimeoutMs: number
   /**
-   * Plan first (N9.3a): how long one `nexus_submit_plan` call waits for the
+   * Plan first (N9.3a): how long one `ostler_submit_plan` call waits for the
    * person before it answers that the plan still awaits approval, and the
    * agent calls again. Not a timeout into proceeding: a plan never proceeds
    * without the person. The wait does not count against the turn's budget.
@@ -389,14 +389,14 @@ export interface OpenCodeRunnerDeps {
   /** How often a plan wait reads the harness state for the person's decision. */
   planPollMs: number
   /**
-   * The stall watchdog: Nexus's defence against an agent runtime that never
+   * The stall watchdog: Ostler's defence against an agent runtime that never
    * returns.
    *
    * opencode's shell tool can hang for good on Windows: its own timeout kills
    * the shell but keeps waiting on the pipe (anomalyco/opencode#49169), so a
    * command with `timeout: 180000` once sat for 14 minutes with no process
    * left behind it, until `sendMessageTimeoutMs` killed the whole session and
-   * stranded its finished work. Nexus never trusts the runtime to return:
+   * stranded its finished work. Ostler never trusts the runtime to return:
    * every `stallCheckIntervalMs` it checks for a tool call past its own declared
    * timeout plus `toolStallGraceMs` (or `toolStallDefaultMs` when it declared
    * none), or for `noProgressStallMs` with no sign of life at all. It then
@@ -425,7 +425,7 @@ export interface OpenCodeRunnerDeps {
 const TOOL_CALL_RATE_WINDOW_MS = 60_000
 
 /** The embedded plan-first tool (N9.3a). */
-const PLAN_TOOL = 'nexus_submit_plan'
+const PLAN_TOOL = 'ostler_submit_plan'
 
 /** opencode's tools that change files: refused before a plan-first task's plan is approved. */
 export const FILE_EDITING_TOOLS = new Set(['edit', 'write', 'patch', 'multiedit', 'apply_patch'])
@@ -542,7 +542,7 @@ export const DEFAULT_OPENCODE_RUNNER_DEPS: OpenCodeRunnerDeps = {
 function providerErrorMessage(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null
   const { name, data } = error as { name?: string; data?: { message?: unknown } }
-  // A turn Nexus aborted itself (the stall watchdog) is not a provider failure.
+  // A turn Ostler aborted itself (the stall watchdog) is not a provider failure.
   if (name === 'MessageAbortedError') return null
   const message = typeof data?.message === 'string' ? data.message.trim() : ''
   return message || name || 'unknown provider error'
@@ -552,7 +552,7 @@ function providerErrorMessage(error: unknown): string | null {
  * opencode's own permission rules for a slot. Its default for any path outside
  * the project is "ask", and nothing answers that prompt in a headless server,
  * so the tool call waited until the stall watchdog killed it -- every agent
- * that opened its attachments, which Nexus deliberately keeps outside the
+ * that opened its attachments, which Ostler deliberately keeps outside the
  * worktree, lost five minutes per try. Allow that one folder and refuse the
  * rest outright, so a wrong path fails at once instead of hanging. The plugin's
  * own fence still decides what each tool may touch.
@@ -567,12 +567,12 @@ export function slotPermissions(attachmentsDir: string): Record<string, unknown>
       [`${backslashed}\\*`]: 'allow',
       [`${slashed}/*`]: 'allow'
     },
-    // Another prompt nobody can answer; Nexus has its own repeat detection.
+    // Another prompt nobody can answer; Ostler has its own repeat detection.
     doom_loop: 'deny'
   }
 }
 
-/** What deciding a session's outcome needs, which a session Nexus is no longer running still has. */
+/** What deciding a session's outcome needs, which a session Ostler is no longer running still has. */
 type SessionOutcomeSubject = Pick<
   RunningEmbeddedSession,
   'project' | 'sessionId' | 'taskId' | 'modelResponded' | 'completionReport' | 'endedExternally'
@@ -639,7 +639,7 @@ interface RunningEmbeddedSession {
   /**
    * True from a stall abort until the nudge that follows it is sent. An
    * aborted turn surfaces as an error or a failed send, which would otherwise
-   * end the session; this marks it as Nexus's own intervention instead.
+   * end the session; this marks it as Ostler's own intervention instead.
    */
   abortedForStall: boolean
   /** What the watchdog aborted, for the nudge that tells the agent about it. */
@@ -660,10 +660,10 @@ interface RunningEmbeddedSession {
    * run is stopped at its next turn boundary through the ordinary end path.
    */
   limitStop: string | null
-  /** When Nexus asked opencode to end the turn for the limit. */
+  /** When Ostler asked opencode to end the turn for the limit. */
   limitAbortAt: number | null
   /**
-   * Plan first (N9.3a): when the open `nexus_submit_plan` wait began, or
+   * Plan first (N9.3a): when the open `ostler_submit_plan` wait began, or
    * null when none is open. Waiting on the person is not the agent stalling,
    * and does not count against the turn's budget.
    */
@@ -686,7 +686,7 @@ interface RunningEmbeddedSession {
   providerError?: string | null
   /**
    * The session ended for a reason outside the agent's control -- a provider
-   * failure, Nexus itself going away -- so its task goes back to the queue
+   * failure, Ostler itself going away -- so its task goes back to the queue
    * instead of being held as abandoned.
    */
   endedExternally?: boolean
@@ -707,7 +707,7 @@ interface PendingQuestion {
  *
  * Deliberately narrow. The durable behavioral contract -- commit discipline,
  * what "done" means, what to do when blocked, the workspace boundary rules --
- * lives in NEXUS_AGENT_INSTRUCTIONS.md, which opencode loads on every turn.
+ * lives in OSTLER_AGENT_INSTRUCTIONS.md, which opencode loads on every turn.
  * Restating it here too would only be a second copy to drift out of sync, and
  * AGENTS.md is explicit that durable behavior belongs in the harness rather
  * than in the prompt.
@@ -726,14 +726,14 @@ export function buildTaskPrompt(
     task.details ? `Details:\n${task.details}` : '',
     formatReviewCommentsForAgent(latestReviewComments(task.rejections)),
     '',
-    'This is a Nexus-embedded agent session. Your operating instructions are loaded as context (NEXUS_AGENT_INSTRUCTIONS.md) -- follow them.',
+    'This is an Ostler-embedded agent session. Your operating instructions are loaded as context (OSTLER_AGENT_INSTRUCTIONS.md) -- follow them.',
     workspace
       ? `You are already in your isolated workspace, on your own branch forked from ${workspace.baseBranch} at ${workspace.baseCommit}. Do all work here.`
       : '',
     '',
     PLAN_FIRST_AVAILABLE && task.planFirst
-      ? `${PLAN_FIRST_EMBEDDED_PROMPT} Once it is approved, work this task to completion, commit your changes, then call nexus_complete_task as your final action.`
-      : 'Start now. Work this task to completion, commit your changes, then call nexus_complete_task as your final action.'
+      ? `${PLAN_FIRST_EMBEDDED_PROMPT} Once it is approved, work this task to completion, commit your changes, then call ostler_complete_task as your final action.`
+      : 'Start now. Work this task to completion, commit your changes, then call ostler_complete_task as your final action.'
   ]
     .filter(Boolean)
     .join('\n')
@@ -745,17 +745,17 @@ function buildReviewPrompt(task: HarnessTask, reviewOf: HarnessReviewOf): string
     `Task: ${task.title}`,
     task.details ? `Details:\n${task.details}` : '',
     '',
-    'This is a Nexus-embedded agent session. Your operating instructions are loaded as context (NEXUS_AGENT_INSTRUCTIONS.md) -- follow them.',
-    `You are in a throwaway copy detached at ${reviewOf.headCommit}, the last commit of the change you review. Read the change with \`git diff ${reviewOf.baseCommit}..${reviewOf.headCommit}\`. Nexus refuses file-editing tools in a review run.`,
+    'This is an Ostler-embedded agent session. Your operating instructions are loaded as context (OSTLER_AGENT_INSTRUCTIONS.md) -- follow them.',
+    `You are in a throwaway copy detached at ${reviewOf.headCommit}, the last commit of the change you review. Read the change with \`git diff ${reviewOf.baseCommit}..${reviewOf.headCommit}\`. Ostler refuses file-editing tools in a review run.`,
     '',
-    'Start now. Review the change and change nothing, then call nexus_complete_task with your summary, an empty filesChanged and your findings as your final action.'
+    'Start now. Review the change and change nothing, then call ostler_complete_task with your summary, an empty filesChanged and your findings as your final action.'
   ]
     .filter(Boolean)
     .join('\n')
 }
 
 /**
- * What `nexus_submit_plan` answers (N9.3a): the person's decision on the plan
+ * What `ostler_submit_plan` answers (N9.3a): the person's decision on the plan
  * version the agent sent, or word that it still waits. Text for agents.
  */
 export function planDecisionMessage(plan: HarnessPlan | null, version: number): string {
@@ -763,19 +763,19 @@ export function planDecisionMessage(plan: HarnessPlan | null, version: number): 
     return 'CANCELLED: the person cancelled this task. Stop now: change nothing more and end your turn.'
   }
   if (plan.version !== version) {
-    return `Your plan is now at version ${plan.version}. Call nexus_submit_plan again with the plan you want the person to decide on.`
+    return `Your plan is now at version ${plan.version}. Call ostler_submit_plan again with the plan you want the person to decide on.`
   }
   if (plan.status === 'approved') {
-    return `APPROVED: the person approved your plan (version ${plan.version}). Carry on now: do the task as planned, commit your changes, then call nexus_complete_task as your final action. If the work turns out to need something the plan did not say, ask with nexus_ask_question first.`
+    return `APPROVED: the person approved your plan (version ${plan.version}). Carry on now: do the task as planned, commit your changes, then call ostler_complete_task as your final action. If the work turns out to need something the plan did not say, ask with ostler_ask_question first.`
   }
   if (plan.status === 'changes-requested') {
     return [
       `CHANGES REQUESTED: the person asked for changes to your plan (version ${plan.version}). Their note:`,
       plan.changesNote ?? '',
-      'Revise the plan and call nexus_submit_plan again with the new plan. Do not change files yet.'
+      'Revise the plan and call ostler_submit_plan again with the new plan. Do not change files yet.'
     ].join('\n')
   }
-  return `STILL WAITING: your plan (version ${plan.version}) still awaits the person's approval. Do not change files. Call nexus_submit_plan again with the same plan to keep waiting.`
+  return `STILL WAITING: your plan (version ${plan.version}) still awaits the person's approval. Do not change files. Call ostler_submit_plan again with the same plan to keep waiting.`
 }
 
 /**
@@ -805,11 +805,11 @@ export function assistantMessageTokens(
 
 /**
  * A message from the person as the embedded agent sees it: labelled as theirs
- * and as guidance, so it is never mistaken for Nexus's own automated nudges.
- * How to treat it is in NEXUS_AGENT_INSTRUCTIONS.md, not here.
+ * and as guidance, so it is never mistaken for Ostler's own automated nudges.
+ * How to treat it is in OSTLER_AGENT_INSTRUCTIONS.md, not here.
  */
 export function embeddedGuidanceMessage(guidance: HarnessGuidance): string {
-  return `[Guidance from ${guidance.from}, the person you are working for, sent through Nexus]\n${guidance.text}`
+  return `[Guidance from ${guidance.from}, the person you are working for, sent through Ostler]\n${guidance.text}`
 }
 
 /**
@@ -864,7 +864,7 @@ function openCodeMessageTime(message: OpenCodeMessage): string {
 }
 
 /**
- * Removes tool directories written by earlier Nexus builds. They used a plural
+ * Removes tool directories written by earlier Ostler builds. They used a plural
  * `tools` name that opencode never scans, so the files were dead weight that
  * made a broken injection look like a working one on disk.
  */
@@ -894,15 +894,15 @@ function buildSlotEnvironment(slotPath: string, password: string): Record<string
   return {
     ...slotBaseEnvironment(slotPath),
     OPENCODE_SERVER_PASSWORD: password,
-    OPENCODE_SERVER_USERNAME: 'nexus'
+    OPENCODE_SERVER_USERNAME: 'ostler'
   }
 }
 
 /**
- * Appends Nexus-owned scratch paths (.opencode, .nexus-opencode-home) to Git exclude
+ * Appends Ostler-owned scratch paths (.opencode, .ostler-opencode-home) to Git exclude
  * so they are never detected by git status or committed into project history.
  */
-function excludeNexusPathsFromGit(slotPath: string): void {
+function excludeOstlerPathsFromGit(slotPath: string): void {
   try {
     const gitPath = path.join(slotPath, '.git')
     let infoExcludePath: string | null = null
@@ -926,11 +926,11 @@ function excludeNexusPathsFromGit(slotPath: string): void {
       const existing = existsSync(infoExcludePath) ? readFileSync(infoExcludePath, 'utf8') : ''
       const additions: string[] = []
       if (!existing.includes('.opencode')) additions.push('.opencode')
-      if (!existing.includes('.nexus-opencode-home')) additions.push('.nexus-opencode-home')
+      if (!existing.includes('.ostler-opencode-home')) additions.push('.ostler-opencode-home')
       if (additions.length > 0) {
         appendFileSync(
           infoExcludePath,
-          `\n# Nexus scratch paths\n${additions.join('\n')}\n`,
+          `\n# Ostler scratch paths\n${additions.join('\n')}\n`,
           'utf8'
         )
       }
@@ -954,18 +954,18 @@ export class OpenCodeRunnerService {
   private readonly deps: OpenCodeRunnerDeps
   private readonly running = new Map<string, RunningEmbeddedSession>()
   private readonly pendingQuestions = new Map<string, PendingQuestion>()
-  /** What Nexus itself recorded: tool calls and results, the task prompt, questions, answers, security blocks. */
+  /** What Ostler itself recorded: tool calls and results, the task prompt, questions, answers, security blocks. */
   private readonly liveTranscripts = new Map<string, SessionTranscriptEntry[]>()
   /** Pending snapshot saves of a running session's transcript (see scheduleTranscriptSave). */
   private readonly transcriptSaveTimers = new Map<string, NodeJS.Timeout>()
-  /** Last view of the agent's own messages, read from opencode. Kept apart from the map above so a poll can never rewrite or drop what Nexus recorded. */
+  /** Last view of the agent's own messages, read from opencode. Kept apart from the map above so a poll can never rewrite or drop what Ostler recorded. */
   private readonly openCodeTranscripts = new Map<string, SessionTranscriptEntry[]>()
   private bridgeServer: HttpServer | null = null
   private bridgePort: number | null = null
 
   constructor(
     private readonly harnessService: HarnessService,
-    private readonly getConfig: () => NexusConfig,
+    private readonly getConfig: () => OstlerConfig,
     private readonly dataDir: string,
     deps: Partial<OpenCodeRunnerDeps> = {}
   ) {
@@ -1021,7 +1021,7 @@ export class OpenCodeRunnerService {
 
   /**
    * Saves a running session's transcript within `transcriptSaveIntervalMs` of
-   * a change. It used to be saved only when the session ended, so a Nexus
+   * a change. It used to be saved only when the session ended, so an Ostler
    * crash lost the whole history of the session it interrupted -- exactly
    * the one someone then needs to read.
    */
@@ -1039,14 +1039,14 @@ export class OpenCodeRunnerService {
   /** Everything known about a session, in the order it happened. */
   private mergedTranscript(sessionId: string): SessionTranscriptEntry[] {
     const live = this.liveTranscripts.get(sessionId) ?? []
-    // Nexus records every message it sends (the task, each nudge) as it sends
+    // Ostler records every message it sends (the task, each nudge) as it sends
     // it, and opencode then lists the same message back as a user message. Keep
-    // Nexus's copy only, or every prompt reads twice in the transcript.
-    const sentByNexus = new Set(
+    // Ostler's copy only, or every prompt reads twice in the transcript.
+    const sentByOstler = new Set(
       live.filter((entry) => entry.role === 'user').map((entry) => entry.content.trim())
     )
     const fromOpenCode = (this.openCodeTranscripts.get(sessionId) ?? []).filter(
-      (entry) => entry.role !== 'user' || !sentByNexus.has(entry.content.trim())
+      (entry) => entry.role !== 'user' || !sentByOstler.has(entry.content.trim())
     )
     return [...fromOpenCode, ...live].sort(
       (left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp)
@@ -1058,7 +1058,7 @@ export class OpenCodeRunnerService {
     if (running) {
       try {
         const baseUrl = `http://127.0.0.1:${running.port}`
-        const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
+        const authHeader = `Basic ${Buffer.from(`ostler:${running.password}`).toString('base64')}`
         const response = await this.deps.fetchImpl(
           `${baseUrl}/session/${running.openCodeSessionId}/message`,
           {
@@ -1229,7 +1229,7 @@ export class OpenCodeRunnerService {
       ) {
         this.recordTranscript(sessionId, {
           role: 'system',
-          content: `[Nexus] Refused ${tool}: a review run changes nothing.`,
+          content: `[Ostler] Refused ${tool}: a review run changes nothing.`,
           timestamp: new Date().toISOString()
         })
         res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -1246,7 +1246,7 @@ export class OpenCodeRunnerService {
       ) {
         this.recordTranscript(sessionId, {
           role: 'system',
-          content: `[Nexus] Refused ${tool}: the plan is not approved yet.`,
+          content: `[Ostler] Refused ${tool}: the plan is not approved yet.`,
           timestamp: new Date().toISOString()
         })
         res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -1254,7 +1254,7 @@ export class OpenCodeRunnerService {
           JSON.stringify({
             ok: true,
             refused:
-              'this task asks for a plan first, and no plan of yours is approved yet. Do not change files: send your plan with nexus_submit_plan and wait for the decision.'
+              'this task asks for a plan first, and no plan of yours is approved yet. Do not change files: send your plan with ostler_submit_plan and wait for the decision.'
           })
         )
         return
@@ -1283,14 +1283,14 @@ export class OpenCodeRunnerService {
         )
         this.recordTranscript(sessionId, {
           role: 'system',
-          content: `[Nexus] Refused a repeated identical call to ${tool} (${repeats} times in a row) and told the agent to change approach.`,
+          content: `[Ostler] Refused a repeated identical call to ${tool} (${repeats} times in a row) and told the agent to change approach.`,
           timestamp: new Date().toISOString()
         })
         res.writeHead(200, { 'Content-Type': 'application/json' })
         res.end(
           JSON.stringify({
             ok: false,
-            warn: `You have now called ${tool} with identical arguments ${repeats} times in a row. Repeating it will not produce a different result, so Nexus refused this call. Change approach: use what you already learned, try a different tool or different arguments, or -- if you are genuinely stuck on something only a human can resolve -- call nexus_ask_question. If the task cannot be completed, call nexus_complete_task and say so in \`blockers\`.`
+            warn: `You have now called ${tool} with identical arguments ${repeats} times in a row. Repeating it will not produce a different result, so Ostler refused this call. Change approach: use what you already learned, try a different tool or different arguments, or -- if you are genuinely stuck on something only a human can resolve -- call ostler_ask_question. If the task cannot be completed, call ostler_complete_task and say so in \`blockers\`.`
           })
         )
         return
@@ -1339,9 +1339,9 @@ export class OpenCodeRunnerService {
         return
       }
 
-      // Nexus's own tools are exempt: nexus_ask_question legitimately blocks
+      // Ostler's own tools are exempt: ostler_ask_question legitimately blocks
       // for as long as a human takes to answer, under its own timeout.
-      if (!tool.startsWith('nexus_')) {
+      if (!tool.startsWith('ostler_')) {
         const declared = Number(args?.timeout)
         running.toolInFlight = {
           tool,
@@ -1420,7 +1420,7 @@ export class OpenCodeRunnerService {
             this.log(`${sessionId}: question ${question.id} went unanswered; releasing the agent`)
             this.recordTranscript(sessionId, {
               role: 'system',
-              content: `[Nexus] No human answer within ${Math.round(
+              content: `[Ostler] No human answer within ${Math.round(
                 this.deps.questionTimeoutMs / 60_000
               )} minutes. The agent was told to proceed on its own judgment and record the assumption.`,
               timestamp: new Date().toISOString()
@@ -1428,7 +1428,7 @@ export class OpenCodeRunnerService {
             resolve(
               [
                 'NO ANSWER YET: nobody answered within the time limit, and waiting longer would end this session with your work unfinished.',
-                'Proceed on your best judgment now. State the assumption you made in your commit message, and repeat it in the `blockers` field of nexus_complete_task so a human can revisit it.',
+                'Proceed on your best judgment now. State the assumption you made in your commit message, and repeat it in the `blockers` field of ostler_complete_task so a human can revisit it.',
                 'Do not ask this question again.'
               ].join('\n')
             )
@@ -1512,7 +1512,7 @@ export class OpenCodeRunnerService {
           this.recordTranscript(sessionId, {
             role: 'system',
             content:
-              '[Nexus] Completion refused: the report claims changed files, but this workspace has no commits and no edits.',
+              '[Ostler] Completion refused: the report claims changed files, but this workspace has no commits and no edits.',
             timestamp: new Date().toISOString()
           })
           res.writeHead(409, { 'Content-Type': 'application/json' })
@@ -1520,7 +1520,7 @@ export class OpenCodeRunnerService {
             JSON.stringify({
               ok: false,
               error:
-                'Your workspace has no commits and no uncommitted edits, so the files you listed do not exist. Do the task in this workspace, commit the result, then call nexus_complete_task again. If the task genuinely needs no code change, call it with an empty filesChanged and explain why in `summary`.'
+                'Your workspace has no commits and no uncommitted edits, so the files you listed do not exist. Do the task in this workspace, commit the result, then call ostler_complete_task again. If the task genuinely needs no code change, call it with an empty filesChanged and explain why in `summary`.'
             })
           )
           return
@@ -1662,7 +1662,7 @@ export class OpenCodeRunnerService {
   }
 
   /**
-   * Plan first (N9.3a): holds a `nexus_submit_plan` call until the person
+   * Plan first (N9.3a): holds an `ostler_submit_plan` call until the person
    * decides on this plan version, or `planWaitMs` passes, reading the harness
    * state so a decision made from any surface is seen. Returns the plan as it
    * then stands, or null once the session has ended or lost its plan.
@@ -1695,7 +1695,7 @@ export class OpenCodeRunnerService {
   }
 
   /**
-   * Called when a question is answered in the Nexus UI/IPC handler. Unblocks any waiting agent.
+   * Called when a question is answered in the Ostler UI/IPC handler. Unblocks any waiting agent.
    */
   onQuestionAnswered(question: HarnessQuestion): void {
     const pending = this.pendingQuestions.get(question.id)
@@ -1752,7 +1752,7 @@ export class OpenCodeRunnerService {
   /**
    * Starts the opencode process for an already-provisioned embedded
    * session (`HarnessService.startEmbeddedSessionForTask`), creates its
-   * opencode session, injects the Nexus plugin and question tool, and sends
+   * opencode session, injects the Ostler plugin and question tool, and sends
    * the task as the first message.
    */
   async start(project: WatchedProject, session: HarnessSession, task: HarnessTask): Promise<void> {
@@ -1788,11 +1788,11 @@ export class OpenCodeRunnerService {
     const bridgeSecret = randomBytes(24).toString('hex')
 
     const environment = buildSlotEnvironment(slotPath, password)
-    environment.NEXUS_BRIDGE_PORT = String(bridgePort)
-    environment.NEXUS_BRIDGE_SECRET = bridgeSecret
-    environment.NEXUS_SESSION_ID = session.id
-    environment.NEXUS_PROJECT_ID = project.id
-    environment.NEXUS_SLOT_PATH = slotPath
+    environment.OSTLER_BRIDGE_PORT = String(bridgePort)
+    environment.OSTLER_BRIDGE_SECRET = bridgeSecret
+    environment.OSTLER_SESSION_ID = session.id
+    environment.OSTLER_PROJECT_ID = project.id
+    environment.OSTLER_SLOT_PATH = slotPath
 
     this.log(
       `${session.id}: resolved binary ${binaryPath}, chose port ${port}, bridgePort ${bridgePort}, slot ${slotPath}`
@@ -1803,14 +1803,14 @@ export class OpenCodeRunnerService {
     // the project or Settings afterwards never reaches this run.
     const target = resolveOpenCodeTarget(config, project, task)
 
-    // Inject Nexus Plugin and Question Tool into the slot
+    // Inject Ostler Plugin and Question Tool into the slot
     try {
       const runtimeHome = slotRuntimeHome(slotPath)
       const pluginsDir = path.join(runtimeHome, 'plugins')
       const configDir = path.join(runtimeHome, 'config', 'opencode')
       // opencode only discovers custom tools in `<config>/opencode/tool` (singular);
-      // anywhere else and the agent silently never sees nexus_ask_question or
-      // nexus_complete_task, so completion reports come back missing.
+      // anywhere else and the agent silently never sees ostler_ask_question or
+      // ostler_complete_task, so completion reports come back missing.
       const toolsDir = path.join(configDir, 'tool')
 
       for (const stale of removeLegacyToolDirs(slotPath)) {
@@ -1824,8 +1824,8 @@ export class OpenCodeRunnerService {
       // this point, so the folder is already in place for its installer.
       await prepareSlotEnvironment(slotPath, (message) => this.log(`${session.id}: ${message}`))
 
-      const pluginFile = path.join(pluginsDir, 'nexus-plugin.js')
-      const pluginContent = generateNexusPluginJs(
+      const pluginFile = path.join(pluginsDir, 'ostler-plugin.js')
+      const pluginContent = generateOstlerPluginJs(
         slotPath,
         bridgePort,
         bridgeSecret,
@@ -1835,9 +1835,9 @@ export class OpenCodeRunnerService {
       )
       writeFileSync(pluginFile, pluginContent, 'utf8')
 
-      const toolFile = path.join(toolsDir, 'nexus_ask_question.ts')
-      const completionToolFile = path.join(toolsDir, 'nexus_complete_task.ts')
-      const toolContent = generateNexusAskQuestionToolTs(
+      const toolFile = path.join(toolsDir, 'ostler_ask_question.ts')
+      const completionToolFile = path.join(toolsDir, 'ostler_complete_task.ts')
+      const toolContent = generateOstlerAskQuestionToolTs(
         bridgePort,
         bridgeSecret,
         session.id,
@@ -1846,15 +1846,15 @@ export class OpenCodeRunnerService {
       writeFileSync(toolFile, toolContent, 'utf8')
       writeFileSync(
         completionToolFile,
-        generateNexusCompleteTaskToolTs(bridgePort, bridgeSecret, session.id, project.id),
+        generateOstlerCompleteTaskToolTs(bridgePort, bridgeSecret, session.id, project.id),
         'utf8'
       )
       // Plan first (N9.3a): the tool exists only while plans are available.
-      const planToolFile = path.join(toolsDir, 'nexus_submit_plan.ts')
+      const planToolFile = path.join(toolsDir, 'ostler_submit_plan.ts')
       if (PLAN_FIRST_AVAILABLE) {
         writeFileSync(
           planToolFile,
-          generateNexusSubmitPlanToolTs(bridgePort, bridgeSecret, session.id, project.id),
+          generateOstlerSubmitPlanToolTs(bridgePort, bridgeSecret, session.id, project.id),
           'utf8'
         )
       } else {
@@ -1873,14 +1873,14 @@ export class OpenCodeRunnerService {
       //  - Unknown top-level keys in opencode.json are rejected outright with
       //    ConfigInvalidError, so misspelling this key would take the whole
       //    config down with it -- including `plugin`, and with it the entire
-      //    Nexus bridge. It fails loudly rather than silently, but it fails big.
+      //    Ostler bridge. It fails loudly rather than silently, but it fails big.
       //  - It does not replace the project's own AGENTS.md/CLAUDE.md: opencode
       //    findUp's those from the worktree separately and merges both into the
       //    same set, so a watched project's agent instructions still apply.
-      const instructionsFile = path.join(configDir, 'NEXUS_AGENT_INSTRUCTIONS.md')
+      const instructionsFile = path.join(configDir, 'OSTLER_AGENT_INSTRUCTIONS.md')
       writeFileSync(
         instructionsFile,
-        generateNexusAgentInstructionsMd(
+        generateOstlerAgentInstructionsMd(
           slotPath,
           session.workspace.baseBranch,
           session.workspace.baseCommit,
@@ -1955,7 +1955,7 @@ export class OpenCodeRunnerService {
         'utf8'
       )
 
-      excludeNexusPathsFromGit(slotPath)
+      excludeOstlerPathsFromGit(slotPath)
       this.log(`${session.id}: plugin and question tool injected into slot`)
     } catch (error) {
       this.log(`${session.id}: warning: failed to prepare slot plugin/tools: ${String(error)}`)
@@ -1993,7 +1993,7 @@ export class OpenCodeRunnerService {
     this.log(`${session.id}: launched opencode pid=${pid} (server log ${serverLogPath})`)
 
     const baseUrl = `http://127.0.0.1:${port}`
-    const authHeader = `Basic ${Buffer.from(`nexus:${password}`).toString('base64')}`
+    const authHeader = `Basic ${Buffer.from(`ostler:${password}`).toString('base64')}`
 
     // Tracked outside the try so the catch block can tell a genuine startup
     // failure apart from a fetch rejection caused by stopForRateLimit()/stop()
@@ -2135,10 +2135,10 @@ ${serverLog}`,
         maybeRunning.deferredFinishReason = null
         maybeRunning.initialMessagePending = false
         if (maybeRunning.abortedForStall || maybeRunning.limitStop) {
-          // Nexus's own abort (a stall, or a token limit), surfacing as the
+          // Ostler's own abort (a stall, or a token limit), surfacing as the
           // send failing. The process and the session are fine: finish()
           // puts the agent back to work, or ends a run past its limit.
-          await this.finish(maybeRunning, 'stalled, and Nexus aborted the stuck call')
+          await this.finish(maybeRunning, 'stalled, and Ostler aborted the stuck call')
           return
         }
         if (maybeRunning.modelResponded) {
@@ -2165,7 +2165,7 @@ ${serverLog}`,
 
   private syncSessionRuntimeStats(
     running: RunningEmbeddedSession,
-    overrides?: Partial<import('@shared/nexus-api').HarnessEmbeddedRuntime>
+    overrides?: Partial<import('@shared/ostler-api').HarnessEmbeddedRuntime>
   ): void {
     try {
       this.harnessService.setEmbeddedRuntime(running.project, running.sessionId, {
@@ -2279,7 +2279,7 @@ ${serverLog}`,
       if (now - running.abortRequestedAt >= this.deps.toolStallGraceMs) {
         await this.endSession(
           running,
-          `Stopped by Nexus: the agent stalled (${running.stallNote ?? 'no progress'}) and opencode did not respond to the abort.`,
+          `Stopped by Ostler: the agent stalled (${running.stallNote ?? 'no progress'}) and opencode did not respond to the abort.`,
           'stalled'
         )
       }
@@ -2291,7 +2291,7 @@ ${serverLog}`,
     if (running.stallAborts >= this.deps.maxStallAborts) {
       await this.endSession(
         running,
-        `Stopped by Nexus: the agent stalled again (${stall}) after ${running.stallAborts} earlier recoveries.`,
+        `Stopped by Ostler: the agent stalled again (${stall}) after ${running.stallAborts} earlier recoveries.`,
         'stalled'
       )
       return
@@ -2320,7 +2320,7 @@ ${serverLog}`,
     this.log(`${running.sessionId}: stall detected (${stall}); aborting the stuck call`)
     this.recordTranscript(running.sessionId, {
       role: 'system',
-      content: `[Nexus] Stall detected: ${stall}. Nexus aborted the stuck call so the agent can carry on (stall ${running.stallAborts} of ${this.deps.maxStallAborts}).`,
+      content: `[Ostler] Stall detected: ${stall}. Ostler aborted the stuck call so the agent can carry on (stall ${running.stallAborts} of ${this.deps.maxStallAborts}).`,
       timestamp: new Date().toISOString()
     })
     this.syncSessionRuntimeStats(running)
@@ -2346,11 +2346,11 @@ ${serverLog}`,
       return
     }
     if (!reached) return
-    running.limitStop = `Stopped by Nexus: ${agentLimitMessage(reached)}`
+    running.limitStop = `Stopped by Ostler: ${agentLimitMessage(reached)}`
     this.log(`${running.sessionId}: token limit reached; stopping at the next turn boundary`)
     this.recordTranscript(running.sessionId, {
       role: 'system',
-      content: `[Nexus] ${agentLimitMessage(reached)} The run stops at its next turn boundary and its work is kept for review.`,
+      content: `[Ostler] ${agentLimitMessage(reached)} The run stops at its next turn boundary and its work is kept for review.`,
       timestamp: new Date().toISOString()
     })
     if (!running.toolInFlight) void this.abortTurnForLimit(running)
@@ -2369,7 +2369,7 @@ ${serverLog}`,
   /** Asks opencode to end the session's current turn. */
   private async requestTurnAbort(running: RunningEmbeddedSession): Promise<void> {
     const baseUrl = `http://127.0.0.1:${running.port}`
-    const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
+    const authHeader = `Basic ${Buffer.from(`ostler:${running.password}`).toString('base64')}`
     try {
       const response = await this.deps.fetchImpl(
         `${baseUrl}/session/${running.openCodeSessionId}/abort`,
@@ -2396,7 +2396,7 @@ ${serverLog}`,
     const entries = this.mergedTranscript(running.sessionId)
     if (entries && entries.length > 0) {
       try {
-        // Nexus recorded these itself; the external-submission bound does not
+        // Ostler recorded these itself; the external-submission bound does not
         // apply, and truncating would keep only the start of a long session.
         this.harnessService.recordSessionTranscript(
           running.project,
@@ -2455,7 +2455,7 @@ ${serverLog}`,
 
   /**
    * Explicit stop, e.g. a human force-ending a stuck session from the UI, or
-   * Nexus itself shutting down while a session was still running. Marks the
+   * Ostler itself shutting down while a session was still running. Marks the
    * session done (same "stopped, needs review" outcome as hitting the
    * tool-call cap) so it lands in the review queue instead of silently
    * disappearing while its process is still alive but unmanaged.
@@ -2522,11 +2522,11 @@ ${serverLog}`,
    * on app shutdown: without it, a session's opencode.exe child process
    * (launched detached under its own sandboxed identity, so it is not a
    * child of the Electron process in the OS process tree) keeps running
-   * after Nexus quits -- invisible, unmanaged, and still spending API
+   * after Ostler quits -- invisible, unmanaged, and still spending API
    * budget -- until something kills it by hand.
    */
   async stopAll(
-    note = 'Stopped: Nexus Dashboard was closed while this session was running.'
+    note = 'Stopped: Ostler was closed while this session was running.'
   ): Promise<number> {
     const sessionIds = [...this.running.keys()]
     await Promise.all(
@@ -2540,7 +2540,7 @@ ${serverLog}`,
   }
 
   /**
-   * Ends embedded sessions a previous Nexus run left marked active. A clean
+   * Ends embedded sessions a previous Ostler run left marked active. A clean
    * quit records them through `stopAll`, but a crash or force-quit cannot, so
    * they used to show as working forever with nothing behind them, holding
    * their slot and task. Call once at startup, before anything is dispatched.
@@ -2570,7 +2570,7 @@ ${serverLog}`,
         const rescueNote = await this.rescueUncommittedWork(subject)
         const outcome = await this.assessOutcome(subject)
         const completionReport = await this.buildCompletionReport(subject, outcome)
-        const note = `Stopped: Nexus Dashboard closed unexpectedly while this session was running.${rescueNote ? ` ${rescueNote}.` : ''}`
+        const note = `Stopped: Ostler closed unexpectedly while this session was running.${rescueNote ? ` ${rescueNote}.` : ''}`
         this.log(`${session.id}: ${note}`)
         this.recordSessionOutcome(subject, note, outcome, completionReport, 'stopped')
       } catch (error) {
@@ -2606,7 +2606,7 @@ ${serverLog}`,
       return
     }
     const baseUrl = `http://127.0.0.1:${running.port}`
-    const authHeader = `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`
+    const authHeader = `Basic ${Buffer.from(`ostler:${running.password}`).toString('base64')}`
 
     let messageCount: number | null = null
     try {
@@ -2680,7 +2680,7 @@ ${serverLog}`,
       const result = await this.harnessService.commitSessionLeftovers(
         running.project,
         running.sessionId,
-        `Nexus: uncommitted work swept from embedded session ${running.sessionId}\n\nThe agent stopped without committing these changes. Nexus committed them so they could be reviewed rather than stranded in the workspace slot.`
+        `Ostler: uncommitted work swept from embedded session ${running.sessionId}\n\nThe agent stopped without committing these changes. Ostler committed them so they could be reviewed rather than stranded in the workspace slot.`
       )
       if (result.committed) {
         this.log(
@@ -2688,7 +2688,7 @@ ${serverLog}`,
         )
         this.recordTranscript(running.sessionId, {
           role: 'system',
-          content: `[Nexus] The agent stopped without committing. Nexus committed ${result.files.length} leftover file(s) to the session branch so the work is reviewable: ${result.files.slice(0, 20).join(', ')}`,
+          content: `[Ostler] The agent stopped without committing. Ostler committed ${result.files.length} leftover file(s) to the session branch so the work is reviewable: ${result.files.slice(0, 20).join(', ')}`,
           timestamp: new Date().toISOString()
         })
         return `${result.files.length} unsaved file(s) were saved with the task's work`
@@ -2697,7 +2697,7 @@ ${serverLog}`,
         this.log(`${running.sessionId}: could not sweep uncommitted work: ${result.error}`)
         this.recordTranscript(running.sessionId, {
           role: 'system',
-          content: `[Nexus] The agent left ${result.files.length} file(s) uncommitted and Nexus could not commit them (the project commit policy rejected it): ${result.error}`,
+          content: `[Ostler] The agent left ${result.files.length} file(s) uncommitted and Ostler could not commit them (the project commit policy rejected it): ${result.error}`,
           timestamp: new Date().toISOString()
         })
         return `${result.files.length} file(s) are still unsaved in the task's copy -- the project's commit checks refused them`
@@ -2710,7 +2710,7 @@ ${serverLog}`,
   }
 
   /**
-   * Nexus's own verdict on a finished session, which is not the same question
+   * Ostler's own verdict on a finished session, which is not the same question
    * as "did opencode go idle".
    *
    * Going idle is how *every* embedded turn ends -- including the turn where a
@@ -2766,12 +2766,12 @@ ${serverLog}`,
   }
 
   /**
-   * The message Nexus sends an agent that went quiet without finishing, or null
+   * The message Ostler sends an agent that went quiet without finishing, or null
    * if there is nothing to complain about.
    *
    * Each branch names the specific thing that is missing and the exact next
    * action. A weak model handles "commit your changes, then call
-   * nexus_complete_task" far better than it handles being told it is not done.
+   * ostler_complete_task" far better than it handles being told it is not done.
    */
   private buildNudge(
     running: RunningEmbeddedSession,
@@ -2783,13 +2783,13 @@ ${serverLog}`,
       return reported
         ? null
         : [
-            'You stopped without submitting your review, so Nexus has no findings from you.',
-            'Call nexus_complete_task now with your summary, an empty filesChanged, and your findings (none when there is nothing to fix). Change nothing.'
+            'You stopped without submitting your review, so Ostler has no findings from you.',
+            'Call ostler_complete_task now with your summary, an empty filesChanged, and your findings (none when there is nothing to fix). Change nothing.'
           ].join('\n')
     }
     const uncommitted = work?.uncommittedFiles ?? []
     const tail =
-      'Do not reply with only an explanation: take the next action now. If the task genuinely cannot be completed, call nexus_complete_task anyway and put the reason in `blockers`.'
+      'Do not reply with only an explanation: take the next action now. If the task genuinely cannot be completed, call ostler_complete_task anyway and put the reason in `blockers`.'
 
     if (uncommitted.length > 0) {
       return [
@@ -2799,15 +2799,15 @@ ${serverLog}`,
         'Uncommitted changes are never merged, so this work would be thrown away. Commit it to your session branch now (`git add -A && git commit`), then',
         reported
           ? 'confirm you are finished.'
-          : 'call nexus_complete_task with your summary, changed files, verification, and blockers.',
+          : 'call ostler_complete_task with your summary, changed files, verification, and blockers.',
         tail
       ].join('\n')
     }
 
     if (!reported && work?.hasCommits) {
       return [
-        'Your changes are committed, but you never submitted the required completion report, so Nexus cannot record this task as done.',
-        'Call nexus_complete_task now with summary, filesChanged, verification, and blockers.',
+        'Your changes are committed, but you never submitted the required completion report, so Ostler cannot record this task as done.',
+        'Call ostler_complete_task now with summary, filesChanged, verification, and blockers.',
         tail
       ].join('\n')
     }
@@ -2815,9 +2815,9 @@ ${serverLog}`,
     if (!reported) {
       return [
         'You stopped without changing anything and without submitting a completion report, so no work has been recorded for this task.',
-        'Continue working the assigned task in this workspace now: make the edits it requires, commit them, then call nexus_complete_task.',
-        'If the task truly requires no code change, call nexus_complete_task with an empty filesChanged and explain why in `summary`.',
-        'If you are blocked on a decision only a human can make, call nexus_ask_question.',
+        'Continue working the assigned task in this workspace now: make the edits it requires, commit them, then call ostler_complete_task.',
+        'If the task truly requires no code change, call ostler_complete_task with an empty filesChanged and explain why in `summary`.',
+        'If you are blocked on a decision only a human can make, call ostler_ask_question.',
         tail
       ].join('\n')
     }
@@ -2834,7 +2834,7 @@ ${serverLog}`,
     running.stallNote = null
     if (!stall || !nudge) return nudge
     return [
-      `Nexus aborted your last call because it was stuck: ${stall}. It was hung, not slow, and whatever it was waiting for had already gone.`,
+      `Ostler aborted your last call because it was stuck: ${stall}. It was hung, not slow, and whatever it was waiting for had already gone.`,
       'Do not run the same command the same way again. If you still need its result, try once more in a simpler form with a short timeout; if that hangs too, skip it and record it in `blockers`.',
       '',
       nudge
@@ -2844,7 +2844,7 @@ ${serverLog}`,
   /**
    * Sends one continuation nudge into the still-running opencode session.
    *
-   * This is the only place Nexus speaks to an embedded agent after its opening
+   * This is the only place Ostler speaks to an embedded agent after its opening
    * task message. It goes in as a user message on the same session, so the
    * agent sees it exactly as it would see the human typing "you're not done
    * yet" -- which is what makes it work without any model-side cooperation.
@@ -2859,7 +2859,7 @@ ${serverLog}`,
     running.abortedForStall = false
     // The model should know this came from the harness rather than a human, so
     // it does not mistake it for a new instruction or a change of task.
-    const label = `[Automated message from Nexus — continuation ${running.nudgeCount} of ${this.deps.maxContinuationNudges}. Your task has not changed.]`
+    const label = `[Automated message from Ostler — continuation ${running.nudgeCount} of ${this.deps.maxContinuationNudges}. Your task has not changed.]`
     const message = `${label}\n${text}`
     this.log(`${running.sessionId}: nudging idle-but-unfinished session (${running.nudgeCount})`)
     this.recordTranscript(running.sessionId, {
@@ -2896,7 +2896,7 @@ ${serverLog}`,
       if (running.stopped) return
       // The nudge itself failed, so there is no further turn coming: judge the
       // session on what it had already produced rather than nudging again.
-      // Unless the failure was Nexus aborting a stall in the nudged turn, in
+      // Unless the failure was Ostler aborting a stall in the nudged turn, in
       // which case the session is still alive and gets the next nudge.
       await this.finish(
         running,
@@ -2962,7 +2962,7 @@ ${serverLog}`,
   } {
     return {
       baseUrl: `http://127.0.0.1:${running.port}`,
-      authHeader: `Basic ${Buffer.from(`nexus:${running.password}`).toString('base64')}`,
+      authHeader: `Basic ${Buffer.from(`ostler:${running.password}`).toString('base64')}`,
       target: running.target
     }
   }
@@ -3059,7 +3059,7 @@ ${serverLog}`,
     // if the evidence says unfinished and the nudge budget is intact, put the
     // agent back to work instead of recording a session that did nothing as a
     // success.
-    // A turn Nexus aborted for stalling ends as an error by construction; that
+    // A turn Ostler aborted for stalling ends as an error by construction; that
     // error is the cure, not a reason to give up on the session.
     const nudgeable =
       allowNudge &&
@@ -3138,7 +3138,7 @@ ${serverLog}`,
   /**
    * Embedded agents finish when OpenCode becomes idle, rather than by calling
    * the external harness completion route. Turn their final response into the
-   * same visible task report used elsewhere in Nexus, and add independently
+   * same visible task report used elsewhere in Ostler, and add independently
    * observed tool/file evidence alongside it.
    */
   private async buildCompletionReport(
@@ -3170,7 +3170,7 @@ ${serverLog}`,
     ]
     const structured = running.completionReport
     if (structured) {
-      // Substituting Nexus's observed file list for an empty one used to be
+      // Substituting Ostler's observed file list for an empty one used to be
       // silent, which let a report that described entirely different work still
       // arrive stamped `structured: true` with a plausible list of files
       // attached. Keep the substitution -- the list is useful -- but say where
@@ -3180,7 +3180,7 @@ ${serverLog}`,
       const inconsistent = !agentNamedFiles && filesChanged.length > 0
       return {
         filesChanged: agentNamedFiles ? structured.filesChanged : filesChanged,
-        filesChangedSource: agentNamedFiles ? 'agent' : 'nexus',
+        filesChangedSource: agentNamedFiles ? 'agent' : 'ostler',
         toolsRun,
         summary:
           `${structured.summary}\n\nVerification: ${structured.verification}\nBlockers: ${structured.blockers}`.slice(
@@ -3212,8 +3212,8 @@ ${serverLog}`,
       outcome === 'no-response'
         ? 'NOT RUN - the AI never responded in this session. No assistant output and no tool calls were received, so no work was attempted. This is a model/connection failure, not a completed task.'
         : outcome === 'abandoned'
-          ? 'INCOMPLETE - the agent stopped without calling nexus_complete_task and committed nothing. There is no evidence this task was done; do not accept it as complete without reading the transcript.'
-          : 'UNREPORTED - the agent committed work but never called nexus_complete_task, so this summary is not its own account of being done. Review the branch before accepting.'
+          ? 'INCOMPLETE - the agent stopped without calling ostler_complete_task and committed nothing. There is no evidence this task was done; do not accept it as complete without reading the transcript.'
+          : 'UNREPORTED - the agent committed work but never called ostler_complete_task, so this summary is not its own account of being done. Review the branch before accepting.'
     return {
       filesChanged,
       toolsRun,

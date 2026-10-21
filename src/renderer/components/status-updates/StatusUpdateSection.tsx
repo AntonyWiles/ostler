@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { RendererProject, StatusUpdate } from '@shared/nexus-api'
+import type { RendererProject, StatusUpdate } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, IconButton, InlineAlert, Markdown, Section, Skeleton, useToast } from '../../ui'
 import { History, Megaphone, Pencil, Trash2 } from '../../ui/icons'
@@ -39,7 +39,7 @@ export function StatusUpdateSection({ project }: { project: RendererProject }) {
   }, [requested, setSearchParams])
 
   const remove = async (update: StatusUpdate) => {
-    const result = await window.nexusAPI.deleteStatusUpdate(update.id)
+    const result = await window.ostlerAPI.deleteStatusUpdate(update.id)
     if (!result.ok) {
       toast({
         title: t('projects:statusUpdates.couldntDelete'),
@@ -50,7 +50,7 @@ export function StatusUpdateSection({ project }: { project: RendererProject }) {
     }
     await reload()
     toastUndo(t('projects:statusUpdates.deleted'), async () => {
-      await window.nexusAPI.restoreStatusUpdate(update.id)
+      await window.ostlerAPI.restoreStatusUpdate(update.id)
       await reload()
     })
   }
@@ -59,12 +59,12 @@ export function StatusUpdateSection({ project }: { project: RendererProject }) {
     await reload()
     if (before) {
       toastUndo(t('projects:statusUpdates.edited'), async () => {
-        await window.nexusAPI.revertStatusUpdate(update.id, before)
+        await window.ostlerAPI.revertStatusUpdate(update.id, before)
         await reload()
       })
     } else {
       toastUndo(t('projects:statusUpdates.posted'), async () => {
-        await window.nexusAPI.deleteStatusUpdate(update.id)
+        await window.ostlerAPI.deleteStatusUpdate(update.id)
         await reload()
       })
     }

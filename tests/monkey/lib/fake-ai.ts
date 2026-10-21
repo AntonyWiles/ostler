@@ -4,12 +4,12 @@ import * as path from 'path'
 
 /**
  * A stand-in AI provider for monkey runs: an OpenAI-compatible server on
- * loopback that answers every Nexus AI feature with a plausible, valid answer
+ * loopback that answers every Ostler AI feature with a plausible, valid answer
  * about the dummy project, instantly and for free. It recognises each feature
- * by the wording of the prompt Nexus sends (src/shared/nexus-ai-prompts.ts),
+ * by the wording of the prompt Ostler sends (src/shared/ostler-ai-prompts.ts),
  * so it exercises the real parsing, review and approval screens.
  *
- * It also logs what Nexus sent (`fake-ai-requests.jsonl`: which feature, how
+ * It also logs what Ostler sent (`fake-ai-requests.jsonl`: which feature, how
  * big, whether the brief or library came along), which is evidence for the
  * privacy page's claims, and can be told to fail the next request on purpose
  * (`POST /__control`), so error handling gets exercised too.
@@ -50,7 +50,7 @@ function text(content: unknown): string {
   return ''
 }
 
-/** The JSON Nexus put after a marker line, or null. */
+/** The JSON Ostler put after a marker line, or null. */
 function evidenceAfter(prompt: string, marker: string): Record<string, unknown> | null {
   const at = prompt.indexOf(marker)
   if (at === -1) return null
@@ -342,7 +342,7 @@ function projectChat(lastUser: string): string {
     '',
     'One gap I can see is a task for the tray notification at the end of each period. You can add it:',
     '',
-    `${fence}nexus-proposal`,
+    `${fence}ostler-proposal`,
     JSON.stringify({
       type: 'work_item',
       title: 'Show a tray notification when a period ends',

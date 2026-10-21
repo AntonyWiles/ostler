@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { GettingStartedProgress } from '../../src/shared/nexus-api'
+import type { GettingStartedProgress } from '../../src/shared/ostler-api'
 import { gettingStarted } from '../../src/shared/getting-started'
 import { PlanningService } from '../../electron/services/planning-service'
 import { GettingStartedService } from '../../electron/services/getting-started-service'
@@ -45,7 +45,7 @@ describe('getting started (P8.1)', () => {
     let service: GettingStartedService
 
     beforeEach(async () => {
-      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-getting-started-'))
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-getting-started-'))
       const databasePath = await createMigratedDatabase(tempDir)
       planning = new PlanningService(databasePath, () => ['p1'])
       progress = { ...NOTHING }
@@ -80,7 +80,7 @@ describe('getting started (P8.1)', () => {
       planning.createWorkItem(
         'p1',
         { title: 'Welcome', targetDate: '2026-11-01' },
-        { kind: 'human', template: 'Welcome to Nexus' }
+        { kind: 'human', template: 'Welcome to Ostler' }
       )
       planning.createWorkItem('p1', { title: 'Imported' }, human, 'human', 'batch-1')
       expect(done('createTask')).toBe(false)

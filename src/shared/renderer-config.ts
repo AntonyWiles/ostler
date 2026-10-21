@@ -1,14 +1,14 @@
 import type {
   HarnessSession,
-  NexusConfig,
-  NexusConfigUpdate,
+  OstlerConfig,
+  OstlerConfigUpdate,
   RendererConfig,
   RendererConfigUpdate,
   RendererHarnessSession,
   RendererProject,
   RendererProjectUpdate,
   WatchedProject
-} from './nexus-api'
+} from './ostler-api'
 
 /**
  * The one place secrets are taken out of what the renderer receives. The AI
@@ -16,7 +16,7 @@ import type {
  * Built field by field from the source, so a secret added to the config later
  * reaches the renderer only if it is added here on purpose.
  */
-export function toRendererConfig(config: NexusConfig): RendererConfig {
+export function toRendererConfig(config: OstlerConfig): RendererConfig {
   const { apiKey, ...ai } = config.ai
   const { github, ...rest } = config
   return {
@@ -47,9 +47,9 @@ export function toRendererSession(session: HarnessSession): RendererHarnessSessi
  * one: a missing or empty `ai.apiKey` keeps the saved key (`clearAiApiKey`
  * removes it), since the renderer no longer has the key to send back.
  */
-export function fromRendererConfigUpdate(updates: RendererConfigUpdate): NexusConfigUpdate {
+export function fromRendererConfigUpdate(updates: RendererConfigUpdate): OstlerConfigUpdate {
   // The GitHub token changes only through setGithubToken and clearGithubToken (R4.4).
-  const { projects, ai, github, popOuts, stickyTasks, ...rest } = updates as NexusConfigUpdate & {
+  const { projects, ai, github, popOuts, stickyTasks, ...rest } = updates as OstlerConfigUpdate & {
     github?: unknown
   }
   void projects

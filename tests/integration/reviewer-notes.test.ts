@@ -13,7 +13,7 @@ import type {
   HarnessTask,
   ProjectAutoDispatchConfig,
   WatchedProject
-} from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
@@ -31,7 +31,7 @@ describe('reviews over the automation API', { timeout: 60_000 }, () => {
   let settings: ProjectAutoDispatchConfig
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reviewer-notes-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-notes-http-'))
     const projectPath = path.join(root, 'project')
     await initProjectRepository(projectPath)
     settings = {

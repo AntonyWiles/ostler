@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 const chat = vi.fn()
@@ -17,7 +17,7 @@ const { AIPlanningService } = await import('../../electron/services/ai-planning-
 const { LibraryService } = await import('../../electron/services/library-service')
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { statusDraftInput } = await import('../../electron/services/status-update-draft')
-const { buildStatusUpdateUserPrompt } = await import('../../src/shared/nexus-ai-prompts')
+const { buildStatusUpdateUserPrompt } = await import('../../src/shared/ostler-ai-prompts')
 const { parseStatusDraftAnswer } = await import('../../src/shared/status-updates')
 
 const PROJECT = 'project-one'
@@ -37,7 +37,7 @@ const project = {
   aiProfile: 'auto'
 } as WatchedProject
 
-function configured(): NexusConfig {
+function configured(): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [project]
   config.ai.provider = 'openai'
@@ -63,7 +63,7 @@ let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-status-draft-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-status-draft-'))
   const dbPath = await createMigratedDatabase(tempDir)
   library = new LibraryService(dbPath, tempDir)
   planning = new PlanningService(dbPath, () => [PROJECT])

@@ -12,7 +12,7 @@ import type {
   PlanningWorkItemStatus,
   PlanningDependencyLink,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
@@ -237,7 +237,7 @@ export function useWorkItemDrawer(
   const improveWorkItem = async (sourceIds?: string[]) => {
     if (!selectedWorkItem) return
     await runImproving(t('tasks:useWorkItemDrawer.couldntImproveTaskTry'), async () => {
-      const result = await window.nexusAPI.improvePlanningWorkItem(
+      const result = await window.ostlerAPI.improvePlanningWorkItem(
         selectedWorkItem.projectId,
         selectedWorkItem.id,
         sourceIds
@@ -251,7 +251,7 @@ export function useWorkItemDrawer(
   const improveSpecificWorkItem = async (item: PlanningWorkItem) => {
     openWorkItem(item)
     await runImproving(t('tasks:useWorkItemDrawer.couldntImproveTaskTry2'), async () => {
-      const result = await window.nexusAPI.improvePlanningWorkItem(item.projectId, item.id)
+      const result = await window.ostlerAPI.improvePlanningWorkItem(item.projectId, item.id)
       assertResult(result)
       setRedraftSourceIds(null)
       setAiWorkItemDraft(result.value)
@@ -297,15 +297,15 @@ export function useWorkItemDrawer(
   ) => {
     const errors: string[] = []
     for (const itemId of sourceIds) {
-      const linked = await window.nexusAPI.addWorkItemSource(itemProjectId, workItemId, itemId)
+      const linked = await window.ostlerAPI.addWorkItemSource(itemProjectId, workItemId, itemId)
       if (!linked.ok) errors.push(linked.error)
     }
     for (const itemId of attachmentIds) {
-      const attached = await window.nexusAPI.attachToWorkItem(
+      const attached = await window.ostlerAPI.attachToWorkItem(
         itemProjectId,
         workItemId,
         itemId,
-        'nexus-ai'
+        'ostler-ai'
       )
       if (!attached.ok) errors.push(attached.error)
     }
@@ -321,7 +321,7 @@ export function useWorkItemDrawer(
    */
   const setChecklistItemChecked = async (criterionText: string, checked: boolean) => {
     if (!selectedWorkItemId) return
-    const result = await window.nexusAPI.setPlanningChecklistItemChecked(
+    const result = await window.ostlerAPI.setPlanningChecklistItemChecked(
       selectedWorkItemId,
       criterionText,
       checked
@@ -351,13 +351,13 @@ export function useWorkItemDrawer(
     await saves.idle()
     const replace = (updated: PlanningWorkItem) =>
       setWorkItems((current) => current.map((item) => (item.id === updated.id ? updated : item)))
-    const result = await window.nexusAPI.restorePlanningDescriptionVersion(workItemId, versionId)
+    const result = await window.ostlerAPI.restorePlanningDescriptionVersion(workItemId, versionId)
     if (!result.ok) return { ok: false, error: result.error }
     replace(result.value)
     return {
       ok: true,
       undo: async () => {
-        const back = await window.nexusAPI.updatePlanningWorkItem(workItemId, {
+        const back = await window.ostlerAPI.updatePlanningWorkItem(workItemId, {
           description: replaced
         })
         if (!back.ok) {
@@ -376,7 +376,7 @@ export function useWorkItemDrawer(
     input: PlanningChecklistDetailInput
   ) => {
     if (!selectedWorkItemId) return
-    const result = await window.nexusAPI.setPlanningChecklistItemDetails(
+    const result = await window.ostlerAPI.setPlanningChecklistItemDetails(
       selectedWorkItemId,
       criterionText,
       input

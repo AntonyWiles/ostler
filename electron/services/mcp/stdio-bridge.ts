@@ -4,10 +4,10 @@ import type { Readable, Writable } from 'stream'
 import { BRAND } from '@shared/brand'
 
 /**
- * The stdio launcher (D39): `<Nexus> --mcp-stdio --project <id>`. An MCP
+ * The stdio launcher (D39): `<Ostler> --mcp-stdio --project <id>`. An MCP
  * client starts it as a command and talks over stdin and stdout; it reads the
  * automation port and the project's token from the data folder and forwards
- * each message to the running Nexus's endpoint, so the token never goes into
+ * each message to the running Ostler's endpoint, so the token never goes into
  * the client's configuration. It opens no window, takes no lock, starts no
  * service and never opens the database: it reads `config.json` and nothing
  * else. The token is stored encrypted, so the caller passes the one function
@@ -125,7 +125,7 @@ export interface BridgeOptions {
 /**
  * Forwards newline-delimited JSON-RPC from `input` to the endpoint, each
  * message as it comes, and writes each answer to `output`. A request that
- * cannot reach Nexus is answered with an MCP error saying why; a
+ * cannot reach Ostler is answered with an MCP error saying why; a
  * notification that cannot is dropped, as it has no answer. Resolves when
  * `input` ends.
  */

@@ -18,7 +18,7 @@ let planning: PlanningService
 let service: ProjectPackageService
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-task-ids-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-ids-'))
   const databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(

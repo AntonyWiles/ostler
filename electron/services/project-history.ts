@@ -1,4 +1,5 @@
 import { execFile } from 'child_process'
+import { LEGACY_NAMES } from '@shared/legacy-names'
 import * as fs from 'fs'
 import * as path from 'path'
 import simpleGit, { type SimpleGit } from 'simple-git'
@@ -7,7 +8,7 @@ import type {
   ProjectHistoryEntryKind,
   ProjectHistoryFilter,
   ProjectUndoResult
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
@@ -16,32 +17,34 @@ import { t } from '@shared/i18n'
  * The project folder's version history, the way the person sees it (simplify
  * pass §3). Git does the work and the person never needs to know it:
  *
- * - Nexus adds entries only on top of the folder's current line of work, and
+ * - Ostler adds entries only on top of the folder's current line of work, and
  *   only by fast-forwarding to a commit it built from trees. The working tree
  *   moves only when the new entry is ready, so a clash never leaves conflict
  *   markers behind: it is reported and nothing changes.
- * - Before Nexus touches the folder it saves the person's edits as a "Your
+ * - Before Ostler touches the folder it saves the person's edits as a "Your
  *   edits" entry (§3.4), unless they manage their own history, and it records
- *   a restore point under `refs/nexus/restore/`.
+ *   a restore point under `refs/ostler/restore/`.
  * - Undo, undo of an undo and "restore to this point" are new entries. History
  *   is never rewritten and nothing is deleted, apart from expired restore
- *   points and discarded work (`refs/nexus/discarded/`), after the retention
+ *   points and discarded work (`refs/ostler/discarded/`), after the retention
  *   period.
  *
- * Every entry Nexus makes carries trailers that say what it is, which is how
+ * Every entry Ostler makes carries trailers that say what it is, which is how
  * the History view tells a task from "Your edits" or an undo.
  */
 
-export const ENTRY_TRAILER = 'Nexus-Entry'
-export const TASK_TRAILER = 'Nexus-Task'
-export const UNDOES_TRAILER = 'Nexus-Undoes'
+export const ENTRY_TRAILER = 'Ostler-Entry'
+export const TASK_TRAILER = 'Ostler-Task'
+export const UNDOES_TRAILER = 'Ostler-Undoes'
+/** Entries made before the product was renamed carry these instead; read, never written. */
+const LEGACY_TRAILERS = ['Nexus-Entry', 'Nexus-Task', 'Nexus-Undoes'] as const
 
-export const RESTORE_REF_PREFIX = 'refs/nexus/restore/'
-export const DISCARDED_REF_PREFIX = 'refs/nexus/discarded/'
+export const RESTORE_REF_PREFIX = 'refs/ostler/restore/'
+export const DISCARDED_REF_PREFIX = 'refs/ostler/discarded/'
 export const DEFAULT_RETENTION_DAYS = 30
 
-/** The identity Nexus commits with when the folder has none configured. */
-const NEXUS_IDENTITY = ['-c', `user.name=${BRAND.name}`, '-c', 'user.email=nexus@localhost']
+/** The identity Ostler commits with when the folder has none configured. */
+const OSTLER_IDENTITY = ['-c', `user.name=${BRAND.name}`, '-c', 'user.email=ostler@localhost']
 
 export interface HistoryOptions {
   /** Save the person's edits as an entry before touching the folder (Settings › Advanced). */
@@ -65,7 +68,7 @@ async function identityArgs(git: SimpleGit): Promise<string[]> {
   } catch {
     // Unset: git exits 1.
   }
-  return NEXUS_IDENTITY
+  return OSTLER_IDENTITY
 }
 
 /**
@@ -165,7 +168,7 @@ export async function saveYourEdits(folder: string): Promise<string | null> {
 }
 
 /**
- * The step before Nexus changes the folder: the person's edits saved (or, when
+ * The step before Ostler changes the folder: the person's edits saved (or, when
  * they manage their own history, a refusal if there are any), and a restore
  * point at the folder's state. Returns the folder's commit after that.
  */
@@ -200,7 +203,7 @@ export async function createRestorePoint(
  * Moves the folder's line of work forward to `commit`, which must build on
  * its current state. The working tree changes only for the files that commit
  * changes. When the person manages their own history and has unsaved edits in
- * one of those files, Git refuses, and so does Nexus: nothing is overwritten.
+ * one of those files, Git refuses, and so does Ostler: nothing is overwritten.
  */
 async function moveFolderTo(folder: string, commit: string): Promise<void> {
   try {
@@ -330,7 +333,8 @@ const LOG_FORMAT = [
   '%s',
   `%(trailers:key=${ENTRY_TRAILER},valueonly,separator=%x2C)`,
   `%(trailers:key=${TASK_TRAILER},valueonly,separator=%x2C)`,
-  `%(trailers:key=${UNDOES_TRAILER},valueonly,separator=%x2C)`
+  `%(trailers:key=${UNDOES_TRAILER},valueonly,separator=%x2C)`,
+  ...LEGACY_TRAILERS.map((key) => `%(trailers:key=${key},valueonly,separator=%x2C)`)
 ].join('%x1f')
 
 function entryKind(value: string): ProjectHistoryEntryKind {
@@ -356,15 +360,17 @@ function parseLog(output: string): ProjectHistoryEntry[] {
     const trimmed = record.replace(/^\s+/, '')
     if (!trimmed) continue
     const [header, ...fileLines] = trimmed.split(/\r?\n/)
-    const [id, parents, time, title, kind, taskId, undoes] = header.split(FIELD)
+    const [id, parents, time, title, ...trailers] = header.split(FIELD)
     if (!id) continue
+    const trailer = (index: number) => trailers[index]?.trim() || trailers[index + 3]?.trim() || ''
+    const [kind, taskId, undoes] = [trailer(0), trailer(1), trailer(2)]
     entries.push({
       id,
       title,
       at: Number(time) * 1000,
-      kind: entryKind(kind ?? ''),
-      taskId: taskId?.trim() || null,
-      undoes: (undoes ?? '')
+      kind: entryKind(kind),
+      taskId: taskId || null,
+      undoes: undoes
         .split(',')
         .map((value) => value.trim())
         .filter(Boolean),
@@ -534,7 +540,7 @@ export async function restoreToEntry(
   return readEntry(git, commit)
 }
 
-/** Keeps discarded work under `refs/nexus/discarded/<slug>` for the retention period (§3.3). */
+/** Keeps discarded work under `refs/ostler/discarded/<slug>` for the retention period (§3.3). */
 export async function keepDiscardedWork(
   repositoryGit: SimpleGit,
   slug: string,
@@ -594,6 +600,32 @@ export async function pruneExpired(folder: string, retentionDays: number): Promi
     }
   }
   return removed
+}
+
+/**
+ * Moves the restore points and discarded work kept before the product was
+ * renamed, under `refs/nexus/`, to the same names under `refs/ostler/`. Only
+ * Ostler's own refs are touched, their dates come from their names and
+ * commits, so the retention period is unchanged. Returns how many moved.
+ */
+export async function moveLegacyRefs(folder: string): Promise<number> {
+  if (!hasOwnRepository(folder)) return 0
+  const git = gitFor(folder)
+  const output = await git.raw([
+    'for-each-ref',
+    '--format=%(refname) %(objectname)',
+    LEGACY_NAMES.refsNamespace
+  ])
+  let moved = 0
+  for (const line of output.split(/\r?\n/)) {
+    const [ref, commit] = line.trim().split(' ')
+    if (!ref || !commit) continue
+    const name = ref.slice(LEGACY_NAMES.refsNamespace.length)
+    await git.raw(['update-ref', `refs/ostler/${name}`, commit])
+    await git.raw(['update-ref', '-d', ref, commit])
+    moved++
+  }
+  return moved
 }
 
 /** How many restore points and how much discarded work a folder keeps. */

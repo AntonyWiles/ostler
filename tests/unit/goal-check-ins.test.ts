@@ -32,7 +32,7 @@ let people: PeopleService
 let service: ProjectPackageService
 
 function packageOf(json: Record<string, unknown>): ProjectPackage {
-  const result = validateProjectPackage({ format: 'nexus-project-package', version: 1, ...json })
+  const result = validateProjectPackage({ format: 'ostler-project-package', version: 1, ...json })
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
@@ -55,7 +55,7 @@ async function newGoal() {
 }
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-goal-check-ins-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-goal-check-ins-'))
   databasePath = await createMigratedDatabase(tempDir)
   store = new ConfigStore(path.join(tempDir, 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
@@ -244,7 +244,7 @@ describe('measures and check-ins in the project file and templates (N5.6a)', () 
 
   it('refuses a malformed measure or two check-ins on one day', () => {
     const base = {
-      format: 'nexus-project-package',
+      format: 'ostler-project-package',
       version: 1,
       project: { name: 'Club' },
       people: [],

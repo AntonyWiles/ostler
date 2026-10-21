@@ -1,8 +1,8 @@
 import { projectFolder } from './project-folder'
 
 /**
- * Per-project Nexus AI settings (P7.1): whether its planning prompts write
- * tasks for coding agents (software) or for people (general). Setting Nexus AI
+ * Per-project Ostler AI settings (P7.1): whether its planning prompts write
+ * tasks for coding agents (software) or for people (general). Setting Ostler AI
  * up is the only switch: it reads every project.
  */
 

@@ -1,4 +1,4 @@
-import type { ReportAtRisk, ReportTaskRef } from '@shared/nexus-api'
+import type { ReportAtRisk, ReportTaskRef } from '@shared/ostler-api'
 import { Card, StatusBadge, relativeDateText } from '../../../ui'
 import { CircleCheck, Icon } from '../../../ui/icons'
 import { shortDate } from './report-format'

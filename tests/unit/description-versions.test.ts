@@ -5,7 +5,7 @@ import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { createMigratedDatabase } from '../helpers/database'
-import { MAX_DESCRIPTION_VERSIONS, type PlanningActor } from '@shared/nexus-api'
+import { MAX_DESCRIPTION_VERSIONS, type PlanningActor } from '@shared/ostler-api'
 import { TEXT_SITTING_GAP_MS } from '@shared/planning/sitting'
 
 const human: PlanningActor = { kind: 'human' }
@@ -20,7 +20,7 @@ describe('Description history (N2.6)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 16, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-description-versions-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-description-versions-'))
     databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => ['p1'])
   })

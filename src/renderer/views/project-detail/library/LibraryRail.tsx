@@ -1,5 +1,8 @@
-import type { LibraryAiAccess, LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
-import { LIBRARY_MAX_ALWAYS_IMAGES, LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS } from '@shared/nexus-api'
+import type { LibraryAiAccess, LibraryAiContextSummary, LibraryItem } from '@shared/ostler-api'
+import {
+  LIBRARY_MAX_ALWAYS_IMAGES,
+  LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS
+} from '@shared/ostler-api'
 import { ProgressBar } from '../../../ui'
 import { ACCESS_OPTIONS } from './libraryUi'
 import { t } from '@shared/i18n'
@@ -21,9 +24,9 @@ export function LibraryRail({ items, access, onAccess, tag, onTag, context }: Li
   const tags = [...new Set(live.flatMap((item) => item.tags))].sort((a, b) => a.localeCompare(b))
 
   return (
-    <aside className="nexus-library-rail" aria-label={t('library:libraryRail.libraryFilters')}>
-      <section className="nexus-library-rail-group nexus-library-context">
-        <div className="nexus-library-kicker">{t('library:libraryRail.context')}</div>
+    <aside className="ostler-library-rail" aria-label={t('library:libraryRail.libraryFilters')}>
+      <section className="ostler-library-rail-group ostler-library-context">
+        <div className="ostler-library-kicker">{t('library:libraryRail.context')}</div>
         {context ? (
           <>
             <div
@@ -40,13 +43,13 @@ export function LibraryRail({ items, access, onAccess, tag, onTag, context }: Li
                 tone={context.overBudget ? 'danger' : 'accent'}
               />
               {context.overBudget && (
-                <div className="nexus-library-meter-note">
+                <div className="ostler-library-meter-note">
                   {t('library:libraryRail.overBudgetSomeText')}
                 </div>
               )}
             </div>
             <div
-              className={`nexus-library-meter-label${context.imagesDropped > 0 ? ' over' : ''}`}
+              className={`ostler-library-meter-label${context.imagesDropped > 0 ? ' over' : ''}`}
               title={
                 context.imagesDropped > 0
                   ? t('library:libraryRail.alwaysImagesOverLimit', { count: context.imagesDropped })
@@ -63,30 +66,30 @@ export function LibraryRail({ items, access, onAccess, tag, onTag, context }: Li
             </div>
           </>
         ) : (
-          <div className="nexus-library-muted">{t('library:libraryRail.loading')}</div>
+          <div className="ostler-library-muted">{t('library:libraryRail.loading')}</div>
         )}
         {ACCESS_OPTIONS.map((option) => (
           <button
             key={option.id}
             type="button"
-            className={`nexus-library-rail-item${access === option.id ? ' active' : ''}`}
+            className={`ostler-library-rail-item${access === option.id ? ' active' : ''}`}
             aria-pressed={access === option.id}
             onClick={() => onAccess(access === option.id ? null : option.id)}
           >
             <span>{option.label}</span>
-            <span className="nexus-library-rail-count">{accessCount(option.id)}</span>
+            <span className="ostler-library-rail-count">{accessCount(option.id)}</span>
           </button>
         ))}
       </section>
 
       {tags.length > 0 && (
-        <section className="nexus-library-rail-group">
-          <div className="nexus-library-kicker">{t('library:libraryRail.tags')}</div>
+        <section className="ostler-library-rail-group">
+          <div className="ostler-library-kicker">{t('library:libraryRail.tags')}</div>
           {tags.map((name) => (
             <button
               key={name}
               type="button"
-              className={`nexus-library-rail-item${tag === name ? ' active' : ''}`}
+              className={`ostler-library-rail-item${tag === name ? ' active' : ''}`}
               aria-pressed={tag === name}
               onClick={() => onTag(tag === name ? null : name)}
             >

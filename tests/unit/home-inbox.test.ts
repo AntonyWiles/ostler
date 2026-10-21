@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG, type NexusConfig, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 
 const shown: { title: string; body: string }[] = []
 vi.mock('electron', () => ({
@@ -48,7 +48,7 @@ describe('Home and the Inbox (P5.6)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-home-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-home-'))
     const databasePath = await createMigratedDatabase(tempDir)
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Taxes')]
     agentsOn = false
@@ -310,14 +310,14 @@ describe('Home and the Inbox (P5.6)', () => {
 })
 
 describe('the notification gate', () => {
-  const config = (notifications: Partial<NexusConfig['notifications']>): NexusConfig =>
+  const config = (notifications: Partial<OstlerConfig['notifications']>): OstlerConfig =>
     ({
       ...DEFAULT_CONFIG,
       projects: [project('p1', 'Website'), project('p2', 'Garden', false)],
       notifications: { ...DEFAULT_CONFIG.notifications, ...notifications }
-    }) as NexusConfig
+    }) as OstlerConfig
 
-  const gate = (notifications: Partial<NexusConfig['notifications']>, hour = 12) =>
+  const gate = (notifications: Partial<OstlerConfig['notifications']>, hour = 12) =>
     new NotificationService(
       () => config(notifications),
       {} as never,

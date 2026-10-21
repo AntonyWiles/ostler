@@ -5,7 +5,7 @@ import {
 } from '../../src/shared/off-screen-clipboard'
 
 /**
- * What Nexus last copied. A Nexus under Playwright runs off screen, where it
+ * What Ostler last copied. An Ostler under Playwright runs off screen, where it
  * copies into a clipboard of its own and never the Windows one (the person's
  * stays as it was), so this reads that one; '' before anything was copied.
  */

@@ -1,4 +1,4 @@
-import type { ActivityEntry, ActivitySource } from './nexus-api'
+import type { ActivityEntry, ActivitySource } from './ostler-api'
 import { BRAND } from './brand'
 import { t } from './i18n'
 

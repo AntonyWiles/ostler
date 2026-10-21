@@ -6,7 +6,7 @@ import {
   TEXT_TASKS_MAX_PHOTO_BYTES,
   TEXT_TASKS_MAX_SUGGESTIONS
 } from '../../src/shared/tasks-from-text'
-import { buildTasksFromTextUserPrompt } from '../../src/shared/nexus-ai-prompts'
+import { buildTasksFromTextUserPrompt } from '../../src/shared/ostler-ai-prompts'
 
 const people = [
   { id: 'p-ada', name: 'Ada Lovelace', initials: 'AL', isMe: true },

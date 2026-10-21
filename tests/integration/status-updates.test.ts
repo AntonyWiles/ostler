@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
 import { ReportService } from '../../electron/services/report-service'
-import type { StatusUpdate, WatchedProject } from '../../src/shared/nexus-api'
+import type { StatusUpdate, WatchedProject } from '../../src/shared/ostler-api'
 import { normalizeUpdateReminder, parseUpdateReminder } from '../../src/shared/status-updates'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
@@ -38,7 +38,7 @@ describe('status updates over the automation API (N5.5)', () => {
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-status-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-status-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
     const dbPath = await createMigratedDatabase(root)

@@ -1,4 +1,8 @@
-import type { PlanningMilestone, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type {
+  PlanningMilestone,
+  PlanningWorkItem,
+  PlanningWorkItemStatus
+} from '@shared/ostler-api'
 import { milestoneHealth, milestoneOverdue, type HealthVerdict } from '@shared/planning/health'
 
 export interface MilestoneProgress {

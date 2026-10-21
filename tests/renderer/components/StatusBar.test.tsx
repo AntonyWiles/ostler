@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { ProjectStateUpdate, RendererConfig } from '@shared/nexus-api'
+import type { ProjectStateUpdate, RendererConfig } from '@shared/ostler-api'
 import { StatusBar } from '@renderer/components/StatusBar'
 import { FeaturesProvider } from '@renderer/navigation/features'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 function setup(options: { agents: boolean; apiKey: boolean; activeRequests?: number }) {
   const listeners: Array<(update: ProjectStateUpdate) => void> = []
@@ -13,7 +13,7 @@ function setup(options: { agents: boolean; apiKey: boolean; activeRequests?: num
     harness: { ...RENDERER_DEFAULT_CONFIG.harness, enabled: options.agents },
     ai: { ...RENDERER_DEFAULT_CONFIG.ai, hasApiKey: options.apiKey }
   }
-  installNexusApi({
+  installOstlerApi({
     getConfig: async () => ({ ok: true, value: config }),
     getAIHaltState: async () => ({
       ok: true,
@@ -49,7 +49,7 @@ describe('StatusBar', () => {
 
   it('hides Stop all AI while neither AI nor agents are on', async () => {
     setup({ agents: false, apiKey: false })
-    await waitFor(() => expect(window.nexusAPI).toBeDefined())
+    await waitFor(() => expect(window.ostlerAPI).toBeDefined())
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'Stop all AI' })).toBeNull()
   })

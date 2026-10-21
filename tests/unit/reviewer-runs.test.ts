@@ -11,17 +11,17 @@ import {
   buildTaskPrompt
 } from '../../electron/services/opencode-runner-service'
 import {
-  generateNexusAgentInstructionsMd,
-  generateNexusCompleteTaskToolTs,
-  generateNexusPluginJs
-} from '../../electron/services/opencode/nexus-plugin-template'
+  generateOstlerAgentInstructionsMd,
+  generateOstlerCompleteTaskToolTs,
+  generateOstlerPluginJs
+} from '../../electron/services/opencode/ostler-plugin-template'
 import type {
   HarnessSession,
   HarnessTaskReport,
-  NexusConfig,
+  OstlerConfig,
   WatchedProject
-} from '../../src/shared/nexus-api'
-import { DEFAULT_CONFIG } from '../../src/shared/nexus-api'
+} from '../../src/shared/ostler-api'
+import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { parseReportExtras } from '../../src/shared/agent-report-extras'
 import { REVIEWER_DID_NOT_REPORT } from '../../src/shared/reviewer-runs'
 import { createMigratedDatabase } from '../helpers/database'
@@ -62,10 +62,10 @@ describe('reviewer runs, with reviews available', { timeout: 60_000 }, () => {
   let database: EventDatabase
   let service: HarnessService
   let project: WatchedProject
-  const config: NexusConfig = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
+  const config: OstlerConfig = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-reviewer-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-'))
     projectDir = path.join(tempDir, 'project')
     fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), ORIGINAL)
@@ -205,7 +205,7 @@ describe('reviewer runs, with reviews available', { timeout: 60_000 }, () => {
       expect(
         fs.readFileSync(path.join(reviewer.workspace!.worktreePath, 'src', 'app.ts'), 'utf8')
       ).toContain('hello 10')
-      const branches = await simpleGit(projectDir).raw(['branch', '--list', 'nexus/review*'])
+      const branches = await simpleGit(projectDir).raw(['branch', '--list', 'ostler/review*'])
       expect(branches.trim()).toBe('')
     })
   })
@@ -392,11 +392,11 @@ describe('reviewer runs, with reviews available', { timeout: 60_000 }, () => {
       const env = launch.mock.calls[0][3].environment
       const toolCall = async (tool: string) =>
         (await (
-          await fetch(`http://127.0.0.1:${env.NEXUS_BRIDGE_PORT}/tool-call`, {
+          await fetch(`http://127.0.0.1:${env.OSTLER_BRIDGE_PORT}/tool-call`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${env.NEXUS_BRIDGE_SECRET}`
+              Authorization: `Bearer ${env.OSTLER_BRIDGE_SECRET}`
             },
             body: JSON.stringify({ sessionId: reviewer.id, projectId: project.id, tool, args: {} })
           })
@@ -413,13 +413,15 @@ describe('reviewer runs, with reviews available', { timeout: 60_000 }, () => {
     })
 
     it('the plugin, the completion tool, the instructions and the help explain review runs', () => {
-      const plugin = generateNexusPluginJs('C:/slot', 1, 'secret', 's', 'p')
-      expect(plugin).toContain("'Nexus review run: ' + data.reviewRefused")
-      expect(plugin).toContain("e.message.startsWith('Nexus review run:')")
-      const tool = generateNexusCompleteTaskToolTs(1, 'secret', 's', 'p')
+      const plugin = generateOstlerPluginJs('C:/slot', 1, 'secret', 's', 'p')
+      expect(plugin).toContain("'Ostler review run: ' + data.reviewRefused")
+      expect(plugin).toContain("e.message.startsWith('Ostler review run:')")
+      const tool = generateOstlerCompleteTaskToolTs(1, 'secret', 's', 'p')
       expect(tool).toContain('findings: args.findings')
       expect(tool).toContain('"must-fix", "should-fix", "nit"')
-      expect(generateNexusAgentInstructionsMd('C:/slot', 'main', 'abc')).toContain('## Review runs')
+      expect(generateOstlerAgentInstructionsMd('C:/slot', 'main', 'abc')).toContain(
+        '## Review runs'
+      )
       const help = buildHelp(project.id) as { instructions: string }
       expect(help.instructions).toContain('Review runs:')
       expect(help.instructions).toContain('reviewOf')

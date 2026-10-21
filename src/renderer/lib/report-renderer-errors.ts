@@ -1,4 +1,4 @@
-import type { RendererErrorReport } from '@shared/nexus-api'
+import type { RendererErrorReport } from '@shared/ostler-api'
 
 const MAX_MESSAGE_CHARS = 2_000
 const MAX_STACK_CHARS = 8_000
@@ -9,7 +9,7 @@ const clip = (text: string | undefined, max: number) =>
 /** Sends one renderer error to main.log. Main rate-limits; this caps the size it sends. */
 export function reportRendererError(report: RendererErrorReport): void {
   try {
-    void window.nexusAPI
+    void window.ostlerAPI
       ?.logRendererError({
         ...report,
         message: clip(report.message, MAX_MESSAGE_CHARS) ?? '',

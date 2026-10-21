@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { SavedView, SearchResult, SearchSnippetPart, TaskTemplate } from '@shared/nexus-api'
+import type { SavedView, SearchResult, SearchSnippetPart, TaskTemplate } from '@shared/ostler-api'
 import { SAVED_VIEW_TYPE_LABELS } from '@shared/saved-views'
-import { useNexus } from '../context/NexusContext'
+import { useOstler } from '../context/OstlerContext'
 import { projectFolder } from '@shared/project-folder'
 import { useFeatures, viewContext } from '../navigation/features'
 import {
@@ -35,7 +35,7 @@ import {
 import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
 import { useQuickAdd } from './quick-add/QuickAddProvider'
 import { runPlaybookBlocker } from '../task-templates/RunPlaybookDialog'
-import { useAskNexus } from './ask-nexus/AskNexusProvider'
+import { useAskOstler } from './ask-ostler/AskOstlerProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
@@ -135,12 +135,12 @@ interface CommandPaletteProps {
  * the matching words marked, and "See all results" opens the search page.
  */
 export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPaletteProps) {
-  const { projects, areas } = useNexus()
+  const { projects, areas } = useOstler()
   const features = useFeatures()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
   const { toast } = useToast()
-  const askNexus = useAskNexus()
+  const askOstler = useAskOstler()
   const openSampleProject = useOpenSampleProject()
   const printMyWeek = usePrintMyWeek()
   const printYearInReview = usePrintYearInReview()
@@ -184,7 +184,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     setActiveIndex(0)
     setFound({ query: '', results: [] })
     let cancelled = false
-    void window.nexusAPI.listSavedViews().then((result) => {
+    void window.ostlerAPI.listSavedViews().then((result) => {
       if (!cancelled) setSavedViews(result.ok ? result.value : [])
     })
     return () => {
@@ -199,7 +199,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     let cancelled = false
     const timer = setTimeout(() => {
       markPerf(PERF_MARKS.searchStarted, { key: trimmed })
-      void window.nexusAPI
+      void window.ostlerAPI
         .search(trimmed, {
           limit: CONTENT_LIMIT,
           ...(mode === 'timer' || mode === 'focus' ? { types: ['task' as const] } : {}),
@@ -320,7 +320,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           setQuery('')
           setActiveIndex(0)
           setTaskTemplates([])
-          void window.nexusAPI.getTaskTemplates(projectId).then((result) => {
+          void window.ostlerAPI.getTaskTemplates(projectId).then((result) => {
             setTaskTemplates(result.ok ? result.value : [])
           })
           inputRef.current?.focus()
@@ -393,7 +393,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       keywords: keywordList('navigation:commandPalette.keywords.snip'),
       run: () => {
         setOpen(false)
-        void window.nexusAPI.startSnip().then((result) => {
+        void window.ostlerAPI.startSnip().then((result) => {
           if (!result.ok)
             toast({
               title: t('tasks:quickAddForm.couldntSnip', { error: result.error }),
@@ -402,16 +402,16 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         })
       }
     })
-    if (askNexus.available) {
+    if (askOstler.available) {
       list.push({
-        id: 'ask-nexus',
+        id: 'ask-ostler',
         group: t('navigation:commandPalette.create'),
-        label: t('ai:askNexus.paletteAsk'),
+        label: t('ai:askOstler.paletteAsk'),
         icon: Sparkles,
-        keywords: keywordList('ai:askNexus.keywords'),
+        keywords: keywordList('ai:askOstler.keywords'),
         run: () => {
           setOpen(false)
-          askNexus.open()
+          askOstler.open()
         }
       })
     }
@@ -768,7 +768,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     tips,
     timer,
     focus,
-    askNexus,
+    askOstler,
     pins,
     openPin
   ])
@@ -818,23 +818,23 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           setOpen(false)
         }
       },
-      // What was typed, as a question for Nexus AI (N8.3a).
-      ...(askNexus.available
+      // What was typed, as a question for Ostler AI (N8.3a).
+      ...(askOstler.available
         ? [
             {
-              id: 'ask-nexus:typed',
+              id: 'ask-ostler:typed',
               group: t('navigation:commandPalette.search'),
-              label: t('ai:askNexus.paletteAskAbout', { question: trimmed }),
+              label: t('ai:askOstler.paletteAskAbout', { question: trimmed }),
               icon: Sparkles,
               run: () => {
                 setOpen(false)
-                askNexus.open(trimmed)
+                askOstler.open(trimmed)
               }
             }
           ]
         : [])
     ]
-  }, [trimmed, found, projects, navigate, setOpen, askNexus])
+  }, [trimmed, found, projects, navigate, setOpen, askOstler])
 
   /** The task picker's results: starting a timer on one closes the palette. */
   const timerCommands = useMemo<Command[]>(() => {

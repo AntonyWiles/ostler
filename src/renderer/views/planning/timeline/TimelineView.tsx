@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { PlanningWorkItem } from '@shared/nexus-api'
+import type { PlanningWorkItem } from '@shared/ostler-api'
 import { isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
 import {
   dependencyConflicts,
@@ -730,7 +730,7 @@ export function TimelineView({
       <EmptyState
         icon={ChartGantt}
         title={t('views:timelineView.couldntLoadTimeline')}
-        description={t('views:timelineView.nexusCouldntReadProjects')}
+        description={t('views:timelineView.ostlerCouldntReadProjects')}
         action={
           <Button icon={RefreshCw} onClick={() => void ws.loadPlanning()}>
             {t('views:timelineView.tryAgain')}

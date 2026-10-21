@@ -94,11 +94,11 @@ describe('rewriteLinesAsLinks', () => {
   it('keeps indentation, markers, check boxes and words', () => {
     const body = 'Intro\r\n  - [ ] call [venue] #admin\r\n1. send draft'
     const result = rewriteLinesAsLinks(body, [
-      { line: 1, url: 'nexus-dashboard://task/p/a' },
-      { line: 2, url: 'nexus-dashboard://task/p/b' }
+      { line: 1, url: 'ostler://task/p/a' },
+      { line: 2, url: 'ostler://task/p/b' }
     ])
     expect(result).toBe(
-      'Intro\r\n  - [ ] [call \\[venue\\] #admin](nexus-dashboard://task/p/a)\r\n1. [send draft](nexus-dashboard://task/p/b)'
+      'Intro\r\n  - [ ] [call \\[venue\\] #admin](ostler://task/p/a)\r\n1. [send draft](ostler://task/p/b)'
     )
   })
 })
@@ -110,7 +110,7 @@ describe('makeLineTasks and undoLineTasks', () => {
   let planning: InstanceType<typeof PlanningService>
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-line-tasks-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-line-tasks-'))
     const dbPath = await createMigratedDatabase(tempDir)
     library = new LibraryService(dbPath, tempDir)
     planning = new PlanningService(dbPath, () => [PROJECT])

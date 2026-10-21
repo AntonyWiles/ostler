@@ -7,7 +7,7 @@ import type {
   AgentRunRecordOutcome,
   AgentRunTotals,
   AgentUsageLimits
-} from './nexus-api'
+} from './ostler-api'
 import { csvRecord } from './export/task-csv'
 import { parseIsoDate, toIsoDate } from './dates'
 import { t } from './i18n'
@@ -335,7 +335,7 @@ export function runHistoryCsv(
         ? ''
         : run.usageReported
           ? t('agents:runHistory.reportedByAgent')
-          : t('agents:runHistory.measuredByNexus'),
+          : t('agents:runHistory.measuredByOstler'),
       cost === null ? '' : cost.toFixed(4)
     ])
   })

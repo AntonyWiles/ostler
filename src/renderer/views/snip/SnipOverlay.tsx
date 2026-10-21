@@ -20,10 +20,10 @@ export function SnipOverlay({ displayId }: { displayId: number }) {
 
   useEffect(() => {
     let cancelled = false
-    void window.nexusAPI.getSnipPicture(displayId).then((result) => {
+    void window.ostlerAPI.getSnipPicture(displayId).then((result) => {
       if (cancelled) return
       if (result.ok) setPicture(result.value)
-      else void window.nexusAPI.cancelSnip()
+      else void window.ostlerAPI.cancelSnip()
     })
     return () => {
       cancelled = true
@@ -40,7 +40,7 @@ export function SnipOverlay({ displayId }: { displayId: number }) {
       } else if (event.key === 'Enter') {
         event.preventDefault()
         done.current = true
-        void window.nexusAPI.selectSnip({ whole: true })
+        void window.ostlerAPI.selectSnip({ whole: true })
       }
     }
     window.addEventListener('keydown', onKey)
@@ -49,7 +49,7 @@ export function SnipOverlay({ displayId }: { displayId: number }) {
 
   const cancel = () => {
     done.current = true
-    void window.nexusAPI.cancelSnip()
+    void window.ostlerAPI.cancelSnip()
   }
 
   const point = (event: ReactMouseEvent) => ({ x: event.clientX, y: event.clientY })
@@ -73,7 +73,7 @@ export function SnipOverlay({ displayId }: { displayId: number }) {
       return
     }
     done.current = true
-    void window.nexusAPI.selectSnip({ displayId, rect: chosen }).then((result) => {
+    void window.ostlerAPI.selectSnip({ displayId, rect: chosen }).then((result) => {
       // Too small for main after all: the overlay stays for another try.
       if (!result.ok || !result.value) {
         done.current = false

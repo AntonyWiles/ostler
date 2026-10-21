@@ -3,7 +3,7 @@ import {
   type LibraryItem,
   type TriageList,
   type WatchedProject
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { LibraryService } from '../services/library-service'
@@ -29,7 +29,7 @@ export interface TriageHandlerDependencies {
 /**
  * Triage (N4.3a): Accept, Accept all and Move to project. Someday, Won't do
  * and Duplicate of use their own channels, which clear the mark too. Suggest
- * (N4.3b) asks Nexus AI and saves nothing; it is not in the automation API.
+ * (N4.3b) asks Ostler AI and saves nothing; it is not in the automation API.
  */
 export function registerTriageHandlers({
   planningService,

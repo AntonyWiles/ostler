@@ -9,7 +9,7 @@ describe('config migration 40 (interface-level)', () => {
   let dir: string
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-interface-level-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-interface-level-'))
   })
 
   afterEach(() => {

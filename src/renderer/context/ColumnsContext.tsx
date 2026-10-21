@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { PlanningColumnSettings, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningColumnSettings, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { STANDARD_COLUMNS, visibleStatuses } from '@shared/board-columns'
 import { taskStatusLabel } from '@shared/task-labels'
 
@@ -25,13 +25,13 @@ export function ColumnsProvider({ children }: { children: ReactNode }) {
   const [byProject, setByProject] = useState<Record<string, PlanningColumnSettings>>({})
 
   const refresh = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningColumnSettings?.()
+    const result = await window.ostlerAPI.getPlanningColumnSettings?.()
     if (result?.ok) setByProject(result.value)
   }, [])
 
   useEffect(() => {
     void refresh()
-    return window.nexusAPI.onProjectStateChange((update) => {
+    return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'columns' || update.field === 'projects') void refresh()
     })
   }, [refresh])

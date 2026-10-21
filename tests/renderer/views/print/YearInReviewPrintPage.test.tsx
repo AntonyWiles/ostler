@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { YearInReview } from '@shared/nexus-api'
+import type { YearInReview } from '@shared/ostler-api'
 import { YearInReviewPrintPage } from '@renderer/views/print/YearInReviewPrintPage'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 const months = Array.from({ length: 12 }, (_, index) => ({
   month: index + 1,
@@ -38,7 +38,7 @@ describe('Your year, printed (N3.6)', () => {
 
   it('draws the months, busiest week, projects and time, then sets data-print-ready', async () => {
     const getYearInReview = vi.fn(async () => ({ ok: true as const, value: year }))
-    installNexusApi({ getYearInReview })
+    installOstlerApi({ getYearInReview })
     render(<YearInReviewPrintPage route={{ year: 2026, weekStart: 1 }} />)
 
     expect(await screen.findByRole('heading', { name: 'Your year 2026' })).toBeTruthy()
@@ -65,7 +65,7 @@ describe('Your year, printed (N3.6)', () => {
   })
 
   it('leaves time out when none was tracked', async () => {
-    installNexusApi({
+    installOstlerApi({
       getYearInReview: async () => ({
         ok: true,
         value: { ...year, time: null, projectsFinished: [], busiestWeek: null }
@@ -79,7 +79,7 @@ describe('Your year, printed (N3.6)', () => {
   })
 
   it('marks the page as failed when the year cannot be read', async () => {
-    installNexusApi({ getYearInReview: async () => ({ ok: false, error: 'No' }) })
+    installOstlerApi({ getYearInReview: async () => ({ ok: false, error: 'No' }) })
     render(<YearInReviewPrintPage route={{ year: 2026, weekStart: 1 }} />)
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(document.documentElement.dataset.printReady).toBe('error')

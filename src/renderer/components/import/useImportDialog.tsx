@@ -1,7 +1,7 @@
 import { Suspense, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { ImportResult } from '@shared/nexus-api'
-import { useNexus } from '../../context/NexusContext'
+import type { ImportResult } from '@shared/ostler-api'
+import { useOstler } from '../../context/OstlerContext'
 import { projectPath } from '../../navigation/paths'
 import { useToast } from '../../ui'
 import { lazyNamed } from '../../lib/lazy-named'
@@ -27,7 +27,7 @@ export function ImportFlow({
   onImported?: (result: ImportResult) => void
 }) {
   const navigate = useNavigate()
-  const { refreshProjects } = useNexus()
+  const { refreshProjects } = useOstler()
   const { toast } = useToast()
 
   const imported = async (result: ImportResult) => {

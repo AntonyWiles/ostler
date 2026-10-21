@@ -5,7 +5,7 @@ import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
 import { createRequire } from 'module'
-import { DEFAULT_CONFIG, type NexusAPI, type WatchedProject } from '../../src/shared/nexus-api'
+import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 
 /**
@@ -57,15 +57,15 @@ function reservePort(): Promise<number> {
 async function launch(): Promise<ElectronApplication> {
   const environment = { ...process.env }
   delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.NEXUS_ON_SCREEN
+  delete environment.OSTLER_ON_SCREEN
   return electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: electronArgs(root),
     env: {
       ...environment,
       NODE_ENV: 'production',
-      NEXUS_USER_DATA: dataDir,
-      NEXUS_OFF_SCREEN: '1',
+      OSTLER_USER_DATA: dataDir,
+      OSTLER_OFF_SCREEN: '1',
       ELECTRON_DISABLE_GPU: '1'
     }
   })
@@ -90,7 +90,7 @@ test.afterEach(async () => {
 
 test('pops the Board out, a card moved there shows in the List, and it reopens at start', async () => {
   test.setTimeout(120_000)
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-e2e-pop-out-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-pop-out-'))
   const port = await reservePort()
   const automationPort = await reservePort()
   fs.writeFileSync(
@@ -109,7 +109,7 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
   await main.waitForLoadState('domcontentloaded')
   await expect(main.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 20_000 })
   await main.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { nexusAPI: NexusAPI }).nexusAPI
+    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const created = await api.createPlanningWorkItem(projectId, {
       title: 'Book the venue',
       status: 'ready'
@@ -148,7 +148,7 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
   await board.getByRole('button', { name: 'More actions for Book the venue', exact: true }).click()
   await board.getByRole('menuitem', { name: 'Done' }).click()
   await expect(
-    board.locator('.nexus-planning-column--done').getByText('Book the venue')
+    board.locator('.ostler-planning-column--done').getByText('Book the venue')
   ).toBeVisible()
   // The main window's List shows it at once, without a reload.
   await expect(groupRows.filter({ hasText: 'Done' })).toContainText('1')
@@ -178,7 +178,7 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
   const reopened = await popOutOn(app, BOARD_ROUTE)
   await expect(reopened.getByLabel('Planning board')).toBeVisible({ timeout: 20_000 })
   await expect(
-    reopened.locator('.nexus-planning-column--done').getByText('Book the venue')
+    reopened.locator('.ostler-planning-column--done').getByText('Book the venue')
   ).toBeVisible()
   expect(app.windows().length).toBeGreaterThanOrEqual(2)
   // Reopened, its menu reads Reopen at start as checked.

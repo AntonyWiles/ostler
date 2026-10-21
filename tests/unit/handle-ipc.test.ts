@@ -46,7 +46,7 @@ describe('handleIpc logging', () => {
     handlers.clear()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-handle-ipc-'))
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-handle-ipc-'))
     logFile = initLogging(dir).path
   })
   const logLines = () => fs.readFileSync(logFile, 'utf8').split(/\r?\n/).filter(Boolean)

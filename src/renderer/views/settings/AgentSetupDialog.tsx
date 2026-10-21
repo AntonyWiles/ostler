@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { AgentRequirements, RendererConfig, RendererConfigUpdate } from '@shared/nexus-api'
+import type { AgentRequirements, RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { presetForSettings } from '@shared/ai-presets'
 import {
   Badge,
@@ -41,12 +41,12 @@ interface AgentSetupDialogProps {
   onClose: () => void
   /** Saves the choices and turns agents on, in one change. */
   saveConfig: (updates: RendererConfigUpdate) => Promise<void>
-  /** Opens Nexus AI's own setup; the dialog checks again when it is shown next. */
+  /** Opens Ostler AI's own setup; the dialog checks again when it is shown next. */
   onSetUpAi: () => void
 }
 
 /**
- * The guided start for "Use AI agents" (P7.2): what agents do and how Nexus
+ * The guided start for "Use AI agents" (P7.2): what agents do and how Ostler
  * keeps them safe, what they need, which model the built-in agent uses, and
  * how many run at once. Agents go on only at "Turn on agents"; closing the
  * dialog leaves them off.
@@ -73,7 +73,7 @@ export function AgentSetupDialog({
   const check = useCallback(async () => {
     setChecking(true)
     setCheckError(null)
-    const result = await window.nexusAPI.checkAgentRequirements()
+    const result = await window.ostlerAPI.checkAgentRequirements()
     setChecking(false)
     if (result.ok) setChecks(result.value)
     else setCheckError(result.error)
@@ -151,13 +151,13 @@ export function AgentSetupDialog({
         </>
       }
     >
-      <div className="nexus-agent-setup">
+      <div className="ostler-agent-setup">
         {step === 1 && (
           <>
-            <p className="nexus-agent-setup__text">
+            <p className="ostler-agent-setup__text">
               {t('agents:agentSetupDialog.agentsAiCodingAssistants')}
             </p>
-            <ul className="nexus-agent-setup__list">
+            <ul className="ostler-agent-setup__list">
               <li>{t('agents:agentSetupDialog.eachAgentWorksOwn')}</li>
               <li>{t('agents:agentSetupDialog.nothingReachesFolderUntil')}</li>
               <li>{t('agents:agentSetupDialog.stopAllAiStatus')}</li>
@@ -175,7 +175,7 @@ export function AgentSetupDialog({
             )}
             {checks && (
               <ul
-                className="nexus-agent-setup__checks"
+                className="ostler-agent-setup__checks"
                 aria-label={t('agents:agentSetupDialog.requirements')}
               >
                 <Requirement
@@ -211,7 +211,7 @@ export function AgentSetupDialog({
               </ul>
             )}
             {failing > 0 && (
-              <p className="nexus-agent-setup__hint">
+              <p className="ostler-agent-setup__hint">
                 {t('agents:agentSetupDialog.canTurnAgentsNow', { count: failing })}
               </p>
             )}
@@ -244,7 +244,7 @@ export function AgentSetupDialog({
               />
             </RadioGroup>
             {ownModel && (
-              <div className="nexus-agent-setup__pair">
+              <div className="ostler-agent-setup__pair">
                 <Select
                   label={t('agents:agentSetupDialog.provider')}
                   options={AGENT_PROVIDER_OPTIONS}
@@ -262,7 +262,7 @@ export function AgentSetupDialog({
                 />
               </div>
             )}
-            <p className="nexus-agent-setup__hint">
+            <p className="ostler-agent-setup__hint">
               {t('agents:agentSetupDialog.agentsNeedModelGood')}
             </p>
           </>
@@ -303,14 +303,14 @@ function Requirement({
   action?: React.ReactNode
 }) {
   return (
-    <li className="nexus-agent-setup__check">
-      <div className="nexus-agent-setup__check-head">
+    <li className="ostler-agent-setup__check">
+      <div className="ostler-agent-setup__check-head">
         <strong>{label}</strong>
         <Badge tone={ok ? 'success' : 'warning'}>
           {ok ? t('agents:agentSetupDialog.ready') : t('agents:agentSetupDialog.needsAttention')}
         </Badge>
       </div>
-      <p className="nexus-agent-setup__hint">{detail}</p>
+      <p className="ostler-agent-setup__hint">{detail}</p>
       {action}
     </li>
   )

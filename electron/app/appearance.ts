@@ -8,10 +8,10 @@ import {
   WINDOW_BACKGROUND,
   normalizeAccentColor,
   type InitialAppearance,
-  type NexusConfig,
-  type NexusConfigUpdate,
+  type OstlerConfig,
+  type OstlerConfigUpdate,
   type ResolvedTheme
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { MAX_DISMISSED_TIPS, isTipId } from '@shared/tips'
 import { isValidLanguageSetting } from './locale'
@@ -47,13 +47,13 @@ function paintWindowBackgrounds(): void {
 }
 
 /** Mirrors the theme setting in nativeTheme and repaints every window behind the page. */
-export function applyNativeTheme(ui: NexusConfig['ui']): void {
+export function applyNativeTheme(ui: OstlerConfig['ui']): void {
   if (nativeTheme.themeSource !== ui.theme) nativeTheme.themeSource = ui.theme
   paintWindowBackgrounds()
 }
 
 /** The appearance a new window starts with, after applying the theme natively. */
-export function initialAppearance(ui: NexusConfig['ui']): InitialAppearance {
+export function initialAppearance(ui: OstlerConfig['ui']): InitialAppearance {
   applyNativeTheme(ui)
   return {
     theme: ui.theme,
@@ -74,7 +74,7 @@ export function windowBackground(appearance: InitialAppearance): string {
 }
 
 /** Rejects appearance values outside the settings' unions before they are stored. */
-export function assertValidAppearanceUpdate(ui: NexusConfigUpdate['ui']): void {
+export function assertValidAppearanceUpdate(ui: OstlerConfigUpdate['ui']): void {
   if (!ui) return
   if (ui.theme !== undefined && !THEME_SETTINGS.includes(ui.theme)) {
     throw new Refusal(`Unknown theme: ${String(ui.theme)}`)

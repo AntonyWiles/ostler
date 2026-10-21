@@ -1,4 +1,4 @@
-import type { GithubLink } from '@shared/nexus-api'
+import type { GithubLink } from '@shared/ostler-api'
 import { Icon, VisuallyHidden } from '../ui'
 import { githubLinkIcon, githubLinkSummary } from './github-link-display'
 import './github.css'

@@ -7,7 +7,7 @@ import type {
   PlanningWorkItemStatus,
   TriageAcceptFields,
   TriageList
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { formatRelativeTime } from '@shared/format'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
@@ -133,7 +133,7 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
 
   /** Reads the list again; the rows it read, or null when it couldn't. */
   const load = useCallback(async (): Promise<PlanningWorkItem[] | null> => {
-    const result = await window.nexusAPI.getTriage(projectId)
+    const result = await window.ostlerAPI.getTriage(projectId)
     if (!result.ok) {
       setError(result.error)
       return null
@@ -199,7 +199,7 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
   const accept = async (item: PlanningWorkItem, index: number) => {
     setBusyId(item.id)
     const before = acceptedFields(item)
-    const result = await window.nexusAPI.acceptTriagedWorkItem(
+    const result = await window.ostlerAPI.acceptTriagedWorkItem(
       projectId,
       item.id,
       fieldsOf(draft(item))
@@ -207,18 +207,18 @@ export function TriageView({ ws }: { ws: TriageWorkspace }) {
     setBusyId(null)
     if (!result.ok) return failed(result.error)
     toastUndo(t('tasks:triage.accepted', { title: item.title }), () =>
-      window.nexusAPI.updatePlanningWorkItem(item.id, { ...before, inTriage: true })
+      window.ostlerAPI.updatePlanningWorkItem(item.id, { ...before, inTriage: true })
     )
     await decided(index)
   }
 
   const someday = async (item: PlanningWorkItem, index: number) => {
     setBusyId(item.id)
-    const result = await window.nexusAPI.updatePlanningWorkItem(item.id, { someday: true })
+    const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { someday: true })
     setBusyId(null)
     if (!result.ok) return failed(result.error)
     toastUndo(t('tasks:triage.parked', { title: item.title }), () =>
-      window.nexusAPI.updatePlanningWorkItem(item.id, { someday: false, inTriage: true })
+      window.ostlerAPI.updatePlanningWorkItem(item.id, { someday: false, inTriage: true })
     )
     await decided(index)
   }
@@ -385,7 +385,7 @@ function TriageRow({
   rowRef: (element: HTMLLIElement | null) => void
   onKeyDown: (event: KeyboardEvent<HTMLLIElement>) => void
   onDecide: (decision: Decision) => void
-  /** Suggest (N4.3b); null while Nexus AI is off. */
+  /** Suggest (N4.3b); null while Ostler AI is off. */
   suggestion: {
     state: SuggestionState | undefined
     onSuggest: () => void

@@ -17,7 +17,7 @@ let library: LibraryService
 const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-brief-'))
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-brief-'))
   library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
 })
 

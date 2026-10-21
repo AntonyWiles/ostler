@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { LibraryAiContextSummary, LibraryItem } from '@shared/nexus-api'
-import { visionEnabled } from '@shared/nexus-api'
+import type { LibraryAiContextSummary, LibraryItem } from '@shared/ostler-api'
+import { visionEnabled } from '@shared/ostler-api'
 import { useConfig } from '../../hooks/useConfig'
 import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
 import { KIND_LABEL } from '../project-detail/library/libraryUi'
@@ -18,7 +18,7 @@ interface LibrarySourcesStepProps {
 }
 
 /**
- * The plan wizard's Sources step: what Nexus AI will read while it plans.
+ * The plan wizard's Sources step: what Ostler AI will read while it plans.
  * Always items are fixed, selected items can be removed, and more can be
  * added from the Library. The main process re-checks every id.
  */
@@ -35,7 +35,7 @@ export function LibrarySourcesStep({
 
   useEffect(() => {
     let active = true
-    void window.nexusAPI.listLibraryItems(projectId, {}).then((result) => {
+    void window.ostlerAPI.listLibraryItems(projectId, {}).then((result) => {
       if (active && result.ok) setItems(result.value)
     })
     return () => {
@@ -46,7 +46,7 @@ export function LibrarySourcesStep({
   const selectedKey = selectedIds.join(',')
   useEffect(() => {
     let active = true
-    void window.nexusAPI
+    void window.ostlerAPI
       .getLibraryAiContextSummary(projectId, selectedIds, 'planning')
       .then((result) => {
         if (active && result.ok) setSummary(result.value)

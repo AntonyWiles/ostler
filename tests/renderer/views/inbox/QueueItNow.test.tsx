@@ -2,18 +2,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { InboxEntry, InboxList, NexusAPI } from '@shared/nexus-api'
+import type { InboxEntry, InboxList, OstlerAPI } from '@shared/ostler-api'
 import { ToastProvider } from '@renderer/ui'
 import { InboxView } from '@renderer/views/inbox/InboxView'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 /**
  * Scheduled agent tasks: an occurrence its schedule could not queue is never
  * queued later on its own; its Inbox note offers Queue it now.
  */
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects: [], loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects: [], loading: false })
 }))
 
 const note = (extra: Partial<InboxEntry> = {}): InboxEntry => ({
@@ -51,11 +51,11 @@ describe("the Inbox's Queue it now offer", () => {
       body: 'Weekly · Site',
       queueNow: undefined
     })
-    const queueScheduledTaskNow = vi.fn<NexusAPI['queueScheduledTaskNow']>(async () => ({
+    const queueScheduledTaskNow = vi.fn<OstlerAPI['queueScheduledTaskNow']>(async () => ({
       ok: true,
       value: list(queued)
     }))
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({ ok: true, value: list(note()) }),
       queueScheduledTaskNow
     })
@@ -71,12 +71,12 @@ describe("the Inbox's Queue it now offer", () => {
   })
 
   it('shows the plain reason when it is still refused, and reads the note again', async () => {
-    const queueScheduledTaskNow = vi.fn<NexusAPI['queueScheduledTaskNow']>(async () => ({
+    const queueScheduledTaskNow = vi.fn<OstlerAPI['queueScheduledTaskNow']>(async () => ({
       ok: false,
       error: 'Not queued: agents are off'
     }))
-    const getInbox = vi.fn<NexusAPI['getInbox']>(async () => ({ ok: true, value: list(note()) }))
-    installNexusApi({ getInbox, queueScheduledTaskNow })
+    const getInbox = vi.fn<OstlerAPI['getInbox']>(async () => ({ ok: true, value: list(note()) }))
+    installOstlerApi({ getInbox, queueScheduledTaskNow })
     renderInbox()
     await screen.findByText('Not queued for agents: Update the dependencies')
     const reads = getInbox.mock.calls.length
@@ -87,7 +87,7 @@ describe("the Inbox's Queue it now offer", () => {
   })
 
   it('is not offered on a note that was queued, or whose task is done', async () => {
-    installNexusApi({
+    installOstlerApi({
       getInbox: async () => ({
         ok: true,
         value: list(

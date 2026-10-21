@@ -3,13 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
-  NexusAPI,
+  OstlerAPI,
   PlanningMilestone,
   PlanningWorkItem,
   TimelineOverviewProject,
   UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { TimelineOverviewView } from '@renderer/views/timeline-overview/TimelineOverviewView'
 import { TIMELINE_OVERVIEW_SETTINGS_KEY } from '@renderer/views/timeline-overview/timeline-overview-settings'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
@@ -18,7 +18,7 @@ import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import { makeWorkItem } from '../../fixtures/planning-records'
 import { emptyPlanningReads } from '../../fixtures/planning-workspace'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 import { withElementSize } from '../../fixtures/layout'
 
 // jsdom has no PointerEvent; a MouseEvent carries the clientX a drag reads.
@@ -38,8 +38,8 @@ const areas = [
   { id: 'work', name: 'Work' }
 ]
 
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({ projects, areas, loading: false })
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({ projects, areas, loading: false })
 }))
 
 const keys: PlanningMilestone = {
@@ -55,7 +55,7 @@ const keys: PlanningMilestone = {
   updatedAt: 1
 }
 
-function renderView(api: Partial<NexusAPI> = {}) {
+function renderView(api: Partial<OstlerAPI> = {}) {
   let overview: TimelineOverviewProject[] = [
     {
       projectId: 'p1',
@@ -107,7 +107,7 @@ function renderView(api: Partial<NexusAPI> = {}) {
     return { ok: true as const, value: { ...keys, ...patch } as PlanningMilestone }
   })
   const getTimelineOverview = vi.fn(async () => ({ ok: true as const, value: overview }))
-  installNexusApi({
+  installOstlerApi({
     ...emptyPlanningReads(),
     getPlanningWorkItems,
     getPlanningMilestones: async (projectId: string) => ({

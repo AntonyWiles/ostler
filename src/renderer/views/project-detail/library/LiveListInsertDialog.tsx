@@ -7,7 +7,7 @@ import type {
   PlanningMilestone,
   PlanningTaskType,
   SavedView
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   fenceLiveListBlock,
   formatLiveListBlock,
@@ -72,7 +72,7 @@ function useProjectRecords(projectId: string, open: boolean): ProjectRecords | n
   useEffect(() => {
     if (!open) return
     let live = true
-    const api = window.nexusAPI
+    const api = window.ostlerAPI
     void Promise.all([
       valueOr(api.listSavedViews(projectId), [] as SavedView[]),
       valueOr(api.getPlanningMilestones(projectId), [] as PlanningMilestone[]),
@@ -198,7 +198,7 @@ export function LiveListInsertDialog({
         </>
       }
     >
-      <div className="nexus-live-list-insert">
+      <div className="ostler-live-list-insert">
         {hasViews ? (
           <SegmentedControl
             label={t('library:liveList.insert.source')}
@@ -210,7 +210,7 @@ export function LiveListInsertDialog({
             ]}
           />
         ) : (
-          <p className="nexus-library-muted">{t('library:liveList.insert.noViews')}</p>
+          <p className="ostler-library-muted">{t('library:liveList.insert.noViews')}</p>
         )}
         {kind === 'view' && chosenView && (
           <>
@@ -223,7 +223,7 @@ export function LiveListInsertDialog({
                 label: `${view.name} (${SAVED_VIEW_TYPE_LABELS[view.viewType]})`
               }))}
             />
-            <p className="nexus-library-muted">{t('library:liveList.insert.viewNote')}</p>
+            <p className="ostler-library-muted">{t('library:liveList.insert.viewNote')}</p>
           </>
         )}
         {kind === 'filter' && (
@@ -251,7 +251,7 @@ export function LiveListInsertDialog({
           step={1}
           onChange={setLimit}
         />
-        <div className="nexus-library-kicker">{t('library:liveList.insert.preview')}</div>
+        <div className="ostler-library-kicker">{t('library:liveList.insert.preview')}</div>
         {body && <LiveList body={body} projectId={projectId} result={result} />}
       </div>
     </Dialog>

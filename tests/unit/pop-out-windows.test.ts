@@ -144,7 +144,7 @@ describe('the eight-window limit (N5.8a)', () => {
     expect(created[0].focused).toBe(1)
   })
 
-  it('refuses a route that is not a view, and a project that is not in Nexus', () => {
+  it('refuses a route that is not a view, and a project that is not in Ostler', () => {
     const { popOuts, created } = setup()
     expect(() => popOuts.open('/settings')).toThrow()
     expect(() => popOuts.open('/projects/gone/board')).toThrow()
@@ -233,7 +233,7 @@ describe('reopen at start (N5.8a)', () => {
 describe('config migration 37 (N5.8a)', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-pop-outs-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-pop-outs-'))
   })
   afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true })

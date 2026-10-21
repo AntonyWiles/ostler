@@ -1,7 +1,7 @@
 import { formatIsoDate } from '@shared/dates'
 import { countdownProgress, countdownWords } from '@shared/planning/countdown'
 import { myWorkingDays } from '@shared/planning/working-days'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { useDaysOff } from '../../context/DaysOffContext'
 import { usePeople } from '../../context/PeopleContext'
 import { ProjectMark } from '../../components/ProjectMark'
@@ -25,7 +25,7 @@ export function HomeCountdowns({ today }: { today: string }) {
   const open = useOpenPin()
   const { daysOff } = useDaysOff()
   const { me } = usePeople()
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const byId = new Map(projects.map((project) => [project.id, project]))
   const shown = pins.countdowns.filter((pin) => canCountDown(pin) && pinShown(pin, byId))
   if (shown.length === 0) return null
@@ -33,8 +33,8 @@ export function HomeCountdowns({ today }: { today: string }) {
   const mine = myWorkingDays(me, daysOff)
 
   return (
-    <section className="nexus-home-countdowns" aria-label={t('common:countdowns.heading')}>
-      <ul className="nexus-home-countdowns__list">
+    <section className="ostler-home-countdowns" aria-label={t('common:countdowns.heading')}>
+      <ul className="ostler-home-countdowns__list">
         {shown.map((pin) => {
           const title = pin.title ?? ''
           const date = pin.date!
@@ -42,14 +42,14 @@ export function HomeCountdowns({ today }: { today: string }) {
           const words = countdownWords({ title, date, done }, today, mine)
           const dateText = formatIsoDate(date)
           return (
-            <li key={pin.id} className="nexus-home-countdown">
+            <li key={pin.id} className="ostler-home-countdown">
               <button
                 type="button"
-                className="nexus-home-countdown__open"
+                className="ostler-home-countdown__open"
                 aria-label={t('common:countdowns.open', { title, words, date: dateText })}
                 onClick={() => void open(pin)}
               >
-                <span className="nexus-home-countdown__words">
+                <span className="ostler-home-countdown__words">
                   {byId.has(pin.projectId) ? (
                     <ProjectMark project={byId.get(pin.projectId)} className="project-color" />
                   ) : (
@@ -57,7 +57,7 @@ export function HomeCountdowns({ today }: { today: string }) {
                   )}
                   <span>{words}</span>
                 </span>
-                <span className="nexus-home-countdown__date">{dateText}</span>
+                <span className="ostler-home-countdown__date">{dateText}</span>
               </button>
               <ProgressBar
                 label={t('common:countdowns.progress')}

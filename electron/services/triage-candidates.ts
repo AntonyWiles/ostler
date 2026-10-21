@@ -1,4 +1,4 @@
-import type { PlanningWorkItem, SearchOptions, SearchResult } from '@shared/nexus-api'
+import type { PlanningWorkItem, SearchOptions, SearchResult } from '@shared/ostler-api'
 import {
   TRIAGE_CANDIDATE_LIMIT,
   TRIAGE_RECENTLY_CLOSED_MS,
@@ -39,7 +39,7 @@ export function candidateWords(title: string, description: string): string[] {
 
 /**
  * Likely duplicates for a task in triage (N4.3b), found on this PC through
- * Nexus's own search before any AI request: up to ten open or recently closed
+ * Ostler's own search before any AI request: up to ten open or recently closed
  * tasks in the same project that share words with its title and description,
  * those sharing the most words first. Search matches every word of a query,
  * so each word is searched alone and the matches are counted.

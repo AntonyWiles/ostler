@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 
 vi.mock('electron', () => ({
   Notification: class {
@@ -31,7 +31,7 @@ describe('Checklist items with dates and people (N2.2)', () => {
   const projects = [project('p1', 'Party'), project('p2', 'Garden')]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-checklist-details-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-checklist-details-'))
     const databasePath = await createMigratedDatabase(tempDir)
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     people = new PeopleService(databasePath)

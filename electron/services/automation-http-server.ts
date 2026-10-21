@@ -17,7 +17,7 @@ import { Readable, Writable } from 'stream'
 import { pipeline } from 'stream/promises'
 import { join } from 'path'
 import type {
-  NexusConfig,
+  OstlerConfig,
   BriefingProject,
   UpdatePlanningColumnSettingsInput,
   CreateLibraryItemInput,
@@ -69,13 +69,13 @@ import type {
   ActivityQuery,
   PlanningActor,
   ProjectReport
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import {
   LIBRARY_MAX_FILE_BYTES,
   LIBRARY_MAX_TASK_ATTACHMENTS,
   MAX_RESOLUTION_REASON_LENGTH,
   PERSONAL_PIN_PROJECT
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import type { AgentSetupSetting } from '@shared/workspace-setup'
 import type { PlanningService } from './planning-service'
 import type { PeopleService } from './people-service'
@@ -87,7 +87,7 @@ import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
 import type { ImportService } from './import-service'
 import type { GithubLinkService } from './github/github-link-service'
-import type { GithubLink } from '@shared/nexus-api'
+import type { GithubLink } from '@shared/ostler-api'
 import {
   buildProjectCalendarFile,
   buildProjectTimelineSlides,
@@ -122,7 +122,7 @@ import {
 } from '@shared/planning/matrix'
 import { dayRange } from '@shared/time/timesheet'
 import { ARCHIVE_LIMITS } from './project-archive'
-import type { CsvField, CsvImportOptions } from '@shared/nexus-api'
+import type { CsvField, CsvImportOptions } from '@shared/ostler-api'
 import { CSV_FIELDS, detectDelimiter, parseCsv } from '@shared/import/csv-import'
 import { CSV_PRESETS } from '@shared/import/csv-presets'
 import { MAX_IMPORT_FILE_BYTES } from '@shared/import/import-plan'
@@ -171,7 +171,7 @@ import { Refusal } from '@shared/refusal'
 import { parseTaskKey } from '@shared/task-key'
 import { projectLessons } from '@shared/project-lessons'
 import { MAX_PLAN_CHANGES_NOTE_LENGTH } from '@shared/plan-first'
-import type { LinkedFromEntry, LinkTargetKind } from '@shared/nexus-api'
+import type { LinkedFromEntry, LinkTargetKind } from '@shared/ostler-api'
 import { DEFAULT_RELEASE_NOTES_OPTIONS, type ReleaseNotes } from '@shared/release-notes'
 import { checkReleaseNotesOptions, releaseNotesFor } from './release-notes-service'
 import { PPTX_CONTENT_TYPE } from '@shared/export/timeline-pptx'
@@ -179,8 +179,8 @@ import { normalizeAgentLimits } from '@shared/agent-run-history'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
-import { SEARCH_ENTITY_TYPES } from '@shared/nexus-api'
-import type { SavedViewType, SearchEntityType } from '@shared/nexus-api'
+import { SEARCH_ENTITY_TYPES } from '@shared/ostler-api'
+import type { SavedViewType, SearchEntityType } from '@shared/ostler-api'
 import type { ReportService } from './report-service'
 import { isRoundMeasure, roundComparisonCsv } from '@shared/export/rounds-csv'
 import type { ProjectAiSettingsService } from './project-ai-settings'
@@ -269,11 +269,11 @@ function queryFlag(query: URLSearchParams, name: string, fallback: boolean): boo
 const PROTECTED_OVERHEAD_BYTES = 65
 
 /**
- * A project file's password (N45), from the Nexus-File-Password header,
+ * A project file's password (N45), from the Ostler-File-Password header,
  * never the address. Its bytes are read as UTF-8. Never logged.
  */
 function filePasswordHeader(req: IncomingMessage): string | undefined {
-  const value = req.headers['nexus-file-password']
+  const value = req.headers['ostler-file-password']
   if (typeof value !== 'string' || value === '') return undefined
   return Buffer.from(value, 'latin1').toString('utf8')
 }
@@ -293,7 +293,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/projects',
     mcp: { excluded: 'It lists every project; an MCP connection reaches one project only.' },
     description:
-      'List all registered watched projects, in the sidebar order, without filesystem paths or credential values. hasFolder is false for a project that lives only in Nexus. areaId is the area the project is in (GET /areas), or null for "No area"; icon is its icon id, or null; stage is planning, active, on-hold or done (GET and PUT /stage). Requires any valid automation token.',
+      'List all registered watched projects, in the sidebar order, without filesystem paths or credential values. hasFolder is false for a project that lives only in Ostler. areaId is the area the project is in (GET /areas), or null for "No area"; icon is its icon id, or null; stage is planning, active, on-hold or done (GET and PUT /stage). Requires any valid automation token.',
     response:
       '{ ok: true, value: Array<{ id, name, enabled, hasFolder, automationTokenConfigured, areaId, icon, stage }> }'
   },
@@ -453,7 +453,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'POST',
     path: '/tasks/:taskId/start-embedded',
-    description: 'Start a pending task immediately as a Nexus-managed embedded session.',
+    description: 'Start a pending task immediately as an Ostler-managed embedded session.',
     request: 'No body.',
     response: '{ ok: true, value: HarnessSession }'
   },
@@ -461,7 +461,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/tasks/:taskId/hold',
     description:
-      'Hold or resume a queued task (the desktop Hold/Resume). A held task is never dispatched; resuming it returns it to the queue. Nexus holds a task whose agent gave up, so this is how automation puts it back to work.',
+      'Hold or resume a queued task (the desktop Hold/Resume). A held task is never dispatched; resuming it returns it to the queue. Ostler holds a task whose agent gave up, so this is how automation puts it back to work.',
     request: 'JSON body: { hold: boolean }.',
     response: '{ ok: true, value: HarnessTask }',
     exampleBody: { hold: false }
@@ -500,7 +500,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/sessions/:sessionId/send-back',
     description:
-      'Send a finished task back with a reason recorded on the task. disposition: "retry" returns it to its agent in the same copy, "rework" cancels the queue entry and keeps the work aside, "hold" keeps it queued but held. Defaults to "retry". comments are line comments on the change, as Review changes in the app makes them: each { file, side?: "new" | "old" (default new; old is for removed lines, numbered in the old version), firstLine, lastLine?, comment (up to 2,000 characters) }, at most 50. Nexus takes an excerpt of the diff for each (the lines with three around them, at most 40 lines) and refuses a comment on lines the change does not show. The details of the task get "[Sent back N] reason (K line comments)", and the next agent gets the comments: an embedded run in its opening prompt, an external agent as reviewComments in its claim and GET /session/:sessionId. With comments, reason may be empty ("See the line comments" is recorded). Without comments, the draft comments of the session (reviewDrafts on GET /sessions) are sent.',
+      'Send a finished task back with a reason recorded on the task. disposition: "retry" returns it to its agent in the same copy, "rework" cancels the queue entry and keeps the work aside, "hold" keeps it queued but held. Defaults to "retry". comments are line comments on the change, as Review changes in the app makes them: each { file, side?: "new" | "old" (default new; old is for removed lines, numbered in the old version), firstLine, lastLine?, comment (up to 2,000 characters) }, at most 50. Ostler takes an excerpt of the diff for each (the lines with three around them, at most 40 lines) and refuses a comment on lines the change does not show. The details of the task get "[Sent back N] reason (K line comments)", and the next agent gets the comments: an embedded run in its opening prompt, an external agent as reviewComments in its claim and GET /session/:sessionId. With comments, reason may be empty ("See the line comments" is recorded). Without comments, the draft comments of the session (reviewDrafts on GET /sessions) are sent.',
     request: `JSON body: { reason?: string, comments?: { file, side?, firstLine, lastLine?, comment }[], disposition?: "retry" | "rework" | "hold", model?, effort? }; reason is required unless there are comments. model and effort are the app's "Run again with…": with "retry" only, they set the next run's model. ${RUN_CHOICE_RULE}`,
     response: '{ ok: true, value: HarnessSession }',
     exampleBody: { reason: 'Tests for the parser are missing.', disposition: 'retry' }
@@ -550,7 +550,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/agent-runs',
     description:
-      "The run history: every agent run, built-in (provenance embedded) or connected (external), newest first, with totals and a breakdown by model, as the Agents view's History shows it. A run is { sessionId, taskId, title, provenance, model, effort, startedAt, endedAt, durationMs (epoch ms), outcome: in_review | accepted | discarded | rejected | abandoned | unreported | stopped | failed (the review's verdict once there is one), endedAs (how the run itself ended), detail, stalls, nudges, guidance, commits, filesChanged, inputTokens, outputTokens, usageReported }. usageReported true means the tokens are what a connected agent reported in its completion, not measured by Nexus. totals and byModel carry runs, finished, accepted, successRate (accepted out of finished), medianDurationMs, inputTokens, outputTokens and cost (null unless the person entered prices in Settings › Agents › Usage; never guessed). Filters: ?outcome=, ?model=, ?from=YYYY-MM-DD&to=YYYY-MM-DD (the local day a run started, inclusive). ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv).",
+      "The run history: every agent run, built-in (provenance embedded) or connected (external), newest first, with totals and a breakdown by model, as the Agents view's History shows it. A run is { sessionId, taskId, title, provenance, model, effort, startedAt, endedAt, durationMs (epoch ms), outcome: in_review | accepted | discarded | rejected | abandoned | unreported | stopped | failed (the review's verdict once there is one), endedAs (how the run itself ended), detail, stalls, nudges, guidance, commits, filesChanged, inputTokens, outputTokens, usageReported }. usageReported true means the tokens are what a connected agent reported in its completion, not measured by Ostler. totals and byModel carry runs, finished, accepted, successRate (accepted out of finished), medianDurationMs, inputTokens, outputTokens and cost (null unless the person entered prices in Settings › Agents › Usage; never guessed). Filters: ?outcome=, ?model=, ?from=YYYY-MM-DD&to=YYYY-MM-DD (the local day a run started, inclusive). ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv).",
     response: '{ ok: true, value: AgentRunHistory } (format=csv: text/csv)'
   },
   {
@@ -565,7 +565,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/sessions',
     description:
-      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file. Line comments: reviewDrafts, on a session in review, are the comments the person has written in Review changes and not yet sent, each { id, file, side, firstLine, lastLine, comment }; lastReviewComments are the comments its task was last sent back with, each with the excerpt of the diff they were about. Answers: report.commentAnswers, [{ id, status: done | not-done, note, path?, startLine?, endLine? }], are the answers the agent gave to lastReviewComments, by id (its claim, which Nexus does not check; path and lines say where the change now is in the new version); report.commentAnswersIgnored lists ids it answered that were not in the last review. commentAnswerAlerts are what the app shows next to Apply, such as "3 of 4 comments answered" when a comment has no answer; they are empty until a report comes after the last Send back, and a report with an outcome other than reported answers nothing. Reviewer runs: reviewerReports, newest last, are what reviewers said about the change, the reviewers’ words and never sent to the agent: each { reviewerSessionId, reviewTaskId, provenance, model?, startedAt, endedAt, outcome: reported | not-reported | stopped, summary, findings, findingsLeftOut? }, each finding { id, file, side, firstLine, lastLine, comment, severity: must-fix | should-fix | nit, excerpt, general? } (general: on lines the change does not show); dismissedFindingIds are the findings the person dismissed; review is where the latest review stands, { status: running | overdue | reported | failed, requestedAt } (overdue: not finished after 30 minutes), absent when it was never reviewed. openFindings are the latest review\'s findings not dismissed; Apply in the app asks first while any of them is must-fix.',
+      'List active and review-pending harness sessions. Completion reports live on the task (GET /tasks: task.report, with report.missing set when the embedded agent never filed one); each session here also carries report, the report of the last task it completed (null while it has none). A report may hold pictures, [{ name, path, caption?, size }]: screenshots the agent took, copied out of its copy when the report arrived (read one with GET /sessions/:sessionId/pictures/:name); picturesLeftOut, [{ path, reason: outside-copy | not-found | not-image | too-large | too-many }]; and walkthrough, [{ path, startLine, endLine, note }]: where to start reading the change, stop by stop, with lines in the new version of each file. Line comments: reviewDrafts, on a session in review, are the comments the person has written in Review changes and not yet sent, each { id, file, side, firstLine, lastLine, comment }; lastReviewComments are the comments its task was last sent back with, each with the excerpt of the diff they were about. Answers: report.commentAnswers, [{ id, status: done | not-done, note, path?, startLine?, endLine? }], are the answers the agent gave to lastReviewComments, by id (its claim, which Ostler does not check; path and lines say where the change now is in the new version); report.commentAnswersIgnored lists ids it answered that were not in the last review. commentAnswerAlerts are what the app shows next to Apply, such as "3 of 4 comments answered" when a comment has no answer; they are empty until a report comes after the last Send back, and a report with an outcome other than reported answers nothing. Reviewer runs: reviewerReports, newest last, are what reviewers said about the change, the reviewers’ words and never sent to the agent: each { reviewerSessionId, reviewTaskId, provenance, model?, startedAt, endedAt, outcome: reported | not-reported | stopped, summary, findings, findingsLeftOut? }, each finding { id, file, side, firstLine, lastLine, comment, severity: must-fix | should-fix | nit, excerpt, general? } (general: on lines the change does not show); dismissedFindingIds are the findings the person dismissed; review is where the latest review stands, { status: running | overdue | reported | failed, requestedAt } (overdue: not finished after 30 minutes), absent when it was never reviewed. openFindings are the latest review\'s findings not dismissed; Apply in the app asks first while any of them is must-fix.',
     response:
       '{ ok: true, value: { active: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[], commentAnswerAlerts: string[] })[], review: (HarnessSession & { report: HarnessTaskReport | null, lastReviewComments: HarnessSentReviewComment[], commentAnswerAlerts: string[] })[] } }'
   },
@@ -587,7 +587,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/questions',
     description:
-      'List questions asked by embedded agents through nexus_ask_question. Pass ?status=pending to see only the ones blocking an agent right now.',
+      'List questions asked by embedded agents through ostler_ask_question. Pass ?status=pending to see only the ones blocking an agent right now.',
     response: '{ ok: true, value: HarnessQuestion[] }'
   },
   {
@@ -622,7 +622,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/events',
     description:
-      "Wait for agent activity in this project instead of polling. ?since=<cursor> returns the events after that cursor at once; when there are none, ?wait=<seconds> (0 to 60, default 0) waits up to that long for one and then returns an empty list. Leave since out on the first call to start from now, and pass each response's cursor as the next since. Event types: run.started, run.updated, run.review, run.ended, question.asked, question.answered, plan.submitted, plan.decided, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent, guidance.delivered. Events are kept in memory only, a few hundred per project: { resync: true } means your cursor is older than that (or from before Nexus restarted), so read state afresh (GET /sessions, /questions, /tasks) and continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that); a waiting request ends early, with what there is, when Nexus stops.",
+      "Wait for agent activity in this project instead of polling. ?since=<cursor> returns the events after that cursor at once; when there are none, ?wait=<seconds> (0 to 60, default 0) waits up to that long for one and then returns an empty list. Leave since out on the first call to start from now, and pass each response's cursor as the next since. Event types: run.started, run.updated, run.review, run.ended, question.asked, question.answered, plan.submitted, plan.decided, task.queued, task.claimed, task.released, blocker.reported, blocker.resolved, guidance.sent, guidance.delivered. Events are kept in memory only, a few hundred per project: { resync: true } means your cursor is older than that (or from before Ostler restarted), so read state afresh (GET /sessions, /questions, /tasks) and continue from the returned cursor. At most 4 requests may wait at once per token (429 beyond that); a waiting request ends early, with what there is, when Ostler stops.",
     request: 'Query: since (cursor, optional), wait (seconds, optional).',
     response:
       '{ ok: true, value: { events: Array<{ cursor, type, at, projectId, sessionId?, taskId?, questionId?, guidanceId?, blockerId?, workItemId?, text? }>, cursor, resync?: true } }'
@@ -852,7 +852,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PUT',
     path: '/milestones/:milestoneId/repeat',
     description:
-      "Repeat this round, as the app's Repeat this round does: the milestone becomes a round of work that comes round again. rule is a repeat rule as a task's repeat takes it ({ every: day | week | month | year, interval?: 1-99, weekdays?: [0-6] for weekly rules, monthDay?: 1-31 for monthly and yearly rules }), anchored on the rounds' start days; lengthDays (1-366) is how many days a round lasts, its first and last day included; nextStart (YYYY-MM-DD) is when the next round starts, after this round started. On that day (checked when Nexus starts and every hour while it runs), or at once with POST /milestones/:milestoneId/next-round, Nexus makes the next round in one step: a milestone named after the series and the round (Accounts · May 2027: the month, Q2 2027 for every 3 months, the year, or the date for daily and weekly rounds) with the same outcome, success criteria and goal, its targetDate the round's last day, and a fresh copy of every task of the round that is not in the recycle bin and does not repeat by itself: in Backlog, checklists clear, dates moved on (by whole months for monthly and yearly rounds, the 31st landing on a shorter month's last day; by days otherwise), subtasks under their copied parents and waits-on links between the copies, each with roundSourceId naming the task it came from. Comments, time entries and the earlier tasks stay with the earlier round. The schedule then moves to the new round. If Nexus was closed through several start dates, only the latest round is made. Refused on a milestone that already has a later round. Setting it again changes the schedule and turns it on.",
+      "Repeat this round, as the app's Repeat this round does: the milestone becomes a round of work that comes round again. rule is a repeat rule as a task's repeat takes it ({ every: day | week | month | year, interval?: 1-99, weekdays?: [0-6] for weekly rules, monthDay?: 1-31 for monthly and yearly rules }), anchored on the rounds' start days; lengthDays (1-366) is how many days a round lasts, its first and last day included; nextStart (YYYY-MM-DD) is when the next round starts, after this round started. On that day (checked when Ostler starts and every hour while it runs), or at once with POST /milestones/:milestoneId/next-round, Ostler makes the next round in one step: a milestone named after the series and the round (Accounts · May 2027: the month, Q2 2027 for every 3 months, the year, or the date for daily and weekly rounds) with the same outcome, success criteria and goal, its targetDate the round's last day, and a fresh copy of every task of the round that is not in the recycle bin and does not repeat by itself: in Backlog, checklists clear, dates moved on (by whole months for monthly and yearly rounds, the 31st landing on a shorter month's last day; by days otherwise), subtasks under their copied parents and waits-on links between the copies, each with roundSourceId naming the task it came from. Comments, time entries and the earlier tasks stay with the earlier round. The schedule then moves to the new round. If Ostler was closed through several start dates, only the latest round is made. Refused on a milestone that already has a later round. Setting it again changes the schedule and turns it on.",
     request:
       'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, lengthDays: number, nextStart: "YYYY-MM-DD" }',
     response:
@@ -999,7 +999,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/rules',
     description:
-      'List the project’s rules, oldest first, the order they run in: "when this happens, if these hold, then do that". Each has a name, enabled (its on and off switch), one trigger, conditions (every one must hold) and actions, with lastRunAt and runCount. Triggers: { kind: "taskCreated" }, { kind: "statusChanged", to: status, from?: status }, { kind: "assigneeChanged" }, { kind: "subtasksDone" } (acts on the parent once its last subtask is done), { kind: "checklistComplete" }, { kind: "dueDateReached" } (checked hourly while Nexus runs, once per task per due date, for due dates on or after the day the rule was made). Conditions, each with op "is" or "isNot": { kind: "label", label }, { kind: "priority", priority }, { kind: "assignee", personId | null }, { kind: "milestone", milestoneId | null }, { kind: "status", status }, { kind: "field", fieldId, value } (a custom field: an option id, text, a number or true/false). Actions: setStatus, setPriority, setAssignee (personId or null), setMilestone (milestoneId or null), addLabel, removeLabel (label), addChecklistItems (items: up to 10), addComment (text), notifyMe (message, may be empty: an Inbox item and a desktop notification on this PC) and archive (only a Done task). There are no others: a rule never queues work for agents, starts or stops runs, deletes, touches the Library, calls Nexus AI or sends anything off the PC. A task with agent work keeps the status its run gives it. Rules run on every change from the app and from this API (POST and PATCH /work-items, /move, /checklist), in the same transaction; a change a rule makes sets off no rules; imports, project files and templates set off none. A rule that fails refuses the whole change with a message naming it.',
+      'List the project’s rules, oldest first, the order they run in: "when this happens, if these hold, then do that". Each has a name, enabled (its on and off switch), one trigger, conditions (every one must hold) and actions, with lastRunAt and runCount. Triggers: { kind: "taskCreated" }, { kind: "statusChanged", to: status, from?: status }, { kind: "assigneeChanged" }, { kind: "subtasksDone" } (acts on the parent once its last subtask is done), { kind: "checklistComplete" }, { kind: "dueDateReached" } (checked hourly while Ostler runs, once per task per due date, for due dates on or after the day the rule was made). Conditions, each with op "is" or "isNot": { kind: "label", label }, { kind: "priority", priority }, { kind: "assignee", personId | null }, { kind: "milestone", milestoneId | null }, { kind: "status", status }, { kind: "field", fieldId, value } (a custom field: an option id, text, a number or true/false). Actions: setStatus, setPriority, setAssignee (personId or null), setMilestone (milestoneId or null), addLabel, removeLabel (label), addChecklistItems (items: up to 10), addComment (text), notifyMe (message, may be empty: an Inbox item and a desktop notification on this PC) and archive (only a Done task). There are no others: a rule never queues work for agents, starts or stops runs, deletes, touches the Library, calls Ostler AI or sends anything off the PC. A task with agent work keeps the status its run gives it. Rules run on every change from the app and from this API (POST and PATCH /work-items, /move, /checklist), in the same transaction; a change a rule makes sets off no rules; imports, project files and templates set off none. A rule that fails refuses the whole change with a message naming it.',
     response: '{ ok: true, value: PlanningRule[] }'
   },
   {
@@ -1240,7 +1240,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/updates',
     description:
-      "List this project's status updates, newest first: the person's own word on how the project is going (health on-track, at-risk or off-track) with a Markdown note. The first is the latest, which the Overview and Home show. authorKind is human (authorPersonId names the person) or automation; authorName is already named. Health is never computed by Nexus.",
+      "List this project's status updates, newest first: the person's own word on how the project is going (health on-track, at-risk or off-track) with a Markdown note. The first is the latest, which the Overview and Home show. authorKind is human (authorPersonId names the person) or automation; authorName is already named. Health is never computed by Ostler.",
     response:
       '{ ok: true, value: StatusUpdate[] } (StatusUpdate: { id, projectId, health, note, authorKind, authorPersonId, authorName, postedAt, editedAt })'
   },
@@ -1292,7 +1292,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/budget',
     description:
-      "Read this project's budget: amount in whole minor units of its currency (pence, cents; a JPY amount has no decimals and a KWD one three), or null when no budget is set, and currency, an ISO 4217 code (the person's region's currency until one is chosen). summary carries what the Overview's Budget card shows: paid, planned, total (paid plus planned), left (budget minus total, null without a budget; negative is over budget), over, byCategory [{ category, paid, planned, total }] ('' is no category) and byMilestone { milestoneId: { paid, planned, total } }. Every amount is in the project's currency: Nexus never converts.",
+      "Read this project's budget: amount in whole minor units of its currency (pence, cents; a JPY amount has no decimals and a KWD one three), or null when no budget is set, and currency, an ISO 4217 code (the person's region's currency until one is chosen). summary carries what the Overview's Budget card shows: paid, planned, total (paid plus planned), left (budget minus total, null without a budget; negative is over budget), over, byCategory [{ category, paid, planned, total }] ('' is no category) and byMilestone { milestoneId: { paid, planned, total } }. Every amount is in the project's currency: Ostler never converts.",
     response:
       '{ ok: true, value: { projectId, amount: number | null, currency, summary: MoneySummary } }'
   },
@@ -1788,7 +1788,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/fields',
     description:
-      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }], and aiInstruction: an AI field's instruction for Nexus AI, or null for an ordinary field (only text and choice fields have one). A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key. Who filled each value is in the task's fieldFills, by field id: { filledBy: \"person\" | \"nexus-ai\", sourceHash } (sourceHash is a hash of the task's title, description and checklist that Nexus AI filled the value from, null for the person's). A value written through this API is the person's. Filling with Nexus AI is in the app only, never in this API.",
+      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }], and aiInstruction: an AI field's instruction for Ostler AI, or null for an ordinary field (only text and choice fields have one). A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key. Who filled each value is in the task's fieldFills, by field id: { filledBy: \"person\" | \"ostler-ai\", sourceHash } (sourceHash is a hash of the task's title, description and checklist that Ostler AI filled the value from, null for the person's). A value written through this API is the person's. Filling with Ostler AI is in the app only, never in this API.",
     response: '{ ok: true, value: PlanningFieldDefinition[] }'
   },
   {
@@ -1865,14 +1865,14 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/commits',
     description:
-      'The commits whose messages name this task\'s ID, newest first, from the project\'s Git history as Nexus has read it: { hash, abbreviatedHash, subject, author, date (ISO), fixes }. An ID is the project\'s prefix, a dash or a space, and the number, in any case, as a whole word ("SHOP-12", "shop 12", a branch name such as shop-12-fix-the-login). fixes is true when the ID followed fix, fixes, fixed, close, closes, closed, resolve, resolves or resolved (an optional colon). Links are made as commits arrive and are kept when the prefix changes; nothing here changes the task.',
+      'The commits whose messages name this task\'s ID, newest first, from the project\'s Git history as Ostler has read it: { hash, abbreviatedHash, subject, author, date (ISO), fixes }. An ID is the project\'s prefix, a dash or a space, and the number, in any case, as a whole word ("SHOP-12", "shop 12", a branch name such as shop-12-fix-the-login). fixes is true when the ID followed fix, fixes, fixed, close, closes, closed, resolve, resolves or resolved (an optional colon). Links are made as commits arrive and are kept when the prefix changes; nothing here changes the task.',
     response: '{ ok: true, value: TaskCommit[] }'
   },
   {
     method: 'POST',
     path: '/work-items/:workItemId/github-links',
     description:
-      "Link a task to a GitHub issue or pull request, then fetch its title and state from api.github.com (read only: nothing is written to GitHub). reference is a github.com issue or pull request URL, owner/repo#123, or #123 when the project has a GitHub repository (Project settings). github.com only; other hosts are refused. A task links an issue once, and at most 20. The link stays when the fetch fails; problem says why (not found, GitHub's rate limit, a token without access). Nexus's saved GitHub token is used when there is one, and is never returned.",
+      "Link a task to a GitHub issue or pull request, then fetch its title and state from api.github.com (read only: nothing is written to GitHub). reference is a github.com issue or pull request URL, owner/repo#123, or #123 when the project has a GitHub repository (Project settings). github.com only; other hosts are refused. A task links an issue once, and at most 20. The link stays when the fetch fails; problem says why (not found, GitHub's rate limit, a token without access). Ostler's saved GitHub token is used when there is one, and is never returned.",
     request: 'JSON body: { reference: string }',
     response: '{ ok: true, value: { link: GithubLink, problem: string | null } }',
     exampleBody: { reference: 'https://github.com/octo-org/octo-repo/issues/12' }
@@ -1945,7 +1945,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/timer',
     description:
-      'The one timer that runs across Nexus. running is its entry (durationSeconds null; elapsed time is now minus startedAt), which may belong to another project, or null. interrupted is set when Nexus started and found a timer running from before it closed and the person has not yet chosen to keep it or stop it at closedAt.',
+      'The one timer that runs across Ostler. running is its entry (durationSeconds null; elapsed time is now minus startedAt), which may belong to another project, or null. interrupted is set when Ostler started and found a timer running from before it closed and the person has not yet chosen to keep it or stop it at closedAt.',
     response:
       '{ ok: true, value: { running: TimeEntry | null, interrupted: { entryId, closedAt } | null } }'
   },
@@ -1969,7 +1969,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/focus',
     description:
-      "The focus: a countdown on the one timer, held in memory (closing Nexus ends it), which may be on another project's task, or null. phase is focus while it counts down (desktop notifications are held; Inbox items still arrive), ended once it reached endsAt and the person has not chosen (the timer keeps running), or break while the break counts down to breakEndsAt (the timer stopped at endsAt). Time left is endsAt minus now. Stopping the timer anywhere ends the focus.",
+      "The focus: a countdown on the one timer, held in memory (closing Ostler ends it), which may be on another project's task, or null. phase is focus while it counts down (desktop notifications are held; Inbox items still arrive), ended once it reached endsAt and the person has not chosen (the timer keeps running), or break while the break counts down to breakEndsAt (the timer stopped at endsAt). Time left is endsAt minus now. Stopping the timer anywhere ends the focus.",
     response:
       "{ ok: true, value: { id, projectId, workItemId, workItemTitle, entryId, minutes, startedAt, endsAt, phase: 'focus' | 'ended' | 'break', breakEndsAt } | null }"
   },
@@ -1994,7 +1994,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/recurrence',
     description:
-      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next. goToAgents (off by default) makes each occurrence go to agents when it comes round: on its start date (or its due date, without one), once, Nexus moves it from backlog to ready and queues it for agents on the normal queue path (the queued task has scheduled: true), and it lands in review as usual; nothing is applied without the person. It moves with the rule, as does the task’s planFirst choice. It is checked when Nexus starts and every hour, so a day missed while Nexus was closed is caught up once, never once per day. When agents are off, the project has no linked folder, or the task is already queued or running, it is not queued and stays an ordinary task; the Inbox says why. It is never queued later by itself: queue it with POST /tasks, or the person uses Queue it now on its Inbox note, which takes the schedule’s path and sets scheduledQueue to queued (still refused, to the reason as it stands). The task’s scheduledQueue { outcome: "queued" | "agentsOff" | "noFolder" | "alreadyQueued" | "refused", at, note? } says what its schedule did. Whether queued work starts by itself is the project’s auto-dispatch (GET /auto-dispatch), and usage limits apply as to any run.',
+      'A task’s repeat rule, or null. The rule lives on the latest occurrence: when a repeating task is moved to done (by any route), its next occurrence is created once, due on the first rule date after the old due date that is today or later, and the rule moves to it. The next occurrence copies the title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone (unless complete), not dependencies, agent links, subtasks, comments or attachments. The PATCH that made it done returns repeatedAs (the new task’s id) or repeatError. A repeat that takes turns has rotation (person ids, in order) and nextIndex (whose turn is next): each new occurrence, whether the last was done or closed as won’t do, goes to the next person in rotation who is not archived instead of copying the assignee, and nextIndex moves on; if everyone in it is archived, the assignee is copied and the activity says why. Changing a task’s assignee by hand does not change whose turn is next. goToAgents (off by default) makes each occurrence go to agents when it comes round: on its start date (or its due date, without one), once, Ostler moves it from backlog to ready and queues it for agents on the normal queue path (the queued task has scheduled: true), and it lands in review as usual; nothing is applied without the person. It moves with the rule, as does the task’s planFirst choice. It is checked when Ostler starts and every hour, so a day missed while Ostler was closed is caught up once, never once per day. When agents are off, the project has no linked folder, or the task is already queued or running, it is not queued and stays an ordinary task; the Inbox says why. It is never queued later by itself: queue it with POST /tasks, or the person uses Queue it now on its Inbox note, which takes the schedule’s path and sets scheduledQueue to queued (still refused, to the reason as it stands). The task’s scheduledQueue { outcome: "queued" | "agentsOff" | "noFolder" | "alreadyQueued" | "refused", at, note? } says what its schedule did. Whether queued work starts by itself is the project’s auto-dispatch (GET /auto-dispatch), and usage limits apply as to any run.',
     response:
       '{ ok: true, value: { workItemId, projectId, rule: { every, interval, weekdays?, monthDay? }, endsOn, remaining, rotation: string[] | null, nextIndex, goToAgents: boolean } | null }'
   },
@@ -2018,7 +2018,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/reminders',
     description:
-      'A task’s reminders still to come, soonest first, then any delivered reminder that keeps reminding and has not stopped. kind is due (planned from the due date by the reminder setting in Settings › Notifications, and kept in step with it) or custom. Reminders fire as Windows notifications and Inbox items, and only while Nexus is running.',
+      'A task’s reminders still to come, soonest first, then any delivered reminder that keeps reminding and has not stopped. kind is due (planned from the due date by the reminder setting in Settings › Notifications, and kept in step with it) or custom. Reminders fire as Windows notifications and Inbox items, and only while Ostler is running.',
     response:
       '{ ok: true, value: Array<{ id, workItemId, remindAt (ms), kind, deliveredAt, keepReminding, intervalMinutes, lastNudgedAt, stoppedAt }> }'
   },
@@ -2087,7 +2087,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/activity',
     description:
-      'A task’s history, newest first: comments, field changes, status moves and its agent runs (queued, started, questions, report, accepted, discarded, sent back). Each entry has actor { kind: human | agent | nexus-ai | automation | system | unknown, name } and a plain-language summary. Page with ?limit= (1–100, default 25) and ?before=<nextBefore>; ?filter=comments or ?filter=changes narrows it.',
+      'A task’s history, newest first: comments, field changes, status moves and its agent runs (queued, started, questions, report, accepted, discarded, sent back). Each entry has actor { kind: human | agent | ostler-ai | automation | system | unknown, name } and a plain-language summary. Page with ?limit= (1–100, default 25) and ?before=<nextBefore>; ?filter=comments or ?filter=changes narrows it.',
     response:
       '{ ok: true, value: { entries: Array<{ id, kind, workItemId, workItemTitle, at, actor, summary, comment?, field? }>, nextBefore: string | null } }'
   },
@@ -2095,7 +2095,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/briefing',
     description:
-      'Since you were last here: what happened in this project from ?since=<ms> (required, a Unix time in milliseconds) until now, from Nexus’s own records, as Home’s card shows it. Tasks finished and added, each counted by who did it (actor: person | agent | rule | import | automation | nexus-ai | system, with name for a person or rule) with up to five titles; comments and the tasks they were on; due dates that passed in the span and are still open; reminders that went off; and, while AI agents are on, agent runs that ended, runs waiting for review and the number of agent questions waiting. value is null when nothing happened. Read only.',
+      'Since you were last here: what happened in this project from ?since=<ms> (required, a Unix time in milliseconds) until now, from Ostler’s own records, as Home’s card shows it. Tasks finished and added, each counted by who did it (actor: person | agent | rule | import | automation | ostler-ai | system, with name for a person or rule) with up to five titles; comments and the tasks they were on; due dates that passed in the span and are still open; reminders that went off; and, while AI agents are on, agent runs that ended, runs waiting for review and the number of agent questions waiting. value is null when nothing happened. Read only.',
     response:
       '{ ok: true, value: { since, until, project: { projectId, projectName, projectColor, finished: Array<{ actor, name, count, tasks: Array<{ id, title }> }>, added: same, comments: { count, tasks }, overdue: { count, tasks }, reminders: { count, tasks }, runsFinished: { count, tasks }, runsInReview: { count, tasks }, questions: number } | null } }'
   },
@@ -2110,7 +2110,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/year-in-review',
     description:
-      'This project’s part of Your year for ?year= (required, such as 2026), from the same rule as /progress: tasks and milestones finished each month (months is January to December; approximate is true when a milestone that month was complete before Nexus kept completion times, so its time is its last update), the busiest week (?weekStart= as for /progress), whether the project was finished that year (no open tasks left, its last task finished that year), and time tracked by Me or by no one by month (seconds; time is null when none was tracked). years lists the years with finished work. Read only.',
+      'This project’s part of Your year for ?year= (required, such as 2026), from the same rule as /progress: tasks and milestones finished each month (months is January to December; approximate is true when a milestone that month was complete before Ostler kept completion times, so its time is its last update), the busiest week (?weekStart= as for /progress), whether the project was finished that year (no open tasks left, its last task finished that year), and time tracked by Me or by no one by month (seconds; time is null when none was tracked). years lists the years with finished work. Read only.',
     response:
       '{ ok: true, value: { year, years, totalTasks, totalMilestones, months: Array<{ month, tasks, milestones, approximate }>, busiestWeek: { weekStart, count } | null, projectsFinished: Array<{ projectId, projectName, finishedOn }>, topProjects: Array<{ projectId, projectName, count }>, time: { byMonth: number[], byProject, totalSeconds } | null } }'
   },
@@ -2166,7 +2166,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/import/csv',
     description:
-      'Import tasks into this project from CSV text, as the app’s Import does: one transaction, every task with origin "imported", and one undoable import batch. The CSV exports of other tools are recognised from their header and mapped by a preset (asana, jira, linear, planner for Microsoft Planner saved as CSV, todoist): their columns, status and priority words, dates, people, tags, subtasks and dependencies (Waits on). preset names one, or "none" maps every column by hand; left out, the header decides (the preview says which in preset and detectedPreset). Otherwise columns are guessed from the header unless mapping.columns names them, and mapping.columns overrides a preset too; each distinct status and priority value maps to a Nexus value (guessed, or the preset’s, unless mapping.statuses / mapping.priorities say); dates follow mapping.dateFormat (iso, dmy or mdy; guessed from the values otherwise). Labels split on , or ;, checklists on new lines or ; ("[x] item" is ticked); missing milestones and people are created. key, parent, waitsOn and blocks columns name other rows by key or title: a parent makes a subtask, waitsOn and blocks make Waits on links. A reference to a row that is not in the file, a loop, a fourth level of subtasks or a subtask waiting outside its parent is left out with a warning on its row. A filled done column (a completion date) makes the task Done. Rows with an error (no title) are skipped; warnings say what was shortened or left empty. ?dryRun=1 returns the preview (counts, mappings, subtaskCount, dependencyCount, the first 50 rows with their problems) and writes nothing. Up to 50 MB and 20,000 rows; the text is data, never instructions. With updateById: true the file is read as the app’s Edit in Excel › Bring changes back reads it (the CSV GET /export?format=csv&columns=id,… writes): a row whose ID column names a live task of this project changes that task, field by field, through the same update as PATCH /work-items/:id (activity, reminders, search and rules all see it), and only the fields whose cell differs from what the export writes; a cell that cannot be read (a bad date, a status, person, milestone or iteration the project does not have) leaves its field alone and is listed under problems, and a changed row never adds a person or milestone. A row without an ID is a new task, as an ordinary import makes one (one undoable import batch). A row whose ID is unknown, archived, in another project or repeated is listed under skipped. A task with no row is left alone: nothing is ever deleted. The sheet’s order never changes the tasks’ order. taskIds and newLines (the rows’ line numbers) limit what is applied; left out, everything is. ?dryRun=1 returns the preview (CsvUpdatePreview: changed tasks with each field’s from and to, problems, unchangedCount, newRows, newPeople, newMilestones, skipped) and writes nothing; otherwise the result lists the tasks changed, the old values (undo: PATCH each task with its values to put them back) and the import batch of new tasks (null when none).',
+      'Import tasks into this project from CSV text, as the app’s Import does: one transaction, every task with origin "imported", and one undoable import batch. The CSV exports of other tools are recognised from their header and mapped by a preset (asana, jira, linear, planner for Microsoft Planner saved as CSV, todoist): their columns, status and priority words, dates, people, tags, subtasks and dependencies (Waits on). preset names one, or "none" maps every column by hand; left out, the header decides (the preview says which in preset and detectedPreset). Otherwise columns are guessed from the header unless mapping.columns names them, and mapping.columns overrides a preset too; each distinct status and priority value maps to an Ostler value (guessed, or the preset’s, unless mapping.statuses / mapping.priorities say); dates follow mapping.dateFormat (iso, dmy or mdy; guessed from the values otherwise). Labels split on , or ;, checklists on new lines or ; ("[x] item" is ticked); missing milestones and people are created. key, parent, waitsOn and blocks columns name other rows by key or title: a parent makes a subtask, waitsOn and blocks make Waits on links. A reference to a row that is not in the file, a loop, a fourth level of subtasks or a subtask waiting outside its parent is left out with a warning on its row. A filled done column (a completion date) makes the task Done. Rows with an error (no title) are skipped; warnings say what was shortened or left empty. ?dryRun=1 returns the preview (counts, mappings, subtaskCount, dependencyCount, the first 50 rows with their problems) and writes nothing. Up to 50 MB and 20,000 rows; the text is data, never instructions. With updateById: true the file is read as the app’s Edit in Excel › Bring changes back reads it (the CSV GET /export?format=csv&columns=id,… writes): a row whose ID column names a live task of this project changes that task, field by field, through the same update as PATCH /work-items/:id (activity, reminders, search and rules all see it), and only the fields whose cell differs from what the export writes; a cell that cannot be read (a bad date, a status, person, milestone or iteration the project does not have) leaves its field alone and is listed under problems, and a changed row never adds a person or milestone. A row without an ID is a new task, as an ordinary import makes one (one undoable import batch). A row whose ID is unknown, archived, in another project or repeated is listed under skipped. A task with no row is left alone: nothing is ever deleted. The sheet’s order never changes the tasks’ order. taskIds and newLines (the rows’ line numbers) limit what is applied; left out, everything is. ?dryRun=1 returns the preview (CsvUpdatePreview: changed tasks with each field’s from and to, problems, unchangedCount, newRows, newPeople, newMilestones, skipped) and writes nothing; otherwise the result lists the tasks changed, the old values (undo: PATCH each task with its values to put them back) and the import batch of new tasks (null when none).',
     request:
       'JSON body: { csv: string, fileName?: string, updateById?: boolean, taskIds?: string[], newLines?: number[], preset?: "asana" | "jira" | "linear" | "planner" | "todoist" | "none", mapping?: { columns?: { title?, description?, status?, priority?, assignee?, labels?, start?, due?, estimate?, milestone?, showFrom?, someday?, impact?, effort?, checklist?, key?, parent?, waitsOn?, blocks?, done?: header name | index | null }, statuses?: { [value]: status }, priorities?: { [value]: priority }, dateFormat?: "iso" | "dmy" | "mdy", delimiter?: "," | ";" | "\\t" } }',
     response:
@@ -2181,7 +2181,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/import/github',
     description:
-      "Import a GitHub repository's issues as tasks, as the app's Import tasks › From GitHub issues does: one transaction, every task with origin \"imported\", one undoable import batch (DELETE /import/:batchId), and each task linked to its issue. Issues are read from api.github.com (read only), oldest first, at most 1,000; pull requests are never imported. repository is owner/repo or a github.com URL, and defaults to the project's GitHub repository. state is open (the default) or all; labels keeps issues with every label named; milestone is a milestone's title or number. An issue a task in the project already links (outside the recycle bin) is skipped, so importing again adds only new issues. The title becomes the task's title, the body its description (Markdown), labels become labels, the milestone a milestone (created when missing), the first assignee is matched to a person by name, any case, or added; a closed issue becomes a Done task. ?dryRun=1 returns the preview (counts, issueCount, alreadyLinkedCount, truncated, the first 50 rows) and writes nothing. Nexus's saved GitHub token is used when there is one, and is never returned.",
+      "Import a GitHub repository's issues as tasks, as the app's Import tasks › From GitHub issues does: one transaction, every task with origin \"imported\", one undoable import batch (DELETE /import/:batchId), and each task linked to its issue. Issues are read from api.github.com (read only), oldest first, at most 1,000; pull requests are never imported. repository is owner/repo or a github.com URL, and defaults to the project's GitHub repository. state is open (the default) or all; labels keeps issues with every label named; milestone is a milestone's title or number. An issue a task in the project already links (outside the recycle bin) is skipped, so importing again adds only new issues. The title becomes the task's title, the body its description (Markdown), labels become labels, the milestone a milestone (created when missing), the first assignee is matched to a person by name, any case, or added; a closed issue becomes a Done task. ?dryRun=1 returns the preview (counts, issueCount, alreadyLinkedCount, truncated, the first 50 rows) and writes nothing. Ostler's saved GitHub token is used when there is one, and is never returned.",
     request:
       'JSON body: { repository?: string, state?: "open" | "all", labels?: string[], milestone?: string }',
     response:
@@ -2193,9 +2193,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/import/project',
     mcp: { excluded: 'Its body is the project file itself, which a tool call cannot carry.' },
     description:
-      'Import a project file (.nexus-project, as Export project… or GET /export?format=file writes it) as a new project, with its Library files, as the app’s Import does. The request body is the file itself (Content-Type application/zip), up to 2 GB. The file is treated as hostile: it is unpacked only under the data folder, refused with a plain message if it holds absolute paths, drive letters, .., links, more than 10,000 entries or more than 2 GB unpacked, and the unpacked copy is removed whether the import works or not. ?name= names the new project (otherwise the file’s project name, numbered when a project already has it: "Name (2)"); ?fileName= is shown in the import history. An export folder from an earlier version is imported in the app (Import an export folder from an earlier version…). A password-protected project file (Protect with a password) needs its password in the Nexus-File-Password request header, never in the address: it is decrypted under the data folder and its authentication tag checked before anything is unpacked; a wrong password or a damaged file is refused with "This password does not open the file, or the file is damaged" and nothing is imported. The header is ignored for an ordinary project file.',
+      'Import a project file (.ostler-project, as Export project… or GET /export?format=file writes it) as a new project, with its Library files, as the app’s Import does. The request body is the file itself (Content-Type application/zip), up to 2 GB. The file is treated as hostile: it is unpacked only under the data folder, refused with a plain message if it holds absolute paths, drive letters, .., links, more than 10,000 entries or more than 2 GB unpacked, and the unpacked copy is removed whether the import works or not. ?name= names the new project (otherwise the file’s project name, numbered when a project already has it: "Name (2)"); ?fileName= is shown in the import history. An export folder from an earlier version is imported in the app (Import an export folder from an earlier version…). A password-protected project file (Protect with a password) needs its password in the Ostler-File-Password request header, never in the address: it is decrypted under the data folder and its authentication tag checked before anything is unpacked; a wrong password or a damaged file is refused with "This password does not open the file, or the file is damaged" and nothing is imported. The header is ignored for an ordinary project file.',
     request:
-      'Body: the .nexus-project file (application/zip). Query: name?, fileName?. Header: Nexus-File-Password? (for a protected file)',
+      'Body: the .ostler-project file (application/zip). Query: name?, fileName?. Header: Ostler-File-Password? (for a protected file)',
     response:
       '{ ok: true, value: ImportResult { batch, projectId, projectName, skipped, warnings } }: projectId is the new project'
   },
@@ -2210,15 +2210,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/export',
     description:
-      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (key, id, title, description, status, priority, type, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, impact, effort, field:<field id>; key is the task’s ID such as SHOP-12 (the Task ID column, first in every column); id is the record’s own id, never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Type once the project has task types, Iteration once it has an iteration, Time logged (hours) once it has time entries, and a column per custom field). ?format=file returns the project file the app’s Export project… writes (<name>.nexus-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with a Nexus-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .nexus-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. A project too large to import again (such as one with more than 2,000 tasks, or a project.json over 1 MB) is refused for file and package with HTTP 400, as the app refuses it. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s nexus-dashboard:// link; finished tasks and milestones only with ?includeFinished=true; with ?blocks=true also each time block as a timed event in UTC (from its wall-clock time when exported, UID from the block’s id, the task’s link in the description). ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false, ?statusUpdate=true (the latest status update, its health, note, who and when, first). ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
+      'Export this project. ?format=csv (the default) returns every live task as CSV text (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv), with every column or the ones in ?columns=title,status,… (key, id, title, description, status, priority, type, assignee, start, due, estimate, milestone, iteration, labels, checklist, comments, updated, created, timeLogged, showFrom, someday, impact, effort, field:<field id>; key is the task’s ID such as SHOP-12 (the Task ID column, first in every column); id is the record’s own id, never in the default columns: put it first to edit the file and send it back with POST /import/csv and updateById: true; every column includes Type once the project has task types, Iteration once it has an iteration, Time logged (hours) once it has time entries, and a column per custom field). ?format=file returns the project file the app’s Export project… writes (<name>.ostler-project, a zip of project.json and library/ with the Library’s files; Content-Type application/zip), comments included unless ?comments=false; with an Ostler-File-Password request header (at least 8 characters, never in the address) the file is protected with that password: encrypted whole with AES-256-GCM under a key from scrypt, still named .ostler-project, and openable only with the password (there is no recovery). ?format=package returns just its project.json: the project package (kind export: tasks, milestones, goals, labels, people, decisions, finished time entries, Library text items and, unless ?comments=false, comments), without the Library’s files. A project too large to import again (such as one with more than 2,000 tasks, or a project.json over 1 MB) is refused for file and package with HTTP 400, as the app refuses it. ?format=ics returns the calendar file the app’s Export to calendar file… writes (iCalendar, Content-Type text/calendar): an all-day event per task with a due date (from its start date when it has one) and per dated milestone, each with a stable UID and the task’s ostler:// link; finished tasks and milestones only with ?includeFinished=true; with ?blocks=true also each time block as a timed event in UTC (from its wall-clock time when exported, UID from the block’s id, the task’s link in the description). ?format=html returns the web page the app’s Share as a web page… writes (Content-Type text/html; one file, no scripts, no network requests): key numbers, milestones with progress and the task list; ?groupBy=status|milestone (default status), ?descriptions=true, ?decisions=true, ?finished=false, ?people=false, ?statusUpdate=true (the latest status update, its health, note, who and when, first). ?format=pptx returns the Timeline as a PowerPoint file the app’s Export to PowerPoint slide… writes (Content-Type application/vnd.openxmlformats-officedocument.presentationml.presentation): 16:9 slides with a date axis (weeks with ?zoom=week, months with month, the default, or quarter), one row per dated task (a text box for its title and a rounded rectangle from its start to its due date, finished tasks paler), milestone diamonds with their names, bold group headings and a line for today, every item its own editable shape; ?from=YYYY-MM-DD&to=YYYY-MM-DD for the range (default: the months the dated tasks and milestones cover, at most 1098 days), ?groupBy=milestone|assignee|none (default milestone), finished tasks only with ?includeFinished=true; 18 rows a slide, more on further slides marked (2 of 3), and tasks without dates left out and counted in the first slide’s notes. Library files are never included.',
     response:
-      'format=csv: text/csv. format=file: application/zip (a .nexus-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html. format=pptx: application/vnd.openxmlformats-officedocument.presentationml.presentation'
+      'format=csv: text/csv. format=file: application/zip (a .ostler-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html. format=pptx: application/vnd.openxmlformats-officedocument.presentationml.presentation'
   },
   {
     method: 'GET',
     path: '/people',
     description:
-      'List the people work can be assigned to. People are shared by every project; isMe marks the person Nexus treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true. weeklyCapacityHours is the hours a week the person plans to work (null when not set) and workingDays their working days as ISO weekdays (1 Monday to 7 Sunday); the Workload view compares planned work with them.',
+      'List the people work can be assigned to. People are shared by every project; isMe marks the person Ostler treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true. weeklyCapacityHours is the hours a week the person plans to work (null when not set) and workingDays their working days as ISO weekdays (1 Monday to 7 Sunday); the Workload view compares planned work with them.',
     response:
       '{ ok: true, value: Array<{ id, name, initials, color, isMe, archivedAt, weeklyCapacityHours: number | null, workingDays: number[] }> }'
   },
@@ -2371,7 +2371,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/calendars',
     description:
-      'List outside calendars: .ics files, and subscribed calendar links (kind "link"), whose events show read-only beside tasks in the Calendar and on Home. Shared by every project, as people are. Each has a name, a label colour, whether it is hidden, when it was last loaded, and how many events were read, skipped (no date, cancelled) and shown once (a repeat rule Nexus does not follow). A link calendar also has linkShown (its host and last path part only, such as "outlook.office365.com/…/calendar.ics"), fetchedAt (when a fetch last worked), and failure and failedAt when the last try failed (failure is one of unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, pasteAgain). No route ever returns the link itself. The events themselves are only at GET /calendars/:calendarId/events; no other route returns them, and they are never in search, exports or the project file.',
+      'List outside calendars: .ics files, and subscribed calendar links (kind "link"), whose events show read-only beside tasks in the Calendar and on Home. Shared by every project, as people are. Each has a name, a label colour, whether it is hidden, when it was last loaded, and how many events were read, skipped (no date, cancelled) and shown once (a repeat rule Ostler does not follow). A link calendar also has linkShown (its host and last path part only, such as "outlook.office365.com/…/calendar.ics"), fetchedAt (when a fetch last worked), and failure and failedAt when the last try failed (failure is one of unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, pasteAgain). No route ever returns the link itself. The events themselves are only at GET /calendars/:calendarId/events; no other route returns them, and they are never in search, exports or the project file.',
     request: 'No body.',
     response:
       '{ ok: true, value: Array<{ id, name, color, kind: "file" | "link", path: string | null, hidden, loadedAt, readCount, skippedCount, shownOnceCount, createdAt, updatedAt, linkShown?, fetchedAt?, failure?, failedAt? }> }'
@@ -2380,7 +2380,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'POST',
     path: '/calendars',
     description:
-      "Add an outside calendar from iCalendar (.ics) text, as Settings › General › Calendars › Add a calendar file… does. Timed and all-day events, time zones (IANA names, or the file's own VTIMEZONE for Windows names), repeats (FREQ DAILY, WEEKLY, MONTHLY or YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS), EXDATEs and overrides are read; cancelled events are left out. Up to 25 MB and 50,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. color is a label colour (#rrggbb from the palette) and defaults to the next one free. A calendar added here has no file (path null), so its events are replaced with PATCH /calendars/:calendarId { text }. Or send link instead of text to subscribe to a private calendar address, as Settings › General › Calendars › Subscribe to a calendar link… does: https only (webcal:// is read as https://), no user name or password in it. Nexus fetches it once now (with no cookies, credentials or headers but a plain User-Agent; at most 30 seconds, 20 MB and three https redirects) and adds the calendar only if a calendar came back; then it fetches it a minute after it starts and every hour while it runs and the calendar is shown (a hidden link is not fetched; showing it fetches it at once), asking only for changes, and on POST /calendars/:calendarId/refresh. The link is stored encrypted and never returned, in this answer or any other; a failure answers 400 in plain words, never with the link. A link cannot be saved when Windows cannot encrypt it.",
+      "Add an outside calendar from iCalendar (.ics) text, as Settings › General › Calendars › Add a calendar file… does. Timed and all-day events, time zones (IANA names, or the file's own VTIMEZONE for Windows names), repeats (FREQ DAILY, WEEKLY, MONTHLY or YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS), EXDATEs and overrides are read; cancelled events are left out. Up to 25 MB and 50,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. color is a label colour (#rrggbb from the palette) and defaults to the next one free. A calendar added here has no file (path null), so its events are replaced with PATCH /calendars/:calendarId { text }. Or send link instead of text to subscribe to a private calendar address, as Settings › General › Calendars › Subscribe to a calendar link… does: https only (webcal:// is read as https://), no user name or password in it. Ostler fetches it once now (with no cookies, credentials or headers but a plain User-Agent; at most 30 seconds, 20 MB and three https redirects) and adds the calendar only if a calendar came back; then it fetches it a minute after it starts and every hour while it runs and the calendar is shown (a hidden link is not fetched; showing it fetches it at once), asking only for changes, and on POST /calendars/:calendarId/refresh. The link is stored encrypted and never returned, in this answer or any other; a failure answers 400 in plain words, never with the link. A link cannot be saved when Windows cannot encrypt it.",
     request:
       'JSON body: { name: string, text: string, color?: "#rrggbb" } or { name: string, link: "https://…" | "webcal://…", color? }',
     response: '{ ok: true, value: OutsideCalendar }',
@@ -2410,7 +2410,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'DELETE',
     path: '/calendars/:calendarId',
     description:
-      'Remove an outside calendar and its events. As in the app, it can be brought back until Nexus next starts; the API has no undo route.',
+      'Remove an outside calendar and its events. As in the app, it can be brought back until Ostler next starts; the API has no undo route.',
     request: 'No body.',
     response: '{ ok: true, value: OutsideCalendar }'
   },
@@ -2471,7 +2471,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/links',
     description:
-      'Backlinks: the texts of this project that link to one item. ?to=<kind>:<id> names it, kind one of task, milestone, decision or library. A link is ordinary Markdown in a task description, a comment, a decision (context, decision, alternatives or consequences) or a Library item (summary or body): [words](nexus-dashboard://<kind>/<projectId>/<id>), the item\u2019s deep link. Write one by writing that text through the usual routes (PATCH /work-items/:workItemId, POST /work-items/:workItemId/comments, PATCH /library/:itemId); the index is kept as each text is saved. Links to another project\u2019s items still open in the app but are not listed. Deleted comments and tasks in the recycle bin are left out. sourceKind says where the link is written; for a comment, title is its task\u2019s title and workItemId its task. An item that is not in this project is HTTP 400.',
+      'Backlinks: the texts of this project that link to one item. ?to=<kind>:<id> names it, kind one of task, milestone, decision or library. A link is ordinary Markdown in a task description, a comment, a decision (context, decision, alternatives or consequences) or a Library item (summary or body): [words](ostler://<kind>/<projectId>/<id>), the item\u2019s deep link. Write one by writing that text through the usual routes (PATCH /work-items/:workItemId, POST /work-items/:workItemId/comments, PATCH /library/:itemId); the index is kept as each text is saved. Links to another project\u2019s items still open in the app but are not listed. Deleted comments and tasks in the recycle bin are left out. sourceKind says where the link is written; for a comment, title is its task\u2019s title and workItemId its task. An item that is not in this project is HTTP 400.',
     request: '?to=task:<id> (or milestone:, decision:, library:). No body.',
     response:
       '{ ok: true, value: Array<{ sourceKind: "task" | "comment" | "decision" | "library", sourceId, projectId, title, workItemId: string | null }> }'
@@ -2541,7 +2541,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/library',
     description:
-      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Nexus AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
+      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Ostler AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     response: '{ ok: true, value: Array<LibraryItem & { humanOnly, linkedFrom? }> }'
   },
   {
@@ -2594,7 +2594,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'POST',
     path: '/library/:itemId/archive',
-    description: 'Archive an item. Archived items are hidden from Nexus AI.',
+    description: 'Archive an item. Archived items are hidden from Ostler AI.',
     request: 'No body.',
     response: '{ ok: true, value: LibraryItem & { humanOnly } }'
   },
@@ -2631,13 +2631,13 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items/:workItemId/attachments',
     description:
-      "The library items attached for a work item's agent, with who attached each (human, nexus-ai or automation), the revision at attach time, the current revision, and changedSince.",
+      "The library items attached for a work item's agent, with who attached each (human, ostler-ai or automation), the revision at attach time, the current revision, and changedSince.",
     response: '{ ok: true, value: Array<WorkItemAttachment> }'
   },
   {
     method: 'POST',
     path: '/work-items/:workItemId/attachments',
-    description: `Attach a library item for the work item's agent, recorded as attachedBy "automation" (re-attaching refreshes the revision). Only live items Nexus AI may read can be attached: human-only and archived items are refused, and a work item carries at most ${LIBRARY_MAX_TASK_ATTACHMENTS}. The task text lists attachments, and every coding session can read the files, read-only: embedded sessions as copies, external harness sessions through GET /tasks/:taskId/attachments on the harness API.`,
+    description: `Attach a library item for the work item's agent, recorded as attachedBy "automation" (re-attaching refreshes the revision). Only live items Ostler AI may read can be attached: human-only and archived items are refused, and a work item carries at most ${LIBRARY_MAX_TASK_ATTACHMENTS}. The task text lists attachments, and every coding session can read the files, read-only: embedded sessions as copies, external harness sessions through GET /tasks/:taskId/attachments on the harness API.`,
     request: 'JSON body: { itemId }.',
     response: '{ ok: true, value: Array<WorkItemAttachment> }',
     exampleBody: { itemId: '<library-item-id>' }
@@ -2660,7 +2660,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/conventions',
     description:
-      'Read the project\'s conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as NEXUS_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none. lessons lists the project\'s lessons from earlier reviews, oldest first: agents read the ones that are on (enabled) after the conventions, under "Lessons from earlier reviews", each with the date it was added (addedAt, ms). source is the send-back it came from, or null.',
+      'Read the project\'s conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as OSTLER_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none. lessons lists the project\'s lessons from earlier reviews, oldest first: agents read the ones that are on (enabled) after the conventions, under "Lessons from earlier reviews", each with the date it was added (addedAt, ms). source is the send-back it came from, or null.',
     response:
       '{ ok: true, value: { agentConventions: string, lessons: [{ id, text, enabled, addedAt, source: { sessionId, taskTitle } | null }] } }'
   },
@@ -2723,15 +2723,15 @@ export const HELP_ROUTES: AutomationRoute[] = [
   {
     method: 'GET',
     path: '/ai-settings',
-    mcp: { excluded: 'Nexus AI settings are not planning.' },
+    mcp: { excluded: 'Ostler AI settings are not planning.' },
     description:
-      "Read how Nexus AI's planning prompts write tasks for this project: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository).",
+      "Read how Ostler AI's planning prompts write tasks for this project: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository).",
     response: '{ ok: true, value: { projectId, profileSetting, profile } }'
   },
   {
     method: 'PATCH',
     path: '/ai-settings',
-    mcp: { excluded: 'Nexus AI settings are not planning.' },
+    mcp: { excluded: 'Ostler AI settings are not planning.' },
     description: 'Change the setting, as the project settings dialog does.',
     request: 'JSON body { profileSetting: "auto" | "software" | "general" }.',
     response: '{ ok: true, value: { projectId, profileSetting, profile } }',
@@ -2833,7 +2833,7 @@ export class AutomationHttpServer {
    * The settings a model chosen for a run is checked against (D42), exactly as
    * the app checks it; main sets it. Unset, choosing a model is refused.
    */
-  getConfig: (() => NexusConfig) | null = null
+  getConfig: (() => OstlerConfig) | null = null
   /**
    * Areas and project icons (N5.1): the areas, and saving the area and icon
    * of a project through the config store, as Project settings does. Main sets it.
@@ -2869,7 +2869,7 @@ export class AutomationHttpServer {
   /**
    * GitHub links on tasks (R4.4, D40), the app's own service; main sets it.
    * Requests go to GitHub only when a caller asks for them here, with the
-   * token saved in Nexus, which is never returned.
+   * token saved in Ostler, which is never returned.
    */
   github: GithubLinkService | null = null
   /**
@@ -2997,7 +2997,7 @@ export class AutomationHttpServer {
         respondJson(res, 500, { ok: false, error: 'Internal server error' })
       })
     )
-    // An in-use port must disable the automation API, not crash Nexus.
+    // An in-use port must disable the automation API, not crash Ostler.
     this.server.on('error', (error) => {
       console.error(
         `[AutomationHttpServer] Could not listen on 127.0.0.1:${port}: ${error.message}. ` +
@@ -3143,7 +3143,7 @@ export class AutomationHttpServer {
       return respondJson(res, 409, {
         ok: false,
         error:
-          'AI agents are off in Nexus, so routes about agent work are unavailable. Only the human can turn agents on, in Settings › Agents.'
+          'AI agents are off in Ostler, so routes about agent work are unavailable. Only the human can turn agents on, in Settings › Agents.'
       })
     }
     try {
@@ -5588,7 +5588,7 @@ export class AutomationHttpServer {
           res.writeHead(200, {
             'Content-Type': 'application/zip',
             'Content-Length': statSync(filePath).size,
-            'Content-Disposition': `attachment; filename="project.nexus-project"; filename*=UTF-8''${encodeURIComponent(`${project.name}.nexus-project`)}`
+            'Content-Disposition': `attachment; filename="project.ostler-project"; filename*=UTF-8''${encodeURIComponent(`${project.name}.ostler-project`)}`
           })
           await pipeline(createReadStream(filePath), res)
         } finally {
@@ -5674,7 +5674,7 @@ export class AutomationHttpServer {
     const imports = this.imports.service
     if (req.method === 'POST' && id === 'project' && parts.length === 4) {
       if (!this.templates) throw new Error('Import unavailable')
-      const fileName = query.get('fileName')?.trim() || 'project.nexus-project'
+      const fileName = query.get('fileName')?.trim() || 'project.ostler-project'
       const file = await imports.readProjectFileStream(
         req,
         fileName,
@@ -5992,7 +5992,7 @@ export class AutomationHttpServer {
   }
 
   /** A work item's agent-visible attachments for its task text; queueing reports any bad id itself. */
-  private requireConfig(): NexusConfig {
+  private requireConfig(): OstlerConfig {
     if (!this.getConfig) throw new Error('Agent settings unavailable')
     return this.getConfig()
   }
@@ -6721,7 +6721,7 @@ function countStatuses<T extends { status: string }, S extends string>(
 
 function buildHelp(projectId: string) {
   return {
-    instructions: `Nexus automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>. A project can live only in Nexus, with no folder linked (hasFolder: false in GET /projects). Then the routes that need its folder (queuing tasks for agents, starting embedded sessions, applying a task's work) answer HTTP 409 with a message saying the project needs a linked folder; planning and Library routes keep working. Only the human can link a folder, in Nexus.`,
+    instructions: `Ostler automation API for project ${projectId}. Responses use { ok: true, value } or { ok: false, error }. Typical flow: call GET /help, then call documented routes with Authorization: Bearer <automation token>. A project can live only in Ostler, with no folder linked (hasFolder: false in GET /projects). Then the routes that need its folder (queuing tasks for agents, starting embedded sessions, applying a task's work) answer HTTP 409 with a message saying the project needs a linked folder; planning and Library routes keep working. Only the human can link a folder, in Ostler.`,
     routes: HELP_ROUTES
   }
 }
@@ -6741,7 +6741,7 @@ function csvPresetFrom(preset: unknown): Pick<CsvImportOptions, 'preset'> {
 
 /**
  * `POST /import/csv`'s mapping as the importer's options: columns by header
- * name (or index), each status and priority value to a Nexus one, the date
+ * name (or index), each status and priority value to an Ostler one, the date
  * format and the delimiter. Anything left out is guessed, as in the app.
  */
 function csvOptionsFrom(mapping: unknown, csv: string): CsvImportOptions {

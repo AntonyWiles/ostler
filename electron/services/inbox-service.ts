@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { InboxEntry, InboxItem, InboxList } from '@shared/nexus-api'
+import type { InboxEntry, InboxItem, InboxList } from '@shared/ostler-api'
 
 interface InboxStateRow {
   item_key: string
@@ -71,7 +71,7 @@ export class InboxService {
 
   /**
    * The items that appeared since the last call (none on the first: those
-   * were there before Nexus looked). The caller turns them into desktop
+   * were there before Ostler looked). The caller turns them into desktop
    * notifications.
    */
   refresh(): InboxItem[] {

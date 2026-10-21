@@ -7,17 +7,17 @@ import type {
   RendererConfigUpdate,
   RendererProject,
   Result
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { SettingsView } from '@renderer/views/SettingsView'
 import { FeaturesProvider } from '@renderer/navigation/features'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { getModelOptions } from '@shared/model-options'
-import { installNexusApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/nexus-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 
-const nexus = vi.hoisted(() => ({ projects: [] as RendererProject[] }))
-vi.mock('@renderer/context/NexusContext', () => ({
-  useNexus: () => ({
-    projects: nexus.projects,
+const ostler = vi.hoisted(() => ({ projects: [] as RendererProject[] }))
+vi.mock('@renderer/context/OstlerContext', () => ({
+  useOstler: () => ({
+    projects: ostler.projects,
     refreshProjects: async () => {},
     watcherStatus: null
   })
@@ -50,12 +50,12 @@ function merge(base: RendererConfig, update: RendererConfigUpdate): RendererConf
   return next as unknown as RendererConfig
 }
 
-function install(overrides: Parameters<typeof installNexusApi>[0] = {}) {
+function install(overrides: Parameters<typeof installOstlerApi>[0] = {}) {
   updateConfig = vi.fn(async (update: RendererConfigUpdate): Promise<Result<RendererConfig>> => {
     config = merge(config, update)
     return { ok: true, value: config }
   })
-  installNexusApi({
+  installOstlerApi({
     getConfig: async () => ({ ok: true, value: config }),
     updateConfig,
     getDatabaseStats: async () => ({
@@ -99,7 +99,7 @@ const heading = (name: string) => screen.findByRole('heading', { level: 2, name 
 describe('SettingsView', () => {
   beforeEach(() => {
     config = structuredClone(RENDERER_DEFAULT_CONFIG)
-    nexus.projects = []
+    ostler.projects = []
     install()
   })
 
@@ -159,21 +159,21 @@ describe('SettingsView', () => {
   it('AI shows one Set up AI action until a provider is set up', async () => {
     renderSettings('ai')
     await heading('AI')
-    expect(screen.getByText("Nexus AI isn't set up")).toBeInTheDocument()
+    expect(screen.getByText("Ostler AI isn't set up")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Set up AI' }))
-    expect(await screen.findByRole('dialog', { name: 'Set up Nexus AI' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Set up Ostler AI' })).toBeInTheDocument()
   })
 
   it('AI shows the provider, model and Change… once it is set up', async () => {
     config = merge(config, { ai: {} })
     config.ai = { ...config.ai, hasApiKey: true, apiKeyHint: '1234', model: 'gpt-4o' }
     renderSettings('ai')
-    expect(await screen.findByText('Nexus AI is set up')).toBeInTheDocument()
+    expect(await screen.findByText('Ostler AI is set up')).toBeInTheDocument()
     expect(screen.getByText('OpenAI')).toBeInTheDocument()
     expect(screen.getByText('gpt-4o')).toBeInTheDocument()
     expect(screen.getByText('Saved, ending 1234')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Change…' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'What Nexus AI sends' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'What Ostler AI sends' })).toBeNull()
   })
 
   it('Agents shows only the switch and its explanation while agents are off', async () => {
@@ -212,7 +212,7 @@ describe('SettingsView', () => {
 
   it('Agents lists a project without a folder and says agents need one', async () => {
     config = merge(config, { harness: { enabled: true }, automationApi: { enabled: true } })
-    nexus.projects = [garden]
+    ostler.projects = [garden]
     const getHarnessState = vi.fn()
     install({ getHarnessState })
     renderSettings('agents')
@@ -250,7 +250,7 @@ describe('SettingsView', () => {
   })
 
   it('Connections turns the automation API on with agents off, and shows its port', async () => {
-    nexus.projects = [garden]
+    ostler.projects = [garden]
     renderSettings('connections')
     await heading('Connections')
     expect(screen.getByText(/nothing listens/)).toBeInTheDocument()
@@ -271,7 +271,7 @@ describe('SettingsView', () => {
 
   it('Connections shows no warning about token encryption', async () => {
     config = merge(config, { automationApi: { enabled: true } })
-    nexus.projects = [garden]
+    ostler.projects = [garden]
     renderSettings('connections')
     await heading('Connections')
     expect(screen.queryByText(/cannot encrypt/i)).not.toBeInTheDocument()
@@ -279,16 +279,16 @@ describe('SettingsView', () => {
 
   it('Connections shows how to connect an AI assistant, masked, and copies through main', async () => {
     config = merge(config, { automationApi: { enabled: true } })
-    nexus.projects = [{ ...garden, hasAutomationToken: true }]
+    ostler.projects = [{ ...garden, hasAutomationToken: true }]
     const copyMcpClientConfig = vi.fn(async () => ({ ok: true as const, value: 'masked' }))
     install({
       describeMcpConnection: async () => ({
         ok: true,
         value: {
           url: 'http://127.0.0.1:8935/automation/p1/mcp',
-          command: 'C:\\Nexus\\Nexus.exe --mcp-stdio --project p1',
+          command: 'C:\\Ostler\\Ostler.exe --mcp-stdio --project p1',
           httpConfig: '{ "Authorization": "Bearer ••••abcd" }',
-          stdioConfig: '{ "command": "C:\\\\Nexus\\\\Nexus.exe" }'
+          stdioConfig: '{ "command": "C:\\\\Ostler\\\\Ostler.exe" }'
         }
       }),
       copyMcpClientConfig

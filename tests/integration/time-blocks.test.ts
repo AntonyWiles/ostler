@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
 import { PlanningService } from '../../electron/services/planning-service'
-import type { TimeBlock, WatchedProject } from '../../src/shared/nexus-api'
+import type { TimeBlock, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
 
@@ -35,7 +35,7 @@ describe('time block routes (N3.4a)', () => {
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-time-blocks-http-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-time-blocks-http-'))
     planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
     server = new AutomationHttpServer(
       () => [project, other],

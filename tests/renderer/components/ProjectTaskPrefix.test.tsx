@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject } from '@shared/nexus-api'
+import type { RendererProject } from '@shared/ostler-api'
 import { ProjectTaskPrefix } from '@renderer/components/ProjectTaskPrefix'
-import { installNexusApi } from '../fixtures/nexus-api'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 /** Project settings › Task IDs (N9.8a): Change prefix, with what it does said first. */
 
@@ -15,7 +15,7 @@ describe('ProjectTaskPrefix', () => {
       ok: true as const,
       value: { ...project, ...updates } as RendererProject
     }))
-    installNexusApi({ updateProject })
+    installOstlerApi({ updateProject })
     const onSaved = vi.fn()
     render(<ProjectTaskPrefix project={project} onSaved={onSaved} />)
     expect(screen.getByText(/SHO-12/)).toBeTruthy()
@@ -29,7 +29,7 @@ describe('ProjectTaskPrefix', () => {
 
   it('refuses a prefix that is not two to five letters before asking main', () => {
     const updateProject = vi.fn()
-    installNexusApi({ updateProject })
+    installOstlerApi({ updateProject })
     render(<ProjectTaskPrefix project={project} onSaved={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Change prefix' }))
     fireEvent.change(screen.getByLabelText('Prefix'), { target: { value: 'S1' } })
@@ -39,7 +39,7 @@ describe('ProjectTaskPrefix', () => {
   })
 
   it("shows main's refusal of a prefix another project uses", async () => {
-    installNexusApi({
+    installOstlerApi({
       updateProject: async () => ({
         ok: false,
         error: '“Garden” already uses that prefix. Choose another.'

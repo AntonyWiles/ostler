@@ -6,7 +6,7 @@ import type {
   PlanningPriority,
   PlanningVerificationStatus,
   PlanningWorkItemStatus
-} from './nexus-api'
+} from './ostler-api'
 import { parseIsoDate } from './dates'
 import { formatList } from './format'
 import { describeRecurrence, type RecurrenceRule } from './recurrence'

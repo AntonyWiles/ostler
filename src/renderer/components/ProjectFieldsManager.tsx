@@ -9,7 +9,7 @@ import {
   type PlanningFieldDefinition,
   type PlanningFieldOptionInput,
   type PlanningFieldType
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { PROJECT_COLORS, paletteColorFor } from '@shared/project-colors'
 import { fieldTypeLabel, hasOptions } from '@shared/planning/custom-fields'
 import { canHaveAiInstruction } from '@shared/planning/ai-fields'
@@ -43,7 +43,7 @@ export function ProjectFieldsManager({
   const [editing, setEditing] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const result = await window.nexusAPI.getPlanningFields(projectId)
+    const result = await window.ostlerAPI.getPlanningFields(projectId)
     if (result.ok) setFields(result.value)
     else onError(result.error)
   }, [projectId, onError])
@@ -64,14 +64,14 @@ export function ProjectFieldsManager({
     const ids = fields.map((field) => field.id)
     const [id] = ids.splice(index, 1)
     ids.splice(index + by, 0, id)
-    const result = await window.nexusAPI.reorderPlanningFields(projectId, ids)
+    const result = await window.ostlerAPI.reorderPlanningFields(projectId, ids)
     if (!result.ok) return onError(result.error)
     setFields(result.value)
     onSaved()
   }
 
   const remove = async (field: PlanningFieldDefinition) => {
-    const result = await window.nexusAPI.deletePlanningField(projectId, field.id)
+    const result = await window.ostlerAPI.deletePlanningField(projectId, field.id)
     if (!result.ok) return onError(result.error)
     await load()
     onSaved()
@@ -82,7 +82,7 @@ export function ProjectFieldsManager({
         fieldName: field.name
       }),
       async () => {
-        const restored = await window.nexusAPI.restorePlanningField(projectId, deletion)
+        const restored = await window.ostlerAPI.restorePlanningField(projectId, deletion)
         if (!restored.ok) return onError(restored.error)
         await load()
         onSaved()
@@ -95,7 +95,7 @@ export function ProjectFieldsManager({
   return (
     <div className="project-fields">
       {fields.length === 0 ? (
-        <p className="nexus-project-settings-muted">{t('tasks:customFields.noFieldsYet')}</p>
+        <p className="ostler-project-settings-muted">{t('tasks:customFields.noFieldsYet')}</p>
       ) : (
         <ul className="project-labels" aria-label={t('tasks:customFields.fields')}>
           {fields.map((field, index) =>
@@ -105,7 +105,7 @@ export function ProjectFieldsManager({
                   field={field}
                   onCancel={() => setEditing(null)}
                   onSave={async (input) => {
-                    const result = await window.nexusAPI.updatePlanningField(
+                    const result = await window.ostlerAPI.updatePlanningField(
                       projectId,
                       field.id,
                       input
@@ -165,7 +165,7 @@ export function ProjectFieldsManager({
           <FieldEditor
             onCancel={() => setEditing(null)}
             onSave={async (input) => {
-              const result = await window.nexusAPI.createPlanningField(projectId, {
+              const result = await window.ostlerAPI.createPlanningField(projectId, {
                 name: input.name ?? '',
                 type: input.type ?? 'text',
                 options: input.options,
@@ -188,7 +188,7 @@ export function ProjectFieldsManager({
             {t('tasks:customFields.addField')}
           </Button>
           {fields.length >= MAX_PROJECT_FIELDS && (
-            <p className="nexus-project-settings-muted">
+            <p className="ostler-project-settings-muted">
               {t('tasks:customFields.atFieldLimit', { max: MAX_PROJECT_FIELDS })}
             </p>
           )}
@@ -202,7 +202,7 @@ interface FieldEditorInput {
   name?: string
   type?: PlanningFieldType
   options?: PlanningFieldOptionInput[]
-  /** Left out while Nexus AI is off, so an instruction is kept as it is. */
+  /** Left out while Ostler AI is off, so an instruction is kept as it is. */
   aiInstruction?: string | null
 }
 
@@ -224,7 +224,7 @@ function FieldEditor({
   const [busy, setBusy] = useState(false)
   const choice = hasOptions(type)
   const features = useFeatures()
-  // Fill with AI (N8.4): Text and Choice fields, offered while Nexus AI is set up.
+  // Fill with AI (N8.4): Text and Choice fields, offered while Ostler AI is set up.
   const aiOffered = features.ai && canHaveAiInstruction(type)
   const [aiOn, setAiOn] = useState(Boolean(field?.aiInstruction))
   const [instruction, setInstruction] = useState(field?.aiInstruction ?? '')
@@ -294,7 +294,7 @@ function FieldEditor({
         onChange={(event) => setName(event.target.value)}
       />
       {field ? (
-        <p className="nexus-project-settings-muted">
+        <p className="ostler-project-settings-muted">
           {t('tasks:customFields.typeIsFixed', { type: fieldTypeLabel(field.type) })}
         </p>
       ) : (
@@ -313,7 +313,7 @@ function FieldEditor({
         <fieldset className="project-fields__options">
           <legend>{t('tasks:customFields.options')}</legend>
           {options.length === 0 && (
-            <p className="nexus-project-settings-muted">{t('tasks:customFields.noOptionsYet')}</p>
+            <p className="ostler-project-settings-muted">{t('tasks:customFields.noOptionsYet')}</p>
           )}
           <ol className="project-fields__option-list">
             {options.map((option, index) => {
@@ -385,7 +385,7 @@ function FieldEditor({
             </Button>
           </div>
           {field && (
-            <p className="nexus-project-settings-muted">
+            <p className="ostler-project-settings-muted">
               {t('tasks:customFields.removingOptionClears')}
             </p>
           )}
@@ -410,9 +410,9 @@ function FieldEditor({
                 onChange={(event) => setInstruction(event.target.value)}
               />
               {type === 'choice' && (
-                <p className="nexus-project-settings-muted">{t('tasks:aiFields.choiceNote')}</p>
+                <p className="ostler-project-settings-muted">{t('tasks:aiFields.choiceNote')}</p>
               )}
-              <p className="nexus-project-settings-muted">{t('tasks:aiFields.whatIsSent')}</p>
+              <p className="ostler-project-settings-muted">{t('tasks:aiFields.whatIsSent')}</p>
             </>
           )}
         </div>

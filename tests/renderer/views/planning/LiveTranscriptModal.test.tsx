@@ -2,8 +2,8 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { LiveTranscriptModal } from '@renderer/views/planning/LiveTranscriptModal'
-import type { HarnessSession, SessionTranscriptEntry } from '@shared/nexus-api'
-import { installNexusApi } from '../../fixtures/nexus-api'
+import type { HarnessSession, SessionTranscriptEntry } from '@shared/ostler-api'
+import { installOstlerApi } from '../../fixtures/ostler-api'
 
 describe('LiveTranscriptModal', () => {
   const mockSession: HarnessSession = {
@@ -17,7 +17,7 @@ describe('LiveTranscriptModal', () => {
     blocked: false,
     workspace: {
       branchName: 'nexus/session/sess-test-1',
-      worktreePath: 'C:\\nexus\\data\\workspaces\\sess-test-1',
+      worktreePath: 'C:\\ostler\\data\\workspaces\\sess-test-1',
       baseBranch: 'main',
       baseCommit: 'commit-123'
     },
@@ -66,7 +66,7 @@ describe('LiveTranscriptModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    installNexusApi({
+    installOstlerApi({
       getHarnessSessionTranscript: vi.fn().mockResolvedValue({
         ok: true,
         value: sampleEntries
@@ -131,7 +131,7 @@ describe('LiveTranscriptModal', () => {
   })
 
   it('reads as bubbles with each tool call collapsed to its first line', async () => {
-    installNexusApi({
+    installOstlerApi({
       getHarnessSessionTranscript: vi.fn().mockResolvedValue({
         ok: true,
         value: [

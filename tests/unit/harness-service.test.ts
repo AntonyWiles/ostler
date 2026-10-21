@@ -5,8 +5,8 @@ import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService, parseWorktreeListing } from '../../electron/services/harness-service'
-import { isNexusTaskBranch } from '../../electron/services/harness/task-copies'
-import type { HarnessSession, WatchedProject } from '../../src/shared/nexus-api'
+import { isOstlerTaskBranch } from '../../electron/services/harness/task-copies'
+import type { HarnessSession, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 
 /**
@@ -54,7 +54,7 @@ describe('harness-service.ts queue', { timeout: 30_000 }, () => {
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-harness-'))
     projectDir = path.join(tempDir, 'project')
     await makeRepository(projectDir)
     database = new EventDatabase(await createMigratedDatabase(tempDir))
@@ -192,7 +192,7 @@ describe('harness-service.ts queue', { timeout: 30_000 }, () => {
     expect(service.getState(project).activeSessions).toHaveLength(1)
   })
 
-  it('persists the latest automated report in Nexus data', () => {
+  it('persists the latest automated report in Ostler data', () => {
     const report = service.getReport(project)
     const reloaded = new HarnessService(path.join(tempDir, 'data'), database).getState(project)
 
@@ -226,7 +226,7 @@ describe('harness-service.ts copies, Apply and History', { timeout: 30_000 }, ()
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-harness-copies-'))
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-harness-copies-'))
     projectDir = path.join(tempDir, 'project')
     dataDir = path.join(tempDir, 'data')
     await makeRepository(projectDir)
@@ -252,13 +252,13 @@ describe('harness-service.ts copies, Apply and History', { timeout: 30_000 }, ()
     return session
   }
 
-  it("makes each task's copy a worktree of the person's repository on its own nexus version", async () => {
+  it("makes each task's copy a worktree of the person's repository on its own ostler version", async () => {
     const task = service.addTask(project, 'Fix the launch flow', '')
     await service.prepareCopies(project, 1)
 
     const copy = service.getState(project).taskQueue[0].copy
     expect(copy).toMatchObject({ state: 'ready', baseBranch: 'main' })
-    expect(isNexusTaskBranch(copy!.branchName)).toBe(true)
+    expect(isOstlerTaskBranch(copy!.branchName)).toBe(true)
     expect(copy!.worktreePath.startsWith(service.copiesRoot(project.id))).toBe(true)
     expect(read(path.join(copy!.worktreePath, 'src', 'app.ts'))).toBe('original\n')
 
@@ -638,7 +638,7 @@ describe('parseWorktreeListing', () => {
         '',
         'worktree C:/data/worktrees/abc/fix-login',
         'HEAD ce8b445',
-        'branch refs/heads/nexus/fix-login',
+        'branch refs/heads/ostler/fix-login',
         '',
         'worktree C:/data/detached',
         'HEAD aaaaaaa',
@@ -649,7 +649,7 @@ describe('parseWorktreeListing', () => {
 
     expect(entries).toEqual([
       { worktreePath: 'C:/my repo', branchName: 'master' },
-      { worktreePath: 'C:/data/worktrees/abc/fix-login', branchName: 'nexus/fix-login' },
+      { worktreePath: 'C:/data/worktrees/abc/fix-login', branchName: 'ostler/fix-login' },
       { worktreePath: 'C:/data/detached', branchName: null }
     ])
   })
@@ -664,11 +664,11 @@ describe('parseWorktreeListing', () => {
   })
 })
 
-describe('isNexusTaskBranch', () => {
-  it('recognizes only the versions Nexus makes for tasks', () => {
-    expect(isNexusTaskBranch('nexus/fix-login')).toBe(true)
-    expect(isNexusTaskBranch('master')).toBe(false)
-    expect(isNexusTaskBranch('feature/nexus/fix-login')).toBe(false)
-    expect(isNexusTaskBranch(null as unknown as string)).toBe(false)
+describe('isOstlerTaskBranch', () => {
+  it('recognizes only the versions Ostler makes for tasks', () => {
+    expect(isOstlerTaskBranch('ostler/fix-login')).toBe(true)
+    expect(isOstlerTaskBranch('master')).toBe(false)
+    expect(isOstlerTaskBranch('feature/ostler/fix-login')).toBe(false)
+    expect(isOstlerTaskBranch(null as unknown as string)).toBe(false)
   })
 })

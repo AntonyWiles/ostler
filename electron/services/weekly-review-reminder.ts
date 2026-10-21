@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { InboxItem, NexusConfig } from '@shared/nexus-api'
+import type { InboxItem, OstlerConfig } from '@shared/ostler-api'
 import { lastWeeklyReviewDue, nextWeeklyReviewDue } from '@shared/reminder-settings'
 import { t } from '@shared/i18n'
 import type { InboxSource } from './inbox-service'
@@ -9,7 +9,7 @@ const WEEK_MS = 7 * 86_400_000
 const CHECK_MS = 60 * 60 * 1000
 const QUIET_RETRY_MS = 10 * 60 * 1000
 
-type NotificationSettings = NexusConfig['notifications']
+type NotificationSettings = OstlerConfig['notifications']
 
 export interface WeeklyReviewReminderDependencies {
   db: Database.Database
@@ -25,9 +25,9 @@ export interface WeeklyReviewReminderDependencies {
 
 /**
  * The weekly review reminder (N1.5, N13): off, or a weekday and a local
- * time. At that time, while Nexus runs, it shows a notification and an Inbox
+ * time. At that time, while Ostler runs, it shows a notification and an Inbox
  * entry; during quiet hours it waits until they end. A time missed while
- * Nexus was closed shows in the Inbox at the next start, without a
+ * Ostler was closed shows in the Inbox at the next start, without a
  * notification, once. A review finished in the week before the time (or
  * after it) clears it.
  *
@@ -127,7 +127,7 @@ export class WeeklyReviewReminder {
     return true
   }
 
-  /** At start: a time missed while Nexus was closed goes to the Inbox, without a notification. */
+  /** At start: a time missed while Ostler was closed goes to the Inbox, without a notification. */
   deliverMissed(): boolean {
     const due = this.pending(this.now())
     if (due === null) return false

@@ -1,4 +1,4 @@
-import type { PrintableView, PrintRequest, ProgressWeekStart, SavedViewConfig } from './nexus-api'
+import type { PrintableView, PrintRequest, ProgressWeekStart, SavedViewConfig } from './ostler-api'
 import { isIsoDate } from './dates'
 
 /**

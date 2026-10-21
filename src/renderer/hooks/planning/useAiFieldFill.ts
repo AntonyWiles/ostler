@@ -4,7 +4,7 @@ import type {
   PlanningFieldDefinition,
   PlanningTaskType,
   PlanningWorkItem
-} from '@shared/nexus-api'
+} from '@shared/ostler-api'
 import { MAX_AI_FILL_BATCH } from '@shared/planning/ai-fields'
 import { taskTypeOf, typeShowsField } from '@shared/task-type-fields'
 import { useConfirm, useToast } from '../../ui'
@@ -18,7 +18,7 @@ export interface AiFillProgress {
 
 /**
  * Fill with AI (N8.4, N58 choice A), for one task in the drawer or for the
- * List's selected tasks: the person's click is what fills. Nexus AI is asked
+ * List's selected tasks: the person's click is what fills. Ostler AI is asked
  * one task at a time, and only suggests; the suggestions are saved together
  * in one call when the run ends (or is stopped), so a batch is one undo.
  * Values the person entered are replaced only once they confirm.
@@ -49,7 +49,7 @@ export function useAiFieldFill({
     const personValues = shown.filter(
       (item) =>
         item.fieldValues?.[field.id] !== undefined &&
-        item.fieldFills?.[field.id]?.filledBy !== 'nexus-ai'
+        item.fieldFills?.[field.id]?.filledBy !== 'ostler-ai'
     )
     let replace = false
     if (personValues.length > 0)
@@ -73,7 +73,7 @@ export function useAiFieldFill({
     try {
       for (const [index, item] of todo.entries()) {
         if (stopped.current) break
-        const result = await window.nexusAPI.suggestAiFieldValue(projectId, item.id, field.id)
+        const result = await window.ostlerAPI.suggestAiFieldValue(projectId, item.id, field.id)
         if (!result.ok) {
           failure = result.error
           break
@@ -89,7 +89,7 @@ export function useAiFieldFill({
         setProgress({ fieldName: field.name, done: index + 1, total: todo.length })
       }
       if (fills.length > 0) {
-        const saved = await window.nexusAPI.applyAiFieldFills(projectId, field.id, fills, {
+        const saved = await window.ostlerAPI.applyAiFieldFills(projectId, field.id, fills, {
           replacePersonValues: replace
         })
         if (!saved.ok) failure = saved.error
@@ -101,7 +101,7 @@ export function useAiFieldFill({
               ? t('tasks:aiFields.filled', { name: field.name })
               : t('tasks:aiFields.filledMany', { name: field.name, count: filled.length }),
             async () => {
-              const undone = await window.nexusAPI.restoreAiFieldFills(projectId, before)
+              const undone = await window.ostlerAPI.restoreAiFieldFills(projectId, before)
               if (!undone.ok) toast({ title: undone.error, tone: 'danger' })
               await reload()
             },

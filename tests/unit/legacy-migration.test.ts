@@ -7,13 +7,13 @@ import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
 import { LegacyAgentMigration } from '../../electron/services/harness/legacy-migration'
-import type { WatchedProject } from '../../src/shared/nexus-api'
+import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 
 /**
  * The once-per-project move from the old agent setup (simplify pass §6): a
- * private control clone with slot workspaces becomes `nexus/*` versions and
+ * private control clone with slot workspaces becomes `ostler/*` versions and
  * copies in the person's own repository, with nothing lost.
  */
 describe('LegacyAgentMigration', () => {
@@ -91,7 +91,7 @@ describe('LegacyAgentMigration', () => {
   }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-legacy-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-legacy-'))
     dataDir = path.join(root, 'data')
     folder = path.join(root, 'project')
     fs.mkdirSync(folder, { recursive: true })
@@ -122,8 +122,8 @@ describe('LegacyAgentMigration', () => {
     fs.mkdirSync(projectDir, { recursive: true })
     await simpleGit().clone(folder, control, ['--config', 'core.autocrlf=false'])
     const controlGit = simpleGit(control)
-    await controlGit.addConfig('user.email', 'nexus@example.com')
-    await controlGit.addConfig('user.name', 'Nexus')
+    await controlGit.addConfig('user.email', 'ostler@example.com')
+    await controlGit.addConfig('user.name', 'Ostler')
     await controlGit.raw(['checkout', '-b', 'nexus/control'])
     // Work merged on control that the folder never received.
     fs.writeFileSync(path.join(control, 'c.txt'), 'merged earlier\n')
@@ -180,8 +180,8 @@ describe('LegacyAgentMigration', () => {
     expect(read(path.join(folder, 'b.txt'))).toBe('b\n')
     expect(read(path.join(folder, 'c.txt'))).toBe('c\n')
     const branches = (await simpleGit(folder).branchLocal()).all
-    expect(branches.some((name) => /^nexus\/.*earlier-agent-work$/.test(name))).toBe(true)
-    expect(branches.filter((name) => name.startsWith('nexus/')).length).toBe(3)
+    expect(branches.some((name) => /^ostler\/.*earlier-agent-work$/.test(name))).toBe(true)
+    expect(branches.filter((name) => name.startsWith('ostler/')).length).toBe(3)
 
     // The old folders moved aside, with a backup of the state first.
     expect(fs.existsSync(control)).toBe(false)

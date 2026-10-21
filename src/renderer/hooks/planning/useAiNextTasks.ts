@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { AINextTasksDraft } from '@shared/nexus-api'
+import type { AINextTasksDraft } from '@shared/ostler-api'
 import type { NextTaskReviewItem } from '../../views/project-detail/types'
 import { assertResult } from '../../utils/unwrap-result'
 import { t } from '@shared/i18n'
@@ -34,7 +34,7 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
     setNextTasksBusy(true)
     setNextTasksError(null)
     try {
-      const result = await window.nexusAPI.generateAINextTasks(projectId)
+      const result = await window.ostlerAPI.generateAINextTasks(projectId)
       assertResult(result)
       setNextTasksDraft(result.value)
       setNextTaskReviews(
@@ -69,7 +69,7 @@ export function useAiNextTasks(projectId: string, onApproved: () => Promise<void
     setNextTasksBusy(true)
     setNextTasksError(null)
     try {
-      const result = await window.nexusAPI.approveAINextTasks(
+      const result = await window.ostlerAPI.approveAINextTasks(
         projectId,
         nextTasksDraft.draftId,
         selected.map((item) => ({

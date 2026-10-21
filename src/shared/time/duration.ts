@@ -1,4 +1,4 @@
-import { MAX_TIME_ENTRY_SECONDS } from '../nexus-api/time-types'
+import { MAX_TIME_ENTRY_SECONDS } from '../ostler-api/time-types'
 import { formatNumber, numberFormat } from '../format'
 
 /**
@@ -22,7 +22,7 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * Seconds, or null when the text is not a duration Nexus reads: empty, zero,
+ * Seconds, or null when the text is not a duration Ostler reads: empty, zero,
  * longer than a week, a number without a unit, the other region's decimal
  * separator, or anything else.
  */

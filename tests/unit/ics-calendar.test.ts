@@ -7,7 +7,7 @@ import {
 } from '../../src/shared/import/ics-read'
 import { expandCalendarEvents, occurrenceLine } from '../../src/shared/calendar/expand-events'
 import { parseRRule } from '../../src/shared/calendar/ics-rrule'
-import type { CalendarEventRecord } from '../../src/shared/nexus-api/calendar-types'
+import type { CalendarEventRecord } from '../../src/shared/ostler-api/calendar-types'
 
 const calendar = (...lines: string[]) =>
   ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines, 'END:VCALENDAR', ''].join('\r\n')

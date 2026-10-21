@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { GettingStartedProgress } from '@shared/nexus-api'
+import type { GettingStartedProgress } from '@shared/ostler-api'
 import {
   GETTING_STARTED_ACTIVITIES,
   gettingStarted,

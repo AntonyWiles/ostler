@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RescheduleQuery } from '@shared/nexus-api'
+import type { RescheduleQuery } from '@shared/ostler-api'
 import { formatIsoDateShort, shiftIsoDate } from '@shared/dates'
 import {
   DEFAULT_SPREAD_DAYS,
@@ -11,7 +11,7 @@ import {
 } from '@shared/planning/reschedule'
 import { t } from '@shared/i18n'
 import { dependencyConflictWords } from '../../views/planning/dependency-link-words'
-import { useNexus } from '../../context/NexusContext'
+import { useOstler } from '../../context/OstlerContext'
 import { useToday } from '../../hooks/useToday'
 import {
   Button,
@@ -64,7 +64,7 @@ function RescheduleDialogBody({
   onChanged
 }: RescheduleDialogProps) {
   const today = useToday()
-  const { projects } = useNexus()
+  const { projects } = useOstler()
   const { toast, toastUndo } = useToast()
   const { offer: offerMoveDependents } = useMoveDependents()
   const [mode, setMode] = useState<RescheduleMode>('tomorrow')
@@ -90,7 +90,7 @@ function RescheduleDialogBody({
       ...(workItemIds ? { workItemIds } : {}),
       ...(personId !== undefined ? { personId } : {})
     }
-    void window.nexusAPI.previewReschedule(query).then((result) => {
+    void window.ostlerAPI.previewReschedule(query).then((result) => {
       if (!current) return
       if (result.ok) {
         setPlan(result.value)
@@ -110,7 +110,7 @@ function RescheduleDialogBody({
   const apply = async () => {
     if (chosen.length === 0) return
     setBusy(true)
-    const result = await window.nexusAPI.applyReschedule(planChanges(chosen))
+    const result = await window.ostlerAPI.applyReschedule(planChanges(chosen))
     setBusy(false)
     if (!result.ok) {
       toast({ title: t('views:reschedule.couldntApply'), body: result.error, tone: 'danger' })
@@ -122,7 +122,7 @@ function RescheduleDialogBody({
     toastUndo(
       t('views:reschedule.applied', { count: changed.length }),
       async () => {
-        const undone = await window.nexusAPI.applyReschedule(undoChanges(changed))
+        const undone = await window.ostlerAPI.applyReschedule(undoChanges(changed))
         if (!undone.ok)
           toast({ title: t('views:reschedule.couldntUndo'), body: undone.error, tone: 'danger' })
         onChanged()

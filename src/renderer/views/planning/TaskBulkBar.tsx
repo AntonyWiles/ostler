@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/nexus-api'
+import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, DateField, Popover, Select, TextField, Toolbar, useToast } from '../../ui'
 import { Ban, Bot, CalendarDays, Lightbulb, Square, Tag, Trash2, Undo2, X } from '../../ui/icons'

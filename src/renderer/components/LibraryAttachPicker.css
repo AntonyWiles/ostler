@@ -1,6 +1,6 @@
 /* The "Attach from Library" picker. Tokens only. */
 
-.nexus-library-attach-picker {
+.ostler-library-attach-picker {
   position: absolute;
   bottom: calc(100% + var(--space-150));
   left: 0;
@@ -16,7 +16,7 @@
   box-shadow: var(--shadow-lg);
 }
 
-.nexus-library-attach-picker input[type='search'] {
+.ostler-library-attach-picker input[type='search'] {
   margin: var(--space-200);
   padding: var(--space-150) var(--space-200);
   border: var(--border-width) solid var(--color-border-strong);
@@ -26,11 +26,11 @@
   font: inherit;
 }
 
-.nexus-library-attach-picker input[type='search']:focus-visible {
+.ostler-library-attach-picker input[type='search']:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
 }
 
-.nexus-library-attach-picker ul {
+.ostler-library-attach-picker ul {
   flex: 1;
   margin: 0;
   padding: 0 var(--space-200);
@@ -38,7 +38,7 @@
   list-style: none;
 }
 
-.nexus-library-attach-picker li label {
+.ostler-library-attach-picker li label {
   display: grid;
   grid-template-columns: auto auto 1fr;
   align-items: center;
@@ -47,18 +47,18 @@
   cursor: pointer;
 }
 
-.nexus-library-attach-kind {
+.ostler-library-attach-kind {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
 }
 
-.nexus-library-attach-title {
+.ostler-library-attach-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nexus-library-attach-summary {
+.ostler-library-attach-summary {
   grid-column: 2 / -1;
   overflow: hidden;
   color: var(--color-text-secondary);
@@ -67,13 +67,13 @@
   white-space: nowrap;
 }
 
-.nexus-library-attach-empty {
+.ostler-library-attach-empty {
   padding: var(--space-200) var(--space-050);
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
 }
 
-.nexus-library-attach-footer {
+.ostler-library-attach-footer {
   display: flex;
   justify-content: flex-end;
   padding: var(--space-200);
