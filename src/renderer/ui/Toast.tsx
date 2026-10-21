@@ -17,9 +17,27 @@ import { CircleAlert, CircleCheck, Icon, Info, TriangleAlert, Undo2, X } from '.
 import { cx } from './cx'
 import './Toast.css'
 import { t } from '@shared/i18n'
+import type { InAppNotificationDuration } from '@shared/ostler-api'
 
-/** How long a toast stays before it goes on its own. Hover or focus pauses it. */
-export const TOAST_DURATION_MS = 6000
+/**
+ * How long each "Keep in-app notifications on screen" choice keeps a toast,
+ * null for until it is closed. Hover or focus pauses the timer.
+ */
+export const TOAST_DURATIONS_MS: Record<InAppNotificationDuration, number | null> = {
+  short: 6000,
+  normal: 10000,
+  long: 20000,
+  untilClosed: null
+}
+
+/** How long a toast stays by default before it goes on its own. */
+export const TOAST_DURATION_MS = 10000
+
+/** At most this many toasts show at once; older ones leave the screen for the notification centre. */
+export const MAX_VISIBLE_TOASTS = 3
+
+/** The notification centre keeps this many, newest first, until Ostler closes. */
+export const NOTIFICATION_HISTORY_LIMIT = 50
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'danger'
 
@@ -43,20 +61,54 @@ interface ToastEntry extends ToastOptions {
   undo?: () => void | Promise<unknown>
 }
 
+/** A toast as the notification centre keeps it, after it has left the screen too. */
+export interface NotificationRecord extends ToastEntry {
+  /** When it was shown, ms since the epoch. */
+  at: number
+  /** Its action or second action has run, so neither is offered again. */
+  used: boolean
+  /** Seen: closed or acted on by the person, or listed in an open notification centre. */
+  read: boolean
+}
+
+export interface NotificationCenterApi {
+  /** Every toast this session, newest first. */
+  records: NotificationRecord[]
+  /** How many went away on their own and have not been seen in the centre. */
+  unread: number
+  open: boolean
+  /** Opening the centre marks everything in it read and clears the toasts from the corner. */
+  setOpen: (open: boolean) => void
+  /** Runs a kept toast's action (or its second one) once, from the toast or the centre. */
+  runAction: (id: number, which: 'action' | 'secondary') => void
+  remove: (id: number) => void
+  clear: () => void
+  setDuration: (duration: InAppNotificationDuration) => void
+  /** The status bar's bell says it is there, so the toasts can point to it. */
+  registerCenter: () => () => void
+}
+
 export interface ToastApi {
   /** Shows a toast; returns its id. */
   toast: (options: ToastOptions) => number
   /**
    * The standard undo pattern: the action already happened, and this offers to
-   * take it back (the Undo button, or Ctrl+Z while the toast is showing).
+   * take it back (the Undo button, Ctrl+Z while the toast is showing, or the
+   * notification centre afterwards).
    */
   toastUndo: (title: string, undo: () => void | Promise<unknown>, body?: ReactNode) => number
   dismiss: (id: number) => void
 }
 
 const ToastContext = createContext<ToastApi | null>(null)
+const NotificationCenterContext = createContext<NotificationCenterApi | null>(null)
 
-const TONE_ICON = { info: Info, success: CircleCheck, warning: TriangleAlert, danger: CircleAlert }
+export const TONE_ICON = {
+  info: Info,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  danger: CircleAlert
+}
 
 const NON_TEXT_INPUTS = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file']
 
@@ -72,23 +124,55 @@ export function isEditable(target: EventTarget | null): boolean {
 }
 
 /**
- * Hosts the toast stack: bottom right, above the status bar. Each toast is
- * said once, through the app's live region (P9.2), and never takes focus.
+ * Hosts the toast stack: bottom right, above the status bar, at most
+ * MAX_VISIBLE_TOASTS at once. Each toast is said once, through the app's live
+ * region (P9.2), and never takes focus. Every toast is also kept, with its
+ * Undo or other action, for the status bar's notification centre.
  * Mounted once, in App.tsx; anything below it calls `useToast()`.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<ToastEntry[]>([])
+  const [records, setRecords] = useState<NotificationRecord[]>([])
+  // The ids on screen, oldest first.
+  const [visible, setVisible] = useState<number[]>([])
+  const [open, setOpenState] = useState(false)
+  const [duration, setDuration] = useState<InAppNotificationDuration>('normal')
+  const [centers, setCenters] = useState(0)
   const nextId = useRef(1)
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((list) => list.filter((entry) => entry.id !== id))
+  const update = useCallback((id: number, changes: Partial<NotificationRecord>) => {
+    setRecords((list) =>
+      list.map((record) => (record.id === id ? { ...record, ...changes } : record))
+    )
   }, [])
+
+  // Off the screen only: the centre keeps it.
+  const hide = useCallback((id: number) => {
+    setVisible((ids) => ids.filter((entry) => entry !== id))
+  }, [])
+
+  // Closed by the person: off the screen, and seen.
+  const dismiss = useCallback(
+    (id: number) => {
+      hide(id)
+      update(id, { read: true })
+    },
+    [hide, update]
+  )
 
   const announce = useAnnounce()
   const show = useCallback(
     (options: Omit<ToastEntry, 'id'>) => {
       const id = nextId.current++
-      setToasts((list) => [...list, { tone: 'info', ...options, id }])
+      const record: NotificationRecord = {
+        tone: 'info',
+        ...options,
+        id,
+        at: Date.now(),
+        used: false,
+        read: false
+      }
+      setRecords((list) => [record, ...list].slice(0, NOTIFICATION_HISTORY_LIMIT))
+      setVisible((ids) => [...ids, id].slice(-MAX_VISIBLE_TOASTS))
       announce(toastWords(options))
       return id
     },
@@ -112,36 +196,112 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [show, toastUndo, dismiss]
   )
 
+  const recordsRef = useRef(records)
+  recordsRef.current = records
+
+  // An action runs once, wherever it was clicked: the toast and its copy in
+  // the centre are the same notification.
+  const runAction = useCallback(
+    (id: number, which: 'action' | 'secondary') => {
+      const record = recordsRef.current.find((entry) => entry.id === id)
+      const action = which === 'action' ? record?.action : record?.secondaryAction
+      if (!record || !action || record.used) return
+      recordsRef.current = recordsRef.current.map((entry) =>
+        entry.id === id ? { ...entry, used: true } : entry
+      )
+      hide(id)
+      update(id, { used: true, read: true })
+      void action.onClick()
+    },
+    [hide, update]
+  )
+
+  const setOpen = useCallback((next: boolean) => {
+    setOpenState(next)
+    if (!next) return
+    // Everything on screen is in the centre too, so the corner clears.
+    setVisible([])
+    setRecords((list) => list.map((record) => ({ ...record, read: true })))
+  }, [])
+
+  const registerCenter = useCallback(() => {
+    setCenters((count) => count + 1)
+    return () => setCenters((count) => count - 1)
+  }, [])
+
+  const center = useMemo<NotificationCenterApi>(
+    () => ({
+      records,
+      unread: records.filter((record) => !record.read).length,
+      open,
+      setOpen,
+      runAction,
+      remove: (id) => {
+        hide(id)
+        setRecords((list) => list.filter((record) => record.id !== id))
+      },
+      clear: () => {
+        setVisible([])
+        setRecords([])
+      },
+      setDuration,
+      registerCenter
+    }),
+    [records, open, setOpen, runAction, hide, registerCenter]
+  )
+
   // Ctrl+Z runs the newest visible toast's undo, unless focus is in a text
   // field, where Ctrl+Z is the field's own undo.
-  const toastsRef = useRef(toasts)
-  toastsRef.current = toasts
+  const visibleRef = useRef(visible)
+  visibleRef.current = visible
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return
       if (event.key.toLowerCase() !== 'z' || isEditable(event.target)) return
-      const newest = [...toastsRef.current].reverse().find((entry) => entry.undo)
-      if (!newest?.undo) return
+      const newest = [...visibleRef.current]
+        .reverse()
+        .map((id) => recordsRef.current.find((record) => record.id === id))
+        .find((record) => record?.undo && !record.used)
+      if (!newest) return
       event.preventDefault()
-      dismiss(newest.id)
-      void newest.undo()
+      visibleRef.current = visibleRef.current.filter((id) => id !== newest.id)
+      runAction(newest.id, 'action')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [dismiss])
+  }, [runAction])
+
+  const shown = visible
+    .map((id) => records.find((record) => record.id === id))
+    .filter((record): record is NotificationRecord => !!record)
+  const durationMs = TOAST_DURATIONS_MS[duration] ?? null
 
   return (
     <ToastContext.Provider value={api}>
-      {children}
-      <Portal>
-        <section className="ui-toaster" aria-label={t('common:toast.notifications')}>
-          <ol className="ui-toaster__list">
-            {toasts.map((entry) => (
-              <ToastItem key={entry.id} entry={entry} onDismiss={() => dismiss(entry.id)} />
-            ))}
-          </ol>
-        </section>
-      </Portal>
+      <NotificationCenterContext.Provider value={center}>
+        {children}
+        <Portal>
+          <section className="ui-toaster" aria-label={t('common:toast.notifications')}>
+            <ol className="ui-toaster__list">
+              {shown.map((entry) => (
+                <ToastItem
+                  key={entry.id}
+                  entry={entry}
+                  durationMs={durationMs}
+                  onTimeout={() => hide(entry.id)}
+                  onDismiss={() => dismiss(entry.id)}
+                  onAction={(which) => runAction(entry.id, which)}
+                />
+              ))}
+            </ol>
+            {shown.length > 0 && centers > 0 && (
+              <button type="button" className="ui-toaster__all" onClick={() => setOpen(true)}>
+                {t('common:toast.keptInCenter')}
+              </button>
+            )}
+          </section>
+        </Portal>
+      </NotificationCenterContext.Provider>
     </ToastContext.Provider>
   )
 }
@@ -171,26 +331,39 @@ export function toastWords(
     .join(' ')
 }
 
-function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => void }) {
+function ToastItem({
+  entry,
+  durationMs,
+  onTimeout,
+  onDismiss,
+  onAction
+}: {
+  entry: ToastEntry
+  /** Null: it stays until it is closed. */
+  durationMs: number | null
+  onTimeout: () => void
+  onDismiss: () => void
+  onAction: (which: 'action' | 'secondary') => void
+}) {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  const remaining = useRef(TOAST_DURATION_MS)
-  const dismissRef = useRef(onDismiss)
-  dismissRef.current = onDismiss
+  const remaining = useRef(durationMs)
+  const timeoutRef = useRef(onTimeout)
+  timeoutRef.current = onTimeout
   const paused = hovered || focused
 
   useEffect(() => {
-    if (paused) return
+    if (paused || remaining.current === null) return
     const startedAt = Date.now()
-    const timer = setTimeout(() => dismissRef.current(), remaining.current)
+    const timer = setTimeout(() => timeoutRef.current(), remaining.current)
     return () => {
       clearTimeout(timer)
-      remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt))
+      if (remaining.current !== null)
+        remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt))
     }
   }, [paused])
 
   const tone = entry.tone ?? 'info'
-  const action = entry.action
   return (
     <li
       className={cx('ui-toast', `ui-toast--${tone}`)}
@@ -217,25 +390,19 @@ function ToastItem({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => v
           size="sm"
           variant="ghost"
           className="ui-toast__action"
-          onClick={() => {
-            onDismiss()
-            void entry.secondaryAction!.onClick()
-          }}
+          onClick={() => onAction('secondary')}
         >
           {entry.secondaryAction.label}
         </Button>
       )}
-      {action && (
+      {entry.action && (
         <Button
           size="sm"
           variant="ghost"
           className="ui-toast__action"
-          onClick={() => {
-            onDismiss()
-            void action.onClick()
-          }}
+          onClick={() => onAction('action')}
         >
-          {action.label}
+          {entry.action.label}
         </Button>
       )}
       <IconButton
@@ -258,3 +425,8 @@ export function useToast(): ToastApi {
 }
 
 const NO_TOASTS: ToastApi = { toast: () => -1, toastUndo: () => -1, dismiss: () => {} }
+
+/** The kept notifications, for the status bar's notification centre. Null outside a ToastProvider. */
+export function useNotificationCenter(): NotificationCenterApi | null {
+  return useContext(NotificationCenterContext)
+}

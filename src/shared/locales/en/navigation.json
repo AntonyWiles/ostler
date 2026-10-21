@@ -357,7 +357,12 @@
     "stopping": "Stopping…",
     "stopAllAi": "Stop all AI",
     "agentsRunning_one": "{{count}} agent running",
-    "agentsRunning_other": "{{count}} agents running"
+    "agentsRunning_other": "{{count}} agents running",
+    "notifications": "In-app notifications",
+    "notificationsUnread_one": "In-app notifications, {{count}} unseen",
+    "notificationsUnread_other": "In-app notifications, {{count}} unseen",
+    "notificationsTitle": "In-app notifications: everything that popped up in the corner, with Undo",
+    "notificationsShort": "Notifications"
   },
   "helpMenu": {
     "help": "Help",

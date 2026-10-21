@@ -377,6 +377,10 @@ export interface PlanningRecurrenceInput {
 export const DUE_REMINDER_MODES = ['off', 'dueDate', 'dayBefore', 'both'] as const
 export type DueReminderMode = (typeof DUE_REMINDER_MODES)[number]
 
+/** How long an in-app notification stays on screen (Settings › Notifications). */
+export const IN_APP_NOTIFICATION_DURATIONS = ['short', 'normal', 'long', 'untilClosed'] as const
+export type InAppNotificationDuration = (typeof IN_APP_NOTIFICATION_DURATIONS)[number]
+
 /**
  * A navigate event from main: a notification was clicked, or a deep link
  * (`src/shared/deep-link.ts`) or jump-list entry arrived. The renderer builds

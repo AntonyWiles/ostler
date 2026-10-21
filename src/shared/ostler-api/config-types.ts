@@ -5,7 +5,7 @@ import type { AgentModelPrice } from './harness-types'
 import { DEFAULT_BACKUP_SETTINGS, type BackupSettings } from './backup-types'
 import type { AccentSetting, DensitySetting, ThemeSetting } from './appearance-types'
 import type { LanguageSetting } from './locale-types'
-import type { DueReminderMode } from './home-types'
+import type { DueReminderMode, InAppNotificationDuration } from './home-types'
 import type { ProjectArea } from '../project-areas'
 import type { ProjectStageNames } from '../project-stages'
 import { DEFAULT_TIPS_SETTINGS, type TipsSettings } from '../tips'
@@ -164,6 +164,12 @@ export interface OstlerConfig {
     keepRemindingMinutes: number
     /** Focus (N3.5, N29): the lengths offered, the break and the chime. */
     focus: FocusSettings
+    /**
+     * How long an in-app notification (a toast inside Ostler's window, not a
+     * Windows notification) stays on screen. Every one is kept in the
+     * notification centre either way.
+     */
+    inAppDuration: InAppNotificationDuration
   }
   git: {
     enabled: boolean
@@ -405,7 +411,8 @@ export const DEFAULT_CONFIG: OstlerConfig = {
     // Config migration 25 writes this into every config (N1.7).
     keepRemindingMinutes: 15,
     // Config migration 35 writes this into every config (N3.5).
-    focus: DEFAULT_FOCUS_SETTINGS
+    focus: DEFAULT_FOCUS_SETTINGS,
+    inAppDuration: 'normal'
   },
   git: {
     enabled: true,

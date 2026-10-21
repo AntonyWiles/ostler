@@ -57,6 +57,12 @@ export {
   useToast,
   isEditable,
   TOAST_DURATION_MS,
+  TOAST_DURATIONS_MS,
+  MAX_VISIBLE_TOASTS,
+  TONE_ICON,
+  useNotificationCenter,
+  type NotificationCenterApi,
+  type NotificationRecord,
   type ToastApi,
   type ToastOptions,
   type ToastTone

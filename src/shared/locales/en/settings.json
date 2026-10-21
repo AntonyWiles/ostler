@@ -297,8 +297,8 @@
     "keepRemindingHint": "For a reminder you set to keep reminding me: how long until its notification comes back, unless you choose otherwise when you add it.",
     "minutes": "{{count}} minutes",
     "weeklyReviewAt": "Weekly review at",
-    "desktopNotifications": "Desktop notifications",
-    "notificationsAppearCornerScreen": "Notifications appear in the corner of your screen and in the Windows notification centre.",
+    "desktopNotifications": "Windows notifications",
+    "notificationsAppearCornerScreen": "Shown by Windows, in the corner of your screen and in the Windows notification centre (Windows key + N), even while {{brand}} is minimised or in the background. They are separate from in-app notifications.",
     "showNotifications": "Show notifications",
     "whenBuildFails": "When a build fails",
     "projectsLinkedFolder": "For projects with a linked folder.",
@@ -321,7 +321,15 @@
     "focusBreak": "Break",
     "focusChime": "Chime when a focus or a break ends",
     "focusChimeHint": "A soft chime made by {{brand}}; it follows Windows' volume and mute.",
-    "minutesUnit": "min"
+    "minutesUnit": "min",
+    "inApp": "In-app notifications",
+    "inAppDescription": "The messages that pop up in the bottom-right corner of {{brand}}'s window, such as \"Moved to the recycle bin\" with Undo. Up to three show at once. Every one is kept under the bell at the right of the status bar until {{brand}} closes, so you can read it or undo it later.",
+    "inAppDuration": "Keep them on screen for",
+    "inAppDurationHint": "Pointing at one, or tabbing to it, keeps it there.",
+    "inAppShort": "6 seconds",
+    "inAppNormal": "10 seconds",
+    "inAppLong": "20 seconds",
+    "inAppUntilClosed": "Until I close them"
   },
   "calendars": {
     "title": "Calendars",

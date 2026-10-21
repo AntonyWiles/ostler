@@ -3,16 +3,22 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AnnouncerProvider,
+  MAX_VISIBLE_TOASTS,
   TOAST_DURATION_MS,
   ToastProvider,
+  useNotificationCenter,
   useToast,
+  type NotificationCenterApi,
   type ToastApi
 } from '@renderer/ui'
+
+let center!: NotificationCenterApi
 
 function setup() {
   let api!: ToastApi
   function Grab() {
     api = useToast()
+    center = useNotificationCenter()!
     return <input aria-label="Notes" />
   }
   render(
@@ -67,7 +73,7 @@ describe('useToast', () => {
     expect(buttons.slice(0, 2)).toEqual(['Leave them', 'Close it and open'])
   })
 
-  it('dismisses itself after 6 s, and from its dismiss button', () => {
+  it('dismisses itself after 10 s, and from its dismiss button', () => {
     const api = setup()
     act(() => {
       api().toast({ title: 'Saved' })
@@ -90,7 +96,7 @@ describe('useToast', () => {
       api().toast({ title: 'Hover me' })
     })
     const toast = screen.getByText('Hover me').closest('li')!
-    act(() => vi.advanceTimersByTime(4000))
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS - 2000))
     fireEvent.mouseEnter(toast)
     act(() => vi.advanceTimersByTime(TOAST_DURATION_MS * 2))
     expect(screen.getByText('Hover me')).toBeInTheDocument()
@@ -157,5 +163,58 @@ describe('toastUndo', () => {
     act(() => vi.advanceTimersByTime(TOAST_DURATION_MS))
     fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
     expect(undo).not.toHaveBeenCalled()
+  })
+})
+
+describe('notification centre', () => {
+  it('shows at most three at once and keeps the rest, newest first', () => {
+    const api = setup()
+    act(() => {
+      for (const title of ['One', 'Two', 'Three', 'Four']) api().toast({ title })
+    })
+    const region = screen.getByRole('region', { name: 'Notifications' })
+    expect(within(region).getAllByRole('listitem')).toHaveLength(MAX_VISIBLE_TOASTS)
+    expect(within(region).queryByText('One')).not.toBeInTheDocument()
+    expect(center.records.map((record) => record.title)).toEqual(['Four', 'Three', 'Two', 'One'])
+    expect(center.unread).toBe(4)
+  })
+
+  it('keeps an Undo after its toast has gone, and runs it once', () => {
+    const api = setup()
+    const undo = vi.fn()
+    act(() => {
+      api().toastUndo('Archived A', undo)
+    })
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS))
+    expect(screen.queryByText('Archived A')).not.toBeInTheDocument()
+    expect(center.unread).toBe(1)
+
+    act(() => center.setOpen(true))
+    expect(center.unread).toBe(0)
+    act(() => center.runAction(center.records[0].id, 'action'))
+    act(() => center.runAction(center.records[0].id, 'action'))
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(center.records[0].used).toBe(true)
+  })
+
+  it('counts a toast the person closed or acted on as seen', () => {
+    const api = setup()
+    act(() => {
+      api().toast({ title: 'Closed' })
+      api().toastUndo('Undone', () => {})
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss notification' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(center.unread).toBe(0)
+  })
+
+  it('keeps a toast until it is closed when set to', () => {
+    const api = setup()
+    act(() => center.setDuration('untilClosed'))
+    act(() => {
+      api().toast({ title: 'Stays' })
+    })
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS * 10))
+    expect(screen.getByText('Stays')).toBeInTheDocument()
   })
 })

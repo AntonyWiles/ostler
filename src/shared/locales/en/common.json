@@ -203,7 +203,8 @@
     "dismissNotification": "Dismiss notification",
     "undo": "Undo",
     "available": "{{actionLabel}} is available.",
-    "availableBoth": "{{firstLabel}} and {{secondLabel}} are available."
+    "availableBoth": "{{firstLabel}} and {{secondLabel}} are available.",
+    "keptInCenter": "Missed one? They are all kept under the bell"
   },
   "toolbar": {
     "moreActions": "More actions"
@@ -356,5 +357,15 @@
     "heading": "Countdowns",
     "open": "Open {{title}}, {{words}}, {{date}}",
     "progress": "Time passed since it was pinned"
+  },
+  "notificationCenter": {
+    "title": "In-app notifications",
+    "intro": "Messages from {{brand}} as you work, kept here until it closes, with Undo still there. Reminders and agent alerts also go to Windows notifications, which are in the Windows notification centre (Windows key + N).",
+    "empty": "Nothing yet. Notifications you miss will wait here.",
+    "clearAll": "Clear all",
+    "settings": "Notification settings",
+    "remove": "Remove \"{{title}}\"",
+    "undone": "Undone",
+    "done": "Done"
   }
 }

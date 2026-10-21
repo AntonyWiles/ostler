@@ -4,12 +4,13 @@ import { useAgentActivity } from '../shell/AgentActivity'
 import { Bot, Icon, OctagonX, Sparkles } from '../ui/icons'
 import { StatusBarTimer } from '../time/StatusBarTimer'
 import { StatusBarFocus } from '../time/StatusBarFocus'
+import { NotificationCenter } from './NotificationCenter'
 import './StatusBar.css'
 import { t } from '@shared/i18n'
 
 /**
  * The app's footer: the running timer (R2.3), then background activity. Agents running, Ostler AI busy, and Stop all AI while
- * AI or agents are on. The watcher, database size and AI setup live in
+ * AI or agents are on. The notification centre's bell is always at the far right. The watcher, database size and AI setup live in
  * Settings.
  */
 export function StatusBar() {
@@ -122,6 +123,7 @@ export function StatusBar() {
             </button>
           )
         )}
+        <NotificationCenter />
       </div>
     </footer>
   )

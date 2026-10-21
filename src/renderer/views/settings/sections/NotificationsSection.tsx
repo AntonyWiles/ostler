@@ -1,6 +1,7 @@
-import type { DueReminderMode, FocusSettings } from '@shared/ostler-api'
+import type { DueReminderMode, FocusSettings, InAppNotificationDuration } from '@shared/ostler-api'
 import {
   DEFAULT_FOCUS_SETTINGS,
+  IN_APP_NOTIFICATION_DURATIONS,
   FOCUS_BREAK_MAX_MINUTES,
   FOCUS_BREAK_MIN_MINUTES,
   FOCUS_MAX_MINUTES,
@@ -40,6 +41,13 @@ const DUE_REMINDER_OPTIONS: { value: DueReminderMode; label: string }[] = [
     }
   }
 ]
+
+const IN_APP_DURATION_LABEL_KEYS: Record<InAppNotificationDuration, string> = {
+  short: 'settings:notificationsSection.inAppShort',
+  normal: 'settings:notificationsSection.inAppNormal',
+  long: 'settings:notificationsSection.inAppLong',
+  untilClosed: 'settings:notificationsSection.inAppUntilClosed'
+}
 
 /** A Sunday, so day `n` after it is weekday `n` (0 Sunday to 6 Saturday). */
 const A_SUNDAY = '2026-10-18'
@@ -83,14 +91,45 @@ function TimeField({
   )
 }
 
-/** Settings › Notifications: reminders, quiet hours and which Windows notifications to show. */
+/**
+ * Settings › Notifications: in-app notifications (the toasts inside the
+ * window), reminders, quiet hours and which Windows notifications to show.
+ */
 export function NotificationsSection() {
   return (
     <>
+      <InAppGroup />
       <RemindersGroup />
       <DesktopGroup />
       <FocusGroup />
     </>
+  )
+}
+
+/** In-app notifications: the toasts in the window's corner, and how long they stay. */
+function InAppGroup() {
+  const { config, saveConfig } = useSettings()
+  const value = config.notifications.inAppDuration
+  return (
+    <SettingsGroup
+      title={t('settings:notificationsSection.inApp')}
+      description={t('settings:notificationsSection.inAppDescription')}
+    >
+      <Select
+        label={t('settings:notificationsSection.inAppDuration')}
+        hint={t('settings:notificationsSection.inAppDurationHint')}
+        value={IN_APP_NOTIFICATION_DURATIONS.includes(value) ? value : 'normal'}
+        onChange={(event) =>
+          void saveConfig({
+            notifications: { inAppDuration: event.target.value as InAppNotificationDuration }
+          })
+        }
+        options={IN_APP_NOTIFICATION_DURATIONS.map((duration) => ({
+          value: duration,
+          label: t(IN_APP_DURATION_LABEL_KEYS[duration])
+        }))}
+      />
+    </SettingsGroup>
   )
 }
 

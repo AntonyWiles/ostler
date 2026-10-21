@@ -77,3 +77,23 @@
     border-color: CanvasText;
   }
 }
+
+/* Under the stack: says where toasts go once they leave the screen. */
+.ui-toaster__all {
+  display: block;
+  margin: var(--space-100) 0 0 auto;
+  padding: var(--space-050) var(--space-150);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-link);
+  font: inherit;
+  font-size: var(--text-caption);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.ui-toaster__all:hover {
+  text-decoration: underline;
+}
