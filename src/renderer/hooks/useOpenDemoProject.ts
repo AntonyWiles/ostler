@@ -4,13 +4,12 @@ import { useOstler } from '../context/OstlerContext'
 import { projectPath } from '../navigation/paths'
 import { useToast } from '../ui'
 import { t } from '@shared/i18n'
-import { DEMO_PROJECTS, isDemoProject, type DemoKind } from './sample-project'
+import { addDemoProjects, type DemoKind } from './sample-project'
 
 /**
- * "Open the demo project" (P5.8): opens that demo if there is one, otherwise
- * creates it from its built-in package, with no folder, and opens it. It is
- * a project like any other, so it is removed like one. Left out, the kind is
- * the simple demo, the sample project.
+ * "Open the demo project" (P5.8): adds whichever demo projects are missing
+ * (they come together), then opens the one asked for, the simple one when
+ * left out. They are projects like any other, so they are removed like one.
  */
 export function useOpenDemoProject(): (kind?: DemoKind) => Promise<void> {
   const { projects, refreshProjects } = useOstler()
@@ -18,20 +17,8 @@ export function useOpenDemoProject(): (kind?: DemoKind) => Promise<void> {
   const { toast } = useToast()
   return useCallback(
     async (kind: DemoKind = 'simple') => {
-      const existing = projects.find((project) => isDemoProject(project, kind))
-      if (existing) {
-        navigate(projectPath(existing.id))
-        return
-      }
-      const demo = DEMO_PROJECTS[kind]
-      const result = await window.ostlerAPI.createProject({
-        name: demo.name,
-        color: '',
-        tags: [],
-        notes: '',
-        folder: null,
-        templateId: demo.templateId
-      })
+      const result = await addDemoProjects(projects)
+      await refreshProjects()
       if (!result.ok) {
         toast({
           title: t('views:useOpenSampleProject.couldntOpenSampleProject'),
@@ -40,8 +27,7 @@ export function useOpenDemoProject(): (kind?: DemoKind) => Promise<void> {
         })
         return
       }
-      await refreshProjects()
-      navigate(projectPath(result.value.project.id))
+      navigate(projectPath(result.value[kind].id))
     },
     [projects, refreshProjects, navigate, toast]
   )

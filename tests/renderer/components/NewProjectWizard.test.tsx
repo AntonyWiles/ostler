@@ -6,7 +6,9 @@ import type { NewProjectRequest, ProjectTemplateSummary, RendererProject } from 
 import { installOstlerApi } from '../fixtures/ostler-api'
 
 // The projects already in Ostler, for the name's duplicate warning.
-const ostler = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }))
+const ostler = vi.hoisted(() => ({
+  projects: [] as { id: string; name: string; enabled?: boolean }[]
+}))
 vi.mock('@renderer/context/OstlerContext', () => ({
   useOstler: () => ({ projects: ostler.projects, loading: false, refreshProjects: async () => {} })
 }))
@@ -224,57 +226,26 @@ describe('NewProjectWizard', () => {
     })
   })
 
-  it('creates the sample project with its own name', async () => {
+  it('adds both demo projects in one step, in Ostler only', async () => {
     const { requests } = setup()
-    fireEvent.click(screen.getByRole('radio', { name: 'A demo project' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByLabelText('Project name')).toHaveProperty(
-      'value',
-      'Welcome to Ostler (Demo Project)'
-    )
+    fireEvent.click(screen.getByRole('radio', { name: 'The demo projects' }))
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
 
-    await waitFor(() => expect(requests).toHaveLength(1))
-    expect(requests[0]).toMatchObject({
-      name: 'Welcome to Ostler (Demo Project)',
-      templateId: 'sample'
-    })
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests).toMatchObject([
+      { name: 'Welcome to Ostler (Demo Project)', templateId: 'sample', folder: null },
+      { name: 'Harbour Café refit (Advanced Demo)', templateId: 'demo-advanced', folder: null }
+    ])
   })
 
-  it('creates the advanced demo when it is chosen', async () => {
-    const { requests } = setup()
-    fireEvent.click(screen.getByRole('radio', { name: 'A demo project' }))
-    fireEvent.click(screen.getByRole('radio', { name: /A café refit/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
-
-    await waitFor(() => expect(requests).toHaveLength(1))
-    expect(requests[0]).toMatchObject({
-      name: 'Harbour Café refit (Advanced Demo)',
-      templateId: 'demo-advanced'
-    })
-  })
-
-  it('proposes a free name when the sample project is already there, and warns on a typed duplicate', async () => {
-    ostler.projects = [{ id: 'old', name: 'Welcome to Ostler (Demo Project)' }]
+  it('adds only the demo project that is missing', async () => {
+    ostler.projects = [{ id: 'old', name: 'Welcome to Ostler (Demo Project)', enabled: true }]
     try {
       const { requests } = setup()
-      fireEvent.click(screen.getByRole('radio', { name: 'A demo project' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-      const field = screen.getByLabelText('Project name')
-      expect(field).toHaveProperty('value', 'Welcome to Ostler (Demo Project) (2)')
-      expect(field).toHaveAccessibleDescription(
-        /already called “Welcome to Ostler \(Demo Project\)”/
-      )
-      fireEvent.change(field, { target: { value: ' welcome to ostler (demo project) ' } })
-      expect(field).toHaveAccessibleDescription(/Another project already has this name/)
-      // A warning, not a block.
+      fireEvent.click(screen.getByRole('radio', { name: 'The demo projects' }))
       fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
       await waitFor(() => expect(requests).toHaveLength(1))
-      expect(requests[0]).toMatchObject({ name: 'welcome to ostler (demo project)' })
+      expect(requests[0]).toMatchObject({ templateId: 'demo-advanced' })
     } finally {
       ostler.projects = []
     }

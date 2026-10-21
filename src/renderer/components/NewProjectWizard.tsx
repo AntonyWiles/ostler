@@ -27,8 +27,7 @@ import { ProjectIconPicker } from './ProjectIconPicker'
 import { ProjectMark } from './ProjectMark'
 import type { ProjectIcon } from '@shared/project-icons'
 import { TemplatePicker } from './TemplatePicker'
-import { DemoChoice } from './DemoChoice'
-import { DEMO_PROJECTS, type DemoKind } from '../hooks/sample-project'
+import { addDemoProjects } from '../hooks/sample-project'
 import { WizardSteps } from './WizardSteps'
 import { ImportFlow } from './import/useImportDialog'
 import { projectNameHint, proposeProjectName } from './project-name-hint'
@@ -84,7 +83,8 @@ const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[]
 ]
 
 function stepsFor(start: Start, place: Place): Exclude<Step, 'done'>[] {
-  if (start === 'import') return ['start']
+  // Import hands over to its own steps; the demo projects need no more answers.
+  if (start === 'import' || start === 'sample') return ['start']
   const first: Exclude<Step, 'done'>[] = start === 'template' ? ['start', 'template'] : ['start']
   return [
     ...first,
@@ -127,7 +127,6 @@ export function NewProjectWizard({
   const { projects } = useOstler()
   const [step, setStep] = useState<Step>('start')
   const [start, setStart] = useState<Start>('blank')
-  const [demo, setDemo] = useState<DemoKind>('simple')
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [place, setPlace] = useState<Place>('ostler')
@@ -192,12 +191,7 @@ export function NewProjectWizard({
     place === 'existing' ? baseName(existingPath) : place === 'new' ? folderName : ''
   const chosenTemplate =
     start === 'template' ? (templates.find((template) => template.id === templateId) ?? null) : null
-  const startLabel =
-    start === 'sample'
-      ? DEMO_PROJECTS[demo].name
-      : start === 'template'
-        ? (chosenTemplate?.name ?? '')
-        : ''
+  const startLabel = start === 'template' ? (chosenTemplate?.name ?? '') : ''
   const suggestedName = startLabel || folderLabel
   // Proposed free of every project's name ("Website (2)"); the field says why.
   const proposedName = proposeProjectName(suggestedName, projects)
@@ -273,6 +267,25 @@ export function NewProjectWizard({
   const create = async () => {
     setBusy(true)
     setError(null)
+    // Both demo projects come together, in Ostler only; the simple one opens.
+    if (start === 'sample') {
+      const demos = await addDemoProjects(projects)
+      setBusy(false)
+      if (!demos.ok) {
+        setError(demos.error)
+        return
+      }
+      setResult({
+        project: demos.value.simple,
+        createdFiles: [],
+        gitInitialized: false,
+        committed: false,
+        warnings: []
+      })
+      setStep('done')
+      await onCreated(demos.value.simple)
+      return
+    }
     try {
       const res = await window.ostlerAPI.createProject({
         name: trimmedName,
@@ -281,11 +294,7 @@ export function NewProjectWizard({
         tags,
         notes: description,
         folder: folderRequest(),
-        ...(start === 'sample'
-          ? { templateId: DEMO_PROJECTS[demo].templateId }
-          : start === 'template' && templateId
-            ? { templateId }
-            : {})
+        ...(start === 'template' && templateId ? { templateId } : {})
       })
       if (!res.ok) {
         setError(res.error)
@@ -410,7 +419,6 @@ export function NewProjectWizard({
             />
           </RadioGroup>
         )}
-        {step === 'start' && start === 'sample' && <DemoChoice value={demo} onChange={setDemo} />}
 
         {step === 'template' && (
           <TemplatePicker templates={templates} value={templateId} onChange={setTemplateId} />

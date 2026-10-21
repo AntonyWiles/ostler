@@ -14,8 +14,7 @@ import { useOstler } from '../context/OstlerContext'
 import { usePeople } from '../context/PeopleContext'
 import { ImportFlow } from '../components/import/useImportDialog'
 import { TemplatePicker } from '../components/TemplatePicker'
-import { DemoChoice } from '../components/DemoChoice'
-import { DEMO_PROJECTS, type DemoKind } from '../hooks/sample-project'
+import { addDemoProjects } from '../hooks/sample-project'
 import { WizardSteps } from '../components/WizardSteps'
 import { AiSetupDialog } from '../views/settings/AiSetupDialog'
 import { AgentSetupDialog } from '../views/settings/AgentSetupDialog'
@@ -103,14 +102,13 @@ export function Welcome({
   /** The welcome is over; `projectId` is where to land, or null for Home. */
   onDone: (projectId: string | null) => void
 }) {
-  const { refreshProjects } = useOstler()
+  const { projects, refreshProjects } = useOstler()
   const people = usePeople()
   const appearance = useAppearance()
   const [step, setStep] = useState<Step>('hello')
   const [name, setName] = useState('')
   const [nameTouched, setNameTouched] = useState(false)
   const [start, setStart] = useState<Start>('sample')
-  const [demo, setDemo] = useState<DemoKind>('simple')
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [blankName, setBlankName] = useState('')
@@ -177,27 +175,30 @@ export function Welcome({
       setImporting(true)
       return
     }
-    const template =
-      start === 'template' ? templates.find((entry) => entry.id === templateId) : undefined
-    const projectName =
-      start === 'sample'
-        ? DEMO_PROJECTS[demo].name
-        : start === 'template'
-          ? (template?.name ?? '')
-          : blankName.trim()
     setBusy(true)
     setError(null)
+    // Both demo projects come together; the welcome lands in the simple one.
+    if (start === 'sample') {
+      const demos = await addDemoProjects(projects)
+      setBusy(false)
+      await refreshProjects()
+      if (!demos.ok) {
+        setError(demos.error)
+        return
+      }
+      setProject(demos.value.simple)
+      setStep('extras')
+      return
+    }
+    const template =
+      start === 'template' ? templates.find((entry) => entry.id === templateId) : undefined
     const result = await window.ostlerAPI.createProject({
-      name: projectName,
+      name: start === 'template' ? (template?.name ?? '') : blankName.trim(),
       color: '',
       tags: [],
       notes: '',
       folder: null,
-      ...(start === 'sample'
-        ? { templateId: DEMO_PROJECTS[demo].templateId }
-        : start === 'template' && template
-          ? { templateId: template.id }
-          : {})
+      ...(start === 'template' && template ? { templateId: template.id } : {})
     })
     setBusy(false)
     if (!result.ok) {
@@ -377,7 +378,6 @@ export function Welcome({
                 onChange={() => setStart('import')}
               />
             </RadioGroup>
-            {start === 'sample' && <DemoChoice value={demo} onChange={setDemo} />}
             {start === 'template' && (
               <TemplatePicker templates={templates} value={templateId} onChange={setTemplateId} />
             )}

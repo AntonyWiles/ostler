@@ -158,20 +158,7 @@ describe('the first-run welcome (P8.1)', () => {
     expect(screen.queryByRole('heading', { name: /^Welcome to/ })).toBeNull()
   })
 
-  it('starts from the advanced demo when it is chosen', async () => {
-    setup()
-    renderGate()
-    await screen.findByRole('heading', { name: 'Welcome to Ostler' })
-    await introduce()
-    fireEvent.click(screen.getByRole('radio', { name: /A café refit/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
-    await screen.findByRole('heading', { name: 'A few optional extras' })
-    expect(created).toMatchObject([
-      { name: 'Harbour Café refit (Advanced Demo)', templateId: ADVANCED_DEMO_TEMPLATE_ID }
-    ])
-  })
-
-  it('goes from a name and a theme to the sample project, and lands on its Overview', async () => {
+  it('goes from a name and a theme to the demo projects, and lands on the simple one’s Overview', async () => {
     setup()
     renderGate()
     expect(await screen.findByRole('heading', { name: 'Welcome to Ostler' })).toBeTruthy()
@@ -180,16 +167,16 @@ describe('the first-run welcome (P8.1)', () => {
     await introduce()
     expect(renamed).toEqual([{ personId: 'me', name: 'Jordan Reyes' }])
 
-    expect(screen.getByRole('radio', { name: /Explore a demo project/ })).toHaveProperty(
+    expect(screen.getByRole('radio', { name: /Explore the demo projects/ })).toHaveProperty(
       'checked',
       true
     )
-    // The simple demo, the sample project, unless the advanced one is chosen.
-    expect(screen.getByRole('radio', { name: /A weekend away/ })).toHaveProperty('checked', true)
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
     await screen.findByRole('heading', { name: 'A few optional extras' })
+    // Both demo projects come together; the welcome lands in the simple one.
     expect(created).toMatchObject([
-      { name: 'Welcome to Ostler (Demo Project)', templateId: SAMPLE_TEMPLATE_ID }
+      { name: 'Welcome to Ostler (Demo Project)', templateId: SAMPLE_TEMPLATE_ID },
+      { name: 'Harbour Café refit (Advanced Demo)', templateId: ADVANCED_DEMO_TEMPLATE_ID }
     ])
     // Agents are offered only once a folder is linked.
     expect(screen.queryByRole('heading', { name: 'Use AI agents?' })).toBeNull()
