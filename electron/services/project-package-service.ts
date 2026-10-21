@@ -66,6 +66,7 @@ import {
   packageDependsOnLinks
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
+import { shiftDemoDates } from '@shared/demo-dates'
 import { taskTypeByName } from '@shared/task-types'
 import { freeProjectName } from '@shared/project-names'
 import type { PlanningService } from './planning-service'
@@ -100,6 +101,12 @@ export interface CreateFromPackageOptions {
    * transaction, and each task's origin `imported` with the batch's id.
    */
   importBatch?: { id: string; source: ImportSource; fileName: string }
+  /**
+   * Keep the package's history (time, billings, rules, links, status
+   * updates, contacts, baselines), as a project file does, though it comes
+   * from a template: the demo projects. Left out, only project files keep it.
+   */
+  keepHistory?: boolean
 }
 
 /** A Library file a full export copies beside its package. */
@@ -194,7 +201,7 @@ export class ProjectPackageService {
             actor,
             today,
             options.importBatch,
-            !options.templateName,
+            options.keepHistory ?? !options.templateName,
             (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null
           )
         ),
@@ -238,7 +245,13 @@ export class ProjectPackageService {
     today = todayIsoDate()
   ): Promise<NewProjectResult<WatchedProject>> {
     const pkg = this.getTemplatePackage(templateId)
-    return this.createProjectFromPackage(pkg, { ...request, templateName: pkg.project.name }, today)
+    // A demo project comes with its history, dated as if its anchor were today.
+    const demo = BUILT_IN_TEMPLATES.find((entry) => entry.id === templateId)?.demo
+    return this.createProjectFromPackage(
+      demo ? shiftDemoDates(pkg, demo.anchor, today) : pkg,
+      { ...request, templateName: pkg.project.name, ...(demo ? { keepHistory: true } : {}) },
+      today
+    )
   }
 
   /** Writes every record of the package; returns the ids of the people it created. */

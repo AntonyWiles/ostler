@@ -12,7 +12,7 @@ import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { t } from '@shared/i18n'
 import { normalizeTipsSettings, type TipsSettings } from '@shared/tips'
 import { useOstler } from '../context/OstlerContext'
-import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
+import { useOpenDemoProject } from '../hooks/useOpenDemoProject'
 import { isSampleProject } from '../hooks/sample-project'
 import { projectPath, settingsPath } from '../navigation/paths'
 import { isProjectViewId } from '../navigation/registry'
@@ -67,7 +67,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { projects } = useOstler()
-  const openSampleProject = useOpenSampleProject()
+  const openDemoProject = useOpenDemoProject()
   const { toast } = useToast()
   const announce = useAnnounce()
 
@@ -138,8 +138,8 @@ export function TipsProvider({ children }: { children: ReactNode }) {
   const startTour = useCallback(() => {
     setShowing(null)
     setPendingTour(true)
-    if (!inSample) void openSampleProject()
-  }, [inSample, openSampleProject])
+    if (!inSample) void openDemoProject()
+  }, [inSample, openDemoProject])
 
   // A walkthrough asked for from elsewhere starts once the sample project is open.
   useEffect(() => {

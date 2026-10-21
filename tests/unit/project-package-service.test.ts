@@ -16,6 +16,7 @@ import {
   type ProjectPackage
 } from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
+import { isoDaysBetween, shiftIsoDate } from '../../src/shared/dates'
 
 const TODAY = '2026-10-09'
 
@@ -253,7 +254,7 @@ describe('createProjectFromPackage', () => {
     const levels = ['Essentials', 'Standard', 'Everything']
     const todo = planning
       .listWorkItems(project.id)
-      .filter((item) => item.status === 'backlog' && !item.parentId)
+      .filter((item) => item.status === 'backlog' && !item.parentWorkItemId)
       .map((item) => levels.indexOf(item.labels[0]))
     expect(todo).toEqual([...todo].sort((a, b) => a - b))
     expect(todo[0]).toBe(0)
@@ -269,16 +270,63 @@ describe('createProjectFromPackage', () => {
     'product-launch',
     'moving-house',
     'study-plan',
-    'sample'
+    'sample',
+    'demo-advanced'
   ])('creates a project from the built-in template %s', async (templateId) => {
     const pkg = service.getTemplatePackage(templateId)
     const { project } = await service.createProjectFromTemplate(templateId, {}, TODAY)
-    expect(planning.listWorkItems(project.id)).toHaveLength(pkg.tasks.length)
+    // A task closed as won't do goes straight to the Archive.
+    const live = pkg.tasks.filter((task) => task.resolution !== 'wont-do')
+    expect(planning.listWorkItems(project.id)).toHaveLength(live.length)
     expect(planning.listMilestones(project.id)).toHaveLength(pkg.milestones.length)
     const recurring = pkg.tasks.filter((task) => task.recurrence).length
     expect(planning.listWorkItems(project.id).filter((item) => item.recurring)).toHaveLength(
       recurring
     )
+  })
+})
+
+describe('the advanced demo', () => {
+  it('comes with its history, dated as if its anchor were today', async () => {
+    const { project } = await service.createProjectFromTemplate('demo-advanced', {}, TODAY)
+    const made = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    const days = isoDaysBetween('2026-01-15', TODAY)
+    expect(made.rules).toHaveLength(4)
+    expect(made.timeEntries).toHaveLength(9)
+    expect(made.statusUpdates?.map((update) => update.postedAt.slice(0, 10))).toEqual([
+      shiftIsoDate('2026-01-09', days),
+      shiftIsoDate('2026-01-14', days)
+    ])
+    expect(made.billings?.[0]).toMatchObject({
+      from: shiftIsoDate('2026-01-04', days),
+      to: shiftIsoDate('2026-01-10', days)
+    })
+    expect(made.baselines).toHaveLength(1)
+    expect(made.taskLinks).toHaveLength(2)
+    expect(made.contacts).toHaveLength(3)
+    expect(made.iterations).toHaveLength(4)
+    expect(made.taskTemplates?.map((template) => template.name)).toEqual(['Snag'])
+    expect(made.columns).toMatchObject({ hidden: [] })
+    // Relative dates count from today, as in any template.
+    expect(
+      planning
+        .listMilestones(project.id)
+        .map((milestone) => milestone.targetDate)
+        .sort()
+    ).toEqual([shiftIsoDate(TODAY, -6), shiftIsoDate(TODAY, 6), shiftIsoDate(TODAY, 21)])
+  })
+
+  it('leaves the history out of other templates', async () => {
+    const { project } = await service.createProjectFromTemplate('sample', {}, TODAY)
+    const made = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(made.timeEntries).toBeUndefined()
+    expect(made.rules).toBeUndefined()
   })
 })
 

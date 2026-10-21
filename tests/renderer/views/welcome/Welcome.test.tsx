@@ -9,7 +9,7 @@ import type {
   RendererConfigUpdate,
   RendererProject
 } from '@shared/ostler-api'
-import { SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
+import { ADVANCED_DEMO_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { FirstRunGate } from '@renderer/welcome/FirstRunGate'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
@@ -158,6 +158,19 @@ describe('the first-run welcome (P8.1)', () => {
     expect(screen.queryByRole('heading', { name: /^Welcome to/ })).toBeNull()
   })
 
+  it('starts from the advanced demo when it is chosen', async () => {
+    setup()
+    renderGate()
+    await screen.findByRole('heading', { name: 'Welcome to Ostler' })
+    await introduce()
+    fireEvent.click(screen.getByRole('radio', { name: /A café refit/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+    await screen.findByRole('heading', { name: 'A few optional extras' })
+    expect(created).toMatchObject([
+      { name: 'Harbour Café refit (Advanced Demo)', templateId: ADVANCED_DEMO_TEMPLATE_ID }
+    ])
+  })
+
   it('goes from a name and a theme to the sample project, and lands on its Overview', async () => {
     setup()
     renderGate()
@@ -167,10 +180,12 @@ describe('the first-run welcome (P8.1)', () => {
     await introduce()
     expect(renamed).toEqual([{ personId: 'me', name: 'Jordan Reyes' }])
 
-    expect(screen.getByRole('radio', { name: /Explore the sample project/ })).toHaveProperty(
+    expect(screen.getByRole('radio', { name: /Explore a demo project/ })).toHaveProperty(
       'checked',
       true
     )
+    // The simple demo, the sample project, unless the advanced one is chosen.
+    expect(screen.getByRole('radio', { name: /A weekend away/ })).toHaveProperty('checked', true)
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
     await screen.findByRole('heading', { name: 'A few optional extras' })
     expect(created).toMatchObject([

@@ -151,8 +151,8 @@
     "emptyProjectFillYourself": "An empty project to fill in yourself.",
     "template": "From a template",
     "readyMadePlanSuch": "A ready-made plan, such as a product launch, an event or a study plan, with its milestones and tasks.",
-    "sampleProject": "Sample project",
-    "shortTourWhoseTasks": "“{{sampleProjectName}}”: a short tour whose tasks teach you {{brand}} by doing. Remove it when you are done.",
+    "sampleProject": "A demo project",
+    "shortTourWhoseTasks": "Made-up projects to try {{brand}} on. Remove them when you are done.",
     "importIntoNewProject": "Import into a new project",
     "spreadsheetCsvTrelloBoard": "From a spreadsheet (CSV), a Trello board, or an {{brand}} project file.",
     "whereDoesProjectLive": "Where does this project live?",
@@ -970,5 +970,12 @@
     "save": "Save prefix",
     "cancel": "Cancel",
     "invalid": "A prefix is two to five letters, A to Z."
+  },
+  "demoChoice": {
+    "whichDemo": "Which demo?",
+    "simple": "A weekend away",
+    "simpleHint": "“{{name}}”: the everyday tools, with a short tour whose tasks teach you {{brand}} by doing.",
+    "advanced": "A café refit",
+    "advancedHint": "“{{name}}”: the tools for bigger jobs: weekly iterations, time and billing, suppliers, rules, a baseline and status updates."
   }
 }

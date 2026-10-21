@@ -226,7 +226,7 @@ describe('NewProjectWizard', () => {
 
   it('creates the sample project with its own name', async () => {
     const { requests } = setup()
-    fireEvent.click(screen.getByRole('radio', { name: 'Sample project' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'A demo project' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByLabelText('Project name')).toHaveProperty(
@@ -242,11 +242,26 @@ describe('NewProjectWizard', () => {
     })
   })
 
+  it('creates the advanced demo when it is chosen', async () => {
+    const { requests } = setup()
+    fireEvent.click(screen.getByRole('radio', { name: 'A demo project' }))
+    fireEvent.click(screen.getByRole('radio', { name: /A café refit/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(requests[0]).toMatchObject({
+      name: 'Harbour Café refit (Advanced Demo)',
+      templateId: 'demo-advanced'
+    })
+  })
+
   it('proposes a free name when the sample project is already there, and warns on a typed duplicate', async () => {
     ostler.projects = [{ id: 'old', name: 'Welcome to Ostler (Demo Project)' }]
     try {
       const { requests } = setup()
-      fireEvent.click(screen.getByRole('radio', { name: 'Sample project' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'A demo project' }))
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
       const field = screen.getByLabelText('Project name')

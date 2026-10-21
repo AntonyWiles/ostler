@@ -6,7 +6,7 @@ import type {
   RendererProject,
   ThemeSetting
 } from '@shared/ostler-api'
-import { BLANK_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
+import { BLANK_TEMPLATE_ID, DEMO_TEMPLATE_IDS } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { isAiConfigured } from '@shared/ai-configured'
@@ -14,6 +14,8 @@ import { useOstler } from '../context/OstlerContext'
 import { usePeople } from '../context/PeopleContext'
 import { ImportFlow } from '../components/import/useImportDialog'
 import { TemplatePicker } from '../components/TemplatePicker'
+import { DemoChoice } from '../components/DemoChoice'
+import { DEMO_PROJECTS, type DemoKind } from '../hooks/sample-project'
 import { WizardSteps } from '../components/WizardSteps'
 import { AiSetupDialog } from '../views/settings/AiSetupDialog'
 import { AgentSetupDialog } from '../views/settings/AgentSetupDialog'
@@ -108,6 +110,7 @@ export function Welcome({
   const [name, setName] = useState('')
   const [nameTouched, setNameTouched] = useState(false)
   const [start, setStart] = useState<Start>('sample')
+  const [demo, setDemo] = useState<DemoKind>('simple')
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [blankName, setBlankName] = useState('')
@@ -133,7 +136,7 @@ export function Welcome({
     void window.ostlerAPI.listProjectTemplates().then((result) => {
       if (!result.ok) return
       const choices = result.value.filter(
-        (template) => template.id !== BLANK_TEMPLATE_ID && template.id !== SAMPLE_TEMPLATE_ID
+        (template) => template.id !== BLANK_TEMPLATE_ID && !DEMO_TEMPLATE_IDS.includes(template.id)
       )
       setTemplates(choices)
       setTemplateId((current) => current ?? choices[0]?.id ?? null)
@@ -178,7 +181,7 @@ export function Welcome({
       start === 'template' ? templates.find((entry) => entry.id === templateId) : undefined
     const projectName =
       start === 'sample'
-        ? BRAND.sampleProjectName
+        ? DEMO_PROJECTS[demo].name
         : start === 'template'
           ? (template?.name ?? '')
           : blankName.trim()
@@ -191,7 +194,7 @@ export function Welcome({
       notes: '',
       folder: null,
       ...(start === 'sample'
-        ? { templateId: SAMPLE_TEMPLATE_ID }
+        ? { templateId: DEMO_PROJECTS[demo].templateId }
         : start === 'template' && template
           ? { templateId: template.id }
           : {})
@@ -346,9 +349,7 @@ export function Welcome({
               <Radio
                 name="welcome-start"
                 label={t('onboarding:welcome.exploreSampleProject')}
-                hint={t('onboarding:welcome.shortTourWhoseTasks', {
-                  sampleProjectName: BRAND.sampleProjectName
-                })}
+                hint={t('onboarding:welcome.shortTourWhoseTasks')}
                 checked={start === 'sample'}
                 onChange={() => setStart('sample')}
                 data-autofocus
@@ -376,6 +377,7 @@ export function Welcome({
                 onChange={() => setStart('import')}
               />
             </RadioGroup>
+            {start === 'sample' && <DemoChoice value={demo} onChange={setDemo} />}
             {start === 'template' && (
               <TemplatePicker templates={templates} value={templateId} onChange={setTemplateId} />
             )}

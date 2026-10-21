@@ -68,7 +68,7 @@ import { ChecklistItemRows } from './ChecklistItemRows'
 import { HOME_LIST_LIMIT, HomeListMore, shareLimit } from './HomeListMore'
 import { listDayName } from './my-day-text'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
-import { useOpenSampleProject } from '../../hooks/useOpenSampleProject'
+import { useOpenDemoProject } from '../../hooks/useOpenDemoProject'
 import { GettingStartedCard } from './GettingStartedCard'
 import { BriefingCard } from './BriefingCard'
 import { ProgressCard } from './ProgressCard'
@@ -93,7 +93,7 @@ import { formatDate } from '@shared/format'
 export function HomeView() {
   const { projects, areas, loading, refreshProjects } = useOstler()
   const navigate = useNavigate()
-  const openSampleProject = useOpenSampleProject()
+  const openDemoProject = useOpenDemoProject()
   const [creatingProject, setCreatingProject] = useState(false)
   const [rescheduling, setRescheduling] = useState(false)
   const [planning, setPlanning] = useState(false)
@@ -224,7 +224,7 @@ export function HomeView() {
             </Button>
           }
           secondaryAction={
-            <Button onClick={() => void openSampleProject()}>
+            <Button onClick={() => void openDemoProject()}>
               {t('views:homeView.openSampleProject')}
             </Button>
           }

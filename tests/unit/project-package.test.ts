@@ -213,11 +213,11 @@ describe('built-in templates', () => {
   const folder = path.resolve(__dirname, '../../src/shared/templates')
   const files = fs.readdirSync(folder).filter((file) => file.endsWith('.json'))
 
-  it('ships every template the brief lists, and the sample project', () => {
+  it('ships every template the brief lists, and the two demo projects', () => {
     expect(files.map((file) => file.replace('.json', '')).sort()).toEqual(
       [...BUILT_IN_TEMPLATES.map((entry) => entry.id)].sort()
     )
-    expect(files).toHaveLength(10)
+    expect(files).toHaveLength(11)
   })
 
   it.each(files)('%s is a valid package with a description and icon', (file) => {

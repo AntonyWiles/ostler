@@ -38,7 +38,7 @@ import { runPlaybookBlocker } from '../task-templates/RunPlaybookDialog'
 import { useAskOstler } from './ask-ostler/AskOstlerProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
-import { useOpenSampleProject } from '../hooks/useOpenSampleProject'
+import { useOpenDemoProject } from '../hooks/useOpenDemoProject'
 import { usePrintMyWeek } from '../hooks/usePrintMyWeek'
 import { usePrintYearInReview } from '../hooks/usePrintYearInReview'
 import { useShowProgress } from '../hooks/useShowProgress'
@@ -141,7 +141,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const quickAdd = useQuickAdd()
   const { toast } = useToast()
   const askOstler = useAskOstler()
-  const openSampleProject = useOpenSampleProject()
+  const openDemoProject = useOpenDemoProject()
   const printMyWeek = usePrintMyWeek()
   const printYearInReview = usePrintYearInReview()
   const showProgress = useShowProgress()
@@ -491,7 +491,18 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       keywords: keywordList('navigation:commandPalette.keywords.sampleProject'),
       run: () => {
         setOpen(false)
-        void openSampleProject()
+        void openDemoProject()
+      }
+    })
+    list.push({
+      id: 'open-advanced-demo',
+      group: t('navigation:commandPalette.create'),
+      label: t('navigation:commandPalette.openAdvancedDemo'),
+      icon: Sparkles,
+      keywords: keywordList('navigation:commandPalette.keywords.sampleProject'),
+      run: () => {
+        setOpen(false)
+        void openDemoProject('advanced')
       }
     })
 
@@ -760,7 +771,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     currentView,
     openInNewWindow,
     activity.byProject,
-    openSampleProject,
+    openDemoProject,
     printMyWeek,
     printYearInReview,
     showProgress,

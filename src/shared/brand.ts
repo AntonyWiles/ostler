@@ -21,6 +21,8 @@ export const BRAND = {
   // The built-in sample project (P5.8), found by this name: changing it needs
   // a config migration that renames the one already made (see version 43).
   sampleProjectName: 'Welcome to Ostler (Demo Project)',
+  // The advanced demo, found by this name in the same way.
+  advancedDemoProjectName: 'Harbour Café refit (Advanced Demo)',
   appUserModelId: 'com.ostler.app', // Windows notifications identity: never change casually
   dataFolderName: 'ostler', // under %APPDATA%: never change, or every user's data moves
   // Deep links (P8.2): ostler://inbox. Registered with Windows, so

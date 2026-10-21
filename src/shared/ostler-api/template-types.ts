@@ -2,8 +2,12 @@ import type { TemplateIcon } from '../project-package'
 
 // ─── Templates and the sample project (P5.8) ────────────────────────────────
 
-/** The id of the built-in sample project, "Welcome to Ostler". */
+/** The id of the built-in sample project, "Welcome to Ostler": the simple demo, a weekend away. */
 export const SAMPLE_TEMPLATE_ID = 'sample'
+/** The id of the advanced demo, a café refit: the features and settings the sample leaves out. */
+export const ADVANCED_DEMO_TEMPLATE_ID = 'demo-advanced'
+/** The demo projects: offered as demos of their own, never in the template picker. */
+export const DEMO_TEMPLATE_IDS: readonly string[] = [SAMPLE_TEMPLATE_ID, ADVANCED_DEMO_TEMPLATE_ID]
 /** The id of the built-in empty template; the wizard offers it as "Blank". */
 export const BLANK_TEMPLATE_ID = 'blank'
 

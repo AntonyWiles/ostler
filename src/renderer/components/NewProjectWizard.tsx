@@ -8,8 +8,7 @@ import type {
   ProjectTemplateSummary,
   RendererProject
 } from '@shared/ostler-api'
-import { BLANK_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
-import { BRAND } from '@shared/brand'
+import { BLANK_TEMPLATE_ID, DEMO_TEMPLATE_IDS } from '@shared/ostler-api'
 import {
   Button,
   Checkbox,
@@ -28,6 +27,8 @@ import { ProjectIconPicker } from './ProjectIconPicker'
 import { ProjectMark } from './ProjectMark'
 import type { ProjectIcon } from '@shared/project-icons'
 import { TemplatePicker } from './TemplatePicker'
+import { DemoChoice } from './DemoChoice'
+import { DEMO_PROJECTS, type DemoKind } from '../hooks/sample-project'
 import { WizardSteps } from './WizardSteps'
 import { ImportFlow } from './import/useImportDialog'
 import { projectNameHint, proposeProjectName } from './project-name-hint'
@@ -126,6 +127,7 @@ export function NewProjectWizard({
   const { projects } = useOstler()
   const [step, setStep] = useState<Step>('start')
   const [start, setStart] = useState<Start>('blank')
+  const [demo, setDemo] = useState<DemoKind>('simple')
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [place, setPlace] = useState<Place>('ostler')
@@ -166,9 +168,10 @@ export function NewProjectWizard({
       setColor((current) => current || res.value.colors[0] || '')
       const list = await window.ostlerAPI.listProjectTemplates()
       if (list.ok) {
-        // Blank and the sample project are choices of their own.
+        // Blank and the demo projects are choices of their own.
         const choices = list.value.filter(
-          (template) => template.id !== BLANK_TEMPLATE_ID && template.id !== SAMPLE_TEMPLATE_ID
+          (template) =>
+            template.id !== BLANK_TEMPLATE_ID && !DEMO_TEMPLATE_IDS.includes(template.id)
         )
         setTemplates(choices)
         setTemplateId((current) => current ?? choices[0]?.id ?? null)
@@ -191,7 +194,7 @@ export function NewProjectWizard({
     start === 'template' ? (templates.find((template) => template.id === templateId) ?? null) : null
   const startLabel =
     start === 'sample'
-      ? BRAND.sampleProjectName
+      ? DEMO_PROJECTS[demo].name
       : start === 'template'
         ? (chosenTemplate?.name ?? '')
         : ''
@@ -279,7 +282,7 @@ export function NewProjectWizard({
         notes: description,
         folder: folderRequest(),
         ...(start === 'sample'
-          ? { templateId: SAMPLE_TEMPLATE_ID }
+          ? { templateId: DEMO_PROJECTS[demo].templateId }
           : start === 'template' && templateId
             ? { templateId }
             : {})
@@ -394,9 +397,7 @@ export function NewProjectWizard({
             <Radio
               name="new-project-start"
               label={t('projects:newProjectWizard.sampleProject')}
-              hint={t('projects:newProjectWizard.shortTourWhoseTasks', {
-                sampleProjectName: BRAND.sampleProjectName
-              })}
+              hint={t('projects:newProjectWizard.shortTourWhoseTasks')}
               checked={start === 'sample'}
               onChange={() => setStart('sample')}
             />
@@ -409,6 +410,7 @@ export function NewProjectWizard({
             />
           </RadioGroup>
         )}
+        {step === 'start' && start === 'sample' && <DemoChoice value={demo} onChange={setDemo} />}
 
         {step === 'template' && (
           <TemplatePicker templates={templates} value={templateId} onChange={setTemplateId} />
