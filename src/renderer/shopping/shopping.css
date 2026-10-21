@@ -69,6 +69,7 @@
   gap: var(--space-200);
   padding: var(--space-150) var(--space-200);
   border-bottom: var(--border-width) solid var(--color-border);
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .shopping-row:hover {

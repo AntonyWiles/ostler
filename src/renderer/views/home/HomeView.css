@@ -275,6 +275,9 @@
 .ostler-my-day__task {
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   cursor: grab;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .ostler-my-day__grip {

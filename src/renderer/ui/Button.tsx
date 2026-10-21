@@ -14,6 +14,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize
   icon?: LucideIcon
   iconEnd?: LucideIcon
+  /** Extra classes for the leading icon, e.g. chevronClass() on a disclosure. */
+  iconClassName?: string
   /** Busy: keeps its width, shows a spinner, announces busy and ignores clicks. */
   loading?: boolean
   /**
@@ -34,6 +36,7 @@ export function Button({
   size = 'md',
   icon,
   iconEnd,
+  iconClassName,
   loading = false,
   disabled = false,
   disabledReason,
@@ -82,7 +85,7 @@ export function Button({
       }}
     >
       <span className="ui-button__content">
-        {leading && <Icon icon={leading} />}
+        {leading && <Icon icon={leading} className={iconClassName} />}
         {children}
         {iconEnd && <Icon icon={iconEnd} />}
       </span>

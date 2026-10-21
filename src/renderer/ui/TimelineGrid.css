@@ -190,6 +190,7 @@
   cursor: pointer;
   pointer-events: auto;
   outline: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .ui-timeline__bar.is-editable {

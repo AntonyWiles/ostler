@@ -15,7 +15,7 @@ import {
   type ReactNode
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Icon } from './icons'
+import { ArrowDown, ArrowUp, chevronClass, ChevronRight, Icon } from './icons'
 import { VisuallyHidden } from './VisuallyHidden'
 import { nextSort, type SortKey } from './data-table-sort'
 import { cx } from './cx'
@@ -617,7 +617,7 @@ export function DataTable<Row>({
             tabIndex={tabStop(index, 0)}
             onClick={() => onToggleGroup?.(entry.id)}
           >
-            <Icon icon={entry.collapsed ? ChevronRight : ChevronDown} />
+            <Icon icon={ChevronRight} className={chevronClass(!entry.collapsed)} />
             <span className="ui-data-table__group-label">{entry.label}</span>
             <span className="ui-data-table__group-count">{entry.count}</span>
             {entry.aggregate && (

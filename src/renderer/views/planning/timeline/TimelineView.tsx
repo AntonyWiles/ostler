@@ -43,7 +43,7 @@ import {
 import {
   Camera,
   ChartGantt,
-  ChevronDown,
+  chevronClass,
   ChevronRight,
   Plus,
   RefreshCw,
@@ -484,7 +484,7 @@ export function TimelineView({
             }
             onClick={() => toggleGroup(row.key)}
           >
-            <Icon icon={row.collapsed ? ChevronRight : ChevronDown} />
+            <Icon icon={ChevronRight} className={chevronClass(!row.collapsed)} />
             <span className="timeline-group__name">{row.label}</span>
             <span className="timeline-group__count">{row.count}</span>
           </button>

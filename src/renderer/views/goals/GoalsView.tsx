@@ -23,6 +23,7 @@ import { useProjectList } from '../../context/OstlerContext'
 import { ProjectMark } from '../../components/ProjectMark'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
 import {
+  Collapse,
   Badge,
   Button,
   EmptyState,
@@ -37,7 +38,7 @@ import {
   type MenuEntry
 } from '../../ui'
 import {
-  ChevronDown,
+  chevronClass,
   ChevronRight,
   Ellipsis,
   Link2,
@@ -290,7 +291,8 @@ export function GoalsView() {
               <div key={status} className="goals-view__folded">
                 <Button
                   variant="ghost"
-                  icon={open[status] ? ChevronDown : ChevronRight}
+                  icon={ChevronRight}
+                  iconClassName={chevronClass(open[status])}
                   aria-expanded={open[status]}
                   aria-controls={id}
                   onClick={() => setOpen((current) => ({ ...current, [status]: !current[status] }))}
@@ -299,9 +301,9 @@ export function GoalsView() {
                     count: entries.length
                   })}
                 </Button>
-                <div id={id} hidden={!open[status]} className="goals-view__folded-list">
-                  {open[status] && entries.map(card)}
-                </div>
+                <Collapse open={open[status]} id={id} className="goals-view__folded-list">
+                  {entries.map(card)}
+                </Collapse>
               </div>
             )
           })}

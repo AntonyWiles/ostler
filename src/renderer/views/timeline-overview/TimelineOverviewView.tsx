@@ -65,7 +65,7 @@ import {
 } from '../../ui'
 import {
   ChartGantt,
-  ChevronDown,
+  chevronClass,
   ChevronRight,
   FileDown,
   Printer,
@@ -461,7 +461,7 @@ export function TimelineOverviewView() {
             onClick={() => toggle(row.project.id)}
             onKeyDown={(event) => onRowKeyDown(event, row)}
           >
-            <Icon icon={row.open ? ChevronDown : ChevronRight} />
+            <Icon icon={ChevronRight} className={chevronClass(row.open)} />
             <ProjectMark project={row.project} className="timeline-overview__mark" />
             <span className="timeline-group__name">{row.project.name}</span>
           </button>

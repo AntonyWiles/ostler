@@ -8,7 +8,7 @@ import type { TimeReport, TimeReportPart, TimeReportTotals } from '@shared/time/
 import { t } from '@shared/i18n'
 import { usePeople } from '../context/PeopleContext'
 import { IconButton } from '../ui'
-import { ChevronDown, ChevronRight } from '../ui/icons'
+import { chevronClass, ChevronRight } from '../ui/icons'
 import './billing.css'
 
 /** An amount in the report's currency, or a dash when there is no rate. */
@@ -150,7 +150,8 @@ function TimeReportPartTable({
                       {onToggle && (
                         <IconButton
                           size="sm"
-                          icon={open ? ChevronDown : ChevronRight}
+                          icon={ChevronRight}
+                          iconClassName={chevronClass(open)}
                           aria-expanded={open}
                           label={
                             open

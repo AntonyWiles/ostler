@@ -1,7 +1,7 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
-import { NumberField, Section, type NumberFieldProps } from '../../ui'
-import { ChevronDown, ChevronRight, Icon } from '../../ui/icons'
+import { Collapse, NumberField, Section, type NumberFieldProps } from '../../ui'
+import { chevronClass, ChevronRight, Icon } from '../../ui/icons'
 import { useSavedDraft } from '../../hooks/useSavedDraft'
 
 /**
@@ -138,20 +138,18 @@ function FoldingGroup({
           <span id={summaryId} className="ostler-settings-fold__summary" hidden={open}>
             {summary}
           </span>
-          <Icon icon={open ? ChevronDown : ChevronRight} />
+          <Icon icon={ChevronRight} className={chevronClass(open)} />
         </button>
       </h3>
-      {open && (
-        <div id={bodyId} className="ostler-settings-fold__body">
-          {(description || actions) && (
-            <div className="ostler-settings-fold__intro">
-              {description && <p className="ui-section__description">{description}</p>}
-              {actions && <div className="ui-section__actions">{actions}</div>}
-            </div>
-          )}
-          <div className="ostler-settings-rows">{children}</div>
-        </div>
-      )}
+      <Collapse open={open} id={bodyId} className="ostler-settings-fold__body">
+        {(description || actions) && (
+          <div className="ostler-settings-fold__intro">
+            {description && <p className="ui-section__description">{description}</p>}
+            {actions && <div className="ui-section__actions">{actions}</div>}
+          </div>
+        )}
+        <div className="ostler-settings-rows">{children}</div>
+      </Collapse>
     </section>
   )
 }

@@ -11,6 +11,8 @@ export interface IconButtonProps extends Omit<
   /** Required: the accessible name and the tooltip. */
   label: string
   icon: LucideIcon
+  /** Extra classes for the icon, e.g. chevronClass() on a disclosure. */
+  iconClassName?: string
   /** A toggle: sets `aria-pressed`. */
   pressed?: boolean
   size?: 'sm' | 'md'
@@ -24,6 +26,7 @@ export interface IconButtonProps extends Omit<
 export function IconButton({
   label,
   icon,
+  iconClassName,
   pressed,
   size = 'md',
   variant = 'ghost',
@@ -48,7 +51,7 @@ export function IconButton({
           className
         )}
       >
-        <Icon icon={icon} size={size === 'md' ? 'lg' : 'md'} />
+        <Icon icon={icon} size={size === 'md' ? 'lg' : 'md'} className={iconClassName} />
       </button>
     </Tooltip>
   )

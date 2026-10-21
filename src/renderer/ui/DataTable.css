@@ -50,6 +50,9 @@
   min-width: 100%;
   border-bottom: var(--border-width) solid var(--color-border);
   box-sizing: border-box;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .ui-data-table__body > .ui-data-table__row {

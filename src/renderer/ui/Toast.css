@@ -31,6 +31,19 @@
   animation: ui-fade-in var(--motion-normal) var(--ease-standard);
 }
 
+/* Gone from the stack (exit.ts): slides a little toward the edge and fades. */
+.ui-toast.is-leaving {
+  pointer-events: none;
+  animation: ui-toast-out var(--motion-fast) var(--ease-standard) forwards;
+}
+
+@keyframes ui-toast-out {
+  to {
+    transform: translateX(var(--space-300));
+    opacity: 0;
+  }
+}
+
 .ui-toast__icon {
   display: inline-flex;
   padding-top: var(--space-150);

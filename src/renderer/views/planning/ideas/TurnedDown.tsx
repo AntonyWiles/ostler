@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { PlanningWorkItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, InlineAlert } from '../../../ui'
-import { ChevronDown, ChevronRight, Icon, RotateCcw } from '../../../ui/icons'
+import { chevronClass, ChevronRight, Icon, RotateCcw } from '../../../ui/icons'
 import './TurnedDown.css'
 
 /** What Turned down needs from the workspace; the tests pass a fake. */
@@ -61,7 +61,7 @@ export function TurnedDown({ ws }: { ws: TurnedDownWorkspace }) {
           aria-controls="turned-down-list"
           onClick={() => setOpen((value) => !value)}
         >
-          <Icon icon={open ? ChevronDown : ChevronRight} />
+          <Icon icon={ChevronRight} className={chevronClass(open)} />
           {t('tasks:ideas.turnedDownCount', { count: items.length })}
         </Button>
       </h3>

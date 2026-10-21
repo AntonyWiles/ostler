@@ -1,8 +1,8 @@
-import { useEffect, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import type { PlanningWorkItem } from '@shared/ostler-api'
 import { stepPlacement } from '@shared/planning/board'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { Button, Select, StatusBadge, TextField, useAnnounce } from '../../ui'
+import { Button, Select, StatusBadge, TextField, useAnnounce, useReorderMotion } from '../../ui'
 import { Plus } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { AssigneeField } from './AssigneeField'
@@ -85,6 +85,8 @@ export function TaskSubtasksSection({
   const [details, setDetails] = useState<SubtaskDetails>(NO_DETAILS)
   const announce = useAnnounce()
   const [dragged, setDragged] = useState<string | null>(null)
+  const phasesRef = useRef<HTMLDivElement | null>(null)
+  useReorderMotion(phasesRef)
   const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
   /** The subtask whose button gets focus back after Alt and an arrow moved it. */
   const [refocusId, setRefocusId] = useState<string | null>(null)
@@ -205,43 +207,46 @@ export function TaskSubtasksSection({
         ) : undefined
       }
     >
-      {phases.map((phase) => (
-        <div key={phase.number} className="task-subtasks__phase">
-          <h4 className="task-subtasks__phase-label">{phaseLabel(phase)}</h4>
-          <ul className="task-subtasks__list">
-            {(() => {
-              const siblings = children.filter(
-                (child) => (child.subtaskPhaseNumber ?? 1) === phase.number
-              )
-              return siblings.map((child) => (
-                <li
-                  key={child.id}
-                  className={[
-                    'task-subtasks__row',
-                    dragged === child.id && 'is-dragging',
-                    dropAt?.id === child.id && dragged !== child.id && `is-drop-${dropAt.side}`
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  {...dragProps(child, siblings)}
-                >
-                  <StatusBadge status={ws.projectedStatus(child)} iconOnly />
-                  <button
-                    type="button"
-                    className="task-subtasks__open"
-                    data-subtask-id={child.id}
-                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                    onClick={() => openTask(child)}
-                    onKeyDown={(event) => onSubtaskKeyDown(event, child, siblings)}
+      <div ref={phasesRef} className="task-subtasks__phases">
+        {phases.map((phase) => (
+          <div key={phase.number} className="task-subtasks__phase">
+            <h4 className="task-subtasks__phase-label">{phaseLabel(phase)}</h4>
+            <ul className="task-subtasks__list">
+              {(() => {
+                const siblings = children.filter(
+                  (child) => (child.subtaskPhaseNumber ?? 1) === phase.number
+                )
+                return siblings.map((child) => (
+                  <li
+                    key={child.id}
+                    data-motion-key={child.id}
+                    className={[
+                      'task-subtasks__row',
+                      dragged === child.id && 'is-dragging',
+                      dropAt?.id === child.id && dragged !== child.id && `is-drop-${dropAt.side}`
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    {...dragProps(child, siblings)}
                   >
-                    {child.title}
-                  </button>
-                </li>
-              ))
-            })()}
-          </ul>
-        </div>
-      ))}
+                    <StatusBadge status={ws.projectedStatus(child)} iconOnly />
+                    <button
+                      type="button"
+                      className="task-subtasks__open"
+                      data-subtask-id={child.id}
+                      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                      onClick={() => openTask(child)}
+                      onKeyDown={(event) => onSubtaskKeyDown(event, child, siblings)}
+                    >
+                      {child.title}
+                    </button>
+                  </li>
+                ))
+              })()}
+            </ul>
+          </div>
+        ))}
+      </div>
       {children.length === 0 && !adding && (
         <p className="task-drawer__muted">{t('tasks:taskSubtasksSection.noSubtasksSplitTask')}</p>
       )}

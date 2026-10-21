@@ -9,6 +9,7 @@ import {
   type RefObject
 } from 'react'
 import { useDismissable, type DismissableBackdropProps } from '../../hooks/useDismissable'
+import { playExit } from './exit'
 import { computePosition, type Placement, type Viewport } from './position'
 import './overlay.css'
 
@@ -161,6 +162,12 @@ export function useModalLayer({
   returnTo.current = returnFocusTo
   useScrollLock()
 
+  // The layer unmounts when it closes; its last frame fades out (exit.ts).
+  useLayoutEffect(() => {
+    const backdrop = backdropProps.ref.current
+    return () => playExit(backdrop)
+  }, [])
+
   useEffect(() => {
     const panel = panelRef.current
     if (!panel) return
@@ -264,6 +271,13 @@ export function useAnchoredLayer({
     document.addEventListener('mousedown', onMouseDown, true)
     return () => document.removeEventListener('mousedown', onMouseDown, true)
   }, [open, anchorRef, floatingRef])
+
+  // Closing removes the surface; its last frame fades out (exit.ts).
+  useLayoutEffect(() => {
+    if (!open) return
+    const floating = floatingRef.current
+    return () => playExit(floating)
+  }, [open, floatingRef])
 
   const style = useAnchoredPosition(open, anchorRef, floatingRef, { placement, matchWidth, point })
   return { floatingRef, style }

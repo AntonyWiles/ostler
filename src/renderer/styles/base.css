@@ -162,3 +162,22 @@ time {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-muted);
 }
+
+/* A <details> grows open and folds shut, like ui/Collapse. The clip margin
+   leaves room for focus rings at its edges. */
+details {
+  interpolate-size: allow-keywords;
+}
+
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  overflow-clip-margin: calc(var(--focus-ring-width) + var(--focus-ring-offset));
+  transition:
+    block-size var(--motion-normal) var(--ease-standard),
+    content-visibility var(--motion-normal) allow-discrete;
+}
+
+details[open]::details-content {
+  block-size: auto;
+}

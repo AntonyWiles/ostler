@@ -160,3 +160,5 @@ export {
 } from './timeline-scale'
 export * from './charts'
 export { ErrorText } from './ErrorText'
+export { Collapse, type CollapseProps } from './Collapse'
+export { useReorderMotion } from './useReorderMotion'

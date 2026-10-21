@@ -1,8 +1,15 @@
-import { useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import type { PinView, RendererProject } from '@shared/ostler-api'
 import { ProjectMark } from '../components/ProjectMark'
-import { ContextMenu, IconButton, VisuallyHidden, type MenuEntry } from '../ui'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Icon, PinOff } from '../ui/icons'
+import {
+  Collapse,
+  ContextMenu,
+  IconButton,
+  useReorderMotion,
+  VisuallyHidden,
+  type MenuEntry
+} from '../ui'
+import { ArrowDown, ArrowUp, chevronClass, ChevronRight, Icon, PinOff } from '../ui/icons'
 import { usePins } from './PinsProvider'
 import { useOpenPin } from './useOpenPin'
 import { pinExists, pinIcon, pinShown, pinTitle } from './pin-display'
@@ -36,6 +43,8 @@ export function PinnedSection({
 }) {
   const pins = usePins()
   const open = useOpenPin()
+  const listRef = useRef<HTMLElement | null>(null)
+  useReorderMotion(listRef)
   const [folded, setFolded] = useState(readFolded)
   const [dragging, setDragging] = useState<string | null>(null)
   const byId = new Map(projects.map((project) => [project.id, project]))
@@ -114,6 +123,7 @@ export function PinnedSection({
     return (
       <li
         key={pin.id}
+        data-motion-key={pin.id}
         className={`pinned-item${dragging === pin.id ? ' is-dragging' : ''}${gone ? ' is-gone' : ''}`}
         onDragOver={(event) => {
           if (dragging) event.preventDefault()
@@ -164,7 +174,11 @@ export function PinnedSection({
 
   const isFolded = !collapsed && folded
   return (
-    <section className="ostler-sidebar-pinned" aria-labelledby="ostler-sidebar-pinned-title">
+    <section
+      ref={listRef}
+      className="ostler-sidebar-pinned"
+      aria-labelledby="ostler-sidebar-pinned-title"
+    >
       {collapsed ? (
         <VisuallyHidden>
           <h2 id="ostler-sidebar-pinned-title">{t('common:pins.pinned')}</h2>
@@ -177,7 +191,7 @@ export function PinnedSection({
             aria-expanded={!isFolded}
             onClick={toggle}
           >
-            <Icon icon={isFolded ? ChevronRight : ChevronDown} />
+            <Icon icon={ChevronRight} className={chevronClass(!isFolded)} />
             <span id="ostler-sidebar-pinned-title" className="projects-area-name">
               {t('common:pins.pinned')}
             </span>
@@ -189,11 +203,11 @@ export function PinnedSection({
           </button>
         </h2>
       )}
-      {!isFolded && (
+      <Collapse open={!isFolded}>
         <ul className="projects-list pinned-list" aria-labelledby="ostler-sidebar-pinned-title">
           {shown.map(renderPin)}
         </ul>
-      )}
+      </Collapse>
     </section>
   )
 }

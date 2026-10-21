@@ -22,6 +22,8 @@ import {
 import { t } from '@shared/i18n'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import {
+  Collapse,
+  useReorderMotion,
   Button,
   Checkbox,
   EmptyState,
@@ -33,7 +35,7 @@ import {
   useToast
 } from '../../ui'
 import {
-  ChevronDown,
+  chevronClass,
   ChevronRight,
   GripVertical,
   Pencil,
@@ -98,6 +100,8 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
   const [showBought, setShowBought] = useState(false)
   const [dragging, setDragging] = useState<string | null>(null)
   const rowRefs = useRef(new Map<string, HTMLLIElement>())
+  const viewRef = useRef<HTMLElement | null>(null)
+  useReorderMotion(viewRef)
 
   const taskTitles = useMemo(
     () => new Map(ws.workItems.map((item) => [item.id, item.title])),
@@ -359,6 +363,7 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
     return (
       <li
         key={item.id}
+        data-motion-key={item.id}
         ref={(element) => {
           if (element) rowRefs.current.set(item.id, element)
           else rowRefs.current.delete(item.id)
@@ -431,7 +436,7 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
   }
 
   return (
-    <section className="shopping-view" aria-label={t('projects:shopping.shopping')}>
+    <section ref={viewRef} className="shopping-view" aria-label={t('projects:shopping.shopping')}>
       <p className="shopping-view__intro">{t('projects:shopping.intro')}</p>
       <form className="shopping-view__add" onSubmit={(event) => void add(event)}>
         <TextField
@@ -484,17 +489,18 @@ export function ShoppingView({ project, ws }: ProjectViewProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                icon={showBought ? ChevronDown : ChevronRight}
+                icon={ChevronRight}
+                iconClassName={chevronClass(showBought)}
                 aria-expanded={showBought}
                 onClick={() => setShowBought(!showBought)}
               >
                 {t('projects:shopping.boughtCount', { count: bought.length })}
               </Button>
-              {showBought && (
+              <Collapse open={showBought}>
                 <ul className="shopping-list" aria-label={t('projects:shopping.bought')}>
                   {bought.map((item) => row(item, false))}
                 </ul>
-              )}
+              </Collapse>
             </section>
           )}
         </>

@@ -89,6 +89,9 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   cursor: grab;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .plan-my-day__picked.is-dragging {

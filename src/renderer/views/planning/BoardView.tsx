@@ -1,5 +1,12 @@
 import { iterationDates, iterationStatusLabel } from '../../iterations/iteration-words'
-import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import {
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode
+} from 'react'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { dropIndex } from '@shared/planning/board'
 import { fieldIdOf, groupByField, groupTasks, isGroupableField } from '@shared/planning/list'
@@ -17,9 +24,10 @@ import {
   IconButton,
   NumberField,
   StatusBadge,
-  useAnnounce
+  useAnnounce,
+  useReorderMotion
 } from '../../ui'
-import { ChevronDown, ChevronRight, ListChecks, Plus, SquareKanban } from '../../ui/icons'
+import { chevronClass, ChevronRight, ListChecks, Plus, SquareKanban } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import './BoardView.css'
 import { t } from '@shared/i18n'
@@ -155,6 +163,8 @@ interface Swimlane {
  */
 export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEnd?: ReactNode }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  useReorderMotion(boardRef)
   const selecting = selectedIds.length > 0
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   const toggleSelected = (id: string, checked: boolean) =>
@@ -503,7 +513,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   }
 
   return (
-    <div className="board">
+    <div ref={boardRef} className="board">
       {selecting ? (
         <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
       ) : (
@@ -559,7 +569,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                 <header className="board-lane__header">
                   <IconButton
                     size="sm"
-                    icon={collapsed ? ChevronRight : ChevronDown}
+                    icon={ChevronRight}
+                    iconClassName={chevronClass(!collapsed)}
                     aria-expanded={!collapsed}
                     label={
                       collapsed

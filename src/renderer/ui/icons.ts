@@ -257,3 +257,14 @@ export function Icon({ icon, size = 'md', label, className, ...rest }: IconProps
     ...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })
   })
 }
+
+/**
+ * Classes for a disclosure's chevron. Use ChevronRight (ChevronDown with
+ * 'down') and let it turn as the disclosure opens (icons.css), instead of
+ * swapping icons.
+ */
+export function chevronClass(open: boolean, points: 'right' | 'down' = 'right'): string {
+  return ['ui-chevron', points === 'down' ? 'ui-chevron--down' : '', open ? 'is-open' : '']
+    .filter(Boolean)
+    .join(' ')
+}

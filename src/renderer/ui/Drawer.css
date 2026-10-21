@@ -18,6 +18,18 @@
   animation: ui-drawer-in var(--motion-normal) var(--ease-standard);
 }
 
+/* Closing (exit.ts): slides back the way it came while the backdrop fades. */
+.ui-drawer-backdrop.is-leaving .ui-drawer {
+  animation: ui-drawer-out var(--motion-fast) var(--ease-standard) forwards;
+}
+
+@keyframes ui-drawer-out {
+  to {
+    transform: translateX(var(--space-600));
+    opacity: 0;
+  }
+}
+
 @keyframes ui-drawer-in {
   from {
     transform: translateX(var(--space-600));

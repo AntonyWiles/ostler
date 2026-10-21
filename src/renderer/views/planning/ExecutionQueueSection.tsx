@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   HarnessProjectState,
   HarnessSession,
@@ -28,6 +28,7 @@ import {
   TextArea,
   TextField,
   useConfirm,
+  useReorderMotion,
   type MenuEntry
 } from '../../ui'
 import {
@@ -133,6 +134,8 @@ export function ExecutionQueueSection({
 }: ExecutionQueueSectionProps) {
   const confirm = useConfirm()
   const [taskTitle, setTaskTitle] = useState('')
+  const queueRef = useRef<HTMLOListElement | null>(null)
+  useReorderMotion(queueRef)
   const [taskDetails, setTaskDetails] = useState('')
   const [taskPriority, setTaskPriority] = useState<PlanningPriority>('medium')
   const [taskRunChoice, setTaskRunChoice] = useState<AgentRunChoice>({ model: '', effort: '' })
@@ -391,6 +394,7 @@ export function ExecutionQueueSection({
 
       {filteredHarnessTasks.length > 0 ? (
         <ol
+          ref={queueRef}
           className="agents-queue__list ostler-execution-task-list"
           aria-label={t('agents:executionQueueSection.agentRunList')}
         >
@@ -490,6 +494,7 @@ export function ExecutionQueueSection({
             return (
               <li
                 key={task.id}
+                data-motion-key={task.id}
                 className={`agents-run ostler-execution-task${draggedHarnessTaskId === task.id ? ' is-dragging' : ''}`}
                 data-stage={stage}
                 draggable={queued && !harnessBusy}

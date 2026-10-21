@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { GitCommit, GitProjectState } from '@shared/ostler-api'
 import { GitDiffModal } from './GitDiffModal'
 import { BranchGraphView } from './BranchGraphView'
-import { Button, Card, EmptyState, Section } from '../../ui'
-import { ChevronDown, ChevronRight, GitBranch, Icon } from '../../ui/icons'
+import { Collapse, Button, Card, EmptyState, Section } from '../../ui'
+import { chevronClass, ChevronRight, GitBranch, Icon } from '../../ui/icons'
 import { t } from '@shared/i18n'
 import { formatRelativeTime } from '@shared/format'
 
@@ -105,7 +105,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
                           onClick={() => setExpandedCommit(open ? null : commit.hash)}
                           aria-expanded={open}
                         >
-                          <Icon icon={open ? ChevronDown : ChevronRight} />
+                          <Icon icon={ChevronRight} className={chevronClass(open)} />
                           <code>{commit.abbreviatedHash || commit.hash.substring(0, 7)}</code>
                           <span className="overview-row__title" title={commit.message}>
                             {commit.message}
@@ -114,7 +114,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
                             {commit.date ? formatRelativeTime(new Date(commit.date).getTime()) : ''}
                           </span>
                         </button>
-                        {open && (
+                        <Collapse open={open}>
                           <ul className="overview-commit__files">
                             {!commit.changedFiles || commit.changedFiles.length === 0 ? (
                               <li className="overview-muted">
@@ -134,7 +134,7 @@ export function FolderOverview({ id, gitState, recentCommits }: FolderOverviewPr
                               ))
                             )}
                           </ul>
-                        )}
+                        </Collapse>
                       </li>
                     )
                   })}

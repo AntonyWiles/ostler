@@ -5,11 +5,11 @@ import type { ActivityEntry, PlanningComment } from '@shared/ostler-api'
 import { usePeople } from '../../context/PeopleContext'
 import { useConfig } from '../../hooks/useConfig'
 import { isChatSendShortcut } from '../../utils/chatSendKey'
-import { Avatar, Button, IconButton, TextArea, useToast } from '../../ui'
+import { Collapse, Avatar, Button, IconButton, TextArea, useToast } from '../../ui'
 import { absoluteTimeText, relativeTimeText } from '../../ui/date-text'
 import {
   Bot,
-  ChevronDown,
+  chevronClass,
   ChevronRight,
   Icon,
   Pencil,
@@ -327,14 +327,14 @@ function ActivityGroupRow({
           aria-controls={listId}
           onClick={() => setOpen((value) => !value)}
         >
-          <Icon icon={open ? ChevronDown : ChevronRight} />
+          <Icon icon={ChevronRight} className={chevronClass(open)} />
           {open
             ? t('tasks:activityGroups.hideTasks')
             : t('tasks:activityGroups.showTasks', { count })}
         </button>
       }
     >
-      {open && (
+      <Collapse open={open}>
         <ul id={listId} className="activity-group__tasks">
           {group.entries.map((entry) => (
             <li key={entry.id}>
@@ -346,7 +346,7 @@ function ActivityGroupRow({
             </li>
           ))}
         </ul>
-      )}
+      </Collapse>
     </ActivityRow>
   )
 }

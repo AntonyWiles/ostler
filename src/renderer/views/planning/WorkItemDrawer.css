@@ -434,6 +434,12 @@
 }
 
 /* Reordering subtasks by dragging (D31): the dragged row, and where it will land. */
+.task-subtasks__row {
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
 .task-subtasks__row.is-dragging {
   opacity: 0.5;
 }
@@ -512,6 +518,11 @@ button.task-library-list__open:hover .task-library-list__title {
 }
 
 /* Subtasks */
+
+/* Only there to measure reorders from (useReorderMotion): no box of its own. */
+.task-subtasks__phases {
+  display: contents;
+}
 
 .task-subtasks__phase {
   display: flex;

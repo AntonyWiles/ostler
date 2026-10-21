@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,6 +14,7 @@ import { Button } from './Button'
 import { ErrorText } from './ErrorText'
 import { IconButton } from './IconButton'
 import { Portal } from './Portal'
+import { playExit } from './overlay/exit'
 import { CircleAlert, CircleCheck, Icon, Info, TriangleAlert, Undo2, X } from './icons'
 import { cx } from './cx'
 import './Toast.css'
@@ -363,9 +365,17 @@ function ToastItem({
     }
   }, [paused])
 
+  // Leaving the stack, it fades out where it stood (exit.ts).
+  const itemRef = useRef<HTMLLIElement | null>(null)
+  useLayoutEffect(() => {
+    const item = itemRef.current
+    return () => playExit(item, { pinnedAbove: 'var(--z-toast)' })
+  }, [])
+
   const tone = entry.tone ?? 'info'
   return (
     <li
+      ref={itemRef}
       className={cx('ui-toast', `ui-toast--${tone}`)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

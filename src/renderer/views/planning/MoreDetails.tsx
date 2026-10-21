@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Button } from '../../ui'
-import { ChevronDown, ChevronUp } from '../../ui/icons'
+import { Button, Collapse } from '../../ui'
+import { chevronClass, ChevronDown } from '../../ui/icons'
 import { readMoreDetailsOpen, writeMoreDetailsOpen } from './more-details-memory'
 import { t } from '@shared/i18n'
 import './more-details.css'
@@ -25,16 +25,15 @@ export function MoreDetails({ children }: { children: ReactNode }) {
         className="more-details__toggle"
         aria-expanded={open}
         aria-controls={panelId}
-        icon={open ? ChevronUp : ChevronDown}
+        icon={ChevronDown}
+        iconClassName={chevronClass(open, 'down')}
         onClick={toggle}
       >
         {t('tasks:moreDetails.moreDetails')}
       </Button>
-      {open && (
-        <div id={panelId} className="more-details__panel">
-          {children}
-        </div>
-      )}
+      <Collapse open={open} id={panelId} className="more-details__panel">
+        {children}
+      </Collapse>
     </div>
   )
 }

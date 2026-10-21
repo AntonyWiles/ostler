@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Icon } from '../../ui/icons'
+import { Collapse } from '../../ui'
+import { chevronClass, ChevronRight, Icon } from '../../ui/icons'
 import { useTaskPart } from './TaskParts'
 import type { TaskPartId } from './task-parts'
 
@@ -60,7 +61,7 @@ export function TaskDrawerSection({
               aria-controls={bodyId}
               onClick={() => setOpen((current) => !current)}
             >
-              <Icon icon={open ? ChevronDown : ChevronRight} />
+              <Icon icon={ChevronRight} className={chevronClass(open)} />
               {title}
             </button>
           ) : (
@@ -70,11 +71,9 @@ export function TaskDrawerSection({
         {actions && shown && <div className="task-drawer__section-actions">{actions}</div>}
       </div>
       {showDescription && <p className="task-drawer__section-description">{description}</p>}
-      {shown && (
-        <div id={bodyId} className="task-drawer__section-body">
-          {children}
-        </div>
-      )}
+      <Collapse open={shown} id={bodyId} className="task-drawer__section-body">
+        {children}
+      </Collapse>
     </section>
   )
 }

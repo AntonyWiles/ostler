@@ -36,6 +36,8 @@ import { PinnedSection } from '../pins/PinnedSection'
 import { useAreaActions } from './areas/useAreaActions'
 import { groupProjectsByArea, type ProjectArea, type ProjectAreaGroup } from '@shared/project-areas'
 import {
+  Collapse,
+  useReorderMotion,
   ContextMenu,
   IconButton,
   Kbd,
@@ -48,7 +50,7 @@ import {
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
+  chevronClass,
   ChevronRight,
   Hexagon,
   Icon,
@@ -314,6 +316,8 @@ function ProjectList({
   const [focusId, setFocusId] = useState<string | null>(null)
   const [folded, setFolded] = useState<Set<string>>(readFolded)
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>())
+  const listRef = useRef<HTMLElement | null>(null)
+  useReorderMotion(listRef)
 
   const savedIds = projects.map((project) => project.id)
   const savedKey = projects.map((project) => `${project.id}:${project.areaId ?? ''}`).join('\n')
@@ -537,6 +541,7 @@ function ProjectList({
     return (
       <li
         key={project.id}
+        data-motion-key={`project:${project.id}`}
         className={dragging === project.id ? 'is-dragging' : undefined}
         onDragOver={(event) => {
           if (dragging) event.preventDefault()
@@ -620,7 +625,7 @@ function ProjectList({
         }}
         onDrop={(event) => onDropOnArea(event, area)}
       >
-        <Icon icon={isFolded ? ChevronRight : ChevronDown} />
+        <Icon icon={ChevronRight} className={chevronClass(!isFolded)} />
         <span id={headingId} className="projects-area-name">
           {name}
         </span>
@@ -632,7 +637,7 @@ function ProjectList({
       </button>
     )
     return (
-      <li key={key} className="projects-area">
+      <li key={key} className="projects-area" data-motion-key={`area:${key}`}>
         <h3 className="projects-area-title">
           {area ? (
             <ContextMenu label={t('projects:areas.actions', { name })} items={areaItems(area)}>
@@ -642,17 +647,21 @@ function ProjectList({
             heading
           )}
         </h3>
-        {!isFolded && (
+        <Collapse open={!isFolded}>
           <ul className="projects-list" aria-labelledby={headingId}>
             {group.projects.map(renderProject)}
           </ul>
-        )}
+        </Collapse>
       </li>
     )
   }
 
   return (
-    <section className="ostler-sidebar-projects" aria-labelledby="ostler-sidebar-projects-title">
+    <section
+      ref={listRef}
+      className="ostler-sidebar-projects"
+      aria-labelledby="ostler-sidebar-projects-title"
+    >
       <div className="ostler-sidebar-projects-header">
         {collapsed ? (
           <VisuallyHidden>

@@ -177,6 +177,10 @@
   list-style: none;
 }
 
+.projects-list li {
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
 .projects-list li.is-dragging {
   opacity: 0.5;
 }
@@ -227,6 +231,7 @@
   font-weight: var(--weight-medium);
   text-align: left;
   cursor: pointer;
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .projects-area-heading:hover {

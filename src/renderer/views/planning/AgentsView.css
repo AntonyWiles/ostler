@@ -279,6 +279,7 @@
   gap: var(--space-300);
   padding: var(--space-300);
   background: var(--color-surface);
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .agents-run + .agents-run {

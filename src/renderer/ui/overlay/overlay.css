@@ -32,6 +32,22 @@
   }
 }
 
+/* The last frame of a closed overlay (exit.ts): fades out, then is removed. */
+.ui-backdrop.is-leaving,
+.ui-floating.is-leaving {
+  pointer-events: none;
+  animation: ui-fade-out var(--motion-fast) var(--ease-standard) forwards;
+}
+
+@keyframes ui-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @media (forced-colors: active) {
   .ui-floating {
     border-color: CanvasText;

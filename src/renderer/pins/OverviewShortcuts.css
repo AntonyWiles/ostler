@@ -29,6 +29,7 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .overview-shortcut.is-dragging {

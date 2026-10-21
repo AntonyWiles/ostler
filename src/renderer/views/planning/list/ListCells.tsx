@@ -40,7 +40,7 @@ import {
   type MenuEntry
 } from '../../../ui'
 import { absoluteTimeText, relativeTimeText } from '../../../ui/date-text'
-import { CalendarX2, ChevronDown, ChevronRight, Icon } from '../../../ui/icons'
+import { CalendarX2, chevronClass, ChevronRight, Icon } from '../../../ui/icons'
 import { AssigneeField, PersonAvatar } from '../AssigneeField'
 import { TaskLabelsField } from '../TaskLabelsField'
 import { cardDue } from '../card-due'
@@ -507,7 +507,8 @@ export function listColumns(
               <IconButton
                 size="sm"
                 tabIndex={-1}
-                icon={collapsed ? ChevronRight : ChevronDown}
+                icon={ChevronRight}
+                iconClassName={chevronClass(!collapsed)}
                 aria-expanded={!collapsed}
                 label={
                   collapsed

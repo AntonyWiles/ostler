@@ -1,6 +1,6 @@
-import { useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import type { PinView, RendererProject } from '@shared/ostler-api'
-import { Button, ContextMenu, Menu, type MenuEntry } from '../ui'
+import { Button, ContextMenu, Menu, useReorderMotion, type MenuEntry } from '../ui'
 import { ArrowLeft, ArrowRight, Icon, PinOff, Plus } from '../ui/icons'
 import { usePins } from './PinsProvider'
 import { useOpenPin } from './useOpenPin'
@@ -20,6 +20,8 @@ export function OverviewShortcuts({ project }: { project: RendererProject }) {
   const open = useOpenPin()
   const [adding, setAdding] = useState(false)
   const [dragging, setDragging] = useState<string | null>(null)
+  const listRef = useRef<HTMLUListElement | null>(null)
+  useReorderMotion(listRef)
   if (!pins.available) return null
   const shown = pins.overview(project.id)
 
@@ -74,13 +76,14 @@ export function OverviewShortcuts({ project }: { project: RendererProject }) {
       <h2 id="overview-shortcuts-title" className="overview-shortcuts__title">
         {t('common:pins.shortcuts')}
       </h2>
-      <ul className="overview-shortcuts__list">
+      <ul ref={listRef} className="overview-shortcuts__list">
         {shown.map((pin, index) => {
           const title = pinTitle(pin)
           const gone = !pinExists(pin)
           return (
             <li
               key={pin.id}
+              data-motion-key={pin.id}
               className={`overview-shortcut${gone ? ' is-gone' : ''}${dragging === pin.id ? ' is-dragging' : ''}`}
               onDragOver={(event) => {
                 if (dragging) event.preventDefault()

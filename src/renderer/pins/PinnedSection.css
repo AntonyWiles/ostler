@@ -10,6 +10,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-050);
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .pinned-item.is-dragging {

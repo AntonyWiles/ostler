@@ -79,6 +79,7 @@
   min-width: 0;
   border-right: var(--border-width) solid var(--color-border);
   outline: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
 .ui-calendar__day:last-child {

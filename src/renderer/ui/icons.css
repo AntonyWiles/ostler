@@ -10,3 +10,16 @@
   width: var(--icon-size-lg);
   height: var(--icon-size-lg);
 }
+
+/* A disclosure's chevron (chevronClass): turns as it opens. */
+.ui-chevron {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.ui-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.ui-chevron--down.is-open {
+  transform: rotate(180deg);
+}

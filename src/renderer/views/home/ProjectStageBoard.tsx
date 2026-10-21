@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { RendererProject } from '@shared/ostler-api'
 import { groupProjectsByArea, type ProjectArea } from '@shared/project-areas'
@@ -10,7 +10,17 @@ import {
 } from '@shared/project-stages'
 import { formatIsoDateShort } from '@shared/dates'
 import { t } from '@shared/i18n'
-import { Button, Card, Dialog, Menu, ProgressBar, TextField, useAnnounce, useToast } from '../../ui'
+import {
+  Button,
+  Card,
+  Dialog,
+  Menu,
+  ProgressBar,
+  TextField,
+  useAnnounce,
+  useReorderMotion,
+  useToast
+} from '../../ui'
 import { projectPath } from '../../navigation/paths'
 import { ProjectMark } from '../../components/ProjectMark'
 import { defaultStageName, projectStageName } from '../../components/project-stage-name'
@@ -87,6 +97,8 @@ export function ProjectStageBoard({
   const latestUpdates = useLatestStatusUpdates()
   const [dragOver, setDragOver] = useState<ProjectStage | null>(null)
   const [showAllDone, setShowAllDone] = useState(false)
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  useReorderMotion(boardRef)
   const [renaming, setRenaming] = useState<ProjectStage | null>(null)
   const byId = new Map(summary.projects.map((entry) => [entry.projectId, entry]))
   const grouped = areas.length > 0
@@ -106,7 +118,7 @@ export function ProjectStageBoard({
       void move(project.id, to)
     }
     return (
-      <li key={project.id}>
+      <li key={project.id} data-motion-key={project.id}>
         <Card
           as="article"
           interactive
@@ -172,7 +184,11 @@ export function ProjectStageBoard({
       <p id="project-stage-board-hint" className="project-stage-board__hint">
         {t('projects:projectStages.moveHint')}
       </p>
-      <div className="project-stage-board" aria-label={t('projects:projectStages.boardLabel')}>
+      <div
+        ref={boardRef}
+        className="project-stage-board"
+        aria-label={t('projects:projectStages.boardLabel')}
+      >
         {PROJECT_STAGES.map((stage) => {
           const name = projectStageName(stage, names)
           const members = projects.filter((project) => stageOf(project) === stage)

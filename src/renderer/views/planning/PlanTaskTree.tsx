@@ -5,7 +5,7 @@ import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { ProposedAttachments } from '../../components/ProposedAttachments'
 import { AiTaskReviewItem } from '../../components/AiTaskReview'
 import { Badge, IconButton, Select } from '../../ui'
-import { ChevronDown, ChevronRight } from '../../ui/icons'
+import { chevronClass, ChevronRight } from '../../ui/icons'
 import { t } from '@shared/i18n'
 
 export interface PlanTaskTreeEdit {
@@ -139,7 +139,8 @@ function PlanTaskTreeNode({
                   ? t('ai:planTaskTree.collapse', { code: node.code })
                   : t('ai:planTaskTree.expand', { code: node.code })
               }
-              icon={expanded ? ChevronDown : ChevronRight}
+              icon={ChevronRight}
+              iconClassName={chevronClass(expanded)}
               size="sm"
               aria-expanded={expanded}
               onClick={() => setExpanded((current) => !current)}
