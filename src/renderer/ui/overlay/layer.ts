@@ -219,15 +219,21 @@ export interface AnchoredLayer {
   style: CSSProperties
 }
 
+/** The z-index of the dialog or drawer an element is in; undefined on the page itself. */
+export function layerOf(element: Element | null): number | undefined {
+  const host = element?.closest<HTMLElement>('[data-ui-layer]')
+  if (!host) return undefined
+  const z = Number.parseInt(getComputedStyle(host).zIndex, 10)
+  return Number.isFinite(z) ? z : undefined
+}
+
 /**
  * The z-index an overlay opened from inside another layer needs: one above
  * that layer, so a menu in a dialog is not drawn behind the dialog.
  */
 function layerAbove(anchor: Element | null): number | undefined {
-  const host = anchor?.closest<HTMLElement>('[data-ui-layer]')
-  if (!host) return undefined
-  const z = Number.parseInt(getComputedStyle(host).zIndex, 10)
-  return Number.isFinite(z) ? z + 1 : undefined
+  const z = layerOf(anchor)
+  return z === undefined ? undefined : z + 1
 }
 
 /**

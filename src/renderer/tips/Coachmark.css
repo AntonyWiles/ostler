@@ -214,10 +214,10 @@
   border-radius: var(--radius-control);
 }
 
-/* The ring around what the tip explains: it glows softly a few times, then holds. It never takes a click. */
+/* The ring around what the tip explains: it glows softly a few times, then holds. It never takes a click.
+   The ring, highlights, ghost and labels get their z-index inline: the layer their control is in. */
 .nexus-coachmark-ring {
   position: fixed;
-  z-index: calc(var(--z-dialog) + 9);
   border: var(--focus-ring-width) solid var(--color-accent);
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 4px var(--color-accent-subtle);
@@ -230,7 +230,6 @@
 /* What to click: the same ring, with a soft ripple spreading from it now and then. */
 .nexus-tip-highlight {
   position: fixed;
-  z-index: calc(var(--z-dialog) + 9);
   border: var(--focus-ring-width) solid var(--color-accent);
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 4px var(--color-accent-subtle);
@@ -262,7 +261,6 @@
 /* A faint copy of what to drag, gliding to where it can go and fading, a few times over. */
 .nexus-tip-ghost {
   position: fixed;
-  z-index: calc(var(--z-dialog) + 9);
   border: var(--border-width) dashed var(--color-accent);
   border-radius: var(--radius-md);
   background: var(--color-accent-subtle);
@@ -275,7 +273,6 @@
 /* A word or two on the control itself: "Click to open", "Drag to a day". */
 .nexus-tip-label {
   position: fixed;
-  z-index: calc(var(--z-dialog) + 11);
   pointer-events: none;
   transform: translate(-50%, -50%);
   padding: var(--space-050) var(--space-200);

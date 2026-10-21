@@ -15,7 +15,7 @@ import { IconButton } from '../ui/IconButton'
 import { ArrowLeft, ArrowRight, Check, Icon, Lightbulb, X } from '../ui/icons'
 import { cx } from '../ui/cx'
 import { t } from '@shared/i18n'
-import { overlayViewport } from '../ui/overlay/layer'
+import { layerOf, overlayViewport } from '../ui/overlay/layer'
 import { placeTip, type TipPosition, type TipSide } from './placement'
 import type { TipPointer } from './catalog'
 import { TipHighlights, type HighlightMark } from './TipHighlights'
@@ -68,6 +68,16 @@ const FOLLOW_MS = 200
 const LONG_TOUR = 8
 
 /**
+ * The z-index to draw a highlight at: the layer its control is in, or just
+ * under menus for the page itself. A menu or dialog opened over the control
+ * then covers its highlight too, rather than the highlight floating on top.
+ */
+function layerFor(element: Element): string {
+  const z = layerOf(element)
+  return z === undefined ? 'calc(var(--z-dropdown) - 1)' : String(z)
+}
+
+/**
  * Whether something else sits over the middle of the element: a menu, a
  * dialog, a popover. The tip's own panel does not count (its highlights take
  * no clicks, so the hit test passes through them).
@@ -92,7 +102,12 @@ function measurePointers(pointers: readonly TipPointer[]): HighlightMark[] {
     const to = pointer.to ? pointer.to(from) : null
     // A drag with nowhere to go says nothing: leave it out rather than mark nothing.
     if (pointer.to && !to) continue
-    marks.push({ from: rectOf(from), to: to ? rectOf(to) : null, label: pointer.label() })
+    marks.push({
+      from: rectOf(from),
+      to: to ? rectOf(to) : null,
+      label: pointer.label(),
+      layer: layerFor(from)
+    })
   }
   return marks
 }
@@ -128,6 +143,7 @@ export function Coachmark({
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [marks, setMarks] = useState<HighlightMark[]>([])
   const [targetCovered, setTargetCovered] = useState(false)
+  const [targetLayer, setTargetLayer] = useState(() => layerFor(target))
 
   // Follow the target: scrolling, resizing and anything that moves it.
   useEffect(() => {
@@ -144,6 +160,7 @@ export function Coachmark({
       }
       if (!target.isConnected) return
       setTargetCovered(isCovered(target))
+      setTargetLayer(layerFor(target))
       const next = rectOf(target)
       if (sameRect(last, next)) return
       last = next
@@ -212,7 +229,8 @@ export function Coachmark({
     top: anchor.top - 4,
     left: anchor.left - 4,
     width: anchor.width + 8,
-    height: anchor.height + 8
+    height: anchor.height + 8,
+    zIndex: targetLayer
   }
   const last = stepper ? stepper.index === stepper.count - 1 : false
   // When the thing to click is the target itself, its highlight is ring enough.
